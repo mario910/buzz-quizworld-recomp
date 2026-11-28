@@ -17,6 +17,7 @@
 #include <charconv>
 #include <cstdio>
 #include <chrono>
+#include <condition_variable>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -108,6 +109,8 @@ bool api_request(const httplib::Request& request,httplib::Response& response) {
 struct Server::Impl {
     mutable std::mutex mutex;
     std::mutex lifecycle;
+    std::condition_variable listener_changed;
+    bool listener_exited=true; // under mutex
     std::unique_ptr<httplib::Server> http;
     std::unique_ptr<Sessions> sessions;
     std::thread listener,sweeper;
@@ -183,7 +186,17 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
             setsockopt(socket,SOL_SOCKET,SO_REUSEADDR,&enabled,sizeof(enabled));
 #endif
         });
-        http.new_task_queue=[] {return new httplib::ThreadPool(12,32);};
+        http.new_task_queue=[&p] {
+            auto queue=std::make_unique<httplib::ThreadPool>(12,32);
+            {
+                std::lock_guard lock(p.mutex);
+                // httplib sets its own running flag before calling this factory.
+                // Its stop() otherwise ignores a socket that is already bound.
+                p.running=true;
+            }
+            p.listener_changed.notify_one();
+            return queue.release();
+        };
         http.set_payload_max_length(2048);http.set_read_timeout(2);http.set_write_timeout(2);
         http.set_keep_alive_timeout(1);http.set_keep_alive_max_count(100);
         http.set_default_headers({{"Cache-Control","no-store"},{"X-Content-Type-Options","nosniff"},
@@ -240,13 +253,28 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
             p.changed(true);
             json(r,200,"{\"ok\":true}");
         });
-        if(!http.bind_to_port("0.0.0.0",int(port)))throw std::runtime_error("Cannot open phone controller port "+std::to_string(port)+". Choose another port or check your firewall.");
-        p.stopping=false;p.running=true;
-        {std::lock_guard lock(p.mutex);p.failure.clear();}
-        p.listener=std::thread([&p] {
-            if(!p.http->listen_after_bind()&&!p.stopping){std::lock_guard lock(p.mutex);p.failure="Phone controller listener stopped unexpectedly";}
-            p.running=false;
+        p.stopping=false;
+        {std::lock_guard lock(p.mutex);p.listener_exited=false;p.failure.clear();}
+        p.listener=std::thread([&p,port] {
+            std::string failure;
+            if(!p.http->bind_to_port("0.0.0.0",int(port)))
+                failure="Cannot open phone controller port "+std::to_string(port)+". Choose another port or check your firewall.";
+            else if(!p.http->listen_after_bind())
+                failure="Phone controller listener stopped unexpectedly";
+            {
+                std::lock_guard lock(p.mutex);
+                if(!p.stopping)p.failure=std::move(failure);
+                p.running=false;
+                p.listener_exited=true;
+            }
+            p.listener_changed.notify_one();
         });
+        {
+            // Keep lifecycle locked until stop() can safely close this listener.
+            std::unique_lock lock(p.mutex);
+            p.listener_changed.wait(lock,[&p]{return p.running||p.listener_exited;});
+            if(p.listener_exited)throw std::runtime_error(p.failure);
+        }
         p.sweeper=std::thread([&p] {
             while(!p.stopping) {
                 {std::lock_guard lock(p.mutex);if(p.sessions)p.sessions->expire(now_ms());}
