@@ -1800,8 +1800,8 @@ Les projets font référence aux fichiers médias. La création de packs dans l'
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Le pack contient trop de vidéos de questions distinctes.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Un pack peut contenir au maximum %1 vidéos de questions distinctes.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Les projets font référence aux fichiers médias. La création de packs dans l'
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>La vidéo d’une question doit contenir une piste vidéo et durer au plus 30 secondes.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>La vidéo d’une question doit contenir une piste vidéo et durer au plus %1 secondes.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Les projets font référence aux fichiers médias. La création de packs dans l'
             <translation>La base des catégories entre en conflit avec le modèle du jeu.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Un pack peut contenir au maximum 427 images distinctes.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Un pack peut contenir au maximum %1 images distinctes.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

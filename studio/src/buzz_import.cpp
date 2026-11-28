@@ -254,7 +254,7 @@ QMap<int, QString> importPictureSheet(const std::function<QByteArray()> &readShe
     const auto width = u32(sheet, 16, true), height = u32(sheet, 20, true);
     if (sheet.mid(64, 8) != "SDIVIDEO" || u32(sheet, 0, true) != 1 ||
         !count || count > 4096 || !width || !height || quint64(width) * height > 1920u * 1080u ||
-        quint64(width) * height * count > 512u * 1024u * 1024u ||
+        quint64(width) * height * count > MaxSdiPicturePixels ||
         table < 0x50 || quint64(table) + count * 4 > offset || offset >= quint64(sheet.size()) ||
         u32(sheet, 48, true) != sheet.size())
         fail(QCoreApplication::translate("BuzzImport", "Niepoprawny arkusz obrazków SDI."));
@@ -593,7 +593,7 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                                     {"slot", int(word(mr + 10))}, {"aspect", int(quint8(b[mr + 14]))}};
                     if (type == 1 || type == 2) {
                         const auto entry = type == 1 ? musicEntry(language, asset)
-                            : language + "/QUESTIONASSETS/VIDEO/" + QString::number(1000000ull + asset) + ".sdi";
+                                                     : existingMovieEntry(archive, language, asset);
                         if (archive.entries.contains(entry)) {
                             ref["entry"] = entry;
                             ref["archive"] = source.label;

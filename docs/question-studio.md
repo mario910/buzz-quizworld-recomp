@@ -228,9 +228,11 @@ and their reasons. Select an entry to open the question in the editor. Empty
 translations for the selected language are counted separately. The project keeps
 all questions, and a question can be included after fixing it and rebuilding.
 If every question is excluded, Studio preserves the previous output.
-Images retain their proportions in a 16:9 letterboxed canvas.
-An attached video takes precedence over the still image. For short clips (up to
-30 seconds, with an audio track), FFmpeg supplies the MPEG-1 video and stereo
+Images retain their proportions in a 16:9 letterboxed canvas. Studio supports
+up to 2,278 distinct images per pack.
+An attached video takes precedence over the still image. Studio supports up to
+2,048 distinct clips per pack and up to 120 seconds per clip, within the
+4 GiB ZIP pack size limit. FFmpeg supplies the MPEG-1 video and stereo
 48 kHz ADX audio. Studio writes a native `.sdi` movie using metadata from the
 selected Quiz World `PACK0100` template. A template without a compatible movie
 header reports an error rather than silently substituting a still. The

@@ -14,6 +14,8 @@
 
 // Bounds-checked ZIP and PS2 BPAK reader and binary primitives.
 namespace studio::pack {
+inline constexpr quint32 MaxArchiveEntryBytes = 512u * 1024 * 1024;
+inline constexpr quint64 MaxSdiPicturePixels = 512ull * 1024 * 1024;
 [[noreturn]] inline void fail(const QString &message) { throw std::runtime_error(message.toStdString()); }
 inline void check(const QByteArray &b, qint64 off, qint64 size) {
     if (off < 0 || size < 0 || off > b.size() || size > b.size() - off)
@@ -29,9 +31,15 @@ inline quint32 u32(const QByteArray &b, qint64 off, bool be = false) {
     return be ? qFromBigEndian<quint32>(b.constData() + off)
               : qFromLittleEndian<quint32>(b.constData() + off);
 }
+inline QString questionAssetStem(quint32 asset) {
+    // Quiz World's "1%06d" uses six digits as a minimum width.
+    return QLatin1Char('1') + QString::number(asset).rightJustified(6, '0');
+}
 inline QString musicEntry(const QString &language, quint32 asset) {
-    // Quiz World formats the resource name as "1%06d", including for IDs above six digits.
-    return language + "/QUESTIONASSETS/MUSIC/STREAMED/1" + QString::number(asset).rightJustified(6, '0') + ".rsf";
+    return language + "/QUESTIONASSETS/MUSIC/STREAMED/" + questionAssetStem(asset) + ".rsf";
+}
+inline QString movieEntry(const QString &language, quint32 asset) {
+    return language + "/QUESTIONASSETS/VIDEO/" + questionAssetStem(asset) + ".sdi";
 }
 constexpr qint64 maxMusicBytes = 16ll * 1024 * 1024;
 inline bool isStreamedMusic(const QByteArray &bytes) {
@@ -185,7 +193,7 @@ class Archive {
         if ((e.method && !(allowDeflate && e.method == 8)) || (e.flags & 1))
             fail(QCoreApplication::translate("BuzzImport",
                                              "Obsługiwane są nieszyfrowane paczki ZIP bez kompresji."));
-        if (e.size > 512u * 1024u * 1024u)
+        if (e.size > MaxArchiveEntryBytes)
             fail(QCoreApplication::translate("BuzzImport", "Wpis paczki przekracza 512 MB."));
         if (rawEntries) {
             if (!file.seek(e.offset))
@@ -211,4 +219,11 @@ class Archive {
         return b;
     }
 };
+inline QString existingMovieEntry(const Archive &archive, const QString &language, quint32 asset) {
+    const auto path = movieEntry(language, asset);
+    if (asset < 1000000 || archive.entries.contains(path))
+        return path;
+    // Older Studio builds used addition instead of a prefix for large movie IDs.
+    return language + "/QUESTIONASSETS/VIDEO/" + QString::number(1000000ull + asset) + ".sdi";
+}
 } // namespace studio::pack

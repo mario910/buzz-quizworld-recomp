@@ -43,7 +43,7 @@ import sdi  # noqa: E402
 from make_test_pack import write_stored_zip  # noqa: E402
 
 LANG_CODES = {"pl": "POL", "ru": "RUS", "cs": "CZE", "el": "GRC", "hr": "CRO"}
-MAX_PICTURES = 427            # SDI index area 0x50..0x800 holds 428 entries, frame 0 is the placeholder
+MAX_PICTURES = sdi.MAX_PICTURE_FRAMES - 1  # Frame 0 is the placeholder.
 MAX_CATEGORY_ID = 999         # AddQuestionCategoryItem silently rejects ids outside 1..999
 
 

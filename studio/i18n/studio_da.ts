@@ -1800,8 +1800,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Pakken indeholder for mange forskellige spørgsmålsvideoer.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>En pakke kan højst indeholde %1 forskellige spørgsmålsvideoer.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>En spørgsmålsvideo skal indeholde et videospor og må højst vare 30 sekunder.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>En spørgsmålsvideo skal indeholde et videospor og må højst vare %1 sekunder.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Kategoribasen er i konflikt med spilskabelonen.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>En pakke kan højst indeholde 427 forskellige billeder.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>En pakke kan højst indeholde %1 forskellige billeder.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

@@ -358,7 +358,8 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
         QMap<int, int> categoryCounts;
         auto add = [&](int sec, quint64 value, int bytes) { put(sections[sec], value, bytes, be); };
         for (int slot : mediaSlots.keys()) {
-            const int type = slot >= FirstMusicAsset ? 1 : slot >= FirstMovieAsset ? 2 : 3;
+            const bool movie = slot >= FirstExtendedMovieAsset || (slot >= FirstMovieAsset && slot < FirstMusicAsset);
+            const int type = movie ? 2 : slot >= FirstMusicAsset ? 1 : 3;
             add(0, slot, 4);
             add(0, slot, 4);
             add(0, 0, 2);

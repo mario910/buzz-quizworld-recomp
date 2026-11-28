@@ -815,7 +815,7 @@ QByteArray readQuestionMedia(const QString &sourcePath, const QString &packLabel
                 break;
             }
     }
-    if (item == archive->entries.constEnd() || item->size > 128 * 1024 * 1024)
+    if (item == archive->entries.constEnd() || item->size > pack::MaxArchiveEntryBytes)
         fail(tr("Wskazanego klipu SDI brakuje lub jest za duży."));
     return archive->read(item.key());
 }
