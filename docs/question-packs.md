@@ -259,6 +259,41 @@ can select a subcategory, and the native round lookup needs a record for that
 exact ID. Missing records leave zero choices and can repeatedly select the
 first round. Each category record references its containing subject file.
 
+## Quiz TV round types in a pack
+
+Question Studio keeps Quiz TV questions with several correct answers ("all that
+apply") and with picture answers, and builds them into rounds of their own.
+Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs):
+
+- **The pack game plan.** The menu starts a pack game with
+  `SetGameLaunch('GAMEPLAN_PACK_4P', <pack 4p game>)`. That design comes from
+  `gameplans.clu`; a pack's own `AddGamePlanRounds` calls do not change it.
+  `CreateGamePlanDesign` does not replace an existing design;
+  `FlushGamePlanDesign(name)` starts it afresh (the title uses it for
+  `GAMEPLAN_CUSTOM`). The pack re-saves the stock design with
+  `AllThatApply` added to the first choice phase and `PointStealer` to the second.
+- **Lua source in a pack.** A pack `.clu` may be Lua source; the title compiles it.
+  Pack scripts (`<LANG>/SCRIPTS/name.clu`) are found by name during a game too.
+- **All that apply.** Quiz World still ships `AllThatApplyRoundStart`,
+  `AllThatApplyRound` and the natives they use, but registers no such type. The
+  pack calls `AddRoundType(20, 'AllThatApply', …)` and starts the round through its
+  own `BuzzAllThatApplyRoundStart`, which supplies three helpers Quiz World
+  dropped. `SetTheme.Resources`, `Mix_Studio_Lighting.CutsceneNames` and
+  `RoundBumperOverlays.Rounds` are keyed by round type and the title stops on a
+  missing key, so the script aliases `AllThatApply` to `BoilingPoint`, again
+  after every `IncludeScript` (each round reloads those scripts).
+  Verified: the round starts, plays its questions and the game moves on.
+  Not yet verified: answer input and scoring with several selected answers.
+- **Picture answers.** A Quiz TV question row stores the picture sheet at +20
+  (2 = `pics002.sdi`) and a group at +22; each group is five frames: an overview,
+  then the pictures of answers 1–4 (frame 0 is the placeholder). Answer rows point
+  at media rows (flag 2). The Point Stealer round scripts come from the user's own
+  Quiz TV copy (`--quiztv` / `BuildRequest::quizTvSource`), renamed to
+  `BuzzQtvPointStealerRound*`; nothing from Quiz TV is stored in this repository.
+  Not yet tested in game.
+- Quiz World lacks the Quiz TV round bumper films and music (`BQC-RB_*_ATA.sdi`,
+  `BQC-BL_ATA*.rsf`); the round still runs without them.
+
 ## Limitations and debugging
 
 Buzz defaults to `PS3_CAMERA=0` and skips the PS Eye photo scene.

@@ -63,6 +63,7 @@ int main(int argc, char **argv) {
                                    500 + (request.number - 101) * 100)))
                             .toInt();
                     request.runtimeRoot = option("--runtime");
+                    request.quizTvSource = option("--quiztv");
                     request.titleId = option("--title-id", "BCES00647");
                     request.install = args.contains("--install");
                     result = studio::buildPack(request);

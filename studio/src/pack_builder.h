@@ -7,6 +7,10 @@ namespace studio {
 struct BuildRequest {
     Document document;
     QString templatePath, outputDirectory, ffmpeg, runtimeRoot, titleId = "BCES00647";
+    // The user's own Buzz! Quiz TV copy (disc image, extracted disc folder or its
+    // GAME/GLOBALSCRIPTS.PAK). Needed only for questions with picture answers:
+    // their Point Stealer round scripts are taken from it, never shipped here.
+    QString quizTvSource;
     int number = 103, categoryBase = 700;
     bool install = false;
     bool skipInvalid = false;

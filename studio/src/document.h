@@ -10,9 +10,32 @@ enum class QuestionContentType { Text, Picture, Video };
 struct Question {
     QString id, text, category, topic, image, speech, video, music, ttsText, source, language = QStringLiteral("pl");
     QStringList answers;
-    int correct = 0, difficulty = 2, subjectId = 0, categoryId = 0;
+    // `correct` is the first correct answer. `correctMask` (bit i = answer i) is
+    // set only when two or more answers are correct ("all that apply" questions).
+    int correct = 0, correctMask = 0, difficulty = 2, subjectId = 0, categoryId = 0;
+    // Four pictures shown instead of the answer texts (Quiz TV Point Stealer
+    // style); empty for ordinary questions.
+    QStringList answerImages;
     QJsonObject extra;
     QJsonObject translations;
+    bool multipleCorrect() const { return correctMask != 0; }
+    bool pictureAnswers() const { return !answerImages.isEmpty(); }
+    bool isCorrect(int answer) const {
+        return correctMask ? (correctMask >> answer) & 1 : answer == correct;
+    }
+    // Answer order in a built pack: the correct answer first, like the original
+    // games (the game shuffles it), or the project order for several correct ones.
+    QVector<int> writtenAnswerOrder() const {
+        if (correctMask)
+            return {0, 1, 2, 3};
+        QVector<int> order{correct};
+        for (int i = 0; i < 4; ++i)
+            if (i != correct)
+                order << i;
+        return order;
+    }
+    // Sets the correct answers from a bit mask; one bit keeps a plain question.
+    void setCorrectAnswers(int mask);
     QJsonArray sourceMedia() const;
     QJsonObject sourceMusic() const;
     bool usesMusic() const;
@@ -24,6 +47,8 @@ struct Question {
     QJsonObject json(const QString &baseDir = {}) const;
     QJsonObject localized(const QString &baseDir = {}) const;
     void loadLocalized(const QJsonObject &value);
+    // Reads correct_indices and answer_images of a localized object.
+    void loadAnswerExtras(const QJsonObject &value);
     void switchLanguage(const QString &code);
     QStringList languages() const;
     QStringList sourceCategoryPath() const;

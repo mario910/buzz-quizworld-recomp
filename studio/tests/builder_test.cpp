@@ -1118,6 +1118,60 @@ class BuilderTest final : public QObject {
         }
         QVERIFY_EXCEPTION_THROWN(studio::serialize(req.document, {}, true), std::runtime_error);
     }
+    void buildsAllThatApplyQuestionsIntoTheirOwnRound() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        auto multiple = req.document.questions.first();
+        multiple.id = "all-that-apply";
+        multiple.text = "Which are vowels?";
+        multiple.answers = QStringList{"A", "B", "E", "K"};
+        multiple.setCorrectAnswers(0b0101);
+        req.document.questions << multiple;
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.rounds, 3);
+        Archive archive(result.path);
+        QStringList special;
+        for (const auto &name : archive.entries.keys())
+            if (name.startsWith("ENG/ROUNDS/p103a_") && name.endsWith(".qak"))
+                special << name;
+        QCOMPARE(special.size(), 1);
+        const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QVERIFY(!types.startsWith("\x1bLua")); // Lua source, compiled by the title.
+        QVERIFY(types.contains("AddRoundType(20, 'AllThatApply'"));
+        QVERIFY(types.contains("FlushGamePlanDesign('GAMEPLAN_PACK_4P')"));
+        QVERIFY(types.contains("AddGamePlanDesignPhasedRound('AllThatApply')"));
+        const auto start = archive.read("ENG/SCRIPTS/buzzallthatapplyroundstart.clu");
+        QVERIFY(start.contains("IncludeScript('AllThatApplyRoundStart')"));
+        QVERIFY(start.contains("RoundBumperOverlays.Rounds, 'AllThatApply', 'BoilingPoint'"));
+        const auto registration = readLua(archive.read("ENG/SCRIPTS/register.clu"));
+        QVERIFY(registration.constants.contains(QVariant(QString("Generated/BuzzRoundTypes"))));
+        const auto setup = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
+        QVERIFY(setup.constants.contains(QVariant(QString("AllThatApply"))));
+        QVERIFY(setup.constants.contains(QVariant(special.first().section('/', -1).chopped(4))));
+        const auto imported = studio::importBuzz(result.path, "en", false);
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        const auto found = std::find_if(imported.document.questions.cbegin(), imported.document.questions.cend(),
+                                        [](const studio::Question &q) { return q.text == "Which are vowels?"; });
+        QVERIFY(found != imported.document.questions.cend());
+        QCOMPARE(found->answers, (QStringList{"A", "B", "E", "K"}));
+        QCOMPARE(found->correctMask, 0b0101);
+
+        // Picture answers need the user's Quiz TV round scripts.
+        auto pictures = request(temp.path());
+        auto picture = pictures.document.questions.first();
+        picture.id = "picture-answers";
+        const auto image = temp.filePath("answer.png");
+        QImage canvas(64, 64, QImage::Format_RGB32);
+        canvas.fill(Qt::red);
+        QVERIFY(canvas.save(image));
+        picture.answerImages = QStringList{image, image, image, image};
+        pictures.document.questions << picture;
+        const auto refused = studio::buildPack(pictures);
+        QVERIFY(!refused.ok());
+        QVERIFY(refused.error.contains("Buzz! Quiz TV"));
+    }
     void recoversMusicFromQuizWorldIsoAndBuildsItSeparatelyFromNarration() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());

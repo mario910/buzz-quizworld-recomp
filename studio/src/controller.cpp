@@ -35,8 +35,8 @@ QString displaySource(const QString &source) {
 }
 bool textValid(const studio::Question &q) {
     return !q.text.trimmed().isEmpty() && q.correct >= 0 && q.correct < 4 && q.answers.size() == 4 &&
-           std::none_of(
-               q.answers.begin(), q.answers.end(), [](const QString &s) { return s.trimmed().isEmpty(); });
+           (q.pictureAnswers() || std::none_of(q.answers.begin(), q.answers.end(),
+                                               [](const QString &s) { return s.trimmed().isEmpty(); }));
 }
 bool emptyTranslation(const QJsonObject &value) {
     for (const auto &key : {"question", "image", "speech", "video", "music", "topic", "tts_text"})
@@ -755,8 +755,32 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         if (!original.isEmpty() && !q.extra["source_category_path"].isArray())
             q.extra["source_category_path"] = QJsonArray::fromStringList(original);
     }
-    if (patch.contains("correct_index"))
+    if (patch.contains("correct_index")) {
         q.correct = std::clamp(patch["correct_index"].toInt(), 0, 3);
+        q.correctMask = 0;
+    }
+    if (patch.contains("correct_mask"))
+        q.setCorrectAnswers(patch["correct_mask"].toInt());
+    if (patch.contains("answer_images")) {
+        q.answerImages.clear();
+        const auto images = patch["answer_images"].toStringList();
+        if (images.size() == 4 && std::any_of(images.begin(), images.end(),
+                                              [](const QString &path) { return !path.isEmpty(); }))
+            for (const auto &path : images)
+                q.answerImages << (path.isEmpty() ? QString() : studio::localPath(path));
+    }
+    if (patch.contains("answer_image_index")) {
+        const int i = patch["answer_image_index"].toInt();
+        if (i >= 0 && i < 4) {
+            if (q.answerImages.size() != 4)
+                q.answerImages = QStringList{"", "", "", ""};
+            const auto path = patch["answer_image"].toString();
+            q.answerImages[i] = path.isEmpty() ? QString() : studio::localPath(path);
+            if (std::all_of(q.answerImages.begin(), q.answerImages.end(),
+                            [](const QString &p) { return p.isEmpty(); }))
+                q.answerImages.clear();
+        }
+    }
     if (patch.contains("tts_text"))
         q.ttsText = patch["tts_text"].toString();
     if (patch.contains("image"))

@@ -347,6 +347,8 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
         for (const int media : mediaAssets(q))
             if (media)
                 mediaSlots.insert(media, 0);
+        for (const int slot : q.answerPictures)
+            mediaSlots.insert(slot, 0);
     }
     int mediaRow = 0;
     for (auto &row : mediaSlots)
@@ -373,8 +375,9 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
             const auto media = mediaAssets(q);
             const int mediaCount = int(std::count_if(media.begin(), media.end(), [](int asset) { return asset != 0; }));
             const int base = i * 6;
-            if (q.answers.size() != 4)
+            if (q.answers.size() != 4 || (!q.answerPictures.isEmpty() && q.answerPictures.size() != 4))
                 fail(QCoreApplication::translate("PackBuilder", "Wymagane są cztery odpowiedzi."));
+            const bool pictureAnswers = !q.answerPictures.isEmpty();
             add(1, q.id, 4);
             sections[1] += language.toLatin1() + '\0';
             add(1, 0, 4);
@@ -382,10 +385,11 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
             add(1, mediaCount ? counts[2] : 0xffff, 2);
             add(1, i * 2, 2);
             add(1, i * 2, 2);
-            add(1, 0, 2);
-            add(1, 0x7ffe, 2);
+            // Quiz TV picture answers: sheet number and frame group (as in its packs).
+            add(1, pictureAnswers ? q.answerSheet : 0, 2);
+            add(1, pictureAnswers ? q.answerGroup : 0x7ffe, 2);
             add(1, i * 4, 2);
-            add(1, mediaCount ? 0 : 8, 2);
+            add(1, pictureAnswers ? 12 : mediaCount ? 0 : 8, 2);
             for (int v : {0, 1 + ((i + 1) % 6), q.difficulty, 1, mediaCount, 2, 2, 4})
                 add(1, v, 1);
             ++counts[1];
@@ -405,9 +409,12 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
                 add(3, 0, 1);
                 ++counts[3];
             }
+            const int correct = q.correctMask ? q.correctMask : 1;
             for (int a = 0; a < 4; ++a) {
-                add(4, base + 3 + a, 2);
-                add(4, a ? 1 : 5, 1);
+                // Flags: bit 0 text answer, bit 1 picture answer (the value is a
+                // media row), bit 2 correct.
+                add(4, pictureAnswers ? mediaSlots[q.answerPictures[a]] : base + 3 + a, 2);
+                add(4, (pictureAnswers ? 2 : 1) | (((correct >> a) & 1) ? 4 : 0), 1);
                 add(4, 0, 1);
                 ++counts[4];
             }
