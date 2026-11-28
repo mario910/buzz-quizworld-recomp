@@ -2,8 +2,8 @@
 
 The arithmetic adapter changes six scalar-reference FP operations. Reciprocal
 estimates/interpolation/conversions keep their integer reference helpers. A
-separate, default-OFF EU100 descriptor-request hook is emitted for the audited
-0x3A10 routine; its native plan retains actual ordered MFC commands and exits.
+separate descriptor-request hook is emitted at the audited entry for each
+layout (0x3A10 on disc, 0x39E0 in 1.02); its native plan retains actual ordered MFC commands and exits.
 """
 
 from pathlib import Path as _Path

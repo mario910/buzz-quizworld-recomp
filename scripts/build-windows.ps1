@@ -36,10 +36,10 @@ $projectRoot = (Split-Path -Parent $PSScriptRoot)
 
 $ErrorActionPreference = 'Stop'
 if ($NativeImage39Request -and !$NativeImage39) {
-    throw 'NativeImage39Request requires NativeImage39 and the pinned EU 1.00 profile.'
+    throw 'NativeImage39Request requires NativeImage39 and a verified image 39 profile.'
 }
 if ($NativeImage39Bounds -and !$NativeImage39) {
-    throw 'NativeImage39Bounds requires NativeImage39 and the pinned EU 1.00 profile.'
+    throw 'NativeImage39Bounds requires NativeImage39 and a verified image 39 profile.'
 }
 if($ReferenceOnly) {
     if($NativeCompletion -or $NativeImage40 -or $NativeImage39 -or $NativeImage39Request -or $NativeImage39Bounds -or $NativeImage36 -or $NativeImage7 -or $MStreamModules -or $StageF -or $NativeGeometry -or $GeometryIndexCache -or $GeometryHostCommands -or $GeometryZeroVertexPadding -or $SpuJobReturn -or $MergeGeometry -or $FusedGeometry) {
@@ -183,6 +183,9 @@ if ($FusedGeometry) {
     if ($LASTEXITCODE) { throw "Fused geometry generation failed: $LASTEXITCODE" }
     $geometryOverride = Join-Path $experimentRoot 'analysis\fused-geometry\spu_recomp.c'
 }
+$updateGeometry = $StageF -and $generation.family -eq 'quizworld-102-verified' -and $DesktopOptimizations -and
+    $VulkanExperimental -and $NativeSpuFloat -and $ResultGuardFP -and $SpuIsa -eq 'avx2' -and
+    -not $SpuLsDebugHooks -and -not $ProducerTrace -and -not $VideoTrace
 if ($StageF) {
     $geometryLift = Join-Path $experimentRoot 'port/spu/buzz_job_6eba/spu_recomp.c'
     $geometryPhase2 = $NativeSpuFloat.IsPresent -and $SpuIsa -in @('avx2','avx512') -and
@@ -200,7 +203,9 @@ if ($StageF) {
         $NativeCompletion -and $NativeImage40 -and $NativeImage39 -and
         $NativeImage36 -and $NativeImage7 -and $MStreamModules
     $geometryGenerator = if ($geometryJobProfile) { 'generate-geometry-phase3.py' } elseif ($geometryPhase2) { 'generate-geometry-phase2.py' } else { 'generate-geometry-stagef.py' }
-    & (Join-Path $toolScripts 'python.exe') (Join-Path $experimentRoot "tools/codegen/$geometryGenerator")
+    $geometryArgs = @()
+    if ($updateGeometry) { $geometryArgs += '--update-host' }
+    & (Join-Path $toolScripts 'python.exe') (Join-Path $experimentRoot "tools/codegen/$geometryGenerator") @geometryArgs
     if ($LASTEXITCODE) { throw "Stage F/geometry generation failed: $LASTEXITCODE" }
     $geometryOverride = Join-Path $experimentRoot $(if ($geometryJobProfile) { 'analysis/native-geometry/phase3/spu_recomp.c' } elseif ($geometryPhase2) { 'analysis/native-geometry/phase2/spu_recomp.c' } else { 'analysis/stagef-geometry/spu_recomp.c' })
 }
@@ -209,7 +214,10 @@ if ($MergeGeometry) {
     if ($LASTEXITCODE) { throw "Merged geometry generation failed: $LASTEXITCODE" }
     $geometryOverride = Join-Path $experimentRoot 'analysis\merged-geometry\spu_recomp.c'
 }
-if ($geometryJobProfile) {
+$updateAnimation = $generation.family -eq 'quizworld-102-verified' -and $DesktopOptimizations -and
+    $VulkanExperimental -and $NativeImage40 -and $NativeSpuFloat -and $ResultGuardFP -and
+    $SpuIsa -eq 'avx2' -and -not $SpuLsDebugHooks -and -not $ProducerTrace -and -not $VideoTrace
+if ($geometryJobProfile -or $updateAnimation) {
     # The same qualified build now includes the whole animation job. Keep
     # every generated adapter/evidence binding immutable across rebuilds.
     $animationAdapter = Join-Path $experimentRoot ('analysis/native-geometry/phase4/runtime-adapter-build-' + [guid]::NewGuid().ToString('N'))
@@ -227,7 +235,7 @@ $configureOptions=@(
     "-DBUZZ_EXPERIMENTAL_VULKAN=$($VulkanExperimental.IsPresent)",
     "-DPORT_HOST_PROFILE_DIR=$hostProfile", "-DPORT_SPU_ISA=$SpuIsa",
     "-DPORT_NATIVE_SPU_FLOAT=$($NativeSpuFloat.IsPresent)", "-DPORT_RTZ_RESULT_GUARD=$($ResultGuardFP.IsPresent)",
-    "-DPORT_NATIVE_JOB_DEFAULTS=$animationJobProfile",
+    "-DPORT_NATIVE_JOB_DEFAULTS=$geometryJobProfile", "-DPORT_ANIMATION_JOB_DEFAULT=$(if ($updateAnimation) { 1 })",
     "-DPORT_NATIVE_JOB_PROFILE=$nativeRuntimeProfile",
     "-DPORT_SPU_LS_DEBUG_HOOKS=$($SpuLsDebugHooks.IsPresent)", "-DPORT_SPU_OPT=$SpuOpt",
     "-DPORT_OPTIMIZE_PPU_HOT_PATHS=$($HotPpu.IsPresent)", "-DPORT_GEOMETRY_SOURCE=$geometryOverride",
@@ -252,7 +260,10 @@ if ($DesktopOptimizations -and !$ProducerTrace -and $generation.family -in @('qu
     $adapterArgs += '--studio'
     if ($completionOverride) { $adapterArgs += @('--completion', $completionOverride) }
 }
+$updateMedia = $desktopVulkan -and $generation.family -eq 'quizworld-102-verified' -and $MStreamModules -and $SpuIsa -in @('avx2','avx512')
 if ($desktopVulkan -and $generation.family -eq 'quizworld-102-verified') { $adapterArgs += '--native-video' }
+if ($updateGeometry) { $adapterArgs += '--update-geometry' }
+if ($updateMedia) { $adapterArgs += '--update-audio' }
 if ($desktopVulkan) { $adapterArgs += '--renderer' }
 if ($optimizedVulkan) { $adapterArgs += '--optimized-vulkan' }
 $optionFile = [IO.Path]::GetTempFileName()
@@ -264,14 +275,14 @@ try {
     Remove-Item -LiteralPath $optionFile
 }
 $configureOptions += @(
-    "-DBUZZ_DMA_DIAGNOSTICS_OPTIN=$desktopVulkan", "-DBUZZ_GEOMETRY_SCALAR_GATHER=$optimizedVulkan",
-    "-DBUZZ_AUDIO_X86_RTZ=$optimizedVulkan", "-DBUZZ_SPU_DIRECT_HOPS=$desktopVulkan",
+    "-DBUZZ_DMA_DIAGNOSTICS_OPTIN=$desktopVulkan", "-DBUZZ_GEOMETRY_SCALAR_GATHER=$($optimizedVulkan -or $updateGeometry)",
+    "-DBUZZ_AUDIO_X86_RTZ=$($optimizedVulkan -or $updateMedia)", "-DBUZZ_SPU_DIRECT_HOPS=$desktopVulkan",
     "-DBUZZ_GEOMETRY_CULL_COMPACT=ON",
-    "-DBUZZ_GEOMETRY_INDEX_CACHE=$($optimizedVulkan -or $GeometryIndexCache)",
-    "-DBUZZ_GEOMETRY_HOST_COMMANDS=$($optimizedVulkan -or $GeometryHostCommands)",
-    "-DBUZZ_GEOMETRY_ZERO_VERTEX_PADDING=$($optimizedVulkan -or $GeometryZeroVertexPadding)",
-    "-DBUZZ_IMAGE39_NATIVE_REQUEST=$($optimizedVulkan -or $NativeImage39Request)",
-    "-DBUZZ_IMAGE39_NATIVE_BOUNDS=$($optimizedVulkan -or $NativeImage39Bounds)"
+    "-DBUZZ_GEOMETRY_INDEX_CACHE=$($optimizedVulkan -or $updateGeometry -or $GeometryIndexCache)",
+    "-DBUZZ_GEOMETRY_HOST_COMMANDS=$($optimizedVulkan -or $updateGeometry -or $GeometryHostCommands)",
+    "-DBUZZ_GEOMETRY_ZERO_VERTEX_PADDING=$($optimizedVulkan -or $updateGeometry -or $GeometryZeroVertexPadding)",
+    "-DBUZZ_IMAGE39_NATIVE_REQUEST=$($optimizedVulkan -or ($updateGeometry -and $NativeImage39) -or $NativeImage39Request)",
+    "-DBUZZ_IMAGE39_NATIVE_BOUNDS=$($optimizedVulkan -or ($updateGeometry -and $NativeImage39) -or $NativeImage39Bounds)"
 )
 & cmake -S $port -B $build -G Ninja @configureOptions
 if ($LASTEXITCODE) { throw "CMake configuration failed: $LASTEXITCODE" }
@@ -292,13 +303,16 @@ if($generation) {
     $renderer=if($VulkanExperimental){'vulkan'}else{'d3d12'}
     $boundRuntimeDefaults=$runtimePlan | ConvertFrom-Json
     $buildManifest=@{family=$generation.family;elf_sha256=$generation.elf_sha256;exe_sha256=(Get-BuzzFileSha256 -Path $expectedExe);renderer=$renderer;standalone=$Standalone.IsPresent;runtime_defaults=$boundRuntimeDefaults}
+    if ($updateGeometry) { $buildManifest.geometry_job_profile='update-host-geometry-v3' }
     if($geometryJobProfile) {
         $buildManifest.geometry_job_profile='host-groups-v1'
     }
     if($animationJobProfile) {
         $buildManifest.animation_job_profile='host-soa-v1'
-        $buildManifest.runtime_defaults=@{}
-        $buildManifest.embedded_runtime_profile=$nativeRuntimeProfile
+        if ($geometryJobProfile) {
+            $buildManifest.runtime_defaults=@{}
+            $buildManifest.embedded_runtime_profile=$nativeRuntimeProfile
+        }
     }
     $buildManifest |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'game-build.json') -Encoding UTF8

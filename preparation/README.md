@@ -19,7 +19,7 @@ ISO9660/Joliet bridges, including hybrid UDF images with a readable bridge.
 
 **Prefer the original-disc EU or US 1.00 for normal preparation.** These are
 the primary optimization targets. Leave **Game update (optional)** empty in
-the wizard, or omit `--update` on the command line. EU 1.02 remains a separate
+the wizard, or omit `--update` on the command line. The four supported regional 1.02 updates share a separate
 compatibility profile and does not receive the full 1.00 native-job profile.
 The full EU/US geometry and animation path is qualified on Windows/Vulkan/AVX2;
 Linux and Android have separate profiles. See the [main build and play guide](../README.md)

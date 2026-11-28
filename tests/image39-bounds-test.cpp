@@ -14,6 +14,12 @@
 #include <cfenv>
 #include <vector>
 static bool native_guard = true;
+#if defined(BUZZ_IMAGE39_LAYOUT_102) && BUZZ_IMAGE39_LAYOUT_102
+constexpr unsigned table_delta = 0x80, entry_pc = 0x5d0, return_pc = 0x2150;
+#else
+constexpr unsigned table_delta = 0, entry_pc = 0x5c0, return_pc = 0x2178;
+#endif
+
 extern "C"
 {
     extern int buzz_image39_bounds_mode;
@@ -50,7 +56,7 @@ static void setup(spu_context &c, const Case &k)
     c.ls = c.ls_store;
     c.image_id = 39;
     c.host_depth = 1;
-    c.pc = 0x5c0;
+    c.pc = entry_pc;
     memcpy(c.gpr, k.before, sizeof c.gpr);
     memcpy(c.ls, k.input, SPU_LS_SIZE);
 }
@@ -127,9 +133,9 @@ int main(int argc, char **argv)
             {0, 1, 2, 3, 16, 17, 18, 19, 4, 5, 6, 7, 20, 21, 22, 23},
             {0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 128, 128, 128, 128}};
         for (unsigned i = 0; i < 8; ++i)
-            memcpy(k->input + addresses[i], masks[i], 16);
+            memcpy(k->input + addresses[i] - table_delta, masks[i], 16);
         // One valid synthetic seed for admission/fallback checks without captures.
-        k->before[0]._u32[0] = 0x2178;
+        k->before[0]._u32[0] = return_pc;
         k->before[3]._u32[0] = 8;
         k->before[5]._u32[0] = 0x10000;
         k->before[6]._u32[0] = 0x11000;
@@ -173,9 +179,9 @@ int main(int argc, char **argv)
             memcpy(k->input + at, &v, 4);
         }
         for (unsigned at : {0x5c30u, 0x5c40u, 0x5c80u, 0x5d00u, 0x5d10u, 0x5d20u, 0x5d40u, 0x5d50u})
-            memcpy(k->input + at, cases[0]->input + at, 16);
+            memcpy(k->input + at - table_delta, cases[0]->input + at - table_delta, 16);
         const unsigned count = 1 + n % 33;
-        k->before[0]._u32[0] = 0x2178;
+        k->before[0]._u32[0] = return_pc;
         k->before[3]._u32[0] = count;
         k->before[5]._u32[0] = 0x10000;
         k->before[6]._u32[0] = 0x11000;
@@ -248,8 +254,8 @@ int main(int argc, char **argv)
         auto k = std::make_unique<Case>();
         memset(k.get(), 0, sizeof *k);
         for (unsigned at : {0x5c30u, 0x5c40u, 0x5c80u, 0x5d00u, 0x5d10u, 0x5d20u, 0x5d40u, 0x5d50u})
-            memcpy(k->input + at, cases[0]->input + at, 16);
-        k->before[0]._u32[0] = 0x2178;
+            memcpy(k->input + at - table_delta, cases[0]->input + at - table_delta, 16);
+        k->before[0]._u32[0] = return_pc;
         k->before[3]._u32[0] = count;
         k->before[5]._u32[0] = 0x10000;
         k->before[6]._u32[0] = 0x20000;
@@ -293,7 +299,7 @@ int main(int argc, char **argv)
         if (kind == 10)
             a->gpr[13]._u32[0] = spu_ls_read128(a.get(), a->gpr[6]._u32[0])._u32[0];
         if (kind == 11)
-            a->gpr[13]._u32[0] = 0x5d00;
+            a->gpr[13]._u32[0] = 0x5d00 - table_delta;
         if (kind == 12)
         {
             a->gpr[13]._u32[0] = SPU_LS_SIZE - 4;
@@ -302,7 +308,7 @@ int main(int argc, char **argv)
         if (kind == 13)
             a->gpr[13]._u32[0] |= 1;
         if (kind == 14)
-            a->ls[0x5d10] ^= 1;
+            a->ls[0x5d10 - table_delta] ^= 1;
         if (kind == 15)
             a->event_mask = 1;
         if (kind == 16)

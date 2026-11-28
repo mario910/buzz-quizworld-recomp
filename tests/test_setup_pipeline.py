@@ -20,7 +20,9 @@ from Crypto.Cipher import AES
 from launcher import disc_keys
 from launcher import setup_pipeline as pipeline
 from launcher.disc_image import PS3_MARKER, SECTOR_SIZE, _SectorReader, encrypted_regions
-from launcher.game_profiles import PROFILES, identify
+from launcher.game_profiles import identify
+from launcher.paths import EXPECTED_ELF_SHA256
+from tools.codegen.disc100_profiles import EU100_SHA256
 
 
 def sfo(title="BCES00647"):
@@ -175,18 +177,38 @@ class SetupTests(unittest.TestCase):
         source, workspace = self.root / "Patched", self.root / "workspace"
         source.mkdir()
         workspace.mkdir()
-        for name in pipeline.UPDATE_102_FILES:
+        files = [lang + suffix for lang in ("GLOBAL", "CRO", "CZE", "GRC", "POL", "RUS")
+                 for suffix in (".EDAT", "SCRIPTS.SDAT")]
+        for name in files:
             (source / name).write_bytes(b"synthetic update")
         (source / "GLOBAL.EDAT.dec").write_bytes(b"stale plaintext cache")
         (source / "profile.dat").write_bytes(b"not an update asset")
         pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)
         target = workspace / "runtime/dev_hdd0/game/BCES00647/USRDIR/Patched"
-        self.assertEqual(sorted(p.name for p in target.iterdir()), sorted(pipeline.UPDATE_102_FILES))
+        self.assertEqual(sorted(p.name for p in target.iterdir()), sorted(files))
         pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)  # safe resume
         (target / "GLOBAL.EDAT").write_bytes(b"user modified")
         with self.assertRaisesRegex(ValueError, "changed"):
             pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)
         self.assertEqual((target / "GLOBAL.EDAT").read_bytes(), b"user modified")
+
+    def test_regional_update_banks_are_installed_under_the_disc_title(self):
+        for title, banks in (("BCES00440", ("AUS", "GBR", "INE")),
+                             ("BCES00644", ("DEU", "FRA", "INE", "ITA", "NLD")),
+                             ("BCUS98209", ("USA",))):
+            with self.subTest(title=title):
+                source = self.root / title
+                source.mkdir()
+                workspace = self.root / "workspace"
+                names = {bank + suffix for bank in ("GLOBAL", *banks)
+                         for suffix in (".EDAT", "SCRIPTS.SDAT")}
+                for name in names:
+                    (source / name).write_text(name)
+                (source / "POL.EDAT").write_bytes(b"unrelated")
+                pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append, title)
+                installed = workspace / "runtime/dev_hdd0/game" / title / "USRDIR/Patched"
+                self.assertEqual({f.name for f in installed.iterdir()}, names)
+                self.assertFalse((workspace / "runtime/dev_hdd0/game/BCES00647").exists())
 
     def test_missing_update_content_is_rejected_before_any_copy(self):
         source, workspace = self.root / "Patched", self.root / "workspace"
@@ -198,15 +220,21 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(list(workspace.iterdir()), [])
 
     def test_profiles_do_not_confuse_detected_with_buildable(self):
-        self.assertTrue(identify("BCES00647", PROFILES[0].elf_sha256).buildable)
-        self.assertTrue(identify("BCES00647", PROFILES[1].elf_sha256).buildable)
-        self.assertTrue(PROFILES[1].compiler_options()["NativeSpuFloat"])
+        self.assertTrue(identify("BCES00647", EXPECTED_ELF_SHA256).buildable)
+        self.assertTrue(identify("BCES00647", EU100_SHA256).buildable)
+        self.assertTrue(identify("BCES00647", EU100_SHA256).compiler_options()["NativeSpuFloat"])
         for title in ("BCES00644", "BCES00645"):
-            self.assertEqual(identify(title, PROFILES[1].elf_sha256).adapter_family, "quizworld-eu100")
-            with self.assertRaises(ValueError):
-                identify(title, PROFILES[0].elf_sha256)
+            self.assertEqual(identify(title, EU100_SHA256).adapter_family, "quizworld-eu100")
         with self.assertRaises(ValueError):
-            identify("OTHER00001", PROFILES[0].elf_sha256)
+            identify("BCES00645", EXPECTED_ELF_SHA256)
+        for title in ("BCES00440", "BCES00644", "BCUS98209"):
+            profile = identify(title, EXPECTED_ELF_SHA256)
+            reference = identify("BCES00647", EXPECTED_ELF_SHA256)
+            self.assertEqual(profile.adapter_family, reference.adapter_family)
+            self.assertEqual(profile.compiler_options(), reference.compiler_options())
+            self.assertEqual(profile.runtime_defaults, reference.runtime_defaults)
+        with self.assertRaises(ValueError):
+            identify("OTHER00001", EXPECTED_ELF_SHA256)
 
     def test_iso_and_udf_extract_only_game(self):
         for udf, joliet in ((False, False), (True, False), (False, True)):
@@ -232,7 +260,7 @@ class SetupTests(unittest.TestCase):
         inputs = replace(self.inputs(), game=str(image))
         with patch.object(disc_keys, "DISCS", entries), \
              patch.object(disc_keys, "urlopen", side_effect=[URLError("offline"), catalog]) as download, \
-             patch.object(pipeline, "identify", return_value=PROFILES[1]), patch.object(pipeline, "firmware_validator"):
+             patch.object(pipeline, "identify", return_value=identify("BCES00647", EU100_SHA256)), patch.object(pipeline, "firmware_validator"):
             with self.assertRaisesRegex(ValueError, "Could not reach the PS3 disc key catalog"):
                 pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
             session, = (self.root / "runtime/setup/sessions").iterdir()
@@ -263,7 +291,7 @@ class SetupTests(unittest.TestCase):
         inputs = replace(self.inputs(), game=str(image))
         with patch.object(disc_keys, "DISCS", entries), \
              patch.object(disc_keys, "urlopen", side_effect=AssertionError("unexpected download")), \
-             patch.object(pipeline, "identify", return_value=PROFILES[1]), patch.object(pipeline, "firmware_validator"):
+             patch.object(pipeline, "identify", return_value=identify("BCES00647", EU100_SHA256)), patch.object(pipeline, "firmware_validator"):
             with self.assertRaisesRegex(ValueError, "encrypted or damaged.*do not match"):
                 pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
             incomplete, = (self.root / "runtime/setup/sessions").iterdir()
@@ -381,7 +409,7 @@ class SetupTests(unittest.TestCase):
 
     def test_disc_import_only_retained_without_claiming_a_completed_build(self):
         inputs = self.inputs()
-        with patch.object(pipeline, "identify", return_value=PROFILES[1]), patch.object(pipeline, "firmware_validator"):
+        with patch.object(pipeline, "identify", return_value=identify("BCES00647", EU100_SHA256)), patch.object(pipeline, "firmware_validator"):
             pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
         states = list((self.root / "runtime/setup/sessions").glob("*/state.json"))
         self.assertEqual(len(states), 1)
@@ -393,7 +421,7 @@ class SetupTests(unittest.TestCase):
 
     def test_import_resume_and_changed_input(self):
         inputs = self.inputs()
-        with patch.object(pipeline, "identify", return_value=PROFILES[0]), patch.object(pipeline, "firmware_validator"):
+        with patch.object(pipeline, "identify", return_value=identify("BCES00647", EXPECTED_ELF_SHA256)), patch.object(pipeline, "firmware_validator"):
             session, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
             same, again = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, resume=session, build=False)
             self.assertEqual(same, session)
@@ -411,7 +439,7 @@ class SetupTests(unittest.TestCase):
         inputs = self.inputs()
         with patch.object(pipeline, "process", side_effect=AssertionError("unexpected external process")), \
              patch.object(pipeline.subprocess, "Popen", side_effect=AssertionError("unexpected subprocess")), \
-             patch.object(pipeline, "identify", return_value=PROFILES[1]), patch.object(pipeline, "firmware_validator"):
+             patch.object(pipeline, "identify", return_value=identify("BCES00647", EU100_SHA256)), patch.object(pipeline, "firmware_validator"):
             _, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
         self.assertNotIn("helper", state["inputs"])
         self.assertEqual(state["identities"]["importer"], 1)

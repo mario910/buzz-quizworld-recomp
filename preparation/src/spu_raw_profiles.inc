@@ -79,6 +79,8 @@ constexpr UpdateJob updateJobs[] = {
 };
 
 constexpr UpdateEntry updateEntries[] = {
+    {34, 0x1498},
+    {34, 0x1EC0},
     {35, 0x04E0},
     {35, 0x0B90},
     {41, 0x2978},

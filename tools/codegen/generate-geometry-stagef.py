@@ -28,7 +28,9 @@ import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--arm64", action="store_true")
-arm64 = parser.parse_args().arm64
+parser.add_argument("--update-host", action="store_true", help="Bind the 1.02 desktop geometry data path")
+args = parser.parse_args()
+arm64 = args.arm64
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "port/spu/buzz_job_6eba"
@@ -172,6 +174,50 @@ for pc in (() if arm64 else ("6E08",) if disc100 else ("6D28", "6888", "8FD4", "
               + route +
               f"    {probe}_body(ctx);\n}}\n"
               f"static void {probe}_body(spu_context* ctx) {{" + source[m.end():])
+if args.update_host:
+    if disc100 or arm64:
+        raise SystemExit("The update host adapter requires the pinned desktop 1.02 lift")
+    from geometry_update_kernels import bind_update_kernels
+    from geometry_update_ring import bind_update_ring
+    # Specialize the common update ABI. Other job families retain the lift.
+    source = source.replace('#include "spu_recomp.h"',
+                            '#include "spu_recomp.h"\n#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1\n'
+                            '#include "native_geometry_update.h"')
+    source = bind_update_kernels(source, PREFIX)
+    source = bind_update_ring(source, PREFIX)
+    entries = ("AB18", "0C18", "02B0", "AD50", "6558", "2B90", "3770",
+               "2DC0", "5460", "3598", "1308", "0660", "32C8", "27B0")
+    table = "    static const buzz_geometry_job_functions update_functions = {" + ", ".join(
+        PREFIX + pc for pc in entries) + "};"
+    root = PREFIX + "1C30"
+    signature = f"void {root}(spu_context* ctx) {{"
+    if source.count(signature) != 1:
+        raise SystemExit("Missing 1.02 geometry driver")
+    source = source.replace(signature, f"static void {root}_body(spu_context* ctx);\n" + signature +
+                            f"\n{table}\n    buzz_geometry_update_run(ctx, {root}_body, &update_functions);\n}}\n"
+                            f"static void {root}_body(spu_context* ctx) {{")
+    # Original driver paths can still call these command encoders.
+    command_table = ", ".join(PREFIX + pc for pc in ("32C8", "04B0", "0030", "27B0"))
+    for pc, encoder in (("1308", "full"), ("0660", "position")):
+        fn = PREFIX + pc
+        signature = f"void {fn}(spu_context* ctx) {{"
+        if source.count(signature) != 1:
+            raise SystemExit(f"Missing 1.02 command encoder at {pc}")
+        source = source.replace(signature, f"static void {fn}_body(spu_context* ctx);\n" + signature +
+            f"\n    static const buzz_geometry_command_functions commands = {{{command_table}}};" +
+            f"\n    buzz_geometry_job_emit_{encoder}(ctx, {fn}_body, &commands);\n}}\n" +
+            f"static void {fn}_body(spu_context* ctx) {{")
+    for link, callee, native in (
+            ("2104", "AB18", ""), ("2178", "02B0", ""), ("2188", "AD50", ""),
+            ("2194", "6558", "buzz_geometry_update_indices(ctx);"),
+            ("2258", "5460", "buzz_geometry_update_vertices(ctx);")):
+        call = rf"(?m)^        ctx->gpr\[0\] = spu_link\(0x{link}\); [^\n]*{PREFIX}{callee}\(ctx\);[^\n]*$"
+        def replace_call(match):
+            fallback = "        if (!buzz_geometry_update_active(ctx)) { " + match[0].strip() + " }"
+            return fallback + (" else { " + native + " }" if native else "")
+        source, count = re.subn(call, replace_call, source)
+        if count != 1:
+            raise SystemExit(f"Unexpected 1.02 geometry call at {link}")
 DEST.mkdir(parents=True, exist_ok=True)
 (DEST / "spu_recomp.c").write_text(source)
 (DEST / "spu_recomp.h").write_text((SOURCE / "spu_recomp.h").read_text())

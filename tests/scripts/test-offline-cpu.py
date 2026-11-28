@@ -19,10 +19,10 @@ def main():
     parser.add_argument('--corpus', type=Path, help='Complete private image41 capture directory')
     parser.add_argument('--remap-corpus', type=Path, help='Private stream of 10000 RSX remap inputs')
     parser.add_argument('--zlib', type=Path, help='ARM64 Linux libz.a, required with --arm64 --corpus')
-    parser.add_argument('--image39-request-corpus', type=Path, help='Private B39REQ01 descriptor-request captures')
+    parser.add_argument('--image39-request-corpus', type=Path, help='Directory of B39REQ01 captures or a raw C0BC image for synthetic comparisons')
     parser.add_argument('--image39-bounds-corpus', action='append', default=[], type=Path,
                         help='Private Stage F k3 bounds captures; repeat for multiple directories')
-    parser.add_argument('--image39-source', type=Path, help='Original pinned EU100 C0BC translation unit')
+    parser.add_argument('--image39-source', type=Path, help='Original pinned disc or 1.02 C0BC translation unit')
     args = parser.parse_args()
     if (args.image39_request_corpus or args.image39_bounds_corpus) and not args.image39_source:
         parser.error('Image39 captures require --image39-source')

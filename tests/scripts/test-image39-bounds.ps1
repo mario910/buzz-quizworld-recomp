@@ -22,6 +22,9 @@ if($LASTEXITCODE){throw 'Pinned original bounds extraction failed.'}
 $flags=@('/nologo','/O2','/MD','/UNDEBUG','/D_CRT_SECURE_NO_WARNINGS','/DSPU_LS_DEBUG_HOOKS=0','/arch:AVX2','/Gy',
     '/clang:-frounding-math','/clang:-ffp-contract=off',"/I$root/port","/I$root/ps3recomp/include",
     "/I$root/ps3recomp/runtime/spu","/I$root/ps3recomp/runtime/platform")
+if ((Get-FileHash -LiteralPath $ReferenceSource -Algorithm SHA256).Hash -eq '599125db31e1195056c4d176e3344cdd453afaab073ae1794d4bdddf7b976854') {
+    $flags += '/DBUZZ_IMAGE39_LAYOUT_102=1'
+}
 & $cc @flags /TC /c "$out/original.c" "/Fo$out/original.obj"
 if($LASTEXITCODE){throw 'Original bounds test compilation failed.'}
 & $cc @flags /std:c++17 /c "$root/tests/image39-bounds-test.cpp" "/Fo$out/test.obj"
