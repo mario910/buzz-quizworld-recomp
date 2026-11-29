@@ -372,7 +372,8 @@ template for the installed game's language and use an isolated runtime:
    answer on the other. Check the two score changes independently. On another
    question toggle a wrong answer on and back off; leaving it on instead
    should score zero for that player. Round four should return to ordinary
-   questions (**Trigger Finger**), not repeat All That Apply.
+   questions (**Stop the Clock** in US English, **Zatrzymaj zegar** in
+   Polish; internal round ID `TriggerFinger`), not repeat All That Apply.
 3. In round five, compare the overview and rotating pictures with the four
    answers in Studio. Buzz red on the correct picture, then use that same
    handset to select the other player's podium colour. Compare scores **by

@@ -521,7 +521,8 @@ Question Studio and install it in a matching recomp build. In
 by name (not **Play all packs**) and join with two to four buzzers. Point
 Builder comes first: ordinary questions there are expected. If every subject
 in the pack has multi-answer questions, round three is **All That Apply** and
-round four is **Trigger Finger**, using ordinary questions again.
+round four is **Stop the Clock** (**Zatrzymaj zegar** in Polish), using
+ordinary questions again.
 If every subject has picture-answer questions, round five is **Point Stealer**.
 With partial subject coverage the corresponding type is a candidate, not a
 guaranteed round. Final Countdown remains the finale.
