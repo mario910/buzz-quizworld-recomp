@@ -14,6 +14,7 @@
 #include <QJsonArray>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStringDecoder>
 #include <algorithm>
 #include <memory>
@@ -592,6 +593,8 @@ class Source {
 struct Collector {
     LoadResult out;
     QHash<QString, QVector<qsizetype>> byText;
+    QSet<QString> textOnlyMediaRounds;
+    QSet<QString> pictureAnswerIds;
     int adapted = 0, unsupported = 0, media = 0, otherLanguage = 0, correctedPictures = 0;
 
     static QStringList ps2MediaKey(const Question &q) {
@@ -614,7 +617,10 @@ struct Collector {
         return keys;
     }
 
-    bool add(Question q, bool hasMedia) {
+    bool add(Question q, bool hasMedia, bool textOnlyMediaRound = false) {
+        // Keep IDs assigned by earlier imports when the same text occurs in a plain round.
+        if (textOnlyMediaRound)
+            textOnlyMediaRounds.insert(q.id);
         const auto key = (q.text + '\n' + q.answers.join('\n')).simplified().toCaseFolded();
         const auto mediaKey = ps2MediaKey(q);
         auto &matches = byText[key];
@@ -634,9 +640,11 @@ struct Collector {
         if (match >= 0) {
             ++out.duplicates;
             auto &existing = out.document.questions[match];
-            if (hasMedia && (!existing.extra.contains("source_media") ||
-                             (!mediaKey.isEmpty() && ps2MediaKey(existing).isEmpty()))) {
-                media += !existing.extra.contains("source_media");
+            const bool existingHasMedia = existing.extra.contains("source_media");
+            if ((hasMedia || textOnlyMediaRound) &&
+                ((!existingHasMedia && !textOnlyMediaRounds.contains(existing.id)) ||
+                 (!mediaKey.isEmpty() && ps2MediaKey(existing).isEmpty()))) {
+                media += int(hasMedia) - int(existingHasMedia);
                 existing = q;
             }
             return false;
@@ -770,7 +778,13 @@ void importEarlyPs2(Source &source, const Set &set, Collector &c) {
                     const auto photo = "questiondata/" + name.toLower();
                     const auto clip = "questionvideos/" + name.toLower() + ".ipu";
                     const auto type = u16(rri, offset + 132);
-                    if (source.hasMedia("QIMAGES.PAK", photo) && u16(rri, offset + 134) == 1)
+                    const auto parts = u16(rri, offset + 134);
+                    if (type == 11 && parts == 4) {
+                        // The four RRI entries are answer images. The text bank only holds the prompt.
+                        c.pictureAnswerIds.insert(q.id);
+                        continue;
+                    }
+                    if (source.hasMedia("QIMAGES.PAK", photo) && parts == 1)
                         media << QJsonObject{{"type", "ps2-picture"}, {"archive", source.path},
                                              {"container", "QIMAGES.PAK:" + photo}};
                     else if (source.hasMedia("QVIDEOS.PAK", clip))
@@ -778,7 +792,6 @@ void importEarlyPs2(Source &source, const Set &set, Collector &c) {
                                              {"container", "QVIDEOS.PAK:" + clip}};
                     else if (type == 1 || type == 2) {
                         const auto pack = type == 1 ? QStringLiteral("STREAMED.PAK") : speechPak;
-                        const auto parts = u16(rri, offset + 134);
                         QStringList entries;
                         for (int i = 0; i < parts && i < 4; ++i) {
                             const auto stem = QString::fromLatin1(rri.constData() + offset + 4 + i * 32, 32)
@@ -872,6 +885,42 @@ QHash<quint32, QJsonObject> qakMedia(const QByteArray &data, const QString &fold
     return out;
 }
 
+QSet<quint32> qakPictureAnswers(const QByteArray &data) {
+    QSet<quint32> out;
+    if (data.size() < 16 || u16(data, 0) != 0xfffe || u32(data, 4) != 1000 || u32(data, 8) < 5)
+        return out;
+    const qint64 table = u32(data, 12);
+    check(data, table, 40);
+    const qint64 questions = u32(data, table + 8), answers = u32(data, table + 32);
+    const int questionCount = u16(data, table + 12), answerCount = u16(data, table + 36);
+    if (u16(data, table + 14) != 1 || u16(data, table + 38) != 4 || !questionCount || !answerCount ||
+        questions < table + 40 || answers <= questions)
+        return out;
+    auto questionEnd = answers;
+    for (const auto section : {2, 3}) {
+        const qint64 offset = u32(data, table + section * 8);
+        if (offset > questions)
+            questionEnd = qMin(questionEnd, offset);
+    }
+    const auto stride = (questionEnd - questions) / questionCount;
+    if ((stride != 32 && stride != 36) || questionEnd - questions != stride * questionCount)
+        return out;
+    check(data, questions, questionEnd - questions);
+    check(data, answers, qint64(answerCount) * 4);
+    for (int i = 0; i < questionCount; ++i) {
+        const auto record = questions + i * stride;
+        const int first = u16(data, record + 22), count = quint8(data[record + stride - 1]);
+        if (count < 2 || count > 4 || first + count > answerCount)
+            continue;
+        for (int a = first; a < first + count; ++a)
+            if (quint8(data[answers + a * 4 + 2]) & 2) {
+                out.insert(u32(data, record));
+                break;
+            }
+    }
+    return out;
+}
+
 QHash<quint32, QJsonObject> bigQuizMedia(const QByteArray &rri, const QString &folder, const QString &source,
                                        const QString &speechPack) {
     QHash<quint32, QJsonObject> resources;
@@ -899,7 +948,7 @@ QHash<quint32, QJsonObject> bigQuizMedia(const QByteArray &rri, const QString &f
 
 void importTable(Source &source, const Set &set, Collector &c, const QString &table, const QByteArray &bytes,
                  const Category &category, const QHash<quint32, QJsonObject> &resources,
-                 const QHash<quint32, QJsonObject> &mediaByAsset) {
+                 const QHash<quint32, QJsonObject> &mediaByAsset, const QSet<quint32> &pictureAnswers) {
     const auto rows = tableRows(bytes);
     if (rows.isEmpty() || rows[0].value(0).trimmed() != "Id" || rows[0].size() < 4)
         return; // Not a question table (e.g. namedCharMap).
@@ -925,13 +974,18 @@ void importTable(Source &source, const Set &set, Collector &c, const QString &ta
     const int difficulty = lower.endsWith("_easy") ? 1 : lower.endsWith("_hard") ? 3 : 2;
     for (int r = 1; r < rows.size(); ++r) {
         const auto &row = rows[r];
+        const auto id = row.value(0).trimmed();
+        const auto questionId = QStringLiteral("buzz-ps2:%1:%2:%3")
+                                    .arg(source.serial.isEmpty() ? QStringLiteral("disc") : source.serial, set.code, id);
+        if (pictureAnswers.contains(id.toUInt())) {
+            c.pictureAnswerIds.insert(questionId);
+            continue;
+        }
         if (row.size() < 5 || row.size() > 7 || (!special && row.size() != 7) || row[2].trimmed().isEmpty()) {
             ++c.unsupported;
             continue;
         }
-        const auto id = row[0].trimmed();
-        auto q = makeQuestion(QStringLiteral("buzz-ps2:%1:%2:%3")
-                                  .arg(source.serial.isEmpty() ? QStringLiteral("disc") : source.serial, set.code, id),
+        auto q = makeQuestion(questionId,
                               set.code, source.game, row[2], row.mid(3, 4), difficulty, category);
         if (special)
             while (!q.answers.isEmpty() && q.answers.last().isEmpty())
@@ -1026,17 +1080,20 @@ void importPs2(Source &source, const Set &set, Collector &c) {
             if (!tables.contains(table)) {
                 tables.insert(table);
                 QHash<quint32, QJsonObject> resources;
+                QSet<quint32> pictureAnswers;
                 const auto qak = it.key().left(it.key().size() - 3) + "qak";
                 if (rounds.entries.contains(qak)) {
                     try {
-                        resources = qakMedia(rounds.read(qak), it.key().section('/', 0, 1), source.path);
+                        const auto data = rounds.read(qak);
+                        pictureAnswers = qakPictureAnswers(data);
+                        resources = qakMedia(data, it.key().section('/', 0, 1), source.path);
                     } catch (const std::exception &e) {
                         c.out.warnings << qak + ": " + QString::fromUtf8(e.what());
                     }
                 }
                 importTable(source, set, c, table, rounds.read(it.key()),
                             ps2Category(hollywood ? 18 : it.key().startsWith("msc2/", Qt::CaseInsensitive) ? 17 : 0),
-                            resources, indexedMedia);
+                            resources, indexedMedia, pictureAnswers);
             }
             continue;
         }
@@ -1094,6 +1151,8 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                     continue;
                 }
                 const int mediaId = u16(records, r + 2);
+                // The record can be text-only even in a _pic or _vid table.
+                const bool textOnly = (u16(records, r + 10) & 0x0008) != 0;
                 auto q = makeQuestion(QStringLiteral("buzz-ps2:%1:%2:%3:%4")
                                           .arg(source.serial.isEmpty() ? QStringLiteral("disc") : source.serial,
                                                set.code, table)
@@ -1132,14 +1191,12 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                         reference["archive"] = source.path;
                     checkMediaReference(source, reference);
                     media << reference;
-                } else if (mediaRound) {
-                    // A picture/video/music round whose record lost its media id
-                    // (e.g. all of qppe_Movies_pic): the text still refers to it.
+                } else if (mediaRound && !textOnly) {
                     media << QJsonObject{{"type", kind}, {"missing", true}};
                 }
                 finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", r / 28}},
                        media);
-                if (c.add(q, !media.isEmpty()) && special)
+                if (c.add(q, !media.isEmpty(), mediaRound && mediaId == 0x7fff && textOnly) && special)
                     ++c.adapted;
             }
         }
@@ -1336,6 +1393,15 @@ LoadResult importLegacy(const QString &path, const QString &language) {
             c.out.warnings << adaptedAnswersWarning(c.adapted);
         if (c.unsupported)
             c.out.warnings << unsupportedAnswersWarning(c.unsupported);
+        if (!c.pictureAnswerIds.isEmpty()) {
+            for (const auto &question : c.out.document.questions)
+                c.pictureAnswerIds.remove(question.id);
+            if (!c.pictureAnswerIds.isEmpty())
+                c.out.warnings << QCoreApplication::translate("BuzzImport",
+                    "Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. "
+                    "Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.")
+                    .arg(c.pictureAnswerIds.size()).arg(c.pictureAnswerIds.size()).arg(0).arg(0).arg(0);
+        }
         if (c.out.duplicates)
             c.out.warnings << tr("Pominięto %1 powtórzonych pytań.").arg(c.out.duplicates);
         // The game version is recognised by its rri.dat (see pictureFrame); a
