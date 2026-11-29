@@ -287,12 +287,6 @@ Installeer het Vulkan-compatibele stuurprogramma van je GPU-fabrikant en control
         </message>
         <message>
             <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-Selecteer in Visual Studio Installer Desktopontwikkeling met C++ en een Windows SDK.</translation>
-        </message>
-        <message>
-            <source>
 The game requires AVX2 and FMA.</source>
             <translation>
 Het spel vereist AVX2 en FMA.</translation>
@@ -340,8 +334,8 @@ Pak de volledige BuzzPrepare-ZIP uit voordat je het uitvoert.</translation>
             <translation>Pak de volledige BuzzPrepare-ZIP uit naar een beschrijfbare map en open BuzzSetup opnieuw.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>C++ Build Tools of de Windows SDK ontbreken. Selecteer in Visual Studio Installer Desktopontwikkeling met C++ en neem een Windows SDK op.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Open in het installatieprogramma van Visual Studio 2022 het tabblad ‘Afzonderlijke onderdelen’ en selecteer de MSVC v143-buildtools voor x64/x86 en één SDK voor Windows 10 of 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>

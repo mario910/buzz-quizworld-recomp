@@ -23,7 +23,7 @@
 
 - **Buzz! Quiz World for PS3**, in an ISO disc image or a folder containing `PS3_GAME`. Leave **Game update** empty for the original disc executable. For **1.02**, select the matching PlayStation update PKG for BCES00440 (Australia), BCES00644 (Western Europe), BCES00647 (Eastern Europe) or BCUS98209 (USA). [Supported EU discs](docs/disc-100-status.md) · [US disc](docs/us-100-status.md).
 - **PS3 system software** as `PS3UPDAT.PUP`, or an existing `dev_flash` folder. BuzzSetup has a **Download PS3 firmware** button that opens the official PlayStation download page.
-- **Windows 10/11 or Linux on a 64-bit PC**, including Steam Deck. You need a graphics driver with Vulkan support and a processor with AVX2 and FMA. Allow around **25 GB** for first-time setup.
+- **Windows 10/11 or Linux on a 64-bit PC**, including Steam Deck. You need a graphics driver with Vulkan support and a processor with AVX2 and FMA. Allow around **25 GB** for first-time setup. [Windows build tool storage](preparation/README.md#windows-build-tool-storage).
 
 ### 1. Download and open BuzzSetup
 
@@ -41,7 +41,10 @@
 
 1. Under **Game disc**, choose **ISO…** for your disc image or **Folder…** for the folder containing `PS3_GAME`.
 2. Under **Firmware**, choose **PUP…** for `PS3UPDAT.PUP` or **Folder…** for `dev_flash`. If your game or firmware files are encrypted, use **Download key file** or **Browse…** to select your own key file. [Game and firmware import guide](docs/game-import.md).
-3. If BuzzSetup shows missing tools, follow the buttons it offers. On Windows, select **Desktop development with C++** and a **Windows SDK** in Visual Studio Installer, then return to BuzzSetup and click **Recheck tools**. On Steam Deck, choose **Set up the build container** when prompted. On other supported Linux distributions, choose **Install Linux system tools** if offered. [Linux package and system requirements](preparation/README.md#linux-release-package).
+3. If BuzzSetup shows missing tools, follow the buttons for your system.
+   - **Windows** — Choose **Install C++ Build Tools and Windows SDK** when available. For manual setup, open Visual Studio Installer or choose **Download Build Tools from Microsoft**. Under **Individual components** in the 2022 installer, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (Latest)** and one **Windows 10 or 11 SDK**. You can reuse an installed SDK. Click **Recheck tools** in BuzzSetup when installation finishes.
+   - **Steam Deck** — Choose **Set up the build container**.
+   - **Other Linux distributions** — Choose **Install Linux system tools** if offered. [Linux package and system requirements](preparation/README.md#linux-release-package).
 4. Click **Prepare game** and keep BuzzSetup open while it builds your copy. When it says **Ready to play**, click **Play Buzz!**.
 
 ![The BuzzSetup window on Windows showing where to select the game disc, firmware and keys, and the Prepare game button](docs/screenshots/buzzsetup-windows.png)

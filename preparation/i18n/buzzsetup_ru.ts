@@ -287,12 +287,6 @@ Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
         </message>
         <message>
             <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-В Visual Studio Installer выберите «Разработка классических приложений на C++» и Windows SDK.</translation>
-        </message>
-        <message>
-            <source>
 The game requires AVX2 and FMA.</source>
             <translation>
 Для игры требуются AVX2 и FMA.</translation>
@@ -340,8 +334,8 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
             <translation>Распакуйте весь ZIP BuzzPrepare в папку с правом записи и снова откройте BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Отсутствуют C++ Build Tools или Windows SDK. В Visual Studio Installer выберите «Разработка классических приложений на C++» и добавьте Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>В установщике Visual Studio 2022 откройте вкладку «Отдельные компоненты» и выберите средства сборки MSVC v143 для x64/x86 и один пакет SDK для Windows 10 или 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>

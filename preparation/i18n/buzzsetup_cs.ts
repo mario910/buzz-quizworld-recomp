@@ -287,12 +287,6 @@ Nainstalujte ovladač s podporou Vulkan od výrobce své grafické karty a poté
         </message>
         <message>
             <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-V aplikaci Visual Studio Installer vyberte Vývoj desktopových aplikací pomocí C++ a sadu Windows SDK.</translation>
-        </message>
-        <message>
-            <source>
 The game requires AVX2 and FMA.</source>
             <translation>
 Hra vyžaduje AVX2 a FMA.</translation>
@@ -340,8 +334,8 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
             <translation>Rozbalte celý ZIP BuzzPrepare do složky s právem zápisu a znovu otevřete BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Chybí C++ Build Tools nebo Windows SDK. V aplikaci Visual Studio Installer vyberte Vývoj desktopových aplikací pomocí C++ a zahrňte Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>V instalačním programu Visual Studia 2022 otevřete kartu Jednotlivé komponenty a vyberte nástroje sestavení MSVC v143 pro x64/x86 a jednu sadu SDK pro Windows 10 nebo 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>

@@ -206,6 +206,7 @@ class Wizard final : public QWidget {
     bool supported = false;
     bool busy = false;
     bool localToolsReady = false;
+    bool windowsSdkReady = false;
     bool prepareAfterSetup = false;
 
     bool verifyPython(const QString& program, const QString& code) const {
@@ -449,13 +450,13 @@ class Wizard final : public QWidget {
         const QStringList systemPaths{"/usr/bin", "/bin"};
         packageManager = QStandardPaths::findExecutable("apt-get", systemPaths);
         if (!packageManager.isEmpty()) {
-            packageArgs = QStringList{"install", "-y", "build-essential", "clang", "cmake", "ninja-build",
+            packageArgs = QStringList{"install", "-y", "build-essential", "clang",
                 "patch", "git", "python3-venv", "pkg-config", "libsdl2-dev", "libvulkan1", "mesa-vulkan-drivers", "vulkan-tools"};
         } else if (!(packageManager = QStandardPaths::findExecutable("dnf", systemPaths)).isEmpty()) {
-            packageArgs = QStringList{"install", "-y", "gcc-c++", "clang", "cmake", "ninja-build",
+            packageArgs = QStringList{"install", "-y", "gcc-c++", "clang",
                 "patch", "git", "python3", "pkgconf-pkg-config", "pkgconfig(sdl2)", "vulkan-loader", "mesa-vulkan-drivers", "vulkan-tools"};
         } else if (!(packageManager = QStandardPaths::findExecutable("pacman", systemPaths)).isEmpty()) {
-            packageArgs = QStringList{"-S", "--needed", "--noconfirm", "base-devel", "clang", "cmake", "ninja",
+            packageArgs = QStringList{"-S", "--needed", "--noconfirm", "base-devel", "clang",
                 "git", "python", "sdl2-compat", "vulkan-icd-loader", "vulkan-tools"};
         }
         const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
@@ -592,13 +593,20 @@ class Wizard final : public QWidget {
             if (probe.waitForFinished(2000))
                 compiler = probe.exitCode() == 0 && !probe.readAllStandardOutput().trimmed().isEmpty();
         }
-        bool sdk = false;
+        windowsSdkReady = false;
         const QDir kits(environment.value("ProgramFiles(x86)") + "/Windows Kits/10");
+        const auto hasSdkTools = [&kits](const QString& bin) {
+            return kits.exists(bin + "/rc.exe") && kits.exists(bin + "/mt.exe");
+        };
         for (const auto& version : QDir(kits.filePath("Include")).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
             const auto include = "Include/" + version;
             const auto lib = "Lib/" + version;
-            sdk |= kits.exists(include + "/um/Windows.h") && kits.exists(include + "/ucrt/stdio.h") &&
-                   kits.exists(lib + "/um/x64/kernel32.lib") && kits.exists(lib + "/ucrt/x64/ucrt.lib");
+            if (kits.exists(include + "/um/Windows.h") && kits.exists(include + "/ucrt/stdio.h") &&
+                kits.exists(lib + "/um/x64/kernel32.lib") && kits.exists(lib + "/ucrt/x64/ucrt.lib") &&
+                (hasSdkTools("bin/" + version + "/x64") || hasSdkTools("bin/x64"))) {
+                windowsSdkReady = true;
+                break;
+            }
         }
         const bool vulkan = QFileInfo(environment.value("SystemRoot") + "/System32/vulkan-1.dll").isFile();
         bool cpu = false;
@@ -612,21 +620,22 @@ class Wizard final : public QWidget {
         status.setText(supported
             ? T("Windows x64 | PowerShell %1 | Python %2 | C++ %3 | Windows SDK %4\n"
                 "Build sources %5 | local Python environment %6 | Vulkan loader %7")
-                  .arg(mark(!powershell.isEmpty()), mark(basePython), mark(compiler), mark(sdk),
+                  .arg(mark(!powershell.isEmpty()), mark(basePython), mark(compiler), mark(windowsSdkReady),
                        bundled && sources ? T("included in this package") : mark(sources && gitCheckout),
                        mark(tools), mark(vulkan))
             : T("%1 (%2). Full game preparation requires Windows or Linux x64.")
                   .arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture()));
         if (supported && !vulkan) status.setText(status.text() + T("\nInstall your GPU vendor’s Vulkan-capable driver, then recheck."));
-        if (supported && !(compiler && sdk))
-            status.setText(status.text() + T("\nIn Visual Studio Installer, select Desktop development with C++ and a Windows SDK."));
+        const bool needsBuildTools = supported && !(compiler && windowsSdkReady);
+        const auto componentHelp = T("In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 "
+                                     "x64/x86 build tools and one Windows 10 or 11 SDK.");
+        if (needsBuildTools) status.setText(status.text() + '\n' + componentHelp);
         if (supported && !cpu) status.setText(status.text() + T("\nThe game requires AVX2 and FMA."));
         if (supported && winget.isEmpty()) status.setText(status.text() + T("\nUse the download pages for any missing tools."));
         if (!bundled && git.isEmpty()) status.setText(status.text() + T("\nGit is required for source checkouts."));
         if (bundled && !sources) status.setText(status.text() + T("\nExtract the complete BuzzPrepare ZIP before running it."));
         if (existingDist) status.setText(status.text() + T("\nMove the existing dist folder to prepare another copy."));
         const bool needsPython = supported && !basePython && !tools;
-        const bool needsBuildTools = supported && !(compiler && sdk);
         pythonInstall->setText(winget.isEmpty() ? T("Download 64-bit Python") : T("Install 64-bit Python"));
         pythonInstall->setEnabled(needsPython);
         submodules->setVisible(!bundled);
@@ -637,7 +646,7 @@ class Wizard final : public QWidget {
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
         setup->setEnabled(supported && sources && basePython && !powershell.isEmpty());
         prepare->setEnabled(supported && (bundled || (gitCheckout && !git.isEmpty())) && sources &&
-                            (tools || setup->isEnabled()) && compiler && sdk && cpu && vulkan && !existingDist &&
+                            (tools || setup->isEnabled()) && compiler && windowsSdkReady && cpu && vulkan && !existingDist &&
                             controlFiles.isValid() && !powershell.isEmpty() && hasInputs());
         const bool ready = supported && checkout && QFileInfo(gameExe()).isFile();
         pythonInstall->setVisible(!ready && needsPython);
@@ -657,8 +666,7 @@ class Wizard final : public QWidget {
         else if (!controlFiles.isValid())
             problem = T("BuzzSetup needs a writable temporary folder.");
         else if (needsBuildTools)
-            problem = T("C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, "
-                        "select Desktop development with C++ and include a Windows SDK.");
+            problem = componentHelp;
         else if (needsPython)
             problem = T("Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.");
         else if (!vulkan)
@@ -998,10 +1006,11 @@ public:
         });
         gitInstall = button(*dependencies, T("Install Git"), [this] { install("Git.Git"); });
         vsInstall = button(*dependencies, T("Install Visual Studio C++ Build Tools and Windows SDK"), [this] {
-            if (vsInstaller.isEmpty())
-                install("Microsoft.VisualStudio.2022.BuildTools",
-                        {"--override", "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"});
-            else if (!QProcess::startDetached(vsInstaller, {})) {
+            if (vsInstaller.isEmpty()) {
+                QString options = "--passive --wait --norestart --nocache --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64";
+                if (!windowsSdkReady) options += " --add Microsoft.VisualStudio.Component.Windows11SDK.26100";
+                install("Microsoft.VisualStudio.2022.BuildTools", {"--override", options});
+            } else if (!QProcess::startDetached(vsInstaller, {})) {
                 log.appendPlainText(T("Could not open Visual Studio Installer."));
                 details.setChecked(true);
             }
@@ -1035,7 +1044,7 @@ public:
         auto* systemHelp = new QHBoxLayout;
         dependencies->addLayout(systemHelp);
         vsDownload = button(*systemHelp, T("Download Build Tools from Microsoft"), [this] {
-            openPage(QUrl("https://learn.microsoft.com/en-us/visualstudio/releases/2022/release-history"));
+            openPage(QUrl("https://aka.ms/vs/17/release/vs_buildtools.exe"));
         });
         recheckSystem = button(*systemHelp, T("Recheck tools"), [this] { refresh(); });
         systemHelp->addStretch();

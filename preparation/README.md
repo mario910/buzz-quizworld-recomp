@@ -70,6 +70,17 @@ tool environment for CMake/Ninja, but the resulting binary does not need it.
 The helper deploys `dist-preparation/bin/BuzzSetup.exe` as a Windows GUI
 application and `dist-preparation/bin/BuzzPrepare.exe` for native CLI commands.
 
+## Windows build tool storage
+
+On a clean Windows x64 system, the Visual Studio 2022 Build Tools 17.14.45
+installer planned a **1.20 GB download and 3.61 GB installed** for the MSVC
+x64/x86 tools and Windows SDK 10.0.26100. With the full recommended C++
+workload, the same installer planned 1.89 GB downloaded and 5.51 GB installed.
+These figures cover the Microsoft components. Allow additional space for
+Python, Clang, the game files and temporary build output. BuzzSetup reuses a
+compatible SDK when present and discards installer downloads on a fresh
+automatic Build Tools installation.
+
 ## Windows release package
 
 The **Native preparation** workflow tests the wizard and packages it with the
@@ -156,6 +167,7 @@ Install the appropriate Vulkan driver for your GPU through your distribution.
 
 For headless preparation on Debian or Ubuntu, install `build-essential clang
 patch git python3-venv pkg-config libsdl2-dev libvulkan1` and a Vulkan driver.
+The setup script installs the pinned CMake and Ninja versions in `toolenv`.
 Initialize the submodules, then run:
 
 ```sh

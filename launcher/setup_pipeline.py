@@ -684,8 +684,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         reject_links_below(session, workspace)
         vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
         if not linux and not vswhere.is_file():
-            raise ValueError("Install Visual Studio 2022 Build Tools with Desktop development with C++ and a Windows SDK, then resume. "
-                             "The wizard does not silently install system-wide/admin components.")
+            raise ValueError("Install Visual Studio 2022 Build Tools. Under Individual components, select the MSVC v143 "
+                             "x64/x86 build tools and one Windows 10 or 11 SDK, then resume.")
         def snapshot():
             copy_sources(project, workspace)
             inventory = project / "release-sources.json"
