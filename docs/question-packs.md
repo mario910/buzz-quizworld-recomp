@@ -298,9 +298,18 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
 - **Transition between rounds.** `RoundEnd` runs in a new Lua environment.
   The executable's include hook installs matching current/next file lookups
   there; the DLC supplies a data-only `Generated/BuzzRoutesNNNN` script.
-  This lets the game unload the same file it loaded without re-registering
-  a pack or replaying its game plan. Rebuild both the executable and the DLC
-  when testing this path.
+  A Lua global or type metatable is not shared reliably between the frontend
+  and this script. The recomp remembers which variant was selected for each
+  pack/subject, so the new VM can resolve it without replaying pack registration.
+  Resolving the QAK alone is not enough: the game's ordinary wildcard lookup
+  can also miss a round script in a mounted DLC. The recomp records the mount
+  that supplied the route manifest and looks up the four Studio round scripts
+  there. This also distinguishes two installed packs using the same script names.
+  Two-player EU 1.02 tests reached the next round in both orders. A shortened
+  three-round match reached the winner sequence; selecting both correct answers
+  or only one gave the two players 200 and 100 points respectively.
+  Rebuild the executable for this fix;
+  rebuild older packs if they do not have a route manifest.
 - **Picture answers.** A Quiz TV question row stores the picture sheet at +20
   (2 = `pics002.sdi`) and a group at +22; each group is five frames: an overview,
   then the pictures of answers 1–4 (frame 0 is the placeholder). Answer rows point
@@ -312,11 +321,6 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   all four individually identifiable pictures and advanced to a second question.
   Quiz World's video API lacks Quiz TV's explicit buffer swap: the adapter queues
   the requested frame until the flip callback, and discards a cancelled flip.
-  This does **not** establish that a non-zero point transfer or a full game works.
-  In the mixed Point Stealer → All That Apply fixture the game stopped after
-  the first round summary, just after including `RoundPackageFunctions`.
-  The first observed invalid reads were in guest function `0x00244CF0` on 1.02;
-  this is a symptom, not proof of a particular bad package name.
   Use Quiz World's `LoadQuestionSpeech()` and `OpenFixedSpeech(speechId)`;
   the Quiz TV fixed-slot native names are not present in the Quiz World EBOOT.
 - **Optional round presentation (local builds).** Pass `--quiztv <source>

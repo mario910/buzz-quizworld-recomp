@@ -520,6 +520,8 @@ foreach(host_name stubs boot_trace frontend_policy video_queue edge_decompress)
         endif()
     endif()
 endforeach()
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzRoundResources.cmake")
+buzz_wrap_round_resources("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/round-resources")
 set(game_sources
     main.cpp
     cpu_isa_gate.cpp
@@ -1108,3 +1110,12 @@ install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPgo.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuDirectHops.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzNativeImage38.cmake")
+if(buzz_round_wrapped)
+    # Preserve options applied by the hot-TU profiles to the original path.
+    foreach(prop COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)
+        get_source_file_property(extra "${buzz_round_original}" ${prop})
+        if(extra)
+            set_property(SOURCE "${buzz_round_wrapped}" APPEND PROPERTY ${prop} ${extra})
+        endif()
+    endforeach()
+endif()
