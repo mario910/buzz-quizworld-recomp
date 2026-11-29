@@ -268,10 +268,14 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
 - **The pack game plan.** The menu starts a pack game with
   `SetGameLaunch('GAMEPLAN_PACK_4P', <pack 4p game>)`. That design comes from
   `gameplans.clu`; a pack's own `AddGamePlanRounds` calls do not change it.
-  `CreateGamePlanDesign` does not replace an existing design;
-  `FlushGamePlanDesign(name)` starts it afresh (the title uses it for
-  `GAMEPLAN_CUSTOM`). The pack re-saves the stock design with
-  `AllThatApply` added to the first choice phase and `PointStealer` to the second.
+  Studio gives each new mixed-format pack its own six-round design. The recomp
+  selects it only for that pack's multiplayer menu entry; it does not replace
+  the shared design for other DLC or "All Packs". Point Builder opens the game
+  and Final Countdown closes it. If every subject has multi-answer questions,
+  round three is All That Apply. If every subject has picture answers, round
+  five is Point Stealer. Otherwise the supported type joins the corresponding
+  phase's candidate pool instead of taking a guaranteed slot. Rebuild older
+  exports to get a pack-specific plan.
 - **Lua source in a pack.** A pack `.clu` may be Lua source; the title compiles it.
   Pack scripts (`<LANG>/SCRIPTS/name.clu`) are found by name during a game too.
 - **All that apply.** Quiz World still ships `AllThatApplyRoundStart`,

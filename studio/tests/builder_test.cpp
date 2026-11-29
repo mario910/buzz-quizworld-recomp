@@ -295,6 +295,11 @@ class BuilderTest final : public QObject {
         QVERIFY2(built.ok(), qPrintable(built.error));
         QCOMPARE(built.questions, 72);
         QCOMPARE(built.skipped, 0);
+        const auto design = Archive(built.path).read("POL/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QVERIFY(design.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_150')"));
+        QVERIFY(design.contains("AddGamePlanDesignRound('AllThatApply', 0)"));
+        QVERIFY(design.contains("AddGamePlanDesignRound('PointStealer', 0)"));
+        QVERIFY(design.contains("AddGamePlanDesignRound('FinalCountdown', 3)"));
         const auto runtime = temp.filePath("runtime");
         QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
         const auto installed = studio::installPack(built.path, runtime, "BCES00647");
@@ -1227,8 +1232,11 @@ class BuilderTest final : public QObject {
         const auto routes = archive.read("ENG/SCRIPTS/GENERATED/buzzroutes0103.clu");
         QVERIFY(routes.contains("BuzzPackRoundFiles['pack0103/"));
         QVERIFY(routes.contains("AllThatApply='" + special.first().section('/', -1).chopped(4).toUtf8() + "'"));
-        QVERIFY(types.contains("FlushGamePlanDesign('GAMEPLAN_PACK_4P')"));
+        QVERIFY(types.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_103')"));
+        QVERIFY(!types.contains("GAMEPLAN_PACK_4P"));
         QVERIFY(types.contains("AddGamePlanDesignPhasedRound('AllThatApply')"));
+        QVERIFY(readLua(archive.read("ENG/SCRIPTS/GENERATED/addpackinfo.clu")).constants
+                    .contains(QVariant(QString("p103QtvPackGame4p"))));
         const auto start = archive.read("ENG/SCRIPTS/buzzallthatapplyroundstart.clu");
         QVERIFY(start.contains("IncludeScript('AllThatApplyRoundStart')"));
         QVERIFY(start.contains("alias(Wait, 'ForJudgementEnd_DisplayingTimesForTopRank'"));

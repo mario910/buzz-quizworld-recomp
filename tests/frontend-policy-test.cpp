@@ -35,6 +35,10 @@ void func_0047CD10(ppu_context* c){
     const std::string_view source(reinterpret_cast<char*>(vm_base+c->gpr[4]), c->gpr[5]);
     if(!strcmp(chunk_name,"@buzz-port/hide-psn-store")){
         assert(source.find("ShouldAllowAccessToDLC")!=std::string_view::npos);
+        assert(source.find("GAMEPLAN_BUZZ_QTV_")!=std::string_view::npos);
+    }else if (!strcmp(chunk_name,"@buzz-port/pack-design")){
+        assert(source.find("GAMEPLAN_BUZZ_QTV_")!=std::string_view::npos);
+        assert(source.find("ShouldAllowAccessToDLC")==std::string_view::npos);
     }else if (!strcmp(chunk_name,"@buzz-port/round-packages")){
         assert(source.find("Generated/BuzzRoutes")!=std::string_view::npos);
         assert(source.find("GetCurrentRoundPackageInfo = route")!=std::string_view::npos);
@@ -57,7 +61,7 @@ int main(){
     using Target=BuzzFrontendInclude;
     _putenv_s("BUZZ_OFFLINE","0");_putenv_s("BUZZ_HIDE_PSN_STORE","0");
     buzz_register_frontend_policy();assert(hooks.empty()&&buzz_frontend_needs_include());
-    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::none);
+    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::pack_design);
     assert(select_include("BuzzerTest")==Target::buzzer_test);
     _putenv_s("BUZZ_OFFLINE","1");_putenv_s("BUZZ_HIDE_PSN_STORE","1");
     buzz_register_frontend_policy();assert(hooks.count(0x12b760)&&buzz_frontend_needs_include());
@@ -117,8 +121,9 @@ int main(){
     route(0x60000,Target::remember,"pack0150/q","");
     assert(route(0x50000,Target::recall,"pack0150/q","")==3);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==0xffff);
-    for(auto target : {Target::store, Target::buzzer_test, Target::round_packages}){
+    for(auto target : {Target::store, Target::buzzer_test, Target::round_packages, Target::pack_design}){
         chunk_name=target==Target::round_packages ? "@buzz-port/round-packages" :
+                   target==Target::pack_design ? "@buzz-port/pack-design" :
                    target==Target::store ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
         for(int mode=0;mode<3;++mode){
             c={};for(unsigned r=0;r<32;++r)c.gpr[r]=r+1;c.lr=0x1234;const auto before=c;

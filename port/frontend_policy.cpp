@@ -37,6 +37,28 @@ constexpr char store_policy[]=
     "assert(Menu and Menu.Callbacks, 'Buzz port: missing menu callbacks')\n"
     "Menu.Callbacks.ShouldAllowAccessToDLC = function() return false end\n";
 
+// Only newly exported mixed-format packs opt in via their registered 4p game
+// name. Other DLC, All Packs, rematches of stock games and online tickets keep
+// their own design. Do not modify the menu's reusable argument table.
+constexpr char pack_design_policy[]=R"lua(
+local callbacks = Menu and Menu.Callbacks
+if not callbacks or not callbacks.SetGameLaunch or callbacks.BuzzPackDesignInstalled then return end
+local launch = callbacks.SetGameLaunch
+callbacks.SetGameLaunch = function(item, args, ...)
+    if type(args) == 'table' and args[1] == 'GAMEPLAN_PACK_4P' and type(args[2]) == 'string' then
+        local number = string.match(string.lower(args[2]), '^p(%d+)qtvpackgame4p$')
+        if number then
+            local copy = {}
+            for k, v in pairs(args) do copy[k] = v end
+            copy[1] = 'GAMEPLAN_BUZZ_QTV_' .. number
+            args = copy
+        end
+    end
+    return launch(item, args, ...)
+end
+callbacks.BuzzPackDesignInstalled = true
+)lua";
+
 // The two-set warning replaces the body text when the second receiver appears.
 // Reuse both localized strings at that transition and leave device mapping to Lua.
 constexpr char buzzer_test_policy[]=R"lua(
@@ -99,7 +121,9 @@ BuzzPortRoundRoutingInstalled = true
 BuzzPackRoutingInstalled = true
 )lua";
 LuaChunk round_packages{round_packages_policy, sizeof(round_packages_policy)-1, "@buzz-port/round-packages"};
-LuaChunk store{store_policy, sizeof(store_policy)-1, "@buzz-port/hide-psn-store"};
+const std::string store_and_design = std::string(store_policy) + pack_design_policy;
+LuaChunk store{store_and_design.c_str(), uint32_t(store_and_design.size()), "@buzz-port/hide-psn-store"};
+LuaChunk pack_design{pack_design_policy, sizeof(pack_design_policy)-1, "@buzz-port/pack-design"};
 LuaChunk buzzer_test{buzzer_test_policy, sizeof(buzzer_test_policy)-1, "@buzz-port/buzzer-test-exit"};
 
 bool option(const char* name){
@@ -215,11 +239,12 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     if(!strcmp(leaf,"roundpackagefunctions")||!strcmp(leaf,"roundpackagefunctions.clu")||
        !strcmp(leaf,"quizsupportcode_roundchoice")||!strcmp(leaf,"quizsupportcode_roundchoice.clu"))return Target::round_packages;
     if(!strcmp(leaf,"buzzertest")||!strcmp(leaf,"buzzertest.clu"))return Target::buzzer_test;
-    if(hide_store&&(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu")))return Target::store;
+    if(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu"))return hide_store?Target::store:Target::pack_design;
     return Target::none;
 }
 void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
     const auto& chunk=target==BuzzFrontendInclude::round_packages ? round_packages :
+                      target==BuzzFrontendInclude::pack_design ? pack_design :
                       target==BuzzFrontendInclude::store ? store : buzzer_test;
     // Invoke guest Lua APIs on the SAME Lua thread after IncludeScript has
     // drained. Preserve the original PPU return context and restore Lua stack
@@ -251,7 +276,7 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test, &round_packages}){
+        for(auto* chunk : {&store, &buzzer_test, &round_packages, &pack_design}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);

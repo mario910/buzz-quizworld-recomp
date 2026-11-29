@@ -14,6 +14,27 @@ except ImportError:
 
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
+    def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
+        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
+        chunk = re.search(r'pack_design_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute("Menu={Callbacks={SetGameLaunch=function(item,args,x) return args[1],args[2],args[3],x end}}")
+        lua.execute(chunk)
+        lua.execute(chunk)
+        lua.execute("""
+            local launch = Menu.Callbacks.SetGameLaunch
+            for _, game in ipairs({'p150QtvPackGame4p', 'p151QtvPackGame4p', 'p150PackGame4p',
+                                   'AllPacksGame4p', 'p150QtvPackGame8p'}) do
+                local args = {'GAMEPLAN_PACK_4P', game, false}
+                local plan, actual, flag, extra = launch(1,args,true)
+                local n = string.match(game,'^p(%d+)QtvPackGame4p$')
+                assert(plan == (n and ('GAMEPLAN_BUZZ_QTV_'..n) or args[1]))
+                assert(actual==game and flag==false and extra and args[1]=='GAMEPLAN_PACK_4P')
+                args[1]='GAMEPLAN_SOFA_SOFA'
+                assert(launch(1,args)==args[1])
+            end
+        """)
+
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
         source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
         bridge = re.search(r"(  if ShowResultsScreen and .*?)\n  -- QW has SetNextFrame", source, re.S)[1]

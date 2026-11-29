@@ -400,7 +400,8 @@ QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files)
     }
     return lua.toUtf8();
 }
-QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers) {
+QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
+                           bool picturesEverywhere) {
     QString lua = QStringLiteral(
         "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
         "IncludeScript('RoundThemeNames')\n");
@@ -420,12 +421,9 @@ QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers) {
             "  'RoundPlanNonAsset', 'AnswerOrderUNSHUFFLED', 'PointsBased', 'PointStealer', 'Normal',\n"
             "  RoundThemeTuneNames.PointStealer, 'MusicStartPS', '802442209', 8, 0, 3, 0, 2, 1, 3)\n")
                    .arg(PictureRoundWrapper);
-    // "Play a pack" starts SetGameLaunch('GAMEPLAN_PACK_4P', <pack game>): the
-    // design from gameplans.clu, not the pack's AddGamePlanRounds. The same design
-    // with the extra types offered in its first (all that apply) and second
-    // (picture answers) choice phases. FlushGamePlanDesign starts the design
-    // afresh, as the title does for GAMEPLAN_CUSTOM; CreateGamePlanDesign would not
-    // replace it.
+    // Keep the retail six-round structure without redefining the shared DLC
+    // design. Reserve a slot only if every subject can supply that format;
+    // otherwise leave it in the corresponding pool of phased candidates.
     const auto phase = [](const QStringList &types, const QString &extra) {
         QString out;
         for (const auto &type : types)
@@ -434,17 +432,18 @@ QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers) {
             out += QStringLiteral("AddGamePlanDesignPhasedRound('%1')\n").arg(extra);
         return out;
     };
-    lua += QStringLiteral("FlushGamePlanDesign('GAMEPLAN_PACK_4P')\nAddGamePlanDesignChoice('SUBJECT')\n"
-                          "CreateGamePlanPhaseSet(1)\n");
+    lua += QStringLiteral("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_%1')\nAddGamePlanDesignChoice('SUBJECT')\n"
+                          "CreateGamePlanPhaseSet(1)\n").arg(number);
     lua += phase({"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"},
-                 allThatApply ? AllThatApplyType : QString());
+                 allThatApply && !multiEverywhere ? AllThatApplyType : QString());
     lua += QStringLiteral("CreateGamePlanPhaseSet(2)\n");
     lua += phase({"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"},
-                 pictureAnswers ? PictureAnswersType : QString());
-    lua += QStringLiteral("AddGamePlanDesignRound('PointBuilder', 0)\n"
-                          "AddGamePlanDesignPhase(1, 0)\nAddGamePlanDesignPhase(1, 0)\n"
-                          "AddGamePlanDesignPhase(2, 0)\nAddGamePlanDesignPhase(2, 0)\n"
-                          "AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
+                 pictureAnswers && !picturesEverywhere ? PictureAnswersType : QString());
+    lua += QStringLiteral("AddGamePlanDesignRound('PointBuilder', 0)\nAddGamePlanDesignPhase(1, 0)\n");
+    lua += multiEverywhere ? "AddGamePlanDesignRound('AllThatApply', 0)\n" : "AddGamePlanDesignPhase(1, 0)\n";
+    lua += QStringLiteral("AddGamePlanDesignPhase(2, 0)\n");
+    lua += picturesEverywhere ? "AddGamePlanDesignRound('PointStealer', 0)\n" : "AddGamePlanDesignPhase(2, 0)\n";
+    lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
     return lua.toUtf8();
 }
 // Quiz World's theme, studio lighting and round bumper tables are keyed by round
@@ -813,16 +812,6 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         QMap<QString, QString> games{{"1p", QString("p%1PackGame1p").arg(request.number)},
                                      {"4p", QString("p%1PackGame4p").arg(request.number)},
                                      {"8p", QString("p%1PackGame8p").arg(request.number)}};
-        if (replaceConstants(info,
-                             {{"PACK0100", dir},
-                              {"PackTitlePk100Pack", QString("PackTitlePk%1Pack").arg(request.number)},
-                              {"PackDescPk100Pack", QString("PackDescPk%1Pack").arg(request.number)},
-                              {"p100PackGame1p", games["1p"]},
-                              {"p100PackGame4p", games["4p"]},
-                              {"p100PackGame8p", games["8p"]}},
-                             100, request.number) != 7)
-            fail(QCoreApplication::translate("PackBuilder",
-                                             "To nie jest obsługiwany szablon Quiz World PACK0100."));
         QVector<Question> questions;
         QSet<QString> identities;
         for (auto q : request.document.questions) {
@@ -1072,6 +1061,18 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 pictureAnswerQuestions << &q;
             multipleCorrect |= q.multipleCorrect();
         }
+        if (multipleCorrect || !pictureAnswerQuestions.isEmpty())
+            games["4p"] = QString("p%1QtvPackGame4p").arg(request.number);
+        if (replaceConstants(info,
+                             {{"PACK0100", dir},
+                              {"PackTitlePk100Pack", QString("PackTitlePk%1Pack").arg(request.number)},
+                              {"PackDescPk100Pack", QString("PackDescPk%1Pack").arg(request.number)},
+                              {"p100PackGame1p", games["1p"]},
+                              {"p100PackGame4p", games["4p"]},
+                              {"p100PackGame8p", games["8p"]}},
+                             100, request.number) != 7)
+            fail(QCoreApplication::translate("PackBuilder",
+                                             "To nie jest obsługiwany szablon Quiz World PACK0100."));
         // pics002.sdi: frame 0 placeholder, then five frames per question.
         if (pictureAnswerQuestions.size() > 85)
             fail(QCoreApplication::translate("PackBuilder",
@@ -1294,7 +1295,9 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         if (multipleCorrect || !pictureAnswerQuestions.isEmpty()) {
             entries << qMakePair(gen + "/buzzroutes" + dir.right(4) + ".clu", routeManifest(dir, files));
             entries << qMakePair(gen + "/buzzroundtypes.clu",
-                                 roundTypesScript(multipleCorrect, !pictureAnswerQuestions.isEmpty()));
+                                 roundTypesScript(request.number, multipleCorrect, !pictureAnswerQuestions.isEmpty(),
+                                     std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.allThatApply.isEmpty(); }),
+                                     std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); })));
             registration << Call{{"IncludeScript"}, {"Generated/BuzzRoundTypes"}};
         }
         if (multipleCorrect)
