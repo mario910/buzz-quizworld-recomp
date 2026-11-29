@@ -244,6 +244,8 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.outputDirectory = studio::localPath(options["outputDirectory"].toString());
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
+    request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
     request.install = install;
     request.skipInvalid = options["skipInvalid"].toBool();

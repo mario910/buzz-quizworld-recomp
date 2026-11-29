@@ -701,6 +701,10 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Označite sve točne odgovore</translation>
+        </message>
+        <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
             <translation>VIDEO</translation>
@@ -2240,6 +2244,10 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopiraj videozapise i glazbu rundi iz igre Quiz TV (samo za lokalnu uporabu)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

@@ -811,6 +811,13 @@ class BuilderTest final : public QObject {
         second.id = "second";
         second.video.clear();
         second.translations = {};
+        second.answerImages = QStringList{first.image, first.image, first.image, first.image};
+        second.image.clear();
+        auto enAnswers = first.translations["en"].toObject();
+        enAnswers["answer_images"] = QJsonArray::fromStringList(second.answerImages);
+        enAnswers.remove("image");
+        enAnswers.remove("speech");
+        second.translations["en"] = enAnswers;
         auto lost = studio::newQuestion();
         lost.image = temp.filePath("outside/gone.png");
         doc.questions = {first, second, lost};
@@ -824,7 +831,7 @@ class BuilderTest final : public QObject {
         QVERIFY(q.image.startsWith(QDir(project).filePath("media/images/")));
         QVERIFY(q.speech.startsWith(QDir(project).filePath("media/audio/pl/")));
         QVERIFY(q.video.startsWith(QDir(project).filePath("media/video/")));
-        QCOMPARE(doc.questions[1].image, q.image);
+        QCOMPARE(doc.questions[1].answerImages.first(), q.image);
         QVERIFY(QFileInfo(q.image).fileName().startsWith("Pary_wie_a-"));
         const auto enSpeech = q.translations["en"].toObject()["speech"].toString();
         QVERIFY(enSpeech.startsWith(QDir(project).filePath("media/audio/en/")));
@@ -860,7 +867,13 @@ class BuilderTest final : public QObject {
         QCOMPARE(opened.projectPath, temp.filePath("transfer/Paczka/Paczka.buzz.json"));
         QCOMPARE(opened.document.questions.size(), 3);
         QCOMPARE(bytes(opened.document.questions[0].video), QByteArray("video"));
-        QCOMPARE(QImage(opened.document.questions[1].image).size(), QSize(32, 18));
+        auto portable = opened.document.questions[1];
+        for (const auto *lang : {"pl", "en"}) {
+            portable.switchLanguage(lang);
+            QCOMPARE(portable.answerImages.size(), 4);
+            for (const auto &path : portable.answerImages)
+                QCOMPARE(QImage(path).size(), QSize(32, 18));
+        }
         // Opening it again never overwrites the first copy.
         QCOMPARE(studio::loadDocument(archive).projectPath, temp.filePath("transfer/Paczka (2)/Paczka.buzz.json"));
     }
@@ -1140,10 +1153,14 @@ class BuilderTest final : public QObject {
         const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
         QVERIFY(!types.startsWith("\x1bLua")); // Lua source, compiled by the title.
         QVERIFY(types.contains("AddRoundType(20, 'AllThatApply'"));
+        const auto routes = archive.read("ENG/SCRIPTS/GENERATED/buzzroutes0103.clu");
+        QVERIFY(routes.contains("BuzzPackRoundFiles['pack0103/"));
+        QVERIFY(routes.contains("AllThatApply='" + special.first().section('/', -1).chopped(4).toUtf8() + "'"));
         QVERIFY(types.contains("FlushGamePlanDesign('GAMEPLAN_PACK_4P')"));
         QVERIFY(types.contains("AddGamePlanDesignPhasedRound('AllThatApply')"));
         const auto start = archive.read("ENG/SCRIPTS/buzzallthatapplyroundstart.clu");
         QVERIFY(start.contains("IncludeScript('AllThatApplyRoundStart')"));
+        QVERIFY(start.contains("alias(Wait, 'ForJudgementEnd_DisplayingTimesForTopRank'"));
         QVERIFY(start.contains("RoundBumperOverlays.Rounds, 'AllThatApply', 'BoilingPoint'"));
         const auto registration = readLua(archive.read("ENG/SCRIPTS/register.clu"));
         QVERIFY(registration.constants.contains(QVariant(QString("Generated/BuzzRoundTypes"))));
@@ -1158,6 +1175,32 @@ class BuilderTest final : public QObject {
         QCOMPARE(found->answers, (QStringList{"A", "B", "E", "K"}));
         QCOMPARE(found->correctMask, 0b0101);
 
+        // Round presentation is opt-in. A streamed ISO language PAK must not
+        // leak ordinary game assets or the other round's media into the EDAT.
+        QCOMPARE(result.quizTvRoundMediaFiles, 0);
+        Entries media;
+        const auto syntheticSdi = Archive(req.templatePath).read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
+        for (const auto *theme : {"Default", "Knowledge", "Lifestyle", "music", "sports", "TVCinema"})
+            media << qMakePair(QString("ENG/VIDEO/BQC-RB_%1_ATA.sdi").arg(theme), syntheticSdi);
+        media << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_ATA.rsf"), QByteArray("music"))
+              << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_ATA_Clock.rsf"), QByteArray("clock"));
+        const auto other = QStringLiteral("ENG/VIDEO/BQC-RB_Default_PS.sdi");
+        const auto langPak = temp.filePath("ENG.PAK");
+        auto allMedia = media;
+        allMedia << qMakePair(other, QByteArray("other"));
+        writeArchive(langPak, allMedia);
+        req.quizTvSource = temp.filePath("quiztv.iso");
+        QVERIFY(write(req.quizTvSource, isoImage({{"PS3_GAME/USRDIR/GAME/ENG.PAK", bytes(langPak)}})));
+        req.includeQuizTvRoundMedia = true;
+        req.outputDirectory = temp.filePath("with-media");
+        const auto withMedia = studio::buildPack(req);
+        QVERIFY2(withMedia.ok(), qPrintable(withMedia.error));
+        QCOMPARE(withMedia.quizTvRoundMediaFiles, 8);
+        Archive dlc(withMedia.path);
+        QVERIFY(!dlc.entries.contains(other));
+        for (const auto &entry : media)
+            QCOMPARE(dlc.read(entry.first), entry.second);
+
         // Picture answers need the user's Quiz TV round scripts.
         auto pictures = request(temp.path());
         auto picture = pictures.document.questions.first();
@@ -1171,6 +1214,23 @@ class BuilderTest final : public QObject {
         const auto refused = studio::buildPack(pictures);
         QVERIFY(!refused.ok());
         QVERIFY(refused.error.contains("Buzz! Quiz TV"));
+        if (!pictures.ffmpeg.isEmpty()) {
+            pictures.quizTvSource = temp.filePath("GLOBALSCRIPTS.PAK");
+            writeArchive(pictures.quizTvSource,
+                         {{"Global/SCRIPTS/pointstealerroundstart.clu",
+                           script({Call{{"SetFollowOnScript"}, {"PointStealerRound"}}})},
+                          {"Global/SCRIPTS/pointstealerround.clu",
+                           script({Call{{"SetFollowOnScript"}, {"PrintRoundScores"}}})}});
+            pictures.outputDirectory = temp.filePath("pictures");
+            const auto ok = studio::buildPack(pictures);
+            QVERIFY2(ok.ok(), qPrintable(ok.error));
+            Archive pack(ok.path);
+            const auto sheet = pack.read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
+            QCOMPARE(u32(sheet, 52, true), 6u); // placeholder, overview, answers A-D
+            const auto play = readLua(pack.read("ENG/SCRIPTS/buzzqtvpointstealerround.clu"));
+            QVERIFY(play.constants.contains(QStringLiteral("RoundEnd")));
+            QVERIFY(!play.constants.contains(QStringLiteral("PrintRoundScores")));
+        }
     }
     void recoversMusicFromQuizWorldIsoAndBuildsItSeparatelyFromNarration() {
         QTemporaryDir temp;

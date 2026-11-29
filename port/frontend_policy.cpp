@@ -45,6 +45,35 @@ struct LuaChunk {
     const char* name;
     uint32_t address = 0;
 };
+// RoundEnd starts a fresh Lua environment. In particular it must unload
+// exactly the QAK that Frontend3 loaded. Read the selected DLC's own mapping
+// (not its registration script, which mutates game plans). Ordinary games
+// and non-Studio packs retain the stock (file, directory) pair.
+constexpr char round_packages_policy[]=R"lua(
+if BuzzPackRoutingInstalled then return end
+local tried = {}
+local function route(info, name)
+    return function(index)
+        local file, pack = info(index)
+        if type(pack) ~= 'string' or type(file) ~= 'string' then return file, pack end
+        local kind = name()
+        local id = string.match(string.upper(pack), '^PACK(%d%d%d%d)$')
+        if id and (kind == 'AllThatApply' or kind == 'PointStealer') then
+            if not tried[id] then
+                tried[id] = true
+                IncludeScript('Generated/BuzzRoutes' .. id)
+            end
+            local routes = BuzzPackRoundFiles and BuzzPackRoundFiles[string.lower(pack .. '/' .. file)]
+            if routes then file = routes[kind] or file end
+        end
+        return file, pack
+    end
+end
+GetCurrentRoundPackageInfo = route(GetCurrentRoundPackageInfo, GetCurrentRoundName)
+GetNextRoundPackageInfo = route(GetNextRoundPackageInfo, GetNextRoundName)
+BuzzPackRoutingInstalled = true
+)lua";
+LuaChunk round_packages{round_packages_policy, sizeof(round_packages_policy)-1, "@buzz-port/round-packages"};
 LuaChunk store{store_policy, sizeof(store_policy)-1, "@buzz-port/hide-psn-store"};
 LuaChunk buzzer_test{buzzer_test_policy, sizeof(buzzer_test_policy)-1, "@buzz-port/buzzer-test-exit"};
 
@@ -74,12 +103,15 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
+    if(!strcmp(leaf,"roundpackagefunctions")||!strcmp(leaf,"roundpackagefunctions.clu")||
+       !strcmp(leaf,"quizsupportcode_roundchoice")||!strcmp(leaf,"quizsupportcode_roundchoice.clu"))return Target::round_packages;
     if(!strcmp(leaf,"buzzertest")||!strcmp(leaf,"buzzertest.clu"))return Target::buzzer_test;
     if(hide_store&&(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu")))return Target::store;
     return Target::none;
 }
 void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
-    const auto& chunk=target==BuzzFrontendInclude::store ? store : buzzer_test;
+    const auto& chunk=target==BuzzFrontendInclude::round_packages ? round_packages :
+                      target==BuzzFrontendInclude::store ? store : buzzer_test;
     // Invoke guest Lua APIs on the SAME Lua thread after IncludeScript has
     // drained. Preserve the original PPU return context and restore Lua stack
     // by logical index (GC may relocate it), including on a compile/run error.
@@ -109,7 +141,7 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test}){
+        for(auto* chunk : {&store, &buzzer_test, &round_packages}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);

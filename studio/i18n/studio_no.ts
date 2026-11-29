@@ -701,6 +701,10 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Velg alle riktige svar</translation>
+        </message>
+        <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
             <translation>VIDEO</translation>
@@ -2240,6 +2244,10 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopier rundevideoer og musikk fra Quiz TV (kun til lokal bruk)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

@@ -701,6 +701,10 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Selecione todas as respostas corretas</translation>
+        </message>
+        <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
             <translation>VÍDEO</translation>
@@ -2240,6 +2244,10 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Copiar os vídeos e a música das rondas do Quiz TV (apenas para uso local)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

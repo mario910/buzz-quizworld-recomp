@@ -279,6 +279,9 @@ pack's usual question count for that round. Some rounds can end early under
 their normal rules. Each mode needs at least one round.
 **Restore defaults** resets the selected mode. Studio saves the plans in the
 project and uses them when building an `.edat` pack.
+The four-player **Play a pack** menu uses the game's shared pack design
+instead of that embedded round list. Editing the list does not force a
+particular first round in this menu.
 
 ## Project format
 
@@ -492,6 +495,26 @@ v7 byte-for-byte. Linux also built a real KiP WEM/image sample with system FFmpe
 A background/muted game boot opened the new pack from the test runtime. Full
 round progression with players/buzzers has not been retested for this generated
 pack; earlier v7 gameplay verification is not a new Studio gameplay test.
+
+## Authoring Quiz TV question types
+
+For an **All That Apply** question, enter four answers and tick every correct
+one. To turn it back into an ordinary question, leave only one tick. At least
+one answer must stay selected.
+
+For **picture answers**, choose an image beside each of A–D, then select the
+one correct slot. The preview shows the four images; the × beside a thumbnail
+removes that image. Assign all four before building. Save or export a
+`.buzzproject` to carry the images with the project.
+
+**Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
+your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste
+the disc root). Picture-answer rounds require that source for their scripts.
+To include the original round intro films and music, tick **Copy round videos
+and music from Quiz TV (local use only)**. It is unchecked by default. This
+copies the files; it does not replace Quiz World's 3D round introduction with
+the original film. The media go into the installable pack, not the base game. Keep
+packs containing retail scripts or media local.
 
 ## Dependencies
 

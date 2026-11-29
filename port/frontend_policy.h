@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 struct ppu_context;
-enum class BuzzFrontendInclude { none, store, buzzer_test };
+enum class BuzzFrontendInclude { none, store, buzzer_test, round_packages };
 void buzz_register_frontend_policy();
 bool buzz_frontend_needs_include();
 BuzzFrontendInclude buzz_frontend_target_include(uint32_t lua_state);

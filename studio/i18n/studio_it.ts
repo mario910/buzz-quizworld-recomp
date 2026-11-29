@@ -701,6 +701,10 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Seleziona tutte le risposte corrette</translation>
+        </message>
+        <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
             <translation>VIDEO</translation>
@@ -2240,6 +2244,10 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Copia i video e la musica dei round da Quiz TV (solo per uso locale)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

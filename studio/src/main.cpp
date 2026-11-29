@@ -64,6 +64,7 @@ int main(int argc, char **argv) {
                             .toInt();
                     request.runtimeRoot = option("--runtime");
                     request.quizTvSource = option("--quiztv");
+                    request.includeQuizTvRoundMedia = args.contains("--quiztv-round-media");
                     request.titleId = option("--title-id", "BCES00647");
                     request.install = args.contains("--install");
                     result = studio::buildPack(request);

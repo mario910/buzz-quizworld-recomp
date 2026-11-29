@@ -39,7 +39,6 @@
 #include <QProgressBar>
 #include <QProcess>
 #include <QPushButton>
-#include <QRadioButton>
 #include <QScrollArea>
 #include <QSettings>
 #include <QShortcut>
@@ -332,6 +331,7 @@ class PreviewWidget final : public QWidget {
         p.drawText(textRect, Qt::TextWordWrap, text);
         qreal y = used.bottom() + 18;
         const auto answers = q["answers"].toList();
+        const auto pictures = q["answer_images"].toList();
         const qreal answerHeight = 50, gap = 10;
         const qreal answersTop = area.bottom() - 4 * answerHeight - 3 * gap;
         const auto image = q["image"].toString();
@@ -357,6 +357,11 @@ class PreviewWidget final : public QWidget {
             p.fillPath(path, answerColors[i].darker(360));
             p.setPen(answerColors[i]);
             p.drawPath(path);
+            if (!pictures.value(i).toString().isEmpty()) {
+                const auto icon = QIcon(pictures.value(i).toString());
+                icon.paint(&p, box.adjusted(8, 3, -8, -3).toRect(), Qt::AlignCenter);
+                continue;
+            }
             p.setPen(QColor("#F5F3FF"));
             p.drawText(box.adjusted(16, 0, -16, 0), Qt::AlignVCenter | Qt::TextWordWrap,
                        answers.value(i).toString());
@@ -480,6 +485,8 @@ void MainWindow::buildUi() {
     busyDisabled.clear();
     answerEdits.clear();
     correctButtons.clear();
+    answerPictures.clear();
+    removeAnswerPictures.clear();
     answerRows.clear();
     auto *root = new QWidget;
     root->setObjectName("root");
@@ -917,9 +924,8 @@ QWidget *MainWindow::buildEditor() {
     form->addLayout(subRow);
     auto *answersHead = new QHBoxLayout;
     answersHead->addWidget(label(T("ODPOWIEDZI"), "caption"), 1);
-    answersHead->addWidget(label(T("Zaznacz poprawną"), "faint"));
+    answersHead->addWidget(label(T("Zaznacz wszystkie poprawne odpowiedzi"), "faint"));
     form->addLayout(answersHead);
-    auto *correctGroup = new QButtonGroup(body);
     for (int i = 0; i < 4; ++i) {
         auto *row = new QFrame;
         row->setObjectName("answer");
@@ -942,12 +948,42 @@ QWidget *MainWindow::buildEditor() {
                 studio.updateCurrent({{"answer_index", i}, {"answer_text", edit->text()}});
         });
         line->addWidget(edit, 1);
-        auto *radio = new QRadioButton;
-        radio->setToolTip(T("Poprawna odpowiedź"));
-        correctGroup->addButton(radio, i);
-        connect(radio, &QRadioButton::clicked, this, [this, i] {
+        auto *picture = button(T("+ obrazek"), "quiet");
+        picture->setObjectName(QString("answerPicture%1").arg(i));
+        picture->setIconSize(QSize(54, 32));
+        connect(picture, &QPushButton::clicked, this, [this, i] {
             commitEdits();
-            studio.updateCurrent({{"correct_index", i}});
+            const auto file = QFileDialog::getOpenFileName(this, T("Wybierz obrazek"), {},
+                                                           T("Obrazki (*.png *.jpg *.jpeg *.bmp *.gif)"));
+            if (!file.isEmpty())
+                studio.updateCurrent({{"answer_image_index", i}, {"answer_image", file}});
+        });
+        line->addWidget(picture);
+        answerPictures << picture;
+        auto *remove = button(QStringLiteral("×"), "quiet");
+        remove->setToolTip(T("Usuń obrazek"));
+        connect(remove, &QPushButton::clicked, this, [this, i] {
+            commitEdits();
+            studio.updateCurrent({{"answer_image_index", i}, {"answer_image", QString()}});
+        });
+        line->addWidget(remove);
+        removeAnswerPictures << remove;
+        auto *radio = new QCheckBox;
+        radio->setObjectName(QString("correctAnswer%1").arg(i));
+        radio->setToolTip(T("Poprawna odpowiedź"));
+        connect(radio, &QCheckBox::clicked, this, [this, i](bool on) {
+            commitEdits();
+            const auto q = current();
+            int mask = 1 << q["correct_index"].toInt();
+            for (const auto &v : q["correct_indices"].toList())
+                mask |= 1 << v.toInt();
+            mask = on ? mask | (1 << i) : mask & ~(1 << i);
+            if (on && !q["answer_images"].toList().isEmpty())
+                mask = 1 << i;
+            if (mask)
+                studio.updateCurrent({{"correct_mask", mask}});
+            else
+                correctButtons[i]->setChecked(true);
         });
         line->addWidget(radio);
         answerEdits << edit;
@@ -1257,8 +1293,14 @@ void MainWindow::refreshSelection() {
         const auto text = answers.value(i).toString();
         if (answerEdits[i]->text() != text)
             answerEdits[i]->setText(text);
-        const bool correct = q["correct_index"].toInt() == i;
+        const auto indices = q["correct_indices"].toList();
+        const bool correct = q["correct_index"].toInt() == i || indices.contains(i);
         correctButtons[i]->setChecked(correct);
+        const auto path = q["answer_images"].toList().value(i).toString();
+        answerPictures[i]->setIcon(path.isEmpty() ? QIcon() : QIcon(path));
+        answerPictures[i]->setText(path.isEmpty() ? T("+ obrazek") : QString());
+        answerPictures[i]->setToolTip(path.isEmpty() ? T("Wybierz obrazek") : path);
+        removeAnswerPictures[i]->setVisible(!path.isEmpty());
         answerRows[i]->setProperty("correct", correct);
         restyle(answerRows[i]);
     }
@@ -2607,6 +2649,13 @@ void MainWindow::openBuild() {
     auto *ffmpeg = pathRow(advancedCol, P("Silnik mediów (FFmpeg)"), "buildFfmpeg",
                            browseFile(P("Wybierz FFmpeg"), {}));
     ffmpeg->setText(values["ffmpeg"].toString());
+    auto *quizTv = pathRow(advancedCol, "Buzz! Quiz TV (ISO / GLOBALSCRIPTS.PAK)", "buildQuizTvSource",
+                           browseFile("Buzz! Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)"));
+    quizTv->setText(values["quizTvSource"].toString());
+    auto *roundMedia = new QCheckBox(P("Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)"));
+    roundMedia->setObjectName("buildQuizTvRoundMedia");
+    roundMedia->setChecked(values["quizTvRoundMedia"].toBool());
+    advancedCol->addWidget(roundMedia);
     advancedBox->hide();
     connect(advanced, &QCheckBox::toggled, dialog, [dialog, advancedBox](bool on) {
         advancedBox->setVisible(on);
@@ -2639,6 +2688,7 @@ void MainWindow::openBuild() {
         return QVariantMap{{"number", number->value()},         {"categoryBase", base->value()},
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
+                           {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isChecked()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true}};
     };
     auto *checker = new QFutureWatcher<studio::BuildReadiness>(dialog);

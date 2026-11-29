@@ -8,9 +8,10 @@ struct BuildRequest {
     Document document;
     QString templatePath, outputDirectory, ffmpeg, runtimeRoot, titleId = "BCES00647";
     // The user's own Buzz! Quiz TV copy (disc image, extracted disc folder or its
-    // GAME/GLOBALSCRIPTS.PAK). Needed only for questions with picture answers:
-    // their Point Stealer round scripts are taken from it, never shipped here.
+    // GAME/GLOBALSCRIPTS.PAK). Supplies picture-answer round scripts and,
+    // when explicitly requested, round media from the sibling language PAK.
     QString quizTvSource;
+    bool includeQuizTvRoundMedia = false;
     int number = 103, categoryBase = 700;
     bool install = false;
     bool skipInvalid = false;
@@ -19,6 +20,7 @@ struct BuildResult {
     QString error, path, installedPath, backupPath, language, sha256;
     int number = 0, questions = 0, skipped = 0, rounds = 0, categories = 0, pictures = 0, movies = 0;
     bool cancelled = false;
+    int quizTvRoundMediaFiles = 0;
     QVariantList excluded;
     bool ok() const { return error.isEmpty(); }
     QVariantMap map() const;

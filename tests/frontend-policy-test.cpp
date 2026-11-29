@@ -34,6 +34,9 @@ void func_0047CD10(ppu_context* c){
     const std::string_view source(reinterpret_cast<char*>(vm_base+c->gpr[4]), c->gpr[5]);
     if(!strcmp(chunk_name,"@buzz-port/hide-psn-store")){
         assert(source.find("ShouldAllowAccessToDLC")!=std::string_view::npos);
+    }else if (!strcmp(chunk_name,"@buzz-port/round-packages")){
+        assert(source.find("Generated/BuzzRoutes")!=std::string_view::npos);
+        assert(source.find("GetCurrentRoundPackageInfo = route")!=std::string_view::npos);
     }else{
         assert(source.find("MainMenu_BuzzerTest_TooManyBuzzers")!=std::string_view::npos);
         assert(source.find("MainMenu_BuzzerTest_Instructions")!=std::string_view::npos);
@@ -61,8 +64,11 @@ int main(){
     assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::store);
     assert(select_include("Global/SCRIPTS/BuzzerTest.clu")==Target::buzzer_test);
     assert(select_include("InitNetworkConnection")==Target::none);
-    for(auto target : {Target::store, Target::buzzer_test}){
-        chunk_name=target==Target::store ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
+    assert(select_include("RoundPackageFunctions")==Target::round_packages);
+    assert(select_include("QuizSupportCode_RoundChoice.clu")==Target::round_packages);
+    for(auto target : {Target::store, Target::buzzer_test, Target::round_packages}){
+        chunk_name=target==Target::round_packages ? "@buzz-port/round-packages" :
+                   target==Target::store ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
         for(int mode=0;mode<3;++mode){
             c={};for(unsigned r=0;r<32;++r)c.gpr[r]=r+1;c.lr=0x1234;const auto before=c;
             load_status=mode==1?3:0;call_status=mode==2?2:0;top=7;calls=0;

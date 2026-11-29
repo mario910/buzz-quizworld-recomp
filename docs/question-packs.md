@@ -283,7 +283,20 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   missing key, so the script aliases `AllThatApply` to `BoilingPoint`, again
   after every `IncludeScript` (each round reloads those scripts).
   Verified: the round starts, plays its questions and the game moves on.
-  Not yet verified: answer input and scoring with several selected answers.
+  In a two-player mixed-pack test (fixed first round), the judgement opened for
+  12 seconds and the game recorded one answer for player 1 and two for player 2.
+  Registering separate QAKs with `AddRoundNew` alone is insufficient: the
+  pack frontend still asks for the selected subject's ordinary file. A
+  two-player run confirmed that routing the preload to the dedicated QAK
+  displays the intended multi-correct question. The stock reveal nevertheless
+  reported zero after selecting two correct options. Its scoring depends on
+  avatar mini-answer icons as well as the contestant's recorded choices.
+- **Transition between rounds.** `RoundEnd` runs in a new Lua environment.
+  The executable's include hook installs matching current/next file lookups
+  there; the DLC supplies a data-only `Generated/BuzzRoutesNNNN` script.
+  This lets the game unload the same file it loaded without re-registering
+  a pack or replaying its game plan. Rebuild both the executable and the DLC
+  when testing this path.
 - **Picture answers.** A Quiz TV question row stores the picture sheet at +20
   (2 = `pics002.sdi`) and a group at +22; each group is five frames: an overview,
   then the pictures of answers 1–4 (frame 0 is the placeholder). Answer rows point
@@ -291,8 +304,17 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   Quiz TV copy (`--quiztv` / `BuildRequest::quizTvSource`), renamed to
   `BuzzQtvPointStealerRound*`; nothing from Quiz TV is stored in this repository.
   Not yet tested in game.
-- Quiz World lacks the Quiz TV round bumper films and music (`BQC-RB_*_ATA.sdi`,
-  `BQC-BL_ATA*.rsf`); the round still runs without them.
+- **Optional round presentation (local builds).** Pass `--quiztv <source>
+  --quiztv-round-media` to copy the matching Quiz TV round intros and music
+  into the generated EDAT. This reads the matching language PAK directly from
+  a disc dump or ISO (a selected GLOBALSCRIPTS.PAK needs its sibling language
+  PAK). Studio does not modify either disc. The option is off by default.
+  The Polish source contains six themed intros per round, two music files
+  for All That Apply and one for Point Stealer. Only resources for included
+  round types are copied. Quiz World's `DoRoundIntroduction` uses a 3D cutscene
+  rather than Quiz TV's movie player: copying the SDIs is not enough to switch
+  to the original intros. Keep an EDAT containing retail assets local; share
+  the project/build instructions so each player supplies their own disc.
 
 ## Limitations and debugging
 
