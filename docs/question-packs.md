@@ -363,6 +363,25 @@ and installs it into a temporary runtime. To keep that runtime for a match
 on the standard pack plan, set `BUZZ_TEST_KEEP_LOCAL_PACK=1`. The test does
 not install into your game. Do not publish the generated pack or project.
 
+To check the playable pack (EU 1.00, US 1.00 or EU 1.02), build against a
+template for the installed game's language and use an isolated runtime:
+
+1. Choose **Quiz Pack game** and select the pack **by name**, not the combined
+   pool. Join with two buzzers. Keep the full plan and default question counts.
+2. In round three, select two correct answers on one buzzer and one correct
+   answer on the other. Check the two score changes independently. On another
+   question toggle a wrong answer on and back off; leaving it on instead
+   should score zero for that player. Round four should return to ordinary
+   questions (**Trigger Finger**), not repeat All That Apply.
+3. In round five, compare the overview and rotating pictures with the four
+   answers in Studio. Buzz red on the correct picture, then use that same
+   handset to select the other player's podium colour. Compare scores **by
+   player name**, since their positions can swap. The amount lost must equal
+   the amount gained, visible before the next question, not just in the finale.
+4. Continue through the next picture question, Final Countdown, winner and
+   postgame menu. A successful export, one correctly drawn question or a
+   successful shortened round is not a full match check.
+
 Buzz defaults to `PS3_CAMERA=0` and skips the PS Eye photo scene.
 With the virtual camera explicitly enabled, custom-pack games can still stall
 in `eyetoyscene_onyourmarks` while speech remains active after `StartCamera`. Keep manual full-game/finale, player-count
