@@ -297,8 +297,9 @@ class BuilderTest final : public QObject {
         QCOMPARE(built.skipped, 0);
         const auto design = Archive(built.path).read("POL/SCRIPTS/GENERATED/buzzroundtypes.clu");
         QVERIFY(design.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_150')"));
-        QVERIFY(design.contains("AddGamePlanDesignRound('AllThatApply', 0)"));
-        QVERIFY(design.contains("AddGamePlanDesignRound('PointStealer', 0)"));
+        QVERIFY(design.contains("AddGamePlanDesignRound('AllThatApply', 0)\n"
+                                "AddGamePlanDesignRound('TriggerFinger', 0)\n"
+                                "AddGamePlanDesignRound('PointStealer', 0)\n"));
         QVERIFY(design.contains("AddGamePlanDesignRound('FinalCountdown', 3)"));
         const auto runtime = temp.filePath("runtime");
         QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
@@ -1249,7 +1250,7 @@ class BuilderTest final : public QObject {
         QVERIFY(first >= 0);
         QCOMPARE(types.mid(first), QByteArray(
             "AddGamePlanDesignRound('PointBuilder', 0)\nAddGamePlanDesignPhase(1, 0)\n"
-            "AddGamePlanDesignRound('AllThatApply', 0)\nAddGamePlanDesignPhase(2, 0)\n"
+            "AddGamePlanDesignRound('AllThatApply', 0)\nAddGamePlanDesignRound('TriggerFinger', 0)\n"
             "AddGamePlanDesignPhase(2, 0)\nAddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n"));
         QVERIFY(readLua(mixedPack.read(gen + "addpackinfo.clu")).constants
                     .contains(QVariant(QString("p151QtvPackGame4p"))));

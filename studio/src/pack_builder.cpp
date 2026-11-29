@@ -447,7 +447,11 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
                  pictureAnswers && !picturesEverywhere ? PictureAnswersType : QString());
     lua += QStringLiteral("AddGamePlanDesignRound('PointBuilder', 0)\nAddGamePlanDesignPhase(1, 0)\n");
     lua += multiEverywhere ? "AddGamePlanDesignRound('AllThatApply', 0)\n" : "AddGamePlanDesignPhase(1, 0)\n";
-    lua += QStringLiteral("AddGamePlanDesignPhase(2, 0)\n");
+    // A phased slot immediately after a fixed All That Apply can select the
+    // previous round again, even with all four phase-two tickets registered
+    // (retail two-player pack match, EU 1.02). Use the stock Trigger Finger
+    // ticket here: it supports two buzzers and isn't in the first phase.
+    lua += multiEverywhere ? "AddGamePlanDesignRound('TriggerFinger', 0)\n" : "AddGamePlanDesignPhase(2, 0)\n";
     lua += picturesEverywhere ? "AddGamePlanDesignRound('PointStealer', 0)\n" : "AddGamePlanDesignPhase(2, 0)\n";
     lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
     return lua.toUtf8();
