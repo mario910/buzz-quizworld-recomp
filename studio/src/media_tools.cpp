@@ -134,7 +134,7 @@ void checkCancelled(const std::atomic_bool *cancel) {
         fail(QCoreApplication::translate("PackBuilder", "Budowanie anulowane."));
 }
 void runMedia(const QString &executable, const QStringList &arguments, const std::atomic_bool *cancel,
-              const QString &limitedOutput) {
+              const QString &limitedOutput, qint64 outputBytes) {
     checkCancelled(cancel);
     if (executable.isEmpty())
         throw MediaEnvironmentError(missingMediaFfmpeg());
@@ -148,7 +148,7 @@ void runMedia(const QString &executable, const QStringList &arguments, const std
     while (!process.waitForFinished(100)) {
         errors = (errors + process.readAllStandardError()).right(8000);
         if ((cancel && cancel->load()) || timer.elapsed() > 180000 ||
-            (!limitedOutput.isEmpty() && QFileInfo(limitedOutput).size() > 48000ll * 2 * 600)) {
+            (!limitedOutput.isEmpty() && QFileInfo(limitedOutput).size() > outputBytes)) {
             process.kill();
             process.waitForFinished(5000);
             checkCancelled(cancel);

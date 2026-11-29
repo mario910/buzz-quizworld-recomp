@@ -2123,8 +2123,8 @@ Projects link to media files. App-side pack building and portable archives are l
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Too many distinct question movies in one pack.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>A pack can contain at most %1 distinct question movies.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2139,8 +2139,8 @@ Projects link to media files. App-side pack building and portable archives are l
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>A question movie must contain video and be at most 30 seconds long.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>A question movie must contain video and be at most %1 seconds long.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2288,8 +2288,8 @@ Projects link to media files. App-side pack building and portable archives are l
         <message>
             <location filename="../src/pack_builder.cpp" line="365" />
             <location filename="../src/pack_media.cpp" line="254" />
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>A pack can contain at most 427 distinct images.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>A pack can contain at most %1 distinct images.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" line="369" />

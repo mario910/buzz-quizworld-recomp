@@ -455,8 +455,12 @@ BuzzPack makePack(const QString &label, const QString &fileName, const QString &
     pack.label = label;
     pack.identity = identity;
     const auto match = packName.match(fileName);
-    if (match.hasMatch() && !discImage)
-        pack.language = languageCode(match.captured(1));
+    if (match.hasMatch()) {
+        pack.mediaGroup = label.chopped(fileName.size()) + match.captured(2);
+        pack.mediaLocale = match.captured(1).toUpper();
+        if (!discImage)
+            pack.language = languageCode(pack.mediaLocale);
+    }
     pack.open = [device, licenseFolders, discImage]() {
         auto raw = device();
         if (isNpd(*raw))
@@ -753,7 +757,8 @@ LoadResult importPs3(const QString &path, const QString &language, bool extractS
         auto result = importBuzzPacks(source.packs, language, extractSpeech,
                                       source.title.isEmpty() ? QFileInfo(path).completeBaseName() : source.title,
                                       narrationSample);
-        result.license = *license;
+        if (!result.ok())
+            result.license = *license;
         if (!result.ok() && result.license.isEmpty() && !source.titleId.isEmpty())
             result.error.prepend(source.titleId + '\n');
         if (result.ok() && result.sourcePacks > 1)
@@ -815,7 +820,7 @@ QByteArray readQuestionMedia(const QString &sourcePath, const QString &packLabel
                 break;
             }
     }
-    if (item == archive->entries.constEnd() || item->size > 128 * 1024 * 1024)
+    if (item == archive->entries.constEnd() || item->size > pack::MaxArchiveEntryBytes)
         fail(tr("Wskazanego klipu SDI brakuje lub jest za duży."));
     return archive->read(item.key());
 }

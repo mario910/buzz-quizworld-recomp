@@ -1800,8 +1800,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>В наборе слишком много разных видео для вопросов.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Пакет может содержать не более %1 разных видеороликов для вопросов.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Ролик для вопроса должен содержать видеодорожку и длиться не более 30 секунд.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Ролик для вопроса должен содержать видеодорожку и длиться не более %1 секунд.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>База категорий конфликтует с шаблоном игры.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Пакет может содержать не более 427 разных изображений.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Пакет может содержать не более %1 разных изображений.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

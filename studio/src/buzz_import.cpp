@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 
 namespace studio {
@@ -254,7 +255,7 @@ QMap<int, QString> importPictureSheet(const std::function<QByteArray()> &readShe
     const auto width = u32(sheet, 16, true), height = u32(sheet, 20, true);
     if (sheet.mid(64, 8) != "SDIVIDEO" || u32(sheet, 0, true) != 1 ||
         !count || count > 4096 || !width || !height || quint64(width) * height > 1920u * 1080u ||
-        quint64(width) * height * count > 512u * 1024u * 1024u ||
+        quint64(width) * height * count > MaxSdiPicturePixels ||
         table < 0x50 || quint64(table) + count * 4 > offset || offset >= quint64(sheet.size()) ||
         u32(sheet, 48, true) != sheet.size())
         fail(QCoreApplication::translate("BuzzImport", "Niepoprawny arkusz obrazków SDI."));
@@ -344,12 +345,100 @@ QString namedTextHash(const QString &key) {
     return QString::number(qint32(crc32(key.toUtf8()) ^ 0xffffffffu ^ 0xfabcdef7u));
 }
 
-void importArchive(Archive &archive, const BuzzPack &source, const QString &selected, bool extractSpeech,
-                   const QString &title, Tally &tally, Document &document, bool narrationSample) {
+QString pictureSheetEntry(const Archive &archive, const QString &language) {
+    const auto expected = language + "/QUESTIONASSETS/VIDEO/pics001.sdi";
+    if (archive.entries.contains(expected))
+        return expected;
+    for (auto it = archive.entries.keyBegin(); it != archive.entries.keyEnd(); ++it)
+        if (it->compare(expected, Qt::CaseInsensitive) == 0)
+            return *it;
+    return {};
+}
+
+// Slots are local to a sheet. Only use a default picture if its asset ID
+// resolves to one unambiguous slot in the default language's QAK records.
+QHash<quint32, int> pictureSlots(Archive &archive, const QString &language) {
+    QHash<quint32, int> slotsByAsset;
+    for (auto it = archive.entries.keyBegin(); it != archive.entries.keyEnd(); ++it) {
+        const auto &name = *it;
+        if (!name.startsWith(language + '/') || (!name.endsWith(".qak") && !name.endsWith(".kaq")))
+            continue;
+        const auto data = archive.read(name);
+        const bool be = data.startsWith("\xff\xfe");
+        if (data.size() < 20 || (!be && !data.startsWith("\xfe\xff")))
+            continue;
+        const auto version = u16(data, 4, be);
+        if (version < 1001 || version > 1003)
+            continue;
+        const auto table = u32(data, 12, be);
+        check(data, table, 8);
+        const auto offset = u32(data, table, be);
+        const auto count = u16(data, table + 4, be);
+        check(data, offset, qint64(count) * 16);
+        for (qint64 row = offset; row < offset + qint64(count) * 16; row += 16) {
+            if (quint8(data[row + 12]) != 3)
+                continue;
+            const auto asset = u32(data, row + 4, be);
+            const int slot = u16(data, row + 10, be);
+            if (asset && slot)
+                slotsByAsset[asset] = slotsByAsset.value(asset, slot) == slot ? slot : 0;
+        }
+    }
+    return slotsByAsset;
+}
+
+void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sibling, const QString &selected,
+                   bool extractSpeech, const QString &title, Tally &tally, Document &document, bool narrationSample) {
     const auto languages = archiveLanguages(archive);
     if (!languages.contains(selected))
         return;
     const auto language = languages[selected];
+    const auto defaultFolder = languages.value("en");
+    const auto *sharedSource = !defaultFolder.isEmpty() && defaultFolder != language ? &source : sibling;
+    std::unique_ptr<Archive> siblingArchive;
+    Archive *sharedArchive = nullptr;
+    QString sharedLanguage;
+    bool checkedShared = false;
+    const auto openShared = [&] {
+        if (checkedShared)
+            return sharedArchive != nullptr;
+        checkedShared = true;
+        if (!sharedSource)
+            return false;
+        try {
+            if (sharedSource == &source) {
+                sharedLanguage = defaultFolder;
+                sharedArchive = &archive;
+            } else {
+                siblingArchive = sharedSource->open();
+                sharedLanguage = archiveLanguages(*siblingArchive).value(languageCode(sharedSource->mediaLocale),
+                                                                         sharedSource->mediaLocale);
+                if (!sharedLanguage.isEmpty())
+                    sharedArchive = siblingArchive.get();
+            }
+        } catch (const std::exception &) {
+            // A missing optional archive must not prevent reading localized questions.
+        }
+        return sharedArchive != nullptr;
+    };
+    const auto localSheet = pictureSheetEntry(archive, language);
+    QString sharedSheet;
+    std::optional<QHash<quint32, int>> sharedSlots;
+    const auto defaultPictureSlot = [&](quint32 asset) {
+        if (!asset || !openShared())
+            return 0;
+        if (!sharedSlots) {
+            sharedSlots.emplace();
+            sharedSheet = pictureSheetEntry(*sharedArchive, sharedLanguage);
+            if (!sharedSheet.isEmpty())
+                try {
+                    *sharedSlots = pictureSlots(*sharedArchive, sharedLanguage);
+                } catch (const std::exception &) {
+                    // Leave the question unresolved if the default slot cannot be established.
+                }
+        }
+        return sharedSlots->value(asset);
+    };
     const auto named = readNamedText(archive, language);
     QMap<int, QString> categories, sourceKeys;
     for (const auto &name : {language + "/SCRIPTS/GENERATED/questioncategories.clu",
@@ -399,9 +488,8 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
     const auto cache = importCache(source.identity);
     if (extractSpeech && !QDir().mkpath(cache))
         fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
-    QMap<int, QVector<qsizetype>> pendingPictures;
+    QMap<int, QVector<qsizetype>> localPictures, sharedPictures;
     QHash<QString, QString> musicPaths;
-    QString musicDirectory;
     QMap<QString, QStringList> roundFiles;
     for (auto it = archive.entries.keyBegin(); it != archive.entries.keyEnd(); ++it) {
         const auto &name = *it;
@@ -591,33 +679,52 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                     const auto asset = dword(mr + 4);
                     QJsonObject ref{{"type", int(type)}, {"asset", double(asset)},
                                     {"slot", int(word(mr + 10))}, {"aspect", int(quint8(b[mr + 14]))}};
+                    const auto *mediaSource = &source;
+                    auto *mediaArchive = &archive;
+                    QString entry;
                     if (type == 1 || type == 2) {
-                        const auto entry = type == 1 ? musicEntry(language, asset)
-                            : language + "/QUESTIONASSETS/VIDEO/" + QString::number(1000000ull + asset) + ".sdi";
-                        if (archive.entries.contains(entry)) {
-                            ref["entry"] = entry;
-                            ref["archive"] = source.label;
-                            ref["source_path"] = source.sourcePath;
-                        }
-                        if (extractSpeech && type == 1 && q.music.isEmpty()) {
-                            if (!musicPaths.contains(entry)) {
-                                QString path;
-                                try {
-                                    if (musicDirectory.isEmpty()) {
-                                        const auto directory = musicCache(source.sourcePath, source.label);
-                                        if (!QDir().mkpath(directory))
-                                            fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
-                                        musicDirectory = directory;
-                                    }
-                                    path = cachedAsset(archive, entry, musicDirectory, true);
-                                } catch (const std::exception &e) {
-                                    if (tally.musicWarnings.size() < 5)
-                                        tally.musicWarnings << QString::fromUtf8(e.what());
-                                }
-                                musicPaths.insert(entry, path);
+                        const auto findEntry = [&](const Archive &pack, const QString &folder) {
+                            const auto name = type == 1 ? musicEntry(folder, asset) : existingMovieEntry(pack, folder, asset);
+                            return pack.entries.contains(name) ? name : QString();
+                        };
+                        entry = findEntry(archive, language);
+                        if (entry.isEmpty() && openShared()) {
+                            entry = findEntry(*sharedArchive, sharedLanguage);
+                            if (!entry.isEmpty()) {
+                                mediaSource = sharedSource;
+                                mediaArchive = sharedArchive;
                             }
-                            q.music = musicPaths.value(entry);
                         }
+                    } else if (type == 3 && ref["slot"].toInt() > 0) {
+                        entry = localSheet;
+                        if (entry.isEmpty()) {
+                            if (const int slot = defaultPictureSlot(asset)) {
+                                ref["slot"] = slot;
+                                entry = sharedSheet;
+                                mediaSource = sharedSource;
+                            }
+                        }
+                    }
+                    if (!entry.isEmpty()) {
+                        ref["entry"] = entry;
+                        ref["archive"] = mediaSource->label;
+                        ref["source_path"] = mediaSource->sourcePath;
+                    }
+                    if (extractSpeech && type == 1 && !entry.isEmpty() && q.music.isEmpty()) {
+                        if (!musicPaths.contains(entry)) {
+                            QString path;
+                            try {
+                                const auto directory = musicCache(mediaSource->sourcePath, mediaSource->label);
+                                if (!QDir().mkpath(directory))
+                                    fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
+                                path = cachedAsset(*mediaArchive, entry, directory, true);
+                            } catch (const std::exception &e) {
+                                if (tally.musicWarnings.size() < 5)
+                                    tally.musicWarnings << QString::fromUtf8(e.what());
+                            }
+                            musicPaths.insert(entry, path);
+                        }
+                        q.music = musicPaths.value(entry);
                     }
                     media << ref;
                 }
@@ -629,7 +736,9 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                         const auto ref = m.toObject();
                         const int slot = ref["slot"].toInt();
                         if (ref["type"].toInt() == 3 && slot > 0) {
-                            pendingPictures[slot] << document.questions.size();
+                            const bool useShared = localSheet.isEmpty() && !ref["entry"].toString().isEmpty();
+                            auto &pictures = useShared ? sharedPictures : localPictures;
+                            pictures[slot] << document.questions.size();
                             break;
                         }
                     }
@@ -643,23 +752,21 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             document.questions << q;
         }
     }
-    if (!pendingPictures.isEmpty()) {
+    const auto attachPictures = [&](const auto &pending, Archive &mediaArchive, const BuzzPack &mediaSource,
+                                    const QString &sheet, const QString &directory) {
+        if (pending.isEmpty())
+            return;
         try {
-            const QString expected = language + "/QUESTIONASSETS/VIDEO/pics001.sdi";
-            QString sheet;
-            for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it)
-                if (it.key().compare(expected, Qt::CaseInsensitive) == 0) {
-                    sheet = it.key();
-                    break;
-                }
             if (sheet.isEmpty())
                 fail(QCoreApplication::translate("BuzzImport", "Nie znaleziono arkusza obrazków do pytań."));
-            const auto keys = pendingPictures.keys();
-            const auto pictures = importPictureSheet([&] { return archive.read(sheet); }, sheet,
+            if (!QDir().mkpath(directory))
+                fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
+            const auto keys = pending.keys();
+            const auto pictures = importPictureSheet([&] { return mediaArchive.read(sheet); }, sheet,
                                                      QSet<int>(keys.cbegin(), keys.cend()),
-                                                     cache, configuredMediaFfmpeg());
+                                                     directory, configuredMediaFfmpeg());
             for (auto it = pictures.cbegin(); it != pictures.cend(); ++it)
-                for (const auto index : pendingPictures.value(it.key())) {
+                for (const auto index : pending.value(it.key())) {
                     auto &q = document.questions[index];
                     q.image = it.value();
                     auto localized = q.translations.value(selected).toObject();
@@ -668,9 +775,13 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                     ++tally.pictures;
                 }
         } catch (const std::exception &e) {
-            tally.pictureWarnings << source.label + ": " + QString::fromUtf8(e.what());
+            tally.pictureWarnings << mediaSource.label + ": " + QString::fromUtf8(e.what());
         }
-    }
+    };
+    attachPictures(localPictures, archive, source, localSheet, cache);
+    if (!sharedPictures.isEmpty())
+        attachPictures(sharedPictures, *sharedArchive, *sharedSource, sharedSheet,
+                       importCache(sharedSource->identity));
 }
 } // namespace
 
@@ -688,13 +799,25 @@ BuzzMusic buzzMusic(const Question &question) {
     const auto ref = question.sourceMusic();
     if (ref["type"] != 1 || !question.hasUnresolvedMusic())
         return {};
+    const auto asset = ref["asset"].toInteger(-1);
+    if (asset < 0 || asset > 0xffffffffll)
+        return {};
+    const auto entry = ref["entry"].toString();
+    const auto mediaArchive = ref["archive"].toString();
+    const auto mediaLanguage = entry.section('/', 0, 0);
+    if (!mediaArchive.isEmpty() && !languageCode(mediaLanguage).isEmpty() &&
+        entry == musicEntry(mediaLanguage, quint32(asset))) {
+        const auto split = innerPath.match(mediaArchive).capturedStart();
+        auto source = ref["source_path"].toString();
+        if (source.isEmpty() && split >= 0)
+            source = mediaArchive.left(split);
+        return {mediaArchive, source, entry};
+    }
     const auto localized = question.translations.value(question.language).toObject();
     const auto archive = localized["source_archive"].toString(question.extra["source_archive"].toString());
     const auto round = localized["source_round"].toString(question.extra["source_round"].toString());
     const auto language = round.section('/', 0, 0);
-    const auto asset = ref["asset"].toInteger(-1);
-    if (archive.isEmpty() || !round.contains('/') || languageCode(language) != question.language ||
-        asset < 0 || asset > 0xffffffffll)
+    if (archive.isEmpty() || !round.contains('/') || languageCode(language) != question.language)
         return {};
     // Existing projects stored the ISO and the pack name together in source_archive.
     const auto split = innerPath.match(archive).capturedStart();
@@ -715,8 +838,14 @@ BuzzPicture buzzPicture(const Question &question) {
     for (const auto &value : refs.toArray()) {
         const auto ref = value.toObject();
         const int slot = ref["slot"].toInt();
-        if (ref["type"].toInt() == 3 && slot > 0)
+        if (ref["type"].toInt() == 3 && slot > 0) {
+            const auto entry = ref["entry"].toString();
+            const auto mediaArchive = ref["archive"].toString();
+            if (!mediaArchive.isEmpty() && !languageCode(entry.section('/', 0, 0)).isEmpty() &&
+                entry.section('/', 1).compare("QUESTIONASSETS/VIDEO/pics001.sdi", Qt::CaseInsensitive) == 0)
+                return {mediaArchive, entry, slot};
             return {archive, language + "/QUESTIONASSETS/VIDEO/pics001.sdi", slot};
+        }
     }
     return {};
 }
@@ -865,8 +994,12 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
                 selected = preferredLanguage(named);
         }
         bool found = false;
+        QHash<QString, const BuzzPack *> defaultPacks;
+        for (const auto &source : packs)
+            if (!source.mediaGroup.isEmpty() && languageCode(source.mediaLocale) == "en" && !defaultPacks.contains(source.mediaGroup))
+                defaultPacks.insert(source.mediaGroup, &source);
         for (const auto &source : packs) {
-            // A pack whose file name already names another language is not opened.
+            // Packs named for a different language are skipped as question sources.
             if (!source.language.isEmpty() && !selected.isEmpty() && source.language != selected)
                 continue;
             const auto archive = source.open();
@@ -876,8 +1009,9 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
                 continue;
             found = true;
             ++out.sourcePacks;
-            importArchive(*archive, source, selected, extractSpeech || narrationSample, title, tally, out.document,
-                          narrationSample);
+            const auto *defaultPack = defaultPacks.value(source.mediaGroup);
+            importArchive(*archive, source, defaultPack == &source ? nullptr : defaultPack, selected,
+                          extractSpeech || narrationSample, title, tally, out.document, narrationSample);
             if (narrationSample && !out.document.questions.isEmpty())
                 break;
         }

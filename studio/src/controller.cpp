@@ -510,7 +510,7 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                         existing.extra["source_category_labels"] = sourceLabels;
                     auto variants = q.translations;
                     variants[q.language] = q.localized();
-                    bool changed = false, attachedMedia = false, savedOrigins = false;
+                    bool changed = false, updatedMedia = false, savedOrigins = false;
                     for (auto it = variants.constBegin(); it != variants.constEnd(); ++it) {
                         if (it.key() == existing.language && emptyTranslation(existing.localized())) {
                             existing.loadLocalized(it.value().toObject());
@@ -540,7 +540,20 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                             const bool recoverable = canRecoverVisual(incoming);
                             const bool hasImage = QFileInfo(incoming.image).isFile();
                             const bool hasVideo = QFileInfo(incoming.video).isFile();
-                            if (recoverable || hasImage || hasVideo) {
+                            const auto oldRefs = current["source_media"].toArray();
+                            const auto oldRef = oldRefs.size() == 1 ? oldRefs.first().toObject() : QJsonObject{};
+                            const auto round = q.extra.value("source_round").toString();
+                            const bool obsoletePictureMarker =
+                                q.id.startsWith("buzz-ps2:") && round.endsWith("_pic", Qt::CaseInsensitive) &&
+                                round == existing.extra.value("source_round").toString() &&
+                                oldRef.size() == 2 && oldRef["type"] == "ps2-picture" && oldRef["missing"] == true &&
+                                imported["source_media"].toArray().isEmpty();
+                            if (obsoletePictureMarker) {
+                                // An older importer inferred a missing picture from the table name.
+                                current.remove("source_media");
+                                existing.translations[it.key()] = current;
+                                updatedMedia = true;
+                            } else if (recoverable || hasImage || hasVideo) {
                                 const auto beforeMedia = current;
                                 current["image"] = hasImage ? incoming.image : QString();
                                 if (hasVideo)
@@ -566,7 +579,7 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                                     existing.translations[it.key()] = current;
                                     if (active)
                                         existing.loadLocalized(current);
-                                    attachedMedia = true;
+                                    updatedMedia = true;
                                 }
                             }
                         }
@@ -588,7 +601,7 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                             existing.translations[it.key()] = current;
                             if (active)
                                 existing.speech = speech;
-                            attachedMedia = true;
+                            updatedMedia = true;
                             ++restoredSpeech;
                         }
                         const auto music = imported["music"].toString();
@@ -602,13 +615,13 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                                 existing.translations[it.key()] = current;
                                 if (active)
                                     existing.music = music;
-                                attachedMedia = true;
+                                updatedMedia = true;
                             }
                         }
                     }
                     if (changed)
                         ++merged;
-                    if (changed || attachedMedia || savedOrigins || refreshedLabels)
+                    if (changed || updatedMedia || savedOrigins || refreshedLabels)
                         ++updated;
                     else
                         ++unchanged;

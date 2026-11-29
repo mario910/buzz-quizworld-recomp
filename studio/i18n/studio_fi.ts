@@ -1800,8 +1800,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Paketti sisältää liian monta erilaista kysymysvideota.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Paketissa voi olla enintään %1 eri kysymysvideota.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Kysymysvideossa on oltava videoraita, ja sen kesto saa olla enintään 30 sekuntia.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Kysymysvideossa on oltava videoraita, ja sen kesto saa olla enintään %1 sekuntia.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Kategorioiden perusarvo on ristiriidassa pelin mallin kanssa.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Paketti voi sisältää enintään 427 eri kuvaa.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Paketti voi sisältää enintään %1 eri kuvaa.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

@@ -1800,8 +1800,8 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Pakken inneholder for mange ulike spørsmålsvideoer.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>En pakke kan inneholde høyst %1 ulike spørsmålsvideoer.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>En spørsmålsvideo må inneholde et videospor og vare i høyst 30 sekunder.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>En spørsmålsvideo må inneholde et videospor og vare i høyst %1 sekunder.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
             <translation>Kategoribasen er i konflikt med spillmalen.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>En pakke kan inneholde høyst 427 ulike bilder.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>En pakke kan inneholde høyst %1 ulike bilder.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

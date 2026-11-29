@@ -1800,8 +1800,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Paketet innehåller för många olika frågevideor.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Ett paket kan innehålla högst %1 olika frågevideor.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>En frågevideo måste innehålla ett videospår och vara högst 30 sekunder lång.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>En frågevideo måste innehålla ett videospår och vara högst %1 sekunder lång.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
             <translation>Kategoribasen krockar med spelmallen.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Ett paket kan innehålla högst 427 olika bilder.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Ett paket kan innehålla högst %1 olika bilder.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

@@ -1800,8 +1800,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Balíček obsahuje příliš mnoho různých videí k otázkám.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Balíček může obsahovat nejvýše %1 různých videí k otázkám.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Video k otázce musí obsahovat obrazovou stopu a smí trvat nejvýše 30 sekund.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Video k otázce musí obsahovat obrazovou stopu a smí trvat nejvýše %1 sekund.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Základ kategorií koliduje se šablonou hry.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Sada může obsahovat nejvýše 427 různých obrázků.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Sada může obsahovat nejvýše %1 různých obrázků.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

@@ -186,9 +186,9 @@ void validateFile(Archive &archive, const QString &name, const QByteArray &bytes
             for (int j = 0; j < count; ++j) {
                 const auto p = offset + j * 16;
                 const int type = quint8(bytes[p + 12]);
-                const auto file = type == 1 ? musicEntry(language, u32(bytes, p + 4))
-                    : language + "/QUESTIONASSETS/VIDEO/" + (type == 3 ? QString("pics001.sdi")
-                              : QString::number(1000000ll + u32(bytes, p + 4)) + ".sdi");
+                const auto asset = u32(bytes, p + 4);
+                const auto file = type == 3 ? language + "/QUESTIONASSETS/VIDEO/pics001.sdi"
+                    : type == 1 ? musicEntry(language, asset) : existingMovieEntry(archive, language, asset);
                 if (!archive.entries.contains(file))
                     fail(QCoreApplication::translate("PackBuilder", "Brak mediów wskazanych przez pytanie."));
                 if (type == 3) {
@@ -590,7 +590,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             return true;
         });
         requireQuestions(questions);
-        QStringList moviePaths, movies;
+        QStringList moviePaths;
+        QHash<QString, int> movies;
         QSet<QString> seenMovies;
         for (const auto &q : questions) {
             if (!q.video.isEmpty() && !seenMovies.contains(q.video)) {
@@ -598,9 +599,6 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 moviePaths << q.video;
             }
         }
-        auto movieAsset = [&](const QString &path) {
-            return FirstMovieAsset + (request.number - 101) * MovieAssetsPerPack + movies.indexOf(path);
-        };
         if (!moviePaths.isEmpty()) {
             const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
             QByteArray movieTemplate;
@@ -629,7 +627,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     invalidMovies.insert(path, reason);
                 };
                 if (movies.size() >= MovieAssetsPerPack) {
-                    rejectMovie(QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo różnych filmów do pytań."));
+                    rejectMovie(QCoreApplication::translate("PackBuilder",
+                        "Paczka może zawierać najwyżej %1 różnych filmów do pytań.").arg(MovieAssetsPerPack));
                     continue;
                 }
                 report(60 + int(12 * i / moviePaths.size()),
@@ -645,8 +644,9 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     rejectMovie(QString::fromUtf8(error.what()));
                     continue;
                 }
-                movies << path;
-                writer.add(prefix + QString::number(1000000ll + movieAsset(path)) + ".sdi", bytes);
+                const int asset = movieAssetId(request.number, movies.size());
+                movies.insert(path, asset);
+                writer.add(movieEntry(language, asset), bytes);
             }
             questions.removeIf([&](const Question &q) {
                 const auto it = invalidMovies.constFind(q.video);
@@ -781,7 +781,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 for (int i = 0; i < 4; ++i)
                     if (i != q.correct)
                         answers << q.answers[i];
-                const int movie = q.video.isEmpty() ? 0 : movieAsset(q.video);
+                const int movie = movies.value(q.video);
                 const int slot = movie || q.image.isEmpty() ? 0 : images.indexOf(q.image) + 1;
                 const int music = musicAssets.value(q.music);
                 const auto id = quint32(++nextQuestion);

@@ -39,11 +39,13 @@ inline QString missingMediaFfmpeg() {
 } // namespace studio
 
 namespace studio::pack {
+inline constexpr qint64 MaxMovieMediaBytes = 128ll * 1024 * 1024;
+
 class MediaEnvironmentError final : public std::runtime_error {
   public:
     explicit MediaEnvironmentError(const QString &message) : std::runtime_error(message.toStdString()) {}
 };
 void checkCancelled(const std::atomic_bool *cancel);
 void runMedia(const QString &executable, const QStringList &arguments, const std::atomic_bool *cancel,
-              const QString &limitedOutput = {});
+              const QString &limitedOutput = {}, qint64 outputBytes = 48000ll * 2 * 600);
 } // namespace studio::pack

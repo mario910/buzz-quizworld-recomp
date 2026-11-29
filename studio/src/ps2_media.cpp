@@ -693,8 +693,11 @@ Ps2Media decodePs2Media(const Question &question, const QString &ffmpeg, const s
                 // ordinary clips, and retry this alignment only on a decode error.
                 checkCancelled(cancel);
                 const auto height = u16(stream, 10);
+                const auto error = QString::fromUtf8(e.what());
+                // With -xerror, some FFmpeg versions exit without printing the decode error.
+                const auto emptyDiagnostic = QCoreApplication::translate("PackBuilder", "FFmpeg: ");
                 if (columnMajor || height % 32 == 0 || !(quint8(stream[16]) & 4) ||
-                    !QByteArray(e.what()).contains("Invalid data found when processing input"))
+                    (error != emptyDiagnostic && !error.contains("Invalid data found when processing input")))
                     throw;
                 auto coded = stream;
                 qToLittleEndian<quint16>((height + 31) & ~31, coded.data() + 10);

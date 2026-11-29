@@ -1800,8 +1800,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Il pacchetto contiene troppi video diversi per le domande.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Un pacchetto può contenere al massimo %1 video distinti per le domande.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -1816,8 +1816,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Il video di una domanda deve contenere una traccia video e durare al massimo 30 secondi.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Il video di una domanda deve contenere una traccia video e durare al massimo %1 secondi.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -1933,8 +1933,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>La base delle categorie è in conflitto con il modello del gioco.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Un pacchetto può contenere al massimo 427 immagini distinte.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Un pacchetto può contenere al massimo %1 immagini distinte.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>
