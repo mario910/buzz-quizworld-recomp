@@ -321,6 +321,13 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   all four individually identifiable pictures and advanced to a second question.
   Quiz World's video API lacks Quiz TV's explicit buffer swap: the adapter queues
   the requested frame until the flip callback, and discards a cancelled flip.
+  Quiz TV also passes a second flag to `ShowResultsScreen` to request a steal;
+  Quiz World's version ignores it. On that flag the adapter opens Quiz World's
+  rival-selection UI. The native judgement, not the pack script, changes the
+  two contestants' scores. In the EU 1.02 two-player fixture, player two
+  buzzed on the correct picture and selected player one: the totals changed
+  from 200:100 to 0:300, then the next question started. A miss does not
+  open rival selection.
   Use Quiz World's `LoadQuestionSpeech()` and `OpenFixedSpeech(speechId)`;
   the Quiz TV fixed-slot native names are not present in the Quiz World EBOOT.
 - **Optional round presentation (local builds).** Pass `--quiztv <source>

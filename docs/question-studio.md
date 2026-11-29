@@ -507,6 +507,13 @@ one correct slot. The preview shows the four images; the × beside a thumbnail
 removes that image. Assign all four before building. Save or export a
 `.buzzproject` to carry the images with the project.
 
+To play these rounds, rebuild the pack in Question Studio and install it in a
+recomp build with Studio round routing. Start a multiplayer pack game. The
+multi-answer round is offered in the first choice phase, picture answers in
+the second; an ordinary question in a different round is expected. In the
+multi-answer round, press each colour you want to select (press it again to
+undo). For a picture question, buzz when the correct picture is on screen.
+
 **Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
 your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste
 the disc root). Picture-answer rounds require that source for their scripts.

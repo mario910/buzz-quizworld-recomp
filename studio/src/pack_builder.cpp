@@ -537,6 +537,31 @@ QByteArray pictureRoundStartScript() {
   alias(CameraAngles, 'StaticAssetCameras', 'SetAssetCameras')
   alias(CameraAngles, 'AnimateAssetCameras', 'SetAssetCameras')
   alias(AssetPresentation, 'StartClockTickingIfNonAudioContainingAsset', 'StartClockTicking')
+  -- Quiz TV requests a steal via the SECOND argument of ShowResultsScreen.
+  -- Quiz World ignores it; its own Point Stealer calls the interface directly.
+  if ShowResultsScreen and ShowResultsScreen ~= BuzzPictureResults then
+    local results = ShowResultsScreen
+    BuzzPictureResults = function(show, steal)
+      if steal then
+        if not PointStealer then IncludeScript('QuizSupportCode_PointStealer') end
+        local thief = GetActiveContestantIndex()
+        DisableTauntingForAllContestants()
+        -- Native judgement transfers the points. Use QW's choice UI but not
+        -- its full Mix-round results choreography on the Quiz TV scene.
+        PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
+        PointStealer.DisplayQuestionBarWithPointStealingText(thief)
+        PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
+        PointStealer.HideQuestionBarWithPointStealingText()
+        for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+          if i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
+        end
+        EnableTauntingForAllContestants()
+        ReAnalyseIterationForComments()
+      end
+      return results(show)
+    end
+    ShowResultsScreen = BuzzPictureResults
+  end
   -- QW has SetNextFrame but not Quiz TV's manual buffer-swap API.
   -- Defer each requested frame until the same callback that switches
   -- the buzzer judgement. A cancelled flip must not reveal the next answer.
