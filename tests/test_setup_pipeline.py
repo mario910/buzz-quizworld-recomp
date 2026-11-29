@@ -6,7 +6,9 @@ import io
 import json
 import os
 from pathlib import Path
+import platform
 import struct
+import sys
 import tempfile
 import threading
 import time
@@ -83,6 +85,18 @@ def make_encrypted_iso(path, key, eboot, icon, **options):
     cipher_sectors(data, key, first, stop)
     path.write_bytes(data)
     return plain
+
+
+standalone_host = unittest.skipUnless((os.name == "nt" or sys.platform == "linux") and
+                                     platform.machine().lower() in {"amd64", "x86_64"}, "standalone build host")
+
+
+def make_standalone_exe(path, profile):
+    path.parent.mkdir()
+    path.write_bytes(b"portable game")
+    path.with_name("game-build.json").write_text(json.dumps(dict(
+        standalone=True, renderer="vulkan", elf_sha256=profile.elf_sha256,
+        exe_sha256=pipeline.fingerprint(path)["sha256"])))
 
 
 class SetupTests(unittest.TestCase):
@@ -172,6 +186,84 @@ class SetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "existing distribution"):
             publish()
         self.assertEqual((dist / exe.name).read_bytes(), b"game exe")
+
+    @standalone_host
+    def test_standalone_iso_assembles_disc_after_build_and_resumes(self):
+        image = self.root / "disc.iso"
+        elf = b"\x7fELF\x02\x02synthetic"
+        icon = b"\x89PNG\r\n\x1a\n" + bytes(range(255)) * 5
+        key = bytes(range(16))
+        make_encrypted_iso(image, key, elf, icon, udf=True, joliet=True)
+        inputs = replace(self.inputs(), game=str(image))
+        original = image.read_bytes()
+        disc = disc_keys.DiscKey("BCES00647", hashlib.sha256(key).hexdigest())
+        catalog = b"BCES00647\t" + key.hex().encode() + b"\n"
+        profile = identify("BCES00647", EU100_SHA256)
+        vswhere = self.root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vswhere.parent.mkdir(parents=True)
+        vswhere.touch()
+        builds = []
+
+        def build(project, workspace, profile, jobs, log, cancel, stage, standalone, linux):
+            source = Path(json.loads((workspace / "buzz-paths.json").read_text())["game_root"])
+            self.assertEqual({p.name for p in source.rglob("*") if p.is_file()}, {"PARAM.SFO", "EBOOT.BIN"})
+            exe = workspace / "out/game.exe"
+
+            def compile_game():
+                builds.append(exe)
+                make_standalone_exe(exe, profile)
+
+            stage("build test game", compile_game)
+            return exe
+
+        def stop_during_publication(message):
+            if message.startswith("ISO:") and list(self.root.glob(".dist-*/runtime/disc/PS3_GAME")):
+                self.cancel.set()
+
+        with patch.dict(os.environ, {"ProgramFiles(x86)": str(self.root)}), \
+             patch.object(disc_keys, "DISCS", {(len(original), hashlib.sha1(original).hexdigest()): disc}), \
+             patch.object(disc_keys, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(catalog)) as download, \
+             patch.object(pipeline, "identify", return_value=profile), patch.object(pipeline, "firmware_validator"), \
+             patch.object(pipeline, "copy_sources", side_effect=lambda _, target: target.mkdir()), \
+             patch.object(pipeline, "build_workspace", side_effect=build):
+            with self.assertRaises(pipeline.Cancelled):
+                pipeline.prepare(inputs, self.root, stop_during_publication, self.cancel, standalone=True)
+            self.assertFalse((self.root / "dist").exists())
+            self.assertEqual(list(self.root.glob(".dist-*")), [])
+            session, = (self.root / "runtime/setup/sessions").iterdir()
+            self.cancel.clear()
+            _, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, standalone=True, resume=session)
+        self.assertEqual(download.call_count, 2)  # Once per run, shared by build and publication.
+        self.assertEqual(len(builds), 1)
+        self.assertFalse((session / "game").exists())
+        self.assertEqual(json.loads((session / "workspace/buzz-paths.json").read_text()), state["paths"])
+        game = self.root / "dist/runtime/disc/PS3_GAME"
+        self.assertEqual(Path(state["paths"]["game_root"]), game.parent)
+        self.assertEqual((game / "PARAM.SFO").read_bytes(), sfo())
+        self.assertEqual((game / "USRDIR/EBOOT.BIN").read_bytes(), elf)
+        self.assertEqual((game / "ICON0.PNG").read_bytes(), icon)
+        self.assertEqual(image.read_bytes(), original)
+
+    @standalone_host
+    def test_standalone_reuses_an_existing_full_iso_import(self):
+        image = self.root / "disc.iso"
+        make_iso(image, eboot=b"\x7fELF\x02\x02synthetic", icon=b"disc asset")
+        inputs = replace(self.inputs(), game=str(image))
+        profile = identify("BCES00647", EU100_SHA256)
+        exe = self.root / "out/game.exe"
+        make_standalone_exe(exe, profile)
+        vswhere = self.root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vswhere.parent.mkdir(parents=True)
+        vswhere.touch()
+        with patch.dict(os.environ, {"ProgramFiles(x86)": str(self.root)}), \
+             patch.object(pipeline, "identify", return_value=profile), patch.object(pipeline, "firmware_validator"):
+            session, _ = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
+            with patch.object(pipeline, "open_game_iso", side_effect=AssertionError("ISO reopened")), \
+                 patch.object(pipeline, "copy_sources", side_effect=lambda _, target: target.mkdir()), \
+                 patch.object(pipeline, "build_workspace", return_value=exe):
+                pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, standalone=True, resume=session)
+        for game in (session / "game", self.root / "dist/runtime/disc"):
+            self.assertEqual((game / "PS3_GAME/ICON0.PNG").read_bytes(), b"disc asset")
 
     def test_update_content_staging_is_complete_and_does_not_copy_saves(self):
         source, workspace = self.root / "Patched", self.root / "workspace"

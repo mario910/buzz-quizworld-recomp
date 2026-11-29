@@ -70,6 +70,20 @@ tool environment for CMake/Ninja, but the resulting binary does not need it.
 The helper deploys `dist-preparation/bin/BuzzSetup.exe` as a Windows GUI
 application and `dist-preparation/bin/BuzzPrepare.exe` for native CLI commands.
 
+## ISO preparation storage
+
+Two fresh Windows x64 builds of the EU 1.00 disc (BCES00647) used the same
+8.19 GB ISO, existing `dev_flash` folder, four build jobs and standard Vulkan
+configuration. The setup folder peaked at **17.20 GB** with full ISO extraction
+before compilation and **9.29 GB** with the current workflow, saving **7.91 GB
+(46%)**. Setup staged 9.15 MB of disc files for compilation and extracted the
+7.92 GB disc payload directly into the portable game during publication.
+
+The measurement sums file sizes in the setup folder every five seconds and
+after publication. It includes the build workspace and finished game. Budget
+separately for the original ISO, source firmware, build tools and system
+temporary files. Other disc editions and optional downloads can change the peak.
+
 ## Windows build tool storage
 
 On a clean Windows x64 system, the Visual Studio 2022 Build Tools 17.14.45

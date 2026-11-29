@@ -23,7 +23,7 @@
 
 - **Buzz! Quiz World for PS3**, in an ISO disc image or a folder containing `PS3_GAME`. Leave **Game update** empty for the original disc executable. For **1.02**, select the matching PlayStation update PKG for BCES00440 (Australia), BCES00644 (Western Europe), BCES00647 (Eastern Europe) or BCUS98209 (USA). [Supported EU discs](docs/disc-100-status.md) · [US disc](docs/us-100-status.md).
 - **PS3 system software** as `PS3UPDAT.PUP`, or an existing `dev_flash` folder. BuzzSetup has a **Download PS3 firmware** button that opens the official PlayStation download page.
-- **Windows 10/11 or Linux on a 64-bit PC**, including Steam Deck. You need a graphics driver with Vulkan support and a processor with AVX2 and FMA. Allow around **25 GB** for first-time setup. [Windows build tool storage](preparation/README.md#windows-build-tool-storage).
+- **Windows 10/11 or Linux on a 64-bit PC**, including Steam Deck. You need a graphics driver with Vulkan support and a processor with AVX2 and FMA. Allow around **25 GB** for first-time setup from scratch. With the ISO, firmware and tools already present, the setup folder peaked at **9.3 GB** in a Windows EU 1.00 test. [Setup storage measurements](preparation/README.md#iso-preparation-storage).
 
 ### 1. Download and open BuzzSetup
 

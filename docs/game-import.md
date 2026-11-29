@@ -147,6 +147,13 @@ inputs do not require keys (pass the ELF through `--update` if necessary).
 
 ## Supported inputs and checks
 
+For a fresh ISO install, BuzzSetup and `--dist` extract `PARAM.SFO` and
+`EBOOT.BIN` for compilation, then read the full disc directly into the
+portable game's staging folder. Keep the ISO available until setup finishes.
+If publication is interrupted, resume the session to reuse the completed
+build. Resuming an encrypted ISO installation fetches the verified disc key
+again. Import-only sessions keep a full extraction for later use.
+
 - PS3 big-endian ELF64 and SELF EBOOTs, including free-license NPDRM disc
   updates. AES-256-CBC root metadata, AES-128-CTR sections, and bounded zlib
   decompression run in-process. Extracted program sections are checked against
@@ -161,7 +168,8 @@ inputs do not require keys (pass the ELF through `--update` if necessary).
   extraction. Package signatures are not verified; executable hashes and
   runtime content checks remain the compatibility guards.
 
-Source files are read-only. Outputs stay in `runtime/setup/sessions/`.
+Setup reads the source files and keeps resumable work in `runtime/setup/sessions/`.
+The portable game appears in `dist/` once all its files are ready.
 Imports reject archive traversal, links/reparse points in output paths,
 Windows filename aliases, colliding file names and invalid/oversized ranges.
 Cancellation is checked during hashing, archive iteration, section decoding
