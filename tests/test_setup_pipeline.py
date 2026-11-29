@@ -247,7 +247,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(json.loads((session / "state.json").read_text()), json.loads(json.dumps(state)))
         self.assertEqual(pipeline.fingerprint(self.root / "dist/game.exe"), state["built_exe"])
         game = self.root / "dist/runtime/disc/PS3_GAME"
-        self.assertEqual(Path(state["paths"]["game_root"]), game.parent)
+        self.assertTrue(game.parent.samefile(state["paths"]["game_root"]))
         self.assertEqual(Path(state["paths"]["eboot_elf"]).read_bytes(), elf)
         self.assertTrue(Path(state["paths"]["dev_flash"]).is_dir())
         self.assertEqual((game / "PARAM.SFO").read_bytes(), sfo())
