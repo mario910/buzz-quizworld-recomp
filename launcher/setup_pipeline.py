@@ -9,6 +9,7 @@ import json
 import os
 import platform
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -512,7 +513,7 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
 
 
 def publish_distribution(project, workspace, paths, exe, log, cancel, source_revision=None, source_release=None,
-                         *, extract_disc=None):
+                         *, extract_disc=None, expected_exe_hash=None):
     """Publish a self-contained local copy only after all files have been staged."""
     dist = project / "dist"
     if os.path.lexists(dist):
@@ -546,6 +547,8 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
         log("=== assemble portable dist ===")
         runtime.mkdir()
         copy_file(exe, staging / exe.name)
+        if expected_exe_hash is not None and fingerprint(staging / exe.name, cancel)["sha256"] != expected_exe_hash:
+            raise ValueError("The staged game executable does not match the build. Resume the session to retry.")
         # The build binding lets the native launcher validate this copy itself.
         if (exe.parent / "game-build.json").is_file():
             target = staging / "game-build.json"
@@ -591,7 +594,39 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
     return dist
 
 
-def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_rebuilt=False, standalone=False):
+def clean_published_build(project, session, inputs, log):
+    """Discard only the private directories of this completed standalone build."""
+    if session.parent != project / "runtime/setup/sessions":
+        log(f"Keeping build files outside this project's setup sessions: {session}")
+        return
+    try:
+        originals = [Path(path) for path in (inputs.game, inputs.firmware, inputs.update, inputs.keys) if path]
+        protected = [path.absolute() for path in originals] + [path.resolve() for path in originals]
+        if sys.platform == "linux":
+            # rmtree crosses nested bind mounts, even when they share a device.
+            with open("/proc/self/mountinfo", "rb") as mounts:
+                for line in mounts:
+                    path = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), line.split()[4])
+                    protected.append(Path(os.fsdecode(path)))
+    except (OSError, RuntimeError) as exc:
+        log(f"The game is installed. Keeping build files because their paths could not be checked: {exc}")
+        return
+    for name in ("workspace", "boot", "executable", "import"):
+        target = session / name
+        try:
+            reject_links_below(project, target)
+            if not target.exists():
+                continue
+            if os.path.ismount(target) or any(path.is_relative_to(target) for path in protected):
+                log(f"Keeping build directory containing a mount or original input: {target}")
+                continue
+            shutil.rmtree(target)
+        except (OSError, ValueError) as exc:
+            log(f"The game is installed. Could not clean {target}: {exc}")
+
+
+def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_rebuilt=False, standalone=False,
+            keep_build_files=False):
     inputs.validate()
     project = Path(project).resolve()
     linux = sys.platform == "linux"
@@ -608,7 +643,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         raise ValueError("Use --dist to build on Linux.")
     if build and not linux:
         check_build_path_length(session / "workspace", log)
-    session.mkdir(exist_ok=True)
+    session.mkdir(exist_ok=bool(resume))
     reject_links_below(sessions, session)
     lock = session / "running.lock"
     try:
@@ -620,6 +655,9 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
     with ExitStack() as resources:
         resources.callback(lock.unlink)
         log(f"Session: {session}")
+        state = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else None
+        if state is not None and state.get("published_to"):
+            raise ValueError("This standalone session has already finished. Start a new session to rebuild.")
         log("Checking input fingerprints (a large ISO can take a while)…")
         game_identity = fingerprint(inputs.game, cancel, log, catalog=True)
         disc = disc_keys.DISCS.get((game_identity.get("size"), game_identity.pop("disc_sha1", None)))
@@ -628,9 +666,14 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                       "importer": 1,
                       "firmware": firmware_identity(inputs.firmware),
                       "update": fingerprint(inputs.update, cancel, log) if inputs.update else None}
-        state = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else {"inputs": asdict(inputs), "identities": identities, "done": []}
+        if state is None:
+            state = {"inputs": asdict(inputs), "identities": identities, "done": []}
+            if not resume and standalone and build:
+                state["cleanup_after_publish"] = True
         if state["identities"] != identities:
             raise ValueError("Inputs changed since this session began. Start a new session; existing data is preserved.")
+        if keep_build_files or not (standalone and build):
+            state.pop("cleanup_after_publish", None)
         def save():
             model.atomic_text(ledger, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
         def stage(name, function):
@@ -758,8 +801,22 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                     manifest.get("exe_sha256") != result["sha256"] or not manifest.get("standalone")):
                 raise ValueError("The executable does not match the standalone Vulkan build manifest.")
             dist = publish_distribution(project, workspace, state["paths"], exe, log, cancel,
-                                        state.get("source_revision"), state.get("source_release"), extract_disc=extract_disc)
-            if extract_disc is not None:
+                                        state.get("source_revision"), state.get("source_release"),
+                                        extract_disc=extract_disc, expected_exe_hash=result["sha256"])
+            if state.get("cleanup_after_publish") is True:
+                runtime = dist / "runtime"
+                state["paths"] = dict(game_root=str(runtime / "disc"), dev_flash=str(runtime / "dev_flash"),
+                                      eboot_elf=str(runtime / "EBOOT.elf"))
+                state["built_exe"]["path"] = str(dist / exe.name)
+                state["published_to"] = str(dist)
+                try:
+                    save()
+                except OSError as exc:
+                    log(f"The game is installed. Keeping the build files because the session could not be saved: {exc}")
+                else:
+                    log("Cleaning completed build files…")
+                    clean_published_build(project, session, inputs, log)
+            elif extract_disc is not None:
                 state["paths"]["game_root"] = str(dist / "runtime/disc")
                 try:
                     save()

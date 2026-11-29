@@ -84,6 +84,13 @@ after publication. It includes the build workspace and finished game. Budget
 separately for the original ISO, source firmware, build tools and system
 temporary files. Other disc editions and optional downloads can change the peak.
 
+A subsequent Windows build with the same inputs measured **9.29 GB** in the
+setup folder just before automatic cleanup and **8.26 GB** afterward. Cleanup
+freed **1.03 GB**. The portable game accounted for **8.23 GB**, and the
+completed session kept only its 2.8 KB `state.json`. These figures exclude
+shared tools. Use `--dist --keep-build-files` with `tools/prepare-game.py`
+to retain the workspace for debugging.
+
 ## Windows build tool storage
 
 On a clean Windows x64 system, the Visual Studio 2022 Build Tools 17.14.45

@@ -34,6 +34,20 @@ to resume. Old sessions prepared with the RPCS3 helper are retained, but must
 be imported into a new session with the built-in importer. Existing prepared
 builds can still be played.
 
+New standalone sessions automatically remove their generated source tree, compiler
+output and private import copies once the portable game is published. The session
+keeps a small `state.json` pointing to the installed files. To keep the workspace
+for debugging, add `--keep-build-files` to the `--dist` command. Interrupted
+builds retain their files for resume. Previously created sessions, import-only
+sessions and developer builds keep their workspaces.
+
+For an older standalone install, launch the game from `dist` to confirm that
+copy works. If you no longer need that build's generated sources or compiler
+output, you can then remove its `runtime/setup/sessions/<session>/workspace`.
+Check the session's `state.json` to match its `built_exe.sha256` to
+`exe_sha256` in `dist/game-build.json`. Keep the whole `dist` folder for play.
+BuzzSetup uses the shared build tools again for updates.
+
 ### Regional 1.02 updates
 
 Select the package for the title ID in the disc's `PS3_GAME/PARAM.SFO`. BuzzSetup

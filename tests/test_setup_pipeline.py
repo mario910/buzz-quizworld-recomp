@@ -170,8 +170,9 @@ class SetupTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         paths = {"game_root": str(game), "dev_flash": str(flash), "eboot_elf": str(elf)}
-        publish = lambda: pipeline.publish_distribution(self.root, workspace, paths, exe,
-                                                         self.logs.append, self.cancel)
+        def publish(**kwargs):
+            return pipeline.publish_distribution(self.root, workspace, paths, exe, self.logs.append,
+                                                 self.cancel, **kwargs)
         self.cancel.set()
         with self.assertRaises(pipeline.Cancelled):
             publish()
@@ -179,6 +180,11 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(list(self.root.glob(".dist-*")), [])
 
         self.cancel.clear()
+        with self.assertRaisesRegex(ValueError, "staged game executable"):
+            publish(expected_exe_hash="0" * 64)
+        self.assertEqual(exe.read_bytes(), b"game exe")
+        self.assertFalse((self.root / "dist").exists())
+        self.assertEqual(list(self.root.glob(".dist-*")), [])
         dist = publish()
         self.assertEqual({str(path.relative_to(dist).as_posix()) for path in dist.rglob("*") if path.is_file()}, {
             exe.name, "vcruntime140.dll", "runtime/EBOOT.elf", "runtime/disc/PS3_GAME/PARAM.SFO",
@@ -231,18 +237,70 @@ class SetupTests(unittest.TestCase):
             self.assertFalse((self.root / "dist").exists())
             self.assertEqual(list(self.root.glob(".dist-*")), [])
             session, = (self.root / "runtime/setup/sessions").iterdir()
+            self.assertTrue((session / "boot/PS3_GAME/USRDIR/EBOOT.BIN").is_file())
+            self.assertTrue(builds[0].is_file())
             self.cancel.clear()
             _, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, standalone=True, resume=session)
         self.assertEqual(download.call_count, 2)  # Once per run, shared by build and publication.
         self.assertEqual(len(builds), 1)
-        self.assertFalse((session / "game").exists())
-        self.assertEqual(json.loads((session / "workspace/buzz-paths.json").read_text()), state["paths"])
+        self.assertEqual({p.name for p in session.iterdir()}, {"state.json"})
+        self.assertEqual(json.loads((session / "state.json").read_text()), json.loads(json.dumps(state)))
+        self.assertEqual(pipeline.fingerprint(self.root / "dist/game.exe"), state["built_exe"])
         game = self.root / "dist/runtime/disc/PS3_GAME"
         self.assertEqual(Path(state["paths"]["game_root"]), game.parent)
+        self.assertEqual(Path(state["paths"]["eboot_elf"]).read_bytes(), elf)
+        self.assertTrue(Path(state["paths"]["dev_flash"]).is_dir())
         self.assertEqual((game / "PARAM.SFO").read_bytes(), sfo())
         self.assertEqual((game / "USRDIR/EBOOT.BIN").read_bytes(), elf)
         self.assertEqual((game / "ICON0.PNG").read_bytes(), icon)
         self.assertEqual(image.read_bytes(), original)
+
+    @standalone_host
+    def test_keep_build_files_retains_a_fresh_standalone_workspace(self):
+        inputs = self.inputs()
+        profile = identify("BCES00647", EU100_SHA256)
+        vswhere = self.root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vswhere.parent.mkdir(parents=True)
+        vswhere.touch()
+
+        def build(project, workspace, *args):
+            exe = workspace / "out/game.exe"
+            make_standalone_exe(exe, profile)
+            return exe
+
+        with patch.dict(os.environ, {"ProgramFiles(x86)": str(self.root)}), \
+             patch.object(pipeline, "identify", return_value=profile), patch.object(pipeline, "firmware_validator"), \
+             patch.object(pipeline, "copy_sources", side_effect=lambda _, target: target.mkdir()), \
+             patch.object(pipeline, "build_workspace", side_effect=build):
+            session, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel,
+                                              standalone=True, keep_build_files=True)
+        self.assertEqual(Path(state["built_exe"]["path"]), session / "workspace/out/game.exe")
+        self.assertTrue(Path(state["built_exe"]["path"]).is_file())
+        self.assertTrue((session / "executable/EBOOT.elf").is_file())
+        self.assertTrue((self.root / "dist/game.exe").is_file())
+
+    def test_cleanup_is_scoped_to_private_build_directories(self):
+        session = self.root / "runtime/setup/sessions/selected"
+        protected = session / "import/original.pup"
+        inputs = replace(self.inputs(), firmware=str(protected))
+        keep = [protected, session / "notes.txt", session.parent / "other/workspace/keep.o",
+                self.root / "toolenv/keep", self.root / "dist/runtime/dev_hdd0/savedata/save"]
+        for file in keep + [session / "workspace/build-vulkan-windows/discard.o"]:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"test")
+        pipeline.clean_published_build(self.root, session, inputs, self.logs.append)
+        self.assertFalse((session / "workspace").exists())
+        self.assertTrue(all(file.read_bytes() == b"test" for file in keep))
+
+    def test_cleanup_preserves_nested_mount(self):
+        inputs = self.inputs()
+        session = self.root / "runtime/setup/sessions/selected"
+        mount = session / "workspace/shared cache"
+        mount.mkdir(parents=True)
+        mount_record = b"41 35 0:22 / " + os.fsencode(mount).replace(b" ", rb"\040") + b" rw - tmpfs tmpfs rw\n"
+        with patch.object(sys, "platform", "linux"), patch("builtins.open", return_value=io.BytesIO(mount_record)):
+            pipeline.clean_published_build(self.root, session, inputs, self.logs.append)
+        self.assertTrue(mount.is_dir())
 
     @standalone_host
     def test_standalone_reuses_an_existing_full_iso_import(self):

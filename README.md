@@ -47,6 +47,8 @@
    - **Other Linux distributions** — Choose **Install Linux system tools** if offered. [Linux package and system requirements](preparation/README.md#linux-release-package).
 4. Click **Prepare game** and keep BuzzSetup open while it builds your copy. When it says **Ready to play**, click **Play Buzz!**.
 
+After a successful first-time build, BuzzSetup removes the temporary build files. Your playable game is in `dist`. If setup stops early, you can resume the session.
+
 ![The BuzzSetup window on Windows showing where to select the game disc, firmware and keys, and the Prepare game button](docs/screenshots/buzzsetup-windows.png)
 
 ### 3. Start a quiz
