@@ -5,6 +5,7 @@ Linux/WSL; --arm64 runs correctness under QEMU. Private Stage F k3 captures
 are optional. No game installation or display is needed for synthetic tests.
 """
 import argparse
+import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -31,6 +32,8 @@ def main():
     runner = ['qemu-aarch64', '-L', '/usr/aarch64-linux-gnu'] if args.arm64 else []
     flags = ['-O2', '-UNDEBUG', '-DSPU_LS_DEBUG_HOOKS=0', '-frounding-math',
              '-ffp-contract=off', '-ffunction-sections', '-fdata-sections']
+    if hashlib.sha256(args.reference.read_bytes()).hexdigest() == '599125db31e1195056c4d176e3344cdd453afaab073ae1794d4bdddf7b976854':
+        flags += ['-DBUZZ_IMAGE39_LAYOUT_102=1']
     if not args.arm64:
         flags += ['-mavx2', '-mfma']
     includes = ['-I'+str(root/p) for p in ('ps3recomp/include', 'ps3recomp/runtime/spu',

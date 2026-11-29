@@ -110,6 +110,7 @@ inline bool read_geometry_host_input_recipe(const spu_context& c, const Geometry
         recipe.fields * recipe.blocks_per_field > GeometryHostInputData::capacity)
         return reject("host input SoA capacity");
     auto quad = [&](unsigned at, uint32_t a, uint32_t b, uint32_t d, uint32_t f) {
+        at = geometry_table_lsa(at);
         return geometry_job_be32(c.ls + at) == a && geometry_job_be32(c.ls + at + 4) == b &&
             geometry_job_be32(c.ls + at + 8) == d && geometry_job_be32(c.ls + at + 12) == f;
     };
@@ -141,7 +142,7 @@ inline bool read_geometry_host_input_recipe(const spu_context& c, const Geometry
             }
             return bytes;
         }();
-        if (memcmp(c.ls+0xddf0,selectors.data(),selectors.size()))
+        if (memcmp(c.ls + geometry_table_lsa(0xddf0),selectors.data(),selectors.size()))
             return reject("host unit selector definition");
     }
     output = recipe; if (reason) *reason = nullptr; return true;

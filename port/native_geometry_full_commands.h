@@ -78,7 +78,7 @@ inline bool read_geometry_full_commands(const spu_context& ctx, GeometryFullComm
 inline void emit_geometry_full_commands(spu_context& ctx, const GeometryFullCommands& p,
                                        const buzz_geometry_command_functions& functions)
 {
-    GeometryCommandAdmissionScope admission(ctx, p.reservation, p.raw_end, p.relocated_end, 0x1380, 0x1a68);
+    GeometryCommandAdmissionScope admission(ctx, p.reservation, p.raw_end, p.relocated_end, geometry_image_value(0x1380, 0x1398), geometry_image_value(0x1a68, 0x1a80));
     auto& r = ctx.gpr; const u128 old_stack = r[1];
     spu_ls_write128(&ctx, p.stack + 16, r[0]);
     for (unsigned reg = 80; reg <= 89; ++reg) spu_ls_write128(&ctx, p.stack - (reg - 79) * 16, r[reg]);
@@ -87,9 +87,9 @@ inline void emit_geometry_full_commands(spu_context& ctx, const GeometryFullComm
     r[88] = r[9]; r[87] = r[8]; r[89] = r[12]; r[82] = spu_ceqbi(r[82], 0);
     r[1] = spu_ai(old_stack, -240); r[83] = spu_shlqbyi(r[7], 4); r[82] = spu_xsbh(r[82]); r[80] = spu_shlqbyi(r[7], 8);
     r[4] = spu_ai(r[1], 32); spu_ls_write128(&ctx, r[1]._u32[0] + 0x30, r[6]);
-    r[6] = r[86]; r[7] = spu_il(1); geometry_command_call(ctx, functions.prepare, 0x1380);
+    r[6] = r[86]; r[7] = spu_il(1); geometry_command_call(ctx, functions.prepare, geometry_image_value(0x1380, 0x1398));
     r[3] = r[84]; r[6] = r[89]; r[4] = spu_ai(r[1], 32); r[5] = spu_ai(r[1], 48);
-    geometry_command_call(ctx, functions.bind, 0x1398);
+    geometry_command_call(ctx, functions.bind, geometry_image_value(0x1398, 0x13b0));
     r[18] = spu_splat_u32(0x1fffffff); r[40] = spu_fsmbi(0x101); r[7] = spu_il(0); r[37] = spu_fsmbi(0x101);
     r[35] = spu_fsmbi(0x101); r[26] = spu_ceqi(r[88], 0); r[32] = spu_fsmbi(0x101); r[18] = spu_and(r[83], r[18]);
     r[39] = geometry_output_quad(ctx, p.metadata & ~15u); r[30] = spu_andbi(r[40], 2);
@@ -262,9 +262,9 @@ inline void emit_geometry_full_commands(spu_context& ctx, const GeometryFullComm
     }
     r[5] = r[89]; r[44] = spu_cwd(r[1], 8); r[3] = r[84]; r[4] = spu_ai(r[1], 32);
     r[42] = geometry_command_word(ctx, r[1]._u32[0] + 0x28, r[15]._u32[0], &r[43]);
-    geometry_command_call(ctx, functions.reset, 0x1a50);
+    geometry_command_call(ctx, functions.reset, geometry_image_value(0x1a50, 0x1a68));
     r[4] = spu_ai(r[1], 32); r[3] = r[84]; r[5] = r[85]; r[6] = r[86]; r[7] = spu_il(1);
-    geometry_command_call(ctx, functions.publish, 0x1a68);
+    geometry_command_call(ctx, functions.publish, geometry_image_value(0x1a68, 0x1a80));
     r[0] = spu_ls_read128(&ctx, p.stack + 16); r[1] = spu_ai(r[1], 240);
     for (unsigned reg = 80; reg <= 89; ++reg) r[reg] = spu_ls_read128(&ctx, p.stack - (reg - 79) * 16);
     r[126] = spu_ls_read128(&ctx, p.stack - 0xb0);

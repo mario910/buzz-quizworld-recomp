@@ -17,11 +17,11 @@ inline void materialize_geometry_job_initial_call(spu_context& ctx, const Geomet
     auto manager_parameter = [&](unsigned offset) {
         return spu_rotqby(spu_ls_read128(&ctx, entry.context_lsa + offset), spu_ai(manager, offset));
     };
-    const u128 inputs0 = spu_ls_read128(&ctx, 0xe500);
-    const u128 inputs4 = spu_ls_read128(&ctx, 0xe510);
-    const u128 inputs8 = spu_ls_read128(&ctx, 0xe520);
-    const u128 inputs12 = spu_ls_read128(&ctx, 0xe530);
-    const u128 inputs16 = spu_ls_read128(&ctx, 0xe540);
+    const u128 inputs0 = spu_ls_read128(&ctx, geometry_image_value(0xe500, 0xe380));
+    const u128 inputs4 = spu_ls_read128(&ctx, geometry_image_value(0xe510, 0xe390));
+    const u128 inputs8 = spu_ls_read128(&ctx, geometry_image_value(0xe520, 0xe3a0));
+    const u128 inputs12 = spu_ls_read128(&ctx, geometry_image_value(0xe530, 0xe3b0));
+    const u128 inputs16 = spu_ls_read128(&ctx, geometry_image_value(0xe540, 0xe3c0));
     const u128 prefix = parameter(0x30);
     const u128 flags = spu_rotqmbyi(parameter(0xec), -4);
     const u128 blend = spu_andi(spu_shlqbii(flags, 4), 1);
@@ -67,8 +67,8 @@ inline void materialize_geometry_job_initial_call(spu_context& ctx, const Geomet
     ctx.gpr[98] = position_only;
     ctx.gpr[99] = entry.flags & 0x10000000 ? spu_il(0) : spu_rotqbyi(inputs4, 8);
     ctx.gpr[100] = spu_ai(stack, 0x50);
-    ctx.gpr[101] = entry.flags & 0x10000000 ? spu_il(0) : inputs4;
-    ctx.gpr[102] = spu_ai(stack, 0x40);
+    ctx.gpr[geometry_image_value(101, 102)] = entry.flags & 0x10000000 ? spu_il(0) : inputs4;
+    ctx.gpr[geometry_image_value(102, 101)] = spu_ai(stack, 0x40);
     ctx.gpr[103] = spu_il(pipeline);
     ctx.gpr[104] = inputs8;
     ctx.gpr[105] = parameter(0x50);
@@ -77,7 +77,7 @@ inline void materialize_geometry_job_initial_call(spu_context& ctx, const Geomet
     ctx.gpr[108] = spu_rotqbyi(inputs0, 8);
     ctx.gpr[109] = parameter(0xe8);
 
-    ctx.gpr[0] = spu_link(0x2088);
+    ctx.gpr[0] = spu_link(geometry_image_value(0x2088, 0x2098));
     ctx.gpr[1] = stack;
     ctx.gpr[3] = ctx.gpr[82];
     ctx.gpr[4] = inputs16;
@@ -90,6 +90,6 @@ inline void materialize_geometry_job_initial_call(spu_context& ctx, const Geomet
     ctx.gpr[10] = spu_rotqbyi(inputs12, 8);
     ctx.gpr[11] = spu_rotqbyi(inputs12, 12);
     ctx.gpr[12] = spu_ai(stack, 0xb0);
-    ctx.pc = 0x2f80;
+    ctx.pc = geometry_image_value(0x2f80, 0x2f88);
 }
 } // namespace buzz

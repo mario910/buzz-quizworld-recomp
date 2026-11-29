@@ -27,6 +27,13 @@ class ImportTest final : public QObject {
         QCOMPARE(file.write(bytes), bytes.size());
     }
   private slots:
+    void regionalUpdateProfiles() {
+        const QString update = "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241";
+        for (const auto &title : {"BCES00440", "BCES00644", "BCES00647", "BCUS98209"})
+            QCOMPARE(identify(title, update), QString("quizworld-102-verified"));
+        QVERIFY_EXCEPTION_THROWN(identify("BCES00645", update), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(identify("BCES00440", QString(64, '0')), std::runtime_error);
+    }
     void ppuScalarPreservesTocAndRecordForms() {
         QCOMPARE(lowerPpuScalar(decodePpu(0xe8410028), 0x8759d8),
                  "ctx->gpr[2] = 0x008759D8ULL; /*TOCFIX ld r2,N(r1)*/");
@@ -57,6 +64,11 @@ class ImportTest final : public QObject {
         QVERIFY(lifted.source.contains("if (ctx->status != SPU_STATUS_RUNNING) return;"));
         QVERIFY(lifted.source.contains("SPU_RET_REG(ctx, 4);"));
         QVERIFY(lifted.source.contains("SPU_RET(ctx);"));
+        options.interpreterResumes.insert(12);
+        const auto resumed = liftSpu(instructions, {{0, 12}, {12, 16}}, options);
+        QVERIFY(resumed.source.contains("{ 0x0000000Cu, probe_spu_func_0000000C_resume,"));
+        QVERIFY(resumed.source.contains("_resume(spu_context* ctx) {\n    ctx->status = SPU_STATUS_RUNNING;"));
+        QVERIFY(resumed.source.contains("ctx->host_depth++; probe_spu_func_0000000C(ctx);"));
         options.forceIndirect.insert(12);
         const auto forced = liftSpu(instructions, {{0, 12}, {12, 16}}, options);
         QVERIFY(forced.source.contains("ctx->pc = ctx->gpr[4]._u32[0];"));

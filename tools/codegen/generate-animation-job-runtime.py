@@ -32,10 +32,16 @@ raw = (root / "port/spu/buzz_job_abe1/spu_recomp.c").read_bytes()
 fallback = base.read_bytes()
 raw_sha = hashlib.sha256(raw).hexdigest()
 fallback_sha = hashlib.sha256(fallback).hexdigest()
-if raw_sha != "1b45bc6b4a53d7d4647714475a72e183b9b4e7a79d4e032f2e8925ed728f60ba":
-    raise SystemExit("Image-40 EU100 reference changed; re-audit required")
-if fallback_sha != "059ecd7462edba914ca95a0a242cd8c95c19199b83ed0c1e633b829e5685a0ca":
-    raise SystemExit("Qualified Stage F fallback changed; re-audit required")
+# Each source pair binds the retained lift and its checked FP adapter.
+profiles = {
+    ("1b45bc6b4a53d7d4647714475a72e183b9b4e7a79d4e032f2e8925ed728f60ba",
+     "059ecd7462edba914ca95a0a242cd8c95c19199b83ed0c1e633b829e5685a0ca"): "image40 disc 1.00",
+    ("29af00779cbaacc132c46947811f43ab2e9ac78564c82952fc6f0e27744b5fed",
+     "e8ebba320c86c615b15abb6bcee64adfe85818bd431dda38b3516927d57da019"): "image40 update 1.02",
+}
+scope = profiles.get((raw_sha, fallback_sha))
+if scope is None:
+    raise SystemExit("Unreviewed image-40 raw lift or retained adapter")
 source = fallback.decode("utf-8")
 anchor = '#include "spu_helpers.h"'
 old_fp = '#include "../../port/native_image40_fp.h"'
@@ -73,6 +79,6 @@ if not args.in_place:
     "fallback": str(base), "channel_sites": sites,
     "adapter_sha256": hashlib.sha256((out / "spu_recomp.c").read_bytes()).hexdigest(),
     "generator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-    "default": "off", "option": "BUZZ_ANIMATION_JOB", "scope": "image40 EU100 only",
+    "default": "off", "option": "BUZZ_ANIMATION_JOB", "scope": scope,
 }, indent=2) + "\n", encoding="utf-8")
 print(f"Pinned retained image-40 fallback + whole-job host adapter -> {out}")

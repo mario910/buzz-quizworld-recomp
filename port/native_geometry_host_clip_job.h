@@ -36,7 +36,7 @@ inline bool read_geometry_host_clip_parameters(const spu_context& c, const Geome
         {0xd990,{0x00010203,0x04050607,0x13808080,0x0c0d0e0f}},
         {0xdae0,{0x0a0b0203,0x06071213,0x16171a1b,0x80808080}}};
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
-        if (geometry_job_be32(c.ls + table.at + lane * 4) != table.word[lane]) return reject("host clip codec definition");
+        if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return reject("host clip codec definition");
     const auto* view = c.ls + viewport.lsa;
     const unsigned format = view[112];
     if (format != 0 && format != 3) return reject("host unsupported clip format");
@@ -53,7 +53,7 @@ inline bool read_geometry_host_clip_parameters(const spu_context& c, const Geome
         // Preserve their actual arithmetic, including zero FMAs, rather than
         // simplifying an identity matrix and changing special-value results.
         for (unsigned axis = 0; axis < 4; ++axis)
-            matrix[axis][component] = geometry_job_be32(c.ls + 0xcd30 + axis * 16 + component * 4);
+            matrix[axis][component] = geometry_job_be32(c.ls + geometry_table_lsa(0xcd30) + axis * 16 + component * 4);
     }
     const v8 scale_a = _mm256_setr_epi32(a[1],a[2],a[0],0,a[1],a[2],a[0],0);
     const v8 scale_b = _mm256_setr_epi32(b[1],b[2],b[0],0,b[1],b[2],b[0],0);

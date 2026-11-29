@@ -101,7 +101,7 @@ inline void publish_geometry_indices(spu_context& ctx, const GeometryIndexPublic
         ctx.gpr[32] = ctx.gpr[34]; ctx.gpr[32]._u32[0] = cpu._u32[0];
         ctx.gpr[31] = ctx.gpr[32]; ctx.gpr[31]._u32[1] = gpu._u32[0];
         spu_ls_write128(&ctx, plan.allocation_lsa, ctx.gpr[31]);
-        ctx.gpr[2] = spu_ai(spu_link(0x2f38), 8);
+        ctx.gpr[2] = spu_ai(spu_link(geometry_image_value(0x2f38, 0x2f40)), 8);
         ctx.gpr[28] = spu_il(1); ctx.gpr[29] = spu_cbd(ctx.gpr[1], 4);
         ctx.gpr[27] = spu_ls_read128(&ctx, plan.allocation_lsa + 16);
         ctx.gpr[26] = spu_shufb(ctx.gpr[28], ctx.gpr[27], ctx.gpr[29]);
@@ -156,11 +156,11 @@ inline void publish_geometry_vertices(spu_context& ctx, const GeometryVertexPubl
         spu_ls_write128(&ctx, plan.stack - (reg - 79) * 16, ctx.gpr[reg]);
     spu_ls_write128(&ctx, plan.stack + 16, ctx.gpr[0]);
     spu_ls_write128(&ctx, plan.stack - 0xb0, stack);
-    ctx.gpr[1] = spu_ai(stack, -176); ctx.gpr[15] = spu_ila(0x3600);
+    ctx.gpr[1] = spu_ai(stack, -176); ctx.gpr[15] = spu_ila(geometry_image_value(0x3600, 0x35a8));
     const u128 machine = buzz_geometry_job_rdch(&ctx, SPU_RdMachStat);
     ctx.int_enable = 0;
     ctx.gpr[14] = plan.layout.configuration;
-    ctx.gpr[0] = spu_link(0x3660);
+    ctx.gpr[0] = spu_link(geometry_image_value(0x3660, 0x3608));
     materialize_geometry_output_stride(ctx, plan.layout);
     u128 remaining = plan.byte_vector, source = spu_rotqbyi(plan.source_quad, 4);
     u128 cpu = plan.allocation, gpu = spu_rotqbyi(plan.allocation, 4);
@@ -195,7 +195,7 @@ inline void publish_geometry_vertices(spu_context& ctx, const GeometryVertexPubl
     ctx.gpr[39] = ctx.gpr[41]; ctx.gpr[39]._u32[0] = cpu._u32[0];
     ctx.gpr[38] = ctx.gpr[39]; ctx.gpr[38]._u32[1] = gpu._u32[0];
     spu_ls_write128(&ctx, plan.allocation_lsa, ctx.gpr[38]);
-    ctx.gpr[2] = spu_ai(spu_link(0x3744), 8);
+    ctx.gpr[2] = spu_ai(spu_link(geometry_image_value(0x3744, 0x36f4)), 8);
     ctx.gpr[35] = spu_il(1); ctx.gpr[34] = spu_ls_read128(&ctx, plan.allocation_lsa + 16);
     ctx.gpr[36] = spu_cbd(ctx.gpr[1], 4); ctx.gpr[33] = spu_shufb(ctx.gpr[35], ctx.gpr[34], ctx.gpr[36]);
     spu_ls_write128(&ctx, plan.allocation_lsa + 16, ctx.gpr[33]);
