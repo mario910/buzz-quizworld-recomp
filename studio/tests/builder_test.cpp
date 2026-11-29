@@ -1234,8 +1234,15 @@ class BuilderTest final : public QObject {
             const auto mpeg = temp.filePath("answer-sheet.mpg"), rgb = temp.filePath("answer-sheet.rgb");
             QVERIFY(write(mpeg, sheet.mid(2048))); // SDI header followed by the MPEG program stream
             try {
-                runMedia(pictures.ffmpeg, {"-v", "error", "-y", "-f", "mpeg", "-i", mpeg, "-map", "0:v:0",
-                                           "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", rgb}, nullptr);
+                const QStringList input{"-v", "error", "-y", "-f", "mpeg", "-i", mpeg, "-map", "0:v:0"};
+                const QStringList output{"-pix_fmt", "rgb24", "-f", "rawvideo", rgb};
+                try {
+                    runMedia(pictures.ffmpeg, input + QStringList{"-fps_mode", "passthrough"} + output, nullptr);
+                } catch (const std::exception &e) {
+                    if (!QByteArray(e.what()).contains("Unrecognized option 'fps_mode'"))
+                        throw;
+                    runMedia(pictures.ffmpeg, input + QStringList{"-vsync", "0"} + output, nullptr);
+                }
             } catch (const std::exception &e) {
                 QFAIL(e.what());
             }
