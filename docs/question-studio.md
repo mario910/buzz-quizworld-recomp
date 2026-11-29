@@ -511,11 +511,18 @@ use the bulk media recovery action with the original source available. It fills
 only missing answer slots and preserves any pictures you replaced yourself.
 
 To play these rounds, rebuild the pack in Question Studio and install it in a
-recomp build with Studio round routing. Start a multiplayer pack game. The
-multi-answer round is offered in the first choice phase, picture answers in
-the second; an ordinary question in a different round is expected. In the
-multi-answer round, press each colour you want to select (press it again to
-undo). For a picture question, buzz when the correct picture is on screen.
+matching recomp build. In **Play a game → Quiz Pack game**, select your pack
+by name (not **Play all packs**) and join with two to four buzzers. Point
+Builder comes first: ordinary questions there are expected. If every subject
+in the pack has multi-answer questions, round three is **All That Apply**.
+If every subject has picture-answer questions, round five is **Point Stealer**.
+With partial subject coverage the corresponding type is a candidate, not a
+guaranteed round. Final Countdown remains the finale.
+
+In All That Apply, press each colour you want to select; press it again to
+deselect. Correct selections earn partial points. In Point Stealer, press the
+red Buzz button while the correct picture is on screen, then use the rival's
+colour when the game asks whom to steal from.
 
 **Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
 your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste

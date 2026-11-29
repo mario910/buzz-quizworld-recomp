@@ -1207,6 +1207,41 @@ class BuilderTest final : public QObject {
         }
         QVERIFY_EXCEPTION_THROWN(studio::serialize(req.document, {}, true), std::runtime_error);
     }
+    void mixedPlanUsesOnlyItsOwnPackAndRetainsSixMultiplayerSlots() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.filePath("ordinary"));
+        const auto ordinary = req.document.questions.first();
+        req.document.questions = {ordinary};
+        const auto stock = studio::buildPack(req);
+        QVERIFY2(stock.ok(), qPrintable(stock.error));
+        Archive stockPack(stock.path);
+        const QString gen = "ENG/SCRIPTS/GENERATED/";
+        QVERIFY(!stockPack.entries.contains(gen + "buzzroundtypes.clu"));
+        QVERIFY(readLua(stockPack.read(gen + "addpackinfo.clu")).constants
+                    .contains(QVariant(QString("p103PackGame4p"))));
+
+        auto multi = ordinary;
+        multi.id = "multiple";
+        multi.setCorrectAnswers(5);
+        req.document.questions << multi;
+        req.number = 151;
+        req.outputDirectory = temp.filePath("mixed");
+        const auto mixed = studio::buildPack(req);
+        QVERIFY2(mixed.ok(), qPrintable(mixed.error));
+        Archive mixedPack(mixed.path);
+        const auto types = mixedPack.read(gen + "buzzroundtypes.clu");
+        QVERIFY(types.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_151')"));
+        QVERIFY(!types.contains("GAMEPLAN_PACK_4P"));
+        const auto first = types.indexOf("AddGamePlanDesignRound('PointBuilder'");
+        QVERIFY(first >= 0);
+        QCOMPARE(types.mid(first), QByteArray(
+            "AddGamePlanDesignRound('PointBuilder', 0)\nAddGamePlanDesignPhase(1, 0)\n"
+            "AddGamePlanDesignRound('AllThatApply', 0)\nAddGamePlanDesignPhase(2, 0)\n"
+            "AddGamePlanDesignPhase(2, 0)\nAddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n"));
+        QVERIFY(readLua(mixedPack.read(gen + "addpackinfo.clu")).constants
+                    .contains(QVariant(QString("p151QtvPackGame4p"))));
+    }
     void buildsAllThatApplyQuestionsIntoTheirOwnRound() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
