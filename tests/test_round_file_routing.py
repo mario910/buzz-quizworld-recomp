@@ -20,7 +20,9 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua = LuaRuntime()
         lua.execute("Menu={Callbacks={SetGameLaunch=function(item,args,x) return args[1],args[2],args[3],x end}}")
         lua.execute(chunk)
+        lua.execute("wrapped=Menu.Callbacks.SetGameLaunch")
         lua.execute(chunk)
+        lua.execute("assert(wrapped==Menu.Callbacks.SetGameLaunch)")
         lua.execute("""
             local launch = Menu.Callbacks.SetGameLaunch
             for _, game in ipairs({'p150QtvPackGame4p', 'p151QtvPackGame4p', 'p150PackGame4p',
@@ -34,6 +36,9 @@ class RoundFileRoutingTest(unittest.TestCase):
                 assert(launch(1,args)==args[1])
             end
         """)
+        lua.execute("Menu.Callbacks.SetGameLaunch=function(_,args) return args[1] end")
+        lua.execute(chunk)
+        lua.execute("assert(Menu.Callbacks.SetGameLaunch(1,{'GAMEPLAN_PACK_4P','p152QtvPackGame4p'})=='GAMEPLAN_BUZZ_QTV_152')")
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
         source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")

@@ -42,7 +42,7 @@ constexpr char store_policy[]=
 // their own design. Do not modify the menu's reusable argument table.
 constexpr char pack_design_policy[]=R"lua(
 local callbacks = Menu and Menu.Callbacks
-if not callbacks or not callbacks.SetGameLaunch or callbacks.BuzzPackDesignInstalled then return end
+if not callbacks or not callbacks.SetGameLaunch or callbacks.SetGameLaunch == callbacks.BuzzPackDesignLaunch then return end
 local launch = callbacks.SetGameLaunch
 callbacks.SetGameLaunch = function(item, args, ...)
     if type(args) == 'table' and args[1] == 'GAMEPLAN_PACK_4P' and type(args[2]) == 'string' then
@@ -56,7 +56,7 @@ callbacks.SetGameLaunch = function(item, args, ...)
     end
     return launch(item, args, ...)
 end
-callbacks.BuzzPackDesignInstalled = true
+callbacks.BuzzPackDesignLaunch = callbacks.SetGameLaunch
 )lua";
 
 // The two-set warning replaces the body text when the second receiver appears.
