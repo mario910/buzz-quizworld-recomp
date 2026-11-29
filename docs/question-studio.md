@@ -526,7 +526,9 @@ With partial subject coverage the corresponding type is a candidate, not a
 guaranteed round. Final Countdown remains the finale.
 
 In All That Apply, press each colour you want to select; press it again to
-deselect. Correct selections earn partial points. In Point Stealer, press the
+deselect. You can leave some correct answers unselected and still earn points
+for the ones you picked. If any incorrect answer is still selected when time
+runs out, you earn no points for that question. In Point Stealer, press the
 red Buzz button while the correct picture is on screen. When asked whom to
 steal from, press the colour of the rival's lit podium on that same buzzer.
 The colours follow **studio seat order**, not scoreboard rank: blue, orange,
