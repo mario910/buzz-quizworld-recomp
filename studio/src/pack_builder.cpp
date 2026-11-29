@@ -400,6 +400,8 @@ QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files)
     }
     return lua.toUtf8();
 }
+const QStringList mixedPhaseOne{"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"};
+const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
 QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
                            bool picturesEverywhere) {
     QString lua = QStringLiteral(
@@ -438,10 +440,10 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
     };
     lua += QStringLiteral("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_%1')\nAddGamePlanDesignChoice('SUBJECT')\n"
                           "CreateGamePlanPhaseSet(1)\n").arg(number);
-    lua += phase({"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"},
+    lua += phase(mixedPhaseOne,
                  allThatApply && !multiEverywhere ? AllThatApplyType : QString());
     lua += QStringLiteral("CreateGamePlanPhaseSet(2)\n");
-    lua += phase({"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"},
+    lua += phase(mixedPhaseTwo,
                  pictureAnswers && !picturesEverywhere ? PictureAnswersType : QString());
     lua += QStringLiteral("AddGamePlanDesignRound('PointBuilder', 0)\nAddGamePlanDesignPhase(1, 0)\n");
     lua += multiEverywhere ? "AddGamePlanDesignRound('AllThatApply', 0)\n" : "AddGamePlanDesignPhase(1, 0)\n";
@@ -555,6 +557,9 @@ QByteArray pictureRoundStartScript() {
         PointStealer.DisplayQuestionBarWithPointStealingText(thief)
         PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
         PointStealer.HideQuestionBarWithPointStealingText()
+        -- Judgement changes the native totals, not the text on the avatar
+        -- panels. Refresh from those totals; never apply a second score delta.
+        UI_AvatarInterface.SynchronizeAllScores()
         for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
           if i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
         end
@@ -621,7 +626,8 @@ end
 )lua";
 }
 QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QString> &games,
-                         const QVector<QPair<QString, RoundFiles>> &categories, const RoundPlans &plans) {
+                         const QVector<QPair<QString, RoundFiles>> &categories, const RoundPlans &plans,
+                         bool mixedDesign) {
     const QMap<QString, QString> kinds{
         {"1p", "1PPACKSPECIFIC"}, {"4p", "4PPACKSPECIFIC"}, {"8p", "8PPACKSPECIFIC"}};
     const QMap<QString, QString> maxPlayers{
@@ -648,13 +654,22 @@ QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QSt
             QSet<QString> seen;
             const auto channel = channels.value(category.first, "Knowledge");
             const auto name = internalName(number, category.first);
-            for (const auto &round : plans[mode]) {
-                const auto &type = round.type;
+            auto registerOrdinary = [&](const QString &type) {
                 if (seen.contains(type))
-                    continue;
+                    return;
                 seen.insert(type);
                 calls << Call{{"AddRoundNew"}, {roundId++, games[mode], channel, type, name, dir,
                                                 category.second.ordinary}};
+            };
+            for (const auto &round : plans[mode])
+                registerOrdinary(round.type);
+            if (mixedDesign && mode == "4p") {
+                // The named pack uses its own design, not the editable plan.
+                // Every phase candidate needs a ticket for this subject.
+                registerOrdinary("PointBuilder");
+                registerOrdinary("FinalCountdown");
+                for (const auto &type : mixedPhaseOne) registerOrdinary(type);
+                for (const auto &type : mixedPhaseTwo) registerOrdinary(type);
             }
             // The extra round types join the four-player pack plan only.
             if (mode != "4p")
@@ -1290,7 +1305,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         entries << qMakePair(gen + "/questioncategories.clu", script(categoryCalls));
         entries << qMakePair(gen + "/roundsetup.clu",
                              script(roundSetup(request.number, dir, games, roundCategories,
-                                               request.document.roundPlans())));
+                                               request.document.roundPlans(), multipleCorrect || !pictureAnswerQuestions.isEmpty())));
         packages.prepend(Call{{"IncludeScript"}, {"Generated/RoundSetup"}});
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));

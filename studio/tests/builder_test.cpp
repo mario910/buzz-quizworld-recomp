@@ -1231,6 +1231,18 @@ class BuilderTest final : public QObject {
         QVERIFY2(mixed.ok(), qPrintable(mixed.error));
         Archive mixedPack(mixed.path);
         const auto types = mixedPack.read(gen + "buzzroundtypes.clu");
+        const auto setup = readLua(mixedPack.read(gen + "roundsetup.clu"));
+        const auto arg = [&](qsizetype pos) { return setup.constants.at(setup.code.at(pos) >> 14).toString(); };
+        QMap<QString, QSet<QString>> tickets;
+        for (qsizetype i = 0; i < setup.code.size(); ++i) {
+            if ((setup.code[i] & 63) == 5 && arg(i) == "AddRoundNew" && arg(i + 2).endsWith("4p"))
+                tickets[arg(i + 5)].insert(arg(i + 4)); // subject -> round type
+        }
+        QVERIFY(!tickets.isEmpty());
+        for (const auto &subject : tickets)
+            for (const char *type : {"PointBuilder", "FinalCountdown", "Eliminator", "BoilingPoint", "PieFight",
+                                     "FastestFingerFirst", "PassTheBomb", "PointStealerMix", "TriggerFinger"})
+                QVERIFY2(subject.contains(type), type);
         QVERIFY(types.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_151')"));
         QVERIFY(!types.contains("GAMEPLAN_PACK_4P"));
         const auto first = types.indexOf("AddGamePlanDesignRound('PointBuilder'");
