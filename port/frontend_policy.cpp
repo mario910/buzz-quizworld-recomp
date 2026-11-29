@@ -50,14 +50,24 @@ struct LuaChunk {
 // (not its registration script, which mutates game plans). Ordinary games
 // and non-Studio packs retain the stock (file, directory) pair.
 constexpr char round_packages_policy[]=R"lua(
-if BuzzPackRoutingInstalled then return end
+if BuzzPortRoundRoutingInstalled then return end
 local tried = {}
-local function route(info, name)
+-- Lua gives each round its own globals, but the type metatable belongs to
+-- the VM. Keep the exact resolved preload for RoundEnd, whose current type
+-- may no longer describe the QAK still held by PackageData.
+local mt = getmetatable('')
+local owner = type(mt) == 'table' and mt or _G
+owner.BuzzPortLoadedRoundFiles = owner.BuzzPortLoadedRoundFiles or {}
+local loaded = owner.BuzzPortLoadedRoundFiles
+local function route(info, name, nextRound)
     return function(index)
         local file, pack = info(index)
         if type(pack) ~= 'string' or type(file) ~= 'string' then return file, pack end
-        local kind = name()
         local id = string.match(string.upper(pack), '^PACK(%d%d%d%d)$')
+        if not id then return file, pack end
+        local key = string.lower(pack .. '/' .. file)
+        if not nextRound and loaded[key] then return loaded[key], pack end
+        local kind = name()
         if id and (kind == 'AllThatApply' or kind == 'PointStealer') then
             if not tried[id] then
                 tried[id] = true
@@ -66,11 +76,13 @@ local function route(info, name)
             local routes = BuzzPackRoundFiles and BuzzPackRoundFiles[string.lower(pack .. '/' .. file)]
             if routes then file = routes[kind] or file end
         end
+        if nextRound then loaded[key] = string.lower(pack .. '/' .. file) ~= key and file or nil end
         return file, pack
     end
 end
-GetCurrentRoundPackageInfo = route(GetCurrentRoundPackageInfo, GetCurrentRoundName)
-GetNextRoundPackageInfo = route(GetNextRoundPackageInfo, GetNextRoundName)
+GetCurrentRoundPackageInfo = route(GetCurrentRoundPackageInfo, GetCurrentRoundName, false)
+GetNextRoundPackageInfo = route(GetNextRoundPackageInfo, GetNextRoundName, true)
+BuzzPortRoundRoutingInstalled = true
 BuzzPackRoutingInstalled = true
 )lua";
 LuaChunk round_packages{round_packages_policy, sizeof(round_packages_policy)-1, "@buzz-port/round-packages"};

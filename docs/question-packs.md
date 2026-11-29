@@ -291,6 +291,10 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   displays the intended multi-correct question. The stock reveal nevertheless
   reported zero after selecting two correct options. Its scoring depends on
   avatar mini-answer icons as well as the contestant's recorded choices.
+  Use the native selection parity (pressing a colour twice deselects it)
+  for the reveal's participation checks, not the presence of an animated
+  icon. The original reveal awards +100/-100 per selected correct/wrong
+  choice. Do not call its setter a second time: it adds to the round total.
 - **Transition between rounds.** `RoundEnd` runs in a new Lua environment.
   The executable's include hook installs matching current/next file lookups
   there; the DLC supplies a data-only `Generated/BuzzRoutesNNNN` script.
@@ -303,7 +307,11 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   at media rows (flag 2). The Point Stealer round scripts come from the user's own
   Quiz TV copy (`--quiztv` / `BuildRequest::quizTvSource`), renamed to
   `BuzzQtvPointStealerRound*`; nothing from Quiz TV is stored in this repository.
-  Not yet tested in game.
+  Its two entry points run on the same title-owned coroutine. The original
+  intro reached the first question iteration in a two-player runtime fixture;
+  that is a separate check from verifying all four pictures and point stealing.
+  Use Quiz World's `LoadQuestionSpeech()` and `OpenFixedSpeech(speechId)`;
+  the Quiz TV fixed-slot native names are not present in the Quiz World EBOOT.
 - **Optional round presentation (local builds).** Pass `--quiztv <source>
   --quiztv-round-media` to copy the matching Quiz TV round intros and music
   into the generated EDAT. This reads the matching language PAK directly from

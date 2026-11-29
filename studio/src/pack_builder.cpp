@@ -400,8 +400,7 @@ QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files)
     }
     return lua.toUtf8();
 }
-QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers,
-                            const QString &dir, const QMap<int, RoundFiles> &files) {
+QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers) {
     QString lua = QStringLiteral(
         "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
         "IncludeScript('RoundThemeNames')\n");
@@ -446,27 +445,6 @@ QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers,
                           "AddGamePlanDesignPhase(1, 0)\nAddGamePlanDesignPhase(1, 0)\n"
                           "AddGamePlanDesignPhase(2, 0)\nAddGamePlanDesignPhase(2, 0)\n"
                           "AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
-    // Pack games ask for the selected subject's package when preloading the
-    // next round, independently of the round type's AddRoundNew entry.
-    // Keep next/load and current/unload symmetric and leave stock packs alone.
-    lua += QString::fromUtf8(routeManifest(dir, files));
-    lua += R"lua(
-if not BuzzPackRoutingInstalled then
-  local function route(info, name)
-    return function(index)
-      local file, pack = info(index)
-      if type(file) == 'string' and type(pack) == 'string' then
-        local routes = BuzzPackRoundFiles[string.lower(pack .. '/' .. file)]
-        if routes then file = routes[name()] or file end
-      end
-      return file, pack
-    end
-  end
-  GetNextRoundPackageInfo = route(GetNextRoundPackageInfo, GetNextRoundName)
-  GetCurrentRoundPackageInfo = route(GetCurrentRoundPackageInfo, GetCurrentRoundName)
-  BuzzPackRoutingInstalled = true
-end
-)lua";
     return lua.toUtf8();
 }
 // Quiz World's theme, studio lighting and round bumper tables are keyed by round
@@ -520,22 +498,28 @@ QByteArray allThatApplyStartScript() {
       ui.DoCumulativeScoringOnMultipleAnswers ~= BuzzScoringReveal then
     local reveal = ui.DoCumulativeScoringOnMultipleAnswers
     BuzzScoringReveal = function(...)
-      local scores = {}
+      local counts = {}
       for i = 1, GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
         if not HasContestantLeftGame(i) then
-          local points = 0
+          local count = 0
           for j = 1, GetNumberOfAnswers() do
-            if DidContestantPickAnswerButtonX(i, j) then
-              points = points + (IsAnswerCorrect(j) and 100 or -100)
-            end
+            if DidContestantPickAnswerButtonX(i, j) then count = count + 1 end
           end
-          scores[i] = points
+          counts[i] = count
         end
       end
-      reveal(...)
-      for i, points in pairs(scores) do
-        if GetContestantIterationScore(i) ~= points then SetContestantIterationScore(i, points) end
+      -- Keep the original reveal, avatar update and running-total commit
+      -- together. SetContestantIterationScore ADDS to the round total:
+      -- writing a "corrected" score after the reveal can award it twice.
+      local gave = ContestantGaveAnswer
+      local icons = AvatarInteraction.GetNumberOfMiniAnswers
+      ContestantGaveAnswer = function(i) return (counts[i] or 0) > 0 or gave(i) end
+      AvatarInteraction.GetNumberOfMiniAnswers = function(i)
+        return math.max(counts[i] or 0, icons(i))
       end
+      reveal(...)
+      AvatarInteraction.GetNumberOfMiniAnswers = icons
+      ContestantGaveAnswer = gave
     end
     ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
   end
@@ -562,9 +546,35 @@ DotMatrixBoards.TurnOnStars = DotMatrixBoards.TurnOnStars or noop
 StartQuick360RippleOfMiddleScreens = StartQuick360RippleOfMiddleScreens or function() return 0 end
 ResetPointStealingCommentaryStats = ResetPointStealingCommentaryStats or noop
 LoadQuestionSpeechIntoSlot3 = LoadQuestionSpeechIntoSlot3 or function()
-  return OpenQuestionSpeechIntoSpecificSlot('Greg', GetCurrentQuestionSpeechId(), 3)
+  return LoadQuestionSpeech()
 end
-)lua" + "IncludeScript('" + PictureRoundStart.toUtf8() + "')\n";
+OpenFixedSpeechIntoSpecificSlot = OpenFixedSpeechIntoSpecificSlot or function(_, speechId)
+  return OpenFixedSpeech(speechId)
+end
+)lua" + "IncludeScript('" + PictureRoundStart.toUtf8() + "')\nlocal intro = startScript\n"
+       + "IncludeScript('" + PictureRound.toUtf8() + "')\nlocal play = startScript\n" + R"lua(
+-- The two retail entry points only create a coroutine and assign it to
+-- coroutineScript. Run their bodies on ONE title-owned coroutine: a DLC
+-- IncludeScript resolves the imported code, whereas a native follow-on
+-- lookup can leave the previous pack coroutine in place. Do not change
+-- coroutine.create on the shared standard library or across a yield.
+local function body(entry)
+  local env = getfenv(entry)
+  local factory = setmetatable({coroutine = {create = function(fn) return fn end}}, {__index = env})
+  setfenv(entry, factory)
+  local ok, err = pcall(entry)
+  setfenv(entry, env)
+  if not ok then error(err) end
+  return setfenv(assert(factory.coroutineScript), env)
+end
+startScript = function()
+  local introduction, questionLoop = body(intro), body(play)
+  coroutineScript = coroutine.create(function()
+    introduction()
+    questionLoop()
+  end)
+end
+)lua";
 }
 QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QString> &games,
                          const QVector<QPair<QString, RoundFiles>> &categories, const RoundPlans &plans) {
@@ -1243,7 +1253,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         if (multipleCorrect || !pictureAnswerQuestions.isEmpty()) {
             entries << qMakePair(gen + "/buzzroutes" + dir.right(4) + ".clu", routeManifest(dir, files));
             entries << qMakePair(gen + "/buzzroundtypes.clu",
-                                 roundTypesScript(multipleCorrect, !pictureAnswerQuestions.isEmpty(), dir, files));
+                                 roundTypesScript(multipleCorrect, !pictureAnswerQuestions.isEmpty()));
             registration << Call{{"IncludeScript"}, {"Generated/BuzzRoundTypes"}};
         }
         if (multipleCorrect)

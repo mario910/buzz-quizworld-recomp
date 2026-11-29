@@ -960,14 +960,14 @@ QWidget *MainWindow::buildEditor() {
         });
         line->addWidget(picture);
         answerPictures << picture;
-        auto *remove = button(QStringLiteral("×"), "quiet");
-        remove->setToolTip(T("Usuń obrazek"));
-        connect(remove, &QPushButton::clicked, this, [this, i] {
+        auto *removePicture = button(QStringLiteral("×"), "quiet");
+        removePicture->setToolTip(T("Usuń obrazek"));
+        connect(removePicture, &QPushButton::clicked, this, [this, i] {
             commitEdits();
             studio.updateCurrent({{"answer_image_index", i}, {"answer_image", QString()}});
         });
-        line->addWidget(remove);
-        removeAnswerPictures << remove;
+        line->addWidget(removePicture);
+        removeAnswerPictures << removePicture;
         auto *radio = new QCheckBox;
         radio->setObjectName(QString("correctAnswer%1").arg(i));
         radio->setToolTip(T("Poprawna odpowiedź"));
