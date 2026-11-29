@@ -344,6 +344,16 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
 
 ## Limitations and debugging
 
+To reproduce the Polish retail import test locally, set
+`BUZZ_TEST_POLISH_QUIZTV_USRDIR` to Quiz TV's extracted `PS3_GAME/USRDIR`
+and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's `PACK0100/POLPACK0100.PAK`.
+Run `studio_builder_test localPolishQuizTvRoundTrip` with Qt and FFmpeg on
+the path. It imports the music pack, selects 48 ordinary, 12 multi-answer
+and 12 picture-answer questions, edits and reopens the project, then builds
+and installs it into a temporary runtime. To keep that runtime for a match
+on the standard pack plan, set `BUZZ_TEST_KEEP_LOCAL_PACK=1`. The test does
+not install into your game. Do not publish the generated pack or project.
+
 Buzz defaults to `PS3_CAMERA=0` and skips the PS Eye photo scene.
 With the virtual camera explicitly enabled, custom-pack games can still stall
 in `eyetoyscene_onyourmarks` while speech remains active after `StartCamera`. Keep manual full-game/finale, player-count

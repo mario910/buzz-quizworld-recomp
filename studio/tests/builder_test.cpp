@@ -234,6 +234,62 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    // Opt-in acceptance fixture: never fetch or check in game assets. With the
+    // keep flag set, the resulting ordinary (not forced-plan) pack is playable.
+    void localPolishQuizTvRoundTrip() {
+        const auto source = qEnvironmentVariable("BUZZ_TEST_POLISH_QUIZTV_USRDIR");
+        if (source.isEmpty())
+            QSKIP("Requires the user's local Polish Quiz TV and Quiz World discs");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto imported = studio::importBuzz(source + "/PACK0002/POLPACK0002.PAK", "pl", true);
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        studio::Document doc;
+        doc.title = QStringLiteral("Muzyka - Quiz TV");
+        doc.language = "pl";
+        int counts[3]{};
+        for (auto q : imported.document.questions) {
+            const int kind = q.pictureAnswers() ? 2 : q.multipleCorrect() ? 1 : 0;
+            if (counts[kind] >= (kind == 0 ? 48 : 12) || !studio::preflightBuildProblem(q).isEmpty()) continue;
+            if (kind == 2) {
+                QCOMPARE(q.answerImages.size(), 4);
+                for (const auto &image : q.answerImages) QVERIFY(!QImage(image).isNull());
+            }
+            q.subjectId = 235;
+            q.categoryId = 237;
+            doc.questions << q;
+            ++counts[kind];
+        }
+        qInfo() << "Imported and selected ordinary/multiple/picture:" << counts[0] << counts[1] << counts[2];
+        QVERIFY(counts[0] == 48 && counts[1] == 12 && counts[2] == 12);
+        doc.questions.first().text.prepend(QStringLiteral("Quiz TV: "));
+        const auto project = temp.filePath("music.buzz.json");
+        QString error;
+        QVERIFY2(studio::saveDocument(doc, project, &error), qPrintable(error));
+        auto reopened = studio::loadDocument(project, "pl");
+        QVERIFY2(reopened.ok(), qPrintable(reopened.error));
+        QCOMPARE(reopened.document.questions.first().text, doc.questions.first().text);
+        studio::BuildRequest req;
+        req.document = reopened.document;
+        req.templatePath = qEnvironmentVariable("BUZZ_TEST_POLISH_QW_TEMPLATE");
+        req.quizTvSource = source + "/GAME/GLOBALSCRIPTS.PAK";
+        req.outputDirectory = temp.filePath("export");
+        req.ffmpeg = studio::defaultFfmpeg();
+        req.number = 150;
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        QCOMPARE(built.questions, 72);
+        QCOMPARE(built.skipped, 0);
+        const auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
+        const auto installed = studio::installPack(built.path, runtime, "BCES00647");
+        QVERIFY2(installed.ok(), qPrintable(installed.error));
+        QCOMPARE(bytes(installed.installedPath), bytes(built.path));
+        if (qEnvironmentVariableIsSet("BUZZ_TEST_KEEP_LOCAL_PACK")) {
+            temp.setAutoRemove(false);
+            qInfo() << "Local-only playable pack:" << installed.installedPath;
+        }
+    }
     void xtsMatchesReferenceVectors() {
         // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.
         QCOMPARE(studio::ps4::xtsDecrypt(
