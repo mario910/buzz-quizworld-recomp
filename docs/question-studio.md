@@ -112,8 +112,12 @@ the user chooses another language. The example opens in the selected question la
   Use **With music** to see all questions that use a music clip, including
   questions still waiting for recovery. **Play** beside music, narration or
   video opens a player in Studio. Previews of RSF and WEM use FFmpeg.
-  Multiple correct text answers can become one correct combination. Picture
-  answers and questions without a usable answer set are skipped with a count.
+  Quiz TV questions with four text answers keep all their correct choices.
+  Four-picture questions with one correct picture keep their answer order and
+  picture-sheet references. Other unsupported answer sets (such as a mix of
+  text and pictures) are skipped and counted in the import summary. See
+  [Authoring Quiz TV question types](#authoring-quiz-tv-question-types) for
+  editing, recovering missing images and playing these questions in a pack.
 - PS3 sources are read in place without unpacking the whole disc or package:
   - Decrypted disc images (`.iso`) of Quiz TV, Quiz World, Brain of..., and The Ultimate Music Quiz: every
     `PS3_GAME/USRDIR/PACKnnnn/<LANG>PACKnnnn.PAK` in the chosen language is
@@ -510,8 +514,10 @@ If Quiz TV answer images were not decoded at import time or are missing on disk,
 use the bulk media recovery action with the original source available. It fills
 only missing answer slots and preserves any pictures you replaced yourself.
 
-To play these rounds, rebuild the pack in Question Studio and install it in a
-matching recomp build. In **Play a game → Quiz Pack game**, select your pack
+Keep ordinary single-correct text questions in each subject too: the opening
+round and the finale need them. To play these rounds, rebuild the pack in
+Question Studio and install it in a matching recomp build. In
+**Play a game → Quiz Pack game**, select your pack
 by name (not **Play all packs**) and join with two to four buzzers. Point
 Builder comes first: ordinary questions there are expected. If every subject
 in the pack has multi-answer questions, round three is **All That Apply**.
