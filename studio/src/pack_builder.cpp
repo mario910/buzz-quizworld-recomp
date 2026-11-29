@@ -537,6 +537,22 @@ QByteArray pictureRoundStartScript() {
   alias(CameraAngles, 'StaticAssetCameras', 'SetAssetCameras')
   alias(CameraAngles, 'AnimateAssetCameras', 'SetAssetCameras')
   alias(AssetPresentation, 'StartClockTickingIfNonAudioContainingAsset', 'StartClockTicking')
+  -- QW has SetNextFrame but not Quiz TV's manual buffer-swap API.
+  -- Defer each requested frame until the same callback that switches
+  -- the buzzer judgement. A cancelled flip must not reveal the next answer.
+  if Video and Video.SetNextFrame and not Video.EnableManualFlip then
+    local seek, pending = Video.SetNextFrame, {}
+    Video.EnableManualFlip = function(stream) pending[stream] = false end
+    Video.SetNextFrame = function(stream, frame)
+      if pending[stream] ~= nil then pending[stream] = frame else seek(stream, frame) end
+    end
+    Video.DoManualFlip = function(stream)
+      local frame = pending[stream]
+      pending[stream] = nil
+      if frame then seek(stream, frame) end
+    end
+    Video.DoManualFlipWithoutBufferSwap = function(stream) pending[stream] = nil end
+  end
 )lua") + R"lua(
 local function noop() end
 Cleanup = Cleanup or noop

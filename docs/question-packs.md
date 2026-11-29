@@ -308,8 +308,15 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   Quiz TV copy (`--quiztv` / `BuildRequest::quizTvSource`), renamed to
   `BuzzQtvPointStealerRound*`; nothing from Quiz TV is stored in this repository.
   Its two entry points run on the same title-owned coroutine. The original
-  intro reached the first question iteration in a two-player runtime fixture;
-  that is a separate check from verifying all four pictures and point stealing.
+  two-player EU 1.02 fixture displayed the four-picture overview, cycled through
+  all four individually identifiable pictures and advanced to a second question.
+  Quiz World's video API lacks Quiz TV's explicit buffer swap: the adapter queues
+  the requested frame until the flip callback, and discards a cancelled flip.
+  This does **not** establish that a non-zero point transfer or a full game works.
+  In the mixed Point Stealer → All That Apply fixture the game stopped after
+  the first round summary, just after including `RoundPackageFunctions`.
+  The first observed invalid reads were in guest function `0x00244CF0` on 1.02;
+  this is a symptom, not proof of a particular bad package name.
   Use Quiz World's `LoadQuestionSpeech()` and `OpenFixedSpeech(speechId)`;
   the Quiz TV fixed-slot native names are not present in the Quiz World EBOOT.
 - **Optional round presentation (local builds).** Pass `--quiztv <source>

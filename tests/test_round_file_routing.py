@@ -14,6 +14,23 @@ except ImportError:
 
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
+    def test_picture_flip_commits_or_cancels_the_queued_answer(self):
+        source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
+        flip = re.search(r"(  if Video and Video\.SetNextFrame .*?)\n\)lua\"", source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute("frames={}; Video={SetNextFrame=function(_,n) table.insert(frames,n) end}")
+        lua.execute(flip)
+        lua.execute(flip)  # repeated IncludeScript must not nest the handler
+        lua.execute("""
+          Video.SetNextFrame(0,1)
+          Video.EnableManualFlip(0); Video.SetNextFrame(0,4)
+          assert(#frames==1)
+          Video.DoManualFlip(0); assert(#frames==2 and frames[2]==4)
+          Video.EnableManualFlip(0); Video.SetNextFrame(0,2)
+          Video.DoManualFlipWithoutBufferSwap(0); assert(#frames==2)
+          Video.SetNextFrame(0,3); assert(#frames==3 and frames[3]==3)
+        """)
+
     def test_new_round_environment_unloads_the_actual_preload(self):
         source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
         chunk = re.search(r'round_packages_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]

@@ -1205,11 +1205,15 @@ class BuilderTest final : public QObject {
         auto pictures = request(temp.path());
         auto picture = pictures.document.questions.first();
         picture.id = "picture-answers";
-        const auto image = temp.filePath("answer.png");
         QImage canvas(64, 64, QImage::Format_RGB32);
-        canvas.fill(Qt::red);
-        QVERIFY(canvas.save(image));
-        picture.answerImages = QStringList{image, image, image, image};
+        const QList<QColor> palette{Qt::red, Qt::green, Qt::blue, Qt::yellow};
+        picture.setCorrectAnswers(1 << 3); // Test reordering as well as encoding.
+        for (const auto &colour : palette) {
+            const auto path = temp.filePath(colour.name().mid(1) + ".png");
+            canvas.fill(colour);
+            QVERIFY(canvas.save(path));
+            picture.answerImages << path;
+        }
         pictures.document.questions << picture;
         const auto refused = studio::buildPack(pictures);
         QVERIFY(!refused.ok());
@@ -1227,6 +1231,28 @@ class BuilderTest final : public QObject {
             Archive pack(ok.path);
             const auto sheet = pack.read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
             QCOMPARE(u32(sheet, 52, true), 6u); // placeholder, overview, answers A-D
+            const auto mpeg = temp.filePath("answer-sheet.mpg"), rgb = temp.filePath("answer-sheet.rgb");
+            QVERIFY(write(mpeg, sheet.mid(2048))); // SDI header followed by the MPEG program stream
+            try {
+                runMedia(pictures.ffmpeg, {"-v", "error", "-y", "-f", "mpeg", "-i", mpeg, "-map", "0:v:0",
+                                           "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", rgb}, nullptr);
+            } catch (const std::exception &e) {
+                QFAIL(e.what());
+            }
+            const auto decoded = bytes(rgb);
+            constexpr int width = 640, height = 368;
+            QCOMPARE(decoded.size(), 6 * width * height * 3);
+            const auto matches = [&](int frame, int x, int y, const QColor &colour) {
+                const int off = ((frame * height + y) * width + x) * 3;
+                return std::abs(int(quint8(decoded[off])) - colour.red()) < 24 &&
+                       std::abs(int(quint8(decoded[off+1])) - colour.green()) < 24 &&
+                       std::abs(int(quint8(decoded[off+2])) - colour.blue()) < 24;
+            };
+            const auto order = picture.writtenAnswerOrder();
+            for (int i = 0; i < 4; ++i) {
+                QVERIFY(matches(1, 160 + 320*(i%2), 92 + 184*(i/2), palette[order[i]]));
+                QVERIFY(matches(2+i, width/2, height/2, palette[order[i]]));
+            }
             const auto play = readLua(pack.read("ENG/SCRIPTS/buzzqtvpointstealerround.clu"));
             QVERIFY(play.constants.contains(QStringLiteral("RoundEnd")));
             QVERIFY(!play.constants.contains(QStringLiteral("PrintRoundScores")));
