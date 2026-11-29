@@ -416,10 +416,14 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
             "  RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint, 'MusicStartAllBP',\n"
             "  '802442203', 8, 0, 1, 0, 2, 1, 2)\n");
     if (pictureAnswers)
+        // Numeric argument 16 is the minimum contestant count (round type
+        // offset 0xec in EU 1.02). The stock Mix requires three. Our picture
+        // round can steal from one rival; with 3 the planner drops this slot
+        // entirely from an otherwise valid two-buzzer match.
         lua += QStringLiteral(
             "AddRoundType(21, 'PointStealer', 'RoundNamePointStealer', 27, '%1',\n"
             "  'RoundPlanNonAsset', 'AnswerOrderUNSHUFFLED', 'PointsBased', 'PointStealer', 'Normal',\n"
-            "  RoundThemeTuneNames.PointStealer, 'MusicStartPS', '802442209', 8, 0, 3, 0, 2, 1, 3)\n")
+            "  RoundThemeTuneNames.PointStealer, 'MusicStartPS', '802442209', 8, 0, 2, 0, 2, 1, 3)\n")
                    .arg(PictureRoundWrapper);
     // Keep the retail six-round structure without redefining the shared DLC
     // design. Reserve a slot only if every subject can supply that format;

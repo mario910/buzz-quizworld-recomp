@@ -276,6 +276,11 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   five is Point Stealer. Otherwise the supported type joins the corresponding
   phase's candidate pool instead of taking a guaranteed slot. Rebuild older
   exports to get a pack-specific plan.
+- **Two-player eligibility.** The planner removes a round when its minimum
+  exceeds the contestant count, even if the design names the round explicitly.
+  In EU 1.02 the sixteenth argument to `AddRoundType` becomes the minimum
+  at offset `0xec`. The imported picture round sets it to two; the stock
+  three-player minimum for PointStealerMix would skip the round in a duel.
 - **Lua source in a pack.** A pack `.clu` may be Lua source; the title compiles it.
   Pack scripts (`<LANG>/SCRIPTS/name.clu`) are found by name during a game too.
 - **All that apply.** Quiz World still ships `AllThatApplyRoundStart`,

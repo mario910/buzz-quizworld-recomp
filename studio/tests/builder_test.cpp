@@ -1343,6 +1343,8 @@ class BuilderTest final : public QObject {
             const auto ok = studio::buildPack(pictures);
             QVERIFY2(ok.ok(), qPrintable(ok.error));
             Archive pack(ok.path);
+            const auto pictureType = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+            QVERIFY(pictureType.contains("'802442209', 8, 0, 2, 0, 2, 1, 3)"));
             const auto sheet = pack.read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
             QCOMPARE(u32(sheet, 52, true), 6u); // placeholder, overview, answers A-D
             const auto mpeg = temp.filePath("answer-sheet.mpg"), rgb = temp.filePath("answer-sheet.rgb");
