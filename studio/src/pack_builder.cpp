@@ -410,7 +410,7 @@ QByteArray roundTypesScript(bool allThatApply, bool pictureAnswers) {
     // follow the title's 19 types.
     if (allThatApply)
         lua += QStringLiteral(
-            "AddRoundType(20, 'AllThatApply', 'RoundNameBoilingPoint', 10, 'BuzzAllThatApplyRoundStart',\n"
+            "AddRoundType(20, 'AllThatApply', 'RoundNameAllThatApply', 10, 'BuzzAllThatApplyRoundStart',\n"
             "  'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'AllThatApply', 'Normal',\n"
             "  RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint, 'MusicStartAllBP',\n"
             "  '802442203', 8, 0, 1, 0, 2, 1, 2)\n");

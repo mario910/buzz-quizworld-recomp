@@ -1223,7 +1223,7 @@ class BuilderTest final : public QObject {
         QCOMPARE(special.size(), 1);
         const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
         QVERIFY(!types.startsWith("\x1bLua")); // Lua source, compiled by the title.
-        QVERIFY(types.contains("AddRoundType(20, 'AllThatApply'"));
+        QVERIFY(types.contains("AddRoundType(20, 'AllThatApply', 'RoundNameAllThatApply'"));
         const auto routes = archive.read("ENG/SCRIPTS/GENERATED/buzzroutes0103.clu");
         QVERIFY(routes.contains("BuzzPackRoundFiles['pack0103/"));
         QVERIFY(routes.contains("AllThatApply='" + special.first().section('/', -1).chopped(4).toUtf8() + "'"));
