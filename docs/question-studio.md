@@ -527,8 +527,10 @@ guaranteed round. Final Countdown remains the finale.
 
 In All That Apply, press each colour you want to select; press it again to
 deselect. Correct selections earn partial points. In Point Stealer, press the
-red Buzz button while the correct picture is on screen, then use the rival's
-colour when the game asks whom to steal from.
+red Buzz button while the correct picture is on screen. When asked whom to
+steal from, press the colour of the rival's lit podium on that same buzzer.
+The colours follow **studio seat order**, not scoreboard rank: blue, orange,
+green, yellow for seats one through four.
 
 **Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
 your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste

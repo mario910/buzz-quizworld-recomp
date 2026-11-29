@@ -46,6 +46,11 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua = LuaRuntime()
         lua.execute("""
           steals, reveals, analyses = 0, 0, 0
+          refreshes = 0
+          UI_AvatarInterface = {SynchronizeAllScores=function()
+            assert(not visible and steals == refreshes + 1)
+            refreshes = refreshes + 1
+          end}
           function ShowResultsScreen(show) reveals = reveals + 1; return show end
           function IncludeScript(name)
             assert(name=='QuizSupportCode_PointStealer')
@@ -68,12 +73,12 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua.execute(bridge)
         lua.execute(bridge)
         lua.execute("""
-          assert(not ShowResultsScreen(false, false) and steals==0 and reveals==1)
+          assert(not ShowResultsScreen(false, false) and steals==0 and reveals==1 and refreshes==0)
           assert(ShowResultsScreen(true, true) and steals==1 and analyses==1 and reveals==2 and not disabled)
           ShowResultsScreen=function() return 'reloaded' end
         """)
         lua.execute(bridge)
-        lua.execute("assert(ShowResultsScreen(true,true)=='reloaded' and steals==2 and analyses==2)")
+        lua.execute("assert(ShowResultsScreen(true,true)=='reloaded' and steals==2 and analyses==2 and refreshes==2)")
 
     def test_picture_flip_commits_or_cancels_the_queued_answer(self):
         source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
