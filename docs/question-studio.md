@@ -506,6 +506,9 @@ For **picture answers**, choose an image beside each of A–D, then select the
 one correct slot. The preview shows the four images; the × beside a thumbnail
 removes that image. Assign all four before building. Save or export a
 `.buzzproject` to carry the images with the project.
+If Quiz TV answer images were not decoded at import time or are missing on disk,
+use the bulk media recovery action with the original source available. It fills
+only missing answer slots and preserves any pictures you replaced yourself.
 
 To play these rounds, rebuild the pack in Question Studio and install it in a
 recomp build with Studio round routing. Start a multiplayer pack game. The

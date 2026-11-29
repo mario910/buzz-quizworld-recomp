@@ -262,6 +262,21 @@ class BuilderTest final : public QObject {
         }
         qInfo() << "Imported and selected ordinary/multiple/picture:" << counts[0] << counts[1] << counts[2];
         QVERIFY(counts[0] == 48 && counts[1] == 12 && counts[2] == 12);
+        for (auto q : doc.questions) {
+            if (!q.pictureAnswers()) continue;
+            const auto expected = QImage(q.answerImages[2]);
+            const auto replacement = q.answerImages[1];
+            q.answerImages[0] = replacement; // an existing user edit must survive recovery
+            q.answerImages[2].clear();
+            QVERIFY(q.hasUnresolvedVisualMedia());
+            QVector<studio::Question> recover{q};
+            QStringList warnings;
+            QCOMPARE(studio::recoverBuzzPictures(recover, studio::defaultFfmpeg(), warnings, nullptr), 1);
+            QCOMPARE(recover.first().answerImages[0], replacement);
+            QCOMPARE(QImage(recover.first().answerImages[2]), expected);
+            QVERIFY(!recover.first().hasUnresolvedVisualMedia());
+            break;
+        }
         doc.questions.first().text.prepend(QStringLiteral("Quiz TV: "));
         const auto project = temp.filePath("music.buzz.json");
         QString error;
@@ -1317,6 +1332,24 @@ class BuilderTest final : public QObject {
                 QVERIFY(matches(2+i, width/2, height/2, palette[order[i]]));
             }
             const auto play = readLua(pack.read("ENG/SCRIPTS/buzzqtvpointstealerround.clu"));
+            const auto metadata = studio::importBuzz(ok.path, "en", false);
+            QVERIFY2(metadata.ok(), qPrintable(metadata.error));
+            auto qs = metadata.document.questions;
+            const auto pic = std::find_if(qs.begin(), qs.end(), [](const auto &q) { return q.pictureAnswers(); });
+            QVERIFY(pic != qs.end());
+            QVERIFY(pic->hasUnresolvedVisualMedia());
+            QVector<studio::Question> pending{*pic};
+            QStringList recoveryWarnings;
+            QCOMPARE(studio::recoverBuzzPictures(pending, pictures.ffmpeg, recoveryWarnings, nullptr), 1);
+            QVERIFY(!pending.first().hasUnresolvedVisualMedia());
+            for (int a = 0; a < 4; ++a) {
+                const QImage recovered(pending.first().answerImages[a]);
+                QVERIFY(!recovered.isNull());
+                const auto actual = recovered.pixelColor(recovered.width()/2, recovered.height()/2);
+                const auto expected = palette[order[a]];
+                QVERIFY(std::abs(actual.red()-expected.red()) < 24 && std::abs(actual.green()-expected.green()) < 24 &&
+                        std::abs(actual.blue()-expected.blue()) < 24);
+            }
             QVERIFY(play.constants.contains(QStringLiteral("RoundEnd")));
             QVERIFY(!play.constants.contains(QStringLiteral("PrintRoundScores")));
         }

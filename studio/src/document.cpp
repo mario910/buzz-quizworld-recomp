@@ -266,6 +266,10 @@ bool Question::hasUnresolvedMusic() const {
     return music.isEmpty() ? !sourceMusic().isEmpty() : !QFileInfo(music).isFile();
 }
 bool Question::hasUnresolvedVisualMedia() const {
+    if (answerImages.size() == 4 &&
+        (extra.contains("source_answer_group") || translations.value(language).toObject().contains("source_answer_group")) &&
+        std::any_of(answerImages.cbegin(), answerImages.cend(), [](const QString &p) { return !QFileInfo(p).isFile(); }))
+        return true;
     if (!image.isEmpty() || !video.isEmpty())
         return false;
     const auto refs = sourceMedia();

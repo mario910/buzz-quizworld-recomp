@@ -660,6 +660,10 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             localized["source_media"] = q.extra["source_media"].toArray();
             localized["source_archive"] = source.label;
             localized["source_round"] = base;
+            if (pictureAnswers) {
+                localized["source_answer_sheet"] = answerSheet;
+                localized["source_answer_group"] = answerGroup;
+            }
             localized["source_rounds"] = QJsonArray{origin};
             q.translations[selected] = localized;
             document.questions << q;
@@ -775,7 +779,26 @@ BuzzPicture buzzPicture(const Question &question) {
 }
 } // namespace
 
-bool hasBuzzSourcePicture(const Question &question) { return buzzPicture(question).slot > 0; }
+static BuzzPicture answerPicture(const Question &q) {
+    if (q.answerImages.size() != 4)
+        return {};
+    const auto local = q.translations.value(q.language).toObject();
+    const auto archive = local["source_archive"].toString(q.extra["source_archive"].toString());
+    const auto round = local["source_round"].toString(q.extra["source_round"].toString());
+    const auto lang = round.section('/', 0, 0);
+    if (archive.isEmpty() || !round.contains('/') || languageCode(lang) != q.language)
+        return {};
+    const bool same = archive == q.extra["source_archive"].toString() && round == q.extra["source_round"].toString();
+    const int sheet = local["source_answer_sheet"].toInt(same ? q.extra["source_answer_sheet"].toInt() : 0);
+    const int group = local["source_answer_group"].toInt(same ? q.extra["source_answer_group"].toInt() : 0);
+    if (sheet < 1 || sheet > 9 || group < 1 || group > 85)
+        return {};
+    return {archive, lang + QString("/QUESTIONASSETS/VIDEO/pics%1.sdi").arg(sheet, 3, 10, QLatin1Char('0')),
+            2 + (group - 1) * 5};
+}
+bool hasBuzzSourcePicture(const Question &question) {
+    return buzzPicture(question).slot > 0 || answerPicture(question).slot > 0;
+}
 bool hasBuzzSourceMusic(const Question &question) {
     return hasPs2Music(question) || hasPspMusic(question) || !buzzMusic(question).entry.isEmpty();
 }
@@ -829,16 +852,22 @@ void recoverBuzzMusic(QVector<Question> &questions, QStringList &warnings, const
 
 int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QStringList &warnings,
                        const std::atomic_bool *cancel) {
-    QMap<QPair<QString, QString>, QMap<int, QVector<qsizetype>>> sheets;
+    using Target = QPair<qsizetype, int>; // -1: question background; 0..3: answer
+    QMap<QPair<QString, QString>, QMap<int, QVector<Target>>> sheets;
     for (qsizetype row = 0; row < questions.size(); ++row) {
         const auto &question = questions.at(row);
         if (!question.hasUnresolvedVisualMedia())
             continue;
         const auto picture = buzzPicture(question);
-        if (picture.slot > 0)
-            sheets[{picture.archive, picture.sheet}][picture.slot] << row;
+        if (picture.slot > 0 && question.image.isEmpty() && question.video.isEmpty())
+            sheets[{picture.archive, picture.sheet}][picture.slot] << Target{row, -1};
+        const auto answers = answerPicture(question);
+        if (answers.slot > 0)
+            for (int i = 0; i < 4; ++i)
+                if (!QFileInfo(question.answerImages[i]).isFile())
+                    sheets[{answers.archive, answers.sheet}][answers.slot + i] << Target{row, i};
     }
-    int recovered = 0;
+    QSet<qsizetype> recovered;
     for (auto it = sheets.cbegin(); it != sheets.cend(); ++it) {
         if (cancel && cancel->load())
             break;
@@ -857,11 +886,14 @@ int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QSt
                                                      sheet, QSet<int>(frames.cbegin(), frames.cend()), cache, ffmpeg,
                                                      cancel);
             for (auto picture = pictures.cbegin(); picture != pictures.cend(); ++picture)
-                for (const auto row : it->value(picture.key())) {
+                for (const auto &[row, answer] : it->value(picture.key())) {
                     auto &question = questions[row];
-                    question.image = picture.value();
+                    if (answer < 0)
+                        question.image = picture.value();
+                    else
+                        question.answerImages[answer] = picture.value();
                     question.translations[question.language] = question.localized();
-                    ++recovered;
+                    recovered.insert(row);
                 }
         } catch (const std::exception &e) {
             if (cancel && cancel->load())
@@ -869,7 +901,7 @@ int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QSt
             warnings << archive + ": " + QString::fromUtf8(e.what());
         }
     }
-    return recovered;
+    return recovered.size();
 }
 
 QStringList buzzArchiveLanguages(Archive &archive) {

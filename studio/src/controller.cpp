@@ -1286,12 +1286,16 @@ bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool 
             report();
         }
         if (!ffmpeg.isEmpty() && !stills.isEmpty() && !cancel->load()) {
+            const auto originalStills = stills; // Qt containers share storage until a recovered field changes.
             studio::importPs2Pictures(stills, ffmpeg, result.errors, cancel.get(), true);
             studio::recoverBuzzPictures(stills, ffmpeg, result.errors, cancel.get());
             studio::recoverPspPictures(stills, result.errors, cancel.get());
             for (qsizetype i = 0; i < stills.size(); ++i)
-                if (!stills[i].image.isEmpty())
-                    attach(pictureTargets[i], [&](auto &q) { q.image = stills[i].image; });
+                if (originalStills[i].image != stills[i].image || originalStills[i].answerImages != stills[i].answerImages)
+                    attach(pictureTargets[i], [&](auto &q) {
+                        q.image = stills[i].image;
+                        q.answerImages = stills[i].answerImages;
+                    });
             report();
         }
         for (const auto &job : jobs) {
