@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Bildtafel für die Antworten nicht gefunden.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>%1 Fragen mit mehreren richtigen Antworten importiert.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>%1 Fragen mit Bildantworten importiert.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Ausgelassene Fragen (%1). Bildantworten: %2. Keine richtige Antwort: %3. Antwortanzahl außerhalb von 2–4: %4. Vier unterschiedliche Antworten waren nicht möglich: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Das buzzpack-Format unterstützt weder mehrere richtige Antworten noch Bildantworten. Erstelle stattdessen in Studio ein .edat-Paket.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Die Liste der richtigen Antworten muss correct_index enthalten.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Wähle alle vier Antwortbilder aus.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Eine Frage mit Bildantworten muss genau eine richtige Antwort haben.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Eine Frage mit Bildantworten kann nicht zusätzlich ein eigenes Bild oder Video enthalten.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Vier Antwortbilder sind erforderlich.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,10 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Bild entfernen</translation>
+        </message>
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Alle richtigen Antworten auswählen</translation>
@@ -1787,6 +1827,30 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Kategorie %1 enthält nur Sonderfragen. Füge normale Fragen mit einer richtigen Textantwort hinzu.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Datei %1 wurde in deiner Kopie von Buzz! Quiz TV nicht gefunden.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Ein Paket kann höchstens 85 Fragen mit Bildantworten enthalten.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Bildantworten benötigen die Rundenskripte aus deiner Kopie von Buzz! Quiz TV. Wähle ein Disc-Abbild, einen entpackten Disc-Ordner oder GAME/GLOBALSCRIPTS.PAK aus.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Bildtafel für die Antworten wird erstellt…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Die ausgewählte Kopie von Buzz! Quiz TV enthält die Skripte für die Runde Point Stealer nicht.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

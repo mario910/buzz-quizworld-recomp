@@ -41,6 +41,22 @@ class UiTest final : public QObject {
         QCoreApplication::setApplicationName("UiTests");
         QStandardPaths::setTestModeEnabled(true);
     }
+    void quizTvMessagesShipInEveryInterfaceLanguage() {
+        for (const auto &language : Localization::languages()) {
+            if (language.first == "pl")
+                continue; // Source language; no separate QM.
+            QTranslator catalog;
+            QVERIFY2(catalog.load(":/i18n/studio_" + language.first + ".qm"), qPrintable(language.first));
+            QVERIFY(!catalog.translate("Main", "Usuń obrazek").isEmpty());
+            QVERIFY(!catalog.translate("Document", "Przypisz cztery obrazki odpowiedzi.").isEmpty());
+            QVERIFY(catalog.translate("Document", "Lista poprawnych odpowiedzi musi zawierać correct_index.")
+                        .contains("correct_index"));
+            QVERIFY(catalog.translate("BuzzImport", "Zaimportowano %1 pytań z obrazkami w odpowiedziach.")
+                        .contains("%1"));
+            QVERIFY(catalog.translate("PackBuilder", "Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.")
+                        .contains("%1"));
+        }
+    }
     void interfaceLanguageFollowsTheSystemAndIsRemembered() {
         QCOMPARE(Localization::defaultLanguage(QLocale(QLocale::Polish)), QString("pl"));
         QCOMPARE(Localization::defaultLanguage(QLocale(QLocale::English)), QString("en"));

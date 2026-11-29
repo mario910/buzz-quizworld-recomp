@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>List sa slikama odgovora nije pronađen.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Broj uvezenih pitanja s više točnih odgovora: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Broj uvezenih pitanja sa slikovnim odgovorima: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Preskočena pitanja (%1). Slikovni odgovori: %2. Nema točnog odgovora: %3. Broj odgovora izvan 2–4: %4. Nije bilo moguće sastaviti četiri različita odgovora: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Format buzzpack ne podržava više točnih odgovora ni slikovne odgovore. Umjesto toga izradite paket .edat u Studiju.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Popis točnih odgovora mora sadržavati correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Odaberite sve četiri slike odgovora.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Pitanje sa slikovnim odgovorima mora imati točno jedan točan odgovor.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Pitanje sa slikovnim odgovorima ne može imati i vlastitu sliku ili videozapis.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Potrebne su četiri slike odgovora.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,10 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Ukloni sliku</translation>
+        </message>
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Označite sve točne odgovore</translation>
@@ -1787,6 +1827,30 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Kategorija %1 sadrži samo posebna pitanja. Dodajte obična pitanja s jednim točnim tekstualnim odgovorom.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Datoteka %1 nije pronađena u vašem primjerku igre Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Paket može sadržavati najviše 85 pitanja sa slikovnim odgovorima.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Slikovni odgovori zahtijevaju skripte runde iz vašeg primjerka igre Buzz! Quiz TV. Odaberite sliku diska, mapu raspakiranog diska ili GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Izrada lista sa slikama odgovora…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Odabrani primjerak igre Buzz! Quiz TV ne sadrži skripte za rundu Point Stealer.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Vastauskuvien kuva-arkkia ei löytynyt.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Tuotuja kysymyksiä, joissa on useita oikeita vastauksia: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Tuotuja kuvavastauskysymyksiä: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Ohitetut kysymykset (%1). Kuvavastaukset: %2. Ei oikeaa vastausta: %3. Vastausten määrä ei ole 2–4: %4. Neljää eri vastausta ei voitu muodostaa: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>buzzpack-muoto ei tue useita oikeita vastauksia eikä kuvavastauksia. Luo sen sijaan .edat-paketti Studiossa.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Oikeiden vastausten luettelon on sisällettävä correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Valitse kaikki neljä vastauskuvaa.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Kuvavastauskysymyksellä on oltava täsmälleen yksi oikea vastaus.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Kuvavastauskysymyksellä ei voi lisäksi olla omaa kuvaa tai videota.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Tarvitaan neljä vastauskuvaa.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,10 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Poista kuva</translation>
+        </message>
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Valitse kaikki oikeat vastaukset</translation>
@@ -1787,6 +1827,30 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Luokka %1 sisältää vain erikoiskysymyksiä. Lisää tavallisia kysymyksiä, joissa on yksi oikea tekstivastaus.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Tiedostoa %1 ei löytynyt Buzz! Quiz TV -pelikopiostasi.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Paketissa voi olla enintään 85 kuvavastauskysymystä.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Kuvavastaukset tarvitsevat kierroksen skriptit Buzz! Quiz TV -pelikopiostasi. Valitse levykuva, puretun levyn kansio tai GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Luodaan vastauskuvien kuva-arkkia…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Valittu Buzz! Quiz TV -pelikopio ei sisällä Point Stealer -kierroksen skriptejä.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
