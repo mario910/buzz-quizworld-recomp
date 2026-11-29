@@ -287,12 +287,6 @@ Installa il driver con supporto Vulkan del produttore della tua GPU, poi ricontr
         </message>
         <message>
             <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-In Visual Studio Installer seleziona Sviluppo di applicazioni desktop con C++ e un Windows SDK.</translation>
-        </message>
-        <message>
-            <source>
 The game requires AVX2 and FMA.</source>
             <translation>
 Il gioco richiede AVX2 e FMA.</translation>
@@ -340,8 +334,8 @@ Estrai l'intero ZIP di BuzzPrepare prima di avviarlo.</translation>
             <translation>Estrai l'intero ZIP di BuzzPrepare in una cartella scrivibile e riapri BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Mancano C++ Build Tools o Windows SDK. In Visual Studio Installer seleziona Sviluppo di applicazioni desktop con C++ e includi un Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Nel programma di installazione di Visual Studio 2022, apri «Singoli componenti» e seleziona gli strumenti di compilazione MSVC v143 per x64/x86 e un SDK per Windows 10 o 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>

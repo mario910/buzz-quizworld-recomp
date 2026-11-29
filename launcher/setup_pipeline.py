@@ -1,6 +1,7 @@
 """Private, resumable in-process import/build pipeline for local game media."""
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass
 import hashlib
 import io
@@ -8,6 +9,7 @@ import json
 import os
 import platform
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -258,7 +260,8 @@ def iso_game_title(image, mode, plan, *, disc=None):
     return title
 
 
-def extract_iso(path, destination, log, cancel, *, disc=None):
+@contextmanager
+def open_game_iso(path, log, cancel, *, disc=None):
     from .disc_image import DiscImage
     from pycdlib.pycdlibexception import PyCdlibException
 
@@ -284,51 +287,60 @@ def extract_iso(path, destination, log, cancel, *, disc=None):
             raise ValueError(f"Cannot read the disc filesystem: {exc}") from exc
         if disc is not None:
             log(f"Verified disc key and game headers for {title}. Decrypting sectors during extraction…")
-        check_cancel(cancel)
-        destination.mkdir(parents=True, exist_ok=True)
-        if shutil.disk_usage(destination).free < total + 2 * 1024**3:
-            raise ValueError("Not enough disk space for extraction plus build headroom (more space may be needed to compile).")
-        copied, progress_at = 0, time.monotonic()
-        class Writer:
-            def __init__(self, output, size):
-                self.output = output
-                self.remaining = size
-            def write(self, chunk):
-                nonlocal copied, progress_at
-                if cancel.is_set():
-                    raise Cancelled("ISO extraction cancelled; original ISO is untouched.")
-                if len(chunk) > self.remaining:
-                    raise ValueError("ISO extraction exceeds the planned file size.")
-                count = self.output.write(chunk)
-                self.remaining -= count
-                copied += count
-                if time.monotonic() - progress_at > 2:
-                    log(f"ISO: {copied / 1024**2:.0f}/{total / 1024**2:.0f} MiB")
-                    progress_at = time.monotonic()
-                return count
-            def __getattr__(self, name):
-                return getattr(self.output, name)
-        for index, (relative, source, size) in enumerate(plan):
-            if cancel.is_set():
-                raise Cancelled("Import cancelled; original ISO is untouched.")
-            target = destination / relative
-            reject_links_below(destination, target)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            partial = target.with_name(target.name + ".import-partial-" + uuid.uuid4().hex)
-            output = partial.open("xb")
-            try:
-                with output:
-                    image.get_file_from_iso_fp(Writer(output, size), **{mode: source})
-                    if output.tell() != size:
-                        raise ValueError("Truncated ISO extraction.")
-                os.replace(partial, target)
-            finally:
-                partial.unlink(missing_ok=True)
-            if index % 50 == 0 or index == len(plan) - 1:
-                log(f"ISO: {index + 1}/{len(plan)} files, {total / 1024**3:.1f} GiB total")
+        yield image, mode, plan, total
     finally:
         if opened:
             image.close()
+
+
+def extract_iso_files(image, mode, plan, total, destination, log, cancel, *, headroom=2 * 1024**3):
+    check_cancel(cancel)
+    destination.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(destination).free < total + headroom:
+        raise ValueError("Not enough disk space to extract the planned disc files.")
+    copied, progress_at = 0, time.monotonic()
+    class Writer:
+        def __init__(self, output, size):
+            self.output = output
+            self.remaining = size
+        def write(self, chunk):
+            nonlocal copied, progress_at
+            if cancel.is_set():
+                raise Cancelled("ISO extraction cancelled; original ISO is untouched.")
+            if len(chunk) > self.remaining:
+                raise ValueError("ISO extraction exceeds the planned file size.")
+            count = self.output.write(chunk)
+            self.remaining -= count
+            copied += count
+            if time.monotonic() - progress_at > 2:
+                log(f"ISO: {copied / 1024**2:.0f}/{total / 1024**2:.0f} MiB")
+                progress_at = time.monotonic()
+            return count
+        def __getattr__(self, name):
+            return getattr(self.output, name)
+    for index, (relative, source, size) in enumerate(plan):
+        if cancel.is_set():
+            raise Cancelled("Import cancelled; original ISO is untouched.")
+        target = destination / relative
+        reject_links_below(destination, target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(target.name + ".import-partial-" + uuid.uuid4().hex)
+        output = partial.open("xb")
+        try:
+            with output:
+                image.get_file_from_iso_fp(Writer(output, size), **{mode: source})
+                if output.tell() != size:
+                    raise ValueError("Truncated ISO extraction.")
+            os.replace(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
+        if index % 50 == 0 or index == len(plan) - 1:
+            log(f"ISO: {index + 1}/{len(plan)} files, {total / 1024**3:.1f} GiB total")
+
+
+def extract_iso(path, destination, log, cancel, *, disc=None):
+    with open_game_iso(path, log, cancel, disc=disc) as iso:
+        extract_iso_files(*iso, destination, log, cancel)
 
 
 def process(command, home, log, cancel, *, env=None, timeout=1800):
@@ -500,7 +512,8 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
     return exe
 
 
-def publish_distribution(project, workspace, paths, exe, log, cancel, source_revision=None, source_release=None):
+def publish_distribution(project, workspace, paths, exe, log, cancel, source_revision=None, source_release=None,
+                         *, extract_disc=None, expected_exe_hash=None):
     """Publish a self-contained local copy only after all files have been staged."""
     dist = project / "dist"
     if os.path.lexists(dist):
@@ -534,6 +547,8 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
         log("=== assemble portable dist ===")
         runtime.mkdir()
         copy_file(exe, staging / exe.name)
+        if expected_exe_hash is not None and fingerprint(staging / exe.name, cancel)["sha256"] != expected_exe_hash:
+            raise ValueError("The staged game executable does not match the build. Resume the session to retry.")
         # The build binding lets the native launcher validate this copy itself.
         if (exe.parent / "game-build.json").is_file():
             target = staging / "game-build.json"
@@ -547,15 +562,18 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
         for dll in exe.parent.glob("*.dll"):
             copy_file(dll, staging / dll.name)
         copy_file(Path(paths["eboot_elf"]), runtime / "EBOOT.elf")
-        disc = Path(paths["game_root"])
-        copy_tree(disc / "PS3_GAME", runtime / "disc/PS3_GAME")
-        if (disc / "PS3_DISC.SFB").is_file():
-            copy_file(disc / "PS3_DISC.SFB", runtime / "disc/PS3_DISC.SFB")
         copy_tree(Path(paths["dev_flash"]), runtime / "dev_flash")
         for name in ("dev_hdd0", "textures"):
             source = workspace / "runtime" / name
             if source.is_dir():
                 copy_tree(source, runtime / name)
+        if extract_disc is not None:
+            extract_disc(runtime / "disc")
+        else:
+            disc = Path(paths["game_root"])
+            copy_tree(disc / "PS3_GAME", runtime / "disc/PS3_GAME")
+            if (disc / "PS3_DISC.SFB").is_file():
+                copy_file(disc / "PS3_DISC.SFB", runtime / "disc/PS3_DISC.SFB")
         check_cancel(cancel)
         # A concurrently published nonempty dist cannot be replaced by rename.
         # Windows scanners can still have a newly copied asset open here.
@@ -576,7 +594,39 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
     return dist
 
 
-def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_rebuilt=False, standalone=False):
+def clean_published_build(project, session, inputs, log):
+    """Discard only the private directories of this completed standalone build."""
+    if session.parent != project / "runtime/setup/sessions":
+        log(f"Keeping build files outside this project's setup sessions: {session}")
+        return
+    try:
+        originals = [Path(path) for path in (inputs.game, inputs.firmware, inputs.update, inputs.keys) if path]
+        protected = [path.absolute() for path in originals] + [path.resolve() for path in originals]
+        if sys.platform == "linux":
+            # rmtree crosses nested bind mounts, even when they share a device.
+            with open("/proc/self/mountinfo", "rb") as mounts:
+                for line in mounts:
+                    path = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), line.split()[4])
+                    protected.append(Path(os.fsdecode(path)))
+    except (OSError, RuntimeError) as exc:
+        log(f"The game is installed. Keeping build files because their paths could not be checked: {exc}")
+        return
+    for name in ("workspace", "boot", "executable", "import"):
+        target = session / name
+        try:
+            reject_links_below(project, target)
+            if not target.exists():
+                continue
+            if os.path.ismount(target) or any(path.is_relative_to(target) for path in protected):
+                log(f"Keeping build directory containing a mount or original input: {target}")
+                continue
+            shutil.rmtree(target)
+        except (OSError, ValueError) as exc:
+            log(f"The game is installed. Could not clean {target}: {exc}")
+
+
+def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_rebuilt=False, standalone=False,
+            keep_build_files=False):
     inputs.validate()
     project = Path(project).resolve()
     linux = sys.platform == "linux"
@@ -593,7 +643,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         raise ValueError("Use --dist to build on Linux.")
     if build and not linux:
         check_build_path_length(session / "workspace", log)
-    session.mkdir(exist_ok=True)
+    session.mkdir(exist_ok=bool(resume))
     reject_links_below(sessions, session)
     lock = session / "running.lock"
     try:
@@ -602,8 +652,12 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         raise ValueError("This session is already running (or has a stale lock after a crash). Choose a new session; no lock is deleted automatically.") from None
     os.close(lockfd)
     ledger = session / "state.json"
-    try:
+    with ExitStack() as resources:
+        resources.callback(lock.unlink)
         log(f"Session: {session}")
+        state = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else None
+        if state is not None and state.get("published_to"):
+            raise ValueError("This standalone session has already finished. Start a new session to rebuild.")
         log("Checking input fingerprints (a large ISO can take a while)…")
         game_identity = fingerprint(inputs.game, cancel, log, catalog=True)
         disc = disc_keys.DISCS.get((game_identity.get("size"), game_identity.pop("disc_sha1", None)))
@@ -612,9 +666,14 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                       "importer": 1,
                       "firmware": firmware_identity(inputs.firmware),
                       "update": fingerprint(inputs.update, cancel, log) if inputs.update else None}
-        state = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else {"inputs": asdict(inputs), "identities": identities, "done": []}
+        if state is None:
+            state = {"inputs": asdict(inputs), "identities": identities, "done": []}
+            if not resume and standalone and build:
+                state["cleanup_after_publish"] = True
         if state["identities"] != identities:
             raise ValueError("Inputs changed since this session began. Start a new session; existing data is preserved.")
+        if keep_build_files or not (standalone and build):
+            state.pop("cleanup_after_publish", None)
         def save():
             model.atomic_text(ledger, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
         def stage(name, function):
@@ -627,9 +686,31 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 save()
         save()
         game = Path(inputs.game)
+        extract_disc = None
         if game.is_file():
             game = session / "game"
-            stage("extract ISO", lambda: extract_iso(inputs.game, game, log, cancel, disc=disc))
+            # Older sessions and import-only runs can already have an extracted disc.
+            if build and standalone and not os.path.lexists(game):
+                # The compiler reads only the disc identity and executable. Keep the
+                # validated ISO open so publication uses the same image and disc key.
+                image, mode, files, total = resources.enter_context(open_game_iso(inputs.game, log, cancel, disc=disc))
+                if shutil.disk_usage(project).free < total:
+                    raise ValueError("Not enough disk space for the portable game's disc files.")
+                initial = os.fstat(image.source.fileno())
+                game = session / "boot"
+                reject_links_below(session, game)
+                boot = [entry for entry in files if entry[0].as_posix() in
+                        ("PS3_GAME/PARAM.SFO", "PS3_GAME/USRDIR/EBOOT.BIN")]
+                stage("extract disc build inputs", lambda: extract_iso_files(
+                    image, mode, boot, sum(size for _, _, size in boot), game, log, cancel))
+
+                def extract_disc(destination):
+                    extract_iso_files(image, mode, files, total, destination, log, cancel, headroom=0)
+                    final = os.fstat(image.source.fileno())
+                    if (initial.st_size, initial.st_mtime_ns) != (final.st_size, final.st_mtime_ns):
+                        raise ValueError("Disc image changed during preparation. Start a new session.")
+            else:
+                stage("extract ISO", lambda: extract_iso(inputs.game, game, log, cancel, disc=disc))
             reject_links_below(session, game / "PS3_GAME/PARAM.SFO")
         disc_title = model.title_id((game / "PS3_GAME/PARAM.SFO").read_bytes())
         if disc_title not in KNOWN_TITLE_IDS:
@@ -684,8 +765,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         reject_links_below(session, workspace)
         vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
         if not linux and not vswhere.is_file():
-            raise ValueError("Install Visual Studio 2022 Build Tools with Desktop development with C++ and a Windows SDK, then resume. "
-                             "The wizard does not silently install system-wide/admin components.")
+            raise ValueError("Install Visual Studio 2022 Build Tools. Under Individual components, select the MSVC v143 "
+                             "x64/x86 build tools and one Windows 10 or 11 SDK, then resume.")
         def snapshot():
             copy_sources(project, workspace)
             inventory = project / "release-sources.json"
@@ -719,14 +800,33 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
             if (manifest.get("renderer") != "vulkan" or manifest.get("elf_sha256") != profile.elf_sha256 or
                     manifest.get("exe_sha256") != result["sha256"] or not manifest.get("standalone")):
                 raise ValueError("The executable does not match the standalone Vulkan build manifest.")
-            publish_distribution(project, workspace, state["paths"], exe, log, cancel,
-                                 state.get("source_revision"), state.get("source_release"))
+            dist = publish_distribution(project, workspace, state["paths"], exe, log, cancel,
+                                        state.get("source_revision"), state.get("source_release"),
+                                        extract_disc=extract_disc, expected_exe_hash=result["sha256"])
+            if state.get("cleanup_after_publish") is True:
+                runtime = dist / "runtime"
+                state["paths"] = dict(game_root=str(runtime / "disc"), dev_flash=str(runtime / "dev_flash"),
+                                      eboot_elf=str(runtime / "EBOOT.elf"))
+                state["built_exe"]["path"] = str(dist / exe.name)
+                state["published_to"] = str(dist)
+                try:
+                    save()
+                except OSError as exc:
+                    log(f"The game is installed. Keeping the build files because the session could not be saved: {exc}")
+                else:
+                    log("Cleaning completed build files…")
+                    clean_published_build(project, session, inputs, log)
+            elif extract_disc is not None:
+                state["paths"]["game_root"] = str(dist / "runtime/disc")
+                try:
+                    save()
+                    model.atomic_text(workspace / "buzz-paths.json", json.dumps(state["paths"], indent=2))
+                except OSError as exc:
+                    log(f"The game is installed, but its disc path could not be recorded in the build session: {exc}")
             return session, state
         model.atomic_text(project / "runtime/setup/last-ready.json", json.dumps({"session": str(session), "workspace": str(workspace)}, indent=2))
         log("Ready. Use Play to open this build's controller/game launcher.")
         return session, state
-    finally:
-        lock.unlink()
 
 
 def firmware_identity(path):

@@ -18,9 +18,13 @@ parser.add_argument("--resume", type=Path)
 parser.add_argument("--cancel-file", type=Path, help=argparse.SUPPRESS)
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--import-only", action="store_true")
-mode.add_argument("--dist", action="store_true", help="Build and publish the standalone Windows distribution")
+mode.add_argument("--dist", action="store_true", help="Build and publish the standalone game")
 parser.add_argument("--accept-rebuilt", action="store_true", help="Explicitly verify/register a rebuilt EXE against its build manifest")
+parser.add_argument("--keep-build-files", action="store_true",
+                    help="Retain the standalone session's generated sources, build output and imports after publication")
 args = parser.parse_args()
+if args.keep_build_files and not args.dist:
+    parser.error("--keep-build-files applies to --dist")
 cancel = threading.Event()
 if args.cancel_file:
     def watch_cancel():
@@ -31,7 +35,8 @@ if args.cancel_file:
 try:
     session, state = prepare(Inputs(args.game, args.firmware, args.keys, args.update, args.jobs, args.upscaler),
                              Path(__file__).resolve().parents[1], lambda message: print(message, flush=True),
-                             cancel, resume=args.resume, build=not args.import_only, accept_rebuilt=args.accept_rebuilt, standalone=args.dist)
+                             cancel, resume=args.resume, build=not args.import_only, accept_rebuilt=args.accept_rebuilt,
+                             standalone=args.dist, keep_build_files=args.keep_build_files)
     print("SESSION=" + str(session))
     print("PROFILE=" + state["profile"]["key"])
 except (ValueError, OSError, RuntimeError) as exc:

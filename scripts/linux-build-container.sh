@@ -11,7 +11,7 @@
 set -euo pipefail
 name="${1:-buzz-prepare}"
 image="docker.io/library/ubuntu:24.04"
-packages=(build-essential clang cmake ninja-build patch git python3-venv python3-pip pkg-config
+packages=(build-essential clang patch git python3-venv python3-pip pkg-config
           libsdl2-dev libvulkan-dev libssl-dev)
 
 if ! command -v distrobox >/dev/null 2>&1; then

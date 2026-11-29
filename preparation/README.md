@@ -70,6 +70,38 @@ tool environment for CMake/Ninja, but the resulting binary does not need it.
 The helper deploys `dist-preparation/bin/BuzzSetup.exe` as a Windows GUI
 application and `dist-preparation/bin/BuzzPrepare.exe` for native CLI commands.
 
+## ISO preparation storage
+
+Two fresh Windows x64 builds of the EU 1.00 disc (BCES00647) used the same
+8.19 GB ISO, existing `dev_flash` folder, four build jobs and standard Vulkan
+configuration. The setup folder peaked at **17.20 GB** with full ISO extraction
+before compilation and **9.29 GB** with the current workflow, saving **7.91 GB
+(46%)**. Setup staged 9.15 MB of disc files for compilation and extracted the
+7.92 GB disc payload directly into the portable game during publication.
+
+The measurement sums file sizes in the setup folder every five seconds and
+after publication. It includes the build workspace and finished game. Budget
+separately for the original ISO, source firmware, build tools and system
+temporary files. Other disc editions and optional downloads can change the peak.
+
+A subsequent Windows build with the same inputs measured **9.29 GB** in the
+setup folder just before automatic cleanup and **8.26 GB** afterward. Cleanup
+freed **1.03 GB**. The portable game accounted for **8.23 GB**, and the
+completed session kept only its 2.8 KB `state.json`. These figures exclude
+shared tools. Use `--dist --keep-build-files` with `tools/prepare-game.py`
+to retain the workspace for debugging.
+
+## Windows build tool storage
+
+On a clean Windows x64 system, the Visual Studio 2022 Build Tools 17.14.45
+installer planned a **1.20 GB download and 3.61 GB installed** for the MSVC
+x64/x86 tools and Windows SDK 10.0.26100. With the full recommended C++
+workload, the same installer planned 1.89 GB downloaded and 5.51 GB installed.
+These figures cover the Microsoft components. Allow additional space for
+Python, Clang, the game files and temporary build output. BuzzSetup reuses a
+compatible SDK when present and discards installer downloads on a fresh
+automatic Build Tools installation.
+
 ## Windows release package
 
 The **Native preparation** workflow tests the wizard and packages it with the
@@ -156,6 +188,7 @@ Install the appropriate Vulkan driver for your GPU through your distribution.
 
 For headless preparation on Debian or Ubuntu, install `build-essential clang
 patch git python3-venv pkg-config libsdl2-dev libvulkan1` and a Vulkan driver.
+The setup script installs the pinned CMake and Ninja versions in `toolenv`.
 Initialize the submodules, then run:
 
 ```sh
