@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QJsonArray>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <functional>
@@ -20,6 +21,8 @@ constexpr qint64 maxEntry = 512ll * 1024 * 1024; // Same limit as the archive re
 void visitMedia(Document &document, const std::function<void(QString &, const QString &)> &visit) {
     for (auto &q : document.questions) {
         visit(q.image, "media/images");
+        for (auto &path : q.answerImages)
+            visit(path, "media/images");
         visit(q.speech, "media/audio/" + q.language);
         visit(q.video, "media/video");
         visit(q.music, "media/music");
@@ -27,6 +30,15 @@ void visitMedia(Document &document, const std::function<void(QString &, const QS
             if (it.key() == q.language)
                 continue;
             auto variant = it.value().toObject();
+            if (variant.contains("answer_images")) {
+                auto images = variant["answer_images"].toArray();
+                for (qsizetype i = 0; i < images.size(); ++i) {
+                    auto path = images[i].toString();
+                    visit(path, "media/images");
+                    images[i] = path;
+                }
+                variant["answer_images"] = images;
+            }
             for (const auto &[field, folder] : {std::pair<const char *, QString>{"image", "media/images"},
                                                 {"speech", "media/audio/" + it.key()},
                                                 {"video", "media/video"},

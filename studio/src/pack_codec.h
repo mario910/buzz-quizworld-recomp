@@ -48,6 +48,13 @@ struct RoundQuestion {
     QString text, topic;
     QStringList answers; // Correct first.
     int difficulty = 2, root = 0, category = 0, picture = 0, movie = 0, music = 0;
+    // Bit i marks answers[i] as correct; 0 means only answers[0] (the usual case).
+    int correctMask = 0;
+    // Quiz TV picture answers: pics001 slot of each answer, in answers order, plus
+    // the sheet number (2 = pics002.sdi) and 1-based group of five frames there
+    // (an overview, then the four answer pictures).
+    QVector<int> answerPictures;
+    int answerSheet = 0, answerGroup = 0;
 };
 struct RoundBytes {
     QByteArray header, stream, little, big;

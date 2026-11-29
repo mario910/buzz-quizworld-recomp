@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>List s obrázky odpovědí nebyl nalezen.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Počet importovaných otázek s více správnými odpověďmi: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Počet importovaných otázek s obrázkovými odpověďmi: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Vynechané otázky (%1). Obrázkové odpovědi: %2. Bez správné odpovědi: %3. Počet odpovědí mimo rozsah 2–4: %4. Nepodařilo se vytvořit čtyři různé odpovědi: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Formát buzzpack nepodporuje více správných odpovědí ani obrázkové odpovědi. Vytvořte ve Studiu balíček .edat.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Seznam správných odpovědí musí obsahovat correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Vyberte všechny čtyři obrázky odpovědí.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Otázka s obrázkovými odpověďmi musí mít právě jednu správnou odpověď.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Otázka s obrázkovými odpověďmi nemůže mít navíc vlastní obrázek ani video.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Jsou vyžadovány čtyři obrázky odpovědí.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,14 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Odebrat obrázek</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Označte všechny správné odpovědi</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -1784,6 +1828,30 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
     <context>
         <name>PackBuilder</name>
         <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Kategorie %1 obsahuje jen speciální otázky. Přidejte běžné otázky s jednou správnou textovou odpovědí.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Soubor %1 nebyl ve vaší kopii hry Buzz! Quiz TV nalezen.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Balíček může obsahovat nejvýše 85 otázek s obrázkovými odpověďmi.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Obrázkové odpovědi vyžadují skripty kola z vaší kopie hry Buzz! Quiz TV. Vyberte obraz disku, složku rozbaleného disku nebo GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Vytváří se list s obrázky odpovědí…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Vybraná kopie hry Buzz! Quiz TV neobsahuje skripty kola Point Stealer.</translation>
+        </message>
+        <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
             <translation>Vyberte kategorii a podkategorii pro tuto otázku.</translation>
@@ -2240,6 +2308,10 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Zkopírovat videa a hudbu kol z Quiz TV (pouze pro místní použití)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

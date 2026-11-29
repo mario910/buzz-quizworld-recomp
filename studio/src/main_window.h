@@ -15,7 +15,7 @@ class QListWidget;
 class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
-class QRadioButton;
+class QCheckBox;
 class QStackedWidget;
 class ImportWizard;
 class Localization;
@@ -80,7 +80,8 @@ class MainWindow final : public QMainWindow {
     QListView *questionList = nullptr;
     QLineEdit *search = nullptr;
     QList<QLineEdit *> answerEdits;
-    QList<QRadioButton *> correctButtons;
+    QList<QCheckBox *> correctButtons;
+    QList<QPushButton *> answerPictures, removeAnswerPictures;
     QList<QFrame *> answerRows;
     QPlainTextEdit *questionText = nullptr;
     QComboBox *subjectCombo = nullptr, *difficultyCombo = nullptr, *subCombo = nullptr;

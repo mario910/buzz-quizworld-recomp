@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Bildarket med svarsbilder hittades inte.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Antal importerade frågor med flera rätta svar: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Antal importerade frågor med bildsvar: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Överhoppade frågor (%1). Bildsvar: %2. Inget rätt svar: %3. Antal svar utanför 2–4: %4. Det gick inte att skapa fyra olika svar: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Formatet buzzpack stöder inte flera rätta svar eller bildsvar. Bygg i stället ett .edat-paket i Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Listan över rätta svar måste innehålla correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Välj alla fyra svarsbilderna.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>En fråga med bildsvar måste ha exakt ett rätt svar.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>En fråga med bildsvar kan inte dessutom ha en egen bild eller video.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Fyra svarsbilder krävs.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,14 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Ta bort bild</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Markera alla rätta svar</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -1784,6 +1828,30 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
     <context>
         <name>PackBuilder</name>
         <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Kategori %1 innehåller bara specialfrågor. Lägg till vanliga frågor med ett rätt textsvar.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Filen %1 hittades inte i ditt exemplar av Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Ett paket kan innehålla högst 85 frågor med bildsvar.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Bildsvar kräver rundans skript från ditt exemplar av Buzz! Quiz TV. Välj en skivavbild, en uppackad skivmapp eller GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Skapar bildarket med svarsbilder…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Det valda exemplaret av Buzz! Quiz TV innehåller inte skripten för rundan Point Stealer.</translation>
+        </message>
+        <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
             <translation>Välj en kategori och en underkategori för den här frågan.</translation>
@@ -2240,6 +2308,10 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopiera rundornas videor och musik från Quiz TV (endast för lokalt bruk)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

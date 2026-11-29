@@ -6,6 +6,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <map>
+#include <mutex>
+#include <string>
 
 extern "C" {
 void ppu_register_function(uint64_t,void(*)(ppu_context*));
@@ -16,9 +19,45 @@ extern PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 namespace {
 bool offline=false,hide_store=false;
 uint32_t script_memory=0;
+std::mutex route_mutex;
+// One title process, but separate Lua VMs for the frontend and RoundEnd.
+// Values select an existing Lua argument; no guest string pointer is retained.
+std::map<std::string, unsigned> round_routes;
+std::map<unsigned, uint32_t> round_mounts;
+unsigned active_round_pack=0;
+unsigned pack_number(const char* p){
+    unsigned value=0;
+    for(unsigned i=0;i<4;++i){
+        if(p[i]<'0'||p[i]>'9')return 0;
+        value=value*10+unsigned(p[i]-'0');
+    }
+    return value;
+}
 constexpr char store_policy[]=
     "assert(Menu and Menu.Callbacks, 'Buzz port: missing menu callbacks')\n"
     "Menu.Callbacks.ShouldAllowAccessToDLC = function() return false end\n";
+
+// Only newly exported mixed-format packs opt in via their registered 4p game
+// name. Other DLC, All Packs, rematches of stock games and online tickets keep
+// their own design. Do not modify the menu's reusable argument table.
+constexpr char pack_design_policy[]=R"lua(
+local callbacks = Menu and Menu.Callbacks
+if not callbacks or not callbacks.SetGameLaunch or callbacks.SetGameLaunch == callbacks.BuzzPackDesignLaunch then return end
+local launch = callbacks.SetGameLaunch
+callbacks.SetGameLaunch = function(item, args, ...)
+    if type(args) == 'table' and args[1] == 'GAMEPLAN_PACK_4P' and type(args[2]) == 'string' then
+        local number = string.match(string.lower(args[2]), '^p(%d+)qtvpackgame4p$')
+        if number then
+            local copy = {}
+            for k, v in pairs(args) do copy[k] = v end
+            copy[1] = 'GAMEPLAN_BUZZ_QTV_' .. number
+            args = copy
+        end
+    end
+    return launch(item, args, ...)
+end
+callbacks.BuzzPackDesignLaunch = callbacks.SetGameLaunch
+)lua";
 
 // The two-set warning replaces the body text when the second receiver appears.
 // Reuse both localized strings at that transition and leave device mapping to Lua.
@@ -45,7 +84,46 @@ struct LuaChunk {
     const char* name;
     uint32_t address = 0;
 };
-LuaChunk store{store_policy, sizeof(store_policy)-1, "@buzz-port/hide-psn-store"};
+// RoundEnd starts a fresh Lua environment. In particular it must unload
+// exactly the QAK that Frontend3 loaded. Read the selected DLC's own mapping
+// (not its registration script, which mutates game plans). Ordinary games
+// and non-Studio packs retain the stock (file, directory) pair.
+constexpr char round_packages_policy[]=R"lua(
+if BuzzPortRoundRoutingInstalled then return end
+local tried = {}
+local function route(info, name, nextRound)
+    return function(index)
+        local file, pack = info(index)
+        if type(pack) ~= 'string' or type(file) ~= 'string' then return file, pack end
+        local id = string.match(string.upper(pack), '^PACK(%d%d%d%d)$')
+        if not id then return file, pack end
+        local key = string.lower(pack .. '/' .. file)
+        local kind
+        if nextRound then kind = name()
+        else kind = IncludeScript('@buzz-port/recall-round', key, '', 'AllThatApply', 'PointStealer') end
+        local ordinary = file
+        if kind == 'AllThatApply' or kind == 'PointStealer' then
+            if not tried[id] then
+                tried[id] = true
+                IncludeScript('Generated/BuzzRoutes' .. id)
+            end
+            local routes = BuzzPackRoundFiles and BuzzPackRoundFiles[key]
+            if routes then file = routes[kind] or file end
+        end
+        if nextRound then IncludeScript('@buzz-port/remember-round', key, file ~= ordinary and kind or '',
+                                       index == 1 and 'first' or '') end
+        return file, pack
+    end
+end
+GetCurrentRoundPackageInfo = route(GetCurrentRoundPackageInfo, GetCurrentRoundName, false)
+GetNextRoundPackageInfo = route(GetNextRoundPackageInfo, GetNextRoundName, true)
+BuzzPortRoundRoutingInstalled = true
+BuzzPackRoutingInstalled = true
+)lua";
+LuaChunk round_packages{round_packages_policy, sizeof(round_packages_policy)-1, "@buzz-port/round-packages"};
+const std::string store_and_design = std::string(store_policy) + pack_design_policy;
+LuaChunk store{store_and_design.c_str(), uint32_t(store_and_design.size()), "@buzz-port/hide-psn-store"};
+LuaChunk pack_design{pack_design_policy, sizeof(pack_design_policy)-1, "@buzz-port/pack-design"};
 LuaChunk buzzer_test{buzzer_test_policy, sizeof(buzzer_test_policy)-1, "@buzz-port/buzzer-test-exit"};
 
 bool option(const char* name){
@@ -63,6 +141,88 @@ void no_np_account(ppu_context* c){
 }
 }
 bool buzz_frontend_needs_include(){return script_memory!=0;}
+bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude target){
+    if(target!=BuzzFrontendInclude::remember && target!=BuzzFrontendInclude::recall)return false;
+    const uint32_t base=vm_read32(L+12),top=vm_read32(L+8);
+    const unsigned argc=target==BuzzFrontendInclude::remember?4:5;
+    if(top<base || top-base!=argc*8){c->gpr[3]=0;return true;}
+    auto arg=[&](unsigned index){
+        std::string result;
+        const uint32_t slot=base+8*index;
+        if(slot>=top||vm_read32(slot+4)!=4)return result;
+        const uint32_t ptr=vm_read32(slot);
+        if(!ptr)return result;
+        const auto size=vm_read32(ptr+12);
+        if(size>64)return result;
+        for(unsigned i=0;i<size;++i)result.push_back(char(vm_read8(ptr+16+i)));
+        return result;
+    };
+    const auto key=arg(1);
+    unsigned result=3; // third argument is the ordinary-round fallback
+    if(target==BuzzFrontendInclude::remember){
+        const auto kind=arg(2);
+        std::lock_guard<std::mutex> lock(route_mutex);
+        if(arg(3)=="first")active_round_pack=0;
+        if(key.size()>9 && key.compare(0,4,"pack")==0 && key[8]=='/' &&
+           (kind=="AllThatApply" || kind=="PointStealer")){
+            round_routes[key]=kind=="AllThatApply"?4:5;
+            active_round_pack=pack_number(key.c_str()+4);
+        }
+        else round_routes.erase(key);
+        c->gpr[3]=0;
+    }else{
+        {
+            std::lock_guard<std::mutex> lock(route_mutex);
+            auto it=round_routes.find(key);if(it!=round_routes.end())result=it->second;
+        }
+        // Return a string already owned by THIS Lua VM.
+        c->gpr[4]=result;func_0046B3A0(c);drain(c);c->gpr[3]=1;
+    }
+    return true;
+}
+// The retail resolver excludes low-priority DLC mounts from a wildcard
+// search between rounds. Its own manifest gives us the selected runtime
+// mount ID (not the DLC number). Pin only Studio script names to that mount.
+void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_context*)){
+    const uint32_t h=uint32_t(c->gpr[3]);
+    if(!script_memory || vm_read32(h+0x508)!=6 || vm_read32(h+0x504)!=0xffff){
+        resolve(c);return;
+    }
+    auto lower=[](uint8_t v){return char(v>='A'&&v<='Z'?v+('a'-'A'):v);};
+    char name[64]{};
+    name[0]=lower(vm_read8(h+0x400));
+    if(name[0]!='g' && name[0]!='b'){resolve(c);return;}
+    for(unsigned i=1;i<sizeof(name)-1;++i){
+        name[i]=lower(vm_read8(h+0x400+i));
+        if(!name[i])break;
+    }
+    constexpr char prefix[]="generated/buzzroutes";
+    unsigned manifest=0;
+    if(!strncmp(name,prefix,sizeof(prefix)-1) &&
+       !strcmp(name+sizeof(prefix)-1+4,".clu"))
+        manifest=pack_number(name+sizeof(prefix)-1);
+    if(!manifest && strcmp(name,"buzzpointstealerroundstart.clu") &&
+       strcmp(name,"buzzallthatapplyroundstart.clu") &&
+       strcmp(name,"buzzqtvpointstealerroundstart.clu") &&
+       strcmp(name,"buzzqtvpointstealerround.clu")){resolve(c);return;}
+    uint32_t mount=0xffff;
+    {
+        std::lock_guard<std::mutex> lock(route_mutex);
+        auto it=round_mounts.find(manifest?manifest:active_round_pack);
+        if(it!=round_mounts.end())mount=it->second;
+    }
+    if(mount!=0xffff)vm_write32(h+0x504,mount);
+    resolve(c);
+    if(!c->gpr[3]){
+        if(mount!=0xffff)vm_write32(h+0x504,0xffff);
+    }else if(manifest){
+        const auto found=vm_read32(c->gpr[3]+0x1c);
+        if(found && found!=0xffff){
+            std::lock_guard<std::mutex> lock(route_mutex);
+            round_mounts[manifest]=found;
+        }
+    }
+}
 BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     using Target = BuzzFrontendInclude;
     if(!script_memory||!L)return Target::none;
@@ -74,12 +234,18 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
+    if(!strcmp(name,"@buzz-port/remember-round"))return Target::remember;
+    if(!strcmp(name,"@buzz-port/recall-round"))return Target::recall;
+    if(!strcmp(leaf,"roundpackagefunctions")||!strcmp(leaf,"roundpackagefunctions.clu")||
+       !strcmp(leaf,"quizsupportcode_roundchoice")||!strcmp(leaf,"quizsupportcode_roundchoice.clu"))return Target::round_packages;
     if(!strcmp(leaf,"buzzertest")||!strcmp(leaf,"buzzertest.clu"))return Target::buzzer_test;
-    if(hide_store&&(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu")))return Target::store;
+    if(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu"))return hide_store?Target::store:Target::pack_design;
     return Target::none;
 }
 void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
-    const auto& chunk=target==BuzzFrontendInclude::store ? store : buzzer_test;
+    const auto& chunk=target==BuzzFrontendInclude::round_packages ? round_packages :
+                      target==BuzzFrontendInclude::pack_design ? pack_design :
+                      target==BuzzFrontendInclude::store ? store : buzzer_test;
     // Invoke guest Lua APIs on the SAME Lua thread after IncludeScript has
     // drained. Preserve the original PPU return context and restore Lua stack
     // by logical index (GC may relocate it), including on a compile/run error.
@@ -95,6 +261,7 @@ void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendIn
     fprintf(stderr,"[frontend] %s (Lua status=%d)\n",chunk.name,status);
 }
 void buzz_register_frontend_policy(){
+    {std::lock_guard<std::mutex> lock(route_mutex);round_routes.clear();round_mounts.clear();active_round_pack=0;}
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
     // The disc generator rebinds this version guard and the Lua API calls.
@@ -109,7 +276,7 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test}){
+        for(auto* chunk : {&store, &buzzer_test, &round_packages, &pack_design}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);

@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Het blad met antwoordafbeeldingen is niet gevonden.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Aantal geïmporteerde vragen met meerdere juiste antwoorden: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Aantal geïmporteerde vragen met afbeeldingen als antwoord: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Overgeslagen vragen (%1). Antwoorden met afbeeldingen: %2. Geen juist antwoord: %3. Aantal antwoorden buiten 2–4: %4. Vier verschillende antwoorden maken lukte niet: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Het buzzpack-formaat ondersteunt geen meerdere juiste antwoorden of afbeeldingen als antwoord. Bouw in Studio een .edat-pakket.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>De lijst met juiste antwoorden moet correct_index bevatten.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Kies alle vier de antwoordafbeeldingen.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Een vraag met afbeeldingen als antwoord moet precies één juist antwoord hebben.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Een vraag met afbeeldingen als antwoord kan niet ook een eigen afbeelding of video hebben.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Er zijn vier antwoordafbeeldingen nodig.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,14 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Afbeelding verwijderen</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Selecteer alle juiste antwoorden</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -1784,6 +1828,30 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
     <context>
         <name>PackBuilder</name>
         <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Categorie %1 bevat alleen speciale vragen. Voeg gewone vragen met één juist tekstantwoord toe.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Bestand %1 is niet gevonden in je exemplaar van Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Een pakket kan maximaal 85 vragen met afbeeldingen als antwoord bevatten.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Voor afbeeldingen als antwoord zijn de rondescripts uit je exemplaar van Buzz! Quiz TV nodig. Selecteer een schijfkopie, een uitgepakte schijfmap of GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Blad met antwoordafbeeldingen wordt gemaakt…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Het geselecteerde exemplaar van Buzz! Quiz TV bevat geen scripts voor de ronde Point Stealer.</translation>
+        </message>
+        <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
             <translation>Kies een categorie en een subcategorie voor deze vraag.</translation>
@@ -2240,6 +2308,10 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Video’s en muziek van rondes uit Quiz TV kopiëren (alleen voor lokaal gebruik)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

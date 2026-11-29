@@ -108,6 +108,10 @@ Create your own question packs for **Pack Game** with Buzz! Question Studio, the
 2. Choose a language and review the import. Studio keeps the original categories where available. You can also assign a category to a whole section at once.
 3. Use **Recover game media** to attach supported clips in bulk. Use **Play** on an individual question to check its video, music or narration. Studio can recover the selected clip on demand. **Build Pack** shows which questions are ready and lets you leave out entries that still need attention.
 
+For *Quiz TV* imports, Studio keeps multiple correct choices and four-picture
+answer sets. See [Authoring Quiz TV question types](docs/question-studio.md#authoring-quiz-tv-question-types)
+for how to edit them and include their multiplayer rounds in a named pack.
+
 ### Game editions tested for question import
 
 | Platform | Tested sources |

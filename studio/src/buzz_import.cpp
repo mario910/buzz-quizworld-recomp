@@ -224,7 +224,7 @@ enum class UnsupportedAnswer { Count, Pictures, NoCorrectAnswer, CannotAdapt };
 struct Tally {
     QHash<QString, qsizetype> ids;
     QHash<QString, UnsupportedAnswer> unsupported;
-    int pictures = 0, adapted = 0, duplicates = 0;
+    int pictures = 0, pictureAnswers = 0, multipleCorrect = 0, adapted = 0, duplicates = 0;
     QStringList pictureWarnings, musicWarnings, unsupportedRounds;
     QMap<QString, QString> gameText;
     bool gameTextRead = false;
@@ -400,6 +400,8 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
     if (extractSpeech && !QDir().mkpath(cache))
         fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
     QMap<int, QVector<qsizetype>> pendingPictures;
+    // Sheet number -> frame -> (question index, answer index) for picture answers.
+    QMap<int, QMap<int, QVector<QPair<qsizetype, int>>>> pendingAnswerPictures;
     QHash<QString, QString> musicPaths;
     QString musicDirectory;
     QMap<QString, QStringList> roundFiles;
@@ -501,18 +503,28 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                 tally.unsupported.insert(id, UnsupportedAnswer::Count);
                 continue;
             }
-            // In Quiz TV, answer flag 2 refers to a media-table row, not a string number.
+            // Answer flags: bit 2 marks a correct answer (several in Quiz TV "all that
+            // apply" rounds); bit 1 means the value is a media-table row, not a string
+            // number: Quiz TV picture answers. Their pictures are frames of sheet
+            // pics00<+20>.sdi, group <+22> of five (overview, then answers 1-4).
             QList<int> correctAnswers;
-            bool pictureAnswers = false;
+            bool pictureAnswers = false, textAnswers = false;
             for (int a = 0; a < answerCount; ++a) {
                 const int ar = row(4, word(p + 24) + a);
                 const auto flags = quint8(b[ar + 2]);
                 if (flags & 4)
                     correctAnswers << a;
                 pictureAnswers |= bool(flags & 2);
+                textAnswers |= !(flags & 2);
             }
-            if (pictureAnswers || correctAnswers.isEmpty()) {
-                tally.unsupported.insert(id, pictureAnswers ? UnsupportedAnswer::Pictures : UnsupportedAnswer::NoCorrectAnswer);
+            const int answerSheet = word(p + 20), answerGroup = word(p + 22);
+            if (pictureAnswers && (textAnswers || answerCount != 4 || correctAnswers.size() != 1 || answerSheet < 1 ||
+                                   answerSheet > 9 || answerGroup < 1 || answerGroup > 85)) {
+                tally.unsupported.insert(id, UnsupportedAnswer::Pictures);
+                continue;
+            }
+            if (correctAnswers.isEmpty()) {
+                tally.unsupported.insert(id, UnsupportedAnswer::NoCorrectAnswer);
                 continue;
             }
             auto q = newQuestion();
@@ -530,7 +542,7 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             q.answers.clear();
             for (int a = 0; a < answerCount; ++a) {
                 const int ar = row(4, word(p + 24) + a);
-                q.answers << string(word(ar));
+                q.answers << (pictureAnswers ? QString() : string(word(ar)));
             }
             for (int t = 0; t < quint8(b[p + 33]); ++t) {
                 const int tr = row(3, word(p + 16) + t);
@@ -545,13 +557,30 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                 } else if (kind == 2)
                     q.topic = string(word(tr + 4));
             }
-            if (!adaptImportedAnswers(q, correctAnswers)) {
+            if (pictureAnswers) {
+                q.correct = correctAnswers.first();
+                q.answerImages = QStringList{"", "", "", ""};
+                q.extra["source_answer_sheet"] = answerSheet;
+                q.extra["source_answer_group"] = answerGroup;
+                ++tally.pictureAnswers;
+                if (extractSpeech)
+                    for (int a = 0; a < 4; ++a)
+                        pendingAnswerPictures[answerSheet][(answerGroup - 1) * 5 + 2 + a]
+                            << qMakePair(document.questions.size(), a);
+            } else if (answerCount == 4 && correctAnswers.size() > 1) {
+                // Kept as an "all that apply" question; packs play it in that round.
+                int mask = 0;
+                for (const int a : correctAnswers)
+                    mask |= 1 << a;
+                q.setCorrectAnswers(mask);
+                ++tally.multipleCorrect;
+            } else if (!adaptImportedAnswers(q, correctAnswers)) {
                 tally.unsupported.insert(id, UnsupportedAnswer::CannotAdapt);
                 continue;
-            }
+            } else
+                tally.adapted += answerCount != 4 || correctAnswers.size() != 1;
             tally.unsupported.remove(id);
             tally.ids.insert(id, document.questions.size());
-            tally.adapted += answerCount != 4 || correctAnswers.size() != 1;
             QJsonArray cats;
             for (int c = 0; c < quint8(b[p + 34]); ++c)
                 cats << int(word(row(5, word(p + 18) + c)));
@@ -631,6 +660,10 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             localized["source_media"] = q.extra["source_media"].toArray();
             localized["source_archive"] = source.label;
             localized["source_round"] = base;
+            if (pictureAnswers) {
+                localized["source_answer_sheet"] = answerSheet;
+                localized["source_answer_group"] = answerGroup;
+            }
             localized["source_rounds"] = QJsonArray{origin};
             q.translations[selected] = localized;
             document.questions << q;
@@ -659,6 +692,37 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
                     localized["image"] = q.image;
                     q.translations[selected] = localized;
                     ++tally.pictures;
+                }
+        } catch (const std::exception &e) {
+            tally.pictureWarnings << source.label + ": " + QString::fromUtf8(e.what());
+        }
+    }
+    for (auto sheetIt = pendingAnswerPictures.cbegin(); sheetIt != pendingAnswerPictures.cend(); ++sheetIt) {
+        try {
+            const QString expected =
+                language + QString("/QUESTIONASSETS/VIDEO/pics%1.sdi").arg(sheetIt.key(), 3, 10, QLatin1Char('0'));
+            QString sheet;
+            for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it)
+                if (it.key().compare(expected, Qt::CaseInsensitive) == 0) {
+                    sheet = it.key();
+                    break;
+                }
+            if (sheet.isEmpty())
+                fail(QCoreApplication::translate("BuzzImport", "Nie znaleziono arkusza obrazków odpowiedzi."));
+            const auto frames = sheetIt.value().keys();
+            const auto pictures = importPictureSheet([&] { return archive.read(sheet); }, sheet,
+                                                     QSet<int>(frames.cbegin(), frames.cend()), cache,
+                                                     configuredMediaFfmpeg());
+            for (auto it = pictures.cbegin(); it != pictures.cend(); ++it)
+                for (const auto &[index, answer] : sheetIt.value().value(it.key())) {
+                    auto &q = document.questions[index];
+                    q.answerImages[answer] = it.value();
+                    auto localized = q.translations.value(selected).toObject();
+                    QJsonArray images;
+                    for (const auto &path : q.answerImages)
+                        images << path;
+                    localized["answer_images"] = images;
+                    q.translations[selected] = localized;
                 }
         } catch (const std::exception &e) {
             tally.pictureWarnings << source.label + ": " + QString::fromUtf8(e.what());
@@ -715,7 +779,26 @@ BuzzPicture buzzPicture(const Question &question) {
 }
 } // namespace
 
-bool hasBuzzSourcePicture(const Question &question) { return buzzPicture(question).slot > 0; }
+static BuzzPicture answerPicture(const Question &q) {
+    if (q.answerImages.size() != 4)
+        return {};
+    const auto local = q.translations.value(q.language).toObject();
+    const auto archive = local["source_archive"].toString(q.extra["source_archive"].toString());
+    const auto round = local["source_round"].toString(q.extra["source_round"].toString());
+    const auto lang = round.section('/', 0, 0);
+    if (archive.isEmpty() || !round.contains('/') || languageCode(lang) != q.language)
+        return {};
+    const bool same = archive == q.extra["source_archive"].toString() && round == q.extra["source_round"].toString();
+    const int sheet = local["source_answer_sheet"].toInt(same ? q.extra["source_answer_sheet"].toInt() : 0);
+    const int group = local["source_answer_group"].toInt(same ? q.extra["source_answer_group"].toInt() : 0);
+    if (sheet < 1 || sheet > 9 || group < 1 || group > 85)
+        return {};
+    return {archive, lang + QString("/QUESTIONASSETS/VIDEO/pics%1.sdi").arg(sheet, 3, 10, QLatin1Char('0')),
+            2 + (group - 1) * 5};
+}
+bool hasBuzzSourcePicture(const Question &question) {
+    return buzzPicture(question).slot > 0 || answerPicture(question).slot > 0;
+}
 bool hasBuzzSourceMusic(const Question &question) {
     return hasPs2Music(question) || hasPspMusic(question) || !buzzMusic(question).entry.isEmpty();
 }
@@ -769,16 +852,22 @@ void recoverBuzzMusic(QVector<Question> &questions, QStringList &warnings, const
 
 int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QStringList &warnings,
                        const std::atomic_bool *cancel) {
-    QMap<QPair<QString, QString>, QMap<int, QVector<qsizetype>>> sheets;
+    using Target = QPair<qsizetype, int>; // -1: question background; 0..3: answer
+    QMap<QPair<QString, QString>, QMap<int, QVector<Target>>> sheets;
     for (qsizetype row = 0; row < questions.size(); ++row) {
         const auto &question = questions.at(row);
         if (!question.hasUnresolvedVisualMedia())
             continue;
         const auto picture = buzzPicture(question);
-        if (picture.slot > 0)
-            sheets[{picture.archive, picture.sheet}][picture.slot] << row;
+        if (picture.slot > 0 && question.image.isEmpty() && question.video.isEmpty())
+            sheets[{picture.archive, picture.sheet}][picture.slot] << Target{row, -1};
+        const auto answers = answerPicture(question);
+        if (answers.slot > 0)
+            for (int i = 0; i < 4; ++i)
+                if (!QFileInfo(question.answerImages[i]).isFile())
+                    sheets[{answers.archive, answers.sheet}][answers.slot + i] << Target{row, i};
     }
-    int recovered = 0;
+    QSet<qsizetype> recovered;
     for (auto it = sheets.cbegin(); it != sheets.cend(); ++it) {
         if (cancel && cancel->load())
             break;
@@ -797,11 +886,14 @@ int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QSt
                                                      sheet, QSet<int>(frames.cbegin(), frames.cend()), cache, ffmpeg,
                                                      cancel);
             for (auto picture = pictures.cbegin(); picture != pictures.cend(); ++picture)
-                for (const auto row : it->value(picture.key())) {
+                for (const auto &[row, answer] : it->value(picture.key())) {
                     auto &question = questions[row];
-                    question.image = picture.value();
+                    if (answer < 0)
+                        question.image = picture.value();
+                    else
+                        question.answerImages[answer] = picture.value();
                     question.translations[question.language] = question.localized();
-                    ++recovered;
+                    recovered.insert(row);
                 }
         } catch (const std::exception &e) {
             if (cancel && cancel->load())
@@ -809,7 +901,7 @@ int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QSt
             warnings << archive + ": " + QString::fromUtf8(e.what());
         }
     }
-    return recovered;
+    return recovered.size();
 }
 
 QStringList buzzArchiveLanguages(Archive &archive) {
@@ -902,6 +994,14 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
         if (tally.pictures)
             out.warnings << QCoreApplication::translate("BuzzImport", "Zaimportowano obrazki do %1 pytań.")
                                 .arg(tally.pictures);
+        if (tally.multipleCorrect)
+            out.warnings << QCoreApplication::translate(
+                                "BuzzImport", "Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.")
+                                .arg(tally.multipleCorrect);
+        if (tally.pictureAnswers)
+            out.warnings << QCoreApplication::translate("BuzzImport",
+                                                        "Zaimportowano %1 pytań z obrazkami w odpowiedziach.")
+                                .arg(tally.pictureAnswers);
         out.warnings << tally.pictureWarnings;
         out.warnings << tally.musicWarnings;
         if (out.duplicates)

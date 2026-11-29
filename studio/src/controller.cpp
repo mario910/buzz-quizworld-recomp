@@ -35,8 +35,8 @@ QString displaySource(const QString &source) {
 }
 bool textValid(const studio::Question &q) {
     return !q.text.trimmed().isEmpty() && q.correct >= 0 && q.correct < 4 && q.answers.size() == 4 &&
-           std::none_of(
-               q.answers.begin(), q.answers.end(), [](const QString &s) { return s.trimmed().isEmpty(); });
+           (q.pictureAnswers() || std::none_of(q.answers.begin(), q.answers.end(),
+                                               [](const QString &s) { return s.trimmed().isEmpty(); }));
 }
 bool emptyTranslation(const QJsonObject &value) {
     for (const auto &key : {"question", "image", "speech", "video", "music", "topic", "tts_text"})
@@ -244,6 +244,8 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.outputDirectory = studio::localPath(options["outputDirectory"].toString());
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
+    request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
     request.install = install;
     request.skipInvalid = options["skipInvalid"].toBool();
@@ -755,8 +757,32 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         if (!original.isEmpty() && !q.extra["source_category_path"].isArray())
             q.extra["source_category_path"] = QJsonArray::fromStringList(original);
     }
-    if (patch.contains("correct_index"))
+    if (patch.contains("correct_index")) {
         q.correct = std::clamp(patch["correct_index"].toInt(), 0, 3);
+        q.correctMask = 0;
+    }
+    if (patch.contains("correct_mask"))
+        q.setCorrectAnswers(patch["correct_mask"].toInt());
+    if (patch.contains("answer_images")) {
+        q.answerImages.clear();
+        const auto images = patch["answer_images"].toStringList();
+        if (images.size() == 4 && std::any_of(images.begin(), images.end(),
+                                              [](const QString &path) { return !path.isEmpty(); }))
+            for (const auto &path : images)
+                q.answerImages << (path.isEmpty() ? QString() : studio::localPath(path));
+    }
+    if (patch.contains("answer_image_index")) {
+        const int i = patch["answer_image_index"].toInt();
+        if (i >= 0 && i < 4) {
+            if (q.answerImages.size() != 4)
+                q.answerImages = QStringList{"", "", "", ""};
+            const auto path = patch["answer_image"].toString();
+            q.answerImages[i] = path.isEmpty() ? QString() : studio::localPath(path);
+            if (std::all_of(q.answerImages.begin(), q.answerImages.end(),
+                            [](const QString &p) { return p.isEmpty(); }))
+                q.answerImages.clear();
+        }
+    }
     if (patch.contains("tts_text"))
         q.ttsText = patch["tts_text"].toString();
     if (patch.contains("image"))
@@ -1260,12 +1286,16 @@ bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool 
             report();
         }
         if (!ffmpeg.isEmpty() && !stills.isEmpty() && !cancel->load()) {
+            const auto originalStills = stills; // Qt containers share storage until a recovered field changes.
             studio::importPs2Pictures(stills, ffmpeg, result.errors, cancel.get(), true);
             studio::recoverBuzzPictures(stills, ffmpeg, result.errors, cancel.get());
             studio::recoverPspPictures(stills, result.errors, cancel.get());
             for (qsizetype i = 0; i < stills.size(); ++i)
-                if (!stills[i].image.isEmpty())
-                    attach(pictureTargets[i], [&](auto &q) { q.image = stills[i].image; });
+                if (originalStills[i].image != stills[i].image || originalStills[i].answerImages != stills[i].answerImages)
+                    attach(pictureTargets[i], [&](auto &q) {
+                        q.image = stills[i].image;
+                        q.answerImages = stills[i].answerImages;
+                    });
             report();
         }
         for (const auto &job : jobs) {

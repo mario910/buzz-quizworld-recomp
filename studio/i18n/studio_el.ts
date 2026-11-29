@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Δεν βρέθηκε το φύλλο με τις εικόνες των απαντήσεων.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Εισαγόμενες ερωτήσεις με πολλές σωστές απαντήσεις: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Εισαγόμενες ερωτήσεις με εικόνες ως απαντήσεις: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Ερωτήσεις που παραλείφθηκαν (%1). Απαντήσεις με εικόνες: %2. Χωρίς σωστή απάντηση: %3. Πλήθος απαντήσεων εκτός 2–4: %4. Δεν ήταν δυνατό να σχηματιστούν τέσσερις διαφορετικές απαντήσεις: %5.</translation>
@@ -199,6 +211,30 @@
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Η μορφή buzzpack δεν υποστηρίζει πολλές σωστές απαντήσεις ή εικόνες ως απαντήσεις. Δημιουργήστε ένα πακέτο .edat στο Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Η λίστα σωστών απαντήσεων πρέπει να περιλαμβάνει το correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Επιλέξτε και τις τέσσερις εικόνες απαντήσεων.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Μια ερώτηση με εικόνες ως απαντήσεις πρέπει να έχει ακριβώς μία σωστή απάντηση.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Μια ερώτηση με εικόνες ως απαντήσεις δεν μπορεί να έχει και δική της εικόνα ή βίντεο.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Απαιτούνται τέσσερις εικόνες απαντήσεων.</translation>
+        </message>
         <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
@@ -700,6 +736,14 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Αφαίρεση εικόνας</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Επιλέξτε όλες τις σωστές απαντήσεις</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -1784,6 +1828,30 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     <context>
         <name>PackBuilder</name>
         <message>
+            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
+            <translation>Η κατηγορία %1 περιέχει μόνο ειδικές ερωτήσεις. Προσθέστε συνηθισμένες ερωτήσεις με μία σωστή απάντηση κειμένου.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Το αρχείο %1 δεν βρέθηκε στο αντίγραφό σας του Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Ένα πακέτο μπορεί να περιέχει έως 85 ερωτήσεις με εικόνες ως απαντήσεις.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Οι εικόνες ως απαντήσεις απαιτούν τα σενάρια του γύρου από το αντίγραφό σας του Buzz! Quiz TV. Επιλέξτε εικόνα δίσκου, φάκελο αποσυμπιεσμένου δίσκου ή το αρχείο GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Δημιουργία φύλλου εικόνων απαντήσεων…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Το επιλεγμένο αντίγραφο του Buzz! Quiz TV δεν περιέχει τα σενάρια του γύρου Point Stealer.</translation>
+        </message>
+        <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
             <translation>Επιλέξτε κατηγορία και υποκατηγορία για αυτή την ερώτηση.</translation>
@@ -2240,6 +2308,10 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Αντιγραφή βίντεο και μουσικής των γύρων από το Quiz TV (μόνο για τοπική χρήση)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>

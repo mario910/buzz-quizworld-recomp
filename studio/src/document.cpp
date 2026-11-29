@@ -266,6 +266,10 @@ bool Question::hasUnresolvedMusic() const {
     return music.isEmpty() ? !sourceMusic().isEmpty() : !QFileInfo(music).isFile();
 }
 bool Question::hasUnresolvedVisualMedia() const {
+    if (answerImages.size() == 4 &&
+        (extra.contains("source_answer_group") || translations.value(language).toObject().contains("source_answer_group")) &&
+        std::any_of(answerImages.cbegin(), answerImages.cend(), [](const QString &p) { return !QFileInfo(p).isFile(); }))
+        return true;
     if (!image.isEmpty() || !video.isEmpty())
         return false;
     const auto refs = sourceMedia();
@@ -276,17 +280,39 @@ bool Question::hasUnresolvedVisualMedia() const {
 bool Question::hasUnresolvedSourceMedia() const {
     return hasUnresolvedMusic() || hasUnresolvedVisualMedia();
 }
+void Question::setCorrectAnswers(int mask) {
+    mask &= 15;
+    if (!mask)
+        mask = 1 << std::clamp(correct, 0, 3);
+    for (int i = 0; i < 4; ++i)
+        if ((mask >> i) & 1) {
+            correct = i;
+            break;
+        }
+    correctMask = (mask & (mask - 1)) ? mask : 0;
+}
 QStringList Question::problems() const {
     QStringList out;
     if (text.trimmed().isEmpty())
         out << QCoreApplication::translate("Document", "Wpisz treść pytania.");
-    if (answers.size() != 4 ||
-        std::any_of(answers.begin(), answers.end(), [](const QString &a) { return a.trimmed().isEmpty(); }))
+    if (pictureAnswers()) {
+        if (answerImages.size() != 4 ||
+            std::any_of(answerImages.begin(), answerImages.end(),
+                        [](const QString &a) { return a.isEmpty() || !QFileInfo::exists(a); }))
+            out << QCoreApplication::translate("Document", "Przypisz cztery obrazki odpowiedzi.");
+        if (multipleCorrect())
+            out << QCoreApplication::translate(
+                "Document", "Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.");
+        if (!image.isEmpty() || !video.isEmpty())
+            out << QCoreApplication::translate(
+                "Document", "Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.");
+    } else if (answers.size() != 4 || std::any_of(answers.begin(), answers.end(),
+                                                  [](const QString &a) { return a.trimmed().isEmpty(); }))
         out << QCoreApplication::translate("Document", "Uzupełnij cztery odpowiedzi.");
     if (correct < 0 || correct >= answers.size())
         out << QCoreApplication::translate("Document", "Wskaż poprawną odpowiedź.");
     QSet<QString> seen;
-    for (const auto &a : answers) {
+    for (const auto &a : pictureAnswers() ? QStringList() : answers) {
         const auto key = a.simplified().toCaseFolded();
         if (!key.isEmpty() && seen.contains(key)) {
             out << QCoreApplication::translate("Document", "Odpowiedzi nie mogą się powtarzać.");
@@ -313,6 +339,22 @@ QJsonObject Question::localized(const QString &baseDir) const {
     o["answers"] = QJsonArray::fromStringList(answers);
     o["correct_index"] = correct;
     o.remove("correct");
+    if (correctMask) {
+        QJsonArray indices;
+        for (int i = 0; i < 4; ++i)
+            if (isCorrect(i))
+                indices << i;
+        o["correct_indices"] = indices;
+    } else
+        o.remove("correct_indices"); // Single-answer projects stay byte-identical.
+    if (answerImages.isEmpty())
+        o.remove("answer_images");
+    else {
+        QJsonArray images;
+        for (const auto &path : answerImages)
+            images << persistedPath(path, baseDir);
+        o["answer_images"] = images;
+    }
     o["topic"] = topic;
     o["image"] = persistedPath(image, baseDir);
     o["speech"] = persistedPath(speech, baseDir);
@@ -368,12 +410,24 @@ void Question::loadLocalized(const QJsonObject &next) {
     for (int i = 0; i < 4; ++i)
         answers << (i < nextAnswers.size() ? nextAnswers[i].toString() : QString());
     correct = next["correct_index"].toInt();
+    loadAnswerExtras(next);
     topic = next["topic"].toString();
     image = next["image"].toString();
     speech = next["speech"].toString();
     video = next["video"].toString();
     music = next["music"].toString();
     ttsText = next["tts_text"].toString();
+}
+void Question::loadAnswerExtras(const QJsonObject &value) {
+    int mask = 0;
+    for (const auto &index : value["correct_indices"].toArray())
+        mask |= 1 << index.toInt();
+    correctMask = 0;
+    if (mask)
+        setCorrectAnswers(mask);
+    answerImages.clear();
+    for (const auto &path : value["answer_images"].toArray())
+        answerImages << path.toString();
 }
 QJsonObject Question::json(const QString &baseDir) const {
     QJsonObject o = extra;
@@ -391,6 +445,12 @@ QJsonObject Question::json(const QString &baseDir) const {
             v["video"] = persistedPath(v["video"].toString(), baseDir);
         if (v.contains("music"))
             v["music"] = persistedPath(v["music"].toString(), baseDir);
+        if (v.contains("answer_images")) {
+            QJsonArray images;
+            for (const auto &path : v["answer_images"].toArray())
+                images << persistedPath(path.toString(), baseDir);
+            v["answer_images"] = images;
+        }
         it.value() = v;
     }
     variants[language] = active;
@@ -671,6 +731,38 @@ static QJsonObject readLocalized(QJsonObject o, const QString &baseDir) {
                 .toStdString());
     o["correct_index"] = correct;
     o.remove("correct");
+    if (o.contains("correct_indices")) {
+        int mask = 0;
+        for (const auto &index : o["correct_indices"].toArray()) {
+            if (!index.isDouble() || index.toDouble() != index.toInt() || index.toInt() < 0 || index.toInt() > 3)
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document", "Poprawna odpowiedź musi mieć indeks 0–3.")
+                        .toStdString());
+            mask |= 1 << index.toInt();
+        }
+        if (!((mask >> correct.toInt()) & 1))
+            throw std::runtime_error(
+                QCoreApplication::translate("Document",
+                                            "Lista poprawnych odpowiedzi musi zawierać correct_index.")
+                    .toStdString());
+        if (!(mask & (mask - 1)))
+            o.remove("correct_indices");
+    }
+    if (o.contains("answer_images")) {
+        const auto images = o["answer_images"].toArray();
+        if (images.size() != 4)
+            throw std::runtime_error(
+                QCoreApplication::translate("Document", "Wymagane są cztery obrazki odpowiedzi.").toStdString());
+        QJsonArray resolved;
+        for (const auto &path : images) {
+            if (!path.isString())
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document", "Wymagane są cztery obrazki odpowiedzi.")
+                        .toStdString());
+            resolved << localPath(path.toString(), baseDir);
+        }
+        o["answer_images"] = resolved;
+    }
     o["image"] = localPath(o["image"].toString(), baseDir);
     o["speech"] = localPath(o["speech"].toString(), baseDir);
     if (o.contains("video"))
@@ -875,6 +967,7 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
                 q.answers << answer.toString();
             }
             q.correct = t["correct_index"].toInt();
+            q.loadAnswerExtras(t);
             q.topic = t["topic"].toString();
             q.ttsText = t["tts_text"].toString();
             q.image = t["image"].toString();
@@ -1012,6 +1105,12 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
                     QCoreApplication::translate("Document",
                                                 "Eksport do buzzpack nie obsługuje kategorii własnych. "
                                                 "Zbuduj paczkę .edat w Studiu.")
+                        .toStdString());
+            if (q.multipleCorrect() || q.pictureAnswers())
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document",
+                                                "Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi "
+                                                "ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
             if (q.subjectId == 0 || q.categoryId == 0 || !q.problems().isEmpty())
                 throw std::runtime_error(

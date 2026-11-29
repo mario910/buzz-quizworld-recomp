@@ -54,6 +54,7 @@ template<unsigned I> void traced(ppu_context* c)
     bool show=trace_enabled && (n<=8 || n%1000==0 || (I==11 && n<=512));
     const uint32_t L=(uint32_t)c->gpr[3];
     const auto frontend=I==11 ? buzz_frontend_target_include(L) : BuzzFrontendInclude::none;
+    if(I==11 && buzz_frontend_route_call(c,L,frontend))return;
     const bool valid=L>=0x10000 && L<0xD0000000u;
     if(I==17 && !menu_seen.exchange(true,std::memory_order_relaxed) && skip_fmv)
         fprintf(stderr,"[buzz-video] First menu reached: real video/media calls restored.\n");

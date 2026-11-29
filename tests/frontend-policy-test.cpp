@@ -20,6 +20,7 @@ uint8_t vm_read8(uint64_t a){assert(a<0x1000000);return vm_base[a];}
 uint32_t vm_read32(uint64_t a){assert(a+4<=0x1000000);return uint32_t(vm_base[a])<<24|uint32_t(vm_base[a+1])<<16|uint32_t(vm_base[a+2])<<8|vm_base[a+3];}
 }
 static void write32(uint32_t a,uint32_t n){for(int i=3;i>=0;--i){vm_base[a+i]=uint8_t(n);n>>=8;}}
+extern "C" void vm_write32(uint64_t a,uint32_t n){assert(a<0x1000000);write32(uint32_t(a),n);}
 static std::map<uint64_t,void(*)(ppu_context*)> hooks;
 extern "C" void ppu_register_function(uint64_t pc,void(*fn)(ppu_context*)){hooks[pc]=fn;}
 static int top=7,load_status=0,call_status=0,pushed=-1,calls=0;
@@ -34,6 +35,13 @@ void func_0047CD10(ppu_context* c){
     const std::string_view source(reinterpret_cast<char*>(vm_base+c->gpr[4]), c->gpr[5]);
     if(!strcmp(chunk_name,"@buzz-port/hide-psn-store")){
         assert(source.find("ShouldAllowAccessToDLC")!=std::string_view::npos);
+        assert(source.find("GAMEPLAN_BUZZ_QTV_")!=std::string_view::npos);
+    }else if (!strcmp(chunk_name,"@buzz-port/pack-design")){
+        assert(source.find("GAMEPLAN_BUZZ_QTV_")!=std::string_view::npos);
+        assert(source.find("ShouldAllowAccessToDLC")==std::string_view::npos);
+    }else if (!strcmp(chunk_name,"@buzz-port/round-packages")){
+        assert(source.find("Generated/BuzzRoutes")!=std::string_view::npos);
+        assert(source.find("GetCurrentRoundPackageInfo = route")!=std::string_view::npos);
     }else{
         assert(source.find("MainMenu_BuzzerTest_TooManyBuzzers")!=std::string_view::npos);
         assert(source.find("MainMenu_BuzzerTest_Instructions")!=std::string_view::npos);
@@ -53,7 +61,7 @@ int main(){
     using Target=BuzzFrontendInclude;
     _putenv_s("BUZZ_OFFLINE","0");_putenv_s("BUZZ_HIDE_PSN_STORE","0");
     buzz_register_frontend_policy();assert(hooks.empty()&&buzz_frontend_needs_include());
-    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::none);
+    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::pack_design);
     assert(select_include("BuzzerTest")==Target::buzzer_test);
     _putenv_s("BUZZ_OFFLINE","1");_putenv_s("BUZZ_HIDE_PSN_STORE","1");
     buzz_register_frontend_policy();assert(hooks.count(0x12b760)&&buzz_frontend_needs_include());
@@ -61,8 +69,62 @@ int main(){
     assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::store);
     assert(select_include("Global/SCRIPTS/BuzzerTest.clu")==Target::buzzer_test);
     assert(select_include("InitNetworkConnection")==Target::none);
-    for(auto target : {Target::store, Target::buzzer_test}){
-        chunk_name=target==Target::store ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
+    assert(select_include("RoundPackageFunctions")==Target::round_packages);
+    assert(select_include("QuizSupportCode_RoundChoice.clu")==Target::round_packages);
+    assert(select_include("@buzz-port/remember-round")==Target::remember);
+    assert(select_include("@buzz-port/recall-round")==Target::recall);
+    const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind){
+        const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer"};
+        unsigned count=operation==Target::remember?4:5;
+        const uint32_t base=L+0x80;
+        write32(L+12,base);write32(L+8,base+count*8);
+        for(unsigned i=0;i<count;++i){
+            const auto ptr=L+0x100+i*0x80;
+            write32(base+i*8,ptr);write32(base+i*8+4,4);
+            write32(ptr+12,uint32_t(strlen(args[i])));
+            memcpy(vm_base+ptr+16,args[i],strlen(args[i])+1);
+        }
+        ppu_context guest{};guest.gpr[3]=L;
+        assert(buzz_frontend_route_call(&guest,L,operation));
+        assert(guest.gpr[3]==(operation==Target::recall?1u:0u));
+        return top;
+    };
+    route(0x40000,Target::remember,"pack0150/q","PointStealer");
+    assert(route(0x50000,Target::recall,"pack0150/q","")==5);
+    // The internal mount ID is assigned by the game, NOT the DLC number.
+    const uint32_t h=0x70000;
+    auto resolve=[&](const char* path,unsigned filter,unsigned type,unsigned selected){
+        memcpy(vm_base+h+0x400,path,strlen(path)+1);
+        write32(h+0x508,type);write32(h+0x504,filter);
+        ppu_context ctx{};ctx.gpr[3]=h;ctx.gpr[4]=selected;
+        buzz_frontend_resolve_round_resource(&ctx,[](ppu_context* c){
+            const auto f=vm_read32(c->gpr[3]+0x504);
+            c->gpr[5]=f;
+            c->gpr[3]=c->gpr[4]?0x71000:0;
+            write32(0x7101c,uint32_t(c->gpr[4]));
+        });
+        return ctx.gpr[5];
+    };
+    assert(resolve("Generated/BuzzRoutes0150.clu",0xffff,6,4097)==0xffff);
+    assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,4097)==4097);
+    assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==4097&&vm_read32(h+0x504)==0xffff);
+    assert(resolve("BuzzAllThatApplyRoundStart.clu",312,6,312)==312);
+    assert(resolve("stock.clu",0xffff,6,0)==0xffff);
+    assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,5,0)==0xffff);
+    assert(resolve("Generated/BuzzRoutes0151.clu",0xffff,6,4098)==0xffff);
+    route(0x40000,Target::remember,"pack0151/q","PointStealer");
+    assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,4098)==4098);
+    route(0x40000,Target::remember,"pack0151/q","");
+    assert(route(0x50000,Target::recall,"pack0151/q","")==3);
+    route(0x50000,Target::remember,"pack0150/q","AllThatApply");
+    assert(route(0x60000,Target::recall,"pack0150/q","")==4);
+    route(0x60000,Target::remember,"pack0150/q","");
+    assert(route(0x50000,Target::recall,"pack0150/q","")==3);
+    assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==0xffff);
+    for(auto target : {Target::store, Target::buzzer_test, Target::round_packages, Target::pack_design}){
+        chunk_name=target==Target::round_packages ? "@buzz-port/round-packages" :
+                   target==Target::pack_design ? "@buzz-port/pack-design" :
+                   target==Target::store ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
         for(int mode=0;mode<3;++mode){
             c={};for(unsigned r=0;r<32;++r)c.gpr[r]=r+1;c.lr=0x1234;const auto before=c;
             load_status=mode==1?3:0;call_status=mode==2?2:0;top=7;calls=0;

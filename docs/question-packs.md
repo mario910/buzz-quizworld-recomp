@@ -259,7 +259,129 @@ can select a subcategory, and the native round lookup needs a record for that
 exact ID. Missing records leave zero choices and can repeatedly select the
 first round. Each category record references its containing subject file.
 
+## Quiz TV round types in a pack
+
+Question Studio keeps Quiz TV questions with several correct answers ("all that
+apply") and with picture answers, and builds them into rounds of their own.
+Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs):
+
+- **The pack game plan.** The menu starts a pack game with
+  `SetGameLaunch('GAMEPLAN_PACK_4P', <pack 4p game>)`. That design comes from
+  `gameplans.clu`; a pack's own `AddGamePlanRounds` calls do not change it.
+  Studio gives each new mixed-format pack its own six-round design. The recomp
+  selects it only for that pack's multiplayer menu entry; it does not replace
+  the shared design for other DLC or "All Packs". Point Builder opens the game
+  and Final Countdown closes it. If every subject has multi-answer questions,
+  round three is All That Apply. If every subject has picture answers, round
+  five is Point Stealer. Otherwise the supported type joins the corresponding
+  phase's candidate pool instead of taking a guaranteed slot. Rebuild older
+  exports to get a pack-specific plan.
+- **Two-player eligibility.** The planner removes a round when its minimum
+  exceeds the contestant count, even if the design names the round explicitly.
+  In EU 1.02 the sixteenth argument to `AddRoundType` becomes the minimum
+  at offset `0xec`. The imported picture round sets it to two; the stock
+  three-player minimum for PointStealerMix would skip the round in a duel.
+- **Lua source in a pack.** A pack `.clu` may be Lua source; the title compiles it.
+  Pack scripts (`<LANG>/SCRIPTS/name.clu`) are found by name during a game too.
+- **All that apply.** Quiz World still ships `AllThatApplyRoundStart`,
+  `AllThatApplyRound` and the natives they use, but registers no such type. The
+  pack calls `AddRoundType(20, 'AllThatApply', …)` and starts the round through its
+  own `BuzzAllThatApplyRoundStart`, which supplies three helpers Quiz World
+  dropped. `SetTheme.Resources`, `Mix_Studio_Lighting.CutsceneNames` and
+  `RoundBumperOverlays.Rounds` are keyed by round type and the title stops on a
+  missing key, so the script aliases `AllThatApply` to `BoilingPoint`, again
+  after every `IncludeScript` (each round reloads those scripts).
+  Verified: the round starts, plays its questions and the game moves on.
+  In a two-player mixed-pack test (fixed first round), the judgement opened for
+  12 seconds and the game recorded one answer for player 1 and two for player 2.
+  Registering separate QAKs with `AddRoundNew` alone is insufficient: the
+  pack frontend still asks for the selected subject's ordinary file. A
+  two-player run confirmed that routing the preload to the dedicated QAK
+  displays the intended multi-correct question. The stock reveal nevertheless
+  reported zero after selecting two correct options. Its scoring depends on
+  avatar mini-answer icons as well as the contestant's recorded choices.
+  Use the native selection parity (pressing a colour twice deselects it)
+  for the reveal's participation checks, not the presence of an animated
+  icon. The original reveal awards +100/-100 per selected correct/wrong
+  choice. Do not call its setter a second time: it adds to the round total.
+- **Transition between rounds.** `RoundEnd` runs in a new Lua environment.
+  The executable's include hook installs matching current/next file lookups
+  there; the DLC supplies a data-only `Generated/BuzzRoutesNNNN` script.
+  A Lua global or type metatable is not shared reliably between the frontend
+  and this script. The recomp remembers which variant was selected for each
+  pack/subject, so the new VM can resolve it without replaying pack registration.
+  Resolving the QAK alone is not enough: the game's ordinary wildcard lookup
+  can also miss a round script in a mounted DLC. The recomp records the mount
+  that supplied the route manifest and looks up the four Studio round scripts
+  there. This also distinguishes two installed packs using the same script names.
+  Two-player EU 1.02 tests reached the next round in both orders. A shortened
+  three-round match reached the winner sequence; selecting both correct answers
+  or only one gave the two players 200 and 100 points respectively.
+  Rebuild the executable for this fix;
+  rebuild older packs if they do not have a route manifest.
+- **Picture answers.** A Quiz TV question row stores the picture sheet at +20
+  (2 = `pics002.sdi`) and a group at +22; each group is five frames: an overview,
+  then the pictures of answers 1–4 (frame 0 is the placeholder). Answer rows point
+  at media rows (flag 2). The Point Stealer round scripts come from the user's own
+  Quiz TV copy (`--quiztv` / `BuildRequest::quizTvSource`), renamed to
+  `BuzzQtvPointStealerRound*`; nothing from Quiz TV is stored in this repository.
+  Its two entry points run on the same title-owned coroutine. The original
+  two-player EU 1.02 fixture displayed the four-picture overview, cycled through
+  all four individually identifiable pictures and advanced to a second question.
+  Quiz World's video API lacks Quiz TV's explicit buffer swap: the adapter queues
+  the requested frame until the flip callback, and discards a cancelled flip.
+  Quiz TV also passes a second flag to `ShowResultsScreen` to request a steal;
+  Quiz World's version ignores it. On that flag the adapter opens Quiz World's
+  rival-selection UI. The native judgement, not the pack script, changes the
+  two contestants' scores. In the EU 1.02 two-player fixture, player two
+  buzzed on the correct picture and selected player one: the totals changed
+  from 200:100 to 0:300, then the next question started. A miss does not
+  open rival selection.
+  Use Quiz World's `LoadQuestionSpeech()` and `OpenFixedSpeech(speechId)`;
+  the Quiz TV fixed-slot native names are not present in the Quiz World EBOOT.
+- **Optional round presentation (local builds).** Pass `--quiztv <source>
+  --quiztv-round-media` to copy the matching Quiz TV round intros and music
+  into the generated EDAT. This reads the matching language PAK directly from
+  a disc dump or ISO (a selected GLOBALSCRIPTS.PAK needs its sibling language
+  PAK). Studio does not modify either disc. The option is off by default.
+  The Polish source contains six themed intros per round, two music files
+  for All That Apply and one for Point Stealer. Only resources for included
+  round types are copied. Quiz World's `DoRoundIntroduction` uses a 3D cutscene
+  rather than Quiz TV's movie player: copying the SDIs is not enough to switch
+  to the original intros. Keep an EDAT containing retail assets local; share
+  the project/build instructions so each player supplies their own disc.
+
 ## Limitations and debugging
+
+To reproduce the Polish retail import test locally, set
+`BUZZ_TEST_POLISH_QUIZTV_USRDIR` to Quiz TV's extracted `PS3_GAME/USRDIR`
+and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's `PACK0100/POLPACK0100.PAK`.
+Run `studio_builder_test localPolishQuizTvRoundTrip` with Qt and FFmpeg on
+the path. It imports the music pack, selects 48 ordinary, 12 multi-answer
+and 12 picture-answer questions, edits and reopens the project, then builds
+and installs it into a temporary runtime. To keep that runtime for a match
+on the standard pack plan, set `BUZZ_TEST_KEEP_LOCAL_PACK=1`. The test does
+not install into your game. Do not publish the generated pack or project.
+
+To check the playable pack (EU 1.00, US 1.00 or EU 1.02), build against a
+template for the installed game's language and use an isolated runtime:
+
+1. Choose **Quiz Pack game** and select the pack **by name**, not the combined
+   pool. Join with two buzzers. Keep the full plan and default question counts.
+2. In round three, select two correct answers on one buzzer and one correct
+   answer on the other. Check the two score changes independently. On another
+   question toggle a wrong answer on and back off; leaving it on instead
+   should score zero for that player. Round four should return to ordinary
+   questions (**Stop the Clock** in US English, **Zatrzymaj zegar** in
+   Polish; internal round ID `TriggerFinger`), not repeat All That Apply.
+3. In round five, compare the overview and rotating pictures with the four
+   answers in Studio. Buzz red on the correct picture, then use that same
+   handset to select the other player's podium colour. Compare scores **by
+   player name**, since their positions can swap. The amount lost must equal
+   the amount gained, visible before the next question, not just in the finale.
+4. Continue through the next picture question, Final Countdown, winner and
+   postgame menu. A successful export, one correctly drawn question or a
+   successful shortened round is not a full match check.
 
 Buzz defaults to `PS3_CAMERA=0` and skips the PS Eye photo scene.
 With the virtual camera explicitly enabled, custom-pack games can still stall
