@@ -26,7 +26,7 @@ higher game FPS. Private traces/APKs remain outside Git.
 
 ## Android mobile CPU geometry and SPURS
 
-The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS DMA copy optimizations qualified on 19,508 saved jobs. The [replay results from 29c8a85](android-geometry-spurs-after-29c8a85.md) include CPU timings, remaining hotspots and the decisions for all 26 trials.
+The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS DMA copy optimizations qualified on 19,508 saved jobs. The [replay results from 29c8a85](android-geometry-spurs-after-29c8a85.md) include CPU timings, remaining hotspots and the decisions for all 26 trials. The [skinning, rigid transform and full-image replay](android-skin-image-after-42b2db9.md) covers the following 29 trials and the separate CPU timings for each stage.
 
 ## Steam Deck scoped audio arithmetic experiment
 

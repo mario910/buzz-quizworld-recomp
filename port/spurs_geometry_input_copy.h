@@ -1,6 +1,9 @@
 #pragma once
 
 #include <stdint.h>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 #include <string.h>
 
 // Keep the variable-length copy shared across specialized descriptor slots.
@@ -150,6 +153,19 @@ static inline void buzz_spurs_geometry_io_context256(
 // cursor. Specialize only the live byte counts of the image-41 transfers.
 static inline void buzz_spurs_copy_job_image(uint8_t* dst, const uint8_t* src, uint32_t bytes, int image)
 {
+#if defined(__aarch64__)
+    // The EU geometry image has 461 complete 128-byte groups. Source and
+    // destination may be unaligned. Other image sizes use the SDK copy path.
+    if (image == 41 && bytes == 59008) {
+        for (unsigned at = 0; at < 59008; at += 128) {
+            const uint8x16x4_t first = vld1q_u8_x4(src + at);
+            const uint8x16x4_t next = vld1q_u8_x4(src + at + 64);
+            vst1q_u8_x4(dst + at, first);
+            vst1q_u8_x4(dst + at + 64, next);
+        }
+        return;
+    }
+#endif
     if (image == 41 && bytes == 640) __builtin_memcpy_inline(dst, src, 640);
     else memcpy(dst, src, bytes);
 }

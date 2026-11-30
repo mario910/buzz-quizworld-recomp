@@ -4,14 +4,14 @@
 #include <initializer_list>
 #include <cstdio>
 
-// Each SPURS size is a 15-bit byte count. End both spans immediately before
-// guard pages so even a vector load past the last source byte is observable.
+// DMA list lengths use 15 bits. The complete geometry image is a separate
+// transfer. Guard both spans to catch reads and writes past the last byte.
 int main()
 {
     SYSTEM_INFO info;
     GetSystemInfo(&info);
     const unsigned page = info.dwPageSize;
-    const unsigned capacity = ((32768u + page - 1) / page) * page;
+    const unsigned capacity = ((59008u + 32 + page - 1) / page) * page;
     const unsigned region = capacity + page;
     auto* memory = static_cast<uint8_t*>(VirtualAlloc(nullptr, 2 * region,
         MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
@@ -58,6 +58,21 @@ int main()
         for (unsigned i = 0; i < capacity; ++i) {
             if ((i >= context && i < context + 20) || (i >= descriptor && i < descriptor + 256)) continue;
             assert(ls[i] == (clear && i >= context ? 0 : 0xa5));
+        }
+    }
+    for (unsigned length : {59007u, 59008u, 59009u}) {
+        for (unsigned source_slack : {0u, 1u, 15u}) {
+            const auto* src = source_end - length - source_slack;
+            for (unsigned destination_slack : {0u, 1u, 15u}) {
+                auto* dst = destination_end - length - destination_slack;
+                for (int family : {40, 41}) {
+                    memset(dst - 1, 0xa5, 1 + length + destination_slack);
+                    for (unsigned i = 0; i < length; ++i) dst[i] = static_cast<uint8_t>(~src[i]);
+                    buzz_spurs_copy_job_image(dst, src, length, family);
+                    assert(!memcmp(dst, src, length) && dst[-1] == 0xa5);
+                    for (unsigned i = 0; i < destination_slack; ++i) assert(dst[length + i] == 0xa5);
+                }
+            }
         }
     }
     for (int family : {40, 41}) {

@@ -47,6 +47,7 @@ inline v8 geometry_bounded_fma(v8 a,v8 b,v8 c)
 
 // Matrix admission belongs to the caller and is shared by every block in a
 // job. Input rejection leaves value unchanged for the exact generic path.
+template<bool Translation = false>
 inline bool transform_geometry_bounded_position(GeometryHostSoA8& value,const v8* matrix,v8 mask)
 {
 #if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
@@ -63,6 +64,15 @@ inline bool transform_geometry_bounded_position(GeometryHostSoA8& value,const v8
             _mm256_and_si256(component,v8_set(0x7fffffff)),v8_set(0x4e800000)));
     if (_mm256_movemask_ps(_mm256_castsi256_ps(outside))) return false;
 #endif
+    if constexpr (Translation) {
+        // Each cyclic row starts with its own coordinate multiplied by one.
+        // The remaining nonzero term is W times the translation.
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            const v8 shifted = geometry_bounded_fma(value.component[3], matrix[axis * 4 + 3], value.component[axis]);
+            value.component[axis] = _mm256_and_si256(shifted, mask);
+        }
+        return true;
+    }
     const v8 x=value.component[0],y=value.component[1],z=value.component[2],w=value.component[3];
 #if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
     // The bounded dot products consume intermediate zeros only as FMA addends.
