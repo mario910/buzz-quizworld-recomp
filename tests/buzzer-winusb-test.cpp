@@ -13,7 +13,7 @@ void check(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
-USHORT product = 0xc220;
+USHORT vendor = 0x046d, product = 0xc220;
 bool interrupt_out = false;
 unsigned controls = 0, writes = 0, cancellations = 0, releases = 0;
 ULONG result_bytes = 0;
@@ -30,7 +30,7 @@ BOOL fake_free(WINUSB_INTERFACE_HANDLE) { return TRUE; }
 BOOL fake_descriptor(WINUSB_INTERFACE_HANDLE,UCHAR type,UCHAR,USHORT,PUCHAR data,ULONG size,PULONG received) {
     check(type == USB_DEVICE_DESCRIPTOR_TYPE && size == sizeof(USB_DEVICE_DESCRIPTOR),"Read the USB device descriptor");
     USB_DEVICE_DESCRIPTOR descriptor{};
-    descriptor.idVendor = 0x046d;
+    descriptor.idVendor = vendor;
     descriptor.idProduct = product;
     std::memcpy(data,&descriptor,size);
     *received = size;
@@ -117,7 +117,7 @@ int main() {
 
         const std::vector<std::wstring> paths{L"synthetic WinUSB path"};
         {
-            Receiver receiver(L"logitech");
+            Receiver receiver(L"logitech",{0x046d,0xc220});
             check(receiver.claim_slot() == 1 && receiver.open(paths),"Open Logitech receiver");
             check(controls == 1 && writes == 0 && !online,"Use HID SET_REPORT and wait for input");
             const auto send = [&](uint32_t mask, ULONG size) {
@@ -139,15 +139,37 @@ int main() {
 
         interrupt_out = true;
         {
-            Receiver receiver(L"logitech");
+            Receiver receiver(L"logitech",{0x046d,0xc220});
             check(receiver.claim_slot() == 1 && receiver.open(paths) && writes == 1 && controls == 1,
                   "Prefer interrupt OUT when present");
         }
-        product = 0xc221;
+        interrupt_out = false;
+        const std::pair<const wchar_t*,USHORT> sony_instances[] = {
+            {L"USB\\VID_054C&PID_0002\\WIRED",0x0002}, {L"usb\\vid_054c&pid_1000&mi_00\\WIRELESS",0x1000}
+        };
+        for (const auto& [instance,expected_product] : sony_instances) {
+            const auto* id = receiver_id(instance);
+            check(id && id->vendor == 0x054c && id->product == expected_product,
+                  "Recognize the wired and wireless Sony instance IDs");
+            vendor = id->vendor;
+            product = id->product;
+            Receiver receiver(instance,*id);
+            check(receiver.claim_slot() == 1 && receiver.open(paths),"Initialize the Sony receiver over WinUSB");
+            const auto report = buzz_usb::report_mask(1u << 7);
+            std::copy(report.begin(),report.end(),read_buffer);
+            result_bytes = static_cast<ULONG>(report.size());
+            check(receiver.finish_read() && online && buttons == (1u << 7),"Decode Sony input from WinUSB");
+        }
+        check(controls == 3 && writes == 1,"Both Sony receivers use HID SET_REPORT");
+        check(receiver_id(L"USB\\VID_046D&PID_C220\\LOGITECH") != nullptr,"Recognize Logitech");
+        for (const auto* instance : {L"USB\\VID_054C&PID_0042\\OTHER",L"USB\\VID_054C&PID_10001\\OTHER",
+                                     L"HID\\VID_054C&PID_0002\\OTHER",L"USB\\VID_054C&PID_0002"}) {
+            check(receiver_id(instance) == nullptr,"Only exact supported USB VID/PID pairs are scanned");
+        }
         {
-            Receiver receiver(L"other device");
-            check(receiver.claim_slot() == 1 && !receiver.open(paths) && controls == 1 && writes == 1,
-                  "Reject an unexpected USB ID before writing");
+            Receiver receiver(L"mismatched device",{0x054c,0x0002});
+            check(receiver.claim_slot() == 1 && !receiver.open(paths) && controls == 3 && writes == 1,
+                  "Reject a descriptor that does not match the discovered ID before writing");
         }
         CloseHandle(stop_event);
         return 0;

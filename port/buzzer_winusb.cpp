@@ -1,4 +1,5 @@
 #include "buzzer_winusb.h"
+#include "buzzer_hid.h"
 #include "buzzer_input.h"
 #include "buzzer_protocol.h"
 
@@ -20,7 +21,6 @@
 
 namespace buzz_winusb {
 namespace {
-constexpr wchar_t logitech_id[] = L"USB\\VID_046D&PID_C220";
 constexpr GUID usb_device_interface = {0xa5dcbf10,0x6530,0x11d2,{0x90,0x1f,0x00,0xc0,0x4f,0xb9,0x51,0xed}};
 constexpr DWORD scan_interval = 1000;
 
@@ -42,8 +42,23 @@ void append_paths(GUID guid, wchar_t* instance, std::vector<std::wstring>& paths
     }
 }
 
+const buzz_hid::ReceiverId* receiver_id(std::wstring_view instance)
+{
+    wchar_t prefix[std::size(L"USB\\VID_0000&PID_0000")];
+    constexpr auto length = std::size(prefix)-1;
+    if (instance.size() <= length || (instance[length] != L'&' && instance[length] != L'\\')) return nullptr;
+
+    for (const auto& id : buzz_hid::receiver_ids) {
+        std::swprintf(prefix,std::size(prefix),L"USB\\VID_%04X&PID_%04X",
+                      unsigned(id.vendor),unsigned(id.product));
+        if (_wcsnicmp(instance.data(),prefix,length) == 0) return &id;
+    }
+    return nullptr;
+}
+
 struct Candidate {
     std::wstring instance;
+    buzz_hid::ReceiverId id;
     std::vector<std::wstring> paths;
 };
 
@@ -59,12 +74,10 @@ std::vector<Candidate> discover()
 
     std::vector<Candidate> candidates;
     for (auto* id = list.data(); *id; id += std::wcslen(id)+1) {
-        std::wstring_view instance(id);
-        constexpr auto prefix_length = std::size(logitech_id)-1;
-        if (instance.size() <= prefix_length || _wcsnicmp(id,logitech_id,prefix_length) != 0 ||
-            (instance[prefix_length] != L'&' && instance[prefix_length] != L'\\')) continue;
+        const auto* matched = receiver_id(id);
+        if (!matched) continue;
 
-        Candidate candidate{id,{}};
+        Candidate candidate{id,*matched,{}};
         DEVINST node;
         HKEY key;
         if (CM_Locate_DevNodeW(&node,id,CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS &&
@@ -96,7 +109,8 @@ std::vector<Candidate> discover()
 
 class Receiver {
 public:
-    explicit Receiver(const std::wstring& id) : instance(id) {}
+    Receiver(const std::wstring& instance_id, buzz_hid::ReceiverId id)
+        : instance(instance_id), id_(id) {}
 
     ~Receiver()
     {
@@ -163,7 +177,7 @@ private:
         ULONG bytes = 0;
         if (!WinUsb_GetDescriptor(usb_,USB_DEVICE_DESCRIPTOR_TYPE,0,0,
                                   reinterpret_cast<PUCHAR>(&device),sizeof(device),&bytes) ||
-            bytes != sizeof(device) || device.idVendor != 0x046d || device.idProduct != 0xc220) return false;
+            bytes != sizeof(device) || device.idVendor != id_.vendor || device.idProduct != id_.product) return false;
 
         USB_INTERFACE_DESCRIPTOR usb_interface{};
         if (!WinUsb_QueryInterfaceSettings(usb_,0,&usb_interface)) return false;
@@ -189,7 +203,8 @@ private:
         // Quiz World's shared Buzz LDD clears the four handsets' output state before polling.
         if (!initialize_receiver(usb_interface.bInterfaceNumber,pipe_out)) {
             if (WaitForSingleObject(stop_event,0) == WAIT_OBJECT_0) return false;
-            fprintf(stderr,"[buzz-winusb] 046d:c220 LED reset failed; trying input\n");
+            fprintf(stderr,"[buzz-winusb] %04x:%04x LED reset failed; trying input\n",
+                    unsigned(id_.vendor),unsigned(id_.product));
         }
         return begin_read();
     }
@@ -249,6 +264,7 @@ private:
         file_ = INVALID_HANDLE_VALUE;
     }
 
+    const buzz_hid::ReceiverId id_;
     int slot_ = -1;
     HANDLE file_ = INVALID_HANDLE_VALUE;
     WINUSB_INTERFACE_HANDLE usb_ = nullptr;
@@ -278,20 +294,22 @@ void run()
                     return receiver && receiver->instance == candidate.instance;
                 })) continue;
 
-                auto receiver = std::make_unique<Receiver>(candidate.instance);
+                auto receiver = std::make_unique<Receiver>(candidate.instance,candidate.id);
                 const int slot = receiver->claim_slot();
                 if (slot < 0) break;
                 if (!receiver->open(candidate.paths)) {
                     if (std::find(previous_failures.begin(),previous_failures.end(),candidate.instance) ==
                         previous_failures.end()) {
-                        fprintf(stderr,"[buzz-winusb] 046d:c220: %s\n",candidate.paths.empty() ?
-                            "no WinUSB interface path" : "could not open a usable interrupt IN endpoint");
+                        fprintf(stderr,"[buzz-winusb] %04x:%04x: %s\n",
+                            unsigned(candidate.id.vendor),unsigned(candidate.id.product),
+                            candidate.paths.empty() ? "no WinUSB interface path" :
+                            "could not open a usable interrupt IN endpoint");
                     }
                     failures.push_back(candidate.instance);
                 } else {
                     *vacant = std::move(receiver);
-                    fprintf(stderr,"[buzz-winusb] receiver %d 046d:c220 opened -> P%d-P%d (hardware-unverified)\n",
-                            slot+1,slot*4+1,slot*4+4);
+                    fprintf(stderr,"[buzz-winusb] receiver %d %04x:%04x opened -> P%d-P%d (hardware-unverified)\n",
+                            slot+1,unsigned(candidate.id.vendor),unsigned(candidate.id.product),slot*4+1,slot*4+4);
                 }
             }
             previous_failures = std::move(failures);
@@ -348,7 +366,7 @@ void start(ClaimSlot claim_slot, ReleaseSlot release_slot)
         stop_event = nullptr;
         return;
     }
-    fprintf(stderr,"[buzz-winusb] watching for 046d:c220 (hardware-unverified)\n");
+    fprintf(stderr,"[buzz-winusb] watching for Buzz receivers (hardware-unverified)\n");
 }
 
 void stop()
