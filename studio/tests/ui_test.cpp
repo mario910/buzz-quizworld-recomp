@@ -909,7 +909,9 @@ class UiTest final : public QObject {
         QVERIFY(!start->isEnabled());
         saveCopy->setChecked(true);
         installInGame->setChecked(true);
-        find<QComboBox>(window, "buildTitleId")->setCurrentText("BCUS98209");
+        auto *buildTitle = find<QComboBox>(window, "buildTitleId");
+        QVERIFY(buildTitle && buildTitle->findText("BCES00440") >= 0);
+        buildTitle->setCurrentText("BCUS98209");
         QVERIFY(find<QCheckBox>(*dialog, "automaticPackNumber")->isChecked());
         QCOMPARE(find<QSpinBox>(*dialog, "buildPackNumber")->value(), 101);
         find<QLineEdit>(window, "buildPackName")->setText("Hollywood: Film/TV");

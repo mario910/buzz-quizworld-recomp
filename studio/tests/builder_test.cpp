@@ -1755,7 +1755,13 @@ class BuilderTest final : public QObject {
         QVERIFY(next.categoryBase != saved.categoryBase);
         QVERIFY(QFileInfo::exists(saved.path));
     }
+    void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart_data() {
+        QTest::addColumn<QString>("titleId");
+        QTest::newRow("USA") << QStringLiteral("BCUS98209");
+        QTest::newRow("Australia") << QStringLiteral("BCES00440");
+    }
     void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart() {
+        QFETCH(QString, titleId);
         QTemporaryDir temp;
         // BuzzSetup's dist/runtime before the game's first start: no dev_hdd0 yet.
         const auto game = temp.filePath("dist");
@@ -1773,9 +1779,9 @@ class BuilderTest final : public QObject {
         const auto sfo = runtime + "/disc/PS3_GAME/PARAM.SFO";
         QVERIFY(write(sfo, paramSfo("BLUS00000", "TITLE_ID")));
         QCOMPARE(studio::suggestBuildSettings("en")["titleId"].toString(), QString("BCES00647"));
-        QVERIFY(write(sfo, paramSfo("BCUS98209", "TITLE_ID")));
+        QVERIFY(write(sfo, paramSfo(titleId, "TITLE_ID")));
         const auto english = studio::suggestBuildSettings("en");
-        QCOMPARE(english["titleId"].toString(), QString("BCUS98209"));
+        QCOMPARE(english["titleId"].toString(), titleId);
         QCOMPARE(QFileInfo(english["runtimeRoot"].toString()).canonicalFilePath(),
                  QFileInfo(runtime).canonicalFilePath());
         QCOMPARE(QFileInfo(english["templatePath"].toString()).fileName(), QString("ENGPACK0100.PAK"));
@@ -1792,7 +1798,7 @@ class BuilderTest final : public QObject {
         const auto installed = studio::installPack(built.path, english["runtimeRoot"].toString(),
                                                    english["titleId"].toString());
         QVERIFY2(installed.ok(), qPrintable(installed.error));
-        QVERIFY(installed.installedPath.contains("/dev_hdd0/game/BCUS98209/USRDIR/PACK0103/"));
+        QVERIFY(installed.installedPath.contains(QStringLiteral("/dev_hdd0/game/%1/USRDIR/PACK0103/").arg(titleId)));
         QVERIFY(!QDir(runtime + "/dev_hdd0/game/BCES00647").exists());
         // A folder that is neither a runtime nor a prepared copy is still refused.
         QVERIFY(QDir().mkpath(temp.filePath("empty")));

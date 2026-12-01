@@ -322,7 +322,7 @@ bool usableRuntime(const QDir &runtime) {
     return QDir(runtime.filePath("dev_hdd0")).exists() || preparedRuntime(runtime);
 }
 bool isSupportedTitleId(const QString &titleId) {
-    static const QSet<QString> titleIds{"BCES00647", "BCES00644", "BCES00645", "BCUS98209"};
+    static const QSet<QString> titleIds{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCUS98209"};
     return titleIds.contains(titleId);
 }
 const QString sharedTitleId = QStringLiteral("BCES00195");

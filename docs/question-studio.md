@@ -257,7 +257,7 @@ In **Advanced settings**, select FFmpeg if it is absent from the application
 directory and PATH. Change the category base if the installer reports a collision:
 custom category IDs must remain disjoint and fit 500..999. Defaults for packs
 101..105 use bases 500, 600, 700, 800, 900. The actual category count also has to fit.
-Supported title IDs are BCES00647, BCES00644, BCES00645 and BCUS98209.
+Supported title IDs are BCES00647, BCES00644, BCES00645, BCES00440 and BCUS98209.
 The installer writes only the selected language's custom pack (number >=101),
 and keeps backups under `runtime/pack-backups/<title>/PACKnnnn/`. Cancelling a
 replacement leaves the prior installed file intact. Builds use a document snapshot;

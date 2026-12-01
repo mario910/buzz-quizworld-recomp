@@ -398,7 +398,7 @@ QLineEdit *pathRow(QVBoxLayout *layout, const QString &caption, const char *name
     layout->addLayout(row);
     return edit;
 }
-const QStringList titleIds{"BCES00647", "BCES00644", "BCES00645", "BCUS98209"};
+const QStringList titleIds{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCUS98209"};
 QString replacementWarning(const QString &fileName) {
     return P("Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.").arg(fileName);
 }
