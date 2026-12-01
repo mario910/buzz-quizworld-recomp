@@ -23,12 +23,22 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <tuple>
 #include <utility>
 
 namespace studio {
 using namespace pack;
 namespace {
 QString directoryName(int number) { return QString("PACK%1").arg(number, 4, 10, QLatin1Char('0')); }
+QString namedDirectory(const QString &directory, const QString &title) {
+    static const QRegularExpression unsafe(R"([<>:"/\\|?*\p{Cc}])");
+    static const QRegularExpression trailing(R"([.\s]+$)");
+    auto name = title.simplified().replace(unsafe, "_").left(64);
+    if (!name.isEmpty() && name.back().isHighSurrogate())
+        name.chop(1);
+    name.remove(trailing);
+    return name.isEmpty() ? directory : directory + " - " + name;
+}
 QString internalName(int number, const QString &name) { return QString("p%1_%2").arg(number).arg(name); }
 // "OwnA", "OwnB", … "OwnAA": letters only, as round file names keep only letters.
 QString customInternalName(int id) {
@@ -48,13 +58,20 @@ int slotPreference(const QString &slot, const QString &contentCode) {
         return 2;
     return base == "en" ? 1 : 0;
 }
+QString categoryEntry(const QString &language) { return language + "/SCRIPTS/GENERATED/questioncategories.clu"; }
+QStringList categoryLanguageSlots(const Archive &archive) {
+    QStringList languages;
+    for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it) {
+        const auto language = it.key().section('/', 0, 0);
+        if (language.size() == 3 && it.key() == categoryEntry(language))
+            languages << language;
+    }
+    return languages;
+}
 QString languageFolder(const Archive &archive, const QString &code) {
     QString result;
     int best = -1;
-    for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it) {
-        const auto folder = it.key().section('/', 0, 0);
-        if (folder.size() != 3 || it.key() != folder + "/SCRIPTS/GENERATED/questioncategories.clu")
-            continue;
+    for (const auto &folder : categoryLanguageSlots(archive)) {
         const auto preference = slotPreference(folder, code);
         if (preference > best) {
             result = folder;
@@ -132,7 +149,7 @@ QString checkedPath(const QString &root, const QString &path) {
     return current;
 }
 QVector<Category> validatedCategories(Archive &archive, const QString &language) {
-    auto categories = readCategories(archive.read(language + "/SCRIPTS/GENERATED/questioncategories.clu"));
+    auto categories = readCategories(archive.read(categoryEntry(language)));
     QSet<int> ids;
     QSet<QString> names;
     for (const auto &c : categories) {
@@ -308,16 +325,259 @@ bool isSupportedTitleId(const QString &titleId) {
     static const QSet<QString> titleIds{"BCES00647", "BCES00644", "BCES00645", "BCUS98209"};
     return titleIds.contains(titleId);
 }
+const QString sharedTitleId = QStringLiteral("BCES00195");
+constexpr auto installLockName = ".question-studio-install.lock";
+void lockInstallDirectory(QLockFile &lock) {
+    if (!lock.tryLock(0))
+        fail(lock.error() == QLockFile::PermissionError
+                 ? QCoreApplication::translate("PackBuilder", "Brak prawa zapisu w wybranym runtime.")
+                 : QCoreApplication::translate("PackBuilder", "Inna instalacja paczki jest w toku."));
+}
+QString packBackupDirectory(const QString &root, const QString &titleId, int number) {
+    const auto path = checkedPath(root, QDir(root).filePath("pack-backups/" + titleId + "/" + directoryName(number)));
+    if (!QDir().mkpath(path))
+        fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć kopii zapasowej starej paczki."));
+    return path;
+}
+void validateCustomPackCategories(const QVector<Category> &categories, int number) {
+    for (const auto &category : categories) {
+        if (category.id < 500)
+            fail(QCoreApplication::translate("PackBuilder", "Własna paczka używa kategorii zarezerwowanych dla gry."));
+        if (category.pack != number)
+            fail(QCoreApplication::translate("PackBuilder", "Niepoprawny numer paczki w bazie pytań."));
+    }
+}
+QVector<Category> customPackCategories(Archive &archive, const QString &language, int number) {
+    const auto categories = validatedCategories(archive, language);
+    validateCustomPackCategories(categories, number);
+    return categories;
+}
+QRegularExpressionMatch matchPackFileName(const QString &fileName) {
+    static const QRegularExpression pattern("^([A-Z]{3})PACK([0-9]{4})\\.edat$");
+    return pattern.match(fileName);
+}
+QString installPath(const QString &root, const QString &titleId, int number, const QString &fileName) {
+    return QDir(root).filePath("dev_hdd0/game/" + titleId + "/USRDIR/" + directoryName(number) + "/" + fileName);
+}
+QList<QFileInfo> installedPackCandidates(const QDir &usrdir) {
+    static const QRegularExpression packFolder("^PACK([0-9]{4})$", QRegularExpression::CaseInsensitiveOption);
+    auto folders = usrdir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    folders.prepend(QFileInfo(usrdir.absolutePath()));
+    QList<QFileInfo> files;
+    for (const auto &folder : folders) {
+        const int folderNumber = packFolder.match(folder.fileName()).captured(1).toInt();
+        for (const auto &file : QDir(folder.absoluteFilePath()).entryInfoList({"*.edat"}, QDir::Files)) {
+            const auto match = matchPackFileName(file.completeBaseName().toUpper() + ".edat");
+            if (folderNumber >= 101 || match.captured(2).toInt() >= 101)
+                files << file;
+        }
+    }
+    return files;
+}
+void verifyInstalledPack(InstalledPack &info, const QString &root, const QFileInfo &file) {
+    try {
+        Archive archive(checkedPath(root, info.path));
+        if (!archive.entries.contains(categoryEntry(info.language))) {
+            const auto languages = categoryLanguageSlots(archive);
+            if (languages.size() != 1)
+                fail(QCoreApplication::translate("PackBuilder", "Nie udało się ustalić języka i numeru paczki."));
+            info.language = languages.first();
+        }
+        const auto categories = validatedCategories(archive, info.language);
+        const int number = categories.first().pack;
+        if (number < 101 || number > 9999)
+            fail(QCoreApplication::translate("PackBuilder", "Niepoprawny numer paczki w bazie pytań."));
+        validateCustomPackCategories(categories, number);
+        info.number = number;
+        const auto folder = directoryName(number);
+        const auto name = packFileName(info.language, number);
+        if (file.fileName() != name || file.dir().dirName() != folder) {
+            info.removalError = QCoreApplication::translate(
+                "PackBuilder", "Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.")
+                                    .arg(number).arg(folder + "/" + name);
+            info.verificationIssues << info.removalError;
+        }
+        try {
+            if (!buzzPackRegisters(archive, info.language, number, folder))
+                info.verificationIssues << QCoreApplication::translate(
+                    "PackBuilder", "Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.").arg(number);
+        } catch (const std::runtime_error &error) {
+            info.verificationIssues << QString::fromUtf8(error.what());
+        }
+        try {
+            const auto title = buzzPackTitle(archive, info.language, number).simplified();
+            if (!title.isEmpty())
+                info.title = title;
+        } catch (const std::runtime_error &) {
+            // The filename is enough to identify a pack with damaged display text.
+        }
+    } catch (const std::runtime_error &error) {
+        info.removalError = QString::fromUtf8(error.what());
+        info.verificationIssues << info.removalError;
+    }
+}
+struct NumberedPack {
+    int number;
+    QString path;
+};
+QVector<NumberedPack> numberedPacks(const QString &directory, const QString &languageSlot, bool namedFolders) {
+    if (directory.isEmpty())
+        return {};
+    static const QRegularExpression saved(R"(^PACK([0-9]{4})(?: - .+)?$)");
+    static const QRegularExpression installed(R"(^PACK([0-9]{4})$)");
+    const auto &pattern = namedFolders ? saved : installed;
+    const auto prefix = languageSlot.isEmpty() ? QString("???") : languageSlot;
+    QVector<NumberedPack> packs;
+    for (const auto &folder : QDir(directory).entryInfoList({"PACK*"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const auto match = pattern.match(folder.fileName());
+        const int number = match.captured(1).toInt();
+        if (number < 101)
+            continue;
+        const auto files = QDir(folder.absoluteFilePath()).entryInfoList({packFileName(prefix, number)}, QDir::Files);
+        for (const auto &file : files)
+            packs << NumberedPack{number, file.absoluteFilePath()};
+    }
+    return packs;
+}
+QVector<NumberedPack> packsInUse(const QString &outputDirectory, const QString &runtimeRoot,
+                                 const QString &titleId, const QString &languageSlot) {
+    auto packs = numberedPacks(outputDirectory, languageSlot, true);
+    if (!runtimeRoot.isEmpty() && isSupportedTitleId(titleId)) {
+        const QDir games(QDir(runtimeRoot).filePath("dev_hdd0/game"));
+        for (const auto &title : {titleId, sharedTitleId})
+            packs += numberedPacks(games.filePath(title + "/USRDIR"), languageSlot, false);
+    }
+    return packs;
+}
+int availableCategoryBase(const QVector<NumberedPack> &packs, const QString &language, int number, int count,
+                          const QMap<int, Category> &templateCategories) {
+    QSet<int> occupied;
+    for (const auto &pack : packs) {
+        try {
+            Archive archive(pack.path);
+            for (const auto &category : validatedCategories(archive, language))
+                occupied.insert(category.id);
+        } catch (const std::runtime_error &) {
+            // An unreadable saved pack does not provide category IDs. The installer validates installed packs.
+        }
+    }
+    const int preferred = number <= 105 ? 500 + (number - 101) * 100 : 500;
+    const auto available = [&](int base) {
+        if (base > 1000 - count)
+            return false;
+        for (int id = base; id < base + count; ++id)
+            if (occupied.contains(id) || templateCategories.contains(id))
+                return false;
+        return true;
+    };
+    if (available(preferred))
+        return preferred;
+    for (int base = 500; base <= 1000 - count; ++base)
+        if (available(base))
+            return base;
+    fail(QCoreApplication::translate("PackBuilder", "Brak wolnych identyfikatorów kategorii dla tej paczki."));
+}
 } // namespace
-QString templateGameLanguage(const QString &path, const QString &contentLanguage) {
+QString templateLanguageSlot(const QString &path, const QString &contentLanguage) {
     if (QFileInfo(path).isFile()) {
         try {
-            return languageCode(languageFolder(Archive(path), languageCode(contentLanguage)));
+            return languageFolder(Archive(path), languageCode(contentLanguage));
         } catch (const std::runtime_error &) {
             // The builder reports the specific archive error when the user builds.
         }
     }
     return {};
+}
+QString packFileName(const QString &languageSlot, int number) {
+    return languageSlot + directoryName(number) + ".edat";
+}
+InstalledPackList installedPacks(const QString &runtimeRoot, const QString &titleId) {
+    InstalledPackList result;
+    const auto root = QFileInfo(runtimeRoot).canonicalFilePath();
+    if (root.isEmpty() || !usableRuntime(QDir(root))) {
+        result.error = QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0.");
+        return result;
+    }
+    if (!isSupportedTitleId(titleId)) {
+        result.error = QCoreApplication::translate("PackBuilder", "Wybierz obsługiwany identyfikator gry Quiz World.");
+        return result;
+    }
+    const QDir games(QDir(root).filePath("dev_hdd0/game"));
+    QMap<QPair<QString, int>, int> slotsInUse;
+    for (const auto &title : {titleId, sharedTitleId}) {
+        for (const auto &file : installedPackCandidates(QDir(games.filePath(title + "/USRDIR")))) {
+            const auto match = matchPackFileName(file.completeBaseName().toUpper() + ".edat");
+            InstalledPack info;
+            info.path = file.absoluteFilePath();
+            info.title = file.fileName();
+            info.language = match.captured(1);
+            info.titleId = title;
+            verifyInstalledPack(info, root, file);
+            if (info.number)
+                ++slotsInUse[{info.language, info.number}];
+            result.packs << std::move(info);
+        }
+    }
+    for (auto &pack : result.packs)
+        if (pack.number && slotsInUse.value({pack.language, pack.number}) > 1)
+            pack.verificationIssues << QCoreApplication::translate(
+                "PackBuilder", "Więcej niż jedna paczka w tym języku używa numeru %1.").arg(pack.number);
+    std::sort(result.packs.begin(), result.packs.end(), [](const InstalledPack &a, const InstalledPack &b) {
+        return std::make_tuple(!a.number, a.number, a.language, a.path) <
+               std::make_tuple(!b.number, b.number, b.language, b.path);
+    });
+    return result;
+}
+QString removeInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName,
+                            QString *error) {
+    try {
+        const auto root = QFileInfo(runtimeRoot).canonicalFilePath();
+        if (root.isEmpty() || !QDir(QDir(root).filePath("dev_hdd0")).exists())
+            fail(QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0."));
+        if (!isSupportedTitleId(titleId) && titleId != sharedTitleId)
+            fail(QCoreApplication::translate("PackBuilder", "Wybierz obsługiwany identyfikator gry Quiz World."));
+        const auto match = matchPackFileName(fileName);
+        const int number = match.captured(2).toInt();
+        if (number < 101)
+            fail(QCoreApplication::translate("PackBuilder", "Nazwa paczki musi mieć postać LANGPACKnnnn.edat."));
+        QLockFile lock(QDir(root).filePath(installLockName));
+        lockInstallDirectory(lock);
+        const auto source = checkedPath(root, installPath(root, titleId, number, fileName));
+        {
+            Archive archive(source);
+            customPackCategories(archive, match.captured(1), number);
+        }
+        const auto backups = packBackupDirectory(root, titleId, number);
+        QTemporaryDir removed(QDir(backups).filePath("removed-XXXXXX"));
+        if (!removed.isValid())
+            fail(removed.errorString());
+        QFile pack(source);
+        const auto backup = removed.filePath(fileName);
+        if (!pack.rename(backup))
+            fail(pack.errorString());
+        removed.setAutoRemove(false);
+        return backup;
+    } catch (const std::exception &exception) {
+        if (error)
+            *error = QString::fromUtf8(exception.what());
+        return {};
+    }
+}
+bool hasInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName) {
+    const auto match = matchPackFileName(fileName);
+    const int number = match.captured(2).toInt();
+    return !runtimeRoot.isEmpty() && isSupportedTitleId(titleId) && number >= 101 &&
+           QFileInfo(installPath(runtimeRoot, titleId, number, fileName)).isFile();
+}
+int nextAvailablePackNumber(const QString &outputDirectory, const QString &runtimeRoot,
+                            const QString &titleId, const QString &languageSlot) {
+    QSet<int> occupied;
+    for (const auto &pack : packsInUse(outputDirectory, runtimeRoot, titleId, languageSlot))
+        occupied.insert(pack.number);
+    for (int number = 101; number <= 9999; ++number)
+        if (!occupied.contains(number))
+            return number;
+    return 0;
 }
 QVariantMap BuildResult::map() const {
     return {{"error", error},
@@ -398,12 +658,16 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
     try {
         checkCancelled(cancel);
         report(1, QCoreApplication::translate("PackBuilder", "Sprawdzanie projektu i szablonu…"));
-        if (request.number < 101 || request.number > 9999 || request.categoryBase < 500 ||
-            request.categoryBase > 999)
+        if (request.number < 101 || request.number > 9999 ||
+            (!request.automaticNumber && (request.categoryBase < 500 || request.categoryBase > 999)))
             fail(QCoreApplication::translate("PackBuilder",
                                              "Numer własnej paczki: 101–9999; baza kategorii: 500–999."));
-        if (request.outputDirectory.isEmpty() || request.templatePath.isEmpty())
+        if (!request.saveCopy && !request.install)
+            fail(QCoreApplication::translate("PackBuilder", "Wybierz zapis kopii lub instalację paczki."));
+        if (request.saveCopy && (request.outputDirectory.isEmpty() || request.templatePath.isEmpty()))
             fail(QCoreApplication::translate("PackBuilder", "Wybierz szablon gry i katalog wyjściowy."));
+        if (!request.saveCopy && request.runtimeRoot.isEmpty())
+            fail(QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0."));
         Archive archive(request.templatePath);
         const auto code = languageCode(request.document.language);
         if (code.isEmpty())
@@ -549,23 +813,27 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         questions = std::move(withAudio);
         requireQuestions(questions);
 
-        if (!QDir().mkpath(request.outputDirectory))
-            fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu wyjściowego."));
-        const auto outputRoot =
-            QDir::fromNativeSeparators(QFileInfo(request.outputDirectory).canonicalFilePath());
-        if (outputRoot.isEmpty())
-            fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu wyjściowego."));
-        if (QRegularExpression("/(dev_hdd0|dev_bdvd|PS3_GAME/USRDIR)(/|$)",
-                               QRegularExpression::CaseInsensitiveOption)
-                .match(outputRoot)
-                .hasMatch())
-            fail(QCoreApplication::translate(
-                "PackBuilder",
-                "Buduj poza katalogami danych gry. Do instalacji użyj instalatora z kopią zapasową."));
-        QTemporaryDir temporary(QDir(outputRoot).filePath(".studio-build-XXXXXX"));
+        QString outputRoot;
+        if (request.saveCopy) {
+            if (!QDir().mkpath(request.outputDirectory))
+                fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu wyjściowego."));
+            outputRoot = QDir::fromNativeSeparators(QFileInfo(request.outputDirectory).canonicalFilePath());
+            if (outputRoot.isEmpty())
+                fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu wyjściowego."));
+            if (QRegularExpression("/(dev_hdd0|dev_bdvd|PS3_GAME/USRDIR)(/|$)",
+                                   QRegularExpression::CaseInsensitiveOption)
+                    .match(outputRoot)
+                    .hasMatch())
+                fail(QCoreApplication::translate(
+                    "PackBuilder",
+                    "Buduj poza katalogami danych gry. Do instalacji użyj instalatora z kopią zapasową."));
+        }
+        const QDir stagingRoot(request.saveCopy ? outputRoot : QDir::tempPath());
+        QTemporaryDir temporary(stagingRoot.filePath(".studio-build-XXXXXX"));
         if (!temporary.isValid())
             fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego paczki."));
-        const auto candidate = temporary.filePath(language + dir + ".edat");
+        const auto fileName = packFileName(language, request.number);
+        const auto candidate = temporary.filePath(fileName);
         ArchiveWriter writer(candidate);
         Entries entries;
         QHash<QString, QByteArray> musicClips;
@@ -691,9 +959,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         });
         QMap<int, int> remap, roundOf;
         QVector<int> categoryOrder;
-        int nextCategory = request.categoryBase;
         for (int r : usedRoots) {
-            remap[r] = nextCategory++;
             roundOf[r] = roundOf.size() + 1;
             categoryOrder << r;
             QSet<int> children;
@@ -702,14 +968,21 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     children.insert(q.categoryId);
             auto list = children.values();
             std::sort(list.begin(), list.end());
-            for (int c : list) {
-                remap[c] = nextCategory++;
-                categoryOrder << c;
-            }
+            categoryOrder << list;
         }
-        if (nextCategory > 1000 || remap.size() > 99)
+        const int count = categoryOrder.size();
+        if (count > 99)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Kategorie paczki nie mieszczą się w rejestrze 1–999."));
+        const int categoryBase = request.automaticNumber
+            ? availableCategoryBase(packsInUse(outputRoot, request.runtimeRoot, request.titleId, language),
+                                    language, request.number, count, cats)
+            : request.categoryBase;
+        if (categoryBase + count > 1000)
+            fail(QCoreApplication::translate("PackBuilder",
+                                             "Kategorie paczki nie mieszczą się w rejestrze 1–999."));
+        for (int i = 0; i < count; ++i)
+            remap[categoryOrder[i]] = categoryBase + i;
         QVector<QPair<QString, QString>> ownTexts;
         for (int id : categoryOrder) {
             if (!isCustomCategory(id))
@@ -862,13 +1135,6 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             if (it.key().startsWith(language + "/") && it.key().contains("/DATA/"))
                 entries << qMakePair(it.key(), archive.read(it.key()));
         checkCancelled(cancel);
-        const auto folder = QDir(outputRoot).filePath(dir);
-        if (!QDir().mkpath(folder))
-            fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
-        const auto path = checkedPath(outputRoot, QDir(folder).filePath(language + dir + ".edat"));
-        if (QFileInfo(path).exists() &&
-            QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
-            fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
         report(85, QCoreApplication::translate("PackBuilder", "Zapisywanie archiwum EDAT…"));
         for (const auto &entry : entries) {
             checkCancelled(cancel);
@@ -879,15 +1145,36 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         validateGenerated(candidate, language, questions, ids, request.number, cancel);
         checkCancelled(cancel);
         result.sha256 = digestFile(candidate);
-        atomicCopy(candidate, path, result.sha256, cancel);
-        result.path = path;
+        if (request.saveCopy) {
+            QLockFile lock(QDir(outputRoot).filePath(".question-studio-build.lock"));
+            if (!lock.tryLock(0))
+                fail(QCoreApplication::translate("PackBuilder", "Trwa zapisywanie innej paczki w tym katalogu."));
+            if (request.automaticNumber) {
+                for (const auto &pack : packsInUse(outputRoot, request.runtimeRoot, request.titleId, language))
+                    if (pack.number == request.number)
+                        fail(QCoreApplication::translate("PackBuilder",
+                            "Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer."));
+            }
+            const auto folder = checkedPath(outputRoot, QDir(outputRoot).filePath(
+                request.namedOutput ? namedDirectory(dir, request.document.title) : dir));
+            if (!QDir().mkpath(folder))
+                fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
+            const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
+            if (QFileInfo::exists(path) &&
+                QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
+                fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
+            atomicCopy(candidate, path, result.sha256, cancel);
+            result.path = path;
+            result.categoryBase = categoryBase;
+        }
         result.questions = questions.size();
         result.rounds = usedRoots.size();
         result.categories = remap.size();
         result.pictures = images.size();
         result.movies = movies.size();
         if (request.install) {
-            const auto installed = installPack(path, request.runtimeRoot, request.titleId, progress, cancel);
+            const auto installed = installPack(candidate, request.runtimeRoot, request.titleId, progress, cancel,
+                                               request.replaceInstalled && !request.automaticNumber);
             result.installedPath = installed.installedPath;
             result.backupPath = installed.backupPath;
             if (!installed.ok()) {
@@ -895,6 +1182,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 result.cancelled = installed.cancelled;
                 return result;
             }
+            result.categoryBase = categoryBase;
         }
         report(100, QCoreApplication::translate("PackBuilder", "Paczka gotowa."));
     } catch (const std::exception &e) {
@@ -904,7 +1192,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
     return result;
 }
 BuildResult installPack(const QString &source, const QString &runtimeRoot, const QString &titleId,
-                        const Progress &progress, std::atomic_bool *cancel) {
+                        const Progress &progress, std::atomic_bool *cancel, bool replaceInstalled) {
     BuildResult result;
     result.path = source;
     try {
@@ -917,13 +1205,10 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
             QDir(root).mkpath("dev_hdd0"); // A prepared copy that has not been started yet.
         if (root.isEmpty() || !QDir(QDir(root).filePath("dev_hdd0")).exists())
             fail(QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0."));
-        QLockFile lock(QDir(root).filePath(".question-studio-install.lock"));
-        if (!lock.tryLock(0))
-            fail(lock.error() == QLockFile::PermissionError
-                     ? QCoreApplication::translate("PackBuilder", "Brak prawa zapisu w wybranym runtime.")
-                     : QCoreApplication::translate("PackBuilder", "Inna instalacja paczki jest w toku."));
-        const auto match =
-            QRegularExpression("^([A-Z]{3})PACK([0-9]{4})\\.edat$").match(QFileInfo(source).fileName());
+        QLockFile lock(QDir(root).filePath(installLockName));
+        lockInstallDirectory(lock);
+        const auto fileName = QFileInfo(source).fileName();
+        const auto match = matchPackFileName(fileName);
         if (!match.hasMatch())
             fail(QCoreApplication::translate("PackBuilder",
                                              "Nazwa paczki musi mieć postać LANGPACKnnnn.edat."));
@@ -939,17 +1224,12 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
                                                      "Sprawdzanie kolizji z zainstalowanymi paczkami…"));
         result.sha256 = digestFile(source);
         Archive archive(source);
-        const auto categories = validatedCategories(archive, language);
+        const auto categories = customPackCategories(archive, language, number);
         QSet<int> categoryIds;
         QSet<QString> categoryNames;
         for (const auto &c : categories) {
-            if (c.id < 500)
-                fail(QCoreApplication::translate("PackBuilder",
-                                                 "Własna paczka używa kategorii zarezerwowanych dla gry."));
             categoryIds.insert(c.id);
             categoryNames.insert(c.name);
-            if (c.pack != number)
-                fail(QCoreApplication::translate("PackBuilder", "Niepoprawny numer paczki w bazie pytań."));
         }
         const auto imported = importBuzz(source, languageCode(language), false);
         if (!imported.ok() || imported.document.questions.isEmpty())
@@ -959,13 +1239,11 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
             const auto bytes = archive.read(it.key());
             validateFile(archive, it.key(), bytes, language, number);
         }
-        const auto destination = checkedPath(root, QDir(root).filePath("dev_hdd0/game/" + titleId +
-                                                                       "/USRDIR/" + directoryName(number) +
-                                                                       "/" + QFileInfo(source).fileName()));
+        const auto destination = checkedPath(root, installPath(root, titleId, number, fileName));
         if (QFileInfo(source).canonicalFilePath().compare(QFileInfo(destination).canonicalFilePath(),
                                                           pathCase()) == 0)
             fail(QCoreApplication::translate("PackBuilder", "Paczka znajduje się już w miejscu instalacji."));
-        for (const auto &title : QSet<QString>{titleId, "BCES00195"}) {
+        for (const auto &title : {titleId, sharedTitleId}) {
             const auto usrdir = checkedPath(root, QDir(root).filePath("dev_hdd0/game/" + title + "/USRDIR"));
             for (const auto &folder :
                  QDir(usrdir).entryInfoList({"PACK????"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
@@ -996,14 +1274,13 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
         if (!QDir().mkpath(QFileInfo(destination).absolutePath()))
             fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu instalacji."));
         if (QFileInfo::exists(destination)) {
-            const auto oldHash = digestFile(destination);
-            const auto backups = checkedPath(
-                root, QDir(root).filePath("pack-backups/" + titleId + "/" + directoryName(number)));
-            if (!QDir().mkpath(backups))
+            if (!replaceInstalled)
                 fail(QCoreApplication::translate("PackBuilder",
-                                                 "Nie można utworzyć kopii zapasowej starej paczki."));
+                    "Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie."));
+            const auto oldHash = digestFile(destination);
+            const auto backups = packBackupDirectory(root, titleId, number);
             const auto backup = checkedPath(
-                root, QDir(backups).filePath(QFileInfo(source).fileName() + "." +
+                    root, QDir(backups).filePath(fileName + "." +
                                              QDateTime::currentDateTimeUtc().toString("yyyyMMdd-HHmmss-zzz") +
                                              "-" + oldHash.left(12) + ".bak"));
             atomicCopy(destination, backup, oldHash, cancel);

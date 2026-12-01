@@ -8,12 +8,17 @@ struct BuildRequest {
     Document document;
     QString templatePath, outputDirectory, ffmpeg, runtimeRoot, titleId = "BCES00647";
     int number = 103, categoryBase = 700;
+    bool saveCopy = true;
     bool install = false;
     bool skipInvalid = false;
+    bool namedOutput = false;
+    bool automaticNumber = false;
+    bool replaceInstalled = true;
 };
 struct BuildResult {
     QString error, path, installedPath, backupPath, language, sha256;
     int number = 0, questions = 0, skipped = 0, rounds = 0, categories = 0, pictures = 0, movies = 0;
+    int categoryBase = 0;
     bool cancelled = false;
     QVariantList excluded;
     bool ok() const { return error.isEmpty(); }
@@ -26,14 +31,32 @@ struct BuildReadiness {
     int ready = 0, missingLanguage = 0;
     QVector<BuildQuestionIssue> issues;
 };
+struct InstalledPack {
+    QString path, title, language, titleId, removalError;
+    QStringList verificationIssues;
+    int number = 0;
+};
+struct InstalledPackList {
+    QVector<InstalledPack> packs;
+    QString error;
+};
 QString preflightBuildProblem(const Question &question);
 BuildReadiness checkBuildReadiness(const Document &document);
 BuildResult buildPack(const BuildRequest &request, const pack::Progress &progress = {},
                       std::atomic_bool *cancel = nullptr);
 BuildResult installPack(const QString &source, const QString &runtimeRoot, const QString &titleId,
-                        const pack::Progress &progress = {}, std::atomic_bool *cancel = nullptr);
+                        const pack::Progress &progress = {}, std::atomic_bool *cancel = nullptr,
+                        bool replaceInstalled = true);
+InstalledPackList installedPacks(const QString &runtimeRoot, const QString &titleId);
+// Moves one installed language variant to a backup with its original EDAT filename.
+QString removeInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName,
+                            QString *error);
 QString defaultFfmpeg();
-QString templateGameLanguage(const QString &path, const QString &contentLanguage);
+QString templateLanguageSlot(const QString &path, const QString &contentLanguage);
+QString packFileName(const QString &languageSlot, int number);
+bool hasInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName);
+int nextAvailablePackNumber(const QString &outputDirectory, const QString &runtimeRoot,
+                            const QString &titleId, const QString &languageSlot);
 QVariantMap suggestBuildSettings(const QString &language);
 // A game folder prepared by BuzzSetup (the folder with BuzzQuizWorldRecomp and
 // runtime/). Its runtime and PACK0100 templates take precedence in suggestions.

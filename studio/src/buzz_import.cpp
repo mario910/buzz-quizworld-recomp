@@ -785,6 +785,21 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
 }
 } // namespace
 
+QString buzzPackTitle(pack::Archive &archive, const QString &language, int number) {
+    const auto key = QString("PackTitlePk%1Pack").arg(number);
+    return readNamedText(archive, language).value(namedTextHash(key));
+}
+bool buzzPackRegisters(pack::Archive &archive, const QString &language, int number, const QString &folder) {
+    const auto path = language + "/SCRIPTS/GENERATED/addpackinfo.clu";
+    const auto calls = literalCalls(parseLua(archive.read(path)), "AddPackInfo");
+    if (calls.size() != 1)
+        return false;
+    const auto &args = calls.first();
+    // The full game and the compact template use different AddPackInfo signatures.
+    return (args.size() == 13 && args[1].toInt() == number && args[4].toString() == folder) ||
+           (args.size() == 7 && args[0].toInt() == number && args[1].toString() == folder);
+}
+
 namespace {
 struct BuzzPicture {
     QString archive, sheet;

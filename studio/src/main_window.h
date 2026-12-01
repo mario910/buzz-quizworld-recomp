@@ -108,6 +108,7 @@ class MainWindow final : public QMainWindow {
     void applyFilter();
     // Runs the action now, or after asking to save unsaved changes.
     void guard(const std::function<void()> &action);
+    void newPack();
     void save(const std::function<void()> &done = {});
     void saveAs(const std::function<void()> &done = {});
     void chooseProject();
@@ -124,7 +125,8 @@ class MainWindow final : public QMainWindow {
     int nextReviewIndex(int index, int direction) const;
     void moveBuildReview(int direction);
     void clearBuildReview();
-    void openInstall(const QString &source);
+    void openInstalledPacks();
+    void openInstall(const QString &source, const QString &runtimeRoot = {}, const QString &titleId = {});
     void renamePack();
     QString languageLabel(const QString &code) const;
     void confirmDelete();

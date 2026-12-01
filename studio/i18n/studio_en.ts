@@ -2667,6 +2667,51 @@ Projects link to media files. App-side pack building and portable archives are l
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>The pack contains too many distinct music clips.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>No free category IDs for this pack.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Another pack is being saved in this folder.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>The selected pack number is now in use. Reopen the build dialog to pick a free number.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>This pack is already installed. Choose a different number or confirm the replacement.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Could not determine the pack language and number.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>The archive uses pack number %1 and belongs at %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>The pack’s registration disagrees with number %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>More than one pack in this language uses number %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Choose to save a copy or install the pack.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2778,18 +2823,13 @@ Projects link to media files. App-side pack building and portable archives are l
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="143" />
-            <source>Katalog gotowych paczek</source>
-            <translation>Output directory</translation>
-        </message>
-        <message>
-            <location filename="../src/main_window.cpp" line="148" />
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Game runtime — for installation</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Saved packs folder</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="152" />
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Installation saves the pack to the runtime and backs up the previous version.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Save an .edat copy</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="159" />
@@ -2819,13 +2859,13 @@ Projects link to media files. App-side pack building and portable archives are l
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="196" />
-            <source>Zbuduj .edat</source>
-            <translation>Build .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Build</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="206" />
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Build and install</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Install in game</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="224" />
@@ -2869,8 +2909,8 @@ Projects link to media files. App-side pack building and portable archives are l
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="305" />
-            <source>Instalacja:</source>
-            <translation>Installation:</translation>
+            <source>Paczka w grze</source>
+            <translation>Game copy</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" line="305" />
@@ -2922,6 +2962,116 @@ Projects link to media files. App-side pack building and portable archives are l
             <location filename="../src/main_window.cpp" line="364" />
             <source>Wybierz paczkę do instalacji</source>
             <translation>Choose a pack to install</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Saved copy</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Use a different number for each pack you want to keep in the game in the same language.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Pack %1 is already installed. Installing here will replace it and keep a backup.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatic</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio picks the first available pack number.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>No free pack number in the selected folders.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Replace installed pack?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Replace pack</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Manage installed packs…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Installed packs</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Game language</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Restore removed pack…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Remove pack</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Reading installed packs…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>No custom packs are installed.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Remove installed pack?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>%1 will be moved to backups. Restart the game to apply the change.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Pack moved to backups.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Number check</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Matches</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Issue found</translation>
         </message>
     </context>
     <context>

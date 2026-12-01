@@ -2237,6 +2237,51 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Il pacchetto contiene troppi brani musicali diversi.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Non ci sono ID di categoria liberi per questo pacchetto.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Un altro pacchetto è in fase di salvataggio in questa cartella.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Il numero del pacchetto selezionato è ora in uso. Riapri la finestra di compilazione per sceglierne uno libero.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Questo pacchetto è già installato. Scegli un altro numero o conferma la sostituzione.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Impossibile determinare la lingua e il numero del pacchetto.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>L’archivio usa il numero di pacchetto %1 e deve trovarsi in %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>La registrazione del pacchetto non corrisponde al numero %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Più pacchetti in questa lingua usano il numero %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Scegli se salvare una copia o installare il pacchetto.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2339,16 +2384,12 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>Versione del gioco</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Directory di output</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Cartella dei pacchetti salvati</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Runtime del gioco — per l'installazione</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>L'installazione salva il pacchetto nel runtime ed esegue il backup della versione precedente.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Salva una copia .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2371,12 +2412,12 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>Annulla</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Crea .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Compila</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Crea e installa</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Installa nel gioco</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2411,8 +2452,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>Saltate %1 domande senza la lingua selezionata.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Installazione:</translation>
+            <source>Paczka w grze</source>
+            <translation>Copia nel gioco</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2453,6 +2494,116 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Scegli un pacchetto da installare</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Copia salvata</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Usa un numero diverso per ogni pacchetto che vuoi conservare nel gioco nella stessa lingua.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Il pacchetto %1 è già installato. L’installazione lo sostituirà e ne conserverà una copia di sicurezza.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatico</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio sceglie il primo numero di pacchetto disponibile.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Nessun numero di pacchetto libero nelle cartelle selezionate.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Sostituire il pacchetto installato?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Sostituisci pacchetto</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Gestisci pacchetti installati…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Pacchetti installati</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Aggiorna</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Lingua del gioco</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Ripristina pacchetto rimosso…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Rimuovi pacchetto</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Lettura dei pacchetti installati…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Non ci sono pacchetti personalizzati installati.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Rimuovere il pacchetto installato?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Il pacchetto %1 verrà spostato tra le copie di sicurezza. Riavvia il gioco per applicare la modifica.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Pacchetto spostato tra le copie di sicurezza.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Verifica del numero</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Corrisponde</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Problema rilevato</translation>
         </message>
     </context>
     <context>
