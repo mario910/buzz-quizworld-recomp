@@ -2237,6 +2237,51 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Das Paket enthält zu viele verschiedene Musikclips.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Für dieses Paket sind keine freien Kategorie-IDs verfügbar.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Ein anderes Paket wird gerade in diesem Ordner gespeichert.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Die ausgewählte Paketnummer ist inzwischen belegt. Öffne das Erstellungsfenster erneut, um eine freie Nummer zu wählen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Dieses Paket ist bereits installiert. Wähle eine andere Nummer oder bestätige das Ersetzen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Sprache und Nummer des Pakets konnten nicht ermittelt werden.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Das Archiv verwendet die Paketnummer %1 und gehört an den Pfad %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Die Paketregistrierung stimmt nicht mit Nummer %1 überein.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Mehrere Pakete in dieser Sprache verwenden Nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Wähle, ob du eine Kopie speichern oder das Paket installieren möchtest.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2339,16 +2384,12 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>Spielversion</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Ausgabeverzeichnis</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Ordner für gespeicherte Pakete</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Spiel-Runtime — für die Installation</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Die Installation speichert das Paket in der Runtime und sichert die vorherige Version.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>.edat-Kopie speichern</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2371,12 +2412,12 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>Abbrechen</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>.edat erstellen</translation>
+            <source>Zbuduj</source>
+            <translation>Erstellen</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Erstellen und installieren</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Im Spiel installieren</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2411,8 +2452,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>%1 Fragen ohne die ausgewählte Sprache wurden übersprungen.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Installation:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopie im Spiel</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2453,6 +2494,116 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Zu installierendes Paket auswählen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Gespeicherte Kopie</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Verwende für jedes Paket, das du in derselben Sprache im Spiel behalten möchtest, eine andere Nummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Paket %1 ist bereits installiert. Bei der Installation wird es ersetzt und eine Sicherungskopie erstellt.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatisch</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio wählt die erste freie Paketnummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>In den ausgewählten Ordnern ist keine Paketnummer frei.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Installiertes Paket ersetzen?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Paket ersetzen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Installierte Pakete verwalten…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Installierte Pakete</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Aktualisieren</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Spielsprache</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Entferntes Paket wiederherstellen…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Paket entfernen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Installierte Pakete werden gelesen…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Es sind keine eigenen Pakete installiert.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Installiertes Paket entfernen?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Das Paket %1 wird in den Sicherungsordner verschoben. Starte das Spiel neu, damit die Änderung wirksam wird.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Paket in den Sicherungsordner verschoben.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Nummernprüfung</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Stimmt überein</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Problem gefunden</translation>
         </message>
     </context>
     <context>

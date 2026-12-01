@@ -2237,6 +2237,51 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Το πακέτο περιέχει υπερβολικά πολλά διαφορετικά μουσικά αποσπάσματα.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Δεν υπάρχουν διαθέσιμα αναγνωριστικά κατηγοριών για αυτό το πακέτο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Ένα άλλο πακέτο αποθηκεύεται σε αυτόν τον φάκελο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Ο επιλεγμένος αριθμός πακέτου χρησιμοποιείται πλέον. Άνοιξε ξανά το παράθυρο δημιουργίας για να επιλέξεις έναν ελεύθερο αριθμό.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Αυτό το πακέτο είναι ήδη εγκατεστημένο. Επίλεξε άλλον αριθμό ή επιβεβαίωσε την αντικατάσταση.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Δεν ήταν δυνατό να προσδιοριστούν η γλώσσα και ο αριθμός του πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Το αρχείο χρησιμοποιεί τον αριθμό πακέτου %1 και πρέπει να βρίσκεται στη διαδρομή %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Η καταχώριση του πακέτου δεν συμφωνεί με τον αριθμό %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Περισσότερα από ένα πακέτα σε αυτή τη γλώσσα χρησιμοποιούν τον αριθμό %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Επίλεξε να αποθηκεύσεις ένα αντίγραφο ή να εγκαταστήσεις το πακέτο.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2339,16 +2384,12 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Έκδοση παιχνιδιού</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Κατάλογος εξόδου</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Φάκελος αποθηκευμένων πακέτων</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Κατάλογος εκτέλεσης παιχνιδιού — για εγκατάσταση</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Η εγκατάσταση αποθηκεύει το πακέτο στον κατάλογο εκτέλεσης και δημιουργεί αντίγραφο ασφαλείας της προηγούμενης έκδοσης.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Αποθήκευση αντιγράφου .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2371,12 +2412,12 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Άκυρο</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Δημιουργία .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Δημιουργία</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Δημιουργία και εγκατάσταση</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Εγκατάσταση στο παιχνίδι</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2411,8 +2452,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Παραλείφθηκαν %1 ερωτήσεις χωρίς την επιλεγμένη γλώσσα.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Εγκατάσταση:</translation>
+            <source>Paczka w grze</source>
+            <translation>Αντίγραφο στο παιχνίδι</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2453,6 +2494,116 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Επιλέξτε πακέτο για εγκατάσταση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Αποθηκευμένο αντίγραφο</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Χρησιμοποίησε διαφορετικό αριθμό για κάθε πακέτο που θέλεις να διατηρήσεις στο παιχνίδι στην ίδια γλώσσα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Το πακέτο %1 είναι ήδη εγκατεστημένο. Η εγκατάσταση θα το αντικαταστήσει και θα κρατήσει αντίγραφο ασφαλείας.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Αυτόματα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Το Studio επιλέγει τον πρώτο διαθέσιμο αριθμό πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Δεν υπάρχει ελεύθερος αριθμός πακέτου στους επιλεγμένους φακέλους.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Αντικατάσταση εγκατεστημένου πακέτου;</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Αντικατάσταση πακέτου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Διαχείριση εγκατεστημένων πακέτων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Εγκατεστημένα πακέτα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Ανανέωση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Γλώσσα παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Επαναφορά αφαιρεμένου πακέτου…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Αφαίρεση πακέτου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Ανάγνωση εγκατεστημένων πακέτων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Δεν έχουν εγκατασταθεί προσαρμοσμένα πακέτα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Αφαίρεση του εγκατεστημένου πακέτου;</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Το πακέτο %1 θα μετακινηθεί στα αντίγραφα ασφαλείας. Επανεκκίνησε το παιχνίδι για να εφαρμοστεί η αλλαγή.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Το πακέτο μετακινήθηκε στα αντίγραφα ασφαλείας.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Έλεγχος αριθμού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Συμφωνεί</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Βρέθηκε πρόβλημα</translation>
         </message>
     </context>
     <context>

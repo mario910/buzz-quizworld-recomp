@@ -110,7 +110,8 @@ class StudioController final : public QObject {
         return url.isLocalFile() ? url.toLocalFile() : QString();
     }
     Q_INVOKABLE void buildPack(const QVariantMap &options, bool install = false);
-    Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId);
+    Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
+                                bool replaceInstalled = true);
     Q_INVOKABLE void cancelBuild();
     Q_INVOKABLE void revealFile(const QUrl &url);
     Q_INVOKABLE void newProject(bool example = false, const QString &exampleLanguage = {});
@@ -225,6 +226,7 @@ class StudioController final : public QObject {
     QVariantMap lastBuild_;
     void
     startPackJob(std::function<studio::BuildResult(const studio::pack::Progress &, std::atomic_bool *)> job);
+    void rememberBuildSlots(int number, int categoryBase);
     void notifyContent();
     void setStatus(const QString &text);
     void remember(const QString &path);

@@ -202,9 +202,15 @@ the user chooses another language. The example opens in the selected question la
 
 1. Select the content language in the header, complete its questions and category
    mappings, and attach images/audio or generate WAV with **Generate speech**.
-2. Click **Build an .edat pack…**. Choose an original Quiz World **PACK0100** PAK
-   from your copy of the game, an output directory, and a custom pack number
-   (default 103). The template determines which language to select in Quiz World.
+2. Click **Build pack**. Choose an original Quiz World **PACK0100** PAK from your
+   copy of the game and enter a **Pack name**.
+   The name is shown in the game and on the saved folder. **Automatic** picks the
+   first free **Pack number** from 101 onward. It checks the saved packs folder
+   when saving and the selected game's packs when a runtime is available. It also
+   picks an available category range. Once a pack is saved or installed, the project keeps its
+   number for future updates. Turn **Automatic** back on to build a separate copy,
+   or choose a number manually. The template determines which language to select
+   in Quiz World.
    For example, you can build Hungarian questions with `POLPACK0100.PAK` and
    select Polish in the game. Questions, answers, attached narration and custom
    category names stay in Hungarian. Built-in category names come from the template.
@@ -214,14 +220,19 @@ the user chooses another language. The example opens in the selected question la
    **Previous question** and **Next question**, then use **Back to build** to
    keep your settings and refresh the counts. Studio checks the template and
    decodes media during the build.
-4. Choose **Build .edat** or select the game's runtime folder (the folder containing
-   `dev_hdd0`) and click **Build and install**. Verify the title ID when you choose
-   a runtime folder manually. The completion dialog shows generated, installed,
-   and backup paths.
+4. Choose **Save an .edat copy**, **Install in game**, or both, then click **Build**.
+   Saving writes to the selected saved packs folder. Installing uses the game's
+   runtime folder (the folder containing `dev_hdd0`). Verify the title ID when you
+   choose a runtime folder manually. The completion dialog shows the copies you
+   selected and any backup.
    Existing packs can also be installed using **… → Install an .edat pack…**.
-5. Restart the game and choose the pack in the quiz-pack game mode.
+   Installing over an existing pack in the same language asks you to confirm the
+   replacement and keeps a backup. An existing `.edat` has its number built in.
+5. Restart the game and choose the pack in the quiz-pack game mode. To start
+   another project in Studio, click **New pack** in the header.
 
-Output is `PACKnnnn/LANGPACKnnnn.edat`. Only the selected language is emitted.
+Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. The game uses
+`PACKnnnn/LANGPACKnnnn.edat` inside its data folder. Only the selected language is emitted.
 Studio skips incomplete questions, invalid category mappings, and questions
 with missing or unreadable media. The build report lists excluded questions
 and their reasons. Select an entry to open the question in the editor. Empty
@@ -251,6 +262,25 @@ The installer writes only the selected language's custom pack (number >=101),
 and keeps backups under `runtime/pack-backups/<title>/PACKnnnn/`. Cancelling a
 replacement leaves the prior installed file intact. Builds use a document snapshot;
 edits made while building belong to the next build. Building does not save the project.
+
+## Manage installed packs
+
+Open **… → Manage installed packs…**, or use the same button after installation.
+Select the game runtime and version to see the installed custom packs by name,
+pack number, and language.
+
+The list checks pack numbers automatically when it opens or refreshes. It compares
+the number in the category records and the pack registration with the filename
+and folder. It flags numbers used by multiple packs in the same game language.
+Select a flagged row to see the details.
+
+- **Install an .edat pack…** adds a saved pack to the selected game.
+- **Remove pack** moves the selected language's installed file into the runtime's
+  `pack-backups` folder. Other language versions and saved exports stay in place.
+- **Restore removed pack…** opens the backups folder. Select the removed `.edat`
+  and install it again.
+
+Restart Quiz World after changing installed packs.
 
 ## Custom categories
 

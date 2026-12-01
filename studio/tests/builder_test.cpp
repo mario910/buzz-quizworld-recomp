@@ -1400,7 +1400,7 @@ class BuilderTest final : public QObject {
             const auto built = studio::buildPack(req);
             QVERIFY2(built.ok(), qPrintable(built.error));
             const auto slot = language == "hu" ? QString("en") : language;
-            QCOMPARE(studio::templateGameLanguage(req.templatePath, language), slot);
+            QCOMPARE(studio::templateLanguageSlot(req.templatePath, language), slot == "pl" ? "POL" : "ENG");
             if (language == "hu")
                 QVERIFY(built.path.endsWith("ENGPACK0103.edat"));
             const auto imported = studio::importBuzz(built.path, slot);
@@ -1623,6 +1623,10 @@ class BuilderTest final : public QObject {
         QCOMPARE(bytes(installed.installedPath), bytes(built.path));
         QVERIFY(installed.backupPath.isEmpty());
         QVERIFY(write(installed.installedPath, "previous version"));
+        const auto occupied = studio::installPack(built.path, runtime, "BCES00647", {}, nullptr, false);
+        QVERIFY(!occupied.ok());
+        QVERIFY(occupied.backupPath.isEmpty());
+        QCOMPARE(bytes(installed.installedPath), QByteArray("previous version"));
         installed = studio::installPack(built.path, runtime, "BCES00647");
         QVERIFY2(installed.ok(), qPrintable(installed.error));
         QCOMPARE(bytes(installed.backupPath), QByteArray("previous version"));
@@ -1639,7 +1643,117 @@ class BuilderTest final : public QObject {
         const auto combined = studio::buildPack(req);
         QVERIFY2(combined.ok(), qPrintable(combined.error));
         QVERIFY(!combined.installedPath.isEmpty());
+        QVERIFY(combined.backupPath.isEmpty());
+        QCOMPARE(bytes(installed.installedPath), bytes(built.path));
         QVERIFY(!studio::installPack(built.path, runtime, "../../escape").ok());
+    }
+    void removesOneLanguageAndRestoresItFromItsBackup() {
+        QTemporaryDir temp;
+        auto req = request(temp.filePath("out"));
+        req.runtimeRoot = temp.filePath("runtime");
+        req.install = true;
+        QVERIFY(QDir().mkpath(req.runtimeRoot + "/dev_hdd0"));
+        const auto english = studio::buildPack(req);
+        QVERIFY2(english.ok(), qPrintable(english.error));
+        const auto otherLanguage = QFileInfo(english.installedPath).dir().filePath("POLPACK0103.edat");
+        QVERIFY(write(otherLanguage, "other language data"));
+        const auto packs = studio::installedPacks(req.runtimeRoot, req.titleId);
+        QVERIFY2(packs.error.isEmpty(), qPrintable(packs.error));
+        QCOMPARE(packs.packs.size(), 2);
+        QCOMPARE(packs.packs[0].title, req.document.title);
+        QCOMPARE(packs.packs[0].language, QString("ENG"));
+        QVERIFY(packs.packs[0].removalError.isEmpty());
+        QVERIFY(packs.packs[0].verificationIssues.isEmpty());
+        QVERIFY(!packs.packs[1].removalError.isEmpty());
+        QVERIFY(!packs.packs[1].verificationIssues.isEmpty());
+
+        QString error;
+        QVERIFY(studio::removeInstalledPack(req.runtimeRoot, req.titleId, "POLPACK0103.edat", &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+        error.clear();
+        const auto backup = studio::removeInstalledPack(req.runtimeRoot, req.titleId, "ENGPACK0103.edat", &error);
+        QVERIFY2(!backup.isEmpty(), qPrintable(error));
+        QVERIFY(backup.contains("/pack-backups/BCES00647/PACK0103/removed-"));
+        QCOMPARE(QFileInfo(backup).fileName(), QString("ENGPACK0103.edat"));
+        QVERIFY(!QFileInfo::exists(english.installedPath));
+        QCOMPARE(bytes(backup), bytes(english.path));
+        QCOMPARE(bytes(otherLanguage), QByteArray("other language data"));
+        QCOMPARE(studio::installedPacks(req.runtimeRoot, req.titleId).packs.size(), 1);
+        const auto restored = studio::installPack(backup, req.runtimeRoot, req.titleId);
+        QVERIFY2(restored.ok(), qPrintable(restored.error));
+        QCOMPARE(bytes(restored.installedPath), bytes(backup));
+    }
+    void verifiesInstalledPackPathsAndDuplicateInternalNumbers() {
+        QTemporaryDir temp;
+        auto req = request(temp.filePath("out"));
+        req.runtimeRoot = temp.filePath("runtime");
+        req.install = true;
+        QVERIFY(QDir().mkpath(req.runtimeRoot + "/dev_hdd0"));
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto shared = req.runtimeRoot + "/dev_hdd0/game/BCES00195/USRDIR/PACK0104";
+        QVERIFY(QDir().mkpath(shared));
+        const auto misplaced = shared + "/POLPACK0105.edat";
+        QVERIFY(QFile::copy(built.path, misplaced));
+        const auto result = studio::installedPacks(req.runtimeRoot, req.titleId);
+        QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+        QCOMPARE(result.packs.size(), 2);
+        for (const auto &pack : result.packs) {
+            QCOMPARE(pack.number, 103);
+            QCOMPARE(pack.language, QString("ENG"));
+            QVERIFY(!pack.verificationIssues.isEmpty());
+            QVERIFY(pack.verificationIssues.last().contains("103"));
+            if (pack.titleId == "BCES00195") {
+                QCOMPARE(pack.verificationIssues.size(), 2);
+                QVERIFY(pack.verificationIssues.first().contains("PACK0103/ENGPACK0103.edat"));
+                QVERIFY(!pack.removalError.isEmpty());
+            } else {
+                QCOMPARE(pack.verificationIssues.size(), 1);
+                QVERIFY(pack.removalError.isEmpty());
+            }
+        }
+
+        QVERIFY(QFile::remove(misplaced));
+        Entries entries;
+        {
+            Archive archive(built.installedPath);
+            for (const auto &entry : archive.entries.keys()) {
+                const auto data = entry.endsWith("/addpackinfo.clu")
+                    ? script({Call{{"AddPackInfo"}, {104, "PACK0104", "Title", "Description", "1p", "4p", "8p"}}})
+                    : archive.read(entry);
+                entries << qMakePair(entry, data);
+            }
+        }
+        writeArchive(built.installedPath, entries);
+        const auto inconsistent = studio::installedPacks(req.runtimeRoot, req.titleId);
+        QCOMPARE(inconsistent.packs.size(), 1);
+        QCOMPARE(inconsistent.packs.first().number, 103);
+        QCOMPARE(inconsistent.packs.first().verificationIssues.size(), 1);
+        QVERIFY(inconsistent.packs.first().verificationIssues.first().contains("103"));
+    }
+    void automaticNumberChecksSavedAndSharedGamePacks() {
+        QTemporaryDir temp;
+        const auto output = temp.filePath("out");
+        const auto runtime = temp.filePath("runtime");
+        auto req = request(output);
+        req.number = 101;
+        req.categoryBase = 600;
+        req.namedOutput = true;
+        const auto saved = studio::buildPack(req);
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        const auto shared = runtime + "/dev_hdd0/game/BCES00195/USRDIR/PACK0102";
+        QVERIFY(QDir().mkpath(shared));
+        QVERIFY(write(shared + "/ENGPACK0102.edat", "occupies the shared game slot"));
+        QCOMPARE(studio::nextAvailablePackNumber(output, runtime, "BCUS98209", "ENG"), 103);
+        QCOMPARE(studio::nextAvailablePackNumber(output, runtime, "BCUS98209", "POL"), 101);
+        req.automaticNumber = true;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.number = studio::nextAvailablePackNumber(output, {}, "BCUS98209", "ENG");
+        QCOMPARE(req.number, 102);
+        const auto next = studio::buildPack(req);
+        QVERIFY2(next.ok(), qPrintable(next.error));
+        QVERIFY(next.categoryBase != saved.categoryBase);
+        QVERIFY(QFileInfo::exists(saved.path));
     }
     void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart() {
         QTemporaryDir temp;

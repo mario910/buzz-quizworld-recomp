@@ -2237,6 +2237,51 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Pakken inneholder for mange forskjellige musikklipp.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Det er ingen ledige kategori-ID-er for denne pakken.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>En annen pakke lagres i denne mappen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Det valgte pakkenummeret er nå i bruk. Åpne byggevinduet på nytt for å velge et ledig nummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Denne pakken er allerede installert. Velg et annet nummer eller bekreft erstatningen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Kunne ikke fastslå pakkens språk og nummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Arkivet bruker pakkenummer %1 og skal ligge på stien %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Registreringen av pakken stemmer ikke med nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Flere pakker på dette språket bruker nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Velg å lagre en kopi eller installere pakken.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2339,16 +2384,12 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
             <translation>Spillversjon</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Utdatakatalog</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Mappe for lagrede pakker</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Spillets runtime — for installasjon</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Installasjonen lagrer pakken i runtime og sikkerhetskopierer forrige versjon.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Lagre en .edat-kopi</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2371,12 +2412,12 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
             <translation>Avbryt</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Bygg .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Bygg</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Bygg og installer</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Installer i spillet</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2411,8 +2452,8 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
             <translation>Hoppet over %1 spørsmål uten det valgte språket.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Installasjon:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopi i spillet</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2453,6 +2494,116 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Velg en pakke å installere</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Lagret kopi</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Bruk et eget nummer for hver pakke du vil beholde i spillet på samme språk.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Pakken %1 er allerede installert. Installasjonen erstatter den og beholder en sikkerhetskopi.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatisk</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio velger det første ledige pakkenummeret.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Det er ingen ledige pakkenumre i de valgte mappene.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Erstatte den installerte pakken?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Erstatt pakke</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Administrer installerte pakker…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Installerte pakker</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Oppdater</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Spillspråk</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Gjenopprett fjernet pakke…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Fjern pakke</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Leser installerte pakker…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Ingen egendefinerte pakker er installert.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Fjerne den installerte pakken?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Pakken %1 flyttes til sikkerhetskopiene. Start spillet på nytt for å ta i bruk endringen.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Pakken er flyttet til sikkerhetskopiene.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Nummerkontroll</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Stemmer</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Problem funnet</translation>
         </message>
     </context>
     <context>

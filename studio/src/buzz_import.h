@@ -28,6 +28,8 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &langua
 BuzzPack buzzFilePack(const QString &path);
 SourceLanguages buzzLanguages(const QString &path);
 QStringList buzzArchiveLanguages(pack::Archive &archive);
+QString buzzPackTitle(pack::Archive &archive, const QString &language, int number);
+bool buzzPackRegisters(pack::Archive &archive, const QString &language, int number, const QString &folder);
 bool hasBuzzSourcePicture(const Question &question);
 int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QStringList &warnings,
                        const std::atomic_bool *cancel);

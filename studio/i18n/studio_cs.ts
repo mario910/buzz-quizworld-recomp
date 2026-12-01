@@ -2237,6 +2237,51 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Balíček obsahuje příliš mnoho různých hudebních ukázek.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Pro tento balíček nejsou volná ID kategorií.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>V této složce se ukládá jiný balíček.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Vybrané číslo balíčku je již obsazené. Znovu otevřete okno sestavení a vyberte volné číslo.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Tento balíček je již nainstalovaný. Vyberte jiné číslo nebo potvrďte nahrazení.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Jazyk a číslo balíčku se nepodařilo zjistit.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Archiv používá číslo balíčku %1 a patří do umístění %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Registrace balíčku neodpovídá číslu %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Více balíčků v tomto jazyce používá číslo %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Zvolte, zda chcete uložit kopii nebo nainstalovat balíček.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2339,16 +2384,12 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Verze hry</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Výstupní adresář</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Složka uložených balíčků</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Runtime hry — pro instalaci</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Instalace uloží sadu do runtime a zazálohuje předchozí verzi.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Uložit kopii .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2371,12 +2412,12 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Zrušit</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Sestavit .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Sestavit</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Sestavit a nainstalovat</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Nainstalovat do hry</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2411,8 +2452,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Přeskočeno otázek bez vybraného jazyka: %1.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Instalace:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopie ve hře</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2453,6 +2494,116 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Vyberte sadu k instalaci</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Uložená kopie</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Každému balíčku, který chcete ve hře ponechat ve stejném jazyce, přiřaďte jiné číslo.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Balíček %1 je již nainstalovaný. Instalace jej nahradí a vytvoří zálohu.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automaticky</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio vybere první volné číslo balíčku.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Ve vybraných složkách není volné číslo balíčku.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Nahradit nainstalovaný balíček?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Nahradit balíček</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Spravovat nainstalované balíčky…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Nainstalované balíčky</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Obnovit seznam</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Jazyk hry</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Obnovit odebraný balíček…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Odebrat balíček</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Načítání nainstalovaných balíčků…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Nejsou nainstalovány žádné vlastní balíčky.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Odebrat nainstalovaný balíček?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Balíček %1 bude přesunut do záloh. Změna se projeví po restartu hry.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Balíček byl přesunut do záloh.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Kontrola čísla</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Souhlasí</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Nalezen problém</translation>
         </message>
     </context>
     <context>

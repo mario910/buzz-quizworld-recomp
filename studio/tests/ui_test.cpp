@@ -452,12 +452,16 @@ class UiTest final : public QObject {
         QVERIFY(!find<QPushButton>(*dialog, "buildRecoverMedia"));
         find<QLineEdit>(*dialog, "buildTemplatePath")->setText(QFINDTESTDATA("fixtures/build-template.pak"));
         find<QLineEdit>(*dialog, "buildOutputPath")->setText(temp.filePath("output"));
+        QVERIFY(find<QCheckBox>(*dialog, "buildSaveCopy")->isChecked());
+        QVERIFY(!find<QCheckBox>(*dialog, "buildInstallInGame")->isChecked());
+        find<QCheckBox>(*dialog, "automaticPackNumber")->setChecked(false);
         find<QSpinBox>(*dialog, "buildPackNumber")->setValue(103);
         find<QSpinBox>(*dialog, "buildCategoryBase")->setValue(700);
         QSignalSpy finished(&controller, &StudioController::packFinished);
         QTest::mouseClick(find<QPushButton>(*dialog, "startPackBuild"), Qt::LeftButton);
         QTRY_COMPARE(finished.size(), 1);
         QCOMPARE(controller.lastBuild()["questions"].toInt(), 1);
+        QVERIFY(controller.lastBuild()["installedPath"].toString().isEmpty());
         QCOMPARE(controller.totalCount(), 2);
         dialog = find<QDialog>(window, "packResultDialog");
         QVERIFY(dialog && dialog->isVisible());
@@ -517,8 +521,12 @@ class UiTest final : public QObject {
         QVERIFY(build && build->isVisible());
         const auto templatePath = QFINDTESTDATA("fixtures/build-template.pak");
         const auto output = temp.filePath("keep-this-path");
+        find<QLineEdit>(*build, "buildPackName")->setText("Review pack");
         find<QLineEdit>(*build, "buildTemplatePath")->setText(templatePath);
         find<QLineEdit>(*build, "buildOutputPath")->setText(output);
+        find<QCheckBox>(*build, "buildSaveCopy")->setChecked(false);
+        find<QCheckBox>(*build, "buildInstallInGame")->setChecked(true);
+        find<QCheckBox>(*build, "automaticPackNumber")->setChecked(false);
         find<QSpinBox>(*build, "buildPackNumber")->setValue(415);
         find<QCheckBox>(*build, "buildAdvanced")->setChecked(true);
         find<QSpinBox>(*build, "buildCategoryBase")->setValue(732);
@@ -566,8 +574,11 @@ class UiTest final : public QObject {
         QTest::mouseClick(find<QPushButton>(*panel, "resumeBuildAfterReview"), Qt::LeftButton);
         QTRY_VERIFY((build = find<QDialog>(window, "buildPackDialog")) && build->isVisible());
         QVERIFY(!panel->isVisible());
+        QCOMPARE(find<QLineEdit>(*build, "buildPackName")->text(), QString("Review pack"));
         QCOMPARE(find<QLineEdit>(*build, "buildTemplatePath")->text(), templatePath);
         QCOMPARE(find<QLineEdit>(*build, "buildOutputPath")->text(), output);
+        QVERIFY(!find<QCheckBox>(*build, "buildSaveCopy")->isChecked());
+        QVERIFY(find<QCheckBox>(*build, "buildInstallInGame")->isChecked());
         QCOMPARE(find<QSpinBox>(*build, "buildPackNumber")->value(), 415);
         QCOMPARE(find<QSpinBox>(*build, "buildCategoryBase")->value(), 732);
         QVERIFY(find<QCheckBox>(*build, "buildAdvanced")->isChecked());
@@ -879,31 +890,195 @@ class UiTest final : public QObject {
         QCOMPARE(controller.packLanguage(), QString("en"));
         QCOMPARE(controller.current()["question"].toString(), QString("Which letter comes first?"));
 
-        // Build through the dialog.
+        // Build and install a named pack through the dialog.
+        localization.setLanguage("en");
+        QTRY_COMPARE(find<QPushButton>(window, "openLibraryButton")->text(), QString("Open"));
+        const auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
         window.openBuild();
         QTRY_VERIFY((dialog = find<QDialog>(window, "buildPackDialog")) && dialog->isVisible());
         find<QLineEdit>(window, "buildTemplatePath")->setText(QFINDTESTDATA("fixtures/build-template.pak"));
         find<QLineEdit>(window, "buildOutputPath")->setText(temp.filePath("packs"));
-        find<QSpinBox>(window, "buildPackNumber")->setValue(103);
-        find<QSpinBox>(window, "buildCategoryBase")->setValue(700);
+        find<QLineEdit>(window, "buildRuntimePath")->setText(runtime);
+        auto *saveCopy = find<QCheckBox>(*dialog, "buildSaveCopy");
+        auto *installInGame = find<QCheckBox>(*dialog, "buildInstallInGame");
+        auto *start = find<QPushButton>(*dialog, "startPackBuild");
+        QVERIFY(saveCopy && installInGame && start);
+        QCOMPARE(start->text(), QString("Build"));
+        saveCopy->setChecked(false);
+        QVERIFY(!start->isEnabled());
+        saveCopy->setChecked(true);
+        installInGame->setChecked(true);
+        find<QComboBox>(window, "buildTitleId")->setCurrentText("BCUS98209");
+        QVERIFY(find<QCheckBox>(*dialog, "automaticPackNumber")->isChecked());
+        QCOMPARE(find<QSpinBox>(*dialog, "buildPackNumber")->value(), 101);
+        find<QLineEdit>(window, "buildPackName")->setText("Hollywood: Film/TV");
+        QVERIFY(!find<QLabel>(window, "buildInstallWarning")->isVisible());
         QSignalSpy built(&controller, &StudioController::packFinished);
-        auto *start = find<QPushButton>(window, "startPackBuild");
         QVERIFY(start && start->isEnabled());
         QTest::mouseClick(start, Qt::LeftButton);
         QTRY_COMPARE_WITH_TIMEOUT(built.count(), 1, 10000);
         const auto builtPath = controller.lastBuild()["path"].toString();
         QVERIFY(QFileInfo::exists(builtPath));
-        QVERIFY(builtPath.endsWith("ENGPACK0103.edat"));
+        QVERIFY(builtPath.endsWith("/packs/PACK0101 - Hollywood_ Film_TV/ENGPACK0101.edat"));
+        const auto installedPath = controller.lastBuild()["installedPath"].toString();
+        QVERIFY(QFileInfo::exists(installedPath));
+        QVERIFY(installedPath.endsWith("/BCUS98209/USRDIR/PACK0101/ENGPACK0101.edat"));
+        QCOMPARE(controller.packTitle(), QString("Hollywood: Film/TV"));
         QCOMPARE(controller.current()["question"].toString(), QString("Which letter comes first?"));
         QTRY_VERIFY((dialog = find<QDialog>(window, "packResultDialog")) && dialog->isVisible());
+        const auto paths = find<QPlainTextEdit>(*dialog, "packResultPaths")->toPlainText();
+        QVERIFY(paths.contains("Saved copy\n" + QDir::toNativeSeparators(builtPath)));
+        QVERIFY(paths.contains("Game copy\n" + QDir::toNativeSeparators(installedPath)));
         dialog->close();
-        // The dialog fits the smallest supported window.
+        QTRY_VERIFY(!find<QDialog>(window, "packResultDialog"));
+
+        // The warning follows the selected installation target and pack number.
         window.resize(1120, 760);
         window.openBuild();
         QTRY_VERIFY((dialog = find<QDialog>(window, "buildPackDialog")) && dialog->isVisible());
+        auto *warning = find<QLabel>(*dialog, "buildInstallWarning");
+        QVERIFY(warning && !warning->isVisible());
+        find<QCheckBox>(*dialog, "buildInstallInGame")->setChecked(true);
+        QVERIFY(warning->isVisible());
+        QVERIFY(warning->text().contains("ENGPACK0101.edat"));
+        auto *automatic = find<QCheckBox>(*dialog, "automaticPackNumber");
+        auto *number = find<QSpinBox>(*dialog, "buildPackNumber");
+        QVERIFY(!automatic->isChecked());
+        QCOMPARE(number->value(), 101);
         find<QWidget>(window, "buildAdvanced")->setProperty("checked", true);
         QTRY_VERIFY(dialog->height() <= window.height() - 48);
+        find<QComboBox>(*dialog, "buildTitleId")->setCurrentText("BCES00647");
+        QVERIFY(!warning->isVisible());
+        find<QComboBox>(*dialog, "buildTitleId")->setCurrentText("BCUS98209");
+        QVERIFY(warning->isVisible());
+        QTimer::singleShot(0, dialog, [dialog] {
+            auto *confirmation = find<QMessageBox>(*dialog, "confirmPackReplacement");
+            QVERIFY(confirmation);
+            confirmation->reject();
+            QCOMPARE(confirmation->windowTitle(), QString("Replace installed pack?"));
+            const auto *cancel = confirmation->defaultButton();
+            QVERIFY(cancel);
+            QCOMPARE(cancel->text(), QString("Cancel"));
+        });
+        QTest::mouseClick(find<QPushButton>(*dialog, "startPackBuild"), Qt::LeftButton);
+        QCOMPARE(built.count(), 1);
+        QVERIFY(dialog->isVisible());
+        automatic->setChecked(true);
+        QCOMPARE(number->value(), 102);
+        QVERIFY(!warning->isVisible());
+        find<QLineEdit>(*dialog, "buildPackName")->setText("Pop Quiz");
+        auto *output = find<QLineEdit>(*dialog, "buildOutputPath");
+        const auto unusedOutput = temp.filePath("no-saved-copy");
+        output->setText(unusedOutput);
+        find<QCheckBox>(*dialog, "buildSaveCopy")->setChecked(false);
+        QVERIFY(!output->isEnabled());
+        QTest::mouseClick(find<QPushButton>(*dialog, "startPackBuild"), Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(built.count(), 2, 10000);
+        const auto second = controller.lastBuild();
+        QCOMPARE(second["number"].toInt(), 102);
+        QVERIFY(second["backupPath"].toString().isEmpty());
+        QVERIFY(second["path"].toString().isEmpty());
+        QVERIFY(!QFileInfo::exists(unusedOutput));
+        QVERIFY(QFileInfo::exists(second["installedPath"].toString()));
+        QVERIFY(QFileInfo::exists(installedPath));
+        QTRY_VERIFY((dialog = find<QDialog>(window, "packResultDialog")) && dialog->isVisible());
+        const auto installedOnlyPaths = find<QPlainTextEdit>(*dialog, "packResultPaths")->toPlainText();
+        QVERIFY(installedOnlyPaths.startsWith("Game copy\n"));
+        QVERIFY(!installedOnlyPaths.contains("Saved copy"));
+        auto *manage = find<QPushButton>(*dialog, "manageInstalledPacksFromResult");
+        QVERIFY(manage && manage->isVisible());
+        QCOMPARE(manage->text(), QString("Manage installed packs…"));
+        QTest::mouseClick(manage, Qt::LeftButton);
+        QTRY_VERIFY((dialog = find<QDialog>(window, "installedPacksDialog")) && dialog->isVisible());
+        auto *installedPacks = find<QTreeWidget>(*dialog, "installedPacksList");
+        QVERIFY(installedPacks);
+        QTRY_COMPARE(installedPacks->topLevelItemCount(), 2);
+        auto *firstPack = installedPacks->topLevelItem(0);
+        QCOMPARE(firstPack->text(0), QString("Hollywood: Film/TV"));
+        QCOMPARE(firstPack->text(1), QString("101"));
+        QVERIFY(firstPack->text(2).contains("en"));
+        QCOMPARE(firstPack->text(3), QString("BCUS98209"));
+        QCOMPARE(firstPack->text(4), QString("Matches"));
+        QCOMPARE(installedPacks->topLevelItem(1)->text(0), QString("Pop Quiz"));
+        const auto misplaced = QFileInfo(installedPath).dir().filePath("ENGPACK0104.edat");
+        QVERIFY(QFile::copy(installedPath, misplaced));
+        auto *refresh = find<QPushButton>(*dialog, "refreshInstalledPacks");
+        QVERIFY(refresh);
+        QTest::mouseClick(refresh, Qt::LeftButton);
+        QTRY_COMPARE(installedPacks->topLevelItemCount(), 3);
+        auto *misplacedRow = installedPacks->topLevelItem(1);
+        QCOMPARE(misplacedRow->text(1), QString("101"));
+        QCOMPARE(misplacedRow->text(4), QString("Issue found"));
+        installedPacks->setCurrentItem(misplacedRow);
+        auto *verification = find<QLabel>(*dialog, "installedPackVerification");
+        QVERIFY(verification && verification->isVisible());
+        QVERIFY(verification->text().contains("PACK0101/ENGPACK0101.edat"));
+        QVERIFY(QFile::exists(misplaced));
+        QVERIFY(QFile::remove(misplaced));
+        QTest::mouseClick(refresh, Qt::LeftButton);
+        QTRY_COMPARE(installedPacks->topLevelItemCount(), 2);
+        firstPack = installedPacks->topLevelItem(0);
+        QCOMPARE(firstPack->text(4), QString("Matches"));
+        installedPacks->setCurrentItem(firstPack);
+        auto *remove = find<QPushButton>(*dialog, "removeInstalledPack");
+        QVERIFY(remove && remove->isEnabled());
+        QTimer::singleShot(0, dialog, [dialog] {
+            auto *confirm = find<QMessageBox>(*dialog, "confirmRemoveInstalledPack");
+            QVERIFY(confirm);
+            confirm->reject();
+        });
+        QTest::mouseClick(remove, Qt::LeftButton);
+        QCOMPARE(installedPacks->topLevelItemCount(), 2);
+        QVERIFY(QFileInfo::exists(installedPath));
+        QTimer::singleShot(0, dialog, [dialog] {
+            auto *confirm = find<QMessageBox>(*dialog, "confirmRemoveInstalledPack");
+            QVERIFY(confirm);
+            for (auto *button : confirm->buttons()) {
+                if (confirm->buttonRole(button) == QMessageBox::DestructiveRole) {
+                    button->click();
+                    return;
+                }
+            }
+            confirm->reject();
+            QFAIL("The installed pack prompt is missing its remove action");
+        });
+        QTest::mouseClick(remove, Qt::LeftButton);
+        QTRY_COMPARE(installedPacks->topLevelItemCount(), 1);
+        QVERIFY(!QFileInfo::exists(installedPath));
+        QVERIFY(QFileInfo::exists(builtPath));
+        QVERIFY(QFileInfo::exists(second["installedPath"].toString()));
+        QVERIFY(find<QPushButton>(*dialog, "restoreRemovedPack")->isEnabled());
         dialog->close();
+        QTRY_VERIFY(!find<QDialog>(window, "installedPacksDialog"));
+        auto *manageAction = window.findChild<QAction *>("manageInstalledPacks");
+        QVERIFY(manageAction);
+        manageAction->trigger();
+        QTRY_VERIFY((dialog = find<QDialog>(window, "installedPacksDialog")) && dialog->isVisible());
+        QTRY_COMPARE(find<QTreeWidget>(*dialog, "installedPacksList")->topLevelItemCount(), 1);
+        dialog->close();
+        QTRY_VERIFY(!find<QDialog>(window, "installedPacksDialog"));
+
+        // New pack is visible in the header and still guards unsaved work.
+        auto *newPack = find<QPushButton>(window, "newPackButton");
+        QVERIFY(newPack && newPack->isVisible());
+        QCOMPARE(newPack->text(), QString("New pack"));
+        QVERIFY(controller.dirty());
+        QTimer::singleShot(0, &window, [&window] {
+            auto *prompt = window.findChild<QMessageBox *>();
+            QVERIFY(prompt);
+            for (auto *button : prompt->buttons()) {
+                if (prompt->buttonRole(button) == QMessageBox::DestructiveRole) {
+                    button->click();
+                    return;
+                }
+            }
+            prompt->reject();
+            QFAIL("The new-pack prompt is missing its discard action");
+        });
+        QTest::mouseClick(newPack, Qt::LeftButton);
+        QCOMPARE(controller.totalCount(), 0);
+        QVERIFY(!controller.dirty());
     }
 };
 QTEST_MAIN(UiTest)

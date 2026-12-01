@@ -38,7 +38,8 @@ QFrame#promo {
     border: 1px solid #59467b;
     border-radius: 10px;
 }
-QFrame#warningBar, QLabel#issues, QLabel#buildIssueDetails {
+QFrame#warningBar, QLabel#issues, QLabel#buildIssueDetails, QLabel#buildInstallWarning, QLabel#installWarning,
+QLabel#installedPackVerification {
     background: #3a2f22;
     color: #ffcf63;
     border: 0;

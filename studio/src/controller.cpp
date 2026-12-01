@@ -188,8 +188,11 @@ StudioController::~StudioController() {
 }
 QVariantMap StudioController::buildSettings() const {
     auto values = studio::suggestBuildSettings(model_.document.language);
-    if (model_.document.packExtra.contains("number"))
-        values["number"] = model_.document.packExtra["number"].toInt();
+    const int number = model_.document.packExtra["number"].toInt();
+    const bool hasNumber = number >= 101 && number <= 9999;
+    values["automaticNumber"] = !hasNumber;
+    if (hasNumber)
+        values["number"] = number;
     if (model_.document.packExtra.contains("category_base"))
         values["categoryBase"] = model_.document.packExtra["category_base"].toInt();
     return values;
@@ -225,10 +228,12 @@ void StudioController::startPackJob(
         const auto result = watcher->result();
         watcher->deleteLater();
         busy_ = false;
+        if (result.categoryBase)
+            rememberBuildSlots(result.number, result.categoryBase);
         buildCancel_.reset();
         lastBuild_ = result.map();
-        lastBuild_["fileUrl"] =
-            result.path.isEmpty() ? QString() : QUrl::fromLocalFile(result.path).toString();
+        const auto file = result.path.isEmpty() ? result.installedPath : result.path;
+        lastBuild_["fileUrl"] = file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
         emit busyChanged();
         emit buildProgressChanged();
         if (result.cancelled) {
@@ -262,34 +267,52 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
     request.titleId = options["titleId"].toString();
+    request.saveCopy = options.value("saveCopy", true).toBool();
     request.install = install;
     request.skipInvalid = options["skipInvalid"].toBool();
+    request.automaticNumber = options["automaticNumber"].toBool();
+    request.replaceInstalled = options.value("replaceInstalled", true).toBool();
+    const auto name = options["packName"].toString().trimmed();
+    if (!name.isEmpty()) {
+        setPackTitle(name);
+        request.namedOutput = true;
+    }
+    if (!request.automaticNumber)
+        rememberBuildSlots(request.number, request.categoryBase);
+    request.document = model_.document;
+    QSettings settings;
+    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg"})
+        if (options.contains(key))
+            settings.setValue("build/" + QString::fromLatin1(key), options.value(key));
+    if (!request.automaticNumber) {
+        settings.setValue("build/number", request.number);
+        settings.setValue("build/categoryBase", request.categoryBase);
+    }
+    startPackJob([request](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+        return studio::buildPack(request, progress, cancel);
+    });
+}
+void StudioController::rememberBuildSlots(int number, int categoryBase) {
     const auto before = model_.document.packExtra;
     auto after = before;
-    after["number"] = request.number;
-    after["category_base"] = request.categoryBase;
+    after["number"] = number;
+    after["category_base"] = categoryBase;
     if (before != after)
         history_.push(new Command(tr("Ustawienia paczki"), [this, before, after](bool forward) {
             model_.document.packExtra = forward ? after : before;
             notifyContent();
         }));
-    request.document = model_.document;
-    QSettings settings;
-    for (auto it = options.constBegin(); it != options.constEnd(); ++it)
-        settings.setValue("build/" + it.key(), it.value());
-    startPackJob([request](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
-        return studio::buildPack(request, progress, cancel);
-    });
 }
-void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId) {
+void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
+                                   bool replaceInstalled) {
     if (busy_ || !source.isLocalFile())
         return;
     const auto root = studio::localPath(runtimeRoot);
     QSettings settings;
     settings.setValue("build/runtimeRoot", root);
     settings.setValue("build/titleId", titleId);
-    startPackJob([source, root, titleId](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
-        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel);
+    startPackJob([source, root, titleId, replaceInstalled](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, replaceInstalled);
     });
 }
 void StudioController::cancelBuild() {
