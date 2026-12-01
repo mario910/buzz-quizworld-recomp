@@ -197,10 +197,20 @@ desktop reference and are excluded from that count. A separate input/geometry
 test agreed on the complete 256 KiB local store for 360 snapshots on x86-64
 and ARM64, including those two Polish inputs.
 
+On the Android 15 x86-64 emulator with ARM64 translation, the library from
+the APK also passed all 421 replays, with 372 jobs taking the native geometry
+path. BCUS98209 reached the game menu from a cold shader cache with the
+normal intro and audio enabled. Tapping the on-screen buzzer opened the
+game-type menu. Three further starts with the startup-only video skip reached
+the first menu. The Android surface and touch controls stayed in landscape.
+
 On Windows the four regional discs reached the first menu with the update
 profile. All 421 outputs matched the prior regional PC build. The Windows
 zero-padding policy accounts for 456 unused vertex-alignment bytes across
 51 recordings. Android keeps the captured padding with the mobile defaults.
+In an interleaved Windows replay benchmark the median time per image-41 job
+fell from 9.32 to 8.96 microseconds (11,151 executions per block, four blocks
+per build).
 
 Use an ARM64 CPU or an emulator implementing fused ARM floating-point
 instructions for arithmetic comparisons. Android 11's x86 app translator

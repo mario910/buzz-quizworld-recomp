@@ -77,6 +77,9 @@ public class BuzzActivity extends SDLActivity {
     @Override public void loadLibraries() {
         super.loadLibraries();
         nativeReady = true;
+        // SDL2 also reads its orientation hint on Android. A resizable Vulkan
+        // window otherwise overrides the manifest and switches to FULL_USER.
+        nativeSetenv("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight");
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             if (getIntent().getBooleanExtra("buzz_test_timeline", false)) {
                 if (getIntent().getIntExtra("buzz_test_seconds", 0) < 50)
