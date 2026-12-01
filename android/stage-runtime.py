@@ -1,6 +1,7 @@
-"""Stage a verified EU 1.00 desktop runtime for the Android hardware smoke test."""
+"""Stage a prepared runtime for its matching Quiz World Android APK."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shlex
@@ -10,13 +11,14 @@ import sys
 import tarfile
 import tempfile
 import uuid
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from launcher.game_profiles import identify
+from launcher.game_profiles import identify, UPDATE_102_LANGUAGES
 from launcher.model import title_id
 
 PACKAGE = "org.buzzrecomp.game"
-ACTIVITY = PACKAGE + "/.BuzzActivity"
+UPDATE_FAMILY = "quizworld-102-verified"
 STAGE = """set -eu
 mkdir -p files
 if [ -e files/runtime ]; then
@@ -74,11 +76,42 @@ def validate(dist):
             digest.update(chunk)
     title = title_id((runtime / "disc/PS3_GAME/PARAM.SFO").read_bytes())
     profile = identify(title, digest.hexdigest())
-    if profile.adapter_family != "quizworld-eu100":
-        raise ValueError("The debug APK expects the original EU 1.00 profile.")
+    if profile.adapter_family == UPDATE_FAMILY:
+        # Only the regional update banks belong to the install. Existing player
+        # profiles and other game data from the desktop runtime stay private.
+        patched = runtime / "dev_hdd0" / "game" / title / "USRDIR" / "Patched"
+        for path in (patched, *patched.parents):
+            if path == runtime:
+                break
+            if path.is_symlink() or getattr(path.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError(f"Runtime contains a link: {path}")
+        for language in ("GLOBAL", *UPDATE_102_LANGUAGES[title]):
+            for suffix in (".EDAT", "SCRIPTS.SDAT"):
+                bank = patched / (language + suffix)
+                info = bank.lstat()
+                if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 128 * 1024**2 or (
+                        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                    raise ValueError(f"Invalid update bank: {bank}")
+                size += info.st_size
+                entries.append(bank)
+    elif profile.adapter_family != "quizworld-eu100":
+        raise ValueError(f"Unsupported Android game profile: {profile.key}")
     if not (runtime / "dev_flash/sys/external/flashATRAC.pic").is_file():
         raise ValueError("The prepared firmware is missing flashATRAC.pic.")
     return entries, size, profile
+
+
+def check_apk(apk, profile):
+    with zipfile.ZipFile(apk) as archive:
+        marker = "assets/game-generation.json"
+        if marker not in archive.namelist():
+            # Only original EU APKs predate the embedded profile marker.
+            if profile.adapter_family == "quizworld-eu100":
+                return
+            raise ValueError("This APK has no 1.02 game profile.")
+        generated = json.loads(archive.read(marker).decode("utf-8-sig"))
+        if (generated.get("family"), generated.get("elf_sha256")) != (profile.adapter_family, profile.elf_sha256):
+            raise ValueError("The APK and runtime were prepared for different game executables.")
 
 
 def main():
@@ -91,7 +124,12 @@ def main():
     args = parser.parse_args()
     if not args.check and not args.apk:
         parser.error("--apk is required when staging to a device")
-    entries, size, profile = validate(args.dist.resolve(strict=True))
+    dist = args.dist.resolve(strict=True)
+    entries, size, profile = validate(dist)
+    if args.apk:
+        check_apk(args.apk, profile)
+    package = PACKAGE + (".update102" if profile.adapter_family == UPDATE_FAMILY else "")
+    activity = f"{package}/{PACKAGE}.BuzzActivity"
     print(f"{profile.key}: {size:,} bytes of game and firmware data.", flush=True)
     if args.check:
         return
@@ -105,7 +143,11 @@ def main():
     subprocess.run([*adb, "install", "-r", apk], check=True)
     # Allow for filesystem allocation overhead and the first boot's caches.
     required_kib = (size + 1023) // 1024 + 256 * 1024
-    remote = f"run-as {PACKAGE} sh -c {shlex.quote(STAGE)} buzz-stage {required_kib} {profile.elf_sha256}"
+    remote = f"run-as {package} sh -c {shlex.quote(STAGE)} buzz-stage {required_kib} {profile.elf_sha256}"
+    def archive_entries(archive):
+        for path in entries:
+            archive.add(path, arcname=path.relative_to(dist).as_posix())
+
     if os.name == "nt":
         # Windows adb reads shell stdin in text mode. A firmware or ELF byte
         # 0x1a truncates that stream. Push the archive through adb's binary
@@ -116,19 +158,17 @@ def main():
                 archive_path = Path(scratch) / "runtime.tar"
                 print("Creating the binary runtime archive for ADB push.", flush=True)
                 with tarfile.open(archive_path, mode="w") as archive:
-                    for path in entries:
-                        archive.add(path, arcname=f"runtime/{path.name}")
+                    archive_entries(archive)
                 subprocess.run([*adb, "push", archive_path, remote_archive], check=True)
                 subprocess.run([*adb, "shell", "-T", f"cat {remote_archive} | {remote}"], check=True)
         finally:
             subprocess.run([*adb, "shell", "rm", "-f", remote_archive], check=False)
-        subprocess.run([*adb, "shell", "am", "start", "-n", ACTIVITY], check=True)
+        subprocess.run([*adb, "shell", "am", "start", "-n", activity], check=True)
         return
     with subprocess.Popen([*adb, "shell", "-T", remote], stdin=subprocess.PIPE) as child:
         try:
             with tarfile.open(fileobj=child.stdin, mode="w|") as archive:
-                for path in entries:
-                    archive.add(path, arcname=f"runtime/{path.name}")
+                archive_entries(archive)
         except OSError:
             child.stdin.close()
             child.wait()
@@ -136,11 +176,11 @@ def main():
         child.stdin.close()
         if code := child.wait():
             raise subprocess.CalledProcessError(code, child.args)
-    subprocess.run([*adb, "shell", "am", "start", "-n", ACTIVITY], check=True)
+    subprocess.run([*adb, "shell", "am", "start", "-n", activity], check=True)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         sys.exit(f"Android staging stopped: {error}")

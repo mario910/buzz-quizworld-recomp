@@ -153,24 +153,20 @@ static inline void buzz_spurs_geometry_io_context256(
 // cursor. Specialize only the live byte counts of the image-41 transfers.
 static inline void buzz_spurs_copy_job_image(uint8_t* dst, const uint8_t* src, uint32_t bytes, int image)
 {
+#if defined(__aarch64__) || defined(__x86_64__) || defined(_M_X64)
+    // Full geometry images are 461 (disc) or 458 (update) groups of 128 bytes.
+    // The SDK may supply unaligned pointers or a shorter reusable suffix.
+    if (image == 41 && (bytes == 59008 || bytes == 58624)) {
+        for (unsigned at = 0; at < bytes; at += 128) {
 #if defined(__aarch64__)
-    // The EU geometry image has 461 complete 128-byte groups. Source and
-    // destination may be unaligned. Other image sizes use the SDK copy path.
-    if (image == 41 && bytes == 59008) {
-        for (unsigned at = 0; at < 59008; at += 128) {
             const uint8x16x4_t first = vld1q_u8_x4(src + at);
             const uint8x16x4_t next = vld1q_u8_x4(src + at + 64);
             vst1q_u8_x4(dst + at, first);
             vst1q_u8_x4(dst + at + 64, next);
-        }
-        return;
-    }
-#elif defined(__x86_64__) || defined(_M_X64)
-    // A fixed two-cache-line transfer permits unaligned native vector loads
-    // and stores. The runtime TU keeps its existing x86 ISA requirements.
-    if (image == 41 && bytes == 59008) {
-        for (unsigned at = 0; at < 59008; at += 128)
+#else
             __builtin_memcpy_inline(dst + at, src + at, 128);
+#endif
+        }
         return;
     }
 #endif

@@ -1,10 +1,17 @@
 # Android ARM64: build, install and validate
 
-The Android port currently supports **EU original-disc 1.00**, `arm64-v8a`,
-Android 10 / API 29 or newer and Vulkan. The generated guest ELF must have
-SHA-256 `6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8`.
-US and EU 1.02 desktop support does not imply Android support: Gradle rejects
-other generated profiles. The activity is landscape and uses SDL2.
+The ARM64 Vulkan port targets Android 10 (API 29) and later. Gradle builds a
+separate APK for each verified executable family. One 1.02 APK serves all
+four regional discs. Stage each disc with its own matching update banks.
+
+| Game | Supported discs | APK application ID |
+|---|---|---|
+| Original EU 1.00 | BCES00440, BCES00644, BCES00645, BCES00647 | `org.buzzrecomp.game` |
+| Update 1.02 | BCES00440, BCES00644, BCES00647, BCUS98209 | `org.buzzrecomp.game.update102` |
+
+The game-generation marker and completion adapter must match at build time.
+The staging helper checks the embedded executable identity before installation.
+Both apps can coexist and keep separate saves.
 The Android controls, accessibility labels, driver status and import errors use
 English; this does not change the language of the supplied game content.
 
@@ -96,12 +103,12 @@ binary itself. Generated data and source can be large; use local filesystem
 space for preparation, NDK intermediate objects and the APK. WSL builds work
 best with the prepared workspace/build outputs on its Linux filesystem.
 
-## 2. Prepare the EU 1.00 workspace
+## 2. Prepare the workspace for the selected game
 
 Use BuzzPrepare or `tools/prepare-game.py --dist` following
 [the import guide](../docs/game-import.md). Supply your own disc/ISO, firmware
-and local key file where required; do not select the EU 1.02 update for this
-Android target. Successful preparation produces a distribution and an isolated
+and local key file where required. For 1.02, also supply the matching regional
+update with its Patched language banks. Successful preparation produces a distribution and an isolated
 session `workspace`. They serve different purposes:
 
 - `WORKSPACE`: generated `port/recompiled`, `port/spu`,
@@ -126,8 +133,7 @@ SDL_SOURCE=/absolute/path/to/SDL-release-2.32.10
 
 ## 3. Generate the selected ARM adapters
 
-The following is the complete generator set for reference29, not a list of
-optional cumulative upgrades. Run the generators located **inside the prepared
+Use these generators for the selected game family. Run the generators located **inside the prepared
 workspace** so their root-relative outputs belong to that workspace:
 
 ```sh
@@ -136,18 +142,36 @@ cd "$WORKSPACE"
 "$PYTHON" tools/codegen/generate-image7-native.py
 "$PYTHON" tools/codegen/generate-image39-native.py
 "$PYTHON" tools/codegen/generate-image40-native.py
-"$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host
 "$PYTHON" tools/codegen/generate-video-idct.py --workspace "$WORKSPACE"
 cd "$CHECKOUT"
 ```
 
-For `mobile-cpu`, also generate its audio sources with the current checkout:
+From the prepared workspace, generate the geometry adapter for the matching
+guest register layout. The 1.02 profile also binds the regional PPU producers
+and completion code used by the studio controls.
 
 ```sh
-"$PYTHON" "$CHECKOUT/tools/codegen/generate-audio-compressor.py" --workspace "$WORKSPACE" --include-mixer --include-atrac
+cd "$WORKSPACE"
+family=$("$PYTHON" -c 'import json; print(json.load(open("analysis/game-generation.json", encoding="utf-8-sig"))["family"])')
+audio_args=()
+case "$family" in
+  quizworld-102-verified)
+    "$PYTHON" tools/codegen/generate-geometry-stagef.py --arm64 --update-host
+    "$PYTHON" tools/desktop_adapters.py --studio \
+      --completion "$WORKSPACE/analysis/native-completion/ppu_recomp_015.cpp" \
+      --output "$WORKSPACE/analysis/android-ppu-options.txt"
+    audio_args+=(--update-102) ;;
+  quizworld-eu100) "$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host ;;
+  *) echo "Unsupported Android profile: $family" >&2; exit 1 ;;
+esac
+# Additional audio adapters for mobile-cpu
+"$PYTHON" tools/codegen/generate-audio-compressor.py --include-mixer --include-atrac "${audio_args[@]}"
+cd "$CHECKOUT"
 ```
 
-The full geometry adapter is
+The 1.02 adapter is `analysis/stagef-geometry-arm64/spu_recomp.c`. Its retained
+fallbacks use the 1.02 lift. Image 41 stages a 58,624-byte binary on 1.02 and
+a 59,008-byte binary on 1.00. The full 1.00 geometry adapter is
 `analysis/native-geometry/phase3-host-arm64/spu_recomp.c`. Both
 `buzzNeonGeometryDriver=true` and `buzzNeonHostGeometry=true` are required.
 Its own adapter metadata must agree with CMake's `PORT_GEOMETRY_HOST_NEON`;
@@ -162,6 +186,27 @@ Unsupported jobs use the original whole-job fallback before external writes.
 SPU extended floating-point values retain exact repair; this is not unchecked
 fast-math. The selected Image7/36 leaves, Image39/40 checked arithmetic and
 video IDCT adapter are separate from the full geometry driver.
+
+### Verification on update 1.02
+
+The APK's ARM64 library was loaded with the Android 11 AOSP libraries under
+QEMU AArch64. All 421 completed image-41 replays matched the recorded DMA
+order, addresses, payload bytes and final controls. This includes 63 held-out
+jobs with blend streams. Two additional Polish recordings time out in the
+desktop reference and are excluded from that count. A separate input/geometry
+test agreed on the complete 256 KiB local store for 360 snapshots on x86-64
+and ARM64, including those two Polish inputs.
+
+On Windows the four regional discs reached the first menu with the update
+profile. All 421 outputs matched the prior regional PC build. The Windows
+zero-padding policy accounts for 456 unused vertex-alignment bytes across
+51 recordings. Android keeps the captured padding with the mobile defaults.
+
+Use an ARM64 CPU or an emulator implementing fused ARM floating-point
+instructions for arithmetic comparisons. Android 11's x86 app translator
+returned zero for a fused multiply-add with exact result 0x337ffffe and
+introduced differences in a geometry replay. Hardware frame rate requires
+a device measurement.
 
 ## 4. Build a performance candidate or reference29
 
@@ -248,13 +293,14 @@ Unlock the phone and authorize ADB. For a fresh install/runtime:
 
 ```sh
 adb devices -l
-"$PYTHON" android/stage-runtime.py --check "$DIST"
+"$PYTHON" android/stage-runtime.py --check "$DIST" --apk android/app/build/outputs/apk/debug/app-debug.apk
 "$PYTHON" android/stage-runtime.py "$DIST"   --apk android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Use `--serial` when several devices are connected. The helper verifies the
 EU title/ELF, installs the debug APK, checks free space and streams data into
-`/data/data/org.buzzrecomp.game/files/runtime`. It **refuses to replace an
+`files/runtime` under the selected app ID. For 1.02 it includes the verified
+`dev_hdd0/game/<TITLE_ID>/USRDIR/Patched` banks. It **refuses to replace an
 existing runtime**; it is not an update/merge command. Windows staging uses a
 temporary archive and `adb push`, requiring room for an extra runtime copy
 on host and phone. Binary data must not be piped through Windows PowerShell's
@@ -263,10 +309,11 @@ text redirection; use the helper or Python byte streams.
 For a new APK on an already staged phone, preserve data with:
 
 ```sh
-adb shell am force-stop org.buzzrecomp.game
+app=org.buzzrecomp.game.update102  # use org.buzzrecomp.game for EU 1.00
+adb shell am force-stop "$app"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.buzzrecomp.game/.BuzzActivity
-adb shell run-as org.buzzrecomp.game tail -n 80 files/runtime/game-error.log
+adb shell am start -n "$app/org.buzzrecomp.game.BuzzActivity"
+adb shell run-as "$app" tail -n 80 files/runtime/game-error.log
 ```
 
 Use the same signing identity for updates; an incompatible signature cannot

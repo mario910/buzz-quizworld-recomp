@@ -60,7 +60,7 @@ int main()
             assert(ls[i] == (clear && i >= context ? 0 : 0xa5));
         }
     }
-    for (unsigned length : {59007u, 59008u, 59009u}) {
+    for (unsigned length : {58623u, 58624u, 58625u, 59007u, 59008u, 59009u}) {
         for (unsigned source_slack : {0u, 1u, 15u}) {
             const auto* src = source_end - length - source_slack;
             for (unsigned destination_slack : {0u, 1u, 15u}) {

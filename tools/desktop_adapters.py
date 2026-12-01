@@ -14,7 +14,7 @@ def python(tool, *args):
 
 
 def desktop_options(*, native_ppu=False, studio=False, completion=None, native_records=False, ppu_columns="none", media_cpu=False, update_audio=False, video_cpu=False, audio_x86_rtz=False,
-                    renderer_cpu=False, renderer_bundle=False, geometry_cpu=False, geometry_index_cache=False):
+                    renderer_cpu=False, renderer_bundle=False, geometry_cpu=False, geometry_index_cache=False, update_geometry=False):
     analysis = ROOT / "analysis"
     options = {"PORT_PPU_KERNEL_DIR": ""}
     options["PORT_SPU_RECORDS_DIR"] = ""
@@ -70,6 +70,12 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
                    "BUZZ_RENDERER_WAIT_TRACE", "BUZZ_SPURS_EXECUTION_TRACE",
                    "BUZZ_PRODUCER_DEPENDENCY_TRACE", "BUZZ_PPU_WORD_WAIT_TRACE"):
         options[option] = "OFF"
+    if update_geometry:
+        options["BUZZ_SPURS_DIRECT_INPUTS"] = "ON"
+        for option in ("BUZZ_GEOMETRY_INDEX_SEQUENTIAL", "BUZZ_GEOMETRY_INDEX_BATCHED",
+                       "BUZZ_GEOMETRY_DEFERRED_CLIP", "BUZZ_GEOMETRY_LAZY_ATTRIBUTES"):
+            options[option] = "ON"
+    options["BUZZ_GEOMETRY_MOBILE_KERNELS"] = "ON" if update_geometry else "OFF"
     # Deck ABBA (2026-11-13): menu +0.9%, question rounds +1.7%, identical captures.
     if renderer_bundle:
         for option in ("BUZZ_RSX_METHOD_FASTPATH", "BUZZ_RENDERER_STATE_PACKETS",
@@ -98,5 +104,5 @@ if __name__ == "__main__":
                               update_audio=args.update_audio, video_cpu=args.native_video,
                               audio_x86_rtz=optimized or args.update_audio,
                               renderer_cpu=renderer, renderer_bundle=renderer,
-                              geometry_cpu=optimized or args.update_geometry)
+                              geometry_cpu=optimized or args.update_geometry, update_geometry=args.update_geometry)
     args.output.write_text("".join(f"-D{key}={value}\n" for key, value in options.items()), encoding="utf-8")
