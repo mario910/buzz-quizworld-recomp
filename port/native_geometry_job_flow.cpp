@@ -2244,3 +2244,97 @@ extern "C" void buzz_geometry_job_native_start(spu_context* ctx, const buzz_geom
 #endif
     SPU_RET(ctx);
 }
+
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+#include "native_geometry_update.h"
+
+namespace {
+thread_local const spu_context* update_owner = nullptr;
+thread_local buzz::GeometryJobSetup update_setup;
+}
+
+extern "C" void buzz_geometry_update_run(spu_context* ctx, buzz_geometry_job_fn driver,
+                                         const buzz_geometry_job_functions* functions)
+{
+    if (buzz_geometry_job_mode() != 1 || !buzz_geometry_job_host_pipeline_enabled() ||
+        update_owner || !buzz_native_job_eligible(ctx, 41, 0x1c30)) {
+        driver(ctx);
+        return;
+    }
+    const bool outer = buzz::read_geometry_job_setup(*ctx, update_setup, nullptr, false, 0xe500);
+    if (!outer && !buzz::read_geometry_job_entry(*ctx, update_setup.entry, nullptr, 0xe500)) {
+        driver(ctx);
+        return;
+    }
+    if (outer) buzz::geometry_host_blend_request() = {ctx, &update_setup};
+    const bool prepared = buzz::prepare_geometry_host_job(*ctx, update_setup.entry, worker_host_job());
+    buzz::geometry_host_blend_request() = {};
+    if (!prepared) {
+        driver(ctx);
+        return;
+    }
+    update_owner = ctx;
+    if (outer) {
+        buzz::GeometryContextState state;
+        const char* reason = nullptr;
+        buzz::commit_geometry_job_setup(*ctx, update_setup);
+        buzz::materialize_geometry_job_initial_call(*ctx, update_setup);
+        if (!buzz::initialize_geometry_context(*ctx, update_setup.initialization, state, &reason))
+            buzz_geometry_job_native_fail(ctx, reason);
+        NativePipelineScope scope(ctx);
+        buzz::GeometryPipeline pipeline(*ctx, *functions, update_setup, nullptr, &worker_host_job());
+        pipeline.run();
+        update_owner = nullptr;
+        buzz_geometry_job_host_pipeline_result();
+        SPU_RET(ctx);
+    }
+    // Optional metadata and STOP descriptors retain their own setup and exits.
+    const unsigned link = ctx->gpr[0]._u32[0];
+    driver(ctx);
+    spu_drain_call(ctx, link);
+    update_owner = nullptr;
+    buzz_geometry_job_host_pipeline_result();
+}
+
+extern "C" void buzz_geometry_update_reserve_lane(spu_context* ctx, u128 command)
+{
+    spu_coh_set_holderless(1);
+    buzz_geometry_job_wrch(ctx, MFC_Cmd, command);
+    spu_coh_set_holderless(0);
+}
+
+extern "C" void buzz_geometry_update_register_lane(spu_context* ctx)
+{
+    spu_coh_reserve_late(ctx, ctx->resv_valid ? vm_base + ctx->resv_ea : nullptr);
+}
+
+extern "C" void buzz_geometry_update_ring(spu_context* ctx, buzz_geometry_job_fn reference, buzz_geometry_job_fn native)
+{
+    buzz::GeometryRing plan;
+    if (ctx != native_pipeline_context || !buzz_geometry_job_ring_enabled() || !buzz::read_geometry_ring(*ctx, plan)) {
+        reference(ctx);
+        return;
+    }
+    native(ctx);
+    const unsigned frontier = ctx->pc == 0x3d68 || ctx->pc == 0x4008 ? ctx->pc : 0;
+    buzz_geometry_job_ring_result(frontier, 0);
+    buzz_geometry_job_output_result(BUZZ_GEOMETRY_JOB_RING, !frontier, 0);
+}
+
+extern "C" int buzz_geometry_update_active(const spu_context* ctx)
+{
+    return update_owner == ctx;
+}
+
+extern "C" void buzz_geometry_update_indices(spu_context* ctx)
+{
+    auto& job = worker_host_job();
+    buzz::commit_geometry_host_job_data(*ctx, update_setup.entry, job);
+    ctx->gpr[3] = spu_ila(job.indices.triangles * 3);
+}
+
+extern "C" void buzz_geometry_update_vertices(spu_context* ctx)
+{
+    buzz::commit_geometry_host_job_vertices(*ctx, update_setup.entry, worker_host_job());
+}
+#endif

@@ -52,10 +52,10 @@ inline bool geometry_host_index_codec_matches(const spu_context& c)
 #if BUZZ_GEOMETRY_MOBILE_KERNELS
     static constexpr auto bytes = geometry_codec_bytes(tables);
     for (unsigned i=0; i<bytes.size(); ++i)
-        if (memcmp(c.ls+tables[i].at,bytes[i].data(),16)) return false;
+        if (memcmp(c.ls + geometry_table_lsa(tables[i].at),bytes[i].data(),16)) return false;
 #else
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
-        if (geometry_job_be32(c.ls + table.at + lane * 4) != table.word[lane]) return false;
+        if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return false;
 #endif
     // The original two-triangle shuffle tables implement precisely these
     // four edge rules. Validate that definition, without using SPU shuffles
@@ -84,7 +84,7 @@ inline bool geometry_host_index_codec_matches(const spu_context& c)
         return expected;
     }();
     // Compare all guest bytes on every call; no pointer-based admission cache.
-    return memcmp(c.ls + 0xd690, edge_tables.data(), edge_tables.size()) == 0;
+    return memcmp(c.ls + geometry_table_lsa(0xd690), edge_tables.data(), edge_tables.size()) == 0;
 }
 inline bool decode_geometry_host_indices_uncached(const spu_context& c, const GeometryJobEntry& e,
     GeometryHostIndexData& output, const char** reason = nullptr)

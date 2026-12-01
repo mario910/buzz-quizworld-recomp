@@ -28,7 +28,13 @@
 #include <cstdlib>
 #include <memory>
 
-extern "C" __attribute__((weak)) void buzz_job_6eba_spu_func_00000BF8(spu_context*);
+// These leaves have the same SPU call ABI in the two pinned images.
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+#define BUZZ_BLEND_LEAF(disc, update) buzz_job_6eba_spu_func_0000##update
+#else
+#define BUZZ_BLEND_LEAF(disc, update) buzz_job_6eba_spu_func_0000##disc
+#endif
+extern "C" __attribute__((weak)) void BUZZ_BLEND_LEAF(0BF8, 0C18)(spu_context*);
 #include "native_geometry_host_blend_native.h"
 
 namespace buzz {
@@ -146,7 +152,7 @@ inline bool admit_geometry_host_blend(const GeometryJobSetup& setup, const Geome
     auto reject = [&](const char* why) { if (reason) *reason = why; return false; };
     const GeometryJobEntry& e = setup.entry;
     const unsigned count = geometry_host_blend_count(e);
-    if (!geometry_host_blend_enabled() || !buzz_job_6eba_spu_func_00000BF8)
+    if (!geometry_host_blend_enabled() || !BUZZ_BLEND_LEAF(0BF8, 0C18))
         return reject("host job additional blend streams");
     if (count > 128) return reject("host blend stream count");
     // The blend decodes into the extra table the configuration reserves.
@@ -259,7 +265,7 @@ inline bool run_geometry_host_blend(spu_context& c, const GeometryJobSetup& setu
         return reject("host blend LS layout");
     snapshot.take(c, context, context + 0x190);
     snapshot.take(c, sp - 0x800, sp + 0x40);
-    snapshot.take(c, 0xdf00, 0xe500);
+    snapshot.take(c, geometry_table_lsa(0xdf00), geometry_table_lsa(0xdf00) + 0x600);
 
     // Context initialization writes only the context, so the work range is
     // saved after it. The host blend never writes the attribute tables: they
@@ -337,7 +343,7 @@ inline bool run_geometry_host_blend(spu_context& c, const GeometryJobSetup& setu
     r[8] = spu_il(0); r[8]._u32[0] = sp + 32;
     r[9] = r[5];
     geometry_host_blend_check(c, context, state, recipe, e);
-    c.pc = 0xbf8;
+    c.pc = geometry_image_value(0xbf8, 0xc18);
     // BUZZ_GEOMETRY_HOST_BLEND_NATIVE=2: also compute the blend on a host
     // copy of the tables and compare it with the original after read-back.
     GeometryHostBlendNative native;
@@ -349,7 +355,7 @@ inline bool run_geometry_host_blend(spu_context& c, const GeometryJobSetup& setu
         native.data = &data;
         geometry_host_blend_switch() = {materialize, &tables};
         geometry_host_blend_native() = &native;
-        geometry_command_call(c, geometry_host_blend_native_entry, 0x25c4);
+        geometry_command_call(c, geometry_host_blend_native_entry, geometry_image_value(0x25c4, 0x25d4));
         geometry_host_blend_native() = nullptr;
         geometry_host_blend_note(native);
     } else if (compare) {
@@ -360,10 +366,10 @@ inline bool run_geometry_host_blend(spu_context& c, const GeometryJobSetup& setu
         }
         native.recipe = &recipe; native.data = copy.get();
         geometry_host_blend_native() = &native;
-        geometry_command_call(c, geometry_host_blend_compare_entry, 0x25c4);
+        geometry_command_call(c, geometry_host_blend_compare_entry, geometry_image_value(0x25c4, 0x25d4));
         geometry_host_blend_native() = nullptr;
     } else
-    geometry_command_call(c, buzz_job_6eba_spu_func_00000BF8, 0x25c4);
+    geometry_command_call(c, BUZZ_BLEND_LEAF(0BF8, 0C18), geometry_image_value(0x25c4, 0x25d4));
 
     if (review) {
         // Diagnostic: every LS range the call changed, relative to its anchors.
@@ -402,3 +408,5 @@ inline bool run_geometry_host_blend(spu_context& c, const GeometryJobSetup& setu
     return true;
 }
 } // namespace buzz
+
+#undef BUZZ_BLEND_LEAF

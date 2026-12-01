@@ -34,12 +34,12 @@ inline bool read_geometry_output_layout(const spu_context& ctx, uint32_t context
     layout.configuration = geometry_output_quad(ctx, context);
     layout.format = ctx.ls[context + 4];
     layout.vertices = geometry_job_be16(ctx.ls + context + 8);
-    layout.dispatch_lsa = (0x4104 + 4 * layout.format) & ~15u;
+    layout.dispatch_lsa = (geometry_image_value(0x4104, 0x409c) + 4 * layout.format) & ~15u;
     layout.dispatch = geometry_output_quad(ctx, layout.dispatch_lsa);
     if (layout.format < 4) {
         static constexpr uint32_t offsets[] = {0x68, 0x60, 0x58, 0x58};
         static constexpr uint32_t strides[] = {12, 20, 24, 24};
-        if (geometry_job_be32(ctx.ls + 0x4104 + 4 * layout.format) != offsets[layout.format]) return false;
+        if (geometry_job_be32(ctx.ls + geometry_image_value(0x4104, 0x409c) + 4 * layout.format) != offsets[layout.format]) return false;
         layout.stride = strides[layout.format];
         layout.stride_vector = spu_il(int(layout.stride));
     } else {
@@ -92,8 +92,8 @@ inline u128 geometry_output_vertex_bytes(const GeometryOutputLayout& layout)
 inline void materialize_geometry_output_stride(spu_context& ctx, const GeometryOutputLayout& layout)
 {
     const u128 selector = spu_andi(spu_rotqbyi(layout.configuration, 1), 255);
-    ctx.gpr[13] = spu_ila(0x40d0); ctx.gpr[12] = spu_link(0x40d0);
-    ctx.gpr[10] = spu_shli(selector, 2); ctx.gpr[11] = spu_ila(0x4104);
+    ctx.gpr[13] = spu_ila(geometry_image_value(0x40d0, 0x4068)); ctx.gpr[12] = spu_link(geometry_image_value(0x40d0, 0x4068));
+    ctx.gpr[10] = spu_shli(selector, 2); ctx.gpr[11] = spu_ila(geometry_image_value(0x4104, 0x409c));
     ctx.gpr[6] = spu_clgti(selector, 3); ctx.gpr[79] = spu_sf(ctx.gpr[13], ctx.gpr[12]);
     ctx.gpr[7] = spu_a(ctx.gpr[11], ctx.gpr[79]); ctx.gpr[5] = spu_a(ctx.gpr[10], ctx.gpr[7]);
     ctx.gpr[9] = layout.dispatch;
@@ -136,7 +136,7 @@ inline void measure_geometry_output(spu_context& ctx, const GeometryOutputSize& 
     spu_ls_write128(&ctx, size.stack - 32, ctx.gpr[81]);
     spu_ls_write128(&ctx, size.stack - 64, stack);
     ctx.gpr[1] = spu_ai(stack, -64);
-    ctx.gpr[0] = spu_link(0x2bb8);
+    ctx.gpr[0] = spu_link(geometry_image_value(0x2bb8, 0x2bc8));
     materialize_geometry_output_stride(ctx, size.layout);
     ctx.gpr[7] = size.layout.configuration; ctx.gpr[9] = spu_ai(size.indices, 7);
     ctx.gpr[8] = spu_andi(ctx.gpr[9], -8); ctx.gpr[6] = spu_a(ctx.gpr[8], ctx.gpr[8]);

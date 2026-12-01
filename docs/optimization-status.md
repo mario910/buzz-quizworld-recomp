@@ -13,7 +13,8 @@ at compile time. Most environment options are cached: change them before launch.
 | Configuration | Enabled behavior | What it does not imply |
 |---|---|---|
 | Bare CMake / Gradle | Source defaults in the generated tables; shared unconditional adapters below | Not the tested phone profile; most optional Android paths default to false |
-| Supported Windows EU/US 1.00 native build | Hash-bound geometry/animation/completion adapters and region-bound `eu100-vulkan-native-v1` / `us100-vulkan-native-v1` defaults when CMake's qualification checks pass | Does not enable every `BUZZ_RENDERER_*` experiment; EU 1.02 has separate bindings and no full disc-job profile |
+| Supported Windows EU/US 1.00 native build | Hash-bound geometry/animation/completion adapters and region-bound `eu100-vulkan-native-v1` / `us100-vulkan-native-v1` defaults when CMake's qualification checks pass | Does not enable every `BUZZ_RENDERER_*` experiment; 1.02 uses the separate bindings below |
+| Quiz World 1.02 desktop Vulkan/AVX2 | BCES00440, BCES00644, BCES00647 and BCUS98209 share the same executable. The build includes regional PPU kernels, native completion, Image 39 bounds, requests and six RSX command writers, host animation, geometry data and command publication, video IDCT and MultiStream compressor/mixer/ATRAC | The desktop update also binds the common job preamble, ring allocator, weighted blend streams and seven geometry fallback kernels. Mobile performance requires separate qualification |
 | Linux x86-64 preparation build | Shared runtime/renderer improvements; exact options from `tools/build-linux.py` and its generated cache | Not the Android NEON profile; a reused cache can retain research options |
 | Android phone reference 29 | Every choice explicitly listed in [reference29.properties](../android/profiles/reference29.properties); NEON host geometry, selected audio/video leaves, renderer and scheduler options | A comparison baseline, not independently proven wins for every enabled switch; Turnip is a separate runtime driver selection |
 | Android deferred-clip experiment (30) | Reference29 plus `buzzGeometryDeferredClip=true` | Not promoted: repeated phone tests did not show a whole-game FPS benefit; default remains false |
@@ -23,6 +24,144 @@ menu and Turnip: reference29 19.52 FPS, deferred-clip 19.42 FPS; P95 78.14 versu
 80.11 ms. The difference was smaller than the run-to-run spread. Stable 30 FPS
 is not achieved by this profile. A faster isolated kernel does not establish
 higher game FPS. Private traces/APKs remain outside Git.
+
+## Regional 1.02 desktop verification
+
+All four regional PKGs produced identical decrypted executables. The initial
+Windows 1.02 build (SHA-256 prefix `3f3e132b`) ran on a Ryzen 9 7900 and RTX
+4060 Ti at 1280×720 in a connected RDP session. Each edition ran twice, in
+reverse order on the second pass. Each launch used fresh runtime data, skipped
+intro movies, disabled the frame limit and selected the main Play a game menu.
+All 1,230 half-second samples recorded one game process and zero build tools.
+
+The 40–60 second window used presentations and intervals from `BUZZ_RENDER_PERF`.
+Screenshots at 60.3 seconds confirmed the menu. The animated background camera
+advanced at slightly different times. Combined FPS uses total presentations
+divided by total measured time. P95 uses pooled frame intervals from both runs.
+
+| Disc and update | First run FPS | Reverse run FPS | Combined FPS | P95 interval |
+|---|---:|---:|---:|---:|
+| BCES00440 1.02, GBR | 99.19 | 97.64 | 98.41 | 13.19 ms |
+| BCES00644 1.02, INE | 104.43 | 102.84 | 103.63 | 13.04 ms |
+| BCUS98209 1.02, USA | 96.97 | 98.52 | 97.74 | 13.19 ms |
+| BCES00647 1.02, RUS | 95.03 | 99.47 | 97.25 | 13.17 ms |
+| BCES00644 1.00, INE | 119.93 | 121.30 | 120.62 | 12.61 ms |
+
+The fastest of the three new regions averaged 6.0% more presentations per
+second than the slowest. Restricting the window to 40–50 seconds gave 97.8,
+100.2 and 97.2 FPS for Australia, Western Europe and USA. Western European
+1.02 averaged 14.1% below its disc build over the full window. Round frame
+times require separate measurements.
+
+Image 39 replay checked 152 submissions. Of those, 55 had identical inputs
+throughout and 97 saw concurrent input changes. The mixer, compressor and
+ATRAC adapters passed 800 live comparisons across 50 DSP entry points on
+the US installation. All six Image 39 command writers are bound to the update.
+The 1.02 Image 41 adapter enters the native outer driver after context
+initialization on admitted jobs. The two versions assign different registers
+to the vertex-output record and allocation flags. The adapter binds these
+registers, publication return addresses and read-only command tables to the
+update. Both builds size and publish indices and vertices and emit RSX command
+buffers on the host. The initial update implementation retained its original
+ring allocator and additional blend streams. The 1.02 Windows profile also enables the disc's
+unindexed vertex padding policy. In 240 captures from Australia, Western
+Europe and the US, transfer addresses, sizes, logical payloads and exit controls
+matched the original. In 31 jobs, 292 unindexed alignment bytes were zeroed.
+
+### Eastern Europe 1.00 and 1.02 in the Polish menu
+
+The November 28 A–B–B–A used the same BCES00647 disc and Polish bank in a
+disconnected Windows session. The update EXE SHA-256 starts with `03a5141c`.
+One game ran at a time on the RTX 4060 Ti using Vulkan mailbox presentation.
+The WTS session and protocol, active console ID, game count and build-tool
+count stayed constant in all 492 half-second samples. All four screenshots
+showed “Zagraj w grę” immediately after the measured 40–60 s window.
+
+| Version | Runs in order | Combined FPS | P95 interval |
+|---|---|---:|---:|
+| 1.00 | A1 102.62, A2 102.63 | 102.63 | 13.87 ms |
+| 1.02 | B1 94.79, B2 95.83 | 95.31 | 14.28 ms |
+
+The update presented 7.1% fewer frames per second in this scene. Of 120 Polish
+menu geometry submissions, 98 reproduced every byte on both paths and 20
+differed only in unindexed vertex padding. Two submissions reached the offline
+replay timeout on both paths and are excluded from that comparison.
+
+### Updated geometry bindings
+
+The desktop 1.02 adapter now prepares the common job frame and context on the
+host. The update relocates the input pointer table to `0xE380` and exchanges
+the allocation and vertex-record registers. Optional metadata transfers and
+STOP descriptors retain the original setup. The ring allocator uses the
+update's instruction ordering and registers, including reservation handling
+on the reporting paths. A comparison against the original covered 5,820
+register, local-store, ordered I/O and exit cases.
+
+Weighted blend streams now use the shared host decoder, weighted scatter
+and normalization. The 1.02 list controller also reproduces the running
+status set by the original interpreter handoff at `0x0D60`. All 160 morph
+jobs captured from a scripted US 1.02 session reproduced the ordered DMA data and
+exit controls. In three jobs only unindexed vertex alignment bytes changed.
+All 66 additional fixtures made from 1.00 morph inputs matched the 1.02
+reference exactly. These fixtures are separate from the 160 live captures.
+
+The update relocates the Image 38 gather job's DMA size mask from
+`0x09C4` to `0x09B4`. Its native adapter matched all 1,903 ordered transfers
+and exit controls on 52 Polish captures. Image 34 also resumes directly at
+`0x1498` and `0x1EC0`. Indirect resumes preserve the previous interpreter
+handoff's SPU status. All 80 reference captures matched, including 2,560
+transfers and the final status.
+
+Both builds enable the seven desktop geometry kernel families (mask
+`0x33B`). Outside the whole-job host path, the 1.02 bindings use the update's
+register allocation and scheduled operations with local vectors and direct
+SIMD local-store reads and writes. On 400 captured update jobs, 185,346
+individual block comparisons matched every register, local-store byte and
+continuation across all seven families.
+
+After binding the gather job, the two indirect continuations and the common
+geometry preamble, the Polish A–B–B–A runs measured 101.26, 97.55, 98.15
+and 102.86 FPS. Combined FPS was 102.06 on disc and 97.85 on update (4.1%
+lower). P95 frame intervals were 13.91 and 14.15 ms respectively. The same
+Polish menu, GPU and disconnected WTS session were verified for all four
+runs. The measured update executable's SHA-256 starts with `1d939f86`.
+
+### Final four-region Windows comparison
+
+Each row pairs a region's disc executable with its own resources and 1.02
+package. The three European/Australian discs share a 1.00 ELF. The US disc
+has a separate 1.00 ELF (`fb78b9e6`), used to build its own reference. All
+four 1.02 installations used Windows executable `3aa501909d36`. Its native
+geometry execution counter also reports completed update jobs to replay.
+
+| Edition and language bank | 1.00 FPS | 1.02 FPS | Change | 1.00 P95 | 1.02 P95 |
+|---|---:|---:|---:|---:|---:|
+| Eastern Europe, POL | 103.39 | 94.21 | −8.9% | 13.76 ms | 14.33 ms |
+| Western Europe, INE | 104.87 | 99.27 | −5.3% | 13.76 ms | 14.13 ms |
+| Australia, GBR | 101.14 | 96.28 | −4.8% | 13.90 ms | 14.16 ms |
+| USA, USA | 103.12 | 94.88 | −8.0% | 13.66 ms | 14.25 ms |
+
+Each region ran in 1.00, 1.02, 1.02, 1.00 order on the same RTX 4060 Ti.
+The 1,966 half-second samples recorded one game, zero build processes and
+the same disconnected WTS session throughout. Captures following each 40–60 s
+measurement confirmed the same main menu and camera setting within each
+region. FPS is total presentations divided by total duration. P95 pools the
+individual frame intervals. Other processes used 11% of total CPU capacity
+during the slower Polish 1.02 pass, compared with 4–6% in the other Polish
+passes. Earlier Polish measurements on `1d939f86` are reported above.
+
+A separate CPU replay used 63 matched geometry blend inputs, repeated 150
+times in each arm. It measured 25.63, 23.41, 23.18 and 25.54 microseconds per
+job in A–B–B–A order. All four runs matched each version's reference data and
+exit controls. This measures native blend execution in isolation.
+
+In the Polish single-player challenge, identical buzzer inputs selected the
+first challenge and player. The 185–205 s window measured 126.52, 122.25,
+122.40 and 125.23 FPS. Combined FPS was 125.88 on 1.00 and 122.33 on 1.02
+(2.8% lower), with P95 frame intervals of 11.47 and 11.32 ms. All four
+captures at 205.3 s showed the same green challenge stage. The camera varied
+between a wide shot and a close-up of Buzz. All 1,597 session samples passed
+the same process and disconnected-session checks as the menu series.
 
 ## Android mobile CPU geometry and SPURS
 
@@ -264,7 +403,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_SPU_LS_DEBUG_HOOKS` | `${spu_probe_default}` | Keep SPU_LS_WATCH/SPU_SMC_WATCH probes in lifted SPU images ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_SPU_FLOAT` | `OFF` | Native RZ/FMA for the audited single-precision geometry image only ([source](../port/CMakeLists.txt)) |
 | `PORT_RTZ_RESULT_GUARD` | `OFF` | Experimental result classification instead of operand exponent checks; same exact lane repair ([source](../port/CMakeLists.txt)) |
-| `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the admitted EU100 native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
+| `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the hash-bound native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
 | `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
 | `BUZZ_DISC_COMPLETION` | `OFF` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
 | `PORT_GEOMETRY_HOST_NEON` | `OFF` | Use the native host SoA geometry pipeline on ARM64 ([source](../port/CMakeLists.txt)) |
@@ -300,7 +439,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_RSX_METHOD_FASTPATH` | `OFF` | Experimental compact FIFO method dispatch loop ([source](../cmake/BuzzFifoMethods.cmake)) |
 | `BUZZ_RSX_PARK_WAKE` | `OFF` | Wake RSX when DMA replaces its observed parked jump ([source](../cmake/BuzzFifoParkWake.cmake)) |
 | `BUZZ_RSX_READY_CHECK` | `OFF` | Avoid sleeping when a completed FIFO drain has new work ([source](../cmake/BuzzFifoReady.cmake)) |
-| `BUZZ_IMAGE39_NATIVE_BOUNDS` | `OFF` | Use the admitted EU100 host object-bounds driver ([source](../cmake/BuzzImage39Bounds.cmake)) |
+| `BUZZ_IMAGE39_NATIVE_BOUNDS` | `OFF` | Use the hash-bound host object-bounds driver ([source](../cmake/BuzzImage39Bounds.cmake)) |
 | `BUZZ_IMAGE38_NATIVE` | `ON` | Native image 38 gather job ([source](../cmake/BuzzNativeImage38.cmake)) |
 | `BUZZ_PGO_SPU` | `ON` | Apply scoped PGO to lifted SPU sources ([source](../cmake/BuzzPgo.cmake)) |
 | `BUZZ_PGO_MODE` | `OFF` | Scoped runtime/native PGO: OFF, GENERATE, USE ([source](../cmake/BuzzPgo.cmake)) |

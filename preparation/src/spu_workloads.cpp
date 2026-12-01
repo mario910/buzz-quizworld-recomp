@@ -207,6 +207,8 @@ QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const Q
         const auto bounds = findRawSpuBounds(instructions.first(job.codeEnd / 4), 0x10, job.extra, cancel);
         SpuLiftOptions options;
         options.prefix = job.name + "_";
+        if (profile == "quizworld-102-verified" && job.id == 34)
+            options.interpreterResumes = job.extra;
         const auto generated = liftSpu(instructions, bounds, options, cancel);
         atomicWrite(output, destination.filePath(job.name + "/spu_recomp.h"),
                     localIncludes(generated.header).toUtf8(), cancel);

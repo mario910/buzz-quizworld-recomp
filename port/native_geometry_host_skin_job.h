@@ -92,7 +92,7 @@ inline bool geometry_host_skin_codec_matches(const spu_context& c, bool object)
         {0xd940,2,{0x00010203,0x10111213,0x08090a0b,0x18191a1b}},
         {0xd890,2,{0x80808000,0x80808002,0x80808004,0x80808006}}};
     for (const auto& table : tables) if (table.modes & (object ? 1 : 2))
-        if (memcmp(c.ls + table.at, table.bytes.data(), table.bytes.size())) return false;
+        if (memcmp(c.ls + geometry_table_lsa(table.at), table.bytes.data(), table.bytes.size())) return false;
     return true;
 }
 inline bool read_geometry_host_skin_recipe(const spu_context& c, const GeometryJobEntry& e,
@@ -136,10 +136,10 @@ inline bool read_geometry_host_skin_recipe(const spu_context& c, const GeometryJ
         for (unsigned semantic = 1; semantic < 4; ++semantic)
             if (recipe.field[semantic] != 16 && input.field[recipe.field[semantic]].storage != 9)
                 return reject("host skin direction source");
-        if (geometry_job_be32(c.ls + 0xda10) != 0x14151617 || geometry_job_be32(c.ls + 0xda14) != 0x08090a0b ||
-            geometry_job_be32(c.ls + 0xda18) != 0x10111213 || geometry_job_be32(c.ls + 0xda1c) != 0x0c0d0e0f ||
-            geometry_job_be32(c.ls + 0xda60) != 0x18191a1b || geometry_job_be32(c.ls + 0xda64) != 0x10111213 ||
-            geometry_job_be32(c.ls + 0xda68) != 0x04050607 || geometry_job_be32(c.ls + 0xda6c) != 0x0c0d0e0f)
+        if (geometry_job_be32(c.ls + geometry_table_lsa(0xda10)) != 0x14151617 || geometry_job_be32(c.ls + geometry_table_lsa(0xda14)) != 0x08090a0b ||
+            geometry_job_be32(c.ls + geometry_table_lsa(0xda18)) != 0x10111213 || geometry_job_be32(c.ls + geometry_table_lsa(0xda1c)) != 0x0c0d0e0f ||
+            geometry_job_be32(c.ls + geometry_table_lsa(0xda60)) != 0x18191a1b || geometry_job_be32(c.ls + geometry_table_lsa(0xda64)) != 0x10111213 ||
+            geometry_job_be32(c.ls + geometry_table_lsa(0xda68)) != 0x04050607 || geometry_job_be32(c.ls + geometry_table_lsa(0xda6c)) != 0x0c0d0e0f)
             return reject("host skin palette codec definition");
         if (!geometry_host_skin_codec_matches(c, false)) return reject("host weighted codec definition");
         recipe.active = true;

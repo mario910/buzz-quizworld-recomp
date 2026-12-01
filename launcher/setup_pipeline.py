@@ -18,7 +18,7 @@ import uuid
 
 from . import model
 from . import disc_keys
-from .game_profiles import identify, KNOWN_TITLE_IDS
+from .game_profiles import identify, KNOWN_TITLE_IDS, UPDATE_102_LANGUAGES
 
 MAX_GAME_BYTES = 64 * 1024**3
 MAX_FILES = 200000
@@ -387,22 +387,20 @@ def check_cancel(cancel):
         raise Cancelled("Preparation cancelled; source files are unchanged.")
 
 
-UPDATE_102_FILES = tuple(language + suffix for language in ("GLOBAL", "CRO", "CZE", "GRC", "POL", "RUS")
-                         for suffix in (".EDAT", "SCRIPTS.SDAT"))
-
-
-def stage_update_content(source, workspace, cancel, log):
-    """EU 1.02 code needs its own scripts; never copy profiles or cached plaintext."""
+def stage_update_content(source, workspace, cancel, log, title_id="BCES00647"):
+    """Stage the verified region's language banks under its own game-data ID."""
+    files = tuple(language + suffix for language in ("GLOBAL", *UPDATE_102_LANGUAGES[title_id])
+                  for suffix in (".EDAT", "SCRIPTS.SDAT"))
     source, workspace = Path(source), Path(workspace)
-    destination = workspace / "runtime/dev_hdd0/game/BCES00647/USRDIR/Patched"
+    destination = workspace / "runtime/dev_hdd0/game" / title_id / "USRDIR/Patched"
     reject_links_below(workspace, destination)
-    for name in UPDATE_102_FILES:
+    for name in files:
         file = source / name
         if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= 128 * 1024**2:
-            raise ValueError("EU 1.02 requires complete Patched assets, not only EBOOT. "
+            raise ValueError("Version 1.02 requires complete Patched assets, not only EBOOT. "
                              "Supply your own update PKG or EBOOT with a sibling Patched folder. Missing: " + str(file))
     # Preflight all inputs before writing; resume never replaces a modified file.
-    for name in UPDATE_102_FILES:
+    for name in files:
         if cancel.is_set():
             raise Cancelled("Update content staging cancelled.")
         target = destination / name
@@ -412,13 +410,13 @@ def stage_update_content(source, workspace, cancel, log):
             if (a["size"], a["sha256"]) != (b["size"], b["sha256"]):
                 raise ValueError("Prepared update content changed; start a new session instead of overwriting: " + str(target))
     destination.mkdir(parents=True, exist_ok=True)
-    for name in UPDATE_102_FILES:
+    for name in files:
         if cancel.is_set():
             raise Cancelled("Update content staging cancelled.")
         target = destination / name
         if not target.exists():
             shutil.copy2(source / name, target)
-    log("Staged EU 1.02 update assets only (no profiles, saves, or plaintext caches).")
+    log(f"Staged {title_id} 1.02 update assets.")
 
 
 def copy_source_file(original, dest, now):
@@ -558,7 +556,17 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
                 copy_tree(source, runtime / name)
         check_cancel(cancel)
         # A concurrently published nonempty dist cannot be replaced by rename.
-        staging.rename(dist)
+        # Windows scanners can still have a newly copied asset open here.
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                staging.rename(dist)
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32) or dist.exists() or time.monotonic() >= deadline:
+                    raise
+                check_cancel(cancel)
+                time.sleep(0.2)
     finally:
         if staging.exists():
             shutil.rmtree(staging)
@@ -683,7 +691,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 state["source_revision"] = json.loads(inventory.read_text()).get("revision")
         stage("snapshot sources", snapshot)
         if profile.adapter_family == "quizworld-102-verified":
-            stage("stage update content", lambda: stage_update_content(executable.parent / "Patched", workspace, cancel, log))
+            stage("stage update content", lambda: stage_update_content(executable.parent / "Patched", workspace, cancel, log, disc_title))
         model.atomic_text(workspace / "buzz-paths.json", json.dumps(state["paths"], indent=2))
         exe = build_workspace(project, workspace, profile, inputs.jobs, log, cancel, stage, standalone, linux)
         result = fingerprint(exe)

@@ -65,10 +65,10 @@ inline bool read_geometry_host_cull_parameters(const spu_context& c, const Geome
 #if BUZZ_GEOMETRY_MOBILE_KERNELS
     static constexpr auto bytes = geometry_codec_bytes(tables);
     for (unsigned i=0; i<bytes.size(); ++i)
-        if (memcmp(c.ls+tables[i].at,bytes[i].data(),16)) return reject("host cull codec definition");
+        if (memcmp(c.ls + geometry_table_lsa(tables[i].at),bytes[i].data(),16)) return reject("host cull codec definition");
 #else
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
-        if (geometry_job_be32(c.ls + table.at + lane * 4) != table.word[lane]) return reject("host cull codec definition");
+        if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return reject("host cull codec definition");
 #endif
     // The expected codec is immutable; guest bytes are still checked on EVERY
     // job. Build the reference once at compile time, not in each worker call.
@@ -87,8 +87,8 @@ inline bool read_geometry_host_cull_parameters(const spu_context& c, const Geome
         }
         return expected;
     }();
-    if (memcmp(c.ls + 0xdaf0, compaction.data(), 512)) return reject("host cull compaction definition");
-    if (memcmp(c.ls + 0xdcf0, compaction.data() + 512, 256)) return reject("host cull alignment definition");
+    if (memcmp(c.ls + geometry_table_lsa(0xdaf0), compaction.data(), 512)) return reject("host cull compaction definition");
+    if (memcmp(c.ls + geometry_table_lsa(0xdcf0), compaction.data() + 512, 256)) return reject("host cull alignment definition");
     output = params; if (reason) *reason = nullptr; return true;
 }
 

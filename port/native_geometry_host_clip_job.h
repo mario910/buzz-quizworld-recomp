@@ -44,10 +44,10 @@ inline bool read_geometry_host_clip_parameters(const spu_context& c, const Geome
 #if BUZZ_GEOMETRY_MOBILE_KERNELS
     static constexpr auto bytes = geometry_codec_bytes(tables);
     for (unsigned i=0; i<bytes.size(); ++i)
-        if (memcmp(c.ls+tables[i].at,bytes[i].data(),16)) return reject("host clip codec definition");
+        if (memcmp(c.ls + geometry_table_lsa(tables[i].at),bytes[i].data(),16)) return reject("host clip codec definition");
 #else
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
-        if (geometry_job_be32(c.ls + table.at + lane * 4) != table.word[lane]) return reject("host clip codec definition");
+        if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return reject("host clip codec definition");
 #endif
     const auto* view = c.ls + viewport.lsa;
     const unsigned format = view[112];
@@ -65,7 +65,7 @@ inline bool read_geometry_host_clip_parameters(const spu_context& c, const Geome
         // Preserve their actual arithmetic, including zero FMAs, rather than
         // simplifying an identity matrix and changing special-value results.
         for (unsigned axis = 0; axis < 4; ++axis)
-            matrix[axis][component] = geometry_job_be32(c.ls + 0xcd30 + axis * 16 + component * 4);
+            matrix[axis][component] = geometry_job_be32(c.ls + geometry_table_lsa(0xcd30) + axis * 16 + component * 4);
     }
     const v8 scale_a = _mm256_setr_epi32(a[1],a[2],a[0],0,a[1],a[2],a[0],0);
     const v8 scale_b = _mm256_setr_epi32(b[1],b[2],b[0],0,b[1],b[2],b[0],0);
@@ -82,7 +82,7 @@ inline bool read_geometry_host_clip_parameters(const spu_context& c, const Geome
         0,0,0,0, 0x3f,0x80,0,0, 0,0,0,0, 0,0,0,0,
         0,0,0,0, 0,0,0,0, 0x3f,0x80,0,0, 0,0,0,0,
         0,0,0,0, 0,0,0,0, 0,0,0,0, 0x3f,0x80,0,0};
-    bool ordinary_identity = !memcmp(c.ls + 0xcd30, identity, sizeof(identity));
+    bool ordinary_identity = !memcmp(c.ls + geometry_table_lsa(0xcd30), identity, sizeof(identity));
     for (const v8& column : projected) {
         const v8 magnitude = _mm256_and_si256(column,v8_set(0x7fffffff));
         ordinary_identity &= vmaxvq_u32(vmaxq_u32(magnitude.lo,magnitude.hi)) < 0x7f000000;

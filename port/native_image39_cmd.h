@@ -1,7 +1,7 @@
 /* Not lifted fragments: spu_direct_hops.h redefines `return` for those. */
 #pragma push_macro("return")
 #undef return
-/* Image 39 (EU 1.00 C0BC) native command writers.
+/* Image 39 (C0BC) native command writers for the pinned disc and update layouts.
  *
  * Image 39 builds per-object RSX command buffers in local store: method
  * headers and field values packed from byte records, appended at a cursor
@@ -25,6 +25,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+// The update relinks all globals used by these writers 128 bytes earlier.
+// Instruction addresses have individual bindings because the code also moved.
+#if BUZZ_IMAGE39_BOUNDS_PROFILE == 102
+#define BUZZ_I39_PC(disc, update) update
+#else
+#define BUZZ_I39_PC(disc, update) disc
+#endif
+static inline unsigned i39_global(unsigned disc_address)
+{
+    return disc_address - BUZZ_I39_PC(0, 0x80);
+}
 
 static int buzz_i39_cmd_mode_value = -1;
 static inline int buzz_i39_cmd_mode(void)
@@ -127,7 +139,7 @@ static void i39_4c68(spu_context* ctx, u128 r3, u128 r4)
     const uint32_t d = spu_ls_read128(ctx, p3 + 0x20)._u32[0];
     if (!d) {
         ctx->gpr[3] = r3; ctx->gpr[4] = r4;
-        i39_call(ctx, buzz_job_c0bc_spu_func_00004C68, 0x4378);
+        i39_call(ctx, BUZZ_I39_PC(buzz_job_c0bc_spu_func_00004C68, buzz_job_c0bc_spu_func_00004C08), BUZZ_I39_PC(0x4378, 0x4318));
         return;
     }
     const uint32_t n = spu_ls_read128(ctx, r4._u32[0])._u32[0] - spu_ls_read128(ctx, p3)._u32[0];
@@ -186,7 +198,7 @@ static inline u128 i39_request(spu_context* ctx, u128 desc, u128 key, u128 tag, 
 {
     ctx->gpr[3] = desc; ctx->gpr[4] = key; ctx->gpr[5] = tag; ctx->gpr[6] = out;
     ctx->gpr[0] = spu_link(ret);
-    if (!buzz_image39_native_request(ctx)) i39_call(ctx, buzz_job_c0bc_spu_func_00003A10, ret);
+    if (!buzz_image39_native_request(ctx)) i39_call(ctx, BUZZ_I39_PC(buzz_job_c0bc_spu_func_00003A10, buzz_job_c0bc_spu_func_000039E0), ret);
     return ctx->gpr[3];
 }
 
@@ -204,13 +216,13 @@ static int buzz_i39_native_3470(spu_context* ctx)
         const u128 o1 = out1;
         count = spu_ai(count, -1);
         out1 = spu_ai(out1, 16);
-        pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, 0x60B0), spu_ls_read128(ctx, keys._u32[0]),
-                                              spu_il(9), o1, 0x34C4));
+        pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, i39_global(0x60B0)), spu_ls_read128(ctx, keys._u32[0]),
+                                              spu_il(9), o1, BUZZ_I39_PC(0x34C4, 0x348C)));
         const u128 key2 = spu_rotqbyi(spu_ls_read128(ctx, keys._u32[0]), 4);
         const u128 o2 = out2;
         out2 = spu_ai(out2, 16);
         keys = spu_ai(keys, 32);
-        pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, 0x60A0), key2, spu_il(9), o2, 0x34F0));
+        pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, i39_global(0x60A0)), key2, spu_il(9), o2, BUZZ_I39_PC(0x34F0, 0x34B8)));
     } while (count._u32[0] != 0);
     ctx->gpr[3] = pending;
     i39_return(ctx, r0, r1);
@@ -235,7 +247,7 @@ static int buzz_i39_native_3768(spu_context* ctx)
         out = spu_ai(out, 16);
         src = spu_ai(src, 128);
         if (key._u32[0] != 0)
-            pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, 0x60C0), key, spu_il(3), o, 0x37C0));
+            pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, i39_global(0x60C0)), key, spu_il(3), o, BUZZ_I39_PC(0x37C0, 0x3790)));
         else
             spu_ls_write128(ctx, o._u32[0], spu_il(0));
     } while (n._u32[0] != 0);
@@ -253,7 +265,7 @@ static int buzz_i39_native_3838(spu_context* ctx)
     const u128 r0 = ctx->gpr[0], r1 = ctx->gpr[1];
     u128 list = ctx->gpr[3], out1 = ctx->gpr[5], out2 = ctx->gpr[6];
     u128 base4 = spu_ai(ctx->gpr[7], 48);
-    u128 shared = spu_ls_read128(ctx, 0x6110);
+    u128 shared = spu_ls_read128(ctx, i39_global(0x6110));
     u128 left = spu_selb(spu_il(1), ctx->gpr[4], spu_ceqi(shared, 0));
     spu_ls_write128(ctx, r1._u32[0] + 0x10, r0);
     ctx->gpr[1] = spu_ai(r1, -256);
@@ -266,8 +278,8 @@ static int buzz_i39_native_3838(spu_context* ctx)
         if (slot != 0xFFu) {
             const u128 entry = spu_ls_read128(ctx, O + slot * 96u + 1216u);
             const u128 key2 = spu_rotqbyi(entry, 12);
-            u128 got = i39_request(ctx, spu_ls_read128(ctx, 0x6070), spu_rotqbyi(entry, 8), spu_il(3), out1, 0x3950);
-            got = spu_or(got, i39_request(ctx, spu_ls_read128(ctx, 0x6080), key2, spu_il(3), out2, 0x396C));
+            u128 got = i39_request(ctx, spu_ls_read128(ctx, i39_global(0x6070)), spu_rotqbyi(entry, 8), spu_il(3), out1, BUZZ_I39_PC(0x3950, 0x3920));
+            got = spu_or(got, i39_request(ctx, spu_ls_read128(ctx, i39_global(0x6080)), key2, spu_il(3), out2, BUZZ_I39_PC(0x396C, 0x393C)));
             pending = spu_or(pending, got);
             uint32_t at = O + 2836;
             u128 o = base4;
@@ -277,13 +289,13 @@ static int buzz_i39_native_3838(spu_context* ctx)
                 const u128 here = o;
                 o = spu_ai(o, -16);
                 if (key._u32[0] != 0)
-                    pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, 0x6090), key, spu_il(3), here, 0x39AC));
+                    pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, i39_global(0x6090)), key, spu_il(3), here, BUZZ_I39_PC(0x39AC, 0x397C)));
             }
         }
         base4 = spu_ai(base4, 64);
         if (left._u32[0] == 0) break;
         list = spu_ai(list, 16);
-        shared = spu_ls_read128(ctx, 0x6110);
+        shared = spu_ls_read128(ctx, i39_global(0x6110));
         out1 = spu_ai(out1, 16);
         out2 = spu_ai(out2, 16);
     }
@@ -315,11 +327,11 @@ static int buzz_i39_native_3530(spu_context* ctx)
     const u128 zero = spu_il(0);
     spu_ls_write128(ctx, a4 + 0x70, zero);
     for (uint32_t o = 0; o < 0x70; o += 0x10) spu_ls_write128(ctx, a4 + o, zero);
-    const u128 key0 = spu_ls_read128(ctx, 0x6100);
+    const u128 key0 = spu_ls_read128(ctx, i39_global(0x6100));
     const u128 pattern = spu_andbi(spu_fsmbi(0x1010), -128);
     u128 pending;
     if (key0._u32[0] == 0) {
-        const u128 mask = spu_ls_read128(ctx, 0x5DF0);
+        const u128 mask = spu_ls_read128(ctx, i39_global(0x5DF0));
         u128 e = a4q, rec = a7q, n = a6q, out = a5q;
         pending = spu_il(0);
         do {
@@ -330,12 +342,12 @@ static int buzz_i39_native_3530(spu_context* ctx)
             e = spu_ai(e, 8);
             const u128 key = spu_rotqbyi(spu_ls_read128(ctx, rec._u32[0] + 0x10), 4);
             rec = spu_ai(rec, 32);
-            pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, 0x6060), key, spu_il(2), o, 0x3630));
+            pending = spu_or(pending, i39_request(ctx, spu_ls_read128(ctx, i39_global(0x6060)), key, spu_il(2), o, BUZZ_I39_PC(0x3630, 0x3600)));
         } while (n._u32[0] != 0);
     } else {
-        pending = i39_request(ctx, spu_ls_read128(ctx, 0x6060), key0, spu_il(2), a5q, 0x36F8);
-        spu_ls_write128(ctx, 0x6110, spu_ls_read128(ctx, a5q._u32[0]));
-        const u128 mask = spu_ls_read128(ctx, 0x5DF0);
+        pending = i39_request(ctx, spu_ls_read128(ctx, i39_global(0x6060)), key0, spu_il(2), a5q, BUZZ_I39_PC(0x36F8, 0x36C8));
+        spu_ls_write128(ctx, i39_global(0x6110), spu_ls_read128(ctx, a5q._u32[0]));
+        const u128 mask = spu_ls_read128(ctx, i39_global(0x5DF0));
         u128 e = a4q, rec = a7q, n = a6q;
         do {
             n = spu_ai(n, -1);
@@ -348,9 +360,9 @@ static int buzz_i39_native_3530(spu_context* ctx)
     const u128 size = spu_shli(a6q, 3);
     if (!((a3 & 15) == 0 && (a4 & 7) == 0 && size._u32[0] <= 16384)) {
         ctx->gpr[1] = spu_ai(r1, -224);
-        ctx->pc = 0x3638;
+        ctx->pc = BUZZ_I39_PC(0x3638, 0x3608);
         extern void spu_halt(spu_context*);
-        fprintf(stderr, "[spu] HALT-ASSERT heqi pc=0x0366C img=%d\n", ctx->image_id);
+        fprintf(stderr, "[spu] HALT-ASSERT heqi pc=0x%05X img=%d\n", BUZZ_I39_PC(0x366C, 0x363C), ctx->image_id);
         ctx->status = SPU_STATUS_STOPPED_BY_HALT;
         spu_halt(ctx);
         return 1;
@@ -412,7 +424,7 @@ static int buzz_i39_native_0e10(spu_context* ctx)
         i39_wr_dw(ctx, a3 + 0x70, a3, g0, w10_2);
         i39_wr_dw(ctx, a3 + 120, a3 + 8, g1, g0 + w10_2);
         i39_wr_dw(ctx, a3 + 0x80, a3, g2, g0 + w10_2 + g1);
-        const int m = i39_q(ctx, 0x60F0)[0] != 0;
+        const int m = i39_q(ctx, i39_global(0x60F0))[0] != 0;
         const uint32_t g3 = i39_h(ctx, a4 + 0x20, 3), g4 = i39_h(ctx, a4 + 0x20, 4), g5 = i39_h(ctx, a4 + 0x20, 5);
         const uint32_t w10_3 = i39_w(ctx, a4 + 0x10, 3);
         i39_wr_dw(ctx, a3 + 136, a3 + 8, m ? 0 : g3, w10_3);
@@ -423,21 +435,21 @@ static int buzz_i39_native_0e10(spu_context* ctx)
         i39_wr_dw(ctx, a3 + 0xC0, a3, i39_w(ctx, a4 + 0x50, 3), i39_w(ctx, a4 + 0x60, 1));
         i39_wr_dw(ctx, a3 + 200, a3 + 8, i39_h(ctx, a4 + 0x70, 4), i39_w(ctx, a4 + 0x60, 2));
         i39_wr_dw(ctx, a3 + 0xD0, a3, i39_h(ctx, a4 + 0x70, 5), i39_w(ctx, a4 + 0x60, 3));
-        i39_wr_dw(ctx, a3 + 0xA0, a3, i39_w(ctx, 0x61A0, 0), i39_w(ctx, 0x61A0, 1));
+        i39_wr_dw(ctx, a3 + 0xA0, a3, i39_w(ctx, i39_global(0x61A0), 0), i39_w(ctx, i39_global(0x61A0), 1));
         i39_wr(ctx, a3 + 220, a3 + 12, (uint32_t)i39_q(ctx, a4)[1] << 4);
-        i39_wr(ctx, a3 + 236, a3 + 12, r30 | i39_w(ctx, 0x61D0, 0));
-        i39_wr(ctx, a3 + 216, a3 + 8, i39_w(ctx, 0x61C0, 1));
+        i39_wr(ctx, a3 + 236, a3 + 12, r30 | i39_w(ctx, i39_global(0x61D0), 0));
+        i39_wr(ctx, a3 + 216, a3 + 8, i39_w(ctx, i39_global(0x61C0), 1));
         if (i39_w(ctx, a5 + 0x10, 3) & 4u) {
             ctx->gpr[3] = a3q; ctx->gpr[4] = a5q; ctx->gpr[5] = a4q;
-            i39_call(ctx, buzz_job_c0bc_spu_func_00000B48, 0x12C8);
+            i39_call(ctx, BUZZ_I39_PC(buzz_job_c0bc_spu_func_00000B48, buzz_job_c0bc_spu_func_00000B58), 0x12C8);
         }
     }
 
     /* 0x12C8 */
     {
         i39_wr_dw(ctx, a3 + 0xE0, a3, 0, i39_w(ctx, a4 + 0x40, 3));
-        i39_wr_hw(ctx, a3 + 248, a3 + 8, i39_h(ctx, 0x6230, 0));
-        const uint32_t p = i39_w(ctx, 0x6120, 0);
+        i39_wr_hw(ctx, a3 + 248, a3 + 8, i39_h(ctx, i39_global(0x6230), 0));
+        const uint32_t p = i39_w(ctx, i39_global(0x6120), 0);
         i39_wr_dw(ctx, a3, a3, 0, i39_w(ctx, p + 0x60, 0));
         i39_wr_hw(ctx, a3 + 8, a3 + 8, i39_h(ctx, p + 0x60, 3));
         i39_wr_hw(ctx, a3 + 10, a3 + 10, 168);
@@ -464,13 +476,13 @@ static int buzz_i39_native_4308(spu_context* ctx)
     spu_ls_write128(ctx, sp + 0x10, r0);          /* link save in the caller's frame */
     ctx->gpr[1] = spu_ai(r1, -192);               /* this routine's frame, for the children */
 
-    i39_4c68(ctx, spu_ls_read128(ctx, 0x6060), a4q);
+    i39_4c68(ctx, spu_ls_read128(ctx, i39_global(0x6060)), a4q);
 
     const u128 q5 = spu_ls_read128(ctx, a5);
     const u128 r84q = spu_ls_read128(ctx, a4);
     const uint32_t p84 = r84q._u32[0];
-    const u128 q6190 = spu_ls_read128(ctx, 0x6190), q6180 = spu_ls_read128(ctx, 0x6180);
-    const u128 q6170 = spu_ls_read128(ctx, 0x6170);
+    const u128 q6190 = spu_ls_read128(ctx, i39_global(0x6190)), q6180 = spu_ls_read128(ctx, i39_global(0x6180));
+    const u128 q6170 = spu_ls_read128(ctx, i39_global(0x6170));
     const uint32_t b8 = i39_rotb(ctx, a5, 5);
     const u128 r23 = spu_rotqbyi(q5, 4);
     const uint32_t P = p84 + b8 * 96u + 1152u;
@@ -521,7 +533,7 @@ static int buzz_i39_native_4308(spu_context* ctx)
         i39_wr(ctx, cur + 4, cur + 4, r23._u32[0] | 1u);
         cur += 8;
         i39_wr(ctx, cur_at, cur_at, cur);
-        spu_ls_write128(ctx, 0x6190, r23);
+        spu_ls_write128(ctx, i39_global(0x6190), r23);
     } else {
         cur = i39_rot32(ctx, cur_at, cur_at);
     }
@@ -544,7 +556,7 @@ static int buzz_i39_native_4308(spu_context* ctx)
             i39_wr(ctx, cur + 8, cur + 8, 0);
             const uint32_t dst = cur + ((0u - cur) & 12u);
             const uint32_t tail = r16._u32[0] & 15u;
-            const u128 mask = spu_cgt(i39_splat(tail), spu_ls_read128(ctx, 0x5F20));
+            const u128 mask = spu_cgt(i39_splat(tail), spu_ls_read128(ctx, i39_global(0x5F20)));
             i39_wr(ctx, cur_at, cur_at, dst);
             const uint32_t src = srcq + 16, n = r16._u32[0] >> 4;
             u128 q = spu_ls_read128(ctx, src);
@@ -557,34 +569,34 @@ static int buzz_i39_native_4308(spu_context* ctx)
             spu_ls_write128(ctx, dst + off, spu_selb(spu_ls_read128(ctx, dst + off), q, mask));
             const uint32_t c2 = i39_rot32(ctx, cur_at, cur_at);
             i39_wr(ctx, cur_at, cur_at, c2 + (r16._u32[0] & ~3u));
-            spu_ls_write128(ctx, 0x6180, r24);
+            spu_ls_write128(ctx, i39_global(0x6180), r24);
         }
     }
 
     /* 0x490C */
     if (r80._u32[0] != 0 && r80._u32[0] != q6170._u32[0]) {
         ctx->gpr[3] = a3q; ctx->gpr[4] = r84q; ctx->gpr[5] = a8q;
-        i39_call(ctx, buzz_job_c0bc_spu_func_00003EF8, 0x4938);
-        spu_ls_write128(ctx, 0x6170, r80);
+        i39_call(ctx, BUZZ_I39_PC(buzz_job_c0bc_spu_func_00003EF8, buzz_job_c0bc_spu_func_00003EC8), BUZZ_I39_PC(0x4938, 0x48D8));
+        spu_ls_write128(ctx, i39_global(0x6170), r80);
     }
 
     /* 0x4940 / 0x4C34 / 0x4968 */
     {
-        const u128 q6220 = spu_ls_read128(ctx, 0x6220);
+        const u128 q6220 = spu_ls_read128(ctx, i39_global(0x6220));
         int emit = 0;
         u128 r3v = q6220, r9v = spu_il(0);
         if (a9q._u32[0] != 0) {
             const u128 r9q = spu_ls_read128(ctx, a9q._u32[0]);
             const u128 shifted = spu_shlqbyi(r9q, 4);
-            if (shifted._u32[0] != spu_ls_read128(ctx, 0x76B0)._u32[0]) {
-                spu_ls_write128(ctx, 0x76B0, shifted);
+            if (shifted._u32[0] != spu_ls_read128(ctx, i39_global(0x76B0))._u32[0]) {
+                spu_ls_write128(ctx, i39_global(0x76B0), shifted);
                 r3v = r9q; r9v = spu_fsmbi(0xFFFF);
-                spu_ls_write128(ctx, 0x6250, spu_il(2));
+                spu_ls_write128(ctx, i39_global(0x6250), spu_il(2));
                 emit = 1;
             }
-        } else if (spu_ls_read128(ctx, 0x6250)._u32[0] != 1) {
-            spu_ls_write128(ctx, 0x76B0, a9q);
-            spu_ls_write128(ctx, 0x6250, spu_il(1));
+        } else if (spu_ls_read128(ctx, i39_global(0x6250))._u32[0] != 1) {
+            spu_ls_write128(ctx, i39_global(0x76B0), a9q);
+            spu_ls_write128(ctx, i39_global(0x6250), spu_il(1));
             emit = 1;
         }
         if (emit) {
@@ -598,7 +610,7 @@ static int buzz_i39_native_4308(spu_context* ctx)
             ctx->gpr[3] = r3v; ctx->gpr[4] = q6220; ctx->gpr[5] = r46;
             ctx->gpr[6] = spu_il(70); ctx->gpr[7] = i39_splat(0x00541EFCu);
             ctx->gpr[8] = i39_splat(0x00441EFCu); ctx->gpr[9] = r9v;
-            i39_call(ctx, buzz_job_c0bc_spu_func_00000150, 0x49F4);
+            i39_call(ctx, BUZZ_I39_PC(buzz_job_c0bc_spu_func_00000150, buzz_job_c0bc_spu_func_00000160), BUZZ_I39_PC(0x49F4, 0x4990));
             i39_wr(ctx, cur_at, cur_at, ctx->gpr[3]._u32[0]);
         }
     }
@@ -636,8 +648,9 @@ static int buzz_i39_native_4308(spu_context* ctx)
     }
 
     /* 0x4BDC */
-    spu_ls_write128(ctx, 0x6160, spu_shlqbyi(spu_ls_read128(ctx, a4), 4));
+    spu_ls_write128(ctx, i39_global(0x6160), spu_shlqbyi(spu_ls_read128(ctx, a4), 4));
     i39_return(ctx, r0, r1);
     return 1;
 }
+#undef BUZZ_I39_PC
 #pragma pop_macro("return")

@@ -49,12 +49,11 @@ def native_adapters(analysis, disc, image39_fast=False, image39_native=False):
     """Generate the same hash-checked x86 adapters as the desktop native build."""
     for tool in ("image36-native", "image7-native", "image39-native", "image39-kernels",
                  "image40-native", "geometry-phase3" if disc else "geometry-stagef"):
-        python(f"tools/codegen/generate-{tool}.py")
+        python(f"tools/codegen/generate-{tool}.py", *(["--update-host"] if tool == "geometry-stagef" else []))
     image40 = analysis / "native-image40/spu_recomp.c"
-    if disc:
-        animation = analysis / "native-geometry/phase4" / ("linux-runtime-" + uuid.uuid4().hex)
-        python("tools/codegen/generate-animation-job-runtime.py", "--fallback", image40, "--output", animation)
-        image40 = animation / "spu_recomp.c"
+    animation = analysis / "native-geometry/phase4" / ("linux-runtime-" + uuid.uuid4().hex)
+    python("tools/codegen/generate-animation-job-runtime.py", "--fallback", image40, "--output", animation)
+    image40 = animation / "spu_recomp.c"
     if image39_fast:
         python("tools/codegen/generate-image39-fast.py")
     return {
@@ -85,8 +84,7 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
     native_ppu = native_jobs and profile.adapter_family == "quizworld-eu100"
     if ppu_columns != "none" and not native_jobs:
         raise ValueError("PPU column kernels require --native-jobs.")
-    if not disc and (image39_fast or image39_native or geometry_cpu or geometry_zero_padding
-                     or geometry_scalar_gather or geometry_index_cache):
+    if not disc and (image39_fast or geometry_zero_padding):
         raise ValueError("The requested disc-specific geometry or image 39 adapter requires a 1.00 executable.")
     if geometry_cpu and not native_jobs:
         raise ValueError("Geometry CPU experiments require --native-jobs.")
@@ -98,8 +96,6 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
         raise ValueError("Zero vertex padding requires --native-jobs.")
     if audio_x86_rtz and not media_cpu:
         raise ValueError("Scoped x86 audio arithmetic requires --media-cpu.")
-    if media_cpu and not disc:
-        raise ValueError("Bundled audio kernels require a supported 1.00 executable.")
     python("tools/codegen/generate-mstream-modules.py", "--dev-flash", paths["dev_flash"])
     python("tools/codegen/generate-native-completion.py")
     completion = json.loads((analysis / "native-completion/profile.json").read_text())["source"]
@@ -116,6 +112,7 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
         "BUZZ_EXPERIMENTAL_VULKAN": "ON", "PORT_SPU_ISA": "avx2",
         "PORT_NATIVE_SPU_FLOAT": "ON", "PORT_RTZ_RESULT_GUARD": "ON",
         "PORT_NATIVE_JOB_DEFAULTS": "ON" if native_jobs and disc else "OFF",
+        "PORT_ANIMATION_JOB_DEFAULT": "1" if native_jobs and not disc else "",
         "PORT_NATIVE_JOB_PROFILE": "us100-vulkan-native-v1" if profile.adapter_family == "quizworld-us100" else "eu100-vulkan-native-v1",
         "PORT_SPU_OPT": "-O2", "PORT_OPTIMIZE_PPU_HOT_PATHS": "ON",
         "BUZZ_SPURS_INPUT_CLEAR": "ON" if spurs_input_clear else "OFF",
@@ -143,7 +140,7 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
                     "PORT_IMAGE36_SOURCE", "PORT_IMAGE39_SOURCE", "PORT_IMAGE40_SOURCE")})
     options.update(desktop_options(native_ppu=native_ppu, native_records=native_jobs,
                                    studio=native_jobs and not native_ppu, completion=options["PORT_COMPLETION_SOURCE"],
-                                   ppu_columns=ppu_columns, media_cpu=media_cpu, video_cpu=native_jobs and not disc,
+                                   ppu_columns=ppu_columns, media_cpu=media_cpu, update_audio=not disc, video_cpu=native_jobs and not disc,
                                    audio_x86_rtz=audio_x86_rtz, renderer_cpu=renderer_cpu,
                                    renderer_bundle=renderer_bundle, geometry_cpu=geometry_cpu,
                                    geometry_index_cache=geometry_index_cache))
@@ -172,6 +169,8 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
         plan = subprocess.run([sys.executable, str(ROOT / "tools/verify-game.py"), "--runtime-options"],
                               cwd=ROOT, check=True, capture_output=True, text=True).stdout
         binding.update(runtime_defaults=json.loads(plan))
+        if native_jobs:
+            binding.update(geometry_job_profile="update-host-geometry-v3", animation_job_profile="host-soa-v1")
     (directory / "game-build.json").write_text(json.dumps(dict(
         **binding, renderer="vulkan", standalone=True, elf_sha256=profile.elf_sha256,
         exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
@@ -197,9 +196,9 @@ def linux_build_defaults(profile):
     model = re.search(r"^model\s*:\s*(\d+)", info, re.M)
     zen2 = bool("AuthenticAMD" in info and " avx2" in info and family and model and
                 (int(family[1]) > 23 or (int(family[1]) == 23 and int(model[1]) >= 0x30)))
-    return dict(native_jobs=True, renderer_cpu=True, media_cpu=disc, audio_x86_rtz=disc,
-                geometry_zero_padding=disc, dma_diagnostics_optin=True, geometry_scalar_gather=disc,
-                geometry_cpu=disc, renderer_bundle=True, image39_native=disc, zen2_tune=zen2)
+    return dict(native_jobs=True, renderer_cpu=True, media_cpu=True, audio_x86_rtz=True,
+                geometry_zero_padding=disc, dma_diagnostics_optin=True, geometry_scalar_gather=True,
+                geometry_cpu=True, renderer_bundle=True, image39_native=True, zen2_tune=zen2)
 
 
 def main():

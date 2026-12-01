@@ -34,6 +34,26 @@ to resume. Old sessions prepared with the RPCS3 helper are retained, but must
 be imported into a new session with the built-in importer. Existing prepared
 builds can still be played.
 
+### Regional 1.02 updates
+
+Select the package for the title ID in the disc's `PS3_GAME/PARAM.SFO`. BuzzSetup
+checks the package title before extraction. BCES00440 (Australia), BCES00644
+(Western Europe), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
+1.02 executable and compiler profile. Each package supplies its own language
+banks under `dev_hdd0/game/<title-id>/USRDIR/Patched`. A loose update EBOOT
+also needs the matching sibling `Patched` directory.
+
+| Region | Title ID | Language banks in the update |
+|---|---|---|
+| Australia | BCES00440 | AUS, GBR, INE |
+| Western Europe | BCES00644 | DEU, FRA, INE, ITA, NLD |
+| Eastern Europe | BCES00647 | CRO, CZE, GRC, POL, RUS |
+| USA | BCUS98209 | USA |
+
+All four packages decrypt to the same EBOOT.elf SHA-256
+`9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241`.
+Each installation uses the assets and saves for the disc's actual title ID.
+
 ## Encrypted disc images
 
 BuzzSetup and `tools/prepare-game.py` automatically match encrypted ISO dumps
