@@ -612,7 +612,7 @@ void draw_menu() {
     ImGui::PopStyleVar();
     if(menu.page()==buzz_pc::MenuPage::controllers) {
         const unsigned receivers=unsigned(buzz_input_physical_connected(0))+unsigned(buzz_input_physical_connected(1));
-        ImGui::TextDisabled("Buzz USB: %u receiver(s) | hardware-unverified%s",receivers,buzz_hid_host_registered()?"":" | unavailable");
+        ImGui::TextDisabled("Buzz USB: %u receiver(s) | hardware-unverified%s",receivers,(receivers||buzz_hid_host_registered())?"":" | unavailable");
         if(receivers>1&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
     }
     if(!menu.root()){

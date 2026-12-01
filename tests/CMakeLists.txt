@@ -42,11 +42,13 @@ buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sess
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)
 buzz_test(buzzer-hid SOURCES buzzer-hid-test.cpp)
+buzz_test(buzzer-protocol SOURCES buzzer-protocol-test.cpp)
 buzz_test(sony-pad SOURCES sony-pad-test.cpp ${root}/port/buzzer_input_config.cpp)
 buzz_test(answer-hints SOURCES answer-hints-test.cpp)
 buzz_test(pc-settings SOURCES pc-settings-test.cpp LIBRARIES buzz_port_settings)
 if(WIN32)
     buzz_test(buzzer-hid-win32 SOURCES buzzer-hid-win32-test.cpp)
+    buzz_test(buzzer-winusb SOURCES buzzer-winusb-test.cpp LIBRARIES cfgmgr32 advapi32 ole32)
     buzz_test(buzzer-host-menu SOURCES buzzer-host-menu-test.cpp LIBRARIES buzz_port_settings)
 endif()
 
