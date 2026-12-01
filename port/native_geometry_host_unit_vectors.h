@@ -57,7 +57,7 @@ inline GeometryHostSoA8 decode_geometry_host_unit8(v8 packed)
         _mm256_and_si256(_mm256_srli_epi32(packed, 14), v8_set(1023))), scale, bias);
     const v8 v = geometry_bounded_fma(_mm256_or_si256(one,
         _mm256_and_si256(_mm256_srli_epi32(packed, 4), v8_set(1023))), scale, bias);
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
     const __m256 uf = _mm256_castsi256_ps(u), vf = _mm256_castsi256_ps(v);
     const v8 sum = _mm256_castps_si256(_mm256_add_ps(_mm256_mul_ps(uf, uf), _mm256_mul_ps(vf, vf)));
 #else
@@ -65,7 +65,7 @@ inline GeometryHostSoA8 decode_geometry_host_unit8(v8 packed)
     const v8 sum = geometry_bounded_finish(_mm256_add_ps(_mm256_castsi256_ps(uu), _mm256_castsi256_ps(vv)));
 #endif
     const v8 remainder = geometry_bounded_finish(_mm256_sub_ps(_mm256_castsi256_ps(one), _mm256_castsi256_ps(sum)));
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
     // A nonzero difference from one here is at least 2^-24. Its
     // inverse-square-root estimate and the product are ordinary finite.
     const v8 inverse = geometry_inverse_sqrt_estimate(remainder);

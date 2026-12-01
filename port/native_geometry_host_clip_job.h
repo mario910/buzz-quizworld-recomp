@@ -159,7 +159,7 @@ template<bool Deferred, bool Bounded = false> struct GeometryClipArithmetic {
 #endif
     }
 };
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
 template<bool Bounded>
 inline v8 geometry_clip_reciprocal_estimate(v8 w)
 {
@@ -219,7 +219,7 @@ inline __attribute__((always_inline)) GeometryHostSoA8 geometry_host_clip8_impl(
         reciprocal = _mm256_castps_si256(_mm256_div_ps(_mm256_set1_ps(1.0f), _mm256_castsi256_ps(w)));
 #endif
     } else {
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         const v8 estimate = geometry_clip_reciprocal_estimate<Bounded>(w);
 #else
         const v8 estimate = v8_fi(w, v8_frest(w));

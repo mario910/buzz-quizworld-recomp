@@ -165,6 +165,14 @@ static inline void buzz_spurs_copy_job_image(uint8_t* dst, const uint8_t* src, u
         }
         return;
     }
+#elif defined(__x86_64__) || defined(_M_X64)
+    // A fixed two-cache-line transfer permits unaligned native vector loads
+    // and stores. The runtime TU keeps its existing x86 ISA requirements.
+    if (image == 41 && bytes == 59008) {
+        for (unsigned at = 0; at < 59008; at += 128)
+            __builtin_memcpy_inline(dst + at, src + at, 128);
+        return;
+    }
 #endif
     if (image == 41 && bytes == 640) __builtin_memcpy_inline(dst, src, 640);
     else memcpy(dst, src, bytes);

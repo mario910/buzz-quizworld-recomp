@@ -11,7 +11,7 @@ static volatile uint32_t checksum;
 template<bool Deferred> __attribute__((noinline)) static GeometryHostSoA8 project(
     const GeometryHostClipParameters& p,const GeometryHostSoA8& v)
 {return geometry_host_clip8_impl<Deferred>(p,v);}
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
 static void compare_bounded_projection()
 {
     // Use identity XYZ rows and constant, admitted W. Exercise the fixed-point
@@ -78,7 +78,7 @@ static void compare_reciprocal_estimates()
 #endif
 int main(int argc,char**) {
     buzz_test_enter_rtz();
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
     compare_bounded_projection();
     compare_reciprocal_estimates();
 #endif

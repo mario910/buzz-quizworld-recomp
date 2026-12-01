@@ -153,7 +153,7 @@ template<bool Bounded>
 inline v8 geometry_skin_mul(v8 a, v8 b)
 {
     if constexpr (Bounded) {
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         return _mm256_castps_si256(_mm256_mul_ps(_mm256_castsi256_ps(a), _mm256_castsi256_ps(b)));
 #else
         return geometry_bounded_mul(a, b);
@@ -166,7 +166,7 @@ template<bool Bounded>
 inline v8 geometry_skin_fma(v8 a, v8 b, v8 c)
 {
     if constexpr (Bounded) {
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         return _mm256_castps_si256(_mm256_fmadd_ps(_mm256_castsi256_ps(a), _mm256_castsi256_ps(b),
                                                   _mm256_castsi256_ps(c)));
 #else
@@ -224,7 +224,7 @@ inline void transform_geometry_host_object_value(GeometryHostSoA8& value,
         b = madd(x, matrix[4], b);
         d = madd(y, matrix[9], d);
     }
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
     // Directions repair zero in the normalization product. Points are final here.
     if (BoundedDirection && !direction) {
         a=geometry_bounded_finish(_mm256_castsi256_ps(a));
@@ -234,15 +234,22 @@ inline void transform_geometry_host_object_value(GeometryHostSoA8& value,
 #endif
     if (direction) {
         v8 length = mul(a, a); length = madd(b, b, length); length = madd(d, d, length);
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         const v8 inverse = geometry_inverse_sqrt_estimate(length);
 #else
         const v8 inverse = v8_fi(length, v8_frsqest(length));
 #endif
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         // A nonzero squared length has a normal inverse square root. Bounded
         // directions and this seed have a finite product even at the interval endpoints.
-        if (BoundedDirection && vminvq_u32(vminq_u32(length.lo, length.hi)) >= 0x00800000u) {
+#if defined(__aarch64__)
+        const bool normal_lengths = vminvq_u32(vminq_u32(length.lo, length.hi)) >= 0x00800000u;
+#else
+        const v8 exponents = _mm256_and_si256(length, v8_set(0x7f800000));
+        const bool normal_lengths = _mm256_movemask_ps(_mm256_castsi256_ps(
+            _mm256_cmpeq_epi32(exponents, _mm256_setzero_si256()))) == 0;
+#endif
+        if (BoundedDirection && normal_lengths) {
             a = geometry_bounded_mul(a, inverse);
             b = geometry_bounded_mul(b, inverse);
             d = geometry_bounded_mul(d, inverse);
@@ -287,7 +294,7 @@ inline void transform_geometry_host_weighted_value(GeometryHostSoA8& value,
     a = fma(y, blended[1], a); a = fma(z, blended[2], a);
     b = fma(z, blended[6], b); b = fma(x, blended[4], b);
     d = fma(x, blended[8], d); d = fma(y, blended[9], d);
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
     if constexpr (Bounded) {
         a = geometry_bounded_finish(_mm256_castsi256_ps(a));
         b = geometry_bounded_finish(_mm256_castsi256_ps(b));
@@ -427,14 +434,14 @@ inline bool skin_geometry_host_inputs_impl(const spu_context& c, const GeometryJ
         }
 #endif
         const bool bounded_object=geometry_object_matrix_bounded(workspace.object);
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         const auto* m = workspace.object;
         const bool translation = bounded_object && m[0] == 0x3f800000u && m[5] == 0x3f800000u &&
             m[10] == 0x3f800000u && !((m[1] | m[2] | m[4] | m[6] | m[8] | m[9]) & 0x7fffffffu);
 #endif
         auto transform = [&](unsigned semantic, GeometryHostSoA8& value, v8 mask) {
             if (semantic==0 && bounded_object && transform_geometry_bounded_position(value,matrix,mask)) return;
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
             if (semantic && translation)
                 transform_geometry_host_object_value<true, true>(value, matrix, true, mask);
             else
@@ -444,7 +451,7 @@ inline bool skin_geometry_host_inputs_impl(const spu_context& c, const GeometryJ
             else
                 transform_geometry_host_object_value(value,matrix,semantic!=0,mask);
         };
-#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
         for (unsigned semantic=0;semantic<3;++semantic) {
             if (!geometry_host_capture_field<Phase>(semantic+1) || recipe.field[semantic]==16 ||
                 (semantic && e.position_only())) continue;

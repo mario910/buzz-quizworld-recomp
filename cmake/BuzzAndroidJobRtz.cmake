@@ -1,23 +1,24 @@
 # Preserve the SDK's job selection and HALT handling. Adapt only its FP scope
-# on the Android build, leaving the pinned SDK checkout and desktop TU intact.
+# on Android. Desktop builds retain the original MXCSR handling.
 set(sdk_job "${spurs_job_source}")
 set(spurs_job_source "${CMAKE_CURRENT_BINARY_DIR}/android_spurs_job.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${sdk_job}")
 file(READ "${sdk_job}" job_text)
-foreach(anchor IN ITEMS "#include <immintrin.h>" "unsigned saved_mxcsr = _mm_getcsr();" "_mm_setcsr(saved_mxcsr);")
-    string(FIND "${job_text}" "${anchor}" found)
-    if(found EQUAL -1)
-        message(FATAL_ERROR "Android SPURS FP adapter no longer matches the SDK")
-    endif()
-endforeach()
-string(REPLACE "#include <immintrin.h>" "#include \"spu_arm_fp_state.h\"" job_text "${job_text}")
-string(REPLACE "unsigned saved_mxcsr = _mm_getcsr();" "buzz_arm_fp_state saved_fp = buzz_arm_fp_save();" job_text "${job_text}")
-string(REPLACE "_mm_setcsr((saved_mxcsr & ~0x6000u) | 0x6000u | 0x8040u | 0x1f80u);" "buzz_arm_fp_enter_rtz(saved_fp);" job_text "${job_text}")
-string(REPLACE "_mm_setcsr(saved_mxcsr);" "buzz_arm_fp_restore(saved_fp);" job_text "${job_text}")
+if(ANDROID)
+    foreach(anchor IN ITEMS "#include <immintrin.h>" "unsigned saved_mxcsr = _mm_getcsr();" "_mm_setcsr(saved_mxcsr);")
+        string(FIND "${job_text}" "${anchor}" found)
+        if(found EQUAL -1)
+            message(FATAL_ERROR "Android SPURS FP adapter no longer matches the SDK")
+        endif()
+    endforeach()
+    string(REPLACE "#include <immintrin.h>" "#include \"spu_arm_fp_state.h\"" job_text "${job_text}")
+    string(REPLACE "unsigned saved_mxcsr = _mm_getcsr();" "buzz_arm_fp_state saved_fp = buzz_arm_fp_save();" job_text "${job_text}")
+    string(REPLACE "_mm_setcsr((saved_mxcsr & ~0x6000u) | 0x6000u | 0x8040u | 0x1f80u);" "buzz_arm_fp_enter_rtz(saved_fp);" job_text "${job_text}")
+    string(REPLACE "_mm_setcsr(saved_mxcsr);" "buzz_arm_fp_restore(saved_fp);" job_text "${job_text}")
+endif()
 # The captured image-41 list has 21 slots and few consecutive sources.
 # The specialized loop handles copying and padding. The SDK reads each
 # descriptor and owns deferred clearing, cache inputs and publication.
-option(BUZZ_SPURS_DIRECT_INPUTS "Stage the 21-entry geometry DMA list without lookahead" OFF)
 if(BUZZ_SPURS_DIRECT_INPUTS)
     function(buzz_replace_android_job_transfer original replacement)
         string(FIND "${job_text}" "${original}" first)
