@@ -227,7 +227,7 @@ DiscPlan DiscImage::inspect(const Cancel &cancel) {
             found = true;
         }
     require(found, "No readable PS3_GAME/PARAM.SFO. The ISO may be encrypted or unsupported.");
-    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCUS98209"}.contains(plan.title),
+    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(plan.title),
             "Unsupported ISO title ID.");
     verifyUnchanged();
     return plan;

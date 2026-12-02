@@ -155,7 +155,7 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
             [&] { return treeFingerprint(game, cancel); });
     }
     const auto title = titleId(readFile(QDir(game).filePath("PS3_GAME/PARAM.SFO"), 1024 * 1024));
-    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCUS98209"}.contains(title),
+    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(title),
             "Unsupported disc title ID.");
     const auto home = QDir(session).filePath("import");
     rejectLinks(session, home);

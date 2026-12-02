@@ -345,6 +345,7 @@ class SetupTests(unittest.TestCase):
     def test_regional_update_banks_are_installed_under_the_disc_title(self):
         for title, banks in (("BCES00440", ("AUS", "GBR", "INE")),
                              ("BCES00644", ("DEU", "FRA", "INE", "ITA", "NLD")),
+                             ("BCES00646", ("DNK", "FIN", "INE", "NOR", "SWE")),
                              ("BCUS98209", ("USA",))):
             with self.subTest(title=title):
                 source = self.root / title
@@ -373,11 +374,11 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(identify("BCES00647", EXPECTED_ELF_SHA256).buildable)
         self.assertTrue(identify("BCES00647", EU100_SHA256).buildable)
         self.assertTrue(identify("BCES00647", EU100_SHA256).compiler_options()["NativeSpuFloat"])
-        for title in ("BCES00644", "BCES00645"):
+        for title in ("BCES00644", "BCES00645", "BCES00440", "BCES00646"):
             self.assertEqual(identify(title, EU100_SHA256).adapter_family, "quizworld-eu100")
         with self.assertRaises(ValueError):
             identify("BCES00645", EXPECTED_ELF_SHA256)
-        for title in ("BCES00440", "BCES00644", "BCUS98209"):
+        for title in ("BCES00440", "BCES00644", "BCES00646", "BCUS98209"):
             profile = identify(title, EXPECTED_ELF_SHA256)
             reference = identify("BCES00647", EXPECTED_ELF_SHA256)
             self.assertEqual(profile.adapter_family, reference.adapter_family)
@@ -385,6 +386,8 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(profile.runtime_defaults, reference.runtime_defaults)
         with self.assertRaises(ValueError):
             identify("OTHER00001", EXPECTED_ELF_SHA256)
+        with self.assertRaises(ValueError):
+            identify("BCES00646", "0" * 64)
 
     def test_iso_and_udf_extract_only_game(self):
         for udf, joliet in ((False, False), (True, False), (False, True)):

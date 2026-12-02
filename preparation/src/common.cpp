@@ -147,12 +147,12 @@ QString titleId(const QByteArray &sfo) {
     fail("PARAM.SFO has no TITLE_ID.");
 }
 QString identify(const QString &title, const QString &digest) {
-    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440"}.contains(title) &&
+    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646"}.contains(title) &&
         digest == "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8")
         return "quizworld-eu100";
     if (title == "BCUS98209" && digest == "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d")
         return "quizworld-us100";
-    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00440", "BCUS98209"}.contains(title) &&
+    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00440", "BCES00646", "BCUS98209"}.contains(title) &&
         digest == "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241")
         return "quizworld-102-verified";
     fail("Unsupported title/executable SHA-256. Hash guards cannot be bypassed.");
