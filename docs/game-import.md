@@ -52,7 +52,7 @@ BuzzSetup uses the shared build tools again for updates.
 
 Select the package for the title ID in the disc's `PS3_GAME/PARAM.SFO`. BuzzSetup
 checks the package title before extraction. BCES00440 (Australia), BCES00644
-(Western Europe), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
+(Western Europe), BCES00646 (Scandinavia), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
 1.02 executable and compiler profile. Each package supplies its own language
 banks under `dev_hdd0/game/<title-id>/USRDIR/Patched`. A loose update EBOOT
 also needs the matching sibling `Patched` directory.
@@ -61,18 +61,19 @@ also needs the matching sibling `Patched` directory.
 |---|---|---|
 | Australia | BCES00440 | AUS, GBR, INE |
 | Western Europe | BCES00644 | DEU, FRA, INE, ITA, NLD |
+| Scandinavia | BCES00646 | DNK, FIN, INE, NOR, SWE |
 | Eastern Europe | BCES00647 | CRO, CZE, GRC, POL, RUS |
 | USA | BCUS98209 | USA |
 
-All four packages decrypt to the same EBOOT.elf SHA-256
+All five packages decrypt to the same EBOOT.elf SHA-256
 `9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241`.
 Each installation uses the assets and saves for the disc's actual title ID.
 
 ## Encrypted disc images
 
 BuzzSetup and `tools/prepare-game.py` automatically match encrypted ISO dumps
-against four Redump records for Buzz! Quiz World (BCES00644, BCES00645, BCES00647
-and BCUS98209). They check the ISO size and SHA-1 locally, then download a
+against six Redump records for Buzz! Quiz World (BCES00440, BCES00644, BCES00645,
+BCES00646, BCES00647 and BCUS98209). They check the ISO size and SHA-1 locally, then download a
 pinned public disc key catalog. The request uses the same URL for all editions
 and sends no file name, hash or game data. The importer verifies the key's
 SHA-256, the recovered game files' headers and title ID, and decrypts sectors

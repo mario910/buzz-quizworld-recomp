@@ -9,6 +9,8 @@ hash guards. The US profile is described [separately](us-100-status.md).
 | BCES00647 | Polish | EU 1.00 |
 | BCES00644 | English, French, German, Italian, Dutch | Same EU 1.00 executable |
 | BCES00645 | English, Spanish, Portuguese | Same EU 1.00 executable |
+| BCES00440 | Australia/New Zealand | Same EU 1.00 executable, verified from a decrypted retail ISO |
+| BCES00646 | Scandinavia | Accepted if the disc ELF matches the EU 1.00 hash. Retail disc hash unverified. |
 
 EU 1.00 ELF SHA-256:
 `6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8`.

@@ -26,6 +26,7 @@ UPDATE_102_LANGUAGES = {
     "BCES00647": ("CRO", "CZE", "GRC", "POL", "RUS"),
     "BCES00644": ("DEU", "FRA", "INE", "ITA", "NLD"),
     "BCES00440": ("AUS", "GBR", "INE"),
+    "BCES00646": ("DNK", "FIN", "INE", "NOR", "SWE"),
     "BCUS98209": ("USA",),
 }
 
@@ -46,7 +47,7 @@ PROFILES = (
               runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
               build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
                               "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules"))
-      for title in ("BCES00647", "BCES00644", "BCES00645", "BCES00440")),
+      for title in ("BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646")),
     Profile("bcus98209-disc", "BCUS98209", "1.00 / original disc",
             "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d", True,
             "US original-disc profile: menus, fresh profiles and standard two-player questions/scoring tested. See README for remaining limitations.",
