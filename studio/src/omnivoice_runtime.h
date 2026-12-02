@@ -8,7 +8,8 @@
 namespace studio::omnivoice {
 enum class Backend { Cpu, Cuda, Rocm };
 QString backendId(Backend backend);
-QStringList torchPackages(Backend backend);
+QStringList torchPackages(Backend backend, bool includeAudio = true);
+Backend detectBackend(const std::atomic_bool &cancel);
 bool supportsWindowsRadeon(const QString &adapter, const QString &processor);
 bool supportsLinuxRadeon(const QByteArray &properties);
 bool hasRocmGpu();

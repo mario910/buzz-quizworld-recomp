@@ -3619,4 +3619,323 @@ File creato: </translation>
             <translation>Completa narrazione (OmniVoice)</translation>
         </message>
     </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Ingrandimento dei media</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Migliora la qualità dei media</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Migliora la qualità dei media…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Escala la risoluzione delle immagini e video con AI su questo computer. Studio sostituirà il media delle tue domande quando il processo terminerà. Puoi annullare le modifiche.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Questa domanda</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Ultimo import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Tutto il progetto</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Ambito</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Immagini · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Modello video</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Solo media a bassa risoluzione (lato più lungo sotto i 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Dettagli elaborazione</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Chiudi</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Elabora media</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Aggiungi o recupera un'immagine o video per migliorarne la qualità.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Immagini: %1  ·  Video: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>L'elaborazione video richiede FFmpeg e FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN e modello · circa 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR modello · circa 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio scaricherà e memorizzerà i seguenti componenti localmente.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Scarica e elabora</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Annulla</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Annullando…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Preparazione e elaborazione media…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>File %1 di %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Annullato. Le domande hanno mantenuto il loro media originale.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Migliorato: %1  ·  Saltato: %2  ·  Fallito: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Risoluzione bassa · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Impossibile avviare %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>È scaduto il tempo disponibile per l’elaborazione dei media.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 non ha potuto elaborare il file.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Impossibile creare la cartella del modello.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Impossibile scaricare o verificare il file del modello %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Impossibile creare la cartella temporanea.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR necessita del download del modello.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Impossibile leggere l'immagine.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Il modello non ha salvato un'immagine valida.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Il video supera i 120 secondi.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Il video non ha frame da elaborare.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Impossibile avviare RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Il modello non ha salvato tutti i frame del video.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Il modello non ha salvato un video valido.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Impossibile creare la cartella per i media ingranditi.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Impossibile leggere la risoluzione del file.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Seleziona Python con PyTorch, NumPy e Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Installa Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Impossibile salvare i media ingranditi.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Miglioramento della qualità dei media…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Ingrandimento dei media annullato.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>File migliorati: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Utilizza frame adiacenti per ridurre il flicker. Elaborazione video che richiede di solito più tempo.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Impostazione automatica disponibile su Windows e Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Un altro window di Studio sta già configurando RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Installazione delle librerie per elaborazione video…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>Cartella grafica AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>Cartella grafica NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Non è stato possibile configurare l'ambiente RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR non può eseguirsi sul dispositivo selezionato.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Download: circa %1 · Dimensione installata: circa %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Processore (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Processore (CPU) · installazione più piccola</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Configurazione di Python locale…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Preparazione dei modelli…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Movimento più fluido · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Verifica degli ambienti esistenti e della scheda grafica…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Ambiente RealBasicVSR (Python, PyTorch, NumPy e Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Ambiente Studio pronto. Dispositivo: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio può installare un ambiente privato RealBasicVSR in un passo.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Dispositivo</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Utilizzo il mio Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Utilizzo l'ambiente OmniVoice. Dispositivo: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Spazio libero necessario durante l'installazione: circa %1 (%2 disponibile).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Spazio libero necessario durante l'installazione: circa %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Il Python selezionato non può eseguire PyTorch, NumPy e Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Ambiente esistente rilevato. Dispositivo: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Raffina ogni frame in modo autonomo. Un buon punto di partenza.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Non c'è abbastanza spazio libero sul disco per l'installazione.</translation>
+        </message>
+    </context>
 </TS>

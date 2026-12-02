@@ -23,6 +23,7 @@ class StudioController;
 namespace studio {
 struct BuildQuestionIssue;
 struct FfmpegInstallation;
+enum class UpscaleScope;
 }
 
 // Qt Widgets interface of Buzz! Question Studio (the same Qt modules as
@@ -63,6 +64,8 @@ class MainWindow final : public QMainWindow {
     QVariantMap reviewBuildOptions;
     QStringList reviewQuestionIds;
     QString reviewLanguage;
+    QString probedVideo, videoProbeTool;
+    QSize imageResolution, videoResolution;
     int reviewIndex = -1;
     // Widgets of the current build (recreated on language changes).
     QWidget *overlay = nullptr;
@@ -92,6 +95,9 @@ class MainWindow final : public QMainWindow {
     QLabel *buildReviewTitle = nullptr, *buildReviewReason = nullptr;
     QPushButton *previousReviewButton = nullptr, *nextReviewButton = nullptr;
     QProgressBar *overlayProgress = nullptr;
+    QWidget *mediaUpscaleRow = nullptr;
+    QLabel *mediaUpscaleHint = nullptr;
+    QPushButton *mediaUpscaleButton = nullptr;
 
     void buildUi();
     QWidget *buildHeader();
@@ -132,6 +138,8 @@ class MainWindow final : public QMainWindow {
     void confirmDelete();
     void showAbout();
     void recoverSourceMedia();
+    void openMediaUpscale(studio::UpscaleScope scope, const QString &language, QWidget *parent);
+    void refreshUpscaleHint();
     void previewMedia(const char *field, const QString &title, bool video = false);
     void playMedia(const QString &path, const QString &title, bool video = false);
     bool chooseMediaFfmpeg(QWidget *parent = nullptr);

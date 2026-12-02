@@ -3619,4 +3619,323 @@ Izgrađena datoteka: </translation>
             <translation>Dopuni naraciju (OmniVoice)</translation>
         </message>
     </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Povećavanje medija</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Poboljšaj kvalitetu medija</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Poboljšaj kvalitetu medija…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Povećaj slike i videozapise pomoću umjetne inteligencije na ovom računalu. Studio će nakon obrade zamijeniti medije u pitanjima. Promjene se mogu poništiti.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Ovo pitanje</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Posljednji uvoz</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Cijeli projekt</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Opseg</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Slike · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videozapisi</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Model za videozapise</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Samo niska razlučivost (dulja stranica manja od 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Detalji obrade</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Zatvori</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Obradi medije</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Dodaj ili vrati sliku ili videozapis za poboljšanje kvalitete.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Slike: %1  ·  Videozapisi: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Obrada videa zahtijeva FFmpeg i FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN i model · oko 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR model · oko 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio će preuzeti i spremiti sljedeće komponente lokalno.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Preuzmi i obradi</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Odustani</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Otkazivanje…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Priprema i obrada medija…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Datoteka %1 od %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Poništeno. Pitanja su zadržala originalne medije.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Poboljšano: %1  ·  Preskočeno: %2  ·  Pogreške: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Niska razlučivost · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Nije moguće pokrenuti %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Vrijeme obrade medija je isteklo.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 nije uspio obraditi datoteku.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Nije moguće stvoriti mapu modela.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Nije moguće preuzeti ili provjeriti datoteku modela %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Nije moguće stvoriti privremenu mapu.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR zahtijeva preuzimanje modela.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Nije moguće pročitati sliku.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Model nije spremio važeću sliku.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Video je duži od 120 sekundi.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Videozapis nema sličica za obradu.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Nije moguće pokrenuti RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Model nije spremio sve sličice videozapisa.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Model nije spremio važeći video.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Nije moguće stvoriti mapu za povećane medije.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Nije moguće očitati razlučivost datoteke.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Odaberite Python s PyTorch, NumPy i Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Instalirajte Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Nije moguće spremiti povećane medije.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Poboljšavanje kvalitete medija…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Povećavanje medija je otkazano.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Poboljšane datoteke: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Koristi susjedne okvire za smanjenje treperenja. Obračun video sadržaja često traje duže.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatska postavka dostupna je na Windows i Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Drugi Studio prozor već postavlja RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Instalacija biblioteka za obradu videa…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD grafička kartica</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA grafička kartica</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Nije moguće postaviti okruženje za RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR nije moguće pokrenuti na odabranom uređaju.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Preuzimanje: oko %1 · Instalacijski prostor: oko %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Procesor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Procesor (CPU) · manji instalacijski prostor</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Postavljanje lokalnog Pythona…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Priprema modela…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Glađi pokret · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Provjerava postojeće okruženja i vašu graficku karticu…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Okruženje RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Okruženje Studio spremano. Uređaj: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio može instalirati privatno okruženje RealBasicVSR u jednom koraku.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Uređaj</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Koristit ću svoj Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Koristi se okruženje OmniVoice. Uređaj: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Slobodnog prostora potreban tijekom instalacije: oko %1 (%2 dostupno).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Slobodnog prostora potreban tijekom instalacije: oko %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Odabrani Python ne može pokrenuti PyTorch, NumPy i Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Detektirano postojeće okruženje. Uređaj: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Oštrinje svaku okvirnu slike pojedinačno. Dobro početno mjesto.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Nema dovoljno slobodnog prostora na disku za instalaciju.</translation>
+        </message>
+    </context>
 </TS>

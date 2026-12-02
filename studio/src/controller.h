@@ -1,5 +1,6 @@
 #pragma once
 #include "document.h"
+#include "media_upscale.h"
 #include "pack_builder.h"
 #include <QAbstractListModel>
 #include <QFuture>
@@ -166,6 +167,9 @@ class StudioController final : public QObject {
     void cancelSourceMediaRecovery();
     bool sourceMediaRecoveryActive() const { return bool(sourceMediaCancel_); }
     int sourceMediaRecoveryPercent() const { return sourceMediaPercent_; }
+    QVector<studio::UpscaleInput> upscaleSources(studio::UpscaleScope scope, const QString &language = {}) const;
+    bool startMediaUpscale(studio::UpscaleScope scope, const QString &language, const studio::UpscaleOptions &options);
+    void cancelMediaUpscale();
     Q_INVOKABLE void generateAudio(const QUrl &destination, const QString &text, const QString &voice,
                                    int rate);
     std::optional<studio::Question> omniVoiceQuestion(const QString &language) const;
@@ -186,6 +190,9 @@ class StudioController final : public QObject {
     void sourceMediaProgress(int done, int total);
     void sourceMediaRecoveryFinished(const QStringList &errors);
     void sourceMediaRecoveryCancelled();
+    void mediaUpscaleProgress(int done, int total);
+    void mediaUpscaleStage(studio::UpscaleStage stage);
+    void mediaUpscaleFinished(int processed, int skipped, int failed, bool cancelled, const QStringList &errors);
     void currentMusicRecovered(const QString &path);
     void currentNarrationRecovered(const QString &path);
     void currentVideoRecovered(const QString &path);
@@ -220,9 +227,12 @@ class StudioController final : public QObject {
     mutable bool voicesLoaded_ = false;
     std::shared_ptr<std::atomic_bool> buildCancel_;
     std::shared_ptr<std::atomic_bool> sourceMediaCancel_;
+    std::shared_ptr<std::atomic_bool> upscaleCancel_;
     std::shared_ptr<std::atomic_bool> omniVoiceCancel_;
     int sourceMediaPercent_ = 0;
     int buildProgress_ = 0;
+    QMap<QPair<bool, QString>, QList<QPair<qsizetype, QString>>>
+    upscaleTargets(studio::UpscaleScope scope, const QString &language) const;
     QVariantMap lastBuild_;
     void
     startPackJob(std::function<studio::BuildResult(const studio::pack::Progress &, std::atomic_bool *)> job);

@@ -3619,4 +3619,323 @@ Zbudowany plik: </source>
             <translation>Συμπλήρωση αφήγησης (OmniVoice)</translation>
         </message>
     </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Μεγέθυνση μέσων</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Βελτίωση ποιότητας μέσων</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Βελτίωση ποιότητας μέσων…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Μεγεθύνετε εικόνες και βίντεο με τεχνητή νοημοσύνη σε αυτόν τον υπολογιστή. Το Studio αντικαθιστά τα πολυμέσα στις ερωτήσεις σας μετά την επεξεργασία. Μπορείτε να αναιρέσετε τις αλλαγές.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Αυτή η ερώτηση</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Τελευταία εισαγωγή</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Το σύνολο του έργου</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Εύρος</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Εικόνες · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Βίντεο</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Μοντέλο βίντεο</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Μόνο χαμηλή ανάλυση (μεγαλύτερη πλευρά κάτω από 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Λεπτομέρειες επεξεργασίας</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Κλείσιμο</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Επεξεργασία μέσων</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Προσθέστε ή ανακτήστε μια εικόνα ή βίντεο για να βελτιωθεί η ποιότητά τους.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Εικόνες: %1  ·  Βίντεο: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Η επεξεργασία βίντεο απαιτεί FFmpeg και FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN και μοντέλο · περίπου 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>Μοντέλο RealBasicVSR · περίπου 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Το Studio θα κατεβάσει και θα αποθηκεύσει τοπικά τα ακόλουθα στοιχεία.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Κατεβάστε και επεξεργαστείτε</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Ακύρωση</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Ακύρωση…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Επεξεργασία και προετοιμασία μέσων…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Αρχείο %1 από %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Ακυρώθηκε. Οι ερωτήσεις διατήρησαν τα αρχικά μέσα.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Βελτιώθηκαν: %1  ·  Παραλείφθηκαν: %2  ·  Απέτυχαν: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Χαμηλής ανάλυσης · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Έληξε το χρονικό όριο επεξεργασίας των πολυμέσων.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 δεν μπόρεσε να επεξεργαστεί το αρχείο.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του φακέλου του μοντέλου.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Δεν ήταν δυνατή η λήψη ή η επαλήθευση του αρχείου μοντέλου %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του προσωρινού φακέλου.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>Το RealBasicVSR χρειάζεται να κατεβάσει το μοντέλο του.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της εικόνας.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε μια έγκυρη εικόνα.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Το βίντεο ξεπερνά τα 120 δευτερόλεπτα.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Το βίντεο δεν έχει καρέ για επεξεργασία.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε όλα τα καρέ του βίντεο.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε έγκυρο βίντεο.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία φακέλου για τα μεγεθυμένα αρχεία.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της ανάλυσης του αρχείου.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Επιλέξτε Python με PyTorch, NumPy και Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Εγκατάσταση Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση των μεγεθυμένων αρχείων.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Βελτίωση ποιότητας μέσων…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Η μεγέθυνση ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Βελτιωμένα αρχεία: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Χρησιμοποιεί γειτονικά καρέ για να μειώσει το τρεμόπαιγμα. Η επεξεργασία βίντεο συνήθως διαρκεί περισσότερο.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Η αυτόματη ρύθμιση διαθέτεται στο Windows και στο Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Ένας άλλος παράθυρος Studio ρυθμίζει ήδη το RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Εγκατάσταση βιβλιοθηκών επεξεργασίας βίντεο…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>Κάρτα γραφικών AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>Κάρτα γραφικών NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Δεν μπόρεσε να ρυθμιστεί το περιβάλλον του RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>Το RealBasicVSR δεν μπόρεσε να τρέξει στο επιλεγμένο συσκευή.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Λήψη: περίπου %1 · Μέγεθος μετά την εγκατάσταση: περίπου %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Επεξεργαστής (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Επεξεργαστής (CPU) · μικρότερη εγκατάσταση</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Ρύθμιση τοπικού Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Προετοιμασία μοντέλων…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Ομαλότερη κίνηση · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Ελέγχω τις υπάρχουσες υποδομές και την κάρτα γραφικών σας…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Υποδομή RealBasicVSR (Python, PyTorch, NumPy και Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Υποδομή Studio έτοιμη. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Τυπική επιλογή · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Η Studio μπορεί να εγκαταστήσει μια ιδιωτική υποδομή RealBasicVSR σε ένα βήμα.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Συσκευή</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Χρησιμοποιώ την προσωπική μου Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Χρησιμοποιώ την υποδομή OmniVoice. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Διαθέσιμο χώρος απαιτείται κατά την εγκατάσταση: περίπου %1 (%2 διαθέσιμος).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Διαθέσιμο χώρος απαιτείται κατά την εγκατάσταση: περίπου %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Η επιλεγμένη Python δεν μπορεί να τρέξει PyTorch, NumPy και Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Εντοπίστηκε υπάρχουση υποδομή. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Σαφτίζει κάθε πλαίσιο ανεξάρτητα. Μια καλή αρχική σημείωση.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Δεν υπάρχει αρκετός διαθέσιμος χώρος στο δίσκο για εγκατάσταση.</translation>
+        </message>
+    </context>
 </TS>

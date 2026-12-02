@@ -55,6 +55,30 @@ Use **Open** to resume a saved Question Studio project.
 New projects start in the interface language, which follows the system until
 the user chooses another language. The example opens in the selected question language.
 
+## Upscale question media
+
+Choose **Improve media quality** in the import summary after media recovery,
+next to the media in the question editor, or from the main menu. The editor
+shows a low-resolution hint beside the action when applicable. You can skip
+this step and build a pack with the imported media. Upscaling starts when you
+choose **Process media** or confirm **Download and process**. In the panel, select
+a question, the last import, or the whole project across all question
+languages. You can select pictures and videos separately. By default Studio
+selects media whose longer side is under 640 px. It processes shared files
+once, preserves video audio, and applies the replacements as one undoable edit.
+
+Pictures use Real-ESRGAN. Videos offer Real-ESRGAN for frame-by-frame processing
+or RealBasicVSR, which uses neighboring frames to help reduce flicker. Studio
+can reuse Real-ESRGAN from the game prepared by BuzzSetup or download it after
+confirmation. For RealBasicVSR, Studio checks for a usable environment,
+including the OmniVoice environment. If needed, Studio installs a private
+copy of Python and its dependencies on Windows and Linux x64. When a supported
+graphics card is detected, you can choose GPU acceleration or the smaller CPU
+installation. The confirmation shows estimated download size, installed size,
+and free space needed for setup. Video processing needs FFmpeg and FFprobe and
+uses additional temporary disk space. Quiz World exports question videos at
+640 × 368.
+
 ## Implemented
 
 - Three-pane interface in the Buzz! game languages (Polish, English, German, French,
