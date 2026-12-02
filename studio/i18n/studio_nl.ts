@@ -3619,4 +3619,323 @@ Gebouwd bestand: </translation>
             <translation>Opnames aanvullen (OmniVoice)</translation>
         </message>
     </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Media opschalen</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Mediakwaliteit verbeteren</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Mediakwaliteit verbeteren…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Vergroot afbeeldingen en video's met AI op deze computer. Studio vervangt de media in je vragen zodra de verwerking klaar is. Je kunt de wijzigingen ongedaan maken.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Deze vraag</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Laatste import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Hele project</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Bereik</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Afbeeldingen · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Video's</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Videomodel</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Alleen media met een lage resolutie (langste zijde kleiner dan 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Verwerkingsdetails</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Sluiten</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Media verwerken</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Een afbeelding of video toevoegen of herstellen om de kwaliteit te verbeteren.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Afbeeldingen: %1  ·  Video's: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Video verwerken vereist FFmpeg en FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN en model · ongeveer 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR model · ongeveer 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio zal de volgende componenten lokaal downloaden en opslaan.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Downloaden en verwerken</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Annuleren</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Afbreken…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Voorbereiden en verwerken van media…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Bestand %1 van %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Geannuleerd. De vragen behielden hun originele media.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Verbeterd: %1  ·  Overgeslagen: %2  ·  Mislukt: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Lage resolutie · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Kon %1 niet starten.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>De verwerking van de media heeft te lang geduurd.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 kon het bestand niet verwerken.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Kon de modelmap niet maken.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Kon het modelbestand %1 niet downloaden of verifiëren.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Kon de tijdelijke map niet maken.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR vereist dat het model wordt gedownload.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Kon het plaatje niet lezen.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Het model heeft geen geldig plaatje opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>De video is langer dan 120 seconden.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>De video bevat geen frames om te verwerken.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Kon RealBasicVSR niet starten.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Het model heeft niet alle videoframes opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Het model heeft geen geldige video opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Kon de map voor opgeschaalde media niet maken.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Kon de resolutie van het bestand niet lezen.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Kies Python met PyTorch, NumPy en Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Installeer Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Kon de opgeschaalde media niet opslaan.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Kwaliteit van media verbeteren…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Opschalen geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Verbeterde bestanden: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Gebruikt aangrenzende frames om flitsen te verminderen. Videoverwerking duurt meestal langer.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatische instelling is beschikbaar op Windows en Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Een ander Studio-venster stelt momenteel RealBasicVSR in.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Videoverwerkingsbibliotheken installeren…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD grafische kaart</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA grafische kaart</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>RealBasicVSR omgeving kon niet worden ingesteld.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR kon niet op het geselecteerde apparaat worden uitgevoerd.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Download: ongeveer %1 · Geïnstalleerde grootte: ongeveer %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Processor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Processor (CPU) · kleinere installatie</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Locale Python instellen…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Modellen voorbereiden…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Vloeiendere beweging · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Bestaande omgevingen controleren en je grafische kaart…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>RealBasicVSR omgeving (Python, PyTorch, NumPy en Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Studio omgeving klaar. Apparaat: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standaard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio kan een persoonlijke RealBasicVSR omgeving in één stap installeren.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Apparaat</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Mijn eigen Python gebruiken…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Gebruik de OmniVoice omgeving. Apparaat: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Vrije ruimte nodig tijdens installatie: ongeveer %1 (%2 beschikbaar).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Vrije ruimte nodig tijdens installatie: ongeveer %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>De geselecteerde Python kan PyTorch, NumPy en Pillow niet uitvoeren.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Bestaande omgeving gedetecteerd. Apparaat: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Scherpstelt elke frame apart. Een goede startpunt.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Er is niet genoeg vrije schijfruimte voor installatie.</translation>
+        </message>
+    </context>
 </TS>

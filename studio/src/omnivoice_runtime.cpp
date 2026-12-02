@@ -1,4 +1,5 @@
 #include "omnivoice_runtime.h"
+#include "python_setup.h"
 #include <QDir>
 #include <QFile>
 #include <QOperatingSystemVersion>
@@ -6,6 +7,7 @@
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
+#include <QStandardPaths>
 #ifdef Q_OS_WIN
 #include <dxgi.h>
 #endif
@@ -20,21 +22,44 @@ QString backendId(Backend backend) {
     return {};
 }
 
-QStringList torchPackages(Backend backend) {
+QStringList torchPackages(Backend backend, bool includeAudio) {
 #ifdef Q_OS_WIN
     if (backend == Backend::Rocm) {
         // AMD's Windows ROCm 7.2.1 wheels come with their matching user-space SDK.
         const QString base = "https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/";
-        return {base + "rocm_sdk_core-7.2.1-py3-none-win_amd64.whl",
+        QStringList packages{base + "rocm_sdk_core-7.2.1-py3-none-win_amd64.whl",
                 base + "rocm_sdk_devel-7.2.1-py3-none-win_amd64.whl",
                 base + "rocm_sdk_libraries_custom-7.2.1-py3-none-win_amd64.whl",
                 base + "rocm-7.2.1.tar.gz",
-                base + "torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl",
-                base + "torchaudio-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl"};
+                base + "torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl"};
+        if (includeAudio)
+            packages << base + "torchaudio-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl";
+        return packages;
     }
 #endif
     const QString wheel = backend == Backend::Rocm ? "rocm6.4" : backend == Backend::Cuda ? "cu128" : "cpu";
-    return {"--torch-backend", wheel, "torch==2.8.0+" + wheel, "torchaudio==2.8.0+" + wheel};
+    QStringList packages{"--torch-backend", wheel, "torch==2.8.0+" + wheel};
+    if (includeAudio)
+        packages << "torchaudio==2.8.0+" + wheel;
+    return packages;
+}
+
+Backend detectBackend(const std::atomic_bool &cancel) {
+    const auto smi = QStandardPaths::findExecutable("nvidia-smi");
+    auto environment = QProcessEnvironment::systemEnvironment();
+    if (environment.contains("APPIMAGE"))
+        environment.remove("LD_LIBRARY_PATH");
+    const auto driver = smi.isEmpty() ? pythonSetup::CommandResult{} : pythonSetup::run(
+        smi, {"--query-gpu=driver_version", "--format=csv,noheader"}, QDir::temp(),
+        environment, cancel, 5000);
+#ifdef Q_OS_WIN
+    constexpr int cudaDriver = 572;
+#else
+    constexpr int cudaDriver = 570;
+#endif
+    if (driver.ok && driver.output.trimmed().split('.').first().toInt() >= cudaDriver)
+        return Backend::Cuda;
+    return !cancel.load() && hasRocmGpu() ? Backend::Rocm : Backend::Cpu;
 }
 
 bool supportsWindowsRadeon(const QString &adapter, const QString &processor) {

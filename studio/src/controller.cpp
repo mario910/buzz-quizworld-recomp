@@ -185,6 +185,7 @@ StudioController::~StudioController() {
         buildCancel_->store(true);
     if (omniVoiceCancel_)
         omniVoiceCancel_->store(true);
+    cancelMediaUpscale();
 }
 QVariantMap StudioController::buildSettings() const {
     auto values = studio::suggestBuildSettings(model_.document.language);
@@ -1192,6 +1193,121 @@ studio::SourceMediaStatus StudioController::sourceMediaStatus(const QString &lan
     }
     return status;
 }
+QMap<QPair<bool, QString>, QList<QPair<qsizetype, QString>>>
+StudioController::upscaleTargets(studio::UpscaleScope scope, const QString &language) const {
+    QMap<QPair<bool, QString>, QList<QPair<qsizetype, QString>>> targets;
+    for (qsizetype row = 0; row < model_.document.questions.size(); ++row) {
+        const auto &source = model_.document.questions.at(row);
+        if (scope == studio::UpscaleScope::Current && source.id != selected_)
+            continue;
+        if (scope == studio::UpscaleScope::LastImport && !lastImportedQuestions_.contains(source.id))
+            continue;
+        auto languages = source.translations.keys();
+        if (!languages.contains(source.language))
+            languages << source.language;
+        if (scope == studio::UpscaleScope::Current)
+            languages = {source.language};
+        for (const auto &code : languages) {
+            if (scope == studio::UpscaleScope::LastImport && !language.isEmpty() && code != language)
+                continue;
+            auto q = source;
+            q.switchLanguage(code);
+            for (const auto &[video, path] : {qMakePair(false, q.image), qMakePair(true, q.video)}) {
+                if (!path.isEmpty())
+                    targets[{video, path}].append({row, code});
+            }
+        }
+    }
+    return targets;
+}
+
+QVector<studio::UpscaleInput> StudioController::upscaleSources(studio::UpscaleScope scope, const QString &language) const {
+    QVector<studio::UpscaleInput> sources;
+    const auto targets = upscaleTargets(scope, language);
+    for (auto i = targets.cbegin(); i != targets.cend(); ++i)
+        sources.append({i.key().second, i.key().first});
+    return sources;
+}
+
+bool StudioController::startMediaUpscale(studio::UpscaleScope scope, const QString &language,
+                                        const studio::UpscaleOptions &options) {
+    if (busy_)
+        return false;
+    auto targets = upscaleTargets(scope, language);
+    QVector<studio::UpscaleInput> inputs;
+    for (auto i = targets.begin(); i != targets.end();) {
+        if (i.key().first ? !options.videos : !options.images)
+            i = targets.erase(i);
+        else {
+            inputs.append({i.key().second, i.key().first});
+            ++i;
+        }
+    }
+    if (inputs.isEmpty())
+        return false;
+    const auto before = model_.document;
+    const auto ffmpeg = studio::configuredMediaFfmpeg();
+    const auto cancel = upscaleCancel_ = std::make_shared<std::atomic_bool>(false);
+    const QPointer<StudioController> guard(this);
+    auto *dispatcher = QCoreApplication::instance();
+    busy_ = true;
+    setStatus(studio::upscaleText("Poprawianie jakości mediów…"));
+    emit busyChanged();
+    auto *watcher = new QFutureWatcher<studio::UpscaleResult>(this);
+    connect(watcher, &QFutureWatcher<studio::UpscaleResult>::finished, this, [this, watcher, before, targets, cancel] {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        upscaleCancel_.reset();
+        const bool cancelled = result.cancelled || cancel->load();
+        const int processed = cancelled ? 0 : int(result.images.size() + result.videos.size());
+        if (processed) {
+            auto after = before;
+            for (auto i = targets.cbegin(); i != targets.cend(); ++i) {
+                const auto &[video, path] = i.key();
+                const auto replacement = (video ? result.videos : result.images).value(path);
+                if (replacement.isEmpty())
+                    continue;
+                for (const auto &[row, code] : i.value()) {
+                    auto &q = after.questions[row];
+                    const auto active = q.language;
+                    q.switchLanguage(code);
+                    (video ? q.video : q.image) = replacement;
+                    q.translations[code] = q.localized();
+                    q.switchLanguage(active);
+                }
+            }
+            history_.push(new Command(studio::upscaleText("Popraw jakość mediów"), [this, before, after](bool forward) {
+                model_.reset(forward ? after : before);
+                notifyContent();
+            }));
+        }
+        busy_ = false;
+        emit busyChanged();
+        setStatus(cancelled ? studio::upscaleText("Anulowano poprawianie mediów.")
+                            : studio::upscaleText("Poprawione pliki: %1").arg(processed));
+        emit mediaUpscaleFinished(processed, result.skipped, result.failed, cancelled, result.errors);
+    });
+    watcher->setFuture(QtConcurrent::run([inputs, options, ffmpeg, cancel, guard, dispatcher] {
+        return studio::upscaleMedia(inputs, options, ffmpeg, *cancel, [&](int done, int total) {
+            QMetaObject::invokeMethod(dispatcher, [guard, cancel, done, total] {
+                if (guard && guard->upscaleCancel_ == cancel)
+                    emit guard->mediaUpscaleProgress(done, total);
+            }, Qt::QueuedConnection);
+        }, [&](studio::UpscaleStage stage) {
+            QMetaObject::invokeMethod(dispatcher, [guard, cancel, stage] {
+                if (guard && guard->upscaleCancel_ == cancel)
+                    emit guard->mediaUpscaleStage(stage);
+            }, Qt::QueuedConnection);
+        });
+    }));
+    return true;
+}
+
+void StudioController::cancelMediaUpscale() {
+    if (upscaleCancel_)
+        upscaleCancel_->store(true);
+}
+
 bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool latestOnly) {
     if (busy_)
         return false;

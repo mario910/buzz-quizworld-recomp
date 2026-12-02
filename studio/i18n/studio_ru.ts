@@ -3619,4 +3619,323 @@ Zbudowany plik: </source>
             <translation>Добавить озвучку (OmniVoice)</translation>
         </message>
     </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Повышение разрешения медиа</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Улучшить качество медиа</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Улучшить качество медиа…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Увеличьте изображения и видео с помощью ИИ на этом компьютере. После обработки Studio заменит файлы в ваших вопросах. Изменения можно отменить.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Этот вопрос</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Последний импорт</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Весь проект</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Область применения</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Изображения · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Видео</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Модель для видео</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Только низкое разрешение (длинная сторона менее 640 пикселей)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Детали обработки</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Обработать медиа</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Добавить или восстановить изображение или видео для улучшения его качества.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Изображения: %1  ·  Видео: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Обработка видео требует FFmpeg и FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN и модель · около 46 МБ</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>Модель RealBasicVSR · около 148 МБ</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio загрузит и сохранит следующие компоненты локально.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Загрузить и обработать</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Отмена…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Подготовка и обработка медиа…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Файл %1 из %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Отменено. Исходные файлы в вопросах сохранены.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Улучшено: %1  ·  Пропущено: %2  ·  Ошибки: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Низкое разрешение · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Не удалось запустить %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Превышено время обработки медиа.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 не может обработать файл.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Не удалось создать папку с моделью.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Не удалось загрузить или проверить файл модели %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Не удалось создать временную папку.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR требует загрузки модели.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Не удалось прочитать изображение.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Модель не сохранила корректное изображение.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Видео превышает 120 секунд.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Видео не содержит кадров для обработки.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Не удалось запустить RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Модель не сохранила все кадры видео.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Модель не сохранила корректное видео.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Не удалось создать папку для улучшенного медиа.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Не удалось прочитать разрешение файла.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Выберите Python с PyTorch, NumPy и Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Установите Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Не удалось сохранить улучшенное медиа.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Улучшение качества медиа…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Улучшение медиа отменено.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Улучшенные файлы: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Использует соседние кадры для уменьшения мерцания. Обработка видео обычно занимает больше времени.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Автоматическая настройка доступна на Windows и Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Другое окно Studio уже настраивает RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Установка библиотек обработки видео…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>Видеокарта AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>Видеокарта NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Не удалось настроить среду RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR не может запускаться на выбранном устройстве.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Скачивание: около %1 · Размер установки: около %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Процессор (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Процессор (CPU) · более компактная установка</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Настройка локального Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Подготовка моделей…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Плавнее движение · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Проверка существующих окружений и вашей видеокарты…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Окружение RealBasicVSR (Python, PyTorch, NumPy и Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Окружение Studio готово. Устройство: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Стандартный · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio может установить приватное окружение RealBasicVSR за один шаг.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Устройство</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Использовать своё Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Использование окружения OmniVoice. Устройство: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Свободное место, необходимое во время установки: около %1 (%2 доступно).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Свободное место, необходимое во время установки: около %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Выбранное Python не может запускать PyTorch, NumPy и Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Обнаружено существующее окружение. Устройство: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Острота каждого кадра на своём уровне. Хорошая начальная точка.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Недостаточно свободного места на диске для установки.</translation>
+        </message>
+    </context>
 </TS>

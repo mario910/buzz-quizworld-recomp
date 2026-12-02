@@ -3619,4 +3619,323 @@ Sestavený soubor: </translation>
             <translation>Doplnit hlas (OmniVoice)</translation>
         </message>
     </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Zvětšování médií</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Zlepšit kvalitu médií</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Zlepšit kvalitu médií…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Zvětšete obrázky a videa pomocí AI na tomto počítači. Studio nahradí média ve vašich otázkách po dokončení zpracování. Můžete zrušit změny.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Tato otázka</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Poslední import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Celý projekt</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Rozsah</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Obrázky · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videa</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Model pro video</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Pouze nízkorozlišená média (delší strana pod 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Detaily zpracování</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Zavřít</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Zpracovat média</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Přidejte nebo obnovte obrázek nebo video pro zlepšení jeho kvality.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Obrázky: %1  ·  Videa: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Zpracování videa vyžaduje FFmpeg a FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN a model · přibližně 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR model · přibližně 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio stáhne a uloží následující komponenty místně.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Stáhnout a zpracovat</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Zrušit</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Zrušení…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Příprava a zpracování médií…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Soubor %1 z %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Zrušeno. Otázky zachovaly původní média.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Zlepšeno: %1  ·  Přeskočeno: %2  ·  Selhalo: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Nízké rozlišení · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Nelze spustit %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Časový limit zpracování médií vypršel.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 nemohl zpracovat soubor.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Nelze vytvořit složku s modely.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Nelze stáhnout nebo ověřit soubor modelu %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Nelze vytvořit dočasnou složku.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR potřebuje stáhnout model.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Nelze přečíst obrázek.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Model neuložil platný obrázek.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Video přesahuje 120 sekund.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Video nemá žádné snímky k zpracování.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Nelze spustit RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Model neuložil všechny snímky videa.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Model neuložil platné video.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Nelze vytvořit složku pro zvětšená média.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Nelze přečíst rozlišení souboru.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Vyberte Python s PyTorchem, NumPy a Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Nainstalujte Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Nelze uložit zvětšená média.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Zlepšování kvality médií…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Zvětšování médií zrušeno.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Zlepšené soubory: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Používá sousední snímky k snížení plesně. Zpracování videa obvykle trvá déle.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatická nastavení je dostupná pro Windows a Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Jiné okno Studio již nastavuje RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Instalace knihovny pro zpracování videa…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>GPU od AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>GPU od NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Nelze nastavit prostředí RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR nelze spustit na vybraném zařízení.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Stahování: přibližně %1 · Velikost instalace: přibližně %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Procesor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Procesor (CPU) · menší instalace</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Nastavování lokálního Pythonu…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Příprava modelů…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Plynulejší pohyb · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Zjišťuji existující prostředí a vaši grafickou kartu…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Prostředí RealBasicVSR (Python, PyTorch, NumPy a Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Prostředí Studio je připraveno. Zařízení: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standardní · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio může nainstalovat soukromé prostředí RealBasicVSR za jednu vteřinu.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Zařízení</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Použít svůj vlastní Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Použití prostředí OmniVoice. Zařízení: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Volný prostor potřebný během nastavení: přibližně %1 (%2 dostupný).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Volný prostor potřebný během nastavení: přibližně %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Vybraný Python nemůže spustit PyTorch, NumPy a Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Detekováno stávající prostředí. Zařízení: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Zpříčistňuje každý snímek samostatně. Dobrý začátek.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Není dostatečně volné místo na disk pro nastavení.</translation>
+        </message>
+    </context>
 </TS>

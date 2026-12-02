@@ -5,6 +5,7 @@
 #include "localization.h"
 #include "media_preview.h"
 #include "media_tools.h"
+#include "media_upscale_dialog.h"
 #include "omnivoice.h"
 #include <QActionGroup>
 #include <QApplication>
@@ -627,6 +628,11 @@ QWidget *MainWindow::buildHeader() {
         assignCategories->setEnabled(!studio.busy() && studio.hasImportedSections());
     });
     auto *recoverMedia = menu->addAction(T("Odzyskaj media z gry"), this, &MainWindow::recoverSourceMedia);
+    auto *upscale = menu->addAction(studio::upscaleText("Popraw jakość mediów…"), this, [this] {
+        openMediaUpscale(studio::UpscaleScope::Project, {}, this);
+    });
+    upscale->setObjectName("upscaleProjectMedia");
+    connect(menu, &QMenu::aboutToShow, upscale, [this, upscale] { upscale->setEnabled(!studio.busy()); });
     menu->addAction(T("Pytania wymagające mediów"), this, [this] { showUnresolvedMedia(mediaRecoveryErrors); });
     menu->addAction(P("Silnik mediów (FFmpeg)"), this, [this] { chooseMediaFfmpeg(); });
     menu->addSeparator();
@@ -1075,6 +1081,20 @@ QWidget *MainWindow::buildEditor() {
     for (auto *b : {video, videoPlay, videoRemove})
         videoRow->addWidget(b);
     form->addLayout(videoRow);
+    mediaUpscaleRow = new QWidget;
+    auto *upscaleRow = new QHBoxLayout(mediaUpscaleRow);
+    upscaleRow->setContentsMargins(0, 0, 0, 0);
+    mediaUpscaleHint = label({}, "accent");
+    mediaUpscaleHint->setWordWrap(true);
+    upscaleRow->addWidget(mediaUpscaleHint, 1);
+    mediaUpscaleButton = button(studio::upscaleText("Popraw jakość mediów…"));
+    mediaUpscaleButton->setObjectName("upscaleQuestionMedia");
+    connect(mediaUpscaleButton, &QPushButton::clicked, this, [this] {
+        openMediaUpscale(studio::UpscaleScope::Current, {}, this);
+    });
+    busyDisabled << mediaUpscaleButton;
+    upscaleRow->addWidget(mediaUpscaleButton);
+    form->addWidget(mediaUpscaleRow);
     decodeMediaButton = button(T("Zdekoduj media źródłowe"));
     connect(decodeMediaButton, &QPushButton::clicked, this, [this] {
         commitEdits();
@@ -1360,6 +1380,26 @@ void MainWindow::refreshSelection() {
     videoName->setToolTip(video);
     videoPlay->setVisible(!video.isEmpty() || canRecoverVideo);
     videoRemove->setVisible(!video.isEmpty());
+    mediaUpscaleRow->setVisible(!picture.isNull() || !video.isEmpty());
+    imageResolution = picture.size();
+    const auto probe = video.isEmpty() ? QString() : studio::mediaProbeExecutable(studio::configuredMediaFfmpeg());
+    if (video != probedVideo || probe != videoProbeTool) {
+        probedVideo = video;
+        videoProbeTool = probe;
+        videoResolution = {};
+        if (!probe.isEmpty()) {
+            auto *watcher = new QFutureWatcher<QSize>(this);
+            connect(watcher, &QFutureWatcher<QSize>::finished, this, [this, watcher, video, probe] {
+                if (video == probedVideo && probe == videoProbeTool) {
+                    videoResolution = watcher->result();
+                    refreshUpscaleHint();
+                }
+                watcher->deleteLater();
+            });
+            watcher->setFuture(QtConcurrent::run([video, probe] { return studio::mediaResolution({video, true}, probe); }));
+        }
+    }
+    refreshUpscaleHint();
     mediaNote->setVisible(!canRecoverVideo && !q["source_media"].toList().isEmpty());
     musicNote->setVisible(q["usesMusic"].toBool());
     musicPlay->setVisible(q["hasMusicClip"].toBool() || q["canRecoverMusic"].toBool());
@@ -1369,6 +1409,13 @@ void MainWindow::refreshSelection() {
     idText->setText("ID  " + q["id"].toString());
     preview->update();
     loading = false;
+}
+
+void MainWindow::refreshUpscaleHint() {
+    const auto size = studio::isLowResolution(videoResolution) ? videoResolution : imageResolution;
+    const bool low = studio::isLowResolution(size);
+    mediaUpscaleHint->setText(low ? studio::upscaleText("Niska rozdzielczość · %1 × %2 px").arg(size.width()).arg(size.height())
+                                  : QString());
 }
 
 void MainWindow::refreshBusy() {
@@ -1499,6 +1546,9 @@ void MainWindow::openImportWizard(const QString &sourcePath, bool preferAppend) 
     connect(wizard, &ImportWizard::assignCategoriesRequested, this, [this, wizard] {
         openImportedCategories(true, wizard);
     });
+    connect(wizard, &ImportWizard::upscaleMediaRequested, this, [this, wizard](const QString &language) {
+        openMediaUpscale(studio::UpscaleScope::LastImport, language, wizard);
+    });
     connect(wizard, &ImportWizard::recoverMediaRequested, this, [this, wizard](const QString &language) {
         const auto media = studio.sourceMediaStatus(language, true);
         if (media.visualRecoverable && studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg(wizard) &&
@@ -1510,6 +1560,13 @@ void MainWindow::openImportWizard(const QString &sourcePath, bool preferAppend) 
     });
     connect(wizard, &ImportWizard::buildPackRequested, this, &MainWindow::openBuild);
     showDialog(wizard);
+}
+
+void MainWindow::openMediaUpscale(studio::UpscaleScope scope, const QString &language, QWidget *parent) {
+    commitEdits();
+    studio::openMediaUpscaleDialog(studio, scope, language, parent, [this](QWidget *dialog) {
+        return chooseMediaFfmpeg(dialog);
+    });
 }
 
 void MainWindow::showDialog(QDialog *dialog) {

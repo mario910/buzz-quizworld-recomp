@@ -2,6 +2,7 @@
 #include "controller.h"
 #include "languages.h"
 #include "legacy_import.h"
+#include "media_upscale_dialog.h"
 #include <QClipboard>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -172,6 +173,11 @@ ImportWizard::ImportWizard(StudioController &studio, bool preferAppend,
     connect(assignCategories_, &QPushButton::clicked, this, &ImportWizard::assignCategoriesRequested);
     summaryColumn->addWidget(mediaSummary_);
     summaryColumn->addWidget(mediaResult_);
+    upscale_ = new QPushButton(studio::upscaleText("Popraw jakość mediów…"));
+    upscale_->setObjectName("upscaleImportedMedia");
+    upscale_->setAutoDefault(false);
+    summaryColumn->addWidget(upscale_, 0, Qt::AlignLeft);
+    connect(upscale_, &QPushButton::clicked, this, [this] { emit upscaleMediaRequested(mediaLanguage()); });
     summaryColumn->addWidget(warningsLabel_);
     summaryColumn->addWidget(warnings_, 1);
     summaryColumn->addStretch();
@@ -284,6 +290,7 @@ void ImportWizard::setStage(Stage stage) {
     next_->setDefault(!offerRecovery);
     recover_->setDefault(offerRecovery);
     assignCategories_->setVisible(done && studio_.hasImportedSections(true));
+    upscale_->setVisible(done && !studio_.upscaleSources(studio::UpscaleScope::LastImport, mediaLanguage()).isEmpty());
     build_->setVisible(done && !offerRecovery && languageNote().isEmpty() && studio_.totalCount() > 0);
     if (offerRecovery)
         recover_->setFocus();

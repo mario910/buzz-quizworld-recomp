@@ -65,6 +65,54 @@ class UiTest final : public QObject {
         QCOMPARE(QSettings().value("interfaceLanguage").toString(), chosen);
         QSettings().remove("interfaceLanguage");
     }
+    void offersMediaUpscalingForLowResolutionQuestions() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(true);
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto imagePath = directory.filePath("picture.png");
+        QImage picture(320, 240, QImage::Format_RGB32);
+        picture.fill(Qt::gray);
+        QVERIFY(picture.save(imagePath));
+        controller.updateCurrent({{"image", QUrl::fromLocalFile(imagePath).toString()},
+                                  {"video", QUrl::fromLocalFile(directory.filePath("video.mp4")).toString()}});
+        MainWindow window(controller, localization);
+        window.show();
+        auto *action = find<QPushButton>(window, "upscaleQuestionMedia");
+        QVERIFY(action && action->isVisible());
+        QCOMPARE(action->text(), QString("Improve media quality…"));
+        QVERIFY(!action->property("primary").toBool());
+        auto *hint = find<QLabel>(*action->parentWidget(), "accent");
+        QVERIFY(hint && hint->isVisible());
+        QCOMPARE(hint->text(), QString("Low resolution · 320 × 240 px"));
+        QVERIFY(!find<QDialog>(window, "mediaUpscaleDialog"));
+        bool inspected = false;
+        QTimer::singleShot(0, &window, [&] {
+            auto *dialog = find<QDialog>(window, "mediaUpscaleDialog");
+            QVERIFY(dialog);
+            const auto dismiss = qScopeGuard([&] { dialog->reject(); });
+            auto *scope = find<QComboBox>(*dialog, "mediaUpscaleScope");
+            auto *model = find<QComboBox>(*dialog, "mediaUpscaleVideoModel");
+            auto *start = find<QPushButton>(*dialog, "startMediaUpscale");
+            QVERIFY(scope && model && start);
+            QCOMPARE(scope->currentText(), QString("This question"));
+            QVERIFY(scope->findText("Entire project") >= 0);
+            QVERIFY(model->isEnabled());
+            QCOMPARE(model->itemText(0), QString("Standard · Real-ESRGAN"));
+            QCOMPARE(model->itemText(1), QString("Smoother motion · RealBasicVSR"));
+            QVERIFY(!start->isDefault() && !start->autoDefault());
+            QTest::keyClick(dialog, Qt::Key_Return);
+            QVERIFY(dialog->isVisible() && !controller.busy());
+            inspected = true;
+        });
+        action->click();
+        QVERIFY(inspected);
+        QCOMPARE(controller.current()["image"].toString(), imagePath);
+        localization.setLanguage("de");
+        QTRY_COMPARE(find<QPushButton>(*window.centralWidget(), "upscaleQuestionMedia")->text(),
+                     QString("Medienqualität verbessern…"));
+    }
     void editsIndependentRoundPlansAndSavesTheProject() {
         Localization localization(nullptr, "en");
         StudioController controller;
@@ -363,6 +411,13 @@ class UiTest final : public QObject {
         variant["source_media"] = QJsonArray{QJsonObject{{"type", "psp-video"},
             {"archive", temp.filePath("missing.iso")}, {"entry", "missing.pmf"}}};
         question.translations[question.language] = variant;
+        const auto imagePath = temp.filePath("picture.png");
+        QImage picture(320, 240, QImage::Format_RGB32);
+        picture.fill(Qt::gray);
+        QVERIFY(picture.save(imagePath));
+        auto &illustrated = document.questions.last();
+        illustrated.image = imagePath;
+        illustrated.translations[illustrated.language] = illustrated.localized();
         const auto path = temp.filePath("media.buzz.json");
         QString error;
         QVERIFY2(studio::saveDocument(document, path, &error), qPrintable(error));
@@ -381,6 +436,10 @@ class UiTest final : public QObject {
         auto *recover = find<QPushButton>(*wizard, "importRecoverMedia");
         QVERIFY(recover);
         QTRY_VERIFY(recover->isVisible());
+        auto *upscale = find<QPushButton>(*wizard, "upscaleImportedMedia");
+        QVERIFY(upscale && upscale->isVisible());
+        QVERIFY(!upscale->isDefault() && !upscale->autoDefault());
+        QVERIFY(!find<QDialog>(*wizard, "mediaUpscaleDialog"));
         QVERIFY(recover->isDefault());
         QCOMPARE(next->text(), QString("Skip and go to the editor"));
         QCOMPARE(controller.sourceMediaStatus().recoverable, 1);
@@ -392,6 +451,16 @@ class UiTest final : public QObject {
         QVERIFY(std::any_of(labels.cbegin(), labels.cend(), [](const QLabel *label) {
             return label->isVisible() && label->text() == "Images or videos still missing after recovery: 1";
         }));
+        bool offersLastImport = false;
+        QTimer::singleShot(0, wizard, [&] {
+            if (auto *dialog = find<QDialog>(*wizard, "mediaUpscaleDialog")) {
+                if (auto *scope = find<QComboBox>(*dialog, "mediaUpscaleScope"))
+                    offersLastImport = scope->currentText() == "Last import";
+                dialog->reject();
+            }
+        });
+        upscale->click();
+        QVERIFY(offersLastImport);
         auto *copy = find<QPushButton>(*wizard, "copyImportReport");
         QVERIFY(copy && copy->isVisible());
         QCOMPARE(copy->text(), QString("Copy import report"));

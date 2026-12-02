@@ -31,6 +31,9 @@ add_library(studio_build STATIC src/pack_format.h src/pack_codec.h src/pack_code
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui)
 add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp src/tts.h
     src/omnivoice.cpp src/omnivoice.h src/omnivoice_runtime.cpp src/omnivoice_runtime.h
+    src/python_setup.cpp src/python_setup.h
+    src/media_upscale.cpp src/media_upscale.h
+    src/media_upscale_runtime.cpp src/media_upscale_runtime.h
     src/localization.cpp src/localization.h)
 file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
 qt_add_translation(studio_translations ${studio_catalogs})
@@ -38,12 +41,14 @@ qt_add_resources(studio_app studio_translations PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${studio_translations})
 qt_add_resources(studio_app studio_tts PREFIX "/tts"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/omnivoice.py)
+qt_add_resources(studio_app studio_upscale PREFIX "/upscale"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/realbasicvsr.py)
 target_link_libraries(studio_app PUBLIC studio_build Qt6::Gui Qt6::Concurrent PRIVATE Qt6::Network)
 if(WIN32)
     target_link_libraries(studio_app PRIVATE sapi ole32 dxgi)
 endif()
 set(studio_ui src/main_window.cpp src/main_window.h src/import_wizard.cpp src/import_wizard.h
-    src/media_preview.cpp src/media_preview.h)
+    src/media_preview.cpp src/media_preview.h src/media_upscale_dialog.cpp src/media_upscale_dialog.h)
 if(WIN32)
     set(studio_icon studio.rc)
 endif()

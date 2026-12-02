@@ -46,6 +46,14 @@ Built with Meta Llama 3.
 
 ## Other optional dependencies
 
+Question Studio can download the [Real-ESRGAN ncnn Vulkan release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)
+by Xintao Wang and contributors. See the [MIT license for the ncnn implementation](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/blob/master/LICENSE)
+and the [Real-ESRGAN project license](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE).
+The optional RealBasicVSR integration downloads the published checkpoint and
+pinned architecture definitions from [OpenMMLab MMagic](https://github.com/open-mmlab/mmagic/tree/0a560bba9b79ebe78574e1d4cbbdd0e798e63568/configs/real_basicvsr).
+The [MMagic source is Apache-2.0](https://github.com/open-mmlab/mmagic/blob/0a560bba9b79ebe78574e1d4cbbdd0e798e63568/LICENSE).
+The engines and model weights are fetched on demand from upstream.
+
 The built-in PS3 importer uses PyCryptodome (BSD/public-domain components;
 [upstream license](https://www.pycryptodome.org/src/license)) for AES, Python's
 standard library for hashing/TAR/zlib, and the MIT SDK's existing PKG keystream

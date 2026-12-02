@@ -29,6 +29,7 @@ class ImportWizard final : public QDialog {
   signals:
     void assignCategoriesRequested();
     void recoverMediaRequested(const QString &language);
+    void upscaleMediaRequested(const QString &language);
     void buildPackRequested();
 
   protected:
@@ -69,5 +70,5 @@ class ImportWizard final : public QDialog {
     QComboBox *destination_, *language_;
     QPlainTextEdit *warnings_;
     QProgressBar *progress_;
-    QPushButton *back_, *next_, *cancel_, *recover_, *build_, *assignCategories_, *copyReport_;
+    QPushButton *back_, *next_, *cancel_, *recover_, *build_, *assignCategories_, *copyReport_, *upscale_;
 };
