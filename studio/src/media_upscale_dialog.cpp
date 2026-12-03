@@ -165,7 +165,12 @@ void openMediaUpscaleDialog(StudioController &controller, UpscaleScope initialSc
     details->setAccessibleName(upscaleText("Szczegóły przetwarzania"));
     details->hide();
     column->addWidget(details);
+    auto *progressCount = description({});
+    progressCount->setObjectName("mediaUpscaleProgressCount");
+    progressCount->hide();
+    column->addWidget(progressCount);
     auto *progress = new QProgressBar;
+    progress->setTextVisible(false);
     progress->hide();
     column->addWidget(progress);
     auto *buttons = new QHBoxLayout;
@@ -356,8 +361,9 @@ void openMediaUpscaleDialog(StudioController &controller, UpscaleScope initialSc
     });
     QObject::connect(&controller, &StudioController::mediaUpscaleProgress, &dialog, [=](int done, int total) {
         progress->setRange(0, total);
-        progress->setFormat(upscaleText("Plik %1 z %2").arg(done).arg(total));
         progress->setValue(done);
+        progressCount->setText(upscaleText("Plik %1 z %2").arg(done).arg(total));
+        progressCount->show();
     });
     QObject::connect(&controller, &StudioController::mediaUpscaleStage, &dialog, [=](UpscaleStage stage) {
         if (!close->isEnabled())
@@ -372,6 +378,7 @@ void openMediaUpscaleDialog(StudioController &controller, UpscaleScope initialSc
     QObject::connect(&controller, &StudioController::mediaUpscaleFinished, &dialog,
                      [&](int written, int skipped, int failed, bool cancelled, const QStringList &errors) {
         dialog.cancelJob = {};
+        progressCount->hide();
         progress->hide();
         close->setText(upscaleText("Zamknij"));
         close->setEnabled(true);

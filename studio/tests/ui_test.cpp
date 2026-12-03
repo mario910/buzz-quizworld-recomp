@@ -16,6 +16,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
@@ -104,6 +105,23 @@ class UiTest final : public QObject {
             QVERIFY(!start->isDefault() && !start->autoDefault());
             QTest::keyClick(dialog, Qt::Key_Return);
             QVERIFY(dialog->isVisible() && !controller.busy());
+
+            QFile style(":/studio.qss");
+            QVERIFY(style.open(QIODevice::ReadOnly));
+            dialog->setStyleSheet(QString::fromUtf8(style.readAll()));
+            auto *progress = dialog->findChild<QProgressBar *>();
+            auto *counter = find<QLabel>(*dialog, "mediaUpscaleProgressCount");
+            QVERIFY(progress && counter);
+            QVERIFY(!progress->isTextVisible() && !counter->isVisible());
+            progress->show();
+            emit controller.mediaUpscaleProgress(57, 960);
+            dialog->resize(dialog->minimumWidth(), dialog->height());
+            dialog->layout()->activate();
+            QCOMPARE(progress->value(), 57);
+            QCOMPARE(counter->text(), QString("File 57 of 960"));
+            QVERIFY(counter->isVisible());
+            QVERIFY(counter->height() >= counter->fontMetrics().height());
+            QVERIFY(counter->geometry().bottom() < progress->geometry().top());
             inspected = true;
         });
         action->click();
