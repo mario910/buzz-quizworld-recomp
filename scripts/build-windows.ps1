@@ -74,11 +74,40 @@ foreach ($name in 'SSL_CERT_FILE','SSL_CERT_DIR','REQUESTS_CA_BUNDLE','CURL_CA_B
         Remove-Item -LiteralPath "Env:$name"
     }
 }
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Install Visual Studio 2022 Build Tools with the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.' }
 $vsRoot = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (-not $vsRoot) { throw 'In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools.' }
-& (Join-Path $vsRoot 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+$sdkRepair = 'In Visual Studio Installer, modify the selected installation and install or repair Windows 11 SDK (10.0.26100) or another Windows 10 or 11 SDK. Then recheck tools in BuzzSetup and retry.'
+try {
+    & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+} catch {
+    throw "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message)"
+}
+if (-not $env:WindowsSdkDir -or -not $env:WindowsSDKVersion) {
+    throw "Visual Studio at '$vsRoot' did not select a Windows SDK for the x64 build (WindowsSdkDir or WindowsSDKVersion is empty). $sdkRepair"
+}
+$sdkVersion = $env:WindowsSDKVersion.TrimEnd('\', '/')
+$sdkLibVersion = if ($env:WindowsSDKLibVersion) { $env:WindowsSDKLibVersion.TrimEnd('\', '/') } else { $sdkVersion }
+$ucrtRoot = if ($env:UniversalCRTSdkDir) { $env:UniversalCRTSdkDir } else { $env:WindowsSdkDir }
+$ucrtVersion = if ($env:UCRTVersion) { $env:UCRTVersion.TrimEnd('\', '/') } else { $sdkVersion }
+Write-Output "Windows SDK selected by Visual Studio: $sdkVersion ($env:WindowsSdkDir)"
+$sdkFiles = @(
+    (Join-Path $env:WindowsSdkDir "Include/$sdkVersion/um/Windows.h")
+    (Join-Path $env:WindowsSdkDir "Lib/$sdkLibVersion/um/x64/kernel32.lib")
+    (Join-Path $ucrtRoot "Include/$ucrtVersion/ucrt/stdio.h")
+    (Join-Path $ucrtRoot "Lib/$ucrtVersion/ucrt/x64/ucrt.lib")
+)
+$missingSdkItems = @($sdkFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
+foreach ($tool in 'rc.exe', 'mt.exe') {
+    if (-not (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
+        $missingSdkItems += "$tool (missing from the Visual Studio build environment's PATH)"
+    }
+}
+if ($missingSdkItems.Count) {
+    $missing = $missingSdkItems -join "`n  "
+    throw "Visual Studio at '$vsRoot' selected Windows SDK $sdkVersion, but the x64 build is missing:`n  $missing`n$sdkRepair"
+}
 if (-not $CompilerDirectory) {
     $CompilerDirectory = & (Join-Path $toolScripts 'python.exe') -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     if ($LASTEXITCODE -or -not $CompilerDirectory) {
