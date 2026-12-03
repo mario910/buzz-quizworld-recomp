@@ -241,6 +241,7 @@ def build_appimage(staging, scratch, tool, runtime, output):
     shutil.copytree(staging / "build-files", share / "build-files", symlinks=True)
     shutil.copytree(staging / "licenses", share / "licenses", symlinks=True)
     (share / "README.txt").write_text(README + APPIMAGE_README)
+    shutil.copy2(staging / "recomplauncher.json", appdir / "recomplauncher.json")
     (appdir / "AppRun").write_text(APP_RUN)
     (appdir / "AppRun").chmod(0o755)
     (appdir / "buzzsetup.desktop").write_text(DESKTOP)
@@ -323,6 +324,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             (staging / name).write_text(text)
             (staging / name).chmod(0o755)
         (staging / "README.txt").write_text(README)
+        (staging / "recomplauncher.json").write_bytes(git(ROOT, "show", f"{revision}:recomplauncher.json"))
         files = add_sources(staging, ROOT, revision, paths=PORT_PATHS)
         for module, pin in pins.items():
             module_root = ROOT / module

@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   pull_request:
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -103,12 +103,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/linux-smoke"
           tar -xzf dist-preparation/release-linux/BuzzPrepare-linux-x86_64.tar.gz -C "$RUNNER_TEMP/linux-smoke"
           package="$RUNNER_TEMP/linux-smoke/BuzzPrepare"
+          cmp recomplauncher.json "$package/recomplauncher.json"
           env -i PATH=/usr/bin:/bin "$package/bin/BuzzPrepare" --inspect-iso preparation/tests/fixtures/iso-0-0.fixture
           (cd "$package/build-files" && python -c "from pathlib import Path; from tempfile import TemporaryDirectory; from launcher.setup_pipeline import copy_sources; scratch = TemporaryDirectory(); copy_sources(Path.cwd(), Path(scratch.name)); scratch.cleanup()")
           xvfb-run -a timeout 10 "$package/BuzzSetup" || test $? -eq 124
           # Question Studio starts from the bundled Qt only.
           env -i PATH=/usr/bin:/bin xvfb-run -a "$package/Question-Studio.sh" --smoke
           image="$PWD/dist-preparation/release-linux/BuzzSetup-x86_64.AppImage"
+          (cd "$RUNNER_TEMP/linux-smoke" && "$image" --appimage-extract recomplauncher.json &&
+            cmp "$package/recomplauncher.json" squashfs-root/recomplauncher.json)
           export BUZZ_HOME="$RUNNER_TEMP/appimage-home" APPIMAGE_EXTRACT_AND_RUN=1
           # Any AppImage entry first copies the bundled build sources to BUZZ_HOME.
           xvfb-run -a "$image" --studio --smoke
@@ -147,6 +150,10 @@ jobs:
           $fixture = "$env:GITHUB_WORKSPACE/preparation/tests/fixtures/iso-0-0.fixture"
           Expand-Archive -LiteralPath dist-preparation/release/BuzzPrepare-windows-x64.zip -DestinationPath "$env:RUNNER_TEMP/prepare-smoke"
           $package = "$env:RUNNER_TEMP/prepare-smoke/BuzzPrepare"
+          $launcherProfile = Get-Content -Raw "$package/recomplauncher.json" | ConvertFrom-Json
+          if ($launcherProfile.format -ne 1 -or $launcherProfile.folders.logs[0].path -ne '{data}/logs') {
+            throw 'The packaged RecompLauncher manifest is missing the Buzz log folder.'
+          }
           Set-Location -LiteralPath "$package/build-files"
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           & $python -c "from pathlib import Path; from tempfile import TemporaryDirectory; from launcher.setup_pipeline import copy_sources; scratch = TemporaryDirectory(); copy_sources(Path.cwd(), Path(scratch.name)); scratch.cleanup()"

@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "folders": {
+    "logs": [
+      {
+        "path": "{data}/logs"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "buzz-logs",
+      "label": "Open Buzz logs",
+      "open": "logs"
+    }
+  ]
+}

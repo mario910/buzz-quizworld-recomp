@@ -95,6 +95,7 @@ def package(qt_sources, output, studio):
     with tempfile.TemporaryDirectory(dir=output) as staging:
         path = Path(staging) / PACKAGE
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("BuzzPrepare/recomplauncher.json", git(ROOT, "show", f"{revision}:recomplauncher.json"))
             files = add_sources(archive, ROOT, revision, paths=PORT_PATHS)
             for module, pin in pins.items():
                 module_root = ROOT / module

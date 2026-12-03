@@ -147,6 +147,17 @@ Local play is supported. PSN and MyBuzz are unavailable. Performance varies by h
 
 If you run into a problem, include your OS, game region, BuzzSetup version and the steps to reproduce it. For setup failures, include the relevant lines from **Show activity log**. Remove personal paths before sharing. [Report an issue](https://github.com/mario910/buzz-quizworld-recomp/issues).
 
+### Include logs in a report
+
+In RecompLauncher, choose **Report a Problem**, select Buzz! Quiz World Recomp,
+and include the log when the report offers it. Launcher-managed runs keep the
+latest game and preparation logs in `recompdata/logs/` inside the installation.
+Use **Open Buzz logs** in the RecompLauncher game settings to find those files.
+
+For a standalone installation, use **Open game folder** in BuzzSetup and look
+in `runtime/` for `game-error.log` and `game.log` after launching from the desktop.
+If preparation fails, open **Show activity log** and include the first error.
+
 ## For developers
 
 The project uses [PS3Recomp](https://github.com/sp00nznet/ps3recomp) and pins the [Buzz SDK fork](https://github.com/mario910/ps3recomp). [Build from source](docs/development.md#build-from-source) · [Command-line preparation](docs/game-import.md) · [Documentation](docs/README.md) · [Release notes](docs/releases/README.md) · [Contributing](CONTRIBUTING.md).

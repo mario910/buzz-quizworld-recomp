@@ -177,6 +177,7 @@ class Wizard final : public QWidget {
     QWidget* inputs{};
     QProgressBar progress;
     QPlainTextEdit log;
+    QFile reportLog;
     QCheckBox details{T("Show activity log")};
     QNetworkAccessManager keyDownloads;
     ReleaseUpdate releases{this};
@@ -323,6 +324,15 @@ class Wizard final : public QWidget {
     }
     // Run a build step on the host, or inside the build container.
     void startBuild(const QString& program, const QStringList& args, const QString& activity) {
+        if (busy) return;
+        const auto launcherData = qEnvironmentVariable("RECOMPLAUNCHER_DATA");
+        if (QDir::isAbsolutePath(launcherData)) {
+            const auto logs = QDir(launcherData).filePath("logs");
+            if (QDir().mkpath(logs)) {
+                reportLog.setFileName(QDir(logs).filePath("buzz-setup.log"));
+                reportLog.open(QIODevice::WriteOnly | QIODevice::Unbuffered);
+            }
+        }
         if (containerMode)
             start(distrobox, QStringList{"enter", containerName, "--", program} + args, activity);
         else
@@ -768,6 +778,10 @@ class Wizard final : public QWidget {
 
     void done(const QString& result, bool success = false) {
         log.appendPlainText(result);
+        if (reportLog.isOpen()) {
+            reportLog.write("\n" + result.toUtf8() + "\n");
+            reportLog.close();
+        }
         if (auto next = std::exchange(afterSuccess, nullptr); next && success) next();
         busy = false;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
@@ -799,8 +813,9 @@ class Wizard final : public QWidget {
                        T("Installing the local build dependencies…"));
             return;
         }
-        start(powershell, {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                           root() + "/scripts/Setup-Buzz.ps1", "-Python", python, "-BuildOnly"});
+        startBuild(powershell, {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                                root() + "/scripts/Setup-Buzz.ps1", "-Python", python, "-BuildOnly"},
+                   T("Installing dependencies…"));
     }
 
     void startPreparation() {
@@ -1153,7 +1168,9 @@ public:
         process.setProcessChannelMode(QProcess::MergedChannels);
         connect(&process, &QProcess::readyRead, this, [this] {
             log.moveCursor(QTextCursor::End);
-            log.insertPlainText(QString::fromUtf8(process.readAll()));
+            const auto output = process.readAll();
+            log.insertPlainText(QString::fromUtf8(output));
+            if (reportLog.isOpen()) reportLog.write(output);
         });
         connect(&process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
             const bool success = exit == QProcess::NormalExit && code == 0;
