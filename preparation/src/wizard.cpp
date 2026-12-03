@@ -416,6 +416,7 @@ class Wizard final : public QWidget {
         const auto locate = [&search](const QString& name) { return QStandardPaths::findExecutable(name, search); };
         environment.insert("PATH", search.join(':'));
         environment.insert("PYTHONIOENCODING", "utf-8");
+        environment.insert("BUZZ_BUILD_ACTIVITY_LOG", "1");
         process.setProcessEnvironment(environment);
         python = locate("python3");
         git = locate("git");
@@ -565,6 +566,7 @@ class Wizard final : public QWidget {
         }
         environment.remove("BUZZ_TOOL_ENV");
         environment.insert("PYTHONIOENCODING", "utf-8");
+        environment.insert("BUZZ_BUILD_ACTIVITY_LOG", "1");
         process.setProcessEnvironment(environment);
 
         const QDir dir(root());
