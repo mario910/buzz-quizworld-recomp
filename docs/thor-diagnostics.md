@@ -28,6 +28,7 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v6 | GETLLAR lock trim (neutral, kept) | 26.3 | 35.3 / 52.3 | 83 |
 | v8 | NEON audio kernels actually compiled; prime core in the policy | 28.2 | 34.0 / 47.9 | 88 |
 | v9 | policy waits for the full core set | **30.0** | 33.3 / 38.7 | 95 |
+| v11 | v9 without the prime core (CPUs 3–6, three workers) | **30.0** | 33.2 / 36.9 | 89 |
 
 Findings behind the last three rows:
 
@@ -40,9 +41,18 @@ Findings behind the last three rows:
   the audio SPU thread fell from about 50% to 34% of a core.
 - The CPU policy accepted the subset the foreground cpuset allowed just after
   focus (0x38 or 0x58) for the whole session, so ordinary launches used three
-  fast cores. It now waits up to 2 s for the full mask. With the prime core,
-  v9 spreads the work over CPUs 3–7; the prime core throttles to about
-  2.0–2.3 GHz and the SoC stays at 92–95 C.
+  fast cores. It now waits up to 2 s for the full mask. With the prime core
+  (v9) the work spread over CPUs 3–7; the prime core throttled to about
+  2.0–2.3 GHz and the SoC stayed at 92–95 C.
+- Without the prime core (v11, CPUs 3–6 and three workers) the menu still
+  held 30 FPS with less process CPU (263–272% of one core against 278%).
+  From comparable starting temperatures (62–67 C) the 30 s window averaged
+  81.9 C against 89.4–89.8 C with the prime core, so the policy keeps
+  excluding it. Starting temperature dominates these readings: compare only
+  runs that start alike, and profile in separate runs (simpleperf adds load).
+- Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
+  most one lane per job): process CPU unchanged (280% vs 278%), the lanes really
+  are asleep at each stage boundary.
 - Rejected: polling idle pool lanes for 250 us on 8-CPU phones (no FPS change,
   ~18% of lane time in clock reads).
 

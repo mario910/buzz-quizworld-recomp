@@ -69,9 +69,10 @@ Before building, also run inside the EU 1.00 workspace:
   --fallback analysis/native-image40/spu_recomp.c --output analysis/native-image40 --in-place
 ```
 
-The CPU policy keeps the game's threads on the five fast cores (four
-performance cores and the prime core) with four list workers, and waits up to
-two seconds after focus for the full set before accepting a subset.
+The CPU policy keeps the game's threads on the four performance cores with
+three list workers (the prime core only added heat once the audio kernels ran
+NEON), and waits up to two seconds after focus for the full set before
+accepting a subset.
 
 Open **Menu → Graphics** to change studio floor reflections, bloom or extra
 audience lighting independently. With fresh preferences the three passes are off.
