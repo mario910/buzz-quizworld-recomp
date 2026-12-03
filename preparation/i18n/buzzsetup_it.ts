@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Mostra i file di gioco</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Mostra registro attività</translation>
         </message>

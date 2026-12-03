@@ -152,6 +152,7 @@ class Wizard final : public QWidget {
     QString startupRoot;
     bool attemptedUpgrade = false;
     QWidget* inputs{};
+    QCheckBox showGameFiles{T("Show game files")};
     QProgressBar progress;
     QPlainTextEdit log;
     QFile reportLog;
@@ -372,7 +373,9 @@ class Wizard final : public QWidget {
     }
 
     void showState(bool ready, const QString& problem) {
-        inputs->setVisible(!ready);
+        showGameFiles.setVisible(ready);
+        if (!ready) showGameFiles.setChecked(false);
+        inputs->setVisible(!ready || showGameFiles.isChecked());
         heroDescription->setText(ready ? T("Your copy is ready to play on this PC.")
                                        : T("Set up and play your own copy on this PC."));
         prepareTitle->setText(ready ? T("Ready to play") : T("2   Prepare to play"));
@@ -907,9 +910,27 @@ public:
             });
         });
         hero->addLayout(header);
+        play = button(*hero, T("Play Buzz!"), [this] {
+            QProcess gameProcess;
+            configureWindowsChild(gameProcess, true);
+            gameProcess.setProgram(gameExe());
+            gameProcess.setWorkingDirectory(root() + "/dist");
+            if (gameProcess.startDetached()) {
+                play->setEnabled(false);
+                close();
+                return;
+            }
+            guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
+            log.appendPlainText(T("Could not start the prepared game."));
+            details.setChecked(true);
+        });
+        play->setObjectName("playGame");
 
+        showGameFiles.setObjectName("showGameFiles");
+        page->addWidget(&showGameFiles);
         auto* inputCard = card(*page, "card");
         inputs = inputCard->parentWidget();
+        connect(&showGameFiles, &QCheckBox::toggled, inputs, &QWidget::setVisible);
         inputCard->addWidget(label(T("1   Choose your game files"), "section"));
         inputCard->addWidget(label(T("Use your own PS3 disc image or game folder and PS3 firmware."), "muted"));
         auto* inputForm = new QFormLayout;
@@ -1059,21 +1080,6 @@ public:
                 log.appendPlainText(T("Could not request cancellation."));
             }
         });
-        play = button(*actions, T("Play Buzz!"), [this] {
-            QProcess gameProcess;
-            configureWindowsChild(gameProcess, true);
-            gameProcess.setProgram(gameExe());
-            gameProcess.setWorkingDirectory(root() + "/dist");
-            if (gameProcess.startDetached()) {
-                play->setEnabled(false);
-                close();
-                return;
-            }
-            guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
-            log.appendPlainText(T("Could not start the prepared game."));
-            details.setChecked(true);
-        });
-        play->setObjectName("primary");
         updateGame = button(*prepareCard, T("Update installed game"), [this] {
             if (QMessageBox::question(this, T("Update installed game"),
                     QDir(root()).exists(".git")
