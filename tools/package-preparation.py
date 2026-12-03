@@ -33,7 +33,7 @@ PORT_PATHS = (
 )
 SUBMODULES = ("ps3recomp", "third_party/zlib")
 WIZARD_FILES = (
-    "BuzzSetup.exe", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6Widgets.dll",
+    "BuzzSetup.exe", "BuzzPrepare.exe", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6Widgets.dll",
     "platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll", "imageformats/qico.dll",
     "tls/qschannelbackend.dll",
     "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
@@ -95,6 +95,7 @@ def package(qt_sources, output, studio):
     with tempfile.TemporaryDirectory(dir=output) as staging:
         path = Path(staging) / PACKAGE
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("BuzzPrepare/recomplauncher.json", git(ROOT, "show", f"{revision}:recomplauncher.json"))
             files = add_sources(archive, ROOT, revision, paths=PORT_PATHS)
             for module, pin in pins.items():
                 module_root = ROOT / module

@@ -1,5 +1,7 @@
 #include "disc.h"
 #include "wizard.h"
+#include "system_keys.h"
+#include "windows_child_process.h"
 #include "elf.h"
 #include "hle_nids.h"
 #include "import.h"
@@ -12,6 +14,11 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#ifdef Q_OS_WIN
+#include <QDir>
+#endif
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <atomic>
@@ -69,9 +76,74 @@ int main(int argc, char **argv) {
          QCommandLineOption("extract-update", "Extract a PS3 update package.", "file"),
          QCommandLineOption("validate-firmware", "Validate dev_flash fonts and ATRAC module.", "directory"),
          QCommandLineOption("keys", "Local private key file (values are never logged).", "file"),
+         QCommandLineOption("download-shared-keys", "Download and verify the shared PS3 key sources.", "project"),
          QCommandLineOption("out", "Output file/directory.", "path"),
          QCommandLineOption("title-id", "Expected disc title ID.", "id", "BCES00647")});
+#ifdef Q_OS_WIN
+    parser.addOptions({
+        QCommandLineOption("launcher-play", "Start the prepared Windows game."),
+        QCommandLineOption("launcher-prepare", "Prepare or update the game for RecompLauncher."),
+        QCommandLineOption("game", "Local PS3 disc image or extracted game folder.", "path"),
+    });
+#endif
     parser.process(app);
+    if (parser.isSet("download-shared-keys")) {
+        const auto root = QFileInfo(parser.value("download-shared-keys")).absoluteFilePath();
+        if (!QFileInfo(root).isDir()) {
+            std::fprintf(stderr, "Choose an existing Buzz project folder for the key file.\n");
+            return 1;
+        }
+        QNetworkAccessManager network;
+        QEventLoop loop;
+        QString error;
+        prepare::downloadSystemKeyFile(network, loop, root, [&](const QString& result) {
+            error = result;
+            loop.quit();
+        });
+        loop.exec();
+        if (!error.isEmpty()) {
+            std::fprintf(stderr, "%s\n", qPrintable(error));
+            return 1;
+        }
+        return 0;
+    }
+#ifdef Q_OS_WIN
+    if (parser.isSet("launcher-play") || parser.isSet("launcher-prepare")) {
+        const auto install = QCoreApplication::applicationDirPath();
+        const QDir sources(install + "/build-files");
+        QProcess child;
+        configureWindowsChild(child, parser.isSet("launcher-play"));
+        child.setProcessChannelMode(QProcess::ForwardedChannels);
+        if (parser.isSet("launcher-play")) {
+            const auto exe = sources.filePath("dist/BuzzQuizWorldRecomp.exe");
+            if (!QFileInfo(exe).isFile()) {
+                std::fprintf(stderr, "Buzz is not prepared yet. Use Easy Setup in RecompLauncher or open BuzzSetup.exe.\n");
+                return 1;
+            }
+            child.setProgram(exe);
+            child.setWorkingDirectory(QFileInfo(exe).absolutePath());
+        } else {
+            const auto script = sources.filePath("scripts/prepare-recomplauncher.ps1");
+            if (!QFileInfo(script).isFile()) {
+                std::fprintf(stderr, "Extract the complete BuzzSetup Windows ZIP before running Easy Setup.\n");
+                return 1;
+            }
+            child.setProgram(qEnvironmentVariable("SystemRoot", "C:/Windows") +
+                             "/System32/WindowsPowerShell/v1.0/powershell.exe");
+            QStringList args{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script};
+            for (const auto* key : {"game", "firmware", "keys", "update"})
+                if (parser.isSet(key)) args << "-" + QString::fromLatin1(key) << parser.value(key);
+            child.setArguments(args);
+            child.setWorkingDirectory(sources.absolutePath());
+        }
+        child.start();
+        if (!child.waitForStarted() || !child.waitForFinished(-1)) {
+            std::fprintf(stderr, "Could not run Buzz: %s\n", qPrintable(child.errorString()));
+            return 1;
+        }
+        return child.exitStatus() == QProcess::NormalExit ? child.exitCode() : 1;
+    }
+#endif
     std::signal(SIGINT, interrupt);
     std::signal(SIGTERM, interrupt);
 #ifdef Q_OS_WIN

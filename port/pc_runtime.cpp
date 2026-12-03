@@ -132,6 +132,7 @@ bool buzz_pc_runtime_init() {
 #else
             buzz::active_studio_effects().store(buzz::default_studio_effects(),std::memory_order_relaxed);
             ps3_host_set_frame_limit(p.fps_limit);
+            ps3_host_set_fullscreen(p.fullscreen);
 #endif
         }
         // Read once by the renderer's first texture upload. Defaults apply

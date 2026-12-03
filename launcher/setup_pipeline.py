@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import io
 import json
@@ -87,7 +87,7 @@ class Inputs:
     jobs: int = 6
     upscaler: bool = False
 
-    def validate(self):
+    def validate(self, resolve_keys=None):
         if type(self.jobs) is not int or not 1 <= self.jobs <= 64:
             raise ValueError("Compiler jobs must be 1–64.")
         if type(self.upscaler) is not bool:
@@ -101,16 +101,16 @@ class Inputs:
             raise ValueError("Decryption keys must be a local file with a full path.")
         if Path(self.firmware).is_file() and Path(self.firmware).suffix.lower() != ".pup":
             raise ValueError("Firmware must be a PS3UPDAT.PUP file or dev_flash directory.")
-        from .ps3_crypto import KeyStore
-        keys = KeyStore(self.keys)
-        if Path(self.firmware).is_file():
-            keys.named_key("pup_hmac", 64)
-            if not keys.candidates(3, 0, 0):
-                raise ValueError("Private key file is missing the firmware package root (category 3).")
         if self.update and (not Path(self.update).is_absolute() or not Path(self.update).is_file()):
             raise ValueError("Optional game update must be a local PKG, EBOOT.BIN or EBOOT.elf.")
         if self.update and Path(self.update).suffix.lower() not in (".pkg", ".bin", ".elf"):
             raise ValueError("Unsupported update file type.")
+        from .ps3_crypto import KeyStore
+        keys = KeyStore(resolve_keys() if resolve_keys is not None and Path(self.firmware).is_file() else self.keys)
+        if Path(self.firmware).is_file():
+            keys.named_key("pup_hmac", 64)
+            if not keys.candidates(3, 0, 0):
+                raise ValueError("Private key file is missing the firmware package root (category 3).")
 
 
 
@@ -573,7 +573,7 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
 
 
 def publish_distribution(project, workspace, paths, exe, log, cancel, source_revision=None, source_release=None,
-                         *, extract_disc=None, expected_exe_hash=None):
+                         *, extract_disc=None, expected_exe_hash=None, input_identities=None):
     """Publish a self-contained local copy only after all files have been staged."""
     dist = project / "dist"
     if os.path.lexists(dist):
@@ -606,6 +606,12 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
     try:
         log("=== assemble portable dist ===")
         runtime.mkdir()
+        if os.environ.get("RECOMPLAUNCHER_DATA"):
+            # A valid empty preferences file lets the launcher edit settings as
+            # soon as the game is published. The game supplies its own defaults.
+            (runtime / "pc-settings.ini").write_text("version=2\n", encoding="utf-8")
+            if input_identities is not None:
+                model.atomic_text(runtime / "recomplauncher-inputs.json", json.dumps(input_identities))
         copy_file(exe, staging / exe.name)
         if expected_exe_hash is not None and fingerprint(staging / exe.name, cancel)["sha256"] != expected_exe_hash:
             raise ValueError("The staged game executable does not match the build. Resume the session to retry.")
@@ -686,8 +692,16 @@ def clean_published_build(project, session, inputs, log):
 
 
 def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_rebuilt=False, standalone=False,
-            keep_build_files=False):
-    inputs.validate()
+            keep_build_files=False, automatic_keys=None):
+    effective_key_path = inputs.keys
+
+    def resolve_keys():
+        nonlocal effective_key_path
+        if not effective_key_path:
+            effective_key_path = automatic_keys()
+        return effective_key_path
+
+    inputs.validate(resolve_keys if automatic_keys is not None else None)
     project = Path(project).resolve()
     linux = sys.platform == "linux"
     if build and standalone and (not (linux or os.name == "nt") or platform.machine().lower() not in {"amd64", "x86_64"}):
@@ -798,9 +812,18 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         elf = staged / "EBOOT.elf"
         reject_links_below(session, elf)
         def decode():
-            from .ps3_crypto import KeyStore, decrypt_elf
+            from .ps3_crypto import KeyStore, MissingDecryptionKey, decrypt_elf
             from .ps3_import import atomic_bytes
-            plain = decrypt_elf(executable, KeyStore(inputs.keys), lambda: check_cancel(cancel))
+
+            def decrypt(key_path):
+                return decrypt_elf(executable, KeyStore(key_path), lambda: check_cancel(cancel))
+
+            try:
+                plain = decrypt(effective_key_path)
+            except MissingDecryptionKey:
+                if effective_key_path or automatic_keys is None:
+                    raise
+                plain = decrypt(resolve_keys())
             # Verify identity before publishing plaintext as a completed stage.
             identify(disc_title, hashlib.sha256(plain).hexdigest())
             atomic_bytes(elf, plain, session)
@@ -810,7 +833,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         profile = identify(disc_title, fingerprint(elf)["sha256"])
         flash = Path(inputs.firmware)
         if flash.is_file():
-            stage("install firmware", lambda: install_firmware(inputs, home, log, cancel))
+            stage("install firmware", lambda: install_firmware(replace(inputs, keys=effective_key_path), home, log, cancel))
             flash = home / "dev_flash"
         firmware_validator(flash)
         state["profile"] = asdict(profile)
@@ -862,7 +885,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 raise ValueError("The executable does not match the standalone Vulkan build manifest.")
             dist = publish_distribution(project, workspace, state["paths"], exe, log, cancel,
                                         state.get("source_revision"), state.get("source_release"),
-                                        extract_disc=extract_disc, expected_exe_hash=result["sha256"])
+                                        extract_disc=extract_disc, expected_exe_hash=result["sha256"],
+                                        input_identities=identities)
             if state.get("cleanup_after_publish") is True:
                 runtime = dist / "runtime"
                 state["paths"] = dict(game_root=str(runtime / "disc"), dev_flash=str(runtime / "dev_flash"),

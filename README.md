@@ -103,6 +103,28 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 [Phone buzzer guide and connection help](docs/phone-buzzers.md).
 
+### Easy Setup in RecompLauncher on Windows
+
+Choose **Easy Setup** in RecompLauncher and select your Buzz! Quiz World disc
+image or extracted game. For firmware, choose an extracted `dev_flash` folder
+or `PS3UPDAT.PUP` from the [official Sony firmware download](https://www.playstation.com/en-us/support/hardware/ps3/system-software/).
+BuzzSetup retrieves and verifies the shared PS3 system keys when the selected
+files need them. You can supply your own key file to override this step.
+A matching game update is optional.
+
+Install 64-bit Python 3.11 or later and Visual Studio C++ Build Tools with a
+Windows 10 or 11 SDK before running Easy Setup. The setup step checks the SDK
+before it installs Python packages or touches your game inputs. After the build,
+use **Play** in RecompLauncher.
+
+### Change settings in RecompLauncher
+
+After preparation, change volume, frame rate limit, display mode or upscaling
+on the game’s **Settings** tab in RecompLauncher while the game is closed. This
+works with the Windows ZIP and Linux tarball. For an older prepared copy,
+RecompLauncher creates a missing settings file the first time you change an
+option. Open the in-game PC menu to change these settings in the AppImage.
+
 ## Question Studio
 
 Create your own question packs for **Pack Game** with Buzz! Question Studio, the editor bundled with BuzzSetup on Windows and Linux. Open it with **Question Studio** in BuzzSetup. You can write questions from scratch, import them from your own game files, and build and install a pack from the editor.
@@ -146,6 +168,17 @@ BuzzSetup shows its own version and the installed game build. Close the game and
 Local play is supported. PSN and MyBuzz are unavailable. Performance varies by hardware and scene, and original Buzz! receivers and larger multiplayer sessions still need more testing. The Android build is a work in progress. [Android development guide](android/README.md).
 
 If you run into a problem, include your OS, game region, BuzzSetup version and the steps to reproduce it. For setup failures, include the relevant lines from **Show activity log**. Remove personal paths before sharing. [Report an issue](https://github.com/mario910/buzz-quizworld-recomp/issues).
+
+### Include logs in a report
+
+In RecompLauncher, choose **Report a Problem**, select Buzz! Quiz World Recomp,
+and include the log when the report offers it. Launcher-managed runs keep the
+latest game and preparation logs in `recompdata/logs/` inside the installation.
+Use **Open Buzz logs** in the RecompLauncher game settings to find those files.
+
+For a standalone installation, use **Open game folder** in BuzzSetup and look
+in `runtime/` for `game-error.log` and `game.log` after launching from the desktop.
+If preparation fails, open **Show activity log** and include the first error.
 
 ## For developers
 

@@ -1,6 +1,8 @@
 #include "wizard.h"
+#include "windows_child_process.h"
 #include "release_update.h"
-#include "crypto.h"
+#include "common.h"
+#include "system_keys.h"
 #include "steam_shortcut.h"
 
 #include <QApplication>
@@ -30,8 +32,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -109,19 +109,6 @@ void applyLanguage(const QString& code) {
         QCoreApplication::installTranslator(&qt);
 }
 
-struct KeySource {
-    const char* url;
-    qsizetype size;
-    const char* sha256;
-};
-
-constexpr KeySource systemKeys{
-    "https://raw.githubusercontent.com/bucanero/ArtemisPS3/d79b41e525e20251bd0d919100039ac0a6433956/ArtemisPS3-PRX/data/keys",
-    24549, "61ad6e1fb93504886b6e490fef749eed7eb409adc79089311d9a41dec67bf484"};
-constexpr KeySource firmwareHmac{
-    "https://raw.githubusercontent.com/Sonyk/ps3keys/52b76dbc2f4a45d7898e68ec6ff5b512b67d658f/pup-hmac",
-    64, "0ac9eb5ba3b1aa9ea2fbe9578552dd537b4ed20b348a3d6d4f612413426f4727"};
-constexpr auto downloadedKeysPath = "runtime/keys/downloaded/ps3.keys";
 
 bool hasSources(const QDir& dir) {
     return dir.exists("tools/prepare-game.py") && dir.exists("scripts/Setup-Buzz.ps1");
@@ -139,16 +126,6 @@ QString findCheckout() {
         } while (dir.cdUp());
     }
     return {};
-}
-
-void hideConsole(QProcess& process) {
-#ifdef Q_OS_WIN
-    process.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
-        args->flags |= CREATE_NO_WINDOW;
-    });
-#else
-    Q_UNUSED(process)
-#endif
 }
 
 QLabel* label(const QString& text, const QString& role) {
@@ -175,8 +152,10 @@ class Wizard final : public QWidget {
     QString startupRoot;
     bool attemptedUpgrade = false;
     QWidget* inputs{};
+    QCheckBox showGameFiles{T("Show game files")};
     QProgressBar progress;
     QPlainTextEdit log;
+    QFile reportLog;
     QCheckBox details{T("Show activity log")};
     QNetworkAccessManager keyDownloads;
     ReleaseUpdate releases{this};
@@ -213,7 +192,7 @@ class Wizard final : public QWidget {
     bool verifyPython(const QString& program, const QString& code) const {
         if (program.isEmpty()) return false;
         QProcess probe;
-        hideConsole(probe);
+        configureWindowsChild(probe);
         probe.setProcessEnvironment(process.processEnvironment());
         if (QFileInfo(root()).isDir()) probe.setWorkingDirectory(root());
         probe.start(program, {"-c", code});
@@ -323,6 +302,15 @@ class Wizard final : public QWidget {
     }
     // Run a build step on the host, or inside the build container.
     void startBuild(const QString& program, const QStringList& args, const QString& activity) {
+        if (busy) return;
+        const auto launcherData = qEnvironmentVariable("RECOMPLAUNCHER_DATA");
+        if (QDir::isAbsolutePath(launcherData)) {
+            const auto logs = QDir(launcherData).filePath("logs");
+            if (QDir().mkpath(logs)) {
+                reportLog.setFileName(QDir(logs).filePath("buzz-setup.log"));
+                reportLog.open(QIODevice::WriteOnly | QIODevice::Unbuffered);
+            }
+        }
         if (containerMode)
             start(distrobox, QStringList{"enter", containerName, "--", program} + args, activity);
         else
@@ -332,7 +320,7 @@ class Wizard final : public QWidget {
     static bool succeeds(const QString& program, const QStringList& args) {
         if (program.isEmpty()) return false;
         QProcess probe;
-        hideConsole(probe);
+        configureWindowsChild(probe);
         probe.start(program, args);
         return probe.waitForFinished(2500) && probe.exitStatus() == QProcess::NormalExit && probe.exitCode() == 0;
     }
@@ -385,7 +373,9 @@ class Wizard final : public QWidget {
     }
 
     void showState(bool ready, const QString& problem) {
-        inputs->setVisible(!ready);
+        showGameFiles.setVisible(ready);
+        if (!ready) showGameFiles.setChecked(false);
+        inputs->setVisible(!ready || showGameFiles.isChecked());
         heroDescription->setText(ready ? T("Your copy is ready to play on this PC.")
                                        : T("Set up and play your own copy on this PC."));
         prepareTitle->setText(ready ? T("Ready to play") : T("2   Prepare to play"));
@@ -590,7 +580,7 @@ class Wizard final : public QWidget {
         bool compiler = false;
         if (supported && QFileInfo(vswhere).isFile()) {
             QProcess probe;
-            hideConsole(probe);
+            configureWindowsChild(probe);
             probe.start(vswhere, {"-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"});
             if (probe.waitForFinished(2000))
@@ -720,54 +710,27 @@ class Wizard final : public QWidget {
         process.start(program, args);
     }
 
-    void fetchKeySource(KeySource source, std::function<void(QByteArray)> next) {
-        QNetworkRequest request{QUrl(source.url)};
-        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-        request.setRawHeader("Accept-Encoding", "identity");
-        auto* reply = keyDownloads.get(request);
-        reply->setReadBufferSize(source.size + 1);
-        connect(reply, &QNetworkReply::readyRead, this, [reply, source] {
-            if (reply->bytesAvailable() > source.size) reply->abort();
-        });
-        QTimer::singleShot(15000, reply, [reply] {
-            if (!reply->isFinished()) reply->abort();
-        });
-        connect(reply, &QNetworkReply::finished, this, [this, reply, source, next = std::move(next)] {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError ||
-                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
-                done(T("Could not download the PS3 key sources. Retry or browse for a local key file."));
-                return;
-            }
-            auto bytes = reply->readAll();
-            if (bytes.size() != source.size ||
-                QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex() != source.sha256) {
-                done(T("The PS3 key source did not match the verified download. Browse for a local key file."));
-                return;
-            }
-            next(std::move(bytes));
-        });
-    }
-
     void downloadKeys() {
         if (busy || root().isEmpty() || !hasSources(QDir(root()))) return;
+        const auto projectRoot = root();
         begin(T("Downloading shared PS3 keys…"));
-        fetchKeySource(systemKeys, [this](QByteArray database) {
-            fetchKeySource(firmwareHmac, [this, database = std::move(database)](QByteArray hmac) {
-                try {
-                    const auto output = QDir(root()).filePath(downloadedKeysPath);
-                    prepare::atomicWrite(root(), output, prepare::systemKeyFile(database, hmac));
-                    keys->setText(QDir::toNativeSeparators(output));
-                    done(T("PS3 key file downloaded and selected."), true);
-                } catch (const std::exception& error) {
-                    done(QString::fromUtf8(error.what()));
-                }
-            });
+        prepare::downloadSystemKeyFile(keyDownloads, *this, projectRoot, [this, projectRoot](const QString& error) {
+            if (!error.isEmpty()) {
+                done(error);
+                return;
+            }
+            const auto output = QDir(projectRoot).filePath(prepare::downloadedKeysPath);
+            keys->setText(QDir::toNativeSeparators(output));
+            done(T("PS3 key file downloaded and selected."), true);
         });
     }
 
     void done(const QString& result, bool success = false) {
         log.appendPlainText(result);
+        if (reportLog.isOpen()) {
+            reportLog.write("\n" + result.toUtf8() + "\n");
+            reportLog.close();
+        }
         if (auto next = std::exchange(afterSuccess, nullptr); next && success) next();
         busy = false;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
@@ -799,8 +762,9 @@ class Wizard final : public QWidget {
                        T("Installing the local build dependencies…"));
             return;
         }
-        start(powershell, {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                           root() + "/scripts/Setup-Buzz.ps1", "-Python", python, "-BuildOnly"});
+        startBuild(powershell, {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                                root() + "/scripts/Setup-Buzz.ps1", "-Python", python, "-BuildOnly"},
+                   T("Installing dependencies…"));
     }
 
     void startPreparation() {
@@ -946,9 +910,27 @@ public:
             });
         });
         hero->addLayout(header);
+        play = button(*hero, T("Play Buzz!"), [this] {
+            QProcess gameProcess;
+            configureWindowsChild(gameProcess, true);
+            gameProcess.setProgram(gameExe());
+            gameProcess.setWorkingDirectory(root() + "/dist");
+            if (gameProcess.startDetached()) {
+                play->setEnabled(false);
+                close();
+                return;
+            }
+            guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
+            log.appendPlainText(T("Could not start the prepared game."));
+            details.setChecked(true);
+        });
+        play->setObjectName("playGame");
 
+        showGameFiles.setObjectName("showGameFiles");
+        page->addWidget(&showGameFiles);
         auto* inputCard = card(*page, "card");
         inputs = inputCard->parentWidget();
+        connect(&showGameFiles, &QCheckBox::toggled, inputs, &QWidget::setVisible);
         inputCard->addWidget(label(T("1   Choose your game files"), "section"));
         inputCard->addWidget(label(T("Use your own PS3 disc image or game folder and PS3 firmware."), "muted"));
         auto* inputForm = new QFormLayout;
@@ -996,7 +978,7 @@ public:
         if (!root().isEmpty()) {
             const QDir source(root());
             const auto manual = source.filePath("runtime/keys/ps3.keys");
-            const auto downloaded = source.filePath(downloadedKeysPath);
+            const auto downloaded = source.filePath(prepare::downloadedKeysPath);
             if (QFileInfo(manual).isFile())
                 keys->setText(manual);
             else if (QFileInfo(downloaded).isFile())
@@ -1098,21 +1080,6 @@ public:
                 log.appendPlainText(T("Could not request cancellation."));
             }
         });
-        play = button(*actions, T("Play Buzz!"), [this] {
-            QProcess gameProcess;
-            hideConsole(gameProcess);
-            gameProcess.setProgram(gameExe());
-            gameProcess.setWorkingDirectory(root() + "/dist");
-            if (gameProcess.startDetached()) {
-                play->setEnabled(false);
-                close();
-                return;
-            }
-            guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
-            log.appendPlainText(T("Could not start the prepared game."));
-            details.setChecked(true);
-        });
-        play->setObjectName("primary");
         updateGame = button(*prepareCard, T("Update installed game"), [this] {
             if (QMessageBox::question(this, T("Update installed game"),
                     QDir(root()).exists(".git")
@@ -1149,11 +1116,13 @@ public:
         });
         for (auto* field : {project, game, firmware})
             connect(field, &QLineEdit::textChanged, this, [this] { recheck.start(); });
-        hideConsole(process);
+        configureWindowsChild(process);
         process.setProcessChannelMode(QProcess::MergedChannels);
         connect(&process, &QProcess::readyRead, this, [this] {
             log.moveCursor(QTextCursor::End);
-            log.insertPlainText(QString::fromUtf8(process.readAll()));
+            const auto output = process.readAll();
+            log.insertPlainText(QString::fromUtf8(output));
+            if (reportLog.isOpen()) reportLog.write(output);
         });
         connect(&process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
             const bool success = exit == QProcess::NormalExit && code == 0;

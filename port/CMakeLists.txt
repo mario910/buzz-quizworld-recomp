@@ -791,6 +791,12 @@ set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib"
                  "${CMAKE_BINARY_DIR}/zlib" EXCLUDE_FROM_ALL)
 option(BUZZ_STANDALONE "Build for the prepared distribution layout" OFF)
+if(BUZZ_STANDALONE AND WIN32 AND MSVC)
+    # A portable desktop game should not allocate a console on double-click.
+    # Keep main() and redirected stdout/stderr for builds and diagnostic tools.
+    set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_options(${PROJECT_NAME} PRIVATE /ENTRY:mainCRTStartup)
+endif()
 option(BUZZ_DISC_COMPLETION "Enable the validated original disc completion mode" OFF)
 if(BUZZ_STANDALONE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_STANDALONE=1

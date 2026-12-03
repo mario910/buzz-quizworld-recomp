@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Visa spelfiler</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Visa aktivitetslogg</translation>
         </message>

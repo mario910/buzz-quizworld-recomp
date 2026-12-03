@@ -139,6 +139,7 @@ static LONG WINAPI buzz_crash_report(EXCEPTION_POINTERS* exception)
  * there is nothing to shim: the 15.6 ms default timer granularity this works
  * around is a Windows problem. */
 #include <timeapi.h>
+#include <io.h>
 #include "windows_process_qos.h"
 #endif
 
@@ -446,10 +447,15 @@ static void present_guest_frame(void)
 }
 
 #ifdef _WIN32
-static BOOL CALLBACK set_game_window_icon(HWND window, LPARAM icon)
+static BOOL CALLBACK finish_game_window_startup(HWND window, LPARAM icon)
 {
-    SendMessageW(window, WM_SETICON, ICON_BIG, icon);
-    SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    if (icon) {
+        SendMessageW(window, WM_SETICON, ICON_BIG, icon);
+        SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    }
+    const char* background = getenv("RSX_WINDOW_BACKGROUND");
+    if (IsIconic(window) && (!background || strcmp(background, "1") != 0))
+        ShowWindow(window, SW_RESTORE);
     return TRUE;
 }
 #endif
@@ -503,8 +509,8 @@ static DWORD WINAPI frame_clock(LPVOID)
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
 #ifdef _WIN32
     if (rsx_ok) {
-        if (const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)))
-            EnumThreadWindows(GetCurrentThreadId(), set_game_window_icon, reinterpret_cast<LPARAM>(icon));
+        const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+        EnumThreadWindows(GetCurrentThreadId(), finish_game_window_startup, reinterpret_cast<LPARAM>(icon));
     }
 #endif
     fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME,
@@ -820,6 +826,49 @@ extern "C" void buzz_android_apply_cpu_policy();
 extern "C" const char* buzz_android_cpu_policy_summary();
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
+#ifdef BUZZ_STANDALONE
+static bool redirect_recomplauncher_log() {
+    namespace fs = std::filesystem;
+#ifdef _WIN32
+    const auto* data = _wgetenv(L"RECOMPLAUNCHER_DATA");
+#else
+    const auto* data = getenv("RECOMPLAUNCHER_DATA");
+#endif
+    if (!data || !*data || !fs::path(data).is_absolute())
+        return false;
+    const auto logs = fs::path(data) / "logs";
+    std::error_code error;
+    fs::create_directories(logs, error);
+    if (error)
+        return false;
+
+    const auto path = logs / "buzz-game.log";
+#ifdef _WIN32
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"wb") != 0)
+        return false;
+    // Detached Windows processes can have FILE streams without CRT descriptors.
+    FILE* unused = nullptr;
+    if (_fileno(stderr) < 0)
+        _wfreopen_s(&unused, L"NUL", L"wb", stderr);
+    if (_fileno(stdout) < 0)
+        _wfreopen_s(&unused, L"NUL", L"wb", stdout);
+    const bool redirected = _fileno(stderr) >= 0 && _dup2(_fileno(file), _fileno(stderr)) == 0;
+    if (redirected && _fileno(stdout) >= 0)
+        (void)_dup2(_fileno(file), _fileno(stdout));
+#else
+    FILE* file = fopen(path.c_str(), "w");
+    if (!file)
+        return false;
+    const bool redirected = dup2(fileno(file), STDERR_FILENO) >= 0;
+    if (redirected)
+        (void)dup2(fileno(file), STDOUT_FILENO);
+#endif
+    fclose(file);
+    return redirected;
+}
+#endif
+
 int main(int argc, char** argv)
 #endif
 {
@@ -891,18 +940,19 @@ int main(int argc, char** argv)
                 throw std::runtime_error("Cannot configure the local game folders.");
             elf = "EBOOT.elf";
 #ifdef _WIN32
+            const bool launcherLog = redirect_recomplauncher_log();
             DWORD consoleProcesses[2];
             if (GetConsoleProcessList(consoleProcesses, 2) <= 1) {
                 FILE* output = nullptr;
-                if (!freopen_s(&output, "game.log", "w", stdout) &&
-                    !freopen_s(&output, "game-error.log", "w", stderr))
+                if (launcherLog || (!freopen_s(&output, "game.log", "w", stdout) &&
+                                    !freopen_s(&output, "game-error.log", "w", stderr)))
                     ShowWindow(GetConsoleWindow(), SW_HIDE);
             }
 #elif defined(__ANDROID__)
             (void)freopen("game.log", "w", stdout);
             (void)freopen("game-error.log", "w", stderr);
 #else
-            if (!isatty(STDERR_FILENO)) {
+            if (!redirect_recomplauncher_log() && !isatty(STDERR_FILENO)) {
                 (void)freopen("game.log", "w", stdout);
                 (void)freopen("game-error.log", "w", stderr);
             }
