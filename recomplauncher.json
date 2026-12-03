@@ -143,7 +143,7 @@
       "id": "firmware",
       "role": "other",
       "label": "PS3 firmware PUP or extracted dev_flash",
-      "help": "A firmware PUP needs a PS3 system key file. An extracted dev_flash can be used instead.",
+      "help": "BuzzSetup retrieves the shared system keys when a firmware PUP needs them.",
       "formats": [
         {
           "type": "file",
@@ -161,7 +161,7 @@
       "role": "key",
       "label": "PS3 system key file",
       "optional": true,
-      "help": "Needed for a firmware PUP and some encrypted executables. BuzzSetup can obtain the supported public key file.",
+      "help": "Optional override. Leave blank to use BuzzSetup’s automatic key retrieval when needed.",
       "formats": [
         {
           "type": "file",

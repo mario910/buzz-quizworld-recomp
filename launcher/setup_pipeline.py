@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import io
 import json
@@ -87,7 +87,7 @@ class Inputs:
     jobs: int = 6
     upscaler: bool = False
 
-    def validate(self):
+    def validate(self, resolve_keys=None):
         if type(self.jobs) is not int or not 1 <= self.jobs <= 64:
             raise ValueError("Compiler jobs must be 1–64.")
         if type(self.upscaler) is not bool:
@@ -101,16 +101,16 @@ class Inputs:
             raise ValueError("Decryption keys must be a local file with a full path.")
         if Path(self.firmware).is_file() and Path(self.firmware).suffix.lower() != ".pup":
             raise ValueError("Firmware must be a PS3UPDAT.PUP file or dev_flash directory.")
-        from .ps3_crypto import KeyStore
-        keys = KeyStore(self.keys)
-        if Path(self.firmware).is_file():
-            keys.named_key("pup_hmac", 64)
-            if not keys.candidates(3, 0, 0):
-                raise ValueError("Private key file is missing the firmware package root (category 3).")
         if self.update and (not Path(self.update).is_absolute() or not Path(self.update).is_file()):
             raise ValueError("Optional game update must be a local PKG, EBOOT.BIN or EBOOT.elf.")
         if self.update and Path(self.update).suffix.lower() not in (".pkg", ".bin", ".elf"):
             raise ValueError("Unsupported update file type.")
+        from .ps3_crypto import KeyStore
+        keys = KeyStore(resolve_keys() if resolve_keys is not None and Path(self.firmware).is_file() else self.keys)
+        if Path(self.firmware).is_file():
+            keys.named_key("pup_hmac", 64)
+            if not keys.candidates(3, 0, 0):
+                raise ValueError("Private key file is missing the firmware package root (category 3).")
 
 
 
@@ -692,8 +692,16 @@ def clean_published_build(project, session, inputs, log):
 
 
 def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_rebuilt=False, standalone=False,
-            keep_build_files=False):
-    inputs.validate()
+            keep_build_files=False, automatic_keys=None):
+    effective_key_path = inputs.keys
+
+    def resolve_keys():
+        nonlocal effective_key_path
+        if not effective_key_path:
+            effective_key_path = automatic_keys()
+        return effective_key_path
+
+    inputs.validate(resolve_keys if automatic_keys is not None else None)
     project = Path(project).resolve()
     linux = sys.platform == "linux"
     if build and standalone and (not (linux or os.name == "nt") or platform.machine().lower() not in {"amd64", "x86_64"}):
@@ -804,9 +812,18 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         elf = staged / "EBOOT.elf"
         reject_links_below(session, elf)
         def decode():
-            from .ps3_crypto import KeyStore, decrypt_elf
+            from .ps3_crypto import KeyStore, MissingDecryptionKey, decrypt_elf
             from .ps3_import import atomic_bytes
-            plain = decrypt_elf(executable, KeyStore(inputs.keys), lambda: check_cancel(cancel))
+
+            def decrypt(key_path):
+                return decrypt_elf(executable, KeyStore(key_path), lambda: check_cancel(cancel))
+
+            try:
+                plain = decrypt(effective_key_path)
+            except MissingDecryptionKey:
+                if effective_key_path or automatic_keys is None:
+                    raise
+                plain = decrypt(resolve_keys())
             # Verify identity before publishing plaintext as a completed stage.
             identify(disc_title, hashlib.sha256(plain).hexdigest())
             atomic_bytes(elf, plain, session)
@@ -816,7 +833,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         profile = identify(disc_title, fingerprint(elf)["sha256"])
         flash = Path(inputs.firmware)
         if flash.is_file():
-            stage("install firmware", lambda: install_firmware(inputs, home, log, cancel))
+            stage("install firmware", lambda: install_firmware(replace(inputs, keys=effective_key_path), home, log, cancel))
             flash = home / "dev_flash"
         firmware_validator(flash)
         state["profile"] = asdict(profile)

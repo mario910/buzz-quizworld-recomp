@@ -106,9 +106,10 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 ### Easy Setup in RecompLauncher on Windows
 
 Choose **Easy Setup** in RecompLauncher and select your Buzz! Quiz World disc
-image or extracted game, plus your PS3 firmware. For a firmware PUP, also select
-a PS3 system key file. You can obtain the supported public key file in BuzzSetup
-or use an extracted `dev_flash` folder. A matching game update is optional.
+image or extracted game, plus your firmware PUP or extracted `dev_flash`.
+BuzzSetup retrieves and verifies the shared PS3 system keys when the selected
+files need them. You can supply your own key file to override this step.
+A matching game update is optional.
 
 Install 64-bit Python 3.11 or later and Visual Studio C++ Build Tools with a
 Windows 10 or 11 SDK before running Easy Setup. The setup step checks the SDK

@@ -1,5 +1,6 @@
 #include "disc.h"
 #include "wizard.h"
+#include "system_keys.h"
 #include "windows_child_process.h"
 #include "elf.h"
 #include "hle_nids.h"
@@ -13,6 +14,8 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
 #ifdef Q_OS_WIN
 #include <QDir>
 #endif
@@ -73,6 +76,7 @@ int main(int argc, char **argv) {
          QCommandLineOption("extract-update", "Extract a PS3 update package.", "file"),
          QCommandLineOption("validate-firmware", "Validate dev_flash fonts and ATRAC module.", "directory"),
          QCommandLineOption("keys", "Local private key file (values are never logged).", "file"),
+         QCommandLineOption("download-shared-keys", "Download and verify the shared PS3 key sources.", "project"),
          QCommandLineOption("out", "Output file/directory.", "path"),
          QCommandLineOption("title-id", "Expected disc title ID.", "id", "BCES00647")});
 #ifdef Q_OS_WIN
@@ -83,6 +87,26 @@ int main(int argc, char **argv) {
     });
 #endif
     parser.process(app);
+    if (parser.isSet("download-shared-keys")) {
+        const auto root = QFileInfo(parser.value("download-shared-keys")).absoluteFilePath();
+        if (!QFileInfo(root).isDir()) {
+            std::fprintf(stderr, "Choose an existing Buzz project folder for the key file.\n");
+            return 1;
+        }
+        QNetworkAccessManager network;
+        QEventLoop loop;
+        QString error;
+        prepare::downloadSystemKeyFile(network, loop, root, [&](const QString& result) {
+            error = result;
+            loop.quit();
+        });
+        loop.exec();
+        if (!error.isEmpty()) {
+            std::fprintf(stderr, "%s\n", qPrintable(error));
+            return 1;
+        }
+        return 0;
+    }
 #ifdef Q_OS_WIN
     if (parser.isSet("launcher-play") || parser.isSet("launcher-prepare")) {
         const auto install = QCoreApplication::applicationDirPath();

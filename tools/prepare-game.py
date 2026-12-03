@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import sys
 import threading
 
@@ -67,16 +68,46 @@ def rebuild_managed(project):
 
 
 project = Path(__file__).resolve().parents[1]
+
+
+def download_keys():
+    from launcher.ps3_crypto import KeyStore
+    from launcher.setup_pipeline import reject_links_below
+
+    keyfile = project / "runtime/keys/downloaded/ps3.keys"
+    reject_links_below(project, keyfile)
+    if keyfile.is_file():
+        try:
+            cached = KeyStore(keyfile)
+            cached.named_key("pup_hmac", 64)
+            for name in ("np_klic_key", "np_klic_free"):
+                cached.named_key(name, 16)
+            if all(cached.candidates(category, kind, 0) for category, kind in ((1, 4), (1, 8), (3, 0))):
+                log("Using the cached PS3 system key file.")
+                return str(keyfile)
+        except ValueError:
+            pass
+    log("Downloading and verifying the shared PS3 system key sources.")
+    native = project.parent / "BuzzPrepare.exe"
+    try:
+        result = subprocess.run([native, "--download-shared-keys", project], check=False, timeout=40,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("PS3 key retrieval timed out. Retry or select a PS3 system key file in Easy Setup.") from exc
+    if result.returncode or not keyfile.is_file():
+        raise ValueError("Automatic PS3 key retrieval failed. Retry or select a PS3 system key file in Easy Setup.")
+    return str(keyfile)
+
+
 try:
     if args.recomplauncher and (project / "dist").exists():
         rebuild_managed(project)
         sys.exit(0)
-    if args.recomplauncher and not args.keys and Path(args.firmware).is_file():
-        raise ValueError("A firmware PUP requires a PS3 system key file. Select it in Easy Setup, or choose an extracted dev_flash folder.")
     session, state = prepare(Inputs(args.game, args.firmware, args.keys, args.update, args.jobs, args.upscaler),
                              project, log,
                              cancel, resume=args.resume, build=not args.import_only, accept_rebuilt=args.accept_rebuilt,
-                             standalone=args.dist, keep_build_files=args.keep_build_files)
+                             standalone=args.dist, keep_build_files=args.keep_build_files,
+                             automatic_keys=download_keys if args.recomplauncher else None)
     print("SESSION=" + str(session))
     print("PROFILE=" + state["profile"]["key"])
     if args.recomplauncher:

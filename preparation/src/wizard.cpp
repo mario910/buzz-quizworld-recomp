@@ -1,7 +1,8 @@
 #include "wizard.h"
 #include "windows_child_process.h"
 #include "release_update.h"
-#include "crypto.h"
+#include "common.h"
+#include "system_keys.h"
 #include "steam_shortcut.h"
 
 #include <QApplication>
@@ -31,8 +32,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -110,19 +109,6 @@ void applyLanguage(const QString& code) {
         QCoreApplication::installTranslator(&qt);
 }
 
-struct KeySource {
-    const char* url;
-    qsizetype size;
-    const char* sha256;
-};
-
-constexpr KeySource systemKeys{
-    "https://raw.githubusercontent.com/bucanero/ArtemisPS3/d79b41e525e20251bd0d919100039ac0a6433956/ArtemisPS3-PRX/data/keys",
-    24549, "61ad6e1fb93504886b6e490fef749eed7eb409adc79089311d9a41dec67bf484"};
-constexpr KeySource firmwareHmac{
-    "https://raw.githubusercontent.com/Sonyk/ps3keys/52b76dbc2f4a45d7898e68ec6ff5b512b67d658f/pup-hmac",
-    64, "0ac9eb5ba3b1aa9ea2fbe9578552dd537b4ed20b348a3d6d4f612413426f4727"};
-constexpr auto downloadedKeysPath = "runtime/keys/downloaded/ps3.keys";
 
 bool hasSources(const QDir& dir) {
     return dir.exists("tools/prepare-game.py") && dir.exists("scripts/Setup-Buzz.ps1");
@@ -721,49 +707,18 @@ class Wizard final : public QWidget {
         process.start(program, args);
     }
 
-    void fetchKeySource(KeySource source, std::function<void(QByteArray)> next) {
-        QNetworkRequest request{QUrl(source.url)};
-        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-        request.setRawHeader("Accept-Encoding", "identity");
-        auto* reply = keyDownloads.get(request);
-        reply->setReadBufferSize(source.size + 1);
-        connect(reply, &QNetworkReply::readyRead, this, [reply, source] {
-            if (reply->bytesAvailable() > source.size) reply->abort();
-        });
-        QTimer::singleShot(15000, reply, [reply] {
-            if (!reply->isFinished()) reply->abort();
-        });
-        connect(reply, &QNetworkReply::finished, this, [this, reply, source, next = std::move(next)] {
-            reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError ||
-                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
-                done(T("Could not download the PS3 key sources. Retry or browse for a local key file."));
-                return;
-            }
-            auto bytes = reply->readAll();
-            if (bytes.size() != source.size ||
-                QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex() != source.sha256) {
-                done(T("The PS3 key source did not match the verified download. Browse for a local key file."));
-                return;
-            }
-            next(std::move(bytes));
-        });
-    }
-
     void downloadKeys() {
         if (busy || root().isEmpty() || !hasSources(QDir(root()))) return;
+        const auto projectRoot = root();
         begin(T("Downloading shared PS3 keys…"));
-        fetchKeySource(systemKeys, [this](QByteArray database) {
-            fetchKeySource(firmwareHmac, [this, database = std::move(database)](QByteArray hmac) {
-                try {
-                    const auto output = QDir(root()).filePath(downloadedKeysPath);
-                    prepare::atomicWrite(root(), output, prepare::systemKeyFile(database, hmac));
-                    keys->setText(QDir::toNativeSeparators(output));
-                    done(T("PS3 key file downloaded and selected."), true);
-                } catch (const std::exception& error) {
-                    done(QString::fromUtf8(error.what()));
-                }
-            });
+        prepare::downloadSystemKeyFile(keyDownloads, *this, projectRoot, [this, projectRoot](const QString& error) {
+            if (!error.isEmpty()) {
+                done(error);
+                return;
+            }
+            const auto output = QDir(projectRoot).filePath(prepare::downloadedKeysPath);
+            keys->setText(QDir::toNativeSeparators(output));
+            done(T("PS3 key file downloaded and selected."), true);
         });
     }
 
@@ -1002,7 +957,7 @@ public:
         if (!root().isEmpty()) {
             const QDir source(root());
             const auto manual = source.filePath("runtime/keys/ps3.keys");
-            const auto downloaded = source.filePath(downloadedKeysPath);
+            const auto downloaded = source.filePath(prepare::downloadedKeysPath);
             if (QFileInfo(manual).isFile())
                 keys->setText(manual);
             else if (QFileInfo(downloaded).isFile())
