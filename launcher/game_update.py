@@ -126,7 +126,7 @@ def update_game(project, dist, jobs, log, cancel, *, bundled_only=False):
                 revision, tag = update_sources.select(project, workspace, installed.get("source_revision"), log)
             if (revision or bundled_only) and revision == installed.get("source_revision"):
                 log("No game update is needed.")
-                return
+                return False
             extra = []
             pgo_hash = installed.get("pgo_profile_sha256")
             if os.name != "nt" and pgo_hash:
@@ -146,3 +146,4 @@ def update_game(project, dist, jobs, log, cancel, *, bundled_only=False):
                 model.atomic_text(built.parent / "game-build.json", json.dumps(manifest))
             install_build(dist, built, elf_hash)
     log("Game updated. Your existing profiles, saves and settings are ready to use.")
+    return True

@@ -103,6 +103,18 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 [Phone buzzer guide and connection help](docs/phone-buzzers.md).
 
+### Easy Setup in RecompLauncher on Windows
+
+Choose **Easy Setup** in RecompLauncher and select your Buzz! Quiz World disc
+image or extracted game, plus your PS3 firmware. For a firmware PUP, also select
+a PS3 system key file. You can obtain the supported public key file in BuzzSetup
+or use an extracted `dev_flash` folder. A matching game update is optional.
+
+Install 64-bit Python 3.11 or later and Visual Studio C++ Build Tools with a
+Windows 10 or 11 SDK before running Easy Setup. The setup step checks the SDK
+before it installs Python packages or touches your game inputs. After the build,
+use **Play** in RecompLauncher.
+
 ### Change settings in RecompLauncher
 
 After preparation, change volume, frame rate limit, display mode or upscaling

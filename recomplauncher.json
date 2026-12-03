@@ -5,6 +5,11 @@
       {
         "path": "{data}/logs"
       }
+    ],
+    "game": [
+      {
+        "path": "{install}/build-files/dist"
+      }
     ]
   },
   "actions": [
@@ -116,5 +121,97 @@
         "upscale_filter": "bilinear"
       }
     }
-  ]
+  ],
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Buzz! Quiz World disc image or extracted copy",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
+    },
+    {
+      "id": "firmware",
+      "role": "other",
+      "label": "PS3 firmware PUP or extracted dev_flash",
+      "help": "A firmware PUP needs a PS3 system key file. An extracted dev_flash can be used instead.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "pup"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
+    },
+    {
+      "id": "keys",
+      "role": "key",
+      "label": "PS3 system key file",
+      "optional": true,
+      "help": "Needed for a firmware PUP and some encrypted executables. BuzzSetup can obtain the supported public key file.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "json",
+            "txt",
+            "keys"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "role": "update",
+      "label": "Matching PS3 game update",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "pkg"
+          ]
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "BuzzPrepare.exe"
+    ],
+    "args": [
+      "--launcher-play"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "BuzzPrepare.exe"
+    ],
+    "args": [
+      "--launcher-prepare",
+      "--game={input:game}",
+      "--firmware={input:firmware}",
+      "--keys={input:keys}",
+      "--update={input:update}"
+    ],
+    "label": "Build Buzz! Quiz World from your copy",
+    "done": [
+      "{install}/build-files/dist/BuzzQuizWorldRecomp.exe",
+      "{install}/build-files/dist/game-build.json"
+    ],
+    "keeps_copy": true
+  }
 }

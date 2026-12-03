@@ -12,6 +12,10 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QFileInfo>
+#ifdef Q_OS_WIN
+#include <QDir>
+#include <QProcess>
+#endif
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <atomic>
@@ -71,7 +75,50 @@ int main(int argc, char **argv) {
          QCommandLineOption("keys", "Local private key file (values are never logged).", "file"),
          QCommandLineOption("out", "Output file/directory.", "path"),
          QCommandLineOption("title-id", "Expected disc title ID.", "id", "BCES00647")});
+#ifdef Q_OS_WIN
+    parser.addOptions({
+        QCommandLineOption("launcher-play", "Start the prepared Windows game."),
+        QCommandLineOption("launcher-prepare", "Prepare or update the game for RecompLauncher."),
+        QCommandLineOption("game", "Local PS3 disc image or extracted game folder.", "path"),
+    });
+#endif
     parser.process(app);
+#ifdef Q_OS_WIN
+    if (parser.isSet("launcher-play") || parser.isSet("launcher-prepare")) {
+        const auto install = QCoreApplication::applicationDirPath();
+        const QDir sources(install + "/build-files");
+        QProcess child;
+        child.setProcessChannelMode(QProcess::ForwardedChannels);
+        if (parser.isSet("launcher-play")) {
+            const auto exe = sources.filePath("dist/BuzzQuizWorldRecomp.exe");
+            if (!QFileInfo(exe).isFile()) {
+                std::fprintf(stderr, "Buzz is not prepared yet. Use Easy Setup in RecompLauncher or open BuzzSetup.exe.\n");
+                return 1;
+            }
+            child.setProgram(exe);
+            child.setWorkingDirectory(QFileInfo(exe).absolutePath());
+        } else {
+            const auto script = sources.filePath("scripts/prepare-recomplauncher.ps1");
+            if (!QFileInfo(script).isFile()) {
+                std::fprintf(stderr, "Extract the complete BuzzSetup Windows ZIP before running Easy Setup.\n");
+                return 1;
+            }
+            child.setProgram(qEnvironmentVariable("SystemRoot", "C:/Windows") +
+                             "/System32/WindowsPowerShell/v1.0/powershell.exe");
+            QStringList args{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script};
+            for (const auto* key : {"game", "firmware", "keys", "update"})
+                if (parser.isSet(key)) args << "-" + QString::fromLatin1(key) << parser.value(key);
+            child.setArguments(args);
+            child.setWorkingDirectory(sources.absolutePath());
+        }
+        child.start();
+        if (!child.waitForStarted() || !child.waitForFinished(-1)) {
+            std::fprintf(stderr, "Could not run Buzz: %s\n", qPrintable(child.errorString()));
+            return 1;
+        }
+        return child.exitStatus() == QProcess::NormalExit ? child.exitCode() : 1;
+    }
+#endif
     std::signal(SIGINT, interrupt);
     std::signal(SIGTERM, interrupt);
 #ifdef Q_OS_WIN

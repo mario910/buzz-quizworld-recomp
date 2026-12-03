@@ -573,7 +573,7 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
 
 
 def publish_distribution(project, workspace, paths, exe, log, cancel, source_revision=None, source_release=None,
-                         *, extract_disc=None, expected_exe_hash=None):
+                         *, extract_disc=None, expected_exe_hash=None, input_identities=None):
     """Publish a self-contained local copy only after all files have been staged."""
     dist = project / "dist"
     if os.path.lexists(dist):
@@ -610,6 +610,8 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
             # A valid empty preferences file lets the launcher edit settings as
             # soon as the game is published. The game supplies its own defaults.
             (runtime / "pc-settings.ini").write_text("version=2\n", encoding="utf-8")
+            if input_identities is not None:
+                model.atomic_text(runtime / "recomplauncher-inputs.json", json.dumps(input_identities))
         copy_file(exe, staging / exe.name)
         if expected_exe_hash is not None and fingerprint(staging / exe.name, cancel)["sha256"] != expected_exe_hash:
             raise ValueError("The staged game executable does not match the build. Resume the session to retry.")
@@ -866,7 +868,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 raise ValueError("The executable does not match the standalone Vulkan build manifest.")
             dist = publish_distribution(project, workspace, state["paths"], exe, log, cancel,
                                         state.get("source_revision"), state.get("source_release"),
-                                        extract_disc=extract_disc, expected_exe_hash=result["sha256"])
+                                        extract_disc=extract_disc, expected_exe_hash=result["sha256"],
+                                        input_identities=identities)
             if state.get("cleanup_after_publish") is True:
                 runtime = dist / "runtime"
                 state["paths"] = dict(game_root=str(runtime / "disc"), dev_flash=str(runtime / "dev_flash"),

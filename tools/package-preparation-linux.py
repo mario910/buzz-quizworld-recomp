@@ -329,7 +329,11 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             (staging / name).write_text(text)
             (staging / name).chmod(0o755)
         (staging / "README.txt").write_text(README)
-        (staging / "recomplauncher.json").write_bytes(git(ROOT, "show", f"{revision}:recomplauncher.json"))
+        launcher_profile = json.loads(git(ROOT, "show", f"{revision}:recomplauncher.json"))
+        for key in ("start", "prepare", "inputs"):
+            launcher_profile.pop(key, None)
+        launcher_profile["folders"].pop("game", None)
+        (staging / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
         files = add_sources(staging, ROOT, revision, paths=PORT_PATHS)
         for module, pin in pins.items():
             module_root = ROOT / module
