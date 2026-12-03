@@ -227,13 +227,21 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(exe.read_bytes(), b"game exe")
         self.assertFalse((self.root / "dist").exists())
         self.assertEqual(list(self.root.glob(".dist-*")), [])
-        dist = publish()
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=""):
+            dist = publish()
         self.assertEqual({str(path.relative_to(dist).as_posix()) for path in dist.rglob("*") if path.is_file()}, {
             exe.name, "vcruntime140.dll", "runtime/EBOOT.elf", "runtime/disc/PS3_GAME/PARAM.SFO",
             "runtime/dev_flash/sys/external/test.sprx", "runtime/dev_hdd0/game/test.edat"})
         with self.assertRaisesRegex(ValueError, "existing distribution"):
             publish()
         self.assertEqual((dist / exe.name).read_bytes(), b"game exe")
+
+        managed = self.root / "managed"
+        managed.mkdir()
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=str(managed / "recompdata")):
+            managed_dist = pipeline.publish_distribution(managed, workspace, paths, exe, self.logs.append,
+                                                         self.cancel)
+        self.assertEqual((managed_dist / "runtime/pc-settings.ini").read_text(encoding="utf-8"), "version=2\n")
 
     @standalone_host
     def test_standalone_iso_assembles_disc_after_build_and_resumes(self):

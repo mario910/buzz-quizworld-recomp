@@ -105,10 +105,11 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 ### Change settings in RecompLauncher
 
-For the Windows ZIP and Linux tarball, prepare the game and use **Save settings**
-in its PC menu once. Then change volume, frame rate limit, display mode or
-upscaling on the game’s **Settings** tab in RecompLauncher while the game is closed.
-Open the in-game PC menu to change these settings in the AppImage.
+After preparation, change volume, frame rate limit, display mode or upscaling
+on the game’s **Settings** tab in RecompLauncher while the game is closed. This
+works with the Windows ZIP and Linux tarball. For an older prepared copy,
+RecompLauncher creates a missing settings file the first time you change an
+option. Open the in-game PC menu to change these settings in the AppImage.
 
 ## Question Studio
 

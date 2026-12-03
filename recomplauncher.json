@@ -21,9 +21,12 @@
       "file": [
         {
           "path": "{install}/build-files/dist/runtime/pc-settings.ini",
-          "if": "{install}/build-files/dist/runtime/pc-settings.ini"
+          "if": "{install}/build-files/dist/runtime"
         }
-      ]
+      ],
+      "new": {
+        "version": "2"
+      }
     }
   ],
   "settings": [

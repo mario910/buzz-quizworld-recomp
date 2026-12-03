@@ -606,6 +606,10 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
     try:
         log("=== assemble portable dist ===")
         runtime.mkdir()
+        if os.environ.get("RECOMPLAUNCHER_DATA"):
+            # A valid empty preferences file lets the launcher edit settings as
+            # soon as the game is published. The game supplies its own defaults.
+            (runtime / "pc-settings.ini").write_text("version=2\n", encoding="utf-8")
         copy_file(exe, staging / exe.name)
         if expected_exe_hash is not None and fingerprint(staging / exe.name, cancel)["sha256"] != expected_exe_hash:
             raise ValueError("The staged game executable does not match the build. Resume the session to retry.")
