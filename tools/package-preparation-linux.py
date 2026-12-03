@@ -241,7 +241,12 @@ def build_appimage(staging, scratch, tool, runtime, output):
     shutil.copytree(staging / "build-files", share / "build-files", symlinks=True)
     shutil.copytree(staging / "licenses", share / "licenses", symlinks=True)
     (share / "README.txt").write_text(README + APPIMAGE_README)
-    shutil.copy2(staging / "recomplauncher.json", appdir / "recomplauncher.json")
+    # The AppImage uses BUZZ_HOME for its prepared game, outside the
+    # installation-relative location used by the Windows ZIP and Linux tarball.
+    launcher_profile = json.loads((staging / "recomplauncher.json").read_text(encoding="utf-8"))
+    launcher_profile.pop("config", None)
+    launcher_profile.pop("settings", None)
+    (appdir / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
     (appdir / "AppRun").write_text(APP_RUN)
     (appdir / "AppRun").chmod(0o755)
     (appdir / "buzzsetup.desktop").write_text(DESKTOP)

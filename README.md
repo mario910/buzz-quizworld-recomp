@@ -103,6 +103,13 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 [Phone buzzer guide and connection help](docs/phone-buzzers.md).
 
+### Change settings in RecompLauncher
+
+For the Windows ZIP and Linux tarball, prepare the game and use **Save settings**
+in its PC menu once. Then change volume, frame rate limit, display mode or
+upscaling on the game’s **Settings** tab in RecompLauncher while the game is closed.
+Open the in-game PC menu to change these settings in the AppImage.
+
 ## Question Studio
 
 Create your own question packs for **Pack Game** with Buzz! Question Studio, the editor bundled with BuzzSetup on Windows and Linux. Open it with **Question Studio** in BuzzSetup. You can write questions from scratch, import them from your own game files, and build and install a pack from the editor.

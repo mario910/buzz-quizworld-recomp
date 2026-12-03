@@ -13,5 +13,105 @@
       "label": "Open Buzz logs",
       "open": "logs"
     }
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{install}/build-files/dist/runtime/pc-settings.ini",
+          "if": "{install}/build-files/dist/runtime/pc-settings.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "volume",
+      "label": "Volume",
+      "slider": {
+        "key": "volume",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "format": "%.0f"
+      },
+      "defaults": {
+        "volume": "100"
+      }
+    },
+    {
+      "id": "fps_limit",
+      "label": "Frame rate limit",
+      "choices": [
+        {
+          "label": "30 FPS",
+          "set": {
+            "fps_limit": "30"
+          }
+        },
+        {
+          "label": "60 FPS",
+          "set": {
+            "fps_limit": "60"
+          }
+        },
+        {
+          "label": "Uncapped",
+          "set": {
+            "fps_limit": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "fps_limit": "30"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Display mode",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "fullscreen": "0"
+          }
+        },
+        {
+          "label": "Borderless fullscreen",
+          "set": {
+            "fullscreen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "0"
+      }
+    },
+    {
+      "id": "upscale_filter",
+      "label": "Upscaling",
+      "choices": [
+        {
+          "label": "Bilinear",
+          "set": {
+            "version": "2",
+            "upscale_filter": "bilinear"
+          }
+        },
+        {
+          "label": "AMD FSR 1",
+          "set": {
+            "version": "2",
+            "upscale_filter": "fsr1"
+          }
+        }
+      ],
+      "defaults": {
+        "version": "2",
+        "upscale_filter": "bilinear"
+      }
+    }
   ]
 }
