@@ -22,7 +22,7 @@ ${env:ProgramFiles(x86)} = $root
 $env:BUZZ_TEST_VS_ROOT = $vs
 $log = Join-Path $root 'output.log'
 $err = Join-Path $root 'error.log'
-$exe = Join-Path (Resolve-Path -LiteralPath $Package).Path 'BuzzPrepare.exe'
+$exe = Join-Path (Resolve-Path -LiteralPath $Package).Path 'BuzzSetup.exe'
 $child = Start-Process -FilePath $exe -ArgumentList '--launcher-prepare' -WindowStyle Hidden -PassThru -Wait `
     -RedirectStandardOutput $log -RedirectStandardError $err
 $output = (Get-Content -LiteralPath $log, $err -Raw) -join "`n"

@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "windows_child_process.h"
 #include "release_update.h"
 #include "crypto.h"
 #include "steam_shortcut.h"
@@ -141,16 +142,6 @@ QString findCheckout() {
     return {};
 }
 
-void hideConsole(QProcess& process) {
-#ifdef Q_OS_WIN
-    process.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
-        args->flags |= CREATE_NO_WINDOW;
-    });
-#else
-    Q_UNUSED(process)
-#endif
-}
-
 QLabel* label(const QString& text, const QString& role) {
     auto* widget = new QLabel(text);
     widget->setObjectName(role);
@@ -214,7 +205,7 @@ class Wizard final : public QWidget {
     bool verifyPython(const QString& program, const QString& code) const {
         if (program.isEmpty()) return false;
         QProcess probe;
-        hideConsole(probe);
+        configureWindowsChild(probe);
         probe.setProcessEnvironment(process.processEnvironment());
         if (QFileInfo(root()).isDir()) probe.setWorkingDirectory(root());
         probe.start(program, {"-c", code});
@@ -342,7 +333,7 @@ class Wizard final : public QWidget {
     static bool succeeds(const QString& program, const QStringList& args) {
         if (program.isEmpty()) return false;
         QProcess probe;
-        hideConsole(probe);
+        configureWindowsChild(probe);
         probe.start(program, args);
         return probe.waitForFinished(2500) && probe.exitStatus() == QProcess::NormalExit && probe.exitCode() == 0;
     }
@@ -600,7 +591,7 @@ class Wizard final : public QWidget {
         bool compiler = false;
         if (supported && QFileInfo(vswhere).isFile()) {
             QProcess probe;
-            hideConsole(probe);
+            configureWindowsChild(probe);
             probe.start(vswhere, {"-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"});
             if (probe.waitForFinished(2000))
@@ -1115,7 +1106,7 @@ public:
         });
         play = button(*actions, T("Play Buzz!"), [this] {
             QProcess gameProcess;
-            hideConsole(gameProcess);
+            configureWindowsChild(gameProcess, true);
             gameProcess.setProgram(gameExe());
             gameProcess.setWorkingDirectory(root() + "/dist");
             if (gameProcess.startDetached()) {
@@ -1164,7 +1155,7 @@ public:
         });
         for (auto* field : {project, game, firmware})
             connect(field, &QLineEdit::textChanged, this, [this] { recheck.start(); });
-        hideConsole(process);
+        configureWindowsChild(process);
         process.setProcessChannelMode(QProcess::MergedChannels);
         connect(&process, &QProcess::readyRead, this, [this] {
             log.moveCursor(QTextCursor::End);

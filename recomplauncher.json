@@ -190,7 +190,7 @@
   ],
   "start": {
     "program": [
-      "BuzzPrepare.exe"
+      "BuzzSetup.exe"
     ],
     "args": [
       "--launcher-play"
@@ -198,7 +198,7 @@
   },
   "prepare": {
     "program": [
-      "BuzzPrepare.exe"
+      "BuzzSetup.exe"
     ],
     "args": [
       "--launcher-prepare",

@@ -447,10 +447,15 @@ static void present_guest_frame(void)
 }
 
 #ifdef _WIN32
-static BOOL CALLBACK set_game_window_icon(HWND window, LPARAM icon)
+static BOOL CALLBACK finish_game_window_startup(HWND window, LPARAM icon)
 {
-    SendMessageW(window, WM_SETICON, ICON_BIG, icon);
-    SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    if (icon) {
+        SendMessageW(window, WM_SETICON, ICON_BIG, icon);
+        SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    }
+    const char* background = getenv("RSX_WINDOW_BACKGROUND");
+    if (IsIconic(window) && (!background || strcmp(background, "1") != 0))
+        ShowWindow(window, SW_RESTORE);
     return TRUE;
 }
 #endif
@@ -504,8 +509,8 @@ static DWORD WINAPI frame_clock(LPVOID)
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
 #ifdef _WIN32
     if (rsx_ok) {
-        if (const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)))
-            EnumThreadWindows(GetCurrentThreadId(), set_game_window_icon, reinterpret_cast<LPARAM>(icon));
+        const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+        EnumThreadWindows(GetCurrentThreadId(), finish_game_window_startup, reinterpret_cast<LPARAM>(icon));
     }
 #endif
     fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME,

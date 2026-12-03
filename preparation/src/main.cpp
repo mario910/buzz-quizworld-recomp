@@ -1,5 +1,6 @@
 #include "disc.h"
 #include "wizard.h"
+#include "windows_child_process.h"
 #include "elf.h"
 #include "hle_nids.h"
 #include "import.h"
@@ -14,7 +15,6 @@
 #include <QFileInfo>
 #ifdef Q_OS_WIN
 #include <QDir>
-#include <QProcess>
 #endif
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
         const auto install = QCoreApplication::applicationDirPath();
         const QDir sources(install + "/build-files");
         QProcess child;
+        configureWindowsChild(child, parser.isSet("launcher-play"));
         child.setProcessChannelMode(QProcess::ForwardedChannels);
         if (parser.isSet("launcher-play")) {
             const auto exe = sources.filePath("dist/BuzzQuizWorldRecomp.exe");
