@@ -2,6 +2,8 @@
 # Matched Thor main-menu measurement: boot (startup video skipped), press red
 # through language + buzzer info, then record seconds 62-92 of the run.
 #   android-menu.sh <tag> [cpu_mask] [limit_C] [extra am args...]
+# MENU_PRESSES=6 presses red six times instead of detecting the menu by an FPS
+# drop (needed once the menu runs at the frame cap).
 # Prints menu FPS (frame CSV) and process CPU (supervisor task snapshots).
 set -u
 export MSYS_NO_PATHCONV=1
@@ -30,19 +32,31 @@ frames_last3() {
 }
 start=$(date +%s); presses=0; slow=0; menu_at=
 sleep 15
-while [ $(( $(date +%s) - start )) -lt 75 ]; do
-  set -- $(frames_last3); fps=${1:-0}; at=${2:-0}
-  if [ "$presses" -ge 2 ] && awk "BEGIN{exit !($fps < 22)}"; then
-    slow=$((slow + 1)); [ $slow -ge 2 ] && { menu_at=$at; break; }
-  else
-    slow=0
-    if [ "$presses" -lt 8 ] && awk "BEGIN{exit !($fps >= 22)}"; then
-      ADB=$ADB "$HERE/android-press.sh" -g 0 P1r; presses=$((presses + 1))
-      echo "press $presses at game time ${at}s (${fps} FPS)"
+if [ -n "${MENU_PRESSES:-}" ]; then
+  # Fixed navigation for builds whose menu runs at the frame cap: an FPS drop
+  # then no longer marks the menu, and the adaptive loop below gives up.
+  for presses in $(seq 1 "$MENU_PRESSES"); do
+    ADB=$ADB "$HERE/android-press.sh" -g 0 P1r
+    echo "press $presses at $(( $(date +%s) - start + 1 ))s wall"
+    sleep 4
+  done
+  sleep 8
+  set -- $(frames_last3); menu_at=${2:-}
+else
+  while [ $(( $(date +%s) - start )) -lt 75 ]; do
+    set -- $(frames_last3); fps=${1:-0}; at=${2:-0}
+    if [ "$presses" -ge 2 ] && awk "BEGIN{exit !($fps < 22)}"; then
+      slow=$((slow + 1)); [ $slow -ge 2 ] && { menu_at=$at; break; }
+    else
+      slow=0
+      if [ "$presses" -lt 8 ] && awk "BEGIN{exit !($fps >= 22)}"; then
+        ADB=$ADB "$HERE/android-press.sh" -g 0 P1r; presses=$((presses + 1))
+        echo "press $presses at game time ${at}s (${fps} FPS)"
+      fi
     fi
-  fi
-  sleep 4
-done
+    sleep 4
+  done
+fi
 if [ -z "$menu_at" ]; then
   echo "MENU NOT REACHED after $presses presses (last ${fps} FPS at ${at}s); stopping"
   $ADB shell am force-stop $P
