@@ -143,7 +143,7 @@
       "id": "firmware",
       "role": "other",
       "label": "PS3 firmware PUP or extracted dev_flash",
-      "help": "BuzzSetup retrieves the shared system keys when a firmware PUP needs them.",
+      "help": "Download PS3UPDAT.PUP from Sony at https://www.playstation.com/en-us/support/hardware/ps3/system-software/ then select it here, or choose an extracted dev_flash folder.",
       "formats": [
         {
           "type": "file",

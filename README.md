@@ -106,7 +106,8 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 ### Easy Setup in RecompLauncher on Windows
 
 Choose **Easy Setup** in RecompLauncher and select your Buzz! Quiz World disc
-image or extracted game, plus your firmware PUP or extracted `dev_flash`.
+image or extracted game. For firmware, choose an extracted `dev_flash` folder
+or `PS3UPDAT.PUP` from the [official Sony firmware download](https://www.playstation.com/en-us/support/hardware/ps3/system-software/).
 BuzzSetup retrieves and verifies the shared PS3 system keys when the selected
 files need them. You can supply your own key file to override this step.
 A matching game update is optional.
