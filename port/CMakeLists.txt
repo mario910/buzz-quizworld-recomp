@@ -1191,3 +1191,4 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuDirectHops.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzNativeImage38.cmake")
 # Last: patches whichever spu_channels copy the modules above selected.
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuAtomicLock.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuListPutLean.cmake")

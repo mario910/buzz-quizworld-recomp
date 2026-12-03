@@ -466,6 +466,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_SPU_DIRECT_HOPS` | `${BUZZ_ZEN2_TUNE}` | Direct tail calls between lifted SPU job fragments ([source](../cmake/BuzzSpuDirectHops.cmake)) |
 | `BUZZ_SPU_WRCH_INLINE` | `OFF` | Inline MFC parameter channel writes in lifted SPU sources ([source](../cmake/BuzzSpuDirectHops.cmake)) |
 | `BUZZ_SPU_JOB_RETURN` | `OFF` | Complete admitted SPURS job-manager returns on the native driver stack ([source](../cmake/BuzzSpuJobReturn.cmake)) |
+| `BUZZ_SPU_LIST_PUT_LEAN` | `OFF` | Copy DMA list PUT elements through the lean PUT path ([source](../cmake/BuzzSpuListPutLean.cmake)) |
 | `BUZZ_SPU_WRCH_WRAP` | `OFF` | Link-time fast front for MFC parameter channel writes ([source](../cmake/BuzzSpuWrchWrap.cmake)) |
 | `BUZZ_SPURS_EXECUTION_TRACE` | `OFF` | Diagnostic SPURS execution CPU counters and native-thread channel waits ([source](../cmake/BuzzSpursExecutionTrace.cmake)) |
 | `BUZZ_SPURS_INPUT_CLEAR` | `OFF` | Skip clearing SPURS input bytes immediately overwritten by staging ([source](../cmake/BuzzSpursInputClear.cmake)) |
@@ -541,6 +542,7 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzSpuDirectHops` | `false` | `false` | `false` |
 | `buzzAnimationJob` | `` | `` | `` |
 | `buzzSpuAtomicLockTrim` | `false` | `false` | `false` |
+| `buzzSpuListPutLean` | `false` | `false` | `false` |
 | `buzzSpursIdleSpinUs` | `-1` | `-1` | `-1` |
 | `buzzSpursPoolAutoSpinUs` | `-1` | `50` | `50` |
 

@@ -29,6 +29,7 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v8 | NEON audio kernels actually compiled; prime core in the policy | 28.2 | 34.0 / 47.9 | 88 |
 | v9 | policy waits for the full core set | **30.0** | 33.3 / 38.7 | 95 |
 | v11 | v9 without the prime core (CPUs 3–6, three workers) | **30.0** | 33.2 / 36.9 | 89 |
+| v12 | lean DMA list PUT elements | **29.9** | 33.3 / 37.3 | 89 |
 
 Findings behind the last three rows:
 
@@ -50,6 +51,14 @@ Findings behind the last three rows:
   81.9 C against 89.4–89.8 C with the prime core, so the policy keeps
   excluding it. Starting temperature dominates these readings: compare only
   runs that start alike, and profile in separate runs (simpleperf adds load).
+- DMA list PUT elements now take the lean single-PUT path (same conditions,
+  coherence handling, hooks and observer; diagnostics still use the full
+  path). The CRI MPEG decoder writes every macroblock row with a PUTL (LS
+  0x17F58): that function fell from 21.1% to 15.6% of the decoder's time and
+  process CPU from 272% to 266%. The studio monitors' video was captured
+  afterwards and shows no artifacts. Most of what remains there is the copy
+  itself and the per-PUT waiter notification (`spurs_command_dma_written`,
+  whose fence the PPU word wait depends on).
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
   most one lane per job): process CPU unchanged (280% vs 278%), the lanes really
   are asleep at each stage boundary.
