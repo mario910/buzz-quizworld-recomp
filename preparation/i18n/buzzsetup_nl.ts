@@ -182,6 +182,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (onvolledig)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>ontbreekt</translation>
         </message>

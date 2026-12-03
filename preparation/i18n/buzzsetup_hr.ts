@@ -182,6 +182,10 @@
             <translation>U redu</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (nepotpun)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>nedostaje</translation>
         </message>

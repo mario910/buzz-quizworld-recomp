@@ -51,6 +51,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QVersionNumber>
+#include <algorithm>
 #include <functional>
 #include <utility>
 #include <QWidget>
@@ -594,19 +595,39 @@ class Wizard final : public QWidget {
                 compiler = probe.exitCode() == 0 && !probe.readAllStandardOutput().trimmed().isEmpty();
         }
         windowsSdkReady = false;
-        const QDir kits(environment.value("ProgramFiles(x86)") + "/Windows Kits/10");
-        const auto hasSdkTools = [&kits](const QString& bin) {
-            return kits.exists(bin + "/rc.exe") && kits.exists(bin + "/mt.exe");
+        QString kitsRoot;
+#if defined(Q_OS_WIN)
+        const QSettings installedKits(R"(HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows Kits\Installed Roots)",
+                                      QSettings::Registry32Format);
+        kitsRoot = installedKits.value("KitsRoot10").toString();
+#endif
+        if (kitsRoot.isEmpty())
+            kitsRoot = environment.value("ProgramFiles(x86)") + "/Windows Kits/10";
+        const QDir kits(QDir::fromNativeSeparators(kitsRoot));
+        QStringList versions;
+        for (const auto* directory : {"Include", "Lib", "bin"}) {
+            for (const auto& entry : QDir(kits.filePath(directory)).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                const auto version = QVersionNumber::fromString(entry);
+                if (version.segmentCount() == 4 && version.toString() == entry && !versions.contains(entry))
+                    versions.append(entry);
+            }
+        }
+        std::sort(versions.begin(), versions.end(), [](const QString& left, const QString& right) {
+            return QVersionNumber::fromString(left) > QVersionNumber::fromString(right);
+        });
+        QStringList detectedSdks;
+        const auto hasSdkFile = [&kits](const QString& file) { return QFileInfo(kits.filePath(file)).isFile(); };
+        const auto hasSdkTools = [&hasSdkFile](const QString& bin) {
+            return hasSdkFile(bin + "/rc.exe") && hasSdkFile(bin + "/mt.exe");
         };
-        for (const auto& version : QDir(kits.filePath("Include")).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        for (const auto& version : versions) {
             const auto include = "Include/" + version;
             const auto lib = "Lib/" + version;
-            if (kits.exists(include + "/um/Windows.h") && kits.exists(include + "/ucrt/stdio.h") &&
-                kits.exists(lib + "/um/x64/kernel32.lib") && kits.exists(lib + "/ucrt/x64/ucrt.lib") &&
-                (hasSdkTools("bin/" + version + "/x64") || hasSdkTools("bin/x64"))) {
-                windowsSdkReady = true;
-                break;
-            }
+            const bool complete = hasSdkFile(include + "/um/Windows.h") && hasSdkFile(include + "/ucrt/stdio.h") &&
+                hasSdkFile(lib + "/um/x64/kernel32.lib") && hasSdkFile(lib + "/ucrt/x64/ucrt.lib") &&
+                (hasSdkTools("bin/" + version + "/x64") || hasSdkTools("bin/x64"));
+            windowsSdkReady = windowsSdkReady || complete;
+            detectedSdks.append(complete ? version : T("%1 (incomplete)").arg(version));
         }
         const bool vulkan = QFileInfo(environment.value("SystemRoot") + "/System32/vulkan-1.dll").isFile();
         bool cpu = false;
@@ -620,7 +641,8 @@ class Wizard final : public QWidget {
         status.setText(supported
             ? T("Windows x64 | PowerShell %1 | Python %2 | C++ %3 | Windows SDK %4\n"
                 "Build sources %5 | local Python environment %6 | Vulkan loader %7")
-                  .arg(mark(!powershell.isEmpty()), mark(basePython), mark(compiler), mark(windowsSdkReady),
+                  .arg(mark(!powershell.isEmpty()), mark(basePython), mark(compiler),
+                       detectedSdks.isEmpty() ? mark(false) : detectedSdks.join(", "),
                        bundled && sources ? T("included in this package") : mark(sources && gitCheckout),
                        mark(tools), mark(vulkan))
             : T("%1 (%2). Full game preparation requires Windows or Linux x64.")

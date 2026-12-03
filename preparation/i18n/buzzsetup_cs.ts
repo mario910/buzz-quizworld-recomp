@@ -182,6 +182,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (neúplná)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>chybí</translation>
         </message>
