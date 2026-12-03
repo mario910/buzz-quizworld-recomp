@@ -47,7 +47,12 @@ X(SPURS_NATIVE_IMAGE39_FP, "1")
 #endif
 #if defined(BUZZ_GEOMETRY_ARM_NEON) && !defined(BUZZ_GEOMETRY_UPDATE_102)
 X(BUZZ_STAGEF, "1")
+#ifdef BUZZ_ANDROID_IMAGE39_BOUNDS
+// Also run the image 39 0x05D0 kernel (bit 3) that the bounds driver needs.
+X(BUZZ_STAGEF_KERNELS, "14")
+#else
 X(BUZZ_STAGEF_KERNELS, "6")
+#endif
 #endif
 #ifdef BUZZ_GEOMETRY_LS_DRIVER
 #ifdef BUZZ_ANDROID_GEOMETRY_COMPARE

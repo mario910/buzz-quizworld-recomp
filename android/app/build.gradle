@@ -89,6 +89,12 @@ def neonClipKernels = providers.gradleProperty('buzzNeonClipKernels').map { it.t
 def geometryMobileKernels = providers.gradleProperty('buzzGeometryMobileKernels').map { it.toBoolean() }.getOrElse(false)
 def neonCullArea = providers.gradleProperty('buzzNeonCullArea').map { it.toBoolean() }.getOrElse(false)
 def geometryCullCompact = providers.gradleProperty('buzzGeometryCullCompact').map { it.toBoolean() }.getOrElse(false)
+def spuDirectHops = providers.gradleProperty('buzzSpuDirectHops').map { it.toBoolean() }.getOrElse(false)
+def animationJob = providers.gradleProperty('buzzAnimationJob').getOrElse('')
+if (!(animationJob ==~ /|[012]/)) {
+    throw new GradleException('buzzAnimationJob must be empty, 0, 1 or 2')
+}
+def spuAtomicLockTrim = providers.gradleProperty('buzzSpuAtomicLockTrim').map { it.toBoolean() }.getOrElse(false)
 def spursIdleSpinUs = providers.gradleProperty('buzzSpursIdleSpinUs').getOrElse('-1')
 def spursPoolAutoSpinUs = providers.gradleProperty('buzzSpursPoolAutoSpinUs').getOrElse('-1')
 if (!(spursIdleSpinUs ==~ /-1|0|[1-9][0-9]{0,3}/) || spursIdleSpinUs.toInteger() > 1000) {
@@ -155,6 +161,9 @@ android {
                     "-DBUZZ_GEOMETRY_MOBILE_KERNELS=${geometryMobileKernels ? 'ON' : 'OFF'}",
                     "-DBUZZ_NEON_CULL_AREA=${neonCullArea ? 'ON' : 'OFF'}",
                     "-DBUZZ_GEOMETRY_CULL_COMPACT=${geometryCullCompact ? 'ON' : 'OFF'}",
+                    "-DBUZZ_SPU_DIRECT_HOPS=${spuDirectHops ? 'ON' : 'OFF'}",
+                    "-DPORT_ANIMATION_JOB_DEFAULT=${animationJob}",
+                    "-DBUZZ_SPU_ATOMIC_LOCK_TRIM=${spuAtomicLockTrim ? 'ON' : 'OFF'}",
                     "-DBUZZ_SPURS_IDLE_SPIN_US=${spursIdleSpinUs}",
                     "-DBUZZ_SPURS_POOL_AUTO_SPIN_US=${spursPoolAutoSpinUs}",
                     "-DPS3RECOMP_DIR=${rootProject.projectDir.parentFile}/ps3recomp",

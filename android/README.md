@@ -54,6 +54,25 @@ combination is still unmeasured.
 | `buzzGeometryIndexCache` | Reuses decoded mesh indices after checking the compressed bytes and codec. The pose, projection and culling still run for the current job. |
 | `buzzNeonAudioDsp` | Uses the checked compressor, mixer and ATRAC kernels. Audio mixing and playback remain active. |
 
+For EU 1.00 on the AYN Thor use [mobile-cpu-eu100.properties](profiles/mobile-cpu-eu100.properties).
+It held the 30 FPS cap in the main menu on 2026-12-03 (one run; see the
+[Thor results](../docs/thor-diagnostics.md#2026-12-03-eu-100-menu-at-the-30-fps-cap)).
+Besides mobile-cpu it selects the renderer bundle, geometry host commands and
+zero padding, direct SPU hops, the GETLLAR lock trim, image 39 native bounds and
+requests, and the native image 40 animation pipeline (`buzzAnimationJob=1`).
+Before building, also run inside the EU 1.00 workspace:
+
+```sh
+"$PYTHON" tools/codegen/generate-image39-kernels.py
+"$PYTHON" tools/codegen/generate-native-completion.py
+"$PYTHON" tools/codegen/generate-animation-job-runtime.py \
+  --fallback analysis/native-image40/spu_recomp.c --output analysis/native-image40 --in-place
+```
+
+The CPU policy keeps the game's threads on the five fast cores (four
+performance cores and the prime core) with four list workers, and waits up to
+two seconds after focus for the full set before accepting a subset.
+
 Open **Menu → Graphics** to change studio floor reflections, bloom or extra
 audience lighting independently. With fresh preferences the three passes are off.
 Existing explicit studio settings take precedence. Use **Save settings** to keep
@@ -440,8 +459,9 @@ Full-round/scoring/input/audio validation is a separate step from menu FPS.
 Additional opt-in diagnostics (never shipping defaults):
 `--ei buzz_test_job_workers 1..4` changes the existing SPURS list-worker count;
 `--ez buzz_test_timeline true` captures the existing dependency timeline for
-seconds 32–42, with a 500,000-span cap. The latter requires a bounded process
-deadline of at least 50 seconds. The trace is app-private
+seconds 32–42, with a 500,000-span cap; `--ei buzz_test_timeline_start N` moves
+the ten-second window to start at second N (for example 60 for the menu). The
+bounded process deadline must end at least 18 seconds after the start. The trace is app-private
 `files/diagnostic-timeline.txt`; inspect it with the SDK's `tools/ftrace_report.py`.
 Neither diagnostic is a clean FPS benchmark. CPU affinity is applied to the
 foreground SDL/game thread after surface/focus readiness, not to Android's UI

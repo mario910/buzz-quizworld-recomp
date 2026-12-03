@@ -9,6 +9,49 @@ or driver changes were made. Tests used an application deadline and a separate
 device-local supervisor, stopping at 63 C on any watched CPU/GPU sensor.
 This is a conservative diagnostic threshold, not a manufacturer safety rating.
 
+## 2026-12-03: EU 1.00 menu at the 30 FPS cap
+
+Branch `perf/android-mobile-cpu` at 092d225 plus the changes below, EU 1.00,
+system Adreno driver, 30 FPS presentation cap, `perf/android-menu.sh` main-menu
+window (30 s, ten seconds after the menu appears). The device supervisor only
+recorded temperatures (no stop threshold); the screen stayed on over USB.
+One run per build; repeated runs of the same build differed by about 0.3 FPS.
+A simpleperf `cpu-clock` profile ran for 20 s inside each window.
+
+| Build | Change | Menu FPS | Median / p95 ms | Max C |
+|---|---|---:|---:|---:|
+| mobile-cpu | branch profile | 19.1, 20.5 | 49.8 / 70.0 | 82 |
+| + renderer bundle | state packets, descriptor writes, draw state, FIFO fast path, index prepare, host commands, zero padding | 22.8, 23.1 | 41.6 / 56.3 | 88 |
+| v2 | drain-loop TLS caching, direct SPU hops | 23.0 | 42.4 / 54.0 | 88 |
+| v3 | native image 40 animation pipeline | 24.9 | 36.8 / 55.9 | 96 |
+| v4 | image 39 native bounds and requests | 26.2 | 35.6 / 54.8 | 85 |
+| v6 | GETLLAR lock trim (neutral, kept) | 26.3 | 35.3 / 52.3 | 83 |
+| v8 | NEON audio kernels actually compiled; prime core in the policy | 28.2 | 34.0 / 47.9 | 88 |
+| v9 | policy waits for the full core set | **30.0** | 33.3 / 38.7 | 95 |
+
+Findings behind the last three rows:
+
+- The frame waits on SPU job lists (timeline: the main PPU blocks ~28 ms per
+  46 ms frame in `event_flag_wait@0024F27C`). GPU busy averaged 27%.
+- `port/CMakeLists.txt` replaced every SPU source's definitions and options
+  after the audio block had appended `BUZZ_AUDIO_COMPRESSOR_NEON=1` and
+  `-frounding-math`, so the checked NEON audio kernels never compiled on Android
+  and the adapters ran the generic float helpers. Re-applied after that block;
+  the audio SPU thread fell from about 50% to 34% of a core.
+- The CPU policy accepted the subset the foreground cpuset allowed just after
+  focus (0x38 or 0x58) for the whole session, so ordinary launches used three
+  fast cores. It now waits up to 2 s for the full mask. With the prime core,
+  v9 spreads the work over CPUs 3–7; the prime core throttles to about
+  2.0–2.3 GHz and the SoC stays at 92–95 C.
+- Rejected: polling idle pool lanes for 250 us on 8-CPU phones (no FPS change,
+  ~18% of lane time in clock reads).
+
+Remaining load at the cap is about 2.9 cores. The CRI MPEG decoder for the
+studio monitors (`cri_mpvps3spurs`, embedded SPU image at 0x80A080) spends 82%
+of its time in SDK DMA, dynamic TLS and dispatch rather than its own code; the
+global lock-line spinlock and dynamic TLS each cost about 3% of all samples.
+Gameplay rounds, sustained sessions and audio listening were not checked.
+
 ## Evidence
 
 - The original unrestricted run failed from the user's perspective: about

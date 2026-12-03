@@ -653,6 +653,20 @@ if(SPU_SOURCES)
         set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "${spu_flags}")
     endif()
 endif()
+# The audio adapter block above APPENDs its NEON definition and -frounding-math
+# to the three kernel.c files, but the two set_source_files_properties calls
+# just above REPLACE every SPU source's definitions and options, so on Android
+# the checked NEON kernels were compiled out and ran the generic helpers.
+# Re-apply them after the replacement.
+if(PORT_AUDIO_COMPRESSOR_NEON)
+    foreach(audio_adapter_source IN ITEMS "${PORT_AUDIO_COMPRESSOR_SOURCE}" "${PORT_AUDIO_ATRAC_SOURCE}" "${PORT_AUDIO_MIXER_SOURCE}")
+        if(audio_adapter_source)
+            get_filename_component(audio_adapter_dir "${audio_adapter_source}" DIRECTORY)
+            set_property(SOURCE "${audio_adapter_dir}/kernel.c" APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_AUDIO_COMPRESSOR_NEON=1)
+            set_property(SOURCE "${audio_adapter_dir}/kernel.c" APPEND PROPERTY COMPILE_OPTIONS -frounding-math)
+        endif()
+    endforeach()
+endif()
 
 # Lifted images re-read the env-armed LS probe globals on every LS access
 # (see SPU_LS_DEBUG_HOOKS in spu_context.h). OFF drops those probes from the
@@ -1175,3 +1189,5 @@ install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPgo.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuDirectHops.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzNativeImage38.cmake")
+# Last: patches whichever spu_channels copy the modules above selected.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuAtomicLock.cmake")

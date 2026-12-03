@@ -403,6 +403,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_SPU_LS_DEBUG_HOOKS` | `${spu_probe_default}` | Keep SPU_LS_WATCH/SPU_SMC_WATCH probes in lifted SPU images ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_SPU_FLOAT` | `OFF` | Native RZ/FMA for the audited single-precision geometry image only ([source](../port/CMakeLists.txt)) |
 | `PORT_RTZ_RESULT_GUARD` | `OFF` | Experimental result classification instead of operand exponent checks; same exact lane repair ([source](../port/CMakeLists.txt)) |
+| `BUZZ_SPURS_DIRECT_INPUTS` | `${native_x86_geometry_default}` | Specialize staging for the image-41 geometry job ([source](../port/CMakeLists.txt)) |
 | `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the hash-bound native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
 | `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
 | `BUZZ_DISC_COMPLETION` | `OFF` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
@@ -414,7 +415,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_GEOMETRY_INDEX_SEQUENTIAL` | `OFF` | Bulk-validated sequential geometry index decoding ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_DEFERRED_CLIP` | `OFF` | Defer exceptional geometry projection repair to one block check ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_NATIVE_RECIPROCAL` | `OFF` | Use native SIMD reciprocal division for ordinary geometry projection (relaxed intermediate values) ([source](../port/CMakeLists.txt)) |
-| `BUZZ_GEOMETRY_BOUNDED_SKIN` | `OFF` | Use native bounded palette blending and weighted transforms ([source](../port/CMakeLists.txt)) |
+| `BUZZ_GEOMETRY_BOUNDED_SKIN` | `${native_x86_geometry_default}` | Use native bounded palette blending and weighted transforms ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_COARSE_CLIP` | `OFF` | Reject offscreen geometry jobs and admit bounded native projection ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_LAZY_ATTRIBUTES` | `OFF` | Defer rigid geometry attributes until triangles survive culling ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_INDEX_BATCHED` | `OFF` | Eight-lane packed geometry delta decoding ([source](../port/CMakeLists.txt)) |
@@ -433,7 +434,6 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_SPU_OPT` | `-O2` | Optimization level of the lifted SPU TUs ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_JOB_PROFILE` | `eu100-vulkan-native-v1` | Identity of the reviewed disc native runtime profile ([source](../port/CMakeLists.txt)) |
 | `PORT_ANIMATION_JOB_DEFAULT` | `empty` | Animation job mode override: empty inherits profile, 0 retained, 1 native, 2 compare ([source](../port/CMakeLists.txt)) |
-| `BUZZ_SPURS_DIRECT_INPUTS` | `OFF` | Stage the 21-entry geometry DMA list without lookahead ([source](../cmake/BuzzAndroidJobRtz.cmake)) |
 | `BUZZ_AUDIO_X86_RTZ` | `OFF` | Use generated scoped checked x86 audio kernels ([source](../cmake/BuzzAudioX86Rtz.cmake)) |
 | `BUZZ_DMA_DIAGNOSTICS_OPTIN` | `OFF` | Make the DMA poison logging scan opt-in ([source](../cmake/BuzzDmaDiagnostics.cmake)) |
 | `BUZZ_RSX_METHOD_FASTPATH` | `OFF` | Experimental compact FIFO method dispatch loop ([source](../cmake/BuzzFifoMethods.cmake)) |
@@ -462,6 +462,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_RENDERER_NORMAL_MULTIPLY` | `OFF` | Exact finite-domain CMP normalization with multiplication ([source](../cmake/BuzzRendererVertexStream.cmake)) |
 | `BUZZ_RENDERER_WAIT_TRACE` | `OFF` | Detailed RSX/FIFO/Vulkan wait timeline ([source](../cmake/BuzzRendererWait.cmake)) |
 | `BUZZ_PRODUCER_DEPENDENCY_TRACE` | `OFF` | Trace DMA publications and FIFO park addresses (diagnostics only) ([source](../cmake/BuzzRendererWait.cmake)) |
+| `BUZZ_SPU_ATOMIC_LOCK_TRIM` | `OFF` | Move thread-local work out of the GETLLAR lock-line critical section ([source](../cmake/BuzzSpuAtomicLock.cmake)) |
 | `BUZZ_SPU_DIRECT_HOPS` | `${BUZZ_ZEN2_TUNE}` | Direct tail calls between lifted SPU job fragments ([source](../cmake/BuzzSpuDirectHops.cmake)) |
 | `BUZZ_SPU_WRCH_INLINE` | `OFF` | Inline MFC parameter channel writes in lifted SPU sources ([source](../cmake/BuzzSpuDirectHops.cmake)) |
 | `BUZZ_SPU_JOB_RETURN` | `OFF` | Complete admitted SPURS job-manager returns on the native driver stack ([source](../cmake/BuzzSpuJobReturn.cmake)) |
@@ -537,6 +538,9 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzGeometryMobileKernels` | `false` | `false` | `true` |
 | `buzzNeonCullArea` | `false` | `false` | `true` |
 | `buzzGeometryCullCompact` | `false` | `false` | `true` |
+| `buzzSpuDirectHops` | `false` | `false` | `false` |
+| `buzzAnimationJob` | `` | `` | `` |
+| `buzzSpuAtomicLockTrim` | `false` | `false` | `false` |
 | `buzzSpursIdleSpinUs` | `-1` | `-1` | `-1` |
 | `buzzSpursPoolAutoSpinUs` | `-1` | `50` | `50` |
 

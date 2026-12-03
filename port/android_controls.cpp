@@ -229,6 +229,24 @@ extern "C" void buzz_android_apply_cpu_policy() {
     unsigned observed=0,stable=0;
     cpu_set_t admitted;
     CPU_ZERO(&admitted);
+    // First wait up to 2 s for the whole mask. Just after focus the process can
+    // still be in the narrower foreground cpuset (the Thor reported 0x38 or
+    // 0x58), and a subset accepted then was kept for the whole session: the
+    // 2026-12-03 menu ran on three cores at 26-28 FPS while the same build on
+    // the full set held the 30 FPS cap. The diagnostic mask path already
+    // waits like this and receives the full set.
+    for(unsigned attempt=0;attempt<200;++attempt) {
+        cpu_set_t actual;
+        CPU_ZERO(&actual);
+        if(sched_setaffinity(0,sizeof selected,&selected)==0 &&
+           sched_getaffinity(0,sizeof actual,&actual)==0 && CPU_EQUAL(&selected,&actual)) {
+            admitted=actual;stable=4;
+            observed=0;
+            for(size_t cpu=0;cpu<count && cpu<32;++cpu)if(CPU_ISSET(cpu,&actual))observed|=1u<<cpu;
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     for(unsigned attempt=0;attempt<40 && stable<4;++attempt) {
         cpu_set_t actual;
         CPU_ZERO(&actual);
