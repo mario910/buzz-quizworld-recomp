@@ -94,7 +94,7 @@
         }
       ],
       "defaults": {
-        "fullscreen": "0"
+        "fullscreen": "1"
       }
     },
     {
