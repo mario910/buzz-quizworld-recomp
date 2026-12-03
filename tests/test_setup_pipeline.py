@@ -109,6 +109,48 @@ class SetupTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_build_activity_skips_compiler_warnings_and_preserves_full_failed_build(self):
+        workspace = self.root / "workspace"
+        log_dir = self.root / "build-logs"
+        # Put the first warning across the tail reader's 8 KiB chunk boundary.
+        progress = b"[1/2] Building native game".ljust(8179) + b"\n"
+        warnings = (
+            b"C:\\source\\example.cpp(19,4): warning: unsafe buffer access [-Wunsafe-buffer-usage]\r\n"
+            b"  19 |     example[i];\r\n"
+            b"     |     ^~~~~~~~~~\r\n"
+            b"C:\\source\\example.cpp(19,4): note: compiler warning detail\r\n"
+            b"1 warning generated.\r\n"
+            b"example.cpp:19:4: warning: unused value [-Wunused-value]\n"
+            b"  19 |     example[i];\n"
+            b"C:\\source\\example.cpp(20): warning C4100: unreferenced parameter\r\n"
+        )
+        diagnostics = (
+            b"WARNING: Ignoring a certificate file that is missing.\n"
+            b"Windows SDK selected by Visual Studio: 10.0.26100.0\n"
+            b"example.cpp:21:3: fatal error: 'windows.h' file not found\n"
+            b"  21 | #include <windows.h>\n"
+            b"     |   ^~~~~~~~~~~~~~~~\n"
+            b"1 error generated."
+        )
+        output = progress + warnings + diagnostics
+        code = f"import sys; sys.stdout.buffer.write({output!r}); sys.exit(7)"
+        with self.assertRaises(pipeline.ProcessFailure) as failure:
+            pipeline.process([sys.executable, "-c", code], workspace, self.logs.append, self.cancel,
+                             activity_logs=log_dir)
+
+        logfile = failure.exception.logfile
+        self.assertEqual(failure.exception.code, 7)
+        self.assertEqual(logfile.parent, log_dir)
+        self.assertEqual(logfile.read_bytes(), output)
+        self.assertEqual("".join(self.logs[1:]), (progress + diagnostics).decode("utf-8"))
+        self.assertIn(str(logfile), self.logs[0])
+
+    def test_unfiltered_process_keeps_compiler_warnings_in_command_line_output(self):
+        output = "example.cpp:19:4: warning: unused value"
+        pipeline.process([sys.executable, "-c", f"print({output!r})"],
+                         self.root, self.logs.append, self.cancel)
+        self.assertIn(output, "".join(self.logs))
+
     def test_source_snapshot_from_release_without_git(self):
         workspace = self.root / "runtime/setup/workspace"
         listed = ("tools/prepare-game.py", "ps3recomp/LICENSE", "third_party/zlib/LICENSE")

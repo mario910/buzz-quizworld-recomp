@@ -343,10 +343,62 @@ def extract_iso(path, destination, log, cancel, *, disc=None):
         extract_iso_files(*iso, destination, log, cancel)
 
 
-def process(command, home, log, cancel, *, env=None, timeout=1800):
+# Clang/GCC and clang-cl/MSVC file locations. Leave setup warnings, linker
+# messages, and errors visible even when a compiler emits warnings nearby.
+COMPILER_LOCATION = rb".+(?::\d+(?::\d+)?|\(\d+(?:,\d+)?\)):\s+"
+COMPILER_WARNING = re.compile(
+    rb"^(?:" + COMPILER_LOCATION + rb"warning(?: [A-Z]+\d+)?:|clang(?:-cl|\+\+)?: warning:)"
+)
+COMPILER_WARNING_DETAIL = re.compile(rb"^(?:\s*(?:\d+\s*)?\||" + COMPILER_LOCATION + rb"note:)")
+COMPILER_WARNING_COUNT = re.compile(rb"^\d+ warnings? generated\.$")
+
+
+class BuildActivity:
+    """Stream build output without routine compiler warnings and their excerpts."""
+
+    def __init__(self, log):
+        self.log = log
+        self.pending = b""
+        self.warning = False
+
+    def write(self, chunk, *, final=False):
+        lines = (self.pending + chunk).split(b"\n")
+        self.pending = lines.pop()
+        if final and self.pending:
+            lines.append(self.pending)
+            self.pending = b""
+        visible = []
+        for line in lines:
+            if COMPILER_WARNING.match(line):
+                self.warning = True
+                continue
+            if COMPILER_WARNING_COUNT.fullmatch(line.rstrip(b"\r")):
+                self.warning = False
+                continue
+            if self.warning and COMPILER_WARNING_DETAIL.match(line):
+                continue
+            self.warning = False
+            visible.append(line)
+        if visible:
+            output = b"\n".join(visible) + (b"" if final else b"\n")
+            self.log(output.decode("utf-8", errors="replace"))
+
+
+def process(command, home, log, cancel, *, env=None, timeout=1800, activity_logs=None):
     home = Path(home)
     home.mkdir(parents=True, exist_ok=True)
-    logfile = home / ("process-" + uuid.uuid4().hex + ".log")
+    log_dir = home if activity_logs is None else activity_logs
+    log_dir.mkdir(parents=True, exist_ok=True)
+    logfile = log_dir / ("process-" + uuid.uuid4().hex + ".log")
+    activity = BuildActivity(log) if activity_logs is not None else None
+    if activity:
+        log(f"Full build log: {logfile}")
+
+    def emit(chunk):
+        if activity:
+            activity.write(chunk)
+        else:
+            log(chunk.decode("utf-8", errors="replace"))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     started = time.monotonic()
     with logfile.open("wb") as output, logfile.open("rb") as tail:
@@ -357,10 +409,12 @@ def process(command, home, log, cancel, *, env=None, timeout=1800):
             while True:
                 chunk = tail.read(8192)
                 if chunk:
-                    log(chunk.decode("utf-8", errors="replace"))
+                    emit(chunk)
                 if child.poll() is not None:
                     while rest := tail.read(65536):
-                        log(rest.decode("utf-8", errors="replace"))
+                        emit(rest)
+                    if activity:
+                        activity.write(b"", final=True)
                     break
                 if cancel.is_set() or time.monotonic() - started > timeout:
                     raise Cancelled("Operation cancelled or timed out; only this preparation's child processes will be stopped.")
@@ -484,11 +538,16 @@ def copy_sources(project, destination):
 
 
 def build_workspace(project, workspace, profile, jobs, log, cancel, stage, standalone, linux, extra_linux_options=()):
+    activity_logs = None
+    if os.environ.get("BUZZ_BUILD_ACTIVITY_LOG") == "1":
+        activity_logs = project / "runtime/setup/build-logs"
+        reject_links_below(project, activity_logs)
     if linux:
         def linux_build(stage_name):
             process([sys.executable, workspace / "tools/build-linux.py", stage_name, "--jobs", str(jobs),
                      *(["--profile", "desktop", *extra_linux_options] if stage_name == "build" else ())],
-                    workspace, log, cancel, timeout=7200)
+                    workspace, log, cancel, timeout=7200,
+                    activity_logs=activity_logs if stage_name == "build" else None)
         stage("generate Linux translations", lambda: linux_build("generate"))
         stage("build standalone Linux Vulkan game", lambda: linux_build("build"))
         exe = workspace / "build-vulkan-linux/BuzzQuizWorldRecomp"
@@ -499,7 +558,8 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
             raise ValueError("Windows PowerShell is required by the current Windows build.")
         def ps(script, *arguments):
             process([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", workspace / script, *arguments],
-                    workspace, log, cancel, env=env, timeout=7200)
+                    workspace, log, cancel, env=env, timeout=7200,
+                    activity_logs=activity_logs if script == "scripts/Build-Buzz.ps1" else None)
         stage("generate translations", lambda: ps("scripts/generate.ps1", "-Jobs", str(jobs)))
         if standalone:
             stage("build standalone Vulkan game", lambda: ps(
