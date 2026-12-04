@@ -32,6 +32,7 @@ APPIMAGE = "BuzzSetup-x86_64.AppImage"
 APP_RUN = r"""#!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
 data="${BUZZ_HOME:-$HOME/BuzzQuizWorld}"
+case "${RECOMPLAUNCHER_DATA:-}" in /*) data=$RECOMPLAUNCHER_DATA ;; esac
 src="$here/usr/share/buzz/build-files"
 dst="$data/build-files"
 revision() { sed -n 's/^  "revision": "\([0-9a-f]*\)".*/\1/p' "$1/release-sources.json" 2>/dev/null; }
@@ -52,15 +53,19 @@ mkdir -p "$dst" || exit 1
             mv -f "$dst/.release-sources.tmp" "$dst/release-sources.json" || exit 1
     fi
 ) 9>"$data/.buzz-sources.lock" || exit 1
+game="$data/game"
+if [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$dst/dist/BuzzQuizWorldRecomp" ]; then
+    game="$dst/dist"
+fi
 case "$1" in
     --play)
         shift
-        if [ -x "$dst/dist/BuzzQuizWorldRecomp" ]; then exec "$dst/Launch-Buzz.sh" "$@"; fi
+        if [ -x "$game/BuzzQuizWorldRecomp" ]; then exec "$dst/Launch-Buzz.sh" "$@"; fi
         if [ "${1:-}" = "--steam-deck" ]; then shift; fi ;;
     --studio)
         shift
         export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
-        exec "$here/usr/bin/BuzzQuestionStudio" --game-dir "$dst/dist" "$@" ;;
+        exec "$here/usr/bin/BuzzQuestionStudio" --game-dir "$game" "$@" ;;
 esac
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 cd "$dst" && exec "$here/usr/bin/BuzzPrepare" "$@"
@@ -77,7 +82,7 @@ Terminal=false
 APPIMAGE_README = """
 AppImage: run BuzzSetup-x86_64.AppImage (make it executable first, or on the
 Steam Deck right-click > Properties > Permissions > Is executable). The game is
-prepared in ~/BuzzQuizWorld/build-files (set BUZZ_HOME to choose another
+prepared in ~/BuzzQuizWorld/game (set BUZZ_HOME to choose another
 folder on a regular drive; about 25 GB). Start the prepared game with
   BuzzSetup-x86_64.AppImage --play
 which is also the launch option to use when adding it to Steam as a non-Steam
@@ -115,19 +120,43 @@ here=$(dirname "$(readlink -f "$0")")
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 exec "$here/bin/BuzzPrepare" "$@"
 """
-LAUNCH_GAME = """#!/bin/sh
+LAUNCH_GAME = r"""#!/bin/sh
 # Play the copy prepared with BuzzSetup, or open BuzzSetup if there is none yet.
 here=$(dirname "$(readlink -f "$0")")
-if [ -x "$here/build-files/dist/BuzzQuizWorldRecomp" ]; then
-    exec "$here/build-files/Launch-Buzz.sh" "$@"
+install=$here
+sources="$here/build-files"
+case "${RECOMPLAUNCHER_DATA:-}" in
+    /*) managed=$RECOMPLAUNCHER_DATA ;;
+    *) managed="$install/recompdata" ;;
+esac
+game="$install/game"
+if [ -x "$managed/game/BuzzQuizWorldRecomp" ]; then
+    game="$managed/game"
+elif [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$sources/dist/BuzzQuizWorldRecomp" ]; then
+    game="$sources/dist"
+fi
+if [ -x "$game/BuzzQuizWorldRecomp" ]; then
+    exec "$sources/Launch-Buzz.sh" "$@"
 fi
 exec "$here/BuzzSetup"
 """
-LAUNCH_STUDIO = """#!/bin/sh
+LAUNCH_STUDIO = r"""#!/bin/sh
 # Buzz! Question Studio: write questions and install them as a quiz pack.
 here=$(dirname "$(readlink -f "$0")")
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
-exec "$here/bin/BuzzQuestionStudio" --game-dir "$here/build-files/dist" "$@"
+install=$here
+sources="$here/build-files"
+case "${RECOMPLAUNCHER_DATA:-}" in
+    /*) managed=$RECOMPLAUNCHER_DATA ;;
+    *) managed="$install/recompdata" ;;
+esac
+game="$install/game"
+if [ -x "$managed/game/BuzzQuizWorldRecomp" ]; then
+    game="$managed/game"
+elif [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$sources/dist/BuzzQuizWorldRecomp" ]; then
+    game="$sources/dist"
+fi
+exec "$here/bin/BuzzQuestionStudio" --game-dir "$game" "$@"
 """
 README = """Buzz! Quiz World - BuzzSetup for Linux x86-64
 ================================================
@@ -241,12 +270,7 @@ def build_appimage(staging, scratch, tool, runtime, output):
     shutil.copytree(staging / "build-files", share / "build-files", symlinks=True)
     shutil.copytree(staging / "licenses", share / "licenses", symlinks=True)
     (share / "README.txt").write_text(README + APPIMAGE_README)
-    # The AppImage uses BUZZ_HOME for its prepared game, outside the
-    # installation-relative location used by the Windows ZIP and Linux tarball.
-    launcher_profile = json.loads((staging / "recomplauncher.json").read_text(encoding="utf-8"))
-    launcher_profile.pop("config", None)
-    launcher_profile.pop("settings", None)
-    (appdir / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
+    shutil.copyfile(staging / "recomplauncher.json", appdir / "recomplauncher.json")
     (appdir / "AppRun").write_text(APP_RUN)
     (appdir / "AppRun").chmod(0o755)
     (appdir / "buzzsetup.desktop").write_text(DESKTOP)
@@ -332,7 +356,6 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
         launcher_profile = json.loads(git(ROOT, "show", f"{revision}:recomplauncher.json"))
         for key in ("start", "prepare", "inputs"):
             launcher_profile.pop(key, None)
-        launcher_profile["folders"].pop("game", None)
         (staging / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
         files = add_sources(staging, ROOT, revision, paths=PORT_PATHS)
         for module, pin in pins.items():

@@ -237,9 +237,9 @@ Installieren Sie den Vulkan-Loader und einen kompatiblen Treiber für Ihre GPU.<
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Verschieben Sie den vorhandenen dist-Ordner, um eine weitere Kopie vorzubereiten.</translation>
+Verschiebe den vorhandenen Spielordner, um eine weitere Kopie vorzubereiten.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Verschieben Sie den vorhandenen dist-Ordner, um eine weitere Kopie vorzubereiten
             <translation>Wählen Sie Ihren Checkout und initialisieren Sie dessen Submodule unter „Erweiterte Optionen“.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Verschieben Sie den unvollständigen dist-Ordner, bevor Sie eine weitere Kopie vorbereiten.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Verschiebe den unvollständigen Spielordner, bevor du eine weitere Kopie vorbereitest.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Entpacken Sie das vollständige BuzzPrepare-ZIP, bevor Sie es ausführen.</trans
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Schreiben Sie eigene Fragen und installieren Sie sie als Quizpaket für dieses Spiel.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Protokollordner öffnen</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Der Protokollordner konnte nicht geöffnet werden.</translation>
         </message>
         <message>
             <source>Open game folder</source>

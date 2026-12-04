@@ -237,9 +237,9 @@ Installeer de Vulkan-loader en een compatibel stuurprogramma voor je GPU.</trans
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Verplaats de bestaande map dist om een andere kopie voor te bereiden.</translation>
+Verplaats de bestaande gamemap om een andere kopie voor te bereiden.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Verplaats de bestaande map dist om een andere kopie voor te bereiden.</translati
             <translation>Kies je checkout en initialiseer de submodules bij Geavanceerde opties.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Verplaats de onvolledige map dist voordat je een andere kopie voorbereidt.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Verplaats de onvolledige gamemap voordat je een andere kopie voorbereidt.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Pak de volledige BuzzPrepare-ZIP uit voordat je het uitvoert.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Schrijf je eigen vragen en installeer ze als quizpakket voor dit spel.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Logmap openen</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>De logmap kon niet worden geopend.</translation>
         </message>
         <message>
             <source>Open game folder</source>

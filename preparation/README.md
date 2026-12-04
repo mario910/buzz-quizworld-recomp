@@ -10,7 +10,8 @@ for the graphical wizard. Full game
 preparation targets Windows and Linux x86-64. The wizard checks the host and offers
 dependency installation, accepts local game and firmware inputs, then uses
 the Python import and generation pipeline, with PowerShell build commands on Windows, to build a
-standalone Vulkan distribution in `dist/` beside the build sources. Native
+standalone Vulkan distribution in `game/` beside the packaged setup app,
+or `dist/` in a source checkout. Native
 command-line import and analysis remain available on Windows and Linux for
 decrypted images and folder dumps. For automatic disc-key lookup and sector
 decryption, use the wizard or `tools/prepare-game.py`.
@@ -157,7 +158,7 @@ When the system has no compiler toolchain and `distrobox` is available
 container**: `scripts/linux-build-container.sh` creates an Ubuntu 24.04
 distrobox named `buzz-prepare` and installs the build packages inside it. Setup
 and preparation then run in the container; the system itself is not changed,
-and the prepared game in `build-files/dist` runs directly on the host with its
+and the prepared game in `game/` runs directly on the host with its
 Vulkan driver. On systems with a package manager the existing **Install Linux
 system tools** path remains. Windows and Linux Vulkan builds of the supported original discs
 enable native jobs, renderer and media adapters automatically. The EU 1.00

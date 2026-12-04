@@ -237,9 +237,9 @@ Install the Vulkan loader and a compatible driver for your GPU.</source>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Переместите существующую папку dist, чтобы подготовить ещё одну копию.</translation>
+Переместите существующую папку игры, чтобы подготовить другую копию.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Move the existing dist folder to prepare another copy.</source>
             <translation>Выберите рабочую копию исходников и инициализируйте её субмодули в дополнительных параметрах.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Переместите незавершённую папку dist, прежде чем готовить ещё одну копию.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Переместите неполную папку игры перед подготовкой другой копии.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Пишите собственные вопросы и устанавливайте их в эту игру как пакет вопросов.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Открыть папку журналов</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Не удалось открыть папку журналов.</translation>
         </message>
         <message>
             <source>Open game folder</source>

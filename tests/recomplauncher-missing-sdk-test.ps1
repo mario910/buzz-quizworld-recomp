@@ -23,12 +23,23 @@ $env:BUZZ_TEST_VS_ROOT = $vs
 $log = Join-Path $root 'output.log'
 $err = Join-Path $root 'error.log'
 $exe = Join-Path (Resolve-Path -LiteralPath $Package).Path 'BuzzSetup.exe'
-$child = Start-Process -FilePath $exe -ArgumentList '--launcher-prepare' -WindowStyle Hidden -PassThru -Wait `
-    -RedirectStandardOutput $log -RedirectStandardError $err
+$previousData = $env:RECOMPLAUNCHER_DATA
+$managed = Join-Path $root 'Launcher data'
+try {
+    $env:RECOMPLAUNCHER_DATA = $managed
+    $child = Start-Process -FilePath $exe -ArgumentList '--launcher-prepare' -WindowStyle Hidden -PassThru -Wait `
+        -RedirectStandardOutput $log -RedirectStandardError $err
+} finally {
+    $env:RECOMPLAUNCHER_DATA = $previousData
+}
 $output = (Get-Content -LiteralPath $log, $err -Raw) -join "`n"
 if ($child.ExitCode -ne 1 -or $output -notmatch 'did not select a Windows SDK for the x64 build' -or
     $output -notmatch 'Visual Studio Installer' -or $output -notmatch 'Windows 11 SDK \(10\.0\.26100\)' -or
     $output -match 'Preparing the local Python build tools') {
     throw "Expected an actionable SDK error before Python or game preparation. Output: $output"
 }
-Write-Output 'Packaged Easy Setup stopped before installing tools and reported how to repair the missing Windows SDK.'
+$saved = Get-Content -LiteralPath (Join-Path $managed 'logs/buzz-setup.log') -Raw
+if ($saved -notmatch 'did not select a Windows SDK for the x64 build') {
+    throw 'The packaged Easy Setup error was missing from the shared log folder.'
+}
+Write-Output 'Packaged Easy Setup reported the missing SDK in the launcher and in its saved setup log.'

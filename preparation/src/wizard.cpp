@@ -1,5 +1,6 @@
 #include "wizard.h"
 #include "windows_child_process.h"
+#include "install_folders.h"
 #include "release_update.h"
 #include "common.h"
 #include "system_keys.h"
@@ -260,7 +261,9 @@ class Wizard final : public QWidget {
     bool configuredContainer() const {
         return QFileInfo::exists(containerMarker()) || qEnvironmentVariableIsSet("BUZZ_BUILD_CONTAINER");
     }
-    QString gameExe() const { return root() + (linuxHost ? "/dist/BuzzQuizWorldRecomp" : "/dist/BuzzQuizWorldRecomp.exe"); }
+    QString gameName() const { return linuxHost ? "BuzzQuizWorldRecomp" : "BuzzQuizWorldRecomp.exe"; }
+    QString gameDir() const { return prepare::gameDirectory(QDir(root()), gameName()); }
+    QString gameExe() const { return root().isEmpty() ? QString() : QDir(gameDir()).filePath(gameName()); }
     QString containerMarker() const { return root() + "/runtime/setup/build-container-ready"; }
     // Buzz! Question Studio: bundled next to BuzzSetup in release packages
     // (same folder on Windows, bin/ on Linux) or built in a checkout.
@@ -291,7 +294,7 @@ class Wizard final : public QWidget {
         if (viaAppImage)
             args << "--studio";
         else if (QFileInfo(gameExe()).isFile())
-            args << "--game-dir" << QDir::toNativeSeparators(root() + "/dist");
+            args << "--game-dir" << QDir::toNativeSeparators(gameDir());
         studio.setArguments(args);
         studio.setWorkingDirectory(QFileInfo(program).absolutePath());
         if (!studio.startDetached()) {
@@ -303,9 +306,8 @@ class Wizard final : public QWidget {
     // Run a build step on the host, or inside the build container.
     void startBuild(const QString& program, const QStringList& args, const QString& activity) {
         if (busy) return;
-        const auto launcherData = qEnvironmentVariable("RECOMPLAUNCHER_DATA");
-        if (QDir::isAbsolutePath(launcherData)) {
-            const auto logs = QDir(launcherData).filePath("logs");
+        if (!root().isEmpty()) {
+            const auto logs = prepare::logsDirectory(QDir(root()));
             if (QDir().mkpath(logs)) {
                 reportLog.setFileName(QDir(logs).filePath("buzz-setup.log"));
                 reportLog.open(QIODevice::WriteOnly | QIODevice::Unbuffered);
@@ -343,12 +345,12 @@ class Wizard final : public QWidget {
             return;
         }
         const QDir dir(root());
-        const auto manifest = [&dir](const QString& name) {
-            QFile file(dir.filePath(name));
+        const auto manifest = [](const QString& name) {
+            QFile file(name);
             return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject{};
         };
-        const auto gameBuild = manifest("dist/game-build.json");
-        const auto bundle = manifest("release-sources.json");
+        const auto gameBuild = manifest(QDir(gameDir()).filePath("game-build.json"));
+        const auto bundle = manifest(dir.filePath("release-sources.json"));
         const auto releases = bundle.value("releases").toObject();
         const auto revision = gameBuild.value("source_revision").toString();
         const auto tag = releases.value(revision).toString(gameBuild.value("source_release").toString());
@@ -381,7 +383,7 @@ class Wizard final : public QWidget {
         prepareTitle->setText(ready ? T("Ready to play") : T("2   Prepare to play"));
         play->setVisible(ready);
         openGame->setVisible(ready);
-        updateGame->setVisible(ready);
+        updateGame->setVisible(ready && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         updateGame->setEnabled(ready && localToolsReady && (!containerMode || configuredContainer())
                                && QFileInfo::exists(root() + "/tools/update-game.py"));
         updateGame->setToolTip(updateGame->isEnabled() ? QString() :
@@ -452,7 +454,7 @@ class Wizard final : public QWidget {
                 "git", "python", "sdl2-compat", "vulkan-icd-loader", "vulkan-tools"};
         }
         const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
-        const bool existingDist = checkout && dir.exists("dist");
+        const bool existingDist = checkout && QFileInfo::exists(gameDir());
         status.setText(T("%1 | AVX2/FMA %2 | Git %3 | Python/venv %4 | Clang %5 | patch %6\n"
                          "Build sources %7 | submodules %8 | local Python environment %9")
                            .arg(QSysInfo::prettyProductName(), mark(cpu), mark(!git.isEmpty()), mark(basePython),
@@ -465,7 +467,7 @@ class Wizard final : public QWidget {
                 .arg(containerName, containerReady ? T("ready") : T("not set up yet")));
         if (!supported) status.setText(status.text() + T("\nThe game build requires Linux x86-64."));
         if (!loader) status.setText(status.text() + T("\nInstall the Vulkan loader and a compatible driver for your GPU."));
-        if (existingDist) status.setText(status.text() + T("\nMove the existing dist folder to prepare another copy."));
+        if (existingDist) status.setText(status.text() + T("\nMove the existing game folder to prepare another copy."));
         linuxInstall->setEnabled(supported && !packageManager.isEmpty());
         submodules->setVisible(!bundled);
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
@@ -485,7 +487,7 @@ class Wizard final : public QWidget {
         else if (!checkout || !sources)
             problem = T("Choose your checkout and initialize its submodules in Advanced options.");
         else if (existingDist && !ready)
-            problem = T("Move the incomplete dist folder aside before preparing another copy.");
+            problem = T("Move the incomplete game folder aside before preparing another copy.");
         else if (!controlFiles.isValid())
             problem = T("BuzzSetup needs a writable temporary folder.");
         else if (containerMode && !containerReady)
@@ -628,7 +630,7 @@ class Wizard final : public QWidget {
         __cpuid(registers, 1);
         cpu = IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE) && (registers[2] & (1 << 12));
 #endif
-        const bool existingDist = checkout && dir.exists("dist");
+        const bool existingDist = checkout && QFileInfo::exists(gameDir());
         const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
         status.setText(supported
             ? T("Windows x64 | PowerShell %1 | Python %2 | C++ %3 | Windows SDK %4\n"
@@ -648,7 +650,7 @@ class Wizard final : public QWidget {
         if (supported && winget.isEmpty()) status.setText(status.text() + T("\nUse the download pages for any missing tools."));
         if (!bundled && git.isEmpty()) status.setText(status.text() + T("\nGit is required for source checkouts."));
         if (bundled && !sources) status.setText(status.text() + T("\nExtract the complete BuzzPrepare ZIP before running it."));
-        if (existingDist) status.setText(status.text() + T("\nMove the existing dist folder to prepare another copy."));
+        if (existingDist) status.setText(status.text() + T("\nMove the existing game folder to prepare another copy."));
         const bool needsPython = supported && !basePython && !tools;
         pythonInstall->setText(winget.isEmpty() ? T("Download 64-bit Python") : T("Install 64-bit Python"));
         pythonInstall->setEnabled(needsPython);
@@ -676,7 +678,7 @@ class Wizard final : public QWidget {
         else if (!sources || (!bundled && !gitCheckout))
             problem = T("Choose your checkout and initialize its submodules in Advanced options.");
         else if (existingDist && !ready)
-            problem = T("Move the incomplete dist folder aside before preparing another copy.");
+            problem = T("Move the incomplete game folder aside before preparing another copy.");
         else if (!controlFiles.isValid())
             problem = T("BuzzSetup needs a writable temporary folder.");
         else if (needsBuildTools)
@@ -819,7 +821,7 @@ class Wizard final : public QWidget {
             const auto icon = root() + "/runtime/steam/buzz-quiz-world.png";
             QDir().mkpath(QFileInfo(icon).absolutePath());
             QIcon(":/setup/buzz-setup.ico").pixmap(256, 256).save(icon, "PNG");
-            const steam::Shortcut shortcut{"Buzz! Quiz World", gameExe(), root() + "/dist", icon, {}};
+            const steam::Shortcut shortcut{"Buzz! Quiz World", gameExe(), gameDir(), icon, {}};
             int accounts = 0;
             for (const auto& config : steam::accountConfigDirs()) {
                 steam::install(config, shortcut);
@@ -901,7 +903,7 @@ public:
             hide();
             deleteLater();
         });
-        button(*header, T("Check for updates"), [this] {
+        auto* checkUpdate = button(*header, T("Check for updates"), [this] {
             if (busy) return;
             begin(T("Checking for a Buzz Prepare update…"));
             releases.check([this](const QString& message, bool success) {
@@ -909,12 +911,13 @@ public:
                 guidance->setText(message);
             });
         });
+        checkUpdate->setVisible(qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         hero->addLayout(header);
         play = button(*hero, T("Play Buzz!"), [this] {
             QProcess gameProcess;
             configureWindowsChild(gameProcess, true);
             gameProcess.setProgram(gameExe());
-            gameProcess.setWorkingDirectory(root() + "/dist");
+            gameProcess.setWorkingDirectory(gameDir());
             if (gameProcess.startDetached()) {
                 play->setEnabled(false);
                 close();
@@ -1093,12 +1096,21 @@ public:
         addToSteam = button(*actions, T("Add to Steam"), [this] { addSteamShortcut(); });
         addToSteam->hide();
         openGame = button(*actions, T("Open game folder"), [this] {
-            if (!QDesktopServices::openUrl(QUrl::fromLocalFile(root() + "/dist")))
+            if (!QDesktopServices::openUrl(QUrl::fromLocalFile(gameDir())))
                 guidance->setText(T("Could not open the game folder."));
         });
         actions->addStretch();
 
-        page->addWidget(&details);
+        auto* activityActions = new QHBoxLayout;
+        activityActions->addWidget(&details);
+        activityActions->addStretch();
+        button(*activityActions, T("Open logs folder"), [this] {
+            if (root().isEmpty()) return;
+            const auto logs = prepare::logsDirectory(QDir(root()));
+            if (!QDir().mkpath(logs) || !QDesktopServices::openUrl(QUrl::fromLocalFile(logs)))
+                guidance->setText(T("Could not open the logs folder."));
+        });
+        page->addLayout(activityActions);
         log.setReadOnly(true);
         log.setAccessibleName(T("Activity log"));
         log.setMaximumBlockCount(3000);

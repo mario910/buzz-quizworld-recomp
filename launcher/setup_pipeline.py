@@ -31,6 +31,46 @@ WINDOWS_WORKSPACE_DEPTH = 156
 WINDOWS_MAX_PATH = 259
 
 
+def install_root(project):
+    if project.name == "build-files" and (project / "release-sources.json").is_file():
+        return project.parent
+    return project
+
+
+def launcher_data(project):
+    data = Path(os.environ.get("RECOMPLAUNCHER_DATA", ""))
+    if data.is_absolute():
+        return data
+    default = install_root(project) / "recompdata"
+    if (default / "game").is_dir():
+        return default
+    return None
+
+
+def game_destination(project):
+    data = launcher_data(project)
+    if data is not None:
+        return data / "game"
+    install = install_root(project)
+    return install / "game" if install != project else project / "dist"
+
+
+def prepared_game_directory(project):
+    preferred = game_destination(project)
+    exe = "BuzzQuizWorldRecomp.exe" if os.name == "nt" else "BuzzQuizWorldRecomp"
+    install = install_root(project)
+    portable = install / "game" if install != project else project / "dist"
+    candidates = (preferred, portable, project / "dist")
+    for candidate in candidates:
+        if (candidate / exe).is_file():
+            return candidate
+    return next((candidate for candidate in candidates if os.path.lexists(candidate)), preferred)
+
+
+def install_logs(project):
+    return (launcher_data(project) or install_root(project)) / "logs"
+
+
 def windows_long_paths_enabled():
     try:
         import winreg
@@ -384,15 +424,11 @@ class BuildActivity:
             self.log(output.decode("utf-8", errors="replace"))
 
 
-def process(command, home, log, cancel, *, env=None, timeout=1800, activity_logs=None):
+def process(command, home, log, cancel, *, env=None, timeout=1800, logfile=None, quiet_warnings=False):
     home = Path(home)
     home.mkdir(parents=True, exist_ok=True)
-    log_dir = home if activity_logs is None else activity_logs
-    log_dir.mkdir(parents=True, exist_ok=True)
-    logfile = log_dir / ("process-" + uuid.uuid4().hex + ".log")
-    activity = BuildActivity(log) if activity_logs is not None else None
-    if activity:
-        log(f"Full build log: {logfile}")
+    logfile = logfile or home / ("process-" + uuid.uuid4().hex + ".log")
+    activity = BuildActivity(log) if quiet_warnings else None
 
     def emit(chunk):
         if activity:
@@ -401,7 +437,9 @@ def process(command, home, log, cancel, *, env=None, timeout=1800, activity_logs
             log(chunk.decode("utf-8", errors="replace"))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     started = time.monotonic()
-    with logfile.open("wb") as output, logfile.open("rb") as tail:
+    with logfile.open("ab") as output, logfile.open("rb") as tail:
+        # Multiple build stages share one attachment. Stream only this stage.
+        tail.seek(output.tell())
         child = subprocess.Popen([str(x) for x in command], cwd=home, env=env,
                                  stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                                  creationflags=flags, start_new_session=os.name != "nt")
@@ -538,16 +576,18 @@ def copy_sources(project, destination):
 
 
 def build_workspace(project, workspace, profile, jobs, log, cancel, stage, standalone, linux, extra_linux_options=()):
-    activity_logs = None
-    if os.environ.get("BUZZ_BUILD_ACTIVITY_LOG") == "1":
-        activity_logs = project / "runtime/setup/build-logs"
-        reject_links_below(project, activity_logs)
+    logs = install_logs(project)
+    reject_links_below(launcher_data(project) or install_root(project), logs)
+    logs.mkdir(parents=True, exist_ok=True)
+    logfile = logs / f"buzz-build-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.log"
+    log(f"Full build log: {logfile}")
+    quiet_build = os.environ.get("BUZZ_BUILD_ACTIVITY_LOG") == "1"
     if linux:
         def linux_build(stage_name):
             process([sys.executable, workspace / "tools/build-linux.py", stage_name, "--jobs", str(jobs),
                      *(["--profile", "desktop", *extra_linux_options] if stage_name == "build" else ())],
-                    workspace, log, cancel, timeout=7200,
-                    activity_logs=activity_logs if stage_name == "build" else None)
+                    workspace, log, cancel, timeout=7200, logfile=logfile,
+                    quiet_warnings=quiet_build and stage_name == "build")
         stage("generate Linux translations", lambda: linux_build("generate"))
         stage("build standalone Linux Vulkan game", lambda: linux_build("build"))
         exe = workspace / "build-vulkan-linux/BuzzQuizWorldRecomp"
@@ -558,8 +598,8 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
             raise ValueError("Windows PowerShell is required by the current Windows build.")
         def ps(script, *arguments):
             process([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", workspace / script, *arguments],
-                    workspace, log, cancel, env=env, timeout=7200,
-                    activity_logs=activity_logs if script == "scripts/Build-Buzz.ps1" else None)
+                    workspace, log, cancel, env=env, timeout=7200, logfile=logfile,
+                    quiet_warnings=quiet_build and script == "scripts/Build-Buzz.ps1")
         stage("generate translations", lambda: ps("scripts/generate.ps1", "-Jobs", str(jobs)))
         if standalone:
             stage("build standalone Vulkan game", lambda: ps(
@@ -575,10 +615,12 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
 def publish_distribution(project, workspace, paths, exe, log, cancel, source_revision=None, source_release=None,
                          *, extract_disc=None, expected_exe_hash=None, input_identities=None):
     """Publish a self-contained local copy only after all files have been staged."""
-    dist = project / "dist"
-    if os.path.lexists(dist):
+    dist = game_destination(project)
+    reject_links_below(launcher_data(project) or install_root(project), dist)
+    if os.path.lexists(prepared_game_directory(project)):
         raise ValueError(f"Move the existing distribution before preparing another: {dist}")
-    staging = project / (".dist-" + uuid.uuid4().hex)
+    dist.parent.mkdir(parents=True, exist_ok=True)
+    staging = dist.with_name("." + dist.name + "-" + uuid.uuid4().hex)
     staging.mkdir()
     runtime = staging / "runtime"
 
@@ -606,7 +648,7 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
     try:
         log("=== assemble portable dist ===")
         runtime.mkdir()
-        if os.environ.get("RECOMPLAUNCHER_DATA"):
+        if launcher_data(project) is not None:
             # A valid empty preferences file lets the launcher edit settings as
             # soon as the game is published. The game supplies its own defaults.
             (runtime / "pc-settings.ini").write_text("version=2\n", encoding="utf-8")
@@ -706,8 +748,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
     linux = sys.platform == "linux"
     if build and standalone and (not (linux or os.name == "nt") or platform.machine().lower() not in {"amd64", "x86_64"}):
         raise ValueError("Standalone preparation requires Windows or Linux x64.")
-    if standalone and os.path.lexists(project / "dist"):
-        raise ValueError("Move the existing dist folder before preparing another copy.")
+    if standalone and os.path.lexists(existing := prepared_game_directory(project)):
+        raise ValueError(f"Move the existing game folder before preparing another copy: {existing}")
     sessions = project / "runtime/setup/sessions"
     sessions.mkdir(parents=True, exist_ok=True)
     session = Path(resume).resolve() if resume else new_session(sessions)

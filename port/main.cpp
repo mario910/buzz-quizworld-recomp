@@ -827,16 +827,49 @@ extern "C" const char* buzz_android_cpu_policy_summary();
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
 #ifdef BUZZ_STANDALONE
-static bool redirect_recomplauncher_log() {
-    namespace fs = std::filesystem;
+static std::filesystem::path launcher_data_path() {
 #ifdef _WIN32
     const auto* data = _wgetenv(L"RECOMPLAUNCHER_DATA");
 #else
     const auto* data = getenv("RECOMPLAUNCHER_DATA");
 #endif
-    if (!data || !*data || !fs::path(data).is_absolute())
+    if (data && *data && std::filesystem::path(data).is_absolute())
+        return std::filesystem::path(data);
+    return {};
+}
+
+static bool has_managed_saves(const std::filesystem::path& base) {
+    namespace fs = std::filesystem;
+    if (base.filename() != "game")
         return false;
-    const auto logs = fs::path(data) / "logs";
+    const auto parent = base.parent_path();
+    const auto data = launcher_data_path();
+    std::error_code error;
+    if (!data.empty())
+        return fs::equivalent(parent, data, error);
+    return parent.filename() == "recompdata" &&
+           fs::is_regular_file(parent.parent_path() / "build-files/release-sources.json", error);
+}
+
+static bool redirect_game_log(const std::filesystem::path& base) {
+    namespace fs = std::filesystem;
+    const auto data = launcher_data_path();
+    auto install = base.parent_path();
+    if (base.filename() == "dist" && install.filename() == "build-files")
+        install = install.parent_path();
+    if (!data.empty())
+        install = data;
+    else {
+#ifdef _WIN32
+        DWORD console_processes[2];
+        if (GetConsoleProcessList(console_processes, 2) > 1)
+            return false;
+#else
+        if (isatty(STDERR_FILENO))
+            return false;
+#endif
+    }
+    const auto logs = install / "logs";
     std::error_code error;
     fs::create_directories(logs, error);
     if (error)
@@ -938,24 +971,21 @@ int main(int argc, char** argv)
                 set_path("PS3_DEV_FLASH", "dev_flash") || set_path("PS3_HDD0_ROOT", "dev_hdd0") ||
                 set_path("PS3_HDD1_ROOT", "dev_hdd1"))
                 throw std::runtime_error("Cannot configure the local game folders.");
+#ifndef __ANDROID__
+            // Keep launcher restores independent of the directory published by setup.
+            if (has_managed_saves(base) && set_path("PS3_GAMEDATA_ROOT", "../../saves"))
+                throw std::runtime_error("Cannot configure the RecompLauncher saves folder.");
+#endif
             elf = "EBOOT.elf";
-#ifdef _WIN32
-            const bool launcherLog = redirect_recomplauncher_log();
-            DWORD consoleProcesses[2];
-            if (GetConsoleProcessList(consoleProcesses, 2) <= 1) {
-                FILE* output = nullptr;
-                if (launcherLog || (!freopen_s(&output, "game.log", "w", stdout) &&
-                                    !freopen_s(&output, "game-error.log", "w", stderr)))
-                    ShowWindow(GetConsoleWindow(), SW_HIDE);
-            }
-#elif defined(__ANDROID__)
+#if defined(__ANDROID__)
             (void)freopen("game.log", "w", stdout);
             (void)freopen("game-error.log", "w", stderr);
+#elif defined(_WIN32)
+            DWORD console_processes[2];
+            if (redirect_game_log(base) && GetConsoleProcessList(console_processes, 2) <= 1)
+                ShowWindow(GetConsoleWindow(), SW_HIDE);
 #else
-            if (!redirect_recomplauncher_log() && !isatty(STDERR_FILENO)) {
-                (void)freopen("game.log", "w", stdout);
-                (void)freopen("game-error.log", "w", stderr);
-            }
+            (void)redirect_game_log(base);
 #endif
         } catch (const std::exception& error) {
             fprintf(stderr, "%s\n", error.what());

@@ -8,6 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:PYTHONIOENCODING = 'utf-8'
+$env:BUZZ_BUILD_ACTIVITY_LOG = '1'
 
 try {
     if ($SdkCheck) {
@@ -20,11 +21,6 @@ try {
     # out of this process so player paths in the launcher environment stay intact.
     & (Join-Path $PSHOME 'powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $PSCommandPath -SdkCheck
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-
-    $dist = Join-Path $root 'dist'
-    if (-not (Test-Path -LiteralPath $dist) -and (-not $Game -or -not $Firmware)) {
-        throw 'Choose your Buzz! Quiz World disc image or extracted game and your PS3 firmware in Easy Setup.'
-    }
 
     $venv = Join-Path $root 'toolenv/Scripts/python.exe'
     $python = ''
