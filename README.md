@@ -123,6 +123,21 @@ badge for either Redump’s encrypted image or its reference decrypted image.
 Other decrypted ISOs and extracted folders still go through BuzzSetup’s import
 checks. [Redump PS3 catalog](https://redump.info/datfile/ps3/serial,version)
 
+### Trophies
+
+Open the in-game menu with **Esc** or **Start**, then choose **Trophies** to
+browse the 15 tracked trophies and see your local progress. New unlocks show
+a brief popup in the lower-right corner, including in standalone play.
+
+The desktop game can report 15 offline PS3 trophies to RecompLauncher on
+Windows and Linux. It reports new unlocks earned during a RecompLauncher
+session. The game also keeps its local trophy progress in `runtime/gamedata/trophies/`
+on standalone installs and `recompdata/saves/trophies/` on managed installs.
+
+To enable the launcher’s **Achievements** tab, upload the Buzz! Quiz World
+Recomp trophy list under **PC recomps → Achievements**.
+[Trophy list](port/recomplauncher-trophies.json) · [RecompLauncher Developer Hub](https://recompstore.com/hub)
+
 ### Change settings in RecompLauncher
 
 After preparation, change volume, frame rate limit, display mode, window size,
