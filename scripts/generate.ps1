@@ -43,6 +43,6 @@ Run-Python (Join-Path $sdk 'tools\ppu_lifter.py') $elf --functions (Join-Path $a
 $spuImages = Join-Path $analysis 'spu-images'
 $spu = Join-Path $experimentRoot 'port\spu'
 Run-Python (Join-Path $sdk 'tools\extract_spu_images.py') $elf --output $spuImages
-Run-Python (Join-Path $sdk 'tools\build_spu_workloads.py') --images $spuImages --lifted $spu --out (Join-Path $spu 'spu_workloads.c') --constructor --title BuzzQuizWorld102
+Run-Python (Join-Path $sdk 'tools\build_spu_workloads.py') --images $spuImages --lifted $spu --out (Join-Path $spu 'spu_workloads.c') --constructor --relift --title BuzzQuizWorld102
 Run-Python (Join-Path $experimentRoot 'tools/codegen/generate-raw-jobs.py')
 @{family='quizworld-102-verified';elf_sha256=$identity} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $analysis 'game-generation.json') -Encoding UTF8
