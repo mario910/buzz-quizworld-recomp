@@ -54,6 +54,15 @@ endif()
 
 # Tests of the PS3Recomp SDK host layer need the ps3recomp submodule.
 if(EXISTS "${root}/ps3recomp/libs/system/host_controls.c")
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include("${root}/port/trophy_ids.cmake")
+        buzz_test(trophy-bridge SOURCES trophy-bridge-test.cpp ${root}/port/trophy_bridge.cpp
+            INCLUDES "${CMAKE_CURRENT_BINARY_DIR}" ${root}/port ${root}/ps3recomp/include
+                ${root}/ps3recomp/runtime/ppu ${root}/ps3recomp/libs/network
+                ${root}/ps3recomp/libs/system)
+        add_test(NAME trophy-bridge-standalone COMMAND trophy_bridge_test standalone)
+        set_tests_properties(trophy-bridge trophy-bridge-standalone PROPERTIES TIMEOUT 10)
+    endif()
     buzz_test(game-host-paths SOURCES game-host-paths-test.cpp ${root}/ps3recomp/libs/system/cellGame.c
               INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/libs/system)
     add_library(buzz_host_controls STATIC ${root}/ps3recomp/libs/system/host_controls.c)

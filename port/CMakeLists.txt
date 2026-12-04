@@ -571,6 +571,15 @@ if(ANDROID)
     endif()
 else()
     add_executable(${PROJECT_NAME} ${game_sources})
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include(trophy_ids.cmake)
+        target_sources(${PROJECT_NAME} PRIVATE trophy_bridge.cpp)
+        target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_PC_TROPHIES=1)
+        target_include_directories(${PROJECT_NAME} PRIVATE
+            "${CMAKE_CURRENT_BINARY_DIR}"
+            "${PS3RECOMP_DIR}/libs/network"
+            "${PS3RECOMP_DIR}/libs/system")
+    endif()
 endif()
 if(WIN32)
     enable_language(RC)

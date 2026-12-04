@@ -160,6 +160,9 @@ int      ppu_run(uint32_t entry_opd, uint32_t stack_top);
  * a game with no lifted PRX wants. */
 void     ps3_load_prx_modules(void);
 void     buzz_register_overrides(void);
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+void     buzz_register_trophy_bridge();
+#endif
 void     buzz_register_frame_limit(void);
 void     buzz_edge_stats(unsigned*, unsigned long long*);
 int      buzz_job_corpus_replay(const char* where);
@@ -1114,6 +1117,9 @@ int main(int argc, char** argv)
     ppu_recomp_register();   /* lifted function table -> address map */
     ps3_load_prx_modules();  /* this game's lifted system PRX, if it has any */
     ppu_hle_init();          /* firmware import NID -> HLE handlers */
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    buzz_register_trophy_bridge();
+#endif
     ppu_sysprx_register();   /* boot-critical CRT */
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */
