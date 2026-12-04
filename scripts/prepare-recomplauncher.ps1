@@ -10,9 +10,38 @@ $root = Split-Path -Parent $PSScriptRoot
 $env:PYTHONIOENCODING = 'utf-8'
 $env:BUZZ_BUILD_ACTIVITY_LOG = '1'
 
+function Test-CurrentPreparedGame {
+    if (-not $env:RECOMPLAUNCHER_DATA -or -not [IO.Path]::IsPathRooted($env:RECOMPLAUNCHER_DATA)) { return $false }
+    $gameHome = Join-Path $env:RECOMPLAUNCHER_DATA 'game'
+    $exe = Join-Path $gameHome 'BuzzQuizWorldRecomp.exe'
+    $elf = Join-Path $gameHome 'runtime/EBOOT.elf'
+    foreach ($file in @($exe, $elf, (Join-Path $gameHome 'runtime/disc/PS3_GAME/PARAM.SFO'))) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $false }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $gameHome 'runtime/dev_flash') -PathType Container)) { return $false }
+    try {
+        $manifest = Get-Content -LiteralPath (Join-Path $gameHome 'game-build.json') -Raw | ConvertFrom-Json
+        $bundle = Get-Content -LiteralPath (Join-Path $root 'release-sources.json') -Raw | ConvertFrom-Json
+        if ($manifest.standalone -ne $true -or $manifest.renderer -ne 'vulkan' -or
+            -not $manifest.source_revision -or -not $bundle.revision) { return $false }
+        $installed = $bundle.game_build_fingerprints.PSObject.Properties[$manifest.source_revision].Value
+        $target = $bundle.game_build_fingerprints.PSObject.Properties[$bundle.revision].Value
+        if ($installed -cnotmatch '^[0-9a-f]{64}$' -or $installed -cne $target) { return $false }
+        return ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -eq $manifest.exe_sha256 -and
+                (Get-FileHash -LiteralPath $elf -Algorithm SHA256).Hash -eq $manifest.elf_sha256)
+    } catch {
+        return $false
+    }
+}
+
 try {
     if ($SdkCheck) {
         & (Join-Path $PSScriptRoot 'build-windows.ps1') -CheckTools
+        exit 0
+    }
+
+    if (-not $Game -and (Test-CurrentPreparedGame)) {
+        Write-Output 'progress 1 Already built'
         exit 0
     }
 

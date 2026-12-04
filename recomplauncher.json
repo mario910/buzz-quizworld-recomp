@@ -329,10 +329,9 @@
   ],
   "start": {
     "program": [
-      "BuzzSetup.exe"
-    ],
-    "args": [
-      "--launcher-play"
+      "recompdata/game/BuzzQuizWorldRecomp.exe",
+      "game/BuzzQuizWorldRecomp.exe",
+      "build-files/dist/BuzzQuizWorldRecomp.exe"
     ]
   },
   "prepare": {

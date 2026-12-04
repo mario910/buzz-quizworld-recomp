@@ -358,7 +358,12 @@ class Wizard final : public QWidget {
         if (description.isEmpty())
             description = revision.isEmpty() ? T("unknown version") : T("revision %1").arg(revision.left(12));
         gameVersion->setText(T("Installed game: %1").arg(description));
-        const auto target = releases.value(bundle.value("revision").toString()).toString();
+        const auto targetRevision = bundle.value("revision").toString();
+        const auto target = releases.value(targetRevision).toString();
+        const auto fingerprints = bundle.value("game_build_fingerprints").toObject();
+        const auto gameFingerprint = fingerprints.value(revision).toString();
+        if (QDir(gameDir()).dirName() == "game" && gameFingerprint.size() == 64 &&
+                gameFingerprint == fingerprints.value(targetRevision).toString()) return;
         if (attemptedUpgrade || startupRoot != root() || dir.exists(".git") || tag.isEmpty() ||
             target != QStringLiteral("v" BUZZ_PREPARE_VERSION) ||
             QVersionNumber::fromString(tag.mid(1)) >= QVersionNumber::fromString(target.mid(1))) return;

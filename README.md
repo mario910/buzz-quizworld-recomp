@@ -195,6 +195,10 @@ Updating the installed game through BuzzSetup moves that folder to `game/` and
 archives the older game and build logs in `logs/legacy-…/`. Update any custom
 shortcut that pointed directly to the old executable.
 
+On Windows, RecompLauncher can reuse the prepared game when a release only
+updates tools such as Question Studio or BuzzSetup. It rebuilds from the
+existing copy when the game's build inputs change.
+
 If your older Windows copy is managed by RecompLauncher, run Easy Setup after updating.
 It moves your prepared copy and settings into `recompdata/game/` and your PS3
 user data into `recompdata/saves/`. If you already restored a backup to that

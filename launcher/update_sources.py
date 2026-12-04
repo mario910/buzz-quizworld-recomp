@@ -27,6 +27,15 @@ def stable_version(tag):
     return ()
 
 
+def same_game_build(inventory, installed_revision):
+    fingerprints = inventory.get("game_build_fingerprints", {})
+    if not installed_revision or not isinstance(fingerprints, dict):
+        return False
+    current = fingerprints.get(installed_revision)
+    return (isinstance(current, str) and re.fullmatch(r"[0-9a-f]{64}", current) is not None
+            and current == fingerprints.get(inventory.get("revision")))
+
+
 def latest_sources(destination, installed_revision, log, bundled_project=None):
     with release_url(f"https://api.github.com/repos/{REPO}/releases/latest") as response:
         data = response.read(1024 * 1024 + 1)
@@ -40,6 +49,8 @@ def latest_sources(destination, installed_revision, log, bundled_project=None):
         inventory = json.loads((bundled_project / "release-sources.json").read_text())
         if stable_version(inventory.get("base_release")) >= stable_version(tag):
             revision = inventory["revision"]
+            if same_game_build(inventory, installed_revision):
+                return installed_revision, inventory.get("releases", {}).get(installed_revision)
             if revision != installed_revision:
                 copy_sources(bundled_project, destination)
             return revision, inventory.get("releases", {}).get(revision)
@@ -64,6 +75,8 @@ def latest_sources(destination, installed_revision, log, bundled_project=None):
             revision = inventory["revision"]
             if not re.fullmatch(r"[0-9a-f]{40}", revision):
                 raise ValueError("Invalid release source revision.")
+            if same_game_build(inventory, installed_revision):
+                return installed_revision, inventory.get("releases", {}).get(installed_revision)
             if revision != installed_revision:
                 for name in inventory["files"]:
                     relative = Path(*(safe_component(part) for part in name.split("/")))
@@ -128,6 +141,8 @@ def bundled_upgrade(project, workspace, installed):
     tag = releases.get(revision)
     if ((project / ".git").exists() or current == revision
             or not stable_version(old_tag) or stable_version(old_tag) >= stable_version(tag)):
+        return current, old_tag
+    if same_game_build(inventory, current):
         return current, old_tag
     copy_sources(project, workspace)
     return revision, tag
