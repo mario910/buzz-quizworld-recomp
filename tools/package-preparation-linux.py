@@ -19,7 +19,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from preparation_version import base_release, release_revisions
+from preparation_version import source_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "BuzzPrepare"
@@ -31,7 +31,8 @@ APPIMAGE = "BuzzSetup-x86_64.AppImage"
 # prepared game, saves, keys and the local Python environment.
 APP_RUN = r"""#!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
-data="${BUZZ_HOME:-$HOME/BuzzQuizWorld}"
+portable="${BUZZ_HOME:-$HOME/BuzzQuizWorld}"
+data=$portable
 case "${RECOMPLAUNCHER_DATA:-}" in /*) data=$RECOMPLAUNCHER_DATA ;; esac
 src="$here/usr/share/buzz/build-files"
 dst="$data/build-files"
@@ -57,10 +58,21 @@ game="$data/game"
 if [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$dst/dist/BuzzQuizWorldRecomp" ]; then
     game="$dst/dist"
 fi
+if [ "$#" -eq 0 ] && [ "${RECOMPLAUNCHER:-}" = 1 ]; then set -- --play; fi
 case "$1" in
     --play)
         shift
         if [ -x "$game/BuzzQuizWorldRecomp" ]; then exec "$dst/Launch-Buzz.sh" "$@"; fi
+        # Older AppImage builds used BUZZ_HOME even when started through RecompLauncher.
+        if [ "$data" != "$portable" ]; then
+            for previous in "$portable/game" "$portable/build-files/dist"; do
+                if [ -x "$previous/BuzzQuizWorldRecomp" ]; then
+                    if [ "${1:-}" = "--steam-deck" ]; then shift; fi
+                    cd "$previous" && exec ./BuzzQuizWorldRecomp "$@"
+                    exit 1
+                fi
+            done
+        fi
         if [ "${1:-}" = "--steam-deck" ]; then shift; fi ;;
     --studio)
         shift
@@ -270,7 +282,9 @@ def build_appimage(staging, scratch, tool, runtime, output):
     shutil.copytree(staging / "build-files", share / "build-files", symlinks=True)
     shutil.copytree(staging / "licenses", share / "licenses", symlinks=True)
     (share / "README.txt").write_text(README + APPIMAGE_README)
-    shutil.copyfile(staging / "recomplauncher.json", appdir / "recomplauncher.json")
+    profile = json.loads((staging / "recomplauncher.json").read_text(encoding="utf-8"))
+    profile["start"] = {"program": [APPIMAGE], "args": ["--play"]}
+    (appdir / "recomplauncher.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
     (appdir / "AppRun").write_text(APP_RUN)
     (appdir / "AppRun").chmod(0o755)
     (appdir / "buzzsetup.desktop").write_text(DESKTOP)
@@ -354,8 +368,9 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             (staging / name).chmod(0o755)
         (staging / "README.txt").write_text(README)
         launcher_profile = json.loads(git(ROOT, "show", f"{revision}:recomplauncher.json"))
-        for key in ("start", "prepare", "inputs"):
+        for key in ("prepare", "inputs"):
             launcher_profile.pop(key, None)
+        launcher_profile["start"] = {"program": ["Play-Buzz.sh"]}
         (staging / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
         files = add_sources(staging, ROOT, revision, paths=PORT_PATHS)
         for module, pin in pins.items():
@@ -364,8 +379,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
                 raise ValueError(f"Initialize {module} at the pinned revision before packaging.")
             files.extend(add_sources(staging, module_root, pin, prefix=module + "/"))
         (staging / "build-files/release-sources.json").write_text(json.dumps(
-            {"revision": revision, "base_release": base_release(ROOT), "releases": release_revisions(ROOT),
-             "submodules": pins, "files": sorted(files)}, indent=2) + "\n")
+            source_inventory(ROOT, revision, pins, files), indent=2) + "\n")
         archive = Path(scratch) / PACKAGE
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(staging, arcname=NAME)

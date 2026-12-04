@@ -162,6 +162,69 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((archive / "build/build.log").read_bytes(), b"legacy compiler output")
         self.assertFalse(build_logs.exists())
 
+    def test_only_changes_to_game_build_inputs_invalidate_a_prepared_copy(self):
+        import subprocess
+        from tools.preparation_version import source_inventory
+
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(self.build), *args], text=True).strip()
+
+        def commit(message, tag=None):
+            git("add", "--all")
+            git("-c", "user.name=Test", "-c", "user.email=test@invalid", "commit", "-m", message)
+            if tag:
+                git("tag", tag)
+            return git("rev-parse", "HEAD")
+
+        git("init", "-b", "main")
+        for relative in ("port/main.cpp", "studio/main.cpp", "scripts/prepare-recomplauncher.ps1",
+                         "third_party/zlib/zlib.h"):
+            file = self.build / relative
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("original")
+        installed = commit("Original build", "v1.0.0")
+        (self.build / "studio/main.cpp").write_text("new studio")
+        (self.build / "scripts/prepare-recomplauncher.ps1").write_text("new setup")
+        same = commit("Studio and setup changes", "v1.0.1")
+        matching = source_inventory(self.build, same, {}, [])
+        self.assertTrue(update_sources.same_game_build(matching, installed))
+
+        for relative in ("port/main.cpp", "third_party/zlib/zlib.h"):
+            (self.build / relative).write_text("game build change")
+            changed = commit(f"Change {relative}")
+            self.assertFalse(update_sources.same_game_build(
+                source_inventory(self.build, changed, {}, []), same))
+            same = changed
+
+    def test_bundled_and_downloaded_tool_only_updates_keep_the_existing_build(self):
+        import io
+        import zipfile
+        installed, release = "a" * 40, "b" * 40
+        inventory = {
+            "revision": release, "base_release": "v1.0.1",
+            "releases": {installed: "v1.0.0", release: "v1.0.1"},
+            "game_build_fingerprints": {installed: "d" * 64, release: "d" * 64},
+        }
+        (self.root / "release-sources.json").write_text(json.dumps(inventory))
+        current = {"source_revision": installed, "source_release": "v1.0.0"}
+        with patch.object(update_sources, "copy_sources", side_effect=AssertionError("Nothing to copy")):
+            self.assertEqual(update_sources.bundled_upgrade(self.root, self.build, current),
+                             (installed, "v1.0.0"))
+            unused_latest = {"tag_name": "v1.0.1"}
+            with patch.object(update_sources, "release_url", return_value=io.BytesIO(json.dumps(unused_latest).encode())):
+                self.assertEqual(update_sources.latest_sources(self.build, installed, print, self.root),
+                                 (installed, "v1.0.0"))
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as package:
+            package.writestr("BuzzPrepare/build-files/release-sources.json", json.dumps(inventory))
+        payload = archive.getvalue()
+        latest = {"tag_name": "v1.0.1", "assets": [{"name": update_sources.ASSET, "size": len(payload),
+                  "digest": "sha256:" + hashlib.sha256(payload).hexdigest()}]}
+        with patch.object(update_sources, "release_url", side_effect=[io.BytesIO(json.dumps(latest).encode()),
+                                                                    io.BytesIO(payload)]):
+            self.assertEqual(update_sources.latest_sources(self.build, installed, print), (installed, "v1.0.0"))
+
     def test_bundled_update_skips_unknown_builds_and_downgrades(self):
         revision = "a" * 40
         (self.root / "release-sources.json").write_text(json.dumps(
