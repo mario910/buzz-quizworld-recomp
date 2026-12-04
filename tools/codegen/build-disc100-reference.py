@@ -293,7 +293,7 @@ def main():
         if us:
             embedded_aliases = canonicalize_embedded(analysis / "spu-images")
         python("build_spu_workloads.py", "--images", analysis / "spu-images", "--lifted", work / "port/spu", "--out", work / "port/spu/spu_workloads.c",
-               "--constructor", "--title", "BuzzDisc100Probe")
+               "--constructor", "--relift", "--title", "BuzzDisc100Probe")
     loader = json.loads((analysis / "EBOOT.loader.json").read_text())
     toc = int(loader["entry_toc"], 16)
     host = analysis / "host-disc100"
