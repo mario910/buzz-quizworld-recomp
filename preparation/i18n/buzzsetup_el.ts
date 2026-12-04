@@ -237,9 +237,9 @@ Install the Vulkan loader and a compatible driver for your GPU.</source>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Μετακινήστε τον υπάρχοντα φάκελο dist για να προετοιμάσετε άλλο αντίγραφο.</translation>
+Μετακινήστε τον υπάρχοντα φάκελο παιχνιδιού για να ετοιμάσετε άλλο αντίγραφο.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Move the existing dist folder to prepare another copy.</source>
             <translation>Επιλέξτε το τοπικό αντίγραφο του πηγαίου κώδικα και αρχικοποιήστε τις υπομονάδες του στις Προηγμένες επιλογές.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Μετακινήστε αλλού τον ημιτελή φάκελο dist πριν προετοιμάσετε άλλο αντίγραφο.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Μετακινήστε τον ημιτελή φάκελο παιχνιδιού πριν ετοιμάσετε άλλο αντίγραφο.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Γράψτε τις δικές σας ερωτήσεις και εγκαταστήστε τις ως πακέτο κουίζ για αυτό το παιχνίδι.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Άνοιγμα φακέλου καταγραφών</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Δεν ήταν δυνατό το άνοιγμα του φακέλου καταγραφών.</translation>
         </message>
         <message>
             <source>Open game folder</source>

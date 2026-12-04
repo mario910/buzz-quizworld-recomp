@@ -1,13 +1,17 @@
 """Unattended entry point to the same private pipeline as the setup wizard."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import threading
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from launcher.setup_pipeline import Inputs, fingerprint, firmware_identity, prepare
+from launcher.setup_pipeline import (
+    Inputs, fingerprint, firmware_identity, game_destination, install_root,
+    launcher_data, prepare, prepared_game_directory, reject_links_below,
+)
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--recomplauncher", action="store_true", help=argparse.SUPPRESS)
@@ -43,15 +47,15 @@ def log(message):
     print(message, flush=True)
 
 
-def rebuild_managed(project):
-    from launcher.game_update import update_game
+def rebuild_managed(project, installed):
+    from launcher.game_update import move_prepared_game, update_game
 
     # A launcher update can omit the inputs and rebuild from the installed copy.
     # An explicit new selection must never silently rebuild the old copy instead.
     if args.game:
         if not args.firmware:
             raise ValueError("Select the original firmware in Easy Setup to verify the chosen inputs.")
-        record = project / "dist/runtime/recomplauncher-inputs.json"
+        record = installed / "runtime/recomplauncher-inputs.json"
         if not record.is_file():
             raise ValueError("This copy was prepared outside Easy Setup. Play the existing build or use a separate installation to prepare another disc.")
         saved = json.loads(record.read_text(encoding="utf-8"))
@@ -63,7 +67,18 @@ def rebuild_managed(project):
         }
         if any(saved.get(key) != value for key, value in selected.items()):
             raise ValueError("The chosen inputs differ from this installed copy. Use a separate installation to prepare different files.")
-    updated = update_game(project, project / "dist", args.jobs, log, cancel, bundled_only=True)
+    destination = game_destination(project)
+    reject_links_below(install_root(project) if installed.is_relative_to(install_root(project)) else destination.parent, installed)
+    if installed != destination:
+        reject_links_below(destination.parent, destination)
+        if os.path.lexists(destination):
+            raise ValueError(f"Move the incomplete game folder before upgrading: {destination}")
+    updated = update_game(project, installed, args.jobs, log, cancel, bundled_only=True)
+    retained_data = move_prepared_game(installed, destination)
+    if retained_data is not None:
+        log(f"Keeping the restored saves and leaving the older PS3 user data at {retained_data}.")
+    if installed != destination:
+        log(f"Moved the prepared game and settings to {destination}. Saves are in {destination.parent / 'saves'}.")
     log("progress 1 Ready" if updated else "progress 1 Already built")
 
 
@@ -100,9 +115,15 @@ def download_keys():
 
 
 try:
-    if args.recomplauncher and (project / "dist").exists():
-        rebuild_managed(project)
-        sys.exit(0)
+    if args.recomplauncher:
+        if launcher_data(project) is None:
+            os.environ["RECOMPLAUNCHER_DATA"] = str(install_root(project) / "recompdata")
+        installed = prepared_game_directory(project)
+        if (installed / "BuzzQuizWorldRecomp.exe").is_file():
+            rebuild_managed(project, installed)
+            sys.exit(0)
+        if not args.game or not args.firmware:
+            raise ValueError("Choose your Buzz! Quiz World disc image or extracted game and your PS3 firmware in Easy Setup.")
     session, state = prepare(Inputs(args.game, args.firmware, args.keys, args.update, args.jobs, args.upscaler),
                              project, log,
                              cancel, resume=args.resume, build=not args.import_only, accept_rebuilt=args.accept_rebuilt,

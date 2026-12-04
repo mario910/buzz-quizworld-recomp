@@ -237,9 +237,9 @@ Installez le chargeur Vulkan et un pilote compatible pour votre GPU.</translatio
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Déplacez le dossier dist existant pour préparer une autre copie.</translation>
+Déplacez le dossier de jeu existant pour préparer une autre copie.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Déplacez le dossier dist existant pour préparer une autre copie.</translation>
             <translation>Choisissez votre copie des sources et initialisez ses sous-modules dans les options avancées.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Déplacez le dossier dist incomplet avant de préparer une autre copie.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Déplacez le dossier de jeu incomplet avant de préparer une autre copie.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Extrayez l'intégralité du ZIP BuzzPrepare avant de l'exécuter.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Écrivez vos propres questions et installez-les sous forme de pack de quiz pour ce jeu.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Ouvrir le dossier des journaux</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Impossible d’ouvrir le dossier des journaux.</translation>
         </message>
         <message>
             <source>Open game folder</source>

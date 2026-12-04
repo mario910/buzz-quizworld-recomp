@@ -237,9 +237,9 @@ Instale o carregador Vulkan e um controlador compatível com a sua GPU.</transla
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Mova a pasta dist existente para preparar outra cópia.</translation>
+Mova a pasta do jogo existente para preparar outra cópia.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Mova a pasta dist existente para preparar outra cópia.</translation>
             <translation>Escolha o seu checkout e inicialize os submódulos nas Opções avançadas.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Mova a pasta dist incompleta antes de preparar outra cópia.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Mova a pasta do jogo incompleta antes de preparar outra cópia.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Extraia o ZIP completo do BuzzPrepare antes de o executar.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Escreva as suas próprias perguntas e instale-as como pacote de quiz para este jogo.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Abrir pasta de registos</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Não foi possível abrir a pasta de registos.</translation>
         </message>
         <message>
             <source>Open game folder</source>

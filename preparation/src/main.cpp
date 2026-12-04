@@ -2,6 +2,9 @@
 #include "wizard.h"
 #include "system_keys.h"
 #include "windows_child_process.h"
+#include "install_folders.h"
+#include <QFile>
+#include <QProcessEnvironment>
 #include "elf.h"
 #include "hle_nids.h"
 #include "import.h"
@@ -112,10 +115,13 @@ int main(int argc, char **argv) {
         const auto install = QCoreApplication::applicationDirPath();
         const QDir sources(install + "/build-files");
         QProcess child;
+        QFile report;
         configureWindowsChild(child, parser.isSet("launcher-play"));
         child.setProcessChannelMode(QProcess::ForwardedChannels);
         if (parser.isSet("launcher-play")) {
-            const auto exe = sources.filePath("dist/BuzzQuizWorldRecomp.exe");
+            const QString gameName = "BuzzQuizWorldRecomp.exe";
+            const QDir game(prepare::gameDirectory(sources, gameName));
+            const auto exe = game.filePath(gameName);
             if (!QFileInfo(exe).isFile()) {
                 std::fprintf(stderr, "Buzz is not prepared yet. Use Easy Setup in RecompLauncher or open BuzzSetup.exe.\n");
                 return 1;
@@ -135,12 +141,32 @@ int main(int argc, char **argv) {
                 if (parser.isSet(key)) args << "-" + QString::fromLatin1(key) << parser.value(key);
             child.setArguments(args);
             child.setWorkingDirectory(sources.absolutePath());
+            auto data = prepare::launcherData(sources);
+            if (data.isEmpty()) data = QDir(install).filePath("recompdata");
+            auto environment = QProcessEnvironment::systemEnvironment();
+            environment.insert("RECOMPLAUNCHER_DATA", data);
+            child.setProcessEnvironment(environment);
+            const QDir logs(QDir(data).filePath("logs"));
+            if (QDir().mkpath(logs.absolutePath())) {
+                report.setFileName(logs.filePath("buzz-setup.log"));
+                report.open(QIODevice::WriteOnly | QIODevice::Unbuffered);
+            }
+            child.setProcessChannelMode(QProcess::MergedChannels);
         }
+        const auto forward = [&] {
+            const auto output = child.readAllStandardOutput();
+            if (report.isOpen()) report.write(output);
+            std::fwrite(output.constData(), 1, output.size(), stdout);
+            std::fflush(stdout);
+        };
+        if (parser.isSet("launcher-prepare"))
+            QObject::connect(&child, &QProcess::readyReadStandardOutput, &app, forward);
         child.start();
         if (!child.waitForStarted() || !child.waitForFinished(-1)) {
             std::fprintf(stderr, "Could not run Buzz: %s\n", qPrintable(child.errorString()));
             return 1;
         }
+        if (parser.isSet("launcher-prepare")) forward();
         return child.exitStatus() == QProcess::NormalExit ? child.exitCode() : 1;
     }
 #endif

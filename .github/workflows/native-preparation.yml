@@ -191,6 +191,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Python import tests failed' }
           & "$tools/python.exe" -m unittest discover -s tests -p test_setup_pipeline.py
           if ($LASTEXITCODE) { throw 'Python preparation tests failed' }
+          & "$tools/python.exe" -m unittest discover -s tests -p test_game_update.py
+          if ($LASTEXITCODE) { throw 'Game update tests failed' }
           $compiler = & "$tools/python.exe" -c "from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())"
           if ($LASTEXITCODE) { throw 'Game compiler lookup failed' }
           $env:PATH = "$compiler;$tools;$env:PATH"

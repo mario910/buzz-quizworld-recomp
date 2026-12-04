@@ -47,7 +47,7 @@
    - **Other Linux distributions** — Choose **Install Linux system tools** if offered. [Linux package and system requirements](preparation/README.md#linux-release-package).
 4. Click **Prepare game** and keep BuzzSetup open while it builds your copy. When it says **Ready to play**, click **Play Buzz!**.
 
-After a successful first-time build, BuzzSetup removes the temporary build files. Your playable game is in `dist`. If setup stops early, you can resume the session.
+After a successful first-time build, BuzzSetup removes the temporary build files. Open **Open game folder** in BuzzSetup to find your playable copy. New standalone packages put it in `game/` beside BuzzSetup. If setup stops early, you can resume the session.
 
 ![The BuzzSetup window on Windows showing where to select the game disc, firmware and keys, and the Prepare game button](docs/screenshots/buzzsetup-windows.png)
 
@@ -117,13 +117,21 @@ Windows 10 or 11 SDK before running Easy Setup. The setup step checks the SDK
 before it installs Python packages or touches your game inputs. After the build,
 use **Play** in RecompLauncher.
 
+Easy Setup checks the title ID when RecompLauncher can read it. For each of the
+six supported disc editions, an exact size and CRC32 match earns the verified
+badge for either Redump’s encrypted image or its reference decrypted image.
+Other decrypted ISOs and extracted folders still go through BuzzSetup’s import
+checks. [Redump PS3 catalog](https://redump.info/datfile/ps3/serial,version)
+
 ### Change settings in RecompLauncher
 
-After preparation, change volume, frame rate limit, display mode or upscaling
-on the game’s **Settings** tab in RecompLauncher while the game is closed. This
-works with the Windows ZIP and Linux tarball. For an older prepared copy,
-RecompLauncher creates a missing settings file the first time you change an
-option. Open the in-game PC menu to change these settings in the AppImage.
+After preparation, change volume, frame rate limit, display mode, window size,
+internal resolution, upscaling, controller button hints or phone buzzers on the
+game’s **Settings** tab in RecompLauncher while the game is closed. **Show
+Advanced Options** also exposes FSR sharpening, studio effects, texture packs
+and the performance overlay. RecompLauncher creates a missing settings file
+when you change a setting. You can also change these options in the in-game PC
+menu.
 
 ## Question Studio
 
@@ -169,16 +177,41 @@ Local play is supported. PSN and MyBuzz are unavailable. Performance varies by h
 
 If you run into a problem, include your OS, game region, BuzzSetup version and the steps to reproduce it. For setup failures, include the relevant lines from **Show activity log**. Remove personal paths before sharing. [Report an issue](https://github.com/mario910/buzz-quizworld-recomp/issues).
 
-### Include logs in a report
+### Game files, saves and logs
+
+| Installation | Game folder | Logs folder |
+| --- | --- | --- |
+| Standalone ZIP or Linux tarball | `game/` | `logs/` |
+| Standalone Linux AppImage | `~/BuzzQuizWorld/game/` | `~/BuzzQuizWorld/logs/` |
+| RecompLauncher | `recompdata/game/` | `recompdata/logs/` |
+
+Standalone saves are in `runtime/gamedata/dev_hdd0/home/00000001/savedata/`
+inside the game folder. RecompLauncher's **Saves** tab uses
+`recompdata/saves/dev_hdd0/home/00000001/savedata/`, so you can restore a backup
+before preparing the game.
+
+Older standalone installations can still play from `build-files/dist/`.
+Updating the installed game through BuzzSetup moves that folder to `game/` and
+archives the older game and build logs in `logs/legacy-…/`. Update any custom
+shortcut that pointed directly to the old executable.
+
+If your older Windows copy is managed by RecompLauncher, run Easy Setup after updating.
+It moves your prepared copy and settings into `recompdata/game/` and your PS3
+user data into `recompdata/saves/`. If you already restored a backup to that
+folder, setup keeps it active and leaves the older data under
+`recompdata/game/runtime/gamedata/` for recovery.
+
+Open **Open logs folder** in BuzzSetup or **Open Buzz logs** in RecompLauncher's
+game settings. `buzz-game.log` is the latest desktop game log and
+`buzz-setup.log` is the latest preparation summary. Each build writes one dated
+`buzz-build-*.log` in the same folder with the full translation and compiler
+output, including warnings. Older game binaries can still write `game.log` and
+`game-error.log` in their `runtime/` folder until you update the installed game.
 
 In RecompLauncher, choose **Report a Problem**, select Buzz! Quiz World Recomp,
-and include the log when the report offers it. Launcher-managed runs keep the
-latest game and preparation logs in `recompdata/logs/` inside the installation.
-Use **Open Buzz logs** in the RecompLauncher game settings to find those files.
-
-For a standalone installation, use **Open game folder** in BuzzSetup and look
-in `runtime/` for `game-error.log` and `game.log` after launching from the desktop.
-If preparation fails, open **Show activity log** and include the first error.
+and include the log when offered. For a compilation failure, attach the newest
+`buzz-build-*.log` to your issue. If setup stopped before the build could start,
+attach `buzz-setup.log`.
 
 ## For developers
 

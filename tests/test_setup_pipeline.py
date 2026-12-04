@@ -111,7 +111,11 @@ class SetupTests(unittest.TestCase):
 
     def test_build_activity_skips_compiler_warnings_and_preserves_full_failed_build(self):
         workspace = self.root / "workspace"
-        log_dir = self.root / "build-logs"
+        log_dir = self.root / "logs"
+        log_dir.mkdir()
+        logfile = log_dir / "buzz-build-test.log"
+        generated = b"Generated translations.\n"
+        logfile.write_bytes(generated)
         # Put the first warning across the tail reader's 8 KiB chunk boundary.
         progress = b"[1/2] Building native game".ljust(8179) + b"\n"
         warnings = (
@@ -136,20 +140,52 @@ class SetupTests(unittest.TestCase):
         code = f"import sys; sys.stdout.buffer.write({output!r}); sys.exit(7)"
         with self.assertRaises(pipeline.ProcessFailure) as failure:
             pipeline.process([sys.executable, "-c", code], workspace, self.logs.append, self.cancel,
-                             activity_logs=log_dir)
+                             logfile=logfile, quiet_warnings=True)
 
-        logfile = failure.exception.logfile
         self.assertEqual(failure.exception.code, 7)
-        self.assertEqual(logfile.parent, log_dir)
-        self.assertEqual(logfile.read_bytes(), output)
-        self.assertEqual("".join(self.logs[1:]), (progress + diagnostics).decode("utf-8"))
-        self.assertIn(str(logfile), self.logs[0])
+        self.assertEqual(failure.exception.logfile, logfile)
+        self.assertEqual(logfile.read_bytes(), generated + output)
+        self.assertEqual("".join(self.logs), (progress + diagnostics).decode("utf-8"))
 
     def test_unfiltered_process_keeps_compiler_warnings_in_command_line_output(self):
         output = "example.cpp:19:4: warning: unused value"
         pipeline.process([sys.executable, "-c", f"print({output!r})"],
                          self.root, self.logs.append, self.cancel)
         self.assertIn(output, "".join(self.logs))
+
+    def test_build_log_is_shared_by_generation_and_compiler_in_the_install_log_folder(self):
+        project = self.root / "build-files"
+        project.mkdir()
+        (project / "release-sources.json").write_text("{}", encoding="utf-8")
+        tool = self.root / "workspace/tools/build-linux.py"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("import sys\nprint('output from ' + sys.argv[1])\n"
+                        "if sys.argv[1] == 'build': sys.exit(7)\n", encoding="utf-8")
+        for managed in (False, True):
+            data = self.root / "recompdata" if managed else self.root
+            with patch.object(pipeline, "launcher_data", return_value=data if managed else None):
+                with self.assertRaises(pipeline.ProcessFailure) as failure:
+                    pipeline.build_workspace(project, tool.parents[1], None, 2, self.logs.append,
+                                             self.cancel, lambda _, action: action(), True, True)
+            logfile, = (data / "logs").glob("buzz-build-*.log")
+            self.assertEqual(failure.exception.logfile, logfile)
+            self.assertEqual(logfile.read_text(encoding="utf-8"), "output from generate\noutput from build\n")
+            self.assertIn(f"Full build log: {logfile}", self.logs)
+
+    def test_recomplauncher_checks_the_supported_disc_editions(self):
+        from launcher.disc_keys import DISCS
+        from launcher.game_profiles import KNOWN_TITLE_IDS
+
+        profile = json.loads((Path(__file__).resolve().parents[1] / "recomplauncher.json").read_text(encoding="utf-8"))
+        game = next(item for item in profile["inputs"] if item.get("role") == "game")
+        self.assertEqual(set(game["check"]["ids"]), KNOWN_TITLE_IDS)
+        self.assertEqual({item["type"] for item in game["formats"]}, {"file", "folder"})
+        expected_sizes = {size for size, _ in DISCS}
+        self.assertEqual({dump["size"] for dump in game["dumps"]}, expected_sizes)
+        for size in expected_sizes:
+            self.assertEqual(len({dump["crc32"] for dump in game["dumps"] if dump["size"] == size}), 2)
+        for dump in game["dumps"]:
+            self.assertRegex(dump["crc32"], r"^[0-9a-f]{8}$")
 
     def test_source_snapshot_from_release_without_git(self):
         workspace = self.root / "runtime/setup/workspace"
@@ -236,12 +272,68 @@ class SetupTests(unittest.TestCase):
             publish()
         self.assertEqual((dist / exe.name).read_bytes(), b"game exe")
 
+        portable = self.root / "portable/build-files"
+        portable.mkdir(parents=True)
+        (portable / "release-sources.json").write_text("{}", encoding="utf-8")
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=""):
+            portable_dist = pipeline.publish_distribution(portable, workspace, paths, exe, self.logs.append,
+                                                          self.cancel)
+            self.assertEqual(portable_dist, portable.parent / "game")
+            self.assertEqual(pipeline.install_logs(portable), portable.parent / "logs")
+
         managed = self.root / "managed"
         managed.mkdir()
         with patch.dict(os.environ, RECOMPLAUNCHER_DATA=str(managed / "recompdata")):
+            restored = managed / "recompdata/saves/dev_hdd0/home/00000001/savedata/save"
+            restored.parent.mkdir(parents=True)
+            restored.write_bytes(b"restored save")
             managed_dist = pipeline.publish_distribution(managed, workspace, paths, exe, self.logs.append,
                                                          self.cancel)
+            self.assertEqual(restored.read_bytes(), b"restored save")
+            self.assertEqual(pipeline.install_logs(managed), managed / "recompdata/logs")
+        self.assertEqual(managed_dist, managed / "recompdata/game")
         self.assertEqual((managed_dist / "runtime/pc-settings.ini").read_text(encoding="utf-8"), "version=2\n")
+
+    @unittest.skipUnless(os.name == "nt", "Windows Easy Setup migration")
+    def test_move_prepared_game_preserves_saves_and_refuses_existing_destination(self):
+        from launcher.game_update import move_prepared_game
+
+        project = self.root / "build-files"
+        legacy = project / "dist"
+        save_path = Path("runtime/gamedata/dev_hdd0/home/00000001/savedata/profile/profile.dat")
+        save = legacy / save_path
+        save.parent.mkdir(parents=True)
+        save.write_bytes(b"existing save")
+        (legacy / "BuzzQuizWorldRecomp.exe").write_bytes(b"game exe")
+        (legacy / "runtime/pc-settings.ini").write_text("version=2\nfullscreen=0\n", encoding="utf-8")
+        (project / "release-sources.json").write_text("{}", encoding="utf-8")
+        data = self.root / "recompdata"
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=str(data)):
+            self.assertEqual(pipeline.prepared_game_directory(project), legacy)
+            destination = pipeline.game_destination(project)
+            destination.mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "existing|incomplete"):
+                move_prepared_game(legacy, destination)
+            self.assertEqual(save.read_bytes(), b"existing save")
+            destination.rmdir()
+            move_prepared_game(legacy, destination)
+            self.assertEqual(pipeline.prepared_game_directory(project), destination)
+        self.assertFalse(legacy.exists())
+        saved_to = data / "saves" / save_path.relative_to("runtime/gamedata")
+        self.assertEqual(saved_to.read_bytes(), b"existing save")
+        self.assertIn("fullscreen=0", (destination / "runtime/pc-settings.ini").read_text(encoding="utf-8"))
+        retained = destination / save_path
+        retained.parent.mkdir(parents=True)
+        retained.write_bytes(b"second legacy save")
+        self.assertEqual(move_prepared_game(destination, destination), destination / "runtime/gamedata")
+        self.assertEqual(retained.read_bytes(), b"second legacy save")
+        self.assertEqual(saved_to.read_bytes(), b"existing save")
+        manifest = json.loads((Path(__file__).resolve().parents[1] / "recomplauncher.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["name"], "Buzz! Quiz World Recomp")
+        self.assertEqual([Path(value.replace("{data}", str(data))) for value in manifest["saves"]],
+                         [saved_to.parent.parent])
+        self.assertEqual([Path(value.replace("{data}", str(data))) for value in manifest["prepare"]["done"]],
+                         [destination / "BuzzQuizWorldRecomp.exe", destination / "game-build.json"])
 
     @standalone_host
     def test_standalone_iso_assembles_disc_after_build_and_resumes(self):

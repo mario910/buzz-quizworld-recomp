@@ -237,9 +237,9 @@ Nainstalujte Vulkan loader a kompatibilní ovladač pro svou grafickou kartu.</t
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Chcete-li připravit další kopii, přesuňte stávající složku dist.</translation>
+Přesuňte existující složku hry, abyste mohli připravit další kopii.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Chcete-li připravit další kopii, přesuňte stávající složku dist.</trans
             <translation>Vyberte svůj checkout a inicializujte jeho submoduly v Pokročilých možnostech.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Před přípravou další kopie přesuňte nedokončenou složku dist jinam.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Před přípravou další kopie přesuňte neúplnou složku hry jinam.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Napište vlastní otázky a nainstalujte je jako kvízovou sadu pro tuto hru.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Otevřít složku protokolů</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Složku protokolů se nepodařilo otevřít.</translation>
         </message>
         <message>
             <source>Open game folder</source>

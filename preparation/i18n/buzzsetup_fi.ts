@@ -237,9 +237,9 @@ Asenna Vulkan-lataaja ja näytönohjaimellesi yhteensopiva ajuri.</translation>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Siirrä olemassa oleva dist-kansio valmistellaksesi toisen kopion.</translation>
+Siirrä nykyinen pelikansio, jotta voit valmistella toisen kopion.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -258,8 +258,8 @@ Siirrä olemassa oleva dist-kansio valmistellaksesi toisen kopion.</translation>
             <translation>Valitse lähdekoodikopiosi ja alusta sen alimoduulit Lisäasetuksissa.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Siirrä keskeneräinen dist-kansio pois ennen toisen kopion valmistelua.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Siirrä keskeneräinen pelikansio ennen toisen kopion valmistelua.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -652,6 +652,14 @@ Pura koko BuzzPrepare-ZIP ennen sen suorittamista.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Kirjoita omia kysymyksiä ja asenna ne tämän pelin tietovisapaketiksi.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Avaa lokikansio</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Lokikansiota ei voitu avata.</translation>
         </message>
         <message>
             <source>Open game folder</source>
