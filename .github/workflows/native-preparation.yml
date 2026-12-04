@@ -111,12 +111,15 @@ jobs:
           env -i PATH=/usr/bin:/bin xvfb-run -a "$package/Question-Studio.sh" --smoke
           image="$PWD/dist-preparation/release-linux/BuzzSetup-x86_64.AppImage"
           (cd "$RUNNER_TEMP/linux-smoke" && "$image" --appimage-extract recomplauncher.json &&
-            python -c 'import json; from pathlib import Path; profile = json.loads(Path("squashfs-root/recomplauncher.json").read_text()); assert profile["folders"]["logs"][0]["path"] == "{data}/logs" and "settings" not in profile')
+            python -c 'import json; from pathlib import Path; profile = json.loads(Path("squashfs-root/recomplauncher.json").read_text()); assert profile["folders"]["logs"][0]["path"] == "{data}/logs" and profile["settings"] and profile["config"][0]["file"][0]["path"] == "{data}/game/runtime/pc-settings.ini"')
           export BUZZ_HOME="$RUNNER_TEMP/appimage-home" APPIMAGE_EXTRACT_AND_RUN=1
           # Any AppImage entry first copies the bundled build sources to BUZZ_HOME.
           xvfb-run -a "$image" --studio --smoke
           test -f "$BUZZ_HOME/build-files/release-sources.json"
           test -x "$BUZZ_HOME/build-files/scripts/linux-build-container.sh"
+          launcher_data="$RUNNER_TEMP/appimage-recompdata"
+          RECOMPLAUNCHER_DATA="$launcher_data" xvfb-run -a "$image" --studio --smoke
+          test -f "$launcher_data/build-files/release-sources.json"
           xvfb-run -a timeout 10 "$image" || test $? -eq 124
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: matrix.os == 'ubuntu-24.04'
