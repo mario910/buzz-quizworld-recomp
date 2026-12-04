@@ -46,7 +46,25 @@ void {name}(spu_context* ctx) {{
 '''
     out = root / 'analysis/native-video-idct'
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'spu_recomp.c').write_text(source[:start] + f'void {name}_reference(spu_context* ctx) {{' + body + '\n}\n' + wrapper + source[end:])
+    generated = source[:start] + f'void {name}_reference(spu_context* ctx) {{' + body + '\n}\n' + wrapper + source[end:]
+    # EU 1.00: LS 0x36D0 runs one picture command for the task loop (one call
+    # site, returning to 0x404C). native_cri_mpv.cpp may handle a decode
+    # command natively; anything else runs the lifted function unchanged.
+    if image == 'spu_0007_at_0080A080':
+        picture = image + '_spu_func_000036D0'
+        picture_marker = f'void {picture}(spu_context* ctx) {{'
+        call = f'{picture}(ctx); spu_drain_call(ctx, 0x404C);'
+        if generated.count(picture_marker) != 1 or generated.count(call) != 1 or \
+           'ctx->gpr[3] = spu_ila(0x29A80);' not in generated or 'ctx->gpr[4] = spu_ceqi(ctx->gpr[2], 2);' not in generated:
+            raise SystemExit('Picture command entry changed; re-audit before generation')
+        generated = generated.replace(picture_marker, f'''extern int buzz_cri_mpv_picture(spu_context*, void (*)(spu_context*));
+void {picture}_reference(spu_context* ctx);
+void {picture}(spu_context* ctx) {{
+    if (buzz_cri_mpv_picture(ctx, {picture}_reference)) SPU_RET(ctx);
+    {picture}_reference(ctx);
+}}
+void {picture}_reference(spu_context* ctx) {{''')
+    (out / 'spu_recomp.c').write_text(generated)
     native = '#if defined(__aarch64__)\n#include "spu_neon_rtz.h"\n#include "native_video_idct_neon.h"\n#endif\n'
     # This leaf has no stores, callbacks, branches or suspension points before
     # its one tail exit. Keep intermediate registers local; only the final bank

@@ -59,7 +59,9 @@ It held the 30 FPS cap in the main menu on 2026-12-03 (one run; see the
 [Thor results](../docs/thor-diagnostics.md#2026-12-03-eu-100-menu-at-the-30-fps-cap)).
 Besides mobile-cpu it selects the renderer bundle, geometry host commands and
 zero padding, direct SPU hops, the GETLLAR lock trim, image 39 native bounds and
-requests, and the native image 40 animation pipeline (`buzzAnimationJob=1`).
+requests, the native image 40 animation pipeline (`buzzAnimationJob=1`) and the
+native MPEG-1 decoder for the studio monitor videos (`buzzCriMpv=1`; `2` decodes
+beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the original).
 Before building, also run inside the EU 1.00 workspace:
 
 ```sh

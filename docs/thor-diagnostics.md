@@ -30,8 +30,9 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v9 | policy waits for the full core set | **30.0** | 33.3 / 38.7 | 95 |
 | v11 | v9 without the prime core (CPUs 3–6, three workers) | **30.0** | 33.2 / 36.9 | 89 |
 | v12 | lean DMA list PUT elements | **29.9** | 33.3 / 37.3 | 89 |
+| v13 | native MPEG-1 picture decoder for the studio monitors | **29.9** | 33.3 / 36.0 | 88 |
 
-Findings behind the last three rows:
+Findings behind the last four rows:
 
 - The frame waits on SPU job lists (timeline: the main PPU blocks ~28 ms per
   46 ms frame in `event_flag_wait@0024F27C`). GPU busy averaged 27%.
@@ -59,16 +60,24 @@ Findings behind the last three rows:
   afterwards and shows no artifacts. Most of what remains there is the copy
   itself and the per-PUT waiter notification (`spurs_command_dma_written`,
   whose fence the PPU word wait depends on).
+- The studio monitors' MPEG-1 video is now decoded natively (v13,
+  `port/native_cri_mpv.h`, written from ISO/IEC 11172-2 with an IEEE 1180
+  integer IDCT). The generated wrapper takes the CRI task's picture command at
+  LS 0x36D0, claims slices through the same lock-line counter and writes the
+  frame directly; anything it does not recognise runs the lifted decoder.
+  Compare mode (`BUZZ_CRI_MPV=2`) decoded 1,200 in-game pictures beside the
+  original: no slice errors, worst picture 72.3 dB PSNR, no sample off by
+  more than one level (IDCT rounding). A picture took 1.25 ms natively against
+  8.5 ms for the lifted decoder, and process CPU fell from about 263–266% to
+  234% of one core at the cap (one run from 51 C; maximum 88 C).
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
   most one lane per job): process CPU unchanged (280% vs 278%), the lanes really
   are asleep at each stage boundary.
 - Rejected: polling idle pool lanes for 250 us on 8-CPU phones (no FPS change,
   ~18% of lane time in clock reads).
 
-Remaining load at the cap is about 2.9 cores. The CRI MPEG decoder for the
-studio monitors (`cri_mpvps3spurs`, embedded SPU image at 0x80A080) spends 82%
-of its time in SDK DMA, dynamic TLS and dispatch rather than its own code; the
-global lock-line spinlock and dynamic TLS each cost about 3% of all samples.
+Remaining load at the cap is about 2.3 cores. The global lock-line spinlock
+and dynamic TLS each cost about 3% of all samples (v12 profile).
 Gameplay rounds, sustained sessions and audio listening were not checked.
 
 ## Evidence
