@@ -78,15 +78,31 @@ foreach ($name in 'SSL_CERT_FILE','SSL_CERT_DIR','REQUESTS_CA_BUNDLE','CURL_CA_B
     }
 }
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Install Visual Studio 2022 Build Tools with the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.' }
-$vsRoot = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (-not $vsRoot) { throw 'In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools.' }
+$toolsetHelp = 'Install Visual Studio 2022 Build Tools with MSVC v143 x64/x86 and a Windows 10 or 11 SDK. For Visual Studio 2026, open Individual components in Visual Studio Installer and install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).'
+if (-not (Test-Path -LiteralPath $vswhere)) { throw $toolsetHelp }
+# The bundled Clang 21 builds with v143. The default MSVC 14.52 headers require Clang 22.
+$vsRoot = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$useSideBySideToolset = -not $vsRoot
+if ($useSideBySideToolset) {
+    $vsRoot = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 -property installationPath
+}
+if (-not $vsRoot) { throw "A compatible MSVC v143 toolset was not found. $toolsetHelp" }
 $sdkRepair = 'In Visual Studio Installer, modify the selected installation and install or repair Windows 11 SDK (10.0.26100) or another Windows 10 or 11 SDK. Then retry preparation.'
 try {
-    & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+    if ($useSideBySideToolset) {
+        Import-Module (Join-Path $vsRoot 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+        Enter-VsDevShell -VsInstallPath $vsRoot -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44'
+    } else {
+        & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+    }
 } catch {
-    throw "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message) Check the MSVC x64 build tools and Windows SDK in Visual Studio Installer."
+    throw "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message) $toolsetHelp"
 }
+if ($useSideBySideToolset -and ($env:VCToolsVersion -notlike '14.44.*' -or
+    -not $env:VCToolsInstallDir -or -not $env:VCToolsInstallDir.StartsWith($vsRoot + '\', [StringComparison]::OrdinalIgnoreCase))) {
+    throw "Visual Studio at '$vsRoot' did not select its MSVC v143 (14.44) toolset. $toolsetHelp"
+}
+Write-Output "MSVC toolset selected by Visual Studio: $env:VCToolsVersion ($vsRoot)"
 if (-not $env:WindowsSdkDir -or -not $env:WindowsSDKVersion) {
     throw "Visual Studio at '$vsRoot' did not select a Windows SDK for the x64 build (WindowsSdkDir or WindowsSDKVersion is empty). $sdkRepair"
 }
