@@ -167,6 +167,10 @@ the same process and disconnected-session checks as the menu series.
 
 The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS DMA copy optimizations qualified on 19,508 saved jobs. The [replay results from 29c8a85](android-geometry-spurs-after-29c8a85.md) include CPU timings, remaining hotspots and the decisions for all 26 trials. The [skinning, rigid transform and full-image replay](android-skin-image-after-42b2db9.md) covers the following 29 trials and the separate CPU timings for each stage.
 
+### What the ARM64 work means for x86
+
+Every SIMD kernel qualified on the Thor already has an x86 original that came first: image 7 bulk conversion (AVX2), the ranked index remap (SSE), the localized audio mixer/compressor (`BUZZ_AUDIO_X86_RTZ`) and the result-only float classification (`PORT_RTZ_RESULT_GUARD`, on in every supported desktop build). The NEON versions are ports of those, so there is nothing to rewrite for AVX. The portable EU 1.00 runtime changes of the Thor profile are now also on in EU 1.00 desktop builds (`tools/desktop_adapters.py`, tied to the EU 1.00 scene adapter): `BUZZ_SPURS_PUBLISH_SETTLE` (the job-list boot race), `BUZZ_CRI_MPV=1` (native studio-monitor MPEG-1 decode, when the video adapter is built), `BUZZ_SPU_ATOMIC_LOCK_TRIM` and `BUZZ_SPU_LIST_PUT_LEAN` (the lean DMA paths are POSIX only, so on Windows the list PUT branch compiles out). The patched runtime and the decoder build with clang-cl, and the decoder test passes on x86 Windows and Linux; no desktop FPS/CPU A/B has been run for them yet. At run time `BUZZ_CRI_MPV=0` restores the lifted decoder and `SPURS_PUBLISH_IMAGE=-1` disables the settle.
+
 ## Steam Deck scoped audio arithmetic experiment
 
 `tools/build-linux.py build --media-cpu --audio-x86-rtz` enables checked native

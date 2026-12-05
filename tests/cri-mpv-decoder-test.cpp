@@ -32,7 +32,7 @@ static void tables(const char* name, const cri_mpv::Code* codes, const cri_mpv::
     }
 }
 
-static double dctBasis(int k, int n) { return (k ? std::sqrt(0.25) : std::sqrt(0.125)) * std::cos((2 * n + 1) * k * M_PI / 16); }
+static double dctBasis(int k, int n) { return (k ? std::sqrt(0.25) : std::sqrt(0.125)) * std::cos((2 * n + 1) * k * 3.14159265358979323846 / 16); }
 
 static void idctAccuracy(int low, int high, bool negate)
 {
