@@ -586,12 +586,16 @@ class Wizard final : public QWidget {
         vsInstaller = QFileInfo(vsDirectory + "setup.exe").isFile() ? vsDirectory + "setup.exe" : QString{};
         bool compiler = false;
         if (supported && QFileInfo(vswhere).isFile()) {
-            QProcess probe;
-            configureWindowsChild(probe);
-            probe.start(vswhere, {"-latest", "-products", "*", "-requires",
-                                  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"});
-            if (probe.waitForFinished(2000))
-                compiler = probe.exitCode() == 0 && !probe.readAllStandardOutput().trimmed().isEmpty();
+            const auto hasToolset = [&](const QString& range, const QString& component) {
+                QProcess probe;
+                configureWindowsChild(probe);
+                probe.start(vswhere, {"-latest", "-products", "*", "-version", range,
+                                      "-requires", component, "-property", "installationPath"});
+                return probe.waitForFinished(2000) && probe.exitCode() == 0 &&
+                       !probe.readAllStandardOutput().trimmed().isEmpty();
+            };
+            compiler = hasToolset("[17.0,18.0)", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64") ||
+                       hasToolset("[18.0,19.0)", "Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64");
         }
         windowsSdkReady = false;
         QString kitsRoot;
@@ -650,7 +654,8 @@ class Wizard final : public QWidget {
         const bool needsBuildTools = supported && !(compiler && windowsSdkReady);
         const auto componentHelp = T("In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 "
                                      "x64/x86 build tools and one Windows 10 or 11 SDK.");
-        if (needsBuildTools) status.setText(status.text() + '\n' + componentHelp);
+        if (needsBuildTools) status.setText(status.text() + '\n' + componentHelp + '\n' +
+            T("For Visual Studio 2026, install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14) under Individual components."));
         if (supported && !cpu) status.setText(status.text() + T("\nThe game requires AVX2 and FMA."));
         if (supported && winget.isEmpty()) status.setText(status.text() + T("\nUse the download pages for any missing tools."));
         if (!bundled && git.isEmpty()) status.setText(status.text() + T("\nGit is required for source checkouts."));

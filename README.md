@@ -42,7 +42,7 @@
 1. Under **Game disc**, choose **ISO…** for your disc image or **Folder…** for the folder containing `PS3_GAME`.
 2. Under **Firmware**, choose **PUP…** for `PS3UPDAT.PUP` or **Folder…** for `dev_flash`. If your game or firmware files are encrypted, use **Download key file** or **Browse…** to select your own key file. [Game and firmware import guide](docs/game-import.md).
 3. If BuzzSetup shows missing tools, follow the buttons for your system.
-   - **Windows** — Choose **Install C++ Build Tools and Windows SDK** when available. For manual setup, open Visual Studio Installer or choose **Download Build Tools from Microsoft**. Under **Individual components** in the 2022 installer, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (Latest)** and one **Windows 10 or 11 SDK**. You can reuse an installed SDK. Click **Recheck tools** in BuzzSetup when installation finishes.
+   - **Windows** — Choose **Install C++ Build Tools and Windows SDK** when available. For manual setup, open **Individual components** in Visual Studio Installer. In Visual Studio 2022, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (Latest)**. In Visual Studio 2026, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (v14.44-17.14)**. Install or reuse one **Windows 10 or 11 SDK**, then click **Recheck tools** in BuzzSetup.
    - **Steam Deck** — Choose **Set up the build container**.
    - **Other Linux distributions** — Choose **Install Linux system tools** if offered. [Linux package and system requirements](preparation/README.md#linux-release-package).
 4. Click **Prepare game** and keep BuzzSetup open while it builds your copy. When it says **Ready to play**, click **Play Buzz!**.
