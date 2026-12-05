@@ -192,8 +192,10 @@ case "$family" in
   quizworld-eu100) "$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host ;;
   *) echo "Unsupported Android profile: $family" >&2; exit 1 ;;
 esac
-# Additional audio adapters for mobile-cpu
-"$PYTHON" tools/codegen/generate-audio-compressor.py --include-mixer --include-atrac "${audio_args[@]}"
+# Additional audio adapters for mobile-cpu. --arm64-local also localizes the
+# mixer (including its FFT butterfly) and compressor entries; ATRAC stays on
+# the plain adapters.
+"$PYTHON" tools/codegen/generate-audio-compressor.py --include-mixer --include-atrac --arm64-local "${audio_args[@]}"
 cd "$CHECKOUT"
 ```
 

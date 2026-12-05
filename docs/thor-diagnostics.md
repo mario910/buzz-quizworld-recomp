@@ -131,6 +131,24 @@ Findings behind the last rows:
   trip) left their inclusive cost unchanged (2.23% vs 2.33%, v21): the
   scattered loads themselves dominate. Not kept; the gather cases were
   added to `tests/geometry-neon-vectors-test.cpp`.
+- Audio mixer (SPU image 1), v22: `generate-audio-compressor.py --arm64-local`
+  localizes the mixer and compressor entries for ARM64 (registers in locals,
+  checked NEON arithmetic under an FPCR RZ+FZ scope) and runs the FFT
+  butterfly loop at 0x5048 natively (`port/native_audio_butterfly.h`).
+  Thor microbenchmarks: 5048 2.75×, 53DC 2.46×, 47B4 3.18×, 8400 15.8×,
+  A504 3.64×, 2FCD8 3.06×. In the game: 30 FPS, 246.6% CPU (v17: 243–250%),
+  audio thread samples −7%, lifted image 1 time halved. Compare, measure and
+  profile runs were all clean. v24 rebuilt this scope after the v23
+  rejection: 29.97 FPS, p95 37.2 ms, 248.7% CPU, 83.2 °C; compare mode 416
+  PASS, 0 MISMATCH; no FIFO resync or freeze in three runs.
+- Rejected (v23): adding the ATRAC entries to `--arm64-local`. The host and
+  Thor tests pass, but 2 of 3 game runs corrupted the RSX command buffer
+  (float words in the FIFO, "FIFO resync", then the 0x701EB380 freeze). It
+  also happened in compare mode (`BUZZ_AUDIO_COMPRESSOR=2`, where the game
+  keeps the reference results) and not with `BUZZ_AUDIO_COMPRESSOR=0` (2 clean
+  runs), so the native ATRAC path has a side effect outside its shadow
+  context, most likely a tail exit reaching lifted code that issues DMA.
+  ATRAC stays on the plain adapters.
 - Rejected: moving the busiest SPU workload threads (audio, image 7, MPEG)
   to the efficiency cores with taskset: 28.6 FPS and 349% CPU, no cooler.
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
