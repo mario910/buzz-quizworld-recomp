@@ -31,8 +31,9 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v11 | v9 without the prime core (CPUs 3–6, three workers) | **30.0** | 33.2 / 36.9 | 89 |
 | v12 | lean DMA list PUT elements | **29.9** | 33.3 / 37.3 | 89 |
 | v13 | native MPEG-1 picture decoder for the studio monitors | **29.9** | 33.3 / 36.0 | 88 |
+| v16 | v13 corrected (real command fetch) + boot hang fixes | **30.0** | 33.3 / 36.4 | 84 |
 
-Findings behind the last four rows:
+Findings behind the last rows:
 
 - The frame waits on SPU job lists (timeline: the main PPU blocks ~28 ms per
   46 ms frame in `event_flag_wait@0024F27C`). GPU busy averaged 27%.
@@ -68,8 +69,42 @@ Findings behind the last four rows:
   Compare mode (`BUZZ_CRI_MPV=2`) decoded 1,200 in-game pictures beside the
   original: no slice errors, worst picture 72.3 dB PSNR, no sample off by
   more than one level (IDCT rounding). A picture took 1.25 ms natively against
-  8.5 ms for the lifted decoder, and process CPU fell from about 263–266% to
-  234% of one core at the cap (one run from 51 C; maximum 88 C).
+  8.5 ms for the lifted decoder. Process CPU at the cap fell from about
+  263–266% to 253% of one core (v16; the 234% first measured for v13 was
+  taken while the repeated-transfer detector described below was
+  throttling the task).
+  The native path must still issue the original's first DMA (the 80-byte
+  command GET into LS 0x29A80) through the MFC. Without it the task's only
+  transfers were its identical context GET/PUT, so the runtime's repeated-
+  transfer detector throttled the task and after 30 s halted it, and the game
+  hung on the task's event flag when a round started. In a single-player
+  round ("Wyzwanie nad krawędzią", seconds 10–60) both decoders hold 30 FPS:
+  213% of one core native against 217% with the lifted decoder (p95 36.6 vs
+  34.8 ms; the round shows little monitor video).
+- Boot hang (guest stops after about 20–40 flips, roughly one Android launch
+  in six to ten): a race in the game's job-list manager, not in the runtime.
+  Each of the 12 job chains signals a lap twice, first its bit in the frame
+  flag (0x701EB380, consumed by the waiter loop at 0x267F00, which drops a
+  bit no slot waits for) and then bit 0 of its own flag (slot + 0x600). The
+  dependency setup (0x269828, under the manager mutex) treats a producer that
+  is still in flight with no pending slot bit as unfinished and registers the
+  consumer on the frame bit. The slot join (0x269C08) consumed the slot bit
+  before taking that mutex and only then cleared the in-flight bytes, so a
+  join preempted in between let a consumer register on a bit that had
+  already been dropped: chain 5 waited for 9 while 9 and 11 waited for 5.
+  There are two such windows. The slot join (0x269C08) consumed the slot bit
+  before taking the manager mutex; the generated completion adapter now
+  joins in order for EU 1.00 (`port/native_join.h`: wait for the slot bit
+  without consuming it, take the mutex, then consume, retire and clear in one
+  critical section; `BUZZ_JOIN_ORDERED=0` restores the original). And the
+  signal job itself publishes the frame bit about 15 us before the slot bit:
+  on a PS3 the PPU waiter is woken by an SPU event long after both, here it
+  polls guest memory and wakes on the first. `buzzSpursPublishSettle`
+  (`cmake/BuzzSpursPublishSettle.cmake`) counts signal jobs in flight and
+  makes EventFlagWait, TryWait and the native busy probe re-read the flag
+  once any in-flight signal job has finished. The join fix alone still hung
+  once in 17 boots. Found with zero-cost counters in the 3 s SPURS dump;
+  per-event tracing hid the race.
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
   most one lane per job): process CPU unchanged (280% vs 278%), the lanes really
   are asleep at each stage boundary.

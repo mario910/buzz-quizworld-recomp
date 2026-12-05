@@ -473,6 +473,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_SPURS_INPUT_CLEAR` | `OFF` | Skip clearing SPURS input bytes immediately overwritten by staging ([source](../cmake/BuzzSpursInputClear.cmake)) |
 | `BUZZ_SPURS_POOL_LAYOUT` | `OFF` | Separate SPURS polling and bookkeeping cache lines ([source](../cmake/BuzzSpursPoolLayout.cmake)) |
 | `BUZZ_SPURS_POOL_AUTO_SPIN_US` | `-1` | Automatic SPURS worker poll on 12+ logical CPUs (-1: SDK policy, 0..1000 us) ([source](../cmake/BuzzSpursPoolSpin.cmake)) |
+| `BUZZ_SPURS_PUBLISH_SETTLE` | `OFF` | Let signal jobs finish publishing before PPU event-flag waits read them ([source](../cmake/BuzzSpursPublishSettle.cmake)) |
 | `BUZZ_SPURS_IDLE_SPIN_US` | `-1` | Experimental SPURS idle polling in microseconds (-1: SDK policy, 0..1000: override) ([source](../cmake/BuzzSpursWaits.cmake)) |
 | `BUZZ_VK_BATCH_UPLOAD` | `OFF` | Queue immutable texture uploads with draw batches ([source](../cmake/BuzzVulkanUpload.cmake)) |
 | `BUZZ_VK_DESCRIPTOR_BATCH` | `OFF` | Reuse retired immutable draw descriptor sets ([source](../cmake/BuzzVulkanUpload.cmake)) |
@@ -544,6 +545,7 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzAnimationJob` | `` | `` | `` |
 | `buzzSpuAtomicLockTrim` | `false` | `false` | `false` |
 | `buzzSpuListPutLean` | `false` | `false` | `false` |
+| `buzzSpursPublishSettle` | `false` | `false` | `false` |
 | `buzzCriMpv` | `0` | `0` | `0` |
 | `buzzSpursIdleSpinUs` | `-1` | `-1` | `-1` |
 | `buzzSpursPoolAutoSpinUs` | `-1` | `50` | `50` |

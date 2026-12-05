@@ -1,0 +1,1 @@
+    int rc = spu_run_spurs_job(fn, image_id, job_ea, job_desc_size);

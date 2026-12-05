@@ -62,6 +62,9 @@ zero padding, direct SPU hops, the GETLLAR lock trim, image 39 native bounds and
 requests, the native image 40 animation pipeline (`buzzAnimationJob=1`) and the
 native MPEG-1 decoder for the studio monitor videos (`buzzCriMpv=1`; `2` decodes
 beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the original).
+It also enables `buzzSpursPublishSettle`, part of the fix for an intermittent
+boot hang (see the [Thor results](../docs/thor-diagnostics.md)); the other part,
+the ordered slot join, comes from `generate-native-completion.py`.
 Before building, also run inside the EU 1.00 workspace:
 
 ```sh
