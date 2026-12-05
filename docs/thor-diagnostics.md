@@ -155,6 +155,13 @@ Findings behind the last rows:
   that mispredicts on every new vertex. `BUZZ_INDEX_RANK_CHECK=1`: 1.55
   million menu draws, 0 bad; 30.0 FPS, 241.4% CPU (v25: 243.8%).
   `buzz_index_packed_spans` was 11% of the RSX thread.
+- Checked NEON helpers, v28: `buzz_neon_finish` classifies only the result.
+  IEEE add/mul/fma return an infinity or NaN whenever an operand is one, so
+  the separate operand-magnitude maximum selected no extra lanes.
+  `tests/spu-neon-rtz-test.c` checks 96 million lane results (signed zeros,
+  denormals, max-finite, exponent 255) against the exact SPU helpers on the
+  Thor; the localized audio kernels run 11–17% faster. In the game the
+  helper share fell from ~1.8% to 0.7% of samples; 30.0 FPS, 241.1% CPU.
 - Static TLS is not an option for `libmain.so`: bionic refuses to dlopen a
   library that uses the initial-exec model (probe on the Thor, Android 13),
   so the ~3% in `tlsdesc_resolver_dynamic` stays spread over its call sites.
