@@ -97,6 +97,12 @@ if (!(animationJob ==~ /|[012]/)) {
 def spuAtomicLockTrim = providers.gradleProperty('buzzSpuAtomicLockTrim').map { it.toBoolean() }.getOrElse(false)
 def spuListPutLean = providers.gradleProperty('buzzSpuListPutLean').map { it.toBoolean() }.getOrElse(false)
 def spursPublishSettle = providers.gradleProperty('buzzSpursPublishSettle').map { it.toBoolean() }.getOrElse(false)
+// Optimization level of every native source without its own -O flag (the
+// runtime, port adapters and native kernels; generated lifted code adds -O2).
+def nativeOptimization = providers.gradleProperty('buzzNativeOptimization').getOrElse('1')
+if (!(nativeOptimization ==~ /[123]/)) {
+    throw new GradleException('buzzNativeOptimization must be 1, 2 or 3')
+}
 def criMpv = providers.gradleProperty('buzzCriMpv').getOrElse('0')
 if (!(criMpv ==~ /[012]/)) {
     throw new GradleException('buzzCriMpv must be 0, 1 or 2')
@@ -122,8 +128,8 @@ android {
         externalNativeBuild {
             cmake {
                 arguments "-DBUZZ_ANDROID_SDL_SOURCE=${sdl}",
-                    '-DCMAKE_C_FLAGS_DEBUG=-O1 -g1',
-                    '-DCMAKE_CXX_FLAGS_DEBUG=-O1 -g1',
+                    "-DCMAKE_C_FLAGS_DEBUG=-O${nativeOptimization} -g1",
+                    "-DCMAKE_CXX_FLAGS_DEBUG=-O${nativeOptimization} -g1",
                     '-DPORT_SPU_LS_DEBUG_HOOKS=OFF',
                     "-DBUZZ_RENDERER_CPU_REFINEMENTS=${rendererCpuRefinements ? 'ON' : 'OFF'}",
                     "-DBUZZ_VK_BATCH_UPLOAD=${batchedTextureUploads ? 'ON' : 'OFF'}",

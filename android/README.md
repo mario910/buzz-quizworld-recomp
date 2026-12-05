@@ -266,8 +266,10 @@ CMAKE_BUILD_PARALLEL_LEVEL=6 gradle --no-daemon --max-workers=6 -p android \
 
 Output: `android/app/build/outputs/apk/debug/app-debug.apk` in the checkout
 passed to `gradle -p`. The debug build supports `run-as` for staging/profiling;
-its name does not mean the entire runtime is unoptimized. Large PPU units use
-`-O1`, while reviewed hot/runtime/SPU paths have their own flags.
+its name does not mean the entire runtime is unoptimized: generated lifted SPU
+and PPU code adds `-O2`. Every other source (runtime, port adapters, native
+kernels) uses `-O1` unless `buzzNativeOptimization=2` (the EU 1.00 Thor profile)
+raises it; that took the Thor menu from 253% to 243% of one core.
 
 For the conservative baseline, omit `"${build_flags[@]}"`; missing optional
 properties select the bare defaults. To reproduce an experiment, copy the

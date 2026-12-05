@@ -32,6 +32,7 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v12 | lean DMA list PUT elements | **29.9** | 33.3 / 37.3 | 89 |
 | v13 | native MPEG-1 picture decoder for the studio monitors | **29.9** | 33.3 / 36.0 | 88 |
 | v16 | v13 corrected (real command fetch) + boot hang fixes | **30.0** | 33.3 / 36.4 | 84 |
+| v17 | non-generated native sources at -O2 (`buzzNativeOptimization=2`) | **29.9** | 33.3 / 36.6 | 86 |
 
 Findings behind the last rows:
 
@@ -105,6 +106,14 @@ Findings behind the last rows:
   once any in-flight signal job has finished. The join fix alone still hung
   once in 17 boots. Found with zero-cost counters in the 3 s SPURS dump;
   per-event tracing hid the race.
+- Debug APKs compiled every source without its own -O flag at -O1: the
+  runtime, port adapters and the native geometry/animation kernels that run
+  on the list workers (37% of all samples). `buzzNativeOptimization=2` raises
+  them to -O2: process CPU 253% -> 243% of one core at the same FPS; the
+  30 s window temperature did not move measurably (76.5 vs 77.0 C from the
+  same start). -O3 was no better (254%) and larger.
+- Rejected: moving the busiest SPU workload threads (audio, image 7, MPEG)
+  to the efficiency cores with taskset: 28.6 FPS and 349% CPU, no cooler.
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
   most one lane per job): process CPU unchanged (280% vs 278%), the lanes really
   are asleep at each stage boundary.

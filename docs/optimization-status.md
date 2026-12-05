@@ -546,6 +546,7 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzSpuAtomicLockTrim` | `false` | `false` | `false` |
 | `buzzSpuListPutLean` | `false` | `false` | `false` |
 | `buzzSpursPublishSettle` | `false` | `false` | `false` |
+| `buzzNativeOptimization` | `1` | `1` | `1` |
 | `buzzCriMpv` | `0` | `0` | `0` |
 | `buzzSpursIdleSpinUs` | `-1` | `-1` | `-1` |
 | `buzzSpursPoolAutoSpinUs` | `-1` | `50` | `50` |
