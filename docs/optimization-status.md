@@ -362,8 +362,9 @@ also passes correctness but yields no useful live FPS gain.
 - Job corpus capture/replay, geometry traces/snapshots, dump/compare modes,
   `BUZZ_RENDER_PERF`, `BUZZ_TRACE_TRIGGER`, `SPURS_JOB_TRACE_ALL`, `SPU_PCHIST`
   and descriptor/pipeline profiling are opt-in diagnostics, not optimizations.
-  Android's `files/runtime/profile-frames` marker enables frame CSV and Vulkan
-  counters only after restart; remove it and restart to disable.
+  Android's `files/runtime/profile-frames` marker enables the frame CSV and
+  `profile-vulkan` the Vulkan per-draw counters, each only after restart;
+  remove the marker and restart to disable.
 - `BUZZ_NO_FMV`, disabled audio/effects, lowered resolution and an in-game FPS
   cap change the workload or presentation policy. They are not equivalent
   performance comparisons. Driver choice is separate from code optimization.

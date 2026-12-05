@@ -453,7 +453,9 @@ adb exec-out run-as org.buzzrecomp.game cat files/runtime/frame-times.csv > fram
 adb shell run-as org.buzzrecomp.game rm -f files/runtime/profile-frames
 ```
 
-The marker enables frame CSV and Vulkan CPU/wait counters. A profiled launch
+The marker enables the frame CSV. Vulkan CPU/wait counters, which read the
+clock around every draw, need a second marker, `files/runtime/profile-vulkan`.
+A profiled launch
 replaces the CSV; pull it before restarting. Removing the marker without a
 restart does not disable already-cached settings. Run CPU `simpleperf` separately
 from FPS qualification and symbolize with the matching unstripped ELF/build ID.
