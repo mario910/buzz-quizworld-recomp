@@ -29,7 +29,7 @@ QByteArray readFile(const QString &path, quint64 limit) {
             "Input file changed or could not be read.");
     return data;
 }
-QString fileHash(const QString &path, const Cancel &cancel) {
+QString fileHash(const QString &path, const Cancel &cancel, QCryptographicHash *additional) {
     require(QFileInfo(path).isFile(), "Expected a regular input file: " + path);
     QFile file(path);
     require(file.open(QIODevice::ReadOnly), "Cannot open input file: " + path);
@@ -42,6 +42,8 @@ QString fileHash(const QString &path, const Cancel &cancel) {
         require(file.error() == QFileDevice::NoError, "Input file could not be read.");
         read += bytes.size();
         hash.addData(bytes);
+        if (additional)
+            additional->addData(bytes);
     }
     require(read == initial && file.size() == initial, "Input changed during hashing.");
     cancelled(cancel);

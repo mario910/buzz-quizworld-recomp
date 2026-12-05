@@ -397,6 +397,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_REGIONAL_STUDIO` | `OFF` | Regional PPU translations include the studio dispatcher ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_SHADER_CONTEXT_CHECKS` | `OFF` | Run expensive SPIRV-Tools debug IR consistency checks ([source](../port/CMakeLists.txt)) |
 | `BUZZ_EXPERIMENTAL_VULKAN` | `OFF` | Developer-only Vulkan game build; keep outside build-windows ([source](../port/CMakeLists.txt)) |
+| `BUZZ_USE_INSTALLED_VULKAN_DEPS` | `OFF` | Use installed Vulkan headers and shader libraries ([source](../port/CMakeLists.txt)) |
 | `PORT_ENABLE_SPU` | `ON` | Compile and register the title's lifted SPU images ([source](../port/CMakeLists.txt)) |
 | `PORT_IMAGE7_COMPARE` | `OFF` | Compare Image 7 against its exact oracle on Android ([source](../port/CMakeLists.txt)) |
 | `PORT_AUDIO_COMPRESSOR_NEON` | `OFF` | Scoped checked NEON arithmetic in the reviewed audio DSP leaves ([source](../port/CMakeLists.txt)) |
@@ -407,7 +408,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_RTZ_RESULT_GUARD` | `OFF` | Experimental result classification instead of operand exponent checks; same exact lane repair ([source](../port/CMakeLists.txt)) |
 | `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the hash-bound native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
 | `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
-| `BUZZ_DISC_COMPLETION` | `OFF` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
+| `BUZZ_DISC_COMPLETION` | `${disc_completion_default}` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
 | `PORT_GEOMETRY_HOST_NEON` | `OFF` | Use the native host SoA geometry pipeline on ARM64 ([source](../port/CMakeLists.txt)) |
 | `PORT_ANDROID_GEOMETRY_COMPARE` | `OFF` | Check ARM64 whole geometry jobs against their retained I/O shadow (slow diagnostic) ([source](../port/CMakeLists.txt)) |
 | `PORT_OPTIMIZE_PPU_HOT_PATHS` | `ON` | Optimize PPU bridge and profiled job-poll TU ([source](../port/CMakeLists.txt)) |

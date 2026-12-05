@@ -10,12 +10,16 @@ set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(../third_party/zlib zlib EXCLUDE_FROM_ALL)
-add_library(buzz_prepare_core STATIC src/common.cpp src/crypto.cpp src/certified.cpp src/import.cpp src/disc.cpp
+add_library(buzz_prepare_core STATIC src/common.cpp src/crypto.cpp src/certified.cpp src/import.cpp src/disc.cpp src/disc_catalog.cpp
     src/session.cpp src/elf.cpp src/ppu_loader.cpp src/spu_images.cpp src/spu_decode.cpp src/spu_lift.cpp
     src/spu_workloads.cpp src/hle_nids.cpp src/ppu_decode.cpp src/ppu_functions.cpp src/ppu_scalar.cpp
+    src/ppu_vector.cpp src/ppu_emit.cpp src/game_generate.cpp src/game_build.cpp
     src/steam_shortcut.cpp)
 target_include_directories(buzz_prepare_core PUBLIC src)
-target_link_libraries(buzz_prepare_core PUBLIC Qt6::Core PRIVATE ZLIB::ZLIBSTATIC)
+set(minizip_dir "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/contrib/minizip")
+target_sources(buzz_prepare_core PRIVATE src/upscaler.cpp "${minizip_dir}/unzip.c" "${minizip_dir}/ioapi.c")
+target_include_directories(buzz_prepare_core PRIVATE "${minizip_dir}")
+target_link_libraries(buzz_prepare_core PUBLIC Qt6::Core PRIVATE Qt6::Network ZLIB::ZLIBSTATIC)
 if(WIN32)
     target_link_libraries(buzz_prepare_core PRIVATE bcrypt)
 else()
