@@ -1054,6 +1054,14 @@ if(PORT_IMAGE7_SOURCE)
             set_property(SOURCE native_image7_simd.cpp APPEND PROPERTY COMPILE_OPTIONS -frounding-math -ffp-contract=off)
         endif()
     endif()
+    # The same exact bulk conversion on ARM64 (NEON color4, shared admission).
+    if(ANDROID AND NOT PORT_SPU_LS_DEBUG_HOOKS)
+        target_sources(${PROJECT_NAME} PRIVATE native_image7_simd.cpp)
+        set_property(SOURCE native_image7.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE7_SIMD_NEON=1)
+        set_source_files_properties(native_image7_simd.cpp PROPERTIES
+            COMPILE_DEFINITIONS SPU_LS_DEBUG_HOOKS=0
+            COMPILE_OPTIONS "${spu_flags};-O3;-frounding-math;-ffp-contract=off")
+    endif()
     if(ANDROID AND PORT_IMAGE7_COMPARE)
         set_property(SOURCE native_image7.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE7_COMPARE_DEFAULT=1)
     endif()

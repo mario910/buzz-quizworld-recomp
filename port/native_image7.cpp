@@ -7,7 +7,7 @@
  *                  MXCSR RZ+FTZ+DAZ for exactly this call (default)
  *   BUZZ_IMAGE7=2  both, compared (registers, local store, pc, next block);
  *                  the reference result is kept
- *   BUZZ_IMAGE7_SIMD=0 disables the exact AVX2 bulk path for qualified layouts
+ *   BUZZ_IMAGE7_SIMD=0 disables the exact AVX2/NEON bulk path for qualified layouts
  *
  * The scope is the whole call: the conversion leaf has no channel access, stop or nested
  * call, so nothing can leave it by longjmp with the environment changed. */
@@ -34,19 +34,19 @@ int buzz_image7_mode = 1;
 void buzz_image7_run(spu_context* ctx, void (*reference)(spu_context*), void (*native)(spu_context*));
 void buzz_image7_run_layout(spu_context* ctx, void (*reference)(spu_context*),
                            void (*native)(spu_context*), unsigned layout_pc);
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
 void buzz_image7_8638_native(spu_context*);
 #endif
 }
 
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
 bool buzz_image7_try_simd(spu_context*);
 #endif
 
 namespace {
 
 std::atomic<long> g_compared{0}, g_mismatched{0};
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
 const bool g_simd = !getenv("BUZZ_IMAGE7_SIMD") || strcmp(getenv("BUZZ_IMAGE7_SIMD"), "0");
 
 void run_simd(spu_context* ctx)
@@ -68,7 +68,7 @@ void run_simd(spu_context* ctx)
 struct Image7Init {
     Image7Init()
     {
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
         fprintf(stderr, "[image7-simd] enabled=%d (qualified layout 0x86B8 only)\n", g_simd);
 #endif
         if (const char* e = getenv("BUZZ_IMAGE7")) buzz_image7_mode = atoi(e);
@@ -80,7 +80,7 @@ struct Image7Init {
 /* Same environment as spurs_job_enter gives the native RTZ images. */
 inline void run_native(spu_context* ctx, void (*native)(spu_context*), unsigned layout_pc)
 {
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
     // Older generated wrappers carry no layout proof and keep the original path.
     if (g_simd && layout_pc == 0x86b8 && native == buzz_image7_8638_native)
         native = run_simd;

@@ -141,6 +141,14 @@ Findings behind the last rows:
   profile runs were all clean. v24 rebuilt this scope after the v23
   rejection: 29.97 FPS, p95 37.2 ms, 248.7% CPU, 83.2 °C; compare mode 416
   PASS, 0 MISMATCH; no FIFO resync or freeze in three runs.
+- Image 7 bulk conversion on ARM64, v25: the exact AVX2 YUV→RGBA path
+  (`native_image7_simd.h`) now has a NEON backend with the same admission
+  (pinned coefficient registers, shuffle tables, spans) and the same FMA
+  order. Thor tests (`tests/scripts/test-image7-neon.sh`): all 16,777,216
+  YUV triples against the integer SPU oracle, full synthetic states against
+  the lifted oracle, every guarded byte rejected without mutation. In the
+  game: 29.9 FPS, p95 35.1 ms, 243.8% CPU (v24: 248.7%), spu workload thread
+  19.9% → 16.8% of samples; image-7 compare mode had no mismatches.
 - Rejected (v23): adding the ATRAC entries to `--arm64-local`. The host and
   Thor tests pass, but 2 of 3 game runs corrupted the RSX command buffer
   (float words in the FIFO, "FIFO resync", then the 0x701EB380 freeze). It
