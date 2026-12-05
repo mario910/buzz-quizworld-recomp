@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -11,10 +12,14 @@ parser.add_argument("build", type=Path)
 args = parser.parse_args()
 sources = args.sources.resolve()
 build = args.build.resolve()
+tools = sources / "native-tools"
+cmake = tools / "cmake/bin/cmake.exe"
+clang = tools / "llvm/bin/clang-cl.exe"
+worker = sources.parent / "BuzzPrepare.exe"
 lift = build / "lift"
-lift.mkdir(parents=True)
+lift.mkdir(parents=True, exist_ok=True)
 spu = build / "spu"
-(spu / "buzz_job_6eba").mkdir(parents=True)
+(spu / "buzz_job_6eba").mkdir(parents=True, exist_ok=True)
 (spu / "buzz_job_6eba/spu_recomp.c").write_text("/* Synthetic SPU image */\n")
 sys.path.insert(0, str(sources / "ps3recomp/tools"))
 from ppu_lifter import HEADER_PREAMBLE
@@ -35,19 +40,27 @@ from tools.desktop_adapters import desktop_options
 # supplies only guest entry points; all host objects and libraries are real.
 flags = desktop_options(renderer_cpu=True, renderer_bundle=True, geometry_cpu=True)
 flags["PORT_PPU_KERNEL_DIR"] = lift  # Also compile the native studio command handler.
-subprocess.run(["cmake", "-S", sources / "port", "-B", build, "-G", "Ninja",
-                "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl",
+env = os.environ.copy()
+env["PATH"] = os.pathsep.join(path for path in env["PATH"].split(os.pathsep)
+                             if not any(part in path.lower() for part in ("python", "toolenv", "windowsapps")))
+assert all(shutil.which(name, path=env["PATH"]) is None for name in ("python", "python3"))
+subprocess.run([cmake, "-S", sources / "port", "-B", build, "-G", "Ninja",
+                "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_C_COMPILER={clang}", f"-DCMAKE_CXX_COMPILER={clang}",
+                f"-DCMAKE_MAKE_PROGRAM={tools / 'ninja/ninja.exe'}", "-DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE",
+                f"-DPORT_PREPARATION_EXECUTABLE={worker}", "-DBUZZ_USE_INSTALLED_VULKAN_DEPS=ON",
+                f"-DCMAKE_PREFIX_PATH={tools / 'shader'}",
+                f"-DPS3RECOMP_VULKAN_INCLUDE_DIR={tools / 'vulkan/include'}",
+                f"-DFETCHCONTENT_SOURCE_DIR_IMGUI={tools / 'imgui'}", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
                 "-DBUZZ_EXPERIMENTAL_VULKAN=ON", "-DBUZZ_STANDALONE=ON", "-DBUZZ_DMA_DIAGNOSTICS_OPTIN=ON",
                 f"-DPS3RECOMP_DIR={sources / 'ps3recomp'}", f"-DRECOMP_DIR={lift}", f"-DSPU_DIR={spu}", "-DPORT_SPU_ISA=avx2",
                 "-DPORT_NATIVE_SPU_FLOAT=ON", "-DPORT_RTZ_RESULT_GUARD=ON",
-                *(f"-D{k}={v}" for k, v in flags.items())], check=True)
-subprocess.run(["cmake", "--build", build, "--target", "BuzzQuizWorldRecomp", "--parallel", "4"], check=True)
+                *(f"-D{k}={v}" for k, v in flags.items())], env=env, check=True)
+subprocess.run([cmake, "--build", build, "--target", "BuzzQuizWorldRecomp", "--parallel", "4"], env=env, check=True)
 exe = build / "BuzzQuizWorldRecomp.exe"
-env = os.environ.copy()
 for key in ("BUZZ_STUDIO_DETAIL", "BUZZ_PRESENT_HOLD_MS"):
     env.pop(key, None)
 for overrides in ({}, {"BUZZ_STUDIO_DETAIL": "original", "BUZZ_PRESENT_HOLD_MS": "8"}):
     output = subprocess.check_output([exe, "--runtime-defaults"], env={**env, **overrides}, text=True)
     expected = {"BUZZ_STUDIO_DETAIL": "balanced", "BUZZ_PRESENT_HOLD_MS": "0", **overrides}
     for key, value in expected.items():
-        assert f"{key}={value}" in output.splitlines()
+        assert f"{key}={value}" in output.splitlines(), f"Expected {key}={value}\n{output}"

@@ -38,7 +38,7 @@ inline quint64 be64(const QByteArray &data, quint64 at) {
     return qFromBigEndian<quint64>(data.constData() + at);
 }
 QByteArray readFile(const QString &path, quint64 limit = MaxBinary);
-QString fileHash(const QString &path, const Cancel &cancel = {});
+QString fileHash(const QString &path, const Cancel &cancel = {}, QCryptographicHash *additional = nullptr);
 void rejectLinks(const QString &root, const QString &target);
 QString archivePath(const QString &name);
 void atomicWrite(const QString &root, const QString &path, const QByteArray &bytes,

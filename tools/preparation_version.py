@@ -11,11 +11,22 @@ import subprocess
 GAME_BUILD_PATHS = (
     "port", "ps3recomp", "cmake", "config", "third_party", "requirements.txt",
     "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
-    "scripts/Build-Buzz.ps1", "scripts/build-windows.ps1", "scripts/generate.ps1",
+    "scripts/Build-Buzz.ps1", "scripts/build-windows.ps1", "scripts/build-native-game.ps1", "scripts/generate.ps1",
     "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
     "tools/build-linux.py", "tools/desktop_adapters.py", "tools/codegen",
     "tools/verify-game.py", "tools/regional_ppu.py", "tools/regional_ppu_signatures.json",
     "preparation/src/buzz-setup.ico", "preparation/src/hle_nids.cpp", "preparation/src/hle_nids.h",
+    "preparation/src/game_generate.cpp", "preparation/src/game_generate.h", "preparation/src/game_build.cpp",
+    "preparation/src/elf.cpp", "preparation/src/elf.h", "preparation/src/ppu_loader.cpp",
+    "preparation/src/ppu_decode.cpp", "preparation/src/ppu_decode.h", "preparation/src/ppu_emit.cpp",
+    "preparation/src/ppu_emit.h", "preparation/src/ppu_functions.cpp", "preparation/src/ppu_functions.h",
+    "preparation/src/ppu_scalar.cpp", "preparation/src/ppu_scalar.h", "preparation/src/ppu_templates.inc",
+    "preparation/src/ppu_vector.cpp", "preparation/src/ppu_vector.h",
+    "preparation/src/spu_decode.cpp", "preparation/src/spu_decode.h", "preparation/src/spu_images.cpp",
+    "preparation/src/spu_images.h", "preparation/src/spu_lift.cpp", "preparation/src/spu_lift.h",
+    "preparation/src/spu_workloads.cpp", "preparation/src/spu_header.inc", "preparation/src/spu_opcodes.inc",
+    "preparation/src/spu_raw_profiles.inc", "preparation/src/spu_trace_exclusions.inc",
+    "tools/build-preparation-tools.py",
 )
 
 
