@@ -37,6 +37,8 @@ void spu_lockline_unlock(void);
 int spu_coh_is_reserved(uint32_t addr);
 void spu_coh_notify_write_except(uint32_t ea, const void* self);
 void spu_drain_call(spu_context* ctx, uint32_t return_pc);
+void spu_wrch(spu_context* ctx, uint32_t channel, u128 value);
+u128 spu_rdch(spu_context* ctx, uint32_t channel);
 }
 
 namespace {
@@ -94,13 +96,29 @@ uint32_t claim(spu_context* ctx, uint32_t ea)
     return old;
 }
 
-// The original's own LS writes before it dispatches (kept for parity).
-void mirror_ls(spu_context* ctx, uint32_t commandEa)
+u128 splat(uint32_t x) { u128 v; v._u32[0] = v._u32[1] = v._u32[2] = v._u32[3] = x; return v; }
+
+// What the original does before it dispatches on the command: two LS stores,
+// then a real MFC GET of the 80-byte command into LS 0x29A80 (tag 0, waited
+// on). The GET must go through the MFC: the runtime's repeated-transfer
+// detector watches each SPU thread's DMA, and with the picture decoded
+// natively the task's only other transfers are its identical context GET and
+// PUT. Without this one the detector first throttles the task (1 ms per
+// transfer) and after 30 s halts it, and the game then waits forever on the
+// task's event flag (seen as a hang when a round starts).
+void fetch_command(spu_context* ctx, uint32_t commandEa)
 {
     spu_ls_write128(ctx, 0x32B10, ctx->gpr[5]);
-    u128 v; v._u32[0] = v._u32[1] = v._u32[2] = v._u32[3] = 0x285D0;
-    spu_ls_write128(ctx, 0x29A00, v);
-    std::memcpy(ctx->ls + 0x29A80, vm_base + commandEa, 80);
+    spu_ls_write128(ctx, 0x29A00, splat(0x285D0));
+    spu_wrch(ctx, MFC_LSA, splat(0x29A80));
+    spu_wrch(ctx, MFC_EAH, splat(0));
+    spu_wrch(ctx, MFC_EAL, splat(commandEa));
+    spu_wrch(ctx, MFC_Size, splat(80));
+    spu_wrch(ctx, MFC_TagID, splat(0));
+    spu_wrch(ctx, MFC_Cmd, splat(MFC_GET_CMD));
+    spu_wrch(ctx, MFC_WrTagMask, splat(1));
+    spu_wrch(ctx, MFC_WrTagUpdate, splat(2));  // all tags in the mask
+    (void)spu_rdch(ctx, MFC_RdTagStat);
 }
 
 using Clock = std::chrono::steady_clock;
@@ -150,7 +168,7 @@ bool native_picture(spu_context* ctx, uint32_t commandEa)
     cri_mpv::Decoder<GuestMem> d;
     d.tab = tables(); d.mem = &mem;
     if (!d.prepare(commandEa)) { log_refusal(d, commandEa); count(0, 1, 0, 0, 0); return false; }
-    mirror_ls(ctx, commandEa);
+    fetch_command(ctx, commandEa);
     for (;;) {
         const uint32_t i = claim(ctx, d.workArea + 0x80);
         if (i >= d.sliceCount) break;
