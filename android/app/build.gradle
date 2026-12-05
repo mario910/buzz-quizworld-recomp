@@ -103,6 +103,12 @@ def nativeOptimization = providers.gradleProperty('buzzNativeOptimization').getO
 if (!(nativeOptimization ==~ /[123]/)) {
     throw new GradleException('buzzNativeOptimization must be 1, 2 or 3')
 }
+// Reviewed radix and record kernels of the job-chain images 2b4b and 6874
+// (generate-spu-records.py into analysis/native-spu-records; NEON on ARM64).
+def spuRecords = providers.gradleProperty('buzzSpuRecords').map { it.toBoolean() }.getOrElse(false)
+if (spuRecords && !new File(workspace, 'analysis/native-spu-records/buzz_job_6874/spu_recomp.c').exists()) {
+    throw new GradleException('buzzSpuRecords requires generate-spu-records.py output in analysis/native-spu-records.')
+}
 def criMpv = providers.gradleProperty('buzzCriMpv').getOrElse('0')
 if (!(criMpv ==~ /[012]/)) {
     throw new GradleException('buzzCriMpv must be 0, 1 or 2')
@@ -205,6 +211,7 @@ android {
                 arguments "-DPORT_IMAGE36_SOURCE=${image36}", "-DPORT_IMAGE7_SOURCE=${image7}",
                     "-DPORT_VIDEO_IDCT_SOURCE=${neonVideoIdct ? workspace.toString() + '/analysis/native-video-idct/spu_recomp.c' : ''}",
                     "-DPORT_GEOMETRY_HOST_NEON=${neonHostGeometry ? 'ON' : 'OFF'}",
+                    "-DPORT_SPU_RECORDS_DIR=${spuRecords ? workspace.toString() + '/analysis/native-spu-records' : ''}",
                     "-DPORT_IMAGE39_SOURCE=${image39}", "-DPORT_IMAGE40_SOURCE=${image40}",
                     "-DBUZZ_IMAGE39_NATIVE_REQUEST=${nativeImage39Request ? 'ON' : 'OFF'}",
                     "-DBUZZ_IMAGE39_NATIVE_BOUNDS=${nativeImage39Bounds ? 'ON' : 'OFF'}",

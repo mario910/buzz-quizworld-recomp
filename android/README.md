@@ -65,6 +65,8 @@ beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the origina
 It also enables `buzzSpursPublishSettle`, part of the fix for an intermittent
 boot hang (see the [Thor results](../docs/thor-diagnostics.md)); the other part,
 the ordered slot join, comes from `generate-native-completion.py`.
+`buzzSpuRecords` (off) builds the reviewed NEON radix and record kernels of
+the job-chain images 2b4b and 6874; they measured neutral on the Thor.
 Before building, also run inside the EU 1.00 workspace:
 
 ```sh
@@ -168,6 +170,7 @@ cd "$WORKSPACE"
 "$PYTHON" tools/codegen/generate-image39-native.py
 "$PYTHON" tools/codegen/generate-image40-native.py
 "$PYTHON" tools/codegen/generate-video-idct.py --workspace "$WORKSPACE"
+"$PYTHON" tools/codegen/generate-spu-records.py port/spu analysis/native-spu-records
 cd "$CHECKOUT"
 ```
 

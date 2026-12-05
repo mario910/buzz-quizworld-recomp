@@ -33,6 +33,7 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v13 | native MPEG-1 picture decoder for the studio monitors | **29.9** | 33.3 / 36.0 | 88 |
 | v16 | v13 corrected (real command fetch) + boot hang fixes | **30.0** | 33.3 / 36.4 | 84 |
 | v17 | non-generated native sources at -O2 (`buzzNativeOptimization=2`) | **29.9** | 33.3 / 36.6 | 86 |
+| v20 | v17 + NEON radix and record kernels (`buzzSpuRecords`, not kept in the profile) | **30.0** | 33.3 / 37.1 | 82 |
 
 Findings behind the last rows:
 
@@ -112,6 +113,14 @@ Findings behind the last rows:
   them to -O2: process CPU 253% -> 243% of one core at the same FPS; the
   30 s window temperature did not move measurably (76.5 vs 77.0 C from the
   same start). -O3 was no better (254%) and larger.
+- Chain 0 jobs: the reviewed radix and record kernels of images 2b4b and
+  6874 (`generate-spu-records.py`, x86 only until now) gained a NEON backend
+  and the `buzzSpuRecords` option; the region test passes on the Thor
+  (`tests/test-native-spu-records.py --android`). No measurable gain: job
+  6874, the costliest lifted chain job, stayed at 1.3% of all samples (632
+  vs 602) and process CPU read 250% (v17: 243%). About 80% of that job's
+  time is runtime overhead (libc copies, dynamic TLS, LS accessors, DMA
+  submission), not its own arithmetic, so the option stays off.
 - Rejected: moving the busiest SPU workload threads (audio, image 7, MPEG)
   to the efficiency cores with taskset: 28.6 FPS and 349% CPU, no cooler.
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
