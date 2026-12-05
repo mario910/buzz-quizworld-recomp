@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 
 from preparation_version import source_inventory
+from preparation_tool_bundle import validate_tool_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "BuzzPrepare"
@@ -40,9 +41,12 @@ revision() { sed -n 's/^  "revision": "\([0-9a-f]*\)".*/\1/p' "$1/release-source
 mkdir -p "$dst" || exit 1
 (
     flock -x 9 || exit 1
-    if [ "$(revision "$src")" != "$(revision "$dst")" ]; then
+    src_tools=no; dst_tools=no
+    [ ! -d "$src/native-tools" ] || src_tools=yes
+    [ ! -d "$dst/native-tools" ] || dst_tools=yes
+    if [ "$(revision "$src")" != "$(revision "$dst")" ] || [ "$src_tools" != "$dst_tools" ]; then
         rm -f "$dst/release-sources.json" || exit 1
-        for tree in cmake config docs launcher port preparation scripts third_party tools ps3recomp; do
+        for tree in cmake config docs launcher native-tools port preparation scripts third_party tools ps3recomp; do
             rm -rf "${dst:?}/$tree" || exit 1
         done
         for item in "$src"/*; do
@@ -299,7 +303,8 @@ def build_appimage(staging, scratch, tool, runtime, output):
     return checksum
 
 
-def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
+def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *, native_tools):
+    validate_tool_bundle(native_tools, windows=False)
     revision = git(ROOT, "rev-parse", "HEAD").decode().strip()
     if git(ROOT, "status", "--porcelain", "--untracked-files=no", "--", *PORT_PATHS):
         raise ValueError("Commit the source changes before packaging: the package holds HEAD.")
@@ -347,6 +352,10 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             packages.setdefault(owner_package(qt_plugins / plugin), []).append(str(plugin))
         licenses = staging / "licenses"
         licenses.mkdir()
+        zlib_licenses = licenses / "zlib"
+        zlib_licenses.mkdir()
+        for name in ("LICENSE", "contrib/minizip/LICENSE.Info-Zip"):
+            shutil.copy2(ROOT / "third_party/zlib" / name, zlib_licenses)
         inventory = []
         for package_name, names in sorted(packages.items()):
             base = package_name.split(":")[0]
@@ -380,6 +389,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             files.extend(add_sources(staging, module_root, pin, prefix=module + "/"))
         (staging / "build-files/release-sources.json").write_text(json.dumps(
             source_inventory(ROOT, revision, pins, files), indent=2) + "\n")
+        shutil.copytree(native_tools, staging / "build-files/native-tools")
         archive = Path(scratch) / PACKAGE
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(staging, arcname=NAME)
@@ -401,7 +411,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--appimage-tool", type=Path, help="appimagetool; also builds BuzzSetup-x86_64.AppImage")
     parser.add_argument("--appimage-runtime", type=Path, help="Pinned AppImage type2 runtime for --appimage-tool")
+    parser.add_argument("--native-tools", type=Path, required=True, help="Prebuilt native build prerequisites to bundle")
     args = parser.parse_args()
     if bool(args.appimage_tool) != bool(args.appimage_runtime):
         parser.error("--appimage-tool and --appimage-runtime go together")
-    package(args.wizard, args.studio, args.output, args.appimage_tool, args.appimage_runtime)
+    package(args.wizard, args.studio, args.output, args.appimage_tool, args.appimage_runtime,
+            native_tools=args.native_tools)

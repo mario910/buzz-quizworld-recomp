@@ -3,18 +3,19 @@
 Open BuzzSetup on Windows or BuzzPrepare on Linux to prepare your own game and firmware. The importer
 reads the files directly; it does not start RPCS3, scetool, or another
 decryption executable. Building still requires the development tools listed
-in README. Open the game directly from `dist/BuzzQuizWorldRecomp.exe` on Windows or
-`dist/BuzzQuizWorldRecomp` on Linux.
+in README. Open the game directly from `game/BuzzQuizWorldRecomp.exe` on Windows or
+`game/BuzzQuizWorldRecomp` on Linux. A developer checkout uses `dist/`.
 
 Use **Download PS3 firmware** in BuzzSetup to open PlayStation's download page.
-Select the downloaded `PS3UPDAT.PUP` with **PUP…**. Click **Download key file**
-to obtain and select the shared PS3 system keys. The wizard checks the SHA-256
+Select the downloaded `PS3UPDAT.PUP` with **PUP…**. BuzzSetup retrieves the
+shared PS3 system keys when needed. You can also click **Download key file**
+to fetch and select them in advance. The wizard checks the SHA-256
 of both pinned source files, keeps the entries used by the importer, and
 adds the firmware HMAC. It saves the result under
 `runtime/keys/downloaded/ps3.keys` in the build sources folder.
 
-Choose your game ISO/dump, firmware PUP or installed `dev_flash`, an optional
-update PKG/EBOOT, and a private local key file for encrypted EBOOT or firmware. A key
+Choose your game ISO/dump, firmware PUP or installed `dev_flash`, and an optional
+update PKG/EBOOT or local system key file. A key
 file at `runtime/keys/ps3.keys` is selected automatically when the wizard
 opens, followed by the downloaded file if the manual file is absent. Key values are
 not put in logs, preparation ledgers or source snapshots. The ledger stores
@@ -23,23 +24,20 @@ the key file's path and SHA-256 to detect changes on resume.
 You can also prepare files without opening a window:
 
 ```powershell
-.\toolenv\Scripts\python.exe tools/prepare-game.py `
-  --game 'D:\MyGame' --firmware 'D:\MyFirmware\PS3UPDAT.PUP' `
-  --keys 'D:\Private\ps3.keys' --update 'D:\MyUpdate.pkg' --import-only
+.\BuzzPrepare.exe --build-game 'D:\MyGame' --firmware 'D:\MyFirmware\PS3UPDAT.PUP' `
+  --project '.\build-files' --native-tools '.\build-files\native-tools' --update 'D:\MyUpdate.pkg'
 ```
 
-Use `--dist` instead of `--import-only` to build and publish the standalone distribution. Omit `--update` to use
-the disc executable. Use `--resume <session-directory>` with the same inputs
-to resume. Old sessions prepared with the RPCS3 helper are retained, but must
-be imported into a new session with the built-in importer. Existing prepared
-builds can still be played.
+Omit `--update` to use the disc executable. Add `--resume --out <session-directory>`
+with the same inputs to resume a native session. Use the Linux `BuzzPrepare`
+binary with the same options. Sessions from the RPCS3 helper or the legacy
+Python preparation pipeline require a new native import. Existing portable
+games can still be played.
 
-New standalone sessions automatically remove their generated source tree, compiler
-output and private import copies once the portable game is published. The session
-keeps a small `state.json` pointing to the installed files. To keep the workspace
-for debugging, add `--keep-build-files` to the `--dist` command. Interrupted
-builds retain their files for resume. Previously created sessions, import-only
-sessions and developer builds keep their workspaces.
+Native preparation keeps the session's imported files, generated sources and
+compiler output under `build-files/runtime/setup/sessions/`. A published
+portable game keeps its own runtime files. Once the game launches, you can
+remove that session to reclaim space.
 
 For an older standalone install, launch the game from `dist` to confirm that
 copy works. If you no longer need that build's generated sources or compiler

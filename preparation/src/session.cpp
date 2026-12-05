@@ -1,13 +1,45 @@
 #include "session.h"
+#include "disc_catalog.h"
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLockFile>
+#include <QMap>
 #include <QSet>
 
 namespace prepare {
+namespace {
+QStringList updateAssetNames(const QString &title) {
+    static const QMap<QString, QStringList> languages{
+        {"BCES00647", {"CRO", "CZE", "GRC", "POL", "RUS"}},
+        {"BCES00644", {"DEU", "FRA", "INE", "ITA", "NLD"}},
+        {"BCES00440", {"AUS", "GBR", "INE"}},
+        {"BCES00646", {"DNK", "FIN", "INE", "NOR", "SWE"}},
+        {"BCUS98209", {"USA"}},
+    };
+    require(languages.contains(title), "No 1.02 language bank profile for this disc.");
+    QStringList names;
+    for (const auto &language : QStringList{"GLOBAL"} + languages.value(title))
+        names << language + ".EDAT" << language + "SCRIPTS.SDAT";
+    return names;
+}
+
+QJsonObject updateAssetFingerprints(const QDir &bank, const QStringList &names, const Cancel &cancel) {
+    QJsonObject result;
+    for (const auto &name : names) {
+        const auto path = bank.filePath(name);
+        const QFileInfo file(path);
+        rejectLinks(bank.absolutePath(), path);
+        require(file.isFile() && file.size() > 0 && file.size() <= 128 * 1024 * 1024,
+                "The 1.02 update requires a complete Patched folder beside EBOOT or in the update PKG. Missing or invalid: " + name);
+        result[name] = fileHash(path, cancel);
+    }
+    return result;
+}
+} // namespace
+
 QJsonObject Inputs::json() const {
     return {{"game", game},     {"firmware", firmware}, {"keys", keys},
             {"update", update}, {"jobs", jobs},         {"upscaler", upscaler}};
@@ -19,6 +51,8 @@ void Inputs::validate() const {
                 "Choose absolute paths to a game ISO/dump and firmware PUP/dev_flash.");
     require(QFileInfo(game).isDir() || QFileInfo(game).suffix().compare("iso", Qt::CaseInsensitive) == 0,
             "Game input must be an ISO or a dump directory.");
+    if (!discKeyFile.isEmpty())
+        require(QFileInfo(game).isFile(), "A disc key file requires a game ISO.");
     require(QFileInfo(firmware).isDir() ||
                 QFileInfo(firmware).suffix().compare("pup", Qt::CaseInsensitive) == 0,
             "Firmware input must be a PUP or dev_flash directory.");
@@ -26,7 +60,7 @@ void Inputs::validate() const {
         require(QFileInfo(keys).isAbsolute() && QFileInfo(keys).isFile(),
                 "Select an absolute path to a local key file.");
     const auto store = KeyStore::fromFile(keys);
-    if (QFileInfo(firmware).isFile()) {
+    if (QFileInfo(firmware).isFile() && (!keys.isEmpty() || !sharedKeys)) {
         store.namedKey("pup_hmac", 64);
         require(!store.candidates(3, 0, 0).isEmpty(), "Private key file is missing a firmware package root.");
     }
@@ -43,6 +77,12 @@ QJsonObject fingerprint(const QString &path, const Cancel &cancel) {
                 {"sfo", fingerprint(QDir(path).filePath("PS3_GAME/PARAM.SFO"), cancel)},
                 {"eboot", fingerprint(QDir(path).filePath("PS3_GAME/USRDIR/EBOOT.BIN"), cancel)}};
     return {{"path", info.canonicalFilePath()}, {"size", info.size()}, {"sha256", fileHash(path, cancel)}};
+}
+QJsonObject firmwareFingerprint(const QString &path, const Cancel &cancel) {
+    if (QFileInfo(path).isFile())
+        return fingerprint(path, cancel);
+    return {{"path", QFileInfo(path).canonicalFilePath()},
+            {"atrac", fingerprint(QDir(path).filePath("sys/external/flashATRAC.pic"), cancel)}};
 }
 QJsonObject treeFingerprint(const QString &path, const Cancel &cancel) {
     require(QFileInfo(path).isDir(), "Prepared directory is missing.");
@@ -68,6 +108,7 @@ QJsonObject treeFingerprint(const QString &path, const Cancel &cancel) {
 QJsonObject importSession(const Inputs &inputs, const QString &requestedSession, bool resume, const Log &log,
                           const Cancel &cancel, const ImportHooks &hooks) {
     inputs.validate();
+    auto discKey = readDiscKey(inputs.discKeyFile);
     cancelled(cancel);
     const auto session = QDir::cleanPath(QFileInfo(requestedSession).absoluteFilePath());
     rejectLinks(QFileInfo(session).absolutePath(), session);
@@ -79,17 +120,32 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
     require(lock.tryLock(0), "Preparation session is locked or not writable.");
     if (log)
         log("Checking input fingerprints.");
+    const QFileInfo gameInfo(inputs.game);
+    auto catalogDisc = inputs.useDiscCatalog && discKey.isEmpty() && gameInfo.isFile()
+        ? discCatalogEntry(gameInfo.size()) : nullptr;
+    QJsonObject gameIdentity;
+    if (catalogDisc) {
+        QCryptographicHash sha1(QCryptographicHash::Sha1);
+        gameIdentity = {{"path", gameInfo.canonicalFilePath()}, {"size", gameInfo.size()},
+                        {"sha256", fileHash(inputs.game, cancel, &sha1)}};
+        if (sha1.result().toHex() == catalogDisc->sha1) {
+            if (log)
+                log("Matched encrypted disc " + QString::fromLatin1(catalogDisc->title) + ". Fetching its disc key.");
+            discKey = downloadCatalogKey(*catalogDisc, cancel);
+        } else {
+            catalogDisc = nullptr;
+        }
+    } else {
+        gameIdentity = fingerprint(inputs.game, cancel);
+    }
     QJsonObject identities{
-        {"game", fingerprint(inputs.game, cancel)},
+        {"game", gameIdentity},
         {"keys", inputs.keys.isEmpty() ? QJsonValue() : QJsonValue(fingerprint(inputs.keys, cancel))},
-        {"firmware",
-         QFileInfo(inputs.firmware).isFile()
-             ? fingerprint(inputs.firmware, cancel)
-             : QJsonObject{{"path", QFileInfo(inputs.firmware).canonicalFilePath()},
-                           {"atrac",
-                            fingerprint(QDir(inputs.firmware).filePath("sys/external/flashATRAC.pic"),
-                                        cancel)}}},
+        {"firmware", firmwareFingerprint(inputs.firmware, cancel)},
         {"update", inputs.update.isEmpty() ? QJsonValue() : QJsonValue(fingerprint(inputs.update, cancel))}};
+    if (!discKey.isEmpty())
+        identities["disc_key_sha256"] =
+            QString::fromLatin1(QCryptographicHash::hash(discKey, QCryptographicHash::Sha256).toHex());
     const auto ledger = QDir(session).filePath("state.json");
     rejectLinks(session, ledger);
     QJsonObject state;
@@ -140,8 +196,10 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
     };
     QString game = inputs.game;
     if (QFileInfo(game).isFile()) {
-        DiscImage image(game);
+        DiscImage image(game, discKey);
         const auto plan = image.inspect(cancel);
+        require(!catalogDisc || plan.title == QString::fromLatin1(catalogDisc->title),
+                "The decrypted disc title does not match the catalog.");
         game = QDir(session).filePath("game");
         rejectLinks(session, game);
         stage(
@@ -160,6 +218,7 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
     const auto home = QDir(session).filePath("import");
     rejectLinks(session, home);
     auto executable = QDir(game).filePath("PS3_GAME/USRDIR/EBOOT.BIN");
+    bool packagedUpdate = false;
     if (!inputs.update.isEmpty()) {
         executable = inputs.update;
         QFile updateFile(inputs.update);
@@ -168,6 +227,7 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
         require(updateFile.error() == QFileDevice::NoError, "Cannot read the selected game update.");
         updateFile.close();
         if (magic == Ps3PackageMagic) {
+            packagedUpdate = true;
             const auto update = QDir(home).filePath("dev_hdd0/game/" + title);
             rejectLinks(session, update);
             stage(
@@ -178,10 +238,24 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
     }
     const auto elf = QDir(session).filePath("executable/EBOOT.elf");
     rejectLinks(session, elf);
+    auto keyPath = inputs.keys;
+    const auto keyFile = [&]() {
+        if (keyPath.isEmpty() && inputs.sharedKeys)
+            keyPath = inputs.sharedKeys();
+        return keyPath;
+    };
     stage(
         "prepare executable",
         [&] {
-            const auto bytes = decryptElf(executable, KeyStore::fromFile(inputs.keys), cancel);
+            if (keyPath.isEmpty() && inputs.sharedKeys) {
+                QFile source(executable);
+                require(source.open(QIODevice::ReadOnly), "Cannot read the selected game executable.");
+                const auto header = source.read(12);
+                if (header.size() == 12 && header.startsWith(QByteArrayView("SCE\0\0\0\0\x02", 8)) &&
+                    be16(header, 10) == 1 && !(be16(header, 8) & 0x8000))
+                    keyFile();
+            }
+            const auto bytes = decryptElf(executable, KeyStore::fromFile(keyPath), cancel);
             const auto digest =
                 QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
             hooks.profile(title, digest);
@@ -189,13 +263,41 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
         },
         [&] { return fingerprint(elf, cancel); });
     const auto digest = fileHash(elf, cancel), family = hooks.profile(title, digest);
+    if (family == "quizworld-102-verified") {
+        const auto names = updateAssetNames(title);
+        const QDir origin(QDir(QFileInfo(executable).absolutePath()).filePath("Patched"));
+        if (packagedUpdate) {
+            updateAssetFingerprints(origin, names, cancel);
+        } else {
+            const QDir target(QDir(home).filePath("dev_hdd0/game/" + title + "/USRDIR/Patched"));
+            const auto expectedBanks = updateAssetFingerprints(origin, names, cancel);
+            stage(
+                "stage game update banks",
+                [&] {
+                    for (const auto &name : names) {
+                        const auto file = target.filePath(name);
+                        rejectLinks(session, file);
+                        if (!QFileInfo::exists(file))
+                            atomicWrite(session, file, readFile(origin.filePath(name), 128 * 1024 * 1024), cancel);
+                        require(fileHash(file, cancel) == expectedBanks[name].toString(),
+                                "Prepared 1.02 assets changed. Start a new session.");
+                    }
+                },
+                [&] {
+                    rejectLinks(session, target.absolutePath());
+                    const auto installed = updateAssetFingerprints(target, names, cancel);
+                    require(installed == expectedBanks, "The selected 1.02 update banks changed. Start a new session.");
+                    return installed;
+                });
+        }
+    }
     auto flash = inputs.firmware;
     if (QFileInfo(flash).isFile()) {
         flash = QDir(home).filePath("dev_flash");
         stage(
             "install firmware",
             [&] {
-                extractFirmware(inputs.firmware, home, KeyStore::fromFile(inputs.keys), log, cancel,
+                extractFirmware(inputs.firmware, home, KeyStore::fromFile(keyFile()), log, cancel,
                                 hooks.firmware);
             },
             [&] { return treeFingerprint(flash, cancel); });

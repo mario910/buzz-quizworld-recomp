@@ -43,3 +43,20 @@ if ($saved -notmatch 'did not select a Windows SDK for the x64 build') {
     throw 'The packaged Easy Setup error was missing from the shared log folder.'
 }
 Write-Output 'Packaged Easy Setup reported the missing SDK in the launcher and in its saved setup log.'
+
+$previousTools = $env:BUZZ_NATIVE_TOOLS
+try {
+    $env:BUZZ_NATIVE_TOOLS = Join-Path $root 'missing-native-tools'
+    $env:RECOMPLAUNCHER_DATA = Join-Path $root 'Incomplete installation'
+    $child = Start-Process -FilePath $exe -ArgumentList '--launcher-prepare' -WindowStyle Hidden -PassThru -Wait `
+        -RedirectStandardOutput $log -RedirectStandardError $err
+} finally {
+    $env:BUZZ_NATIVE_TOOLS = $previousTools
+    $env:RECOMPLAUNCHER_DATA = $previousData
+}
+$output = (Get-Content -LiteralPath $log, $err -Raw) -join "`n"
+if ($child.ExitCode -ne 1 -or $output -notmatch 'Extract the complete BuzzSetup Windows ZIP' -or
+    $output -match 'Python|Checking the Windows C\+\+ build tools') {
+    throw "Expected an incomplete package diagnostic before starting a build. Output: $output"
+}
+Write-Output 'Packaged Easy Setup reported the missing native tools.'

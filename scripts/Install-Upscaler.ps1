@@ -3,16 +3,37 @@
 # release (45 MB, GitHub) once, verified by SHA-256; -Archive installs from a
 # local copy of that release instead. Preparation can do the same: tick the
 # upscaler option in Prepare-Buzz.
-param([string]$Runtime = '', [string]$Archive = '')
+param([string]$Runtime = '', [string]$Archive = '', [string]$Python = '')
 $projectRoot = (Split-Path -Parent $PSScriptRoot)
 
 $ErrorActionPreference = 'Stop'
-$toolEnvironment = if($env:BUZZ_TOOL_ENV){$env:BUZZ_TOOL_ENV}else{Join-Path $projectRoot 'toolenv'}
-$python = Join-Path $toolEnvironment 'Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $python)) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
-$arguments = @('-m', 'launcher', '--install-upscaler')
+$launcherArguments = @()
+if (-not $Python) {
+    $launcher = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue
+    if ($launcher) {
+        $Python = $launcher.Source
+        $launcherArguments += '-3'
+    } else {
+        $interpreter = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue
+        if ($interpreter -and $interpreter.Source -notlike '*\Microsoft\WindowsApps\*') {
+            $Python = $interpreter.Source
+        }
+    }
+}
+if (-not $Python) {
+    $previousTools = $env:BUZZ_TOOL_ENV
+    if (-not $previousTools) { $previousTools = Join-Path $projectRoot 'toolenv' }
+    $previousPython = Join-Path $previousTools 'Scripts/python.exe'
+    if (Test-Path -LiteralPath $previousPython -PathType Leaf) { $Python = $previousPython }
+}
+if (-not $Python) { throw 'Install Python for the optional upscaler, or pass -Python with its full path.' }
+$command = Get-Command $Python -CommandType Application
+$arguments = @('-S', '-m', 'launcher', '--install-upscaler')
 if ($Runtime) { $arguments += @('--runtime', (Resolve-Path -LiteralPath $Runtime).Path) }
 if ($Archive) { $arguments += @('--archive', (Resolve-Path -LiteralPath $Archive).Path) }
 Push-Location $projectRoot
-try { & $python @arguments; if ($LASTEXITCODE) { throw 'Upscaler install failed.' } }
+try {
+    & $command.Source @launcherArguments @arguments
+    if ($LASTEXITCODE) { throw 'Upscaler install failed.' }
+}
 finally { Pop-Location }
