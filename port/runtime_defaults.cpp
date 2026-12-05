@@ -69,6 +69,11 @@ X(BUZZ_NATIVE_COMPLETION, "2")
 #endif
 #endif
 #endif
+#if defined(BUZZ_UPDATE_COMPLETION) && !BUZZ_RUNTIME_DEFAULTS && !defined(BUZZ_STANDALONE)
+// 1.02 developer builds carry no runtime_defaults.inc; match the shipped
+// completion mode. The lifted mode 0 hung 3 times in 52 boots.
+X(BUZZ_NATIVE_COMPLETION, "2")
+#endif
 #undef X
 };
 

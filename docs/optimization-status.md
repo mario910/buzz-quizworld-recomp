@@ -181,7 +181,7 @@ Measured on a Ryzen 7 9800X3D (2026-12-05, Vulkan, uncapped animated menu, 58 s 
 | EU 1.00 | native decoder in game | 0.62-0.67 ms per picture, no refusals or slice errors |
 | US 1.00 | `BUZZ_CRI_MPV=2` compare, 1,800 pictures (machine under other load) | no slice errors, worst PSNR 72.4 dB, max difference 1 level; native 0.80 ms against 5.23 ms per picture |
 | EU 1.00 / US 1.00 | boots to the menu with join and settle | 15/15 and 10/10 |
-| 1.02 | boots to the menu | 1 hang in 8 boots without settle or join, 1 in 9 with settle only, 1 in 20 with both: 1.02 keeps a further hang window with the same signature (frame flag 0x701EB380 empty, all chains parked, no SPU busy) |
+| 1.02 | boots to the menu | 45/45 with settle, join and the shipped completion mode 2 (15 of them from the new built-in default). The lifted completion (mode 0) hung 3 times in 52 boots (1 in 8 without settle or join, 1 in 9 with settle only, 1 in 35 with both) (main thread waits on frame flag 0x701EB380 with no bits, all chains parked, no SPU busy). Standalone builds always defaulted to mode 2; non-standalone 1.02 builds had no `runtime_defaults.inc` and ran mode 0, so `port/runtime_defaults.cpp` now defaults them to 2 as well |
 
 No 1.02 scene tested so far issues a CRI decode command (its menu reached the picture entry once, with another command), so 1.02 keeps the lifted decoder by default; its relinked entry (LS 0x3700, layout 1 in `port/native_cri_mpv.cpp`) is generated and can be checked with `BUZZ_CRI_MPV=2`. At run time `BUZZ_CRI_MPV=0`, `SPURS_PUBLISH_IMAGE=-1` and `BUZZ_JOIN_ORDERED=0` restore the original paths.
 
