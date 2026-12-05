@@ -4,21 +4,22 @@
 #   android-menu.sh <tag> [cpu_mask] [limit_C] [extra am args...]
 # MENU_PRESSES=6 presses red six times instead of detecting the menu by an FPS
 # drop (needed once the menu runs at the frame cap).
+# BUZZ_APP=org.buzzrecomp.game.update102 measures the 1.02 APK instead.
 # Prints menu FPS (frame CSV) and process CPU (supervisor task snapshots).
 set -u
 export MSYS_NO_PATHCONV=1
 ADB=${ADB:-adb}; HERE=$(cd "$(dirname "$0")" && pwd)
 TAG=$1; MASK=${2:-31}; LIMIT=${3:-80}; shift $(( $# < 3 ? $# : 3 ))
 OUT="$HERE/../../android-runs/$TAG"; mkdir -p "$OUT"
-P=org.buzzrecomp.game
+P=${BUZZ_APP:-org.buzzrecomp.game}
 $ADB shell am force-stop $P
 $ADB shell input keyevent WAKEUP
 $ADB shell run-as $P touch files/runtime/profile-frames
 $ADB shell run-as $P rm -f files/runtime/frame-times.csv
-$ADB shell "nohup sh /data/local/tmp/buzz-sup.sh $LIMIT 142 /data/local/tmp/buzz-run >/dev/null 2>&1 &"
+$ADB shell "nohup sh /data/local/tmp/buzz-sup.sh $LIMIT 142 /data/local/tmp/buzz-run $P >/dev/null 2>&1 &"
 sleep 1
 mask_args=(); [ "$MASK" != 0 ] && mask_args=(--ei buzz_test_cpu_mask "$MASK")
-$ADB shell am start -n $P/.BuzzActivity --ei buzz_test_seconds 140 --ez buzz_test_skip_intro true \
+$ADB shell am start -n $P/org.buzzrecomp.game.BuzzActivity --ei buzz_test_seconds 140 --ez buzz_test_skip_intro true \
   --ez buzz_test_input_file true "${mask_args[@]}" "$@" >/dev/null
 # Press red until the main menu is up, instead of at fixed times: boot time
 # varies, and a press that lands before the language screen is lost. The
