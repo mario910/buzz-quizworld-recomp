@@ -34,6 +34,7 @@ A simpleperf `cpu-clock` profile ran for 20 s inside each window.
 | v16 | v13 corrected (real command fetch) + boot hang fixes | **30.0** | 33.3 / 36.4 | 84 |
 | v17 | non-generated native sources at -O2 (`buzzNativeOptimization=2`) | **29.9** | 33.3 / 36.6 | 86 |
 | v20 | v17 + NEON radix and record kernels (`buzzSpuRecords`, not kept in the profile) | **30.0** | 33.3 / 37.1 | 82 |
+| v21 | v17 + lane-wise NEON gathers and masked loads (not kept) | **30.0** | 33.3 / 36.7 | 82 |
 
 Findings behind the last rows:
 
@@ -121,6 +122,15 @@ Findings behind the last rows:
   vs 602) and process CPU read 250% (v17: 243%). About 80% of that job's
   time is runtime overhead (libc copies, dynamic TLS, LS accessors, DMA
   submission), not its own arithmetic, so the option stays off.
+- Runtime overhead after v17 is flat. Of all samples: libc copies about 8%
+  (pool lanes 3.5, RSX 1.3, chain walkers 1.5: job image/input staging and
+  DMA), dynamic TLS 3% spread over dozens of call sites (the largest
+  0.19%), guest-memory accessors about 3% in the PPU threads. The AVX2
+  emulation in `geometry_neon_vectors.h` is real geometry work; rewriting
+  its gathers and masked loads to fill lanes directly (no stack round
+  trip) left their inclusive cost unchanged (2.23% vs 2.33%, v21): the
+  scattered loads themselves dominate. Not kept; the gather cases were
+  added to `tests/geometry-neon-vectors-test.cpp`.
 - Rejected: moving the busiest SPU workload threads (audio, image 7, MPEG)
   to the efficiency cores with taskset: 28.6 FPS and 349% CPU, no cooler.
 - Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
