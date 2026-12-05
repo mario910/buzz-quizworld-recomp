@@ -149,6 +149,15 @@ Findings behind the last rows:
   the lifted oracle, every guarded byte rejected without mutation. In the
   game: 29.9 FPS, p95 35.1 ms, 243.8% CPU (v24: 248.7%), spu workload thread
   19.9% → 16.8% of samples; image-7 compare mode had no mismatches.
+- Ranked index remap on ARM64, v26: `renderer_index_packed_fusion.h` gets
+  NEON versions of the byte-swap/min-max and sparse-rank helpers, so the
+  branch-free rank path (sorted unique vertices) replaces the first-use loop
+  that mispredicts on every new vertex. `BUZZ_INDEX_RANK_CHECK=1`: 1.55
+  million menu draws, 0 bad; 30.0 FPS, 241.4% CPU (v25: 243.8%).
+  `buzz_index_packed_spans` was 11% of the RSX thread.
+- Static TLS is not an option for `libmain.so`: bionic refuses to dlopen a
+  library that uses the initial-exec model (probe on the Thor, Android 13),
+  so the ~3% in `tlsdesc_resolver_dynamic` stays spread over its call sites.
 - Rejected (v23): adding the ATRAC entries to `--arm64-local`. The host and
   Thor tests pass, but 2 of 3 game runs corrupted the RSX command buffer
   (float words in the FIFO, "FIFO resync", then the 0x701EB380 freeze). It
