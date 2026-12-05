@@ -82,20 +82,25 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
                        "BUZZ_RENDERER_PIPELINE_LOOKUP", "BUZZ_RENDERER_INDEX_PREPARE",
                        "BUZZ_VK_DESCRIPTOR_WRITES", "BUZZ_VK_DRAW_STATE"):
             options[option] = "ON"
-    # EU 1.00 runtime changes qualified on ARM64 (docs/thor-diagnostics.md),
-    # portable C/C++ with no ISA-specific code. native_ppu is the EU 1.00
-    # scene build on both desktop scripts.
+    # Runtime changes qualified on ARM64 for EU 1.00 (docs/thor-diagnostics.md),
+    # portable C/C++ with no ISA-specific code. Every native desktop build
+    # (EU 1.00 scene adapter, or the US 1.00 / 1.02 studio adapter) uses them;
+    # all three executables run the signal job as image 32.
     #   - signal-job publish settle: closes the job-list boot race (the
     #     desktop also polls guest memory and can be preempted between the
-    #     two atomics);
+    #     two atomics); the ordered slot join is in the completion adapter;
     #   - native CRI MPEG-1 picture decode for the studio monitors (Thor:
-    #     1.25 ms against 8.5 ms per picture; needs the video adapter);
+    #     1.25 ms against 8.5 ms per picture; 9800X3D: 0.62 against ~5 ms).
+    #     EU and US 1.00 share the task image. The 1.02 entry is wired too,
+    #     but no 1.02 scene has issued a decode command yet, so it stays at
+    #     the original decoder there (video_cpu marks the 1.02 video adapter);
     #   - GETLLAR lock trim and lean DMA list PUT (the lean DMA paths are
     #     POSIX only, so the list PUT branch compiles out on Windows).
-    options["BUZZ_SPURS_PUBLISH_SETTLE"] = "ON" if native_ppu else "OFF"
-    options["BUZZ_SPU_ATOMIC_LOCK_TRIM"] = "ON" if native_ppu else "OFF"
-    options["BUZZ_SPU_LIST_PUT_LEAN"] = "ON" if native_ppu else "OFF"
-    options["BUZZ_CRI_MPV"] = "1" if native_ppu and options["PORT_VIDEO_IDCT_SOURCE"] else "0"
+    native_runtime = native_ppu or studio
+    options["BUZZ_SPURS_PUBLISH_SETTLE"] = "ON" if native_runtime else "OFF"
+    options["BUZZ_SPU_ATOMIC_LOCK_TRIM"] = "ON" if native_runtime else "OFF"
+    options["BUZZ_SPU_LIST_PUT_LEAN"] = "ON" if native_runtime else "OFF"
+    options["BUZZ_CRI_MPV"] = "1" if native_runtime and options["PORT_VIDEO_IDCT_SOURCE"] and not video_cpu else "0"
     return options
 
 

@@ -169,7 +169,21 @@ The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS D
 
 ### What the ARM64 work means for x86
 
-Every SIMD kernel qualified on the Thor already has an x86 original that came first: image 7 bulk conversion (AVX2), the ranked index remap (SSE), the localized audio mixer/compressor (`BUZZ_AUDIO_X86_RTZ`) and the result-only float classification (`PORT_RTZ_RESULT_GUARD`, on in every supported desktop build). The NEON versions are ports of those, so there is nothing to rewrite for AVX. The portable EU 1.00 runtime changes of the Thor profile are now also on in EU 1.00 desktop builds (`tools/desktop_adapters.py`, tied to the EU 1.00 scene adapter): `BUZZ_SPURS_PUBLISH_SETTLE` (the job-list boot race), `BUZZ_CRI_MPV=1` (native studio-monitor MPEG-1 decode, when the video adapter is built), `BUZZ_SPU_ATOMIC_LOCK_TRIM` and `BUZZ_SPU_LIST_PUT_LEAN` (the lean DMA paths are POSIX only, so on Windows the list PUT branch compiles out). The patched runtime and the decoder build with clang-cl, and the decoder test passes on x86 Windows and Linux; no desktop FPS/CPU A/B has been run for them yet. At run time `BUZZ_CRI_MPV=0` restores the lifted decoder and `SPURS_PUBLISH_IMAGE=-1` disables the settle.
+Every SIMD kernel qualified on the Thor already has an x86 original that came first: image 7 bulk conversion (AVX2), the ranked index remap (SSE), the localized audio mixer/compressor (`BUZZ_AUDIO_X86_RTZ`) and the result-only float classification (`PORT_RTZ_RESULT_GUARD`, on in every supported desktop build). The NEON versions are ports of those, so there is nothing to rewrite for AVX.
+
+The portable runtime changes of the Thor profile are on in every native desktop build (`tools/desktop_adapters.py`: the EU 1.00 scene adapter or the US 1.00 / 1.02 studio adapter, Windows and Linux): `BUZZ_SPURS_PUBLISH_SETTLE`, `BUZZ_SPU_ATOMIC_LOCK_TRIM`, `BUZZ_SPU_LIST_PUT_LEAN` (the lean DMA paths are POSIX only, so on Windows the list PUT branch compiles out) and, for EU and US 1.00, `BUZZ_CRI_MPV=1`. The ordered slot join (`port/native_join.h`) is now generated for all three executables; the US 1.00 (0x26A4D0) and 1.02 (0x26C030) joins are the EU function relinked.
+
+Measured on a Ryzen 7 9800X3D (2026-12-05, Vulkan, uncapped animated menu, 58 s window, quiet machine):
+
+| Executable | Check | Result |
+|---|---|---|
+| EU 1.00 | ABBAAB, A = defaults, B = `BUZZ_CRI_MPV=0 SPURS_PUBLISH_IMAGE=-1` | A 145.6/153.6/153.3 FPS, 35.6/34.2/34.0 ms CPU per frame; B 148.3/150.8/149.9 FPS, 35.3/34.7/35.1 ms. About +1% FPS and -1% CPU per frame (+2.5% / -2.6% without the first, warm-up run) |
+| EU 1.00 | native decoder in game | 0.62-0.67 ms per picture, no refusals or slice errors |
+| US 1.00 | `BUZZ_CRI_MPV=2` compare, 1,800 pictures (machine under other load) | no slice errors, worst PSNR 72.4 dB, max difference 1 level; native 0.80 ms against 5.23 ms per picture |
+| EU 1.00 / US 1.00 | boots to the menu with join and settle | 15/15 and 10/10 |
+| 1.02 | boots to the menu | 1 hang in 8 boots without settle or join, 1 in 9 with settle only, 1 in 20 with both: 1.02 keeps a further hang window with the same signature (frame flag 0x701EB380 empty, all chains parked, no SPU busy) |
+
+No 1.02 scene tested so far issues a CRI decode command (its menu reached the picture entry once, with another command), so 1.02 keeps the lifted decoder by default; its relinked entry (LS 0x3700, layout 1 in `port/native_cri_mpv.cpp`) is generated and can be checked with `BUZZ_CRI_MPV=2`. At run time `BUZZ_CRI_MPV=0`, `SPURS_PUBLISH_IMAGE=-1` and `BUZZ_JOIN_ORDERED=0` restore the original paths.
 
 ## Steam Deck scoped audio arithmetic experiment
 

@@ -1,5 +1,6 @@
 #pragma once
-// Ordered slot join for the job-list manager (EU 1.00 0x269C08).
+// Ordered slot join for the job-list manager (EU 1.00 0x269C08, US 1.00
+// 0x26A4D0, 1.02 0x26C030: the same function relinked).
 //
 // The game joins a slot's lap by waiting on bit 0 of the slot's completion
 // flag (slot + 0x600, auto clear) and only then taking the manager mutex to

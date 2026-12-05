@@ -19,12 +19,20 @@ PROFILES = (
 )
 
 
-# Slot join (see port/native_join.h): reviewed for EU 1.00 only. Other
-# profiles keep the original join.
+# Slot join (see port/native_join.h). The US 1.00 and 1.02 joins are the EU
+# 1.00 function relinked: the same instructions with other addresses (1.02
+# lacks one alignment nop). try_wait is the event-flag stub each executable's
+# completion function (PROFILES entry) calls first.
 JOIN_PROFILES = {
     "100": dict(join="00269C08", pin="cf2beed6811f7c54042c58852a13d281491e0ec1755b496c225630869a54dbd5",
                 wait="00267EC0", lock="006A64D4", unlock="006A64F4", try_wait="006A4214", retire="00268028",
                 wait_lr="00269C70", lock_lr="00269C80", retire_lr="00269C8C", unlock_lr="00269CA0"),
+    "us100": dict(join="0026A4D0", pin="a6cef8029f1782cdf96e88754db0f92dd0e5422bbf5e728bb64ff241312e013f",
+                  wait="00268788", lock="006A56E4", unlock="006A5704", try_wait="006A3444", retire="002688F0",
+                  wait_lr="0026A538", lock_lr="0026A548", retire_lr="0026A554", unlock_lr="0026A568"),
+    "102": dict(join="0026C030", pin="7974e004cbbf4542eeaeeb0a4973b5b73244f24151b80c4c6b3c4866de68cb09",
+                wait="0026A66C", lock="0068F38C", unlock="0068F3AC", try_wait="0068CF6C", retire="0026A7C4",
+                wait_lr="0026C094", lock_lr="0026C0A4", retire_lr="0026C0B0", unlock_lr="0026C0C4"),
 }
 
 

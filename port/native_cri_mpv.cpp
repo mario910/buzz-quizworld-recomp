@@ -1,8 +1,8 @@
 // Native picture decode for the CRI Sofdec MPEG task (SPU image 8 in the EU
-// 1.00 executable; LS function 0x36D0 of the lifted image, generated as a
-// wrapper by tools/codegen/generate-video-idct.py).
+// and US 1.00 executables, LS function 0x36D0; 0x3700 in 1.02), generated as
+// a wrapper by tools/codegen/generate-video-idct.py.
 //
-// The lifted task loop calls 0x36D0 with r3 = the picture command EA. For a
+// The lifted task loop calls the entry with r3 = the picture command EA. For a
 // decode command (word 0 == 2) the original fetches the stream headers, then
 // claims slices one at a time with an atomic fetch_add on the work area's
 // counter (GETLLAR/PUTLLC), decodes each slice and PUTs the rows into the
@@ -106,11 +106,21 @@ u128 splat(uint32_t x) { u128 v; v._u32[0] = v._u32[1] = v._u32[2] = v._u32[3] =
 // PUT. Without this one the detector first throttles the task (1 ms per
 // transfer) and after 30 s halts it, and the game then waits forever on the
 // task's event flag (seen as a hang when a round starts).
-void fetch_command(spu_context* ctx, uint32_t commandEa)
+//
+// The 1.02 executable (and its four regional updates) carries the same task
+// relinked: picture entry LS 0x3700 instead of 0x36D0 and these four LS data
+// addresses moved. Code and guest-memory formats are the same.
+struct Layout { uint32_t argSave, pointerSlot, pointerValue, command; };
+constexpr Layout layouts[] = {
+    {0x32B10, 0x29A00, 0x285D0, 0x29A80},  // 0: EU/US 1.00, image at 0x80A080
+    {0x32420, 0x29180, 0x27C70, 0x29200},  // 1: 1.02, image at 0x7F1E80
+};
+
+void fetch_command(spu_context* ctx, uint32_t commandEa, const Layout& l)
 {
-    spu_ls_write128(ctx, 0x32B10, ctx->gpr[5]);
-    spu_ls_write128(ctx, 0x29A00, splat(0x285D0));
-    spu_wrch(ctx, MFC_LSA, splat(0x29A80));
+    spu_ls_write128(ctx, l.argSave, ctx->gpr[5]);
+    spu_ls_write128(ctx, l.pointerSlot, splat(l.pointerValue));
+    spu_wrch(ctx, MFC_LSA, splat(l.command));
     spu_wrch(ctx, MFC_EAH, splat(0));
     spu_wrch(ctx, MFC_EAL, splat(commandEa));
     spu_wrch(ctx, MFC_Size, splat(80));
@@ -161,14 +171,14 @@ void count(unsigned pictures, unsigned refused, unsigned errors, int type, doubl
     if (mode() == 1 && n && (n <= 2 || n % 600 == 0)) report_locked();
 }
 
-bool native_picture(spu_context* ctx, uint32_t commandEa)
+bool native_picture(spu_context* ctx, uint32_t commandEa, const Layout& layout)
 {
     const auto t0 = Clock::now();
     GuestMem mem{vm_base};
     cri_mpv::Decoder<GuestMem> d;
     d.tab = tables(); d.mem = &mem;
     if (!d.prepare(commandEa)) { log_refusal(d, commandEa); count(0, 1, 0, 0, 0); return false; }
-    fetch_command(ctx, commandEa);
+    fetch_command(ctx, commandEa, layout);
     for (;;) {
         const uint32_t i = claim(ctx, d.workArea + 0x80);
         if (i >= d.sliceCount) break;
@@ -235,13 +245,14 @@ bool compare_picture(spu_context* ctx, uint32_t commandEa, void (*reference)(spu
 
 // Returns nonzero when the call was handled (the caller then returns to the
 // link register); zero runs the original.
-extern "C" int buzz_cri_mpv_picture(spu_context* ctx, void (*reference)(spu_context*))
+extern "C" int buzz_cri_mpv_picture(spu_context* ctx, void (*reference)(spu_context*), int layout)
 {
     const int m = mode();
     if (m != 1 && m != 2) return 0;
+    if (layout < 0 || layout >= (int)(sizeof layouts / sizeof layouts[0])) return 0;
     // r3 = the task context's quadword {EAH, EAL, ...}: the command's 64-bit EA.
     if (ctx->gpr[3]._u32[0] != 0) return 0;
     const uint32_t commandEa = ctx->gpr[3]._u32[1];
     if (!vm_base || commandEa < 0x10000u || commandEa > 0xFFFFFF00u || cri_mpv::be32(vm_base + commandEa) != 2) return 0;
-    return m == 1 ? native_picture(ctx, commandEa) : compare_picture(ctx, commandEa, reference);
+    return m == 1 ? native_picture(ctx, commandEa, layouts[layout]) : compare_picture(ctx, commandEa, reference);
 }
