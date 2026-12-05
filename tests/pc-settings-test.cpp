@@ -45,7 +45,7 @@ int main() {
         menu.navigate(MenuAction::up);check(menu.setting_row(menu.selection())==row_quit);
         menu.navigate(buzzer_menu_action(8));check(menu.tabs_focused());
         std::array<bool,row_settings_count> reachable{};
-        for(int tab=0;tab<int(MenuTab::count);++tab){
+        for(int tab=0;tab<menu.tab_count();++tab){
             menu.set_tab(MenuTab(tab));check(menu.option_rows()<=6&&menu.rows()<=9);
             menu.navigate(buzzer_menu_action(1));
             for(int row=0;row<menu.rows();++row){
@@ -59,6 +59,16 @@ int main() {
             check(menu.setting_row(menu.option_rows()+2)==row_quit);
         }
         for(bool found:reachable)check(found);
+        MenuModel trophies(true,15);
+        trophies.navigate(MenuAction::toggle);
+        trophies.navigate(MenuAction::left);
+        check(trophies.tab()==MenuTab::trophies&&trophies.page()==MenuPage::trophies);
+        trophies.navigate(MenuAction::accept);
+        for(int row=0;row<15;++row){
+            check(trophies.selection()==row&&trophies.setting_row(row)==-1);
+            trophies.navigate(MenuAction::down);
+        }
+        check(trophies.setting_row(trophies.selection())==row_save);
         menu.select_setting(row_performance_overlay);check(menu.tab()==MenuTab::general&&menu.setting_row(menu.selection())==row_performance_overlay);
         menu.select_setting(row_render_scale);check(menu.tab()==MenuTab::display&&menu.setting_row(menu.selection())==row_render_scale);
         menu.select_setting(row_texture_auto);check(menu.tab()==MenuTab::graphics&&menu.setting_row(menu.selection())==row_texture_auto);
