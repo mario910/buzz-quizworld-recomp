@@ -40,6 +40,8 @@
 #endif
 #ifdef __ANDROID__
 #include <SDL_system.h>
+#include <SDL_messagebox.h>
+#include <string>
 #include <android/log.h>
 #endif
 #include <stdexcept>
@@ -829,6 +831,9 @@ extern "C" void buzz_print_runtime_defaults();
 extern "C" int buzz_android_apply_diagnostic_affinity();
 extern "C" void buzz_android_apply_cpu_policy();
 extern "C" const char* buzz_android_cpu_policy_summary();
+#ifdef BUZZ_ANDROID_GAME_MODULE
+std::string buzz_game_module_load();
+#endif
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
 #ifdef BUZZ_STANDALONE
@@ -920,6 +925,15 @@ int main(int argc, char** argv)
     }
     // Ordinary launches: keep the heavy threads off the efficiency cores.
     buzz_android_apply_cpu_policy();
+#ifdef BUZZ_ANDROID_GAME_MODULE
+    // Split build: the lifted game is a device-built module; nothing below
+    // may touch the function table or game hooks before it is loaded.
+    if (const std::string error = buzz_game_module_load(); !error.empty()) {
+        std::fprintf(stderr, "[boot] %s\n", error.c_str());
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Buzz!", error.c_str(), nullptr);
+        return 4;
+    }
+#endif
 #endif
     if (argc == 2 && strcmp(argv[1], "--runtime-defaults") == 0) {
         buzz_print_runtime_defaults();

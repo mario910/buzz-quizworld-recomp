@@ -335,6 +335,40 @@ Use the same signing identity for updates; an incompatible signature cannot
 update in place. Do not uninstall or clear app data merely to compare builds.
 Startup failures before native logs are opened use the `Buzz` logcat tag.
 
+### Experimental: shell APK with a device-built game module
+
+`-PbuzzGameModule=true` builds `libmain.so` as a shell: the runtime, renderer,
+input and UI, without the lifted game. Every source under `buzzWorkspace`
+(except the SDK-derived HLE NID table) moves to the `libbuzzgame` CMake target
+(`cmake/BuzzAndroidGameModule.cmake`). That target is `EXCLUDE_FROM_ALL`; it
+exists so `compile_commands.json` carries its exact compile commands. At start
+the shell loads `files/game/libbuzzgame.so` (`BUZZ_GAME_MODULE` overrides the
+path), copies the game's function table and forwards the few game functions
+the runtime calls (`port/game_module.cpp`). The shell is linked with
+`-z global` and the whole runtime archive, so the module resolves its runtime
+symbols, and header-defined weak globals, against the shell.
+
+Link the module against the shell's `libmain.so`:
+
+```sh
+clang++ --target=aarch64-none-linux-android29 -fuse-ld=lld -shared \
+  -Wl,-soname,libbuzzgame.so -o libbuzzgame.so <game objects> \
+  -L<dir with libmain.so> -lmain -llog -static-libstdc++ -Wl,--gc-sections -Wl,--no-undefined
+adb shell run-as "$app" sh -c 'mkdir -p files/game && cp /data/local/tmp/libbuzzgame.so files/game/'
+```
+
+Results on the AYN Thor (US 1.00, `mobile-cpu`, menu run):
+
+| Build | Shell APK | FPS | CPU | Notes |
+|---|---|---|---|---|
+| Split | 6.3 MB | 30.03 | 253.1% | module compiled and linked on the phone |
+| Monolithic | — | 30.03 | 249.9% | the same profile as one `libmain.so` |
+
+Compiling the 92 module sources on the phone with an on-device clang 21 took
+about 6 minutes (`-j6`); linking takes about 1 second. The shell is still
+configured from one game's workspace (`ppu_recomp.h`, family defines), so
+it is not yet a single APK for every game version.
+
 ## 6. Touch controls, Turnip and lifecycle
 
 The right-hand local buzzer has the physical order **red BUZZ, blue, orange,

@@ -64,6 +64,8 @@ if (nativeImage39Bounds && !neonJobFp) {
 }
 def neonGeometry = providers.gradleProperty('buzzNeonGeometry').map { it.toBoolean() }.getOrElse(false)
 def neonGeometryDriver = providers.gradleProperty('buzzNeonGeometryDriver').map { it.toBoolean() }.getOrElse(false)
+// Split build: the APK carries the runtime shell; the lifted game is compiled on the device.
+def gameModule = providers.gradleProperty('buzzGameModule').map { it.toBoolean() }.getOrElse(false)
 def neonHostGeometry = providers.gradleProperty('buzzNeonHostGeometry').map { it.toBoolean() }.getOrElse(false)
 def neonVideoIdct = providers.gradleProperty('buzzNeonVideoIdct').map { it.toBoolean() }.getOrElse(false)
 def rendererCpuRefinements = providers.gradleProperty('buzzRendererCpuRefinements').map { it.toBoolean() }.getOrElse(false)
@@ -241,7 +243,9 @@ android {
                     "-DPORT_IMAGE39_SOURCE=${image39}", "-DPORT_IMAGE40_SOURCE=${image40}",
                     "-DBUZZ_IMAGE39_NATIVE_REQUEST=${nativeImage39Request ? 'ON' : 'OFF'}",
                     "-DBUZZ_IMAGE39_NATIVE_BOUNDS=${nativeImage39Bounds ? 'ON' : 'OFF'}",
-                    "-DPORT_GEOMETRY_SOURCE=${geometry}", "-DPORT_IMAGE7_COMPARE=${compareImage7 ? 'ON' : 'OFF'}"
+                    "-DPORT_GEOMETRY_SOURCE=${geometry}", "-DPORT_IMAGE7_COMPARE=${compareImage7 ? 'ON' : 'OFF'}",
+                    "-DBUZZ_ANDROID_GAME_MODULE=${gameModule ? 'ON' : 'OFF'}",
+                    "-DBUZZ_GAME_WORKSPACE=${workspace}"
                 if (hostPython != null) {
                     arguments "-DPython3_EXECUTABLE=${hostPython}"
                 }

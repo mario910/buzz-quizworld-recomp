@@ -654,7 +654,8 @@ if(ANDROID)
     target_sources(${PROJECT_NAME} PRIVATE android_controls.cpp android_diagnostics.cpp)
     target_link_libraries(${PROJECT_NAME} PRIVATE buzz_vulkan)
     option(BUZZ_ANDROID_LIMIT_EXPORTS "Expose only the Android JNI/SDL entry points, not lifted code or static dependency internals" ON)
-    if(BUZZ_ANDROID_LIMIT_EXPORTS)
+    option(BUZZ_ANDROID_GAME_MODULE "Build libmain as the APK shell; the lifted game becomes libbuzzgame.so, built on the device" OFF)
+    if(BUZZ_ANDROID_LIMIT_EXPORTS AND NOT BUZZ_ANDROID_GAME_MODULE)
         # SDL dynamically resolves SDL_main; Android resolves our JNI names.
         # Everything else is internal to this DSO, including the SDK's weak
         # fallbacks and their game-owned strong replacements. GPU driver hooks
@@ -1295,3 +1296,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzNativeImage38.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuAtomicLock.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuListPutLean.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpursPublishSettle.cmake")
+# Last: partitions the final source list of the Android target.
+if(ANDROID AND BUZZ_ANDROID_GAME_MODULE)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzAndroidGameModule.cmake")
+endif()
