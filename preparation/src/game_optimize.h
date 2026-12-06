@@ -44,7 +44,10 @@ AudioSources audioKernels(const Workspace &w, bool update102, bool x86Rtz, bool 
 QString stagef(const Workspace &w, bool updateHost);
 QString geometryPhase2(const Workspace &w);
 QString geometryPhase3(const Workspace &w);
-// EU 1.00 scene kernels, or the US 1.00/1.02 completion and studio adapters.
+// Native completion, slot selector and slot join, then the regional kernels.
 PpuAdapters ppuAdapters(const Workspace &w, bool scene, bool studio);
+// Regional PPU scene, job and studio kernels bound by reviewed native
+// signatures; completion is the completion adapter replacing its chunk.
+void regionalKernels(const Workspace &w, const QString &completion, PpuAdapters &adapters);
 } // namespace opt
 } // namespace prepare

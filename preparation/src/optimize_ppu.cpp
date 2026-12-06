@@ -182,6 +182,7 @@ void BUZZ_COMPLETION_FN(ppu_context* ctx) {
 PpuAdapters ppuAdapters(const Workspace &w, bool, bool) {
     PpuAdapters adapters;
     adapters.completion = completion(w);
+    regionalKernels(w, adapters.completion, adapters);
     return adapters;
 }
 } // namespace prepare::opt

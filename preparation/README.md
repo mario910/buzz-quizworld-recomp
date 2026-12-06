@@ -349,9 +349,15 @@ native completion, slot selector and ordered slot join. Each adapter checks
 SHA-256 pins on its input and stops on a mismatch. For EU and US 1.00, the SPU
 and geometry outputs are byte-identical to the Python generators. The PPU
 completion bodies are pinned on the native lift and were reviewed
-instruction by instruction against the Python lift. The regional PPU scene and
-studio kernels are not yet ported: the native lift splits and lowers those
-functions differently. Put the native prerequisites under
+instruction by instruction against the Python lift. The regional PPU scene,
+job, transform and studio kernels are bound by normalized native body
+signatures. The binder writes them to `analysis/native-regional-ppu` with a
+`mapping.json` report. Coverage is the same as the Python generator: 22
+kernels on EU 1.00 and 1.02, and 19 on US 1.00. Each native edit matches the
+Python edit of the same function. The native lift places the studio commands
+and the end of the animation-slot scan in separate functions. The binder
+identifies the commands by their reviewed case bodies and reaches the scan's
+exit through a trampoline. Put the native prerequisites under
 `native-tools/` in the source directory, or set `BUZZ_NATIVE_TOOLS` for the
 wizard. The directory needs `shader/` (installed glslang 15.1.0 and
 SPIRV-Tools optimizer), `vulkan/include/vulkan/` and `imgui/`. On Windows it
