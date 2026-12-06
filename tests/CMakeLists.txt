@@ -42,16 +42,27 @@ buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sess
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)
 buzz_test(buzzer-hid SOURCES buzzer-hid-test.cpp)
+buzz_test(buzzer-protocol SOURCES buzzer-protocol-test.cpp)
 buzz_test(sony-pad SOURCES sony-pad-test.cpp ${root}/port/buzzer_input_config.cpp)
 buzz_test(answer-hints SOURCES answer-hints-test.cpp)
 buzz_test(pc-settings SOURCES pc-settings-test.cpp LIBRARIES buzz_port_settings)
 if(WIN32)
     buzz_test(buzzer-hid-win32 SOURCES buzzer-hid-win32-test.cpp)
+    buzz_test(buzzer-winusb SOURCES buzzer-winusb-test.cpp LIBRARIES cfgmgr32 advapi32 ole32)
     buzz_test(buzzer-host-menu SOURCES buzzer-host-menu-test.cpp LIBRARIES buzz_port_settings)
 endif()
 
 # Tests of the PS3Recomp SDK host layer need the ps3recomp submodule.
 if(EXISTS "${root}/ps3recomp/libs/system/host_controls.c")
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include("${root}/port/trophy_ids.cmake")
+        buzz_test(trophy-bridge SOURCES trophy-bridge-test.cpp ${root}/port/trophy_bridge.cpp
+            INCLUDES "${CMAKE_CURRENT_BINARY_DIR}" ${root}/port ${root}/ps3recomp/include
+                ${root}/ps3recomp/runtime/ppu ${root}/ps3recomp/libs/network
+                ${root}/ps3recomp/libs/system)
+        add_test(NAME trophy-bridge-standalone COMMAND trophy_bridge_test standalone)
+        set_tests_properties(trophy-bridge trophy-bridge-standalone PROPERTIES TIMEOUT 10)
+    endif()
     buzz_test(game-host-paths SOURCES game-host-paths-test.cpp ${root}/ps3recomp/libs/system/cellGame.c
               INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/libs/system)
     add_library(buzz_host_controls STATIC ${root}/ps3recomp/libs/system/host_controls.c)

@@ -1,5 +1,6 @@
 """Rebuild a prepared standalone game using its installed disc, firmware and ELF."""
 from contextlib import contextmanager
+import errno
 import json
 import os
 from pathlib import Path
@@ -8,8 +9,8 @@ import tempfile
 
 from . import model, update_sources
 from .game_profiles import identify
-from .setup_pipeline import (build_workspace, check_cancel, fingerprint,
-                             reject_links_below)
+from .setup_pipeline import (build_workspace, check_cancel, fingerprint, install_root,
+                             launcher_data, prepared_game_directory, reject_links_below)
 
 
 @contextmanager
@@ -97,7 +98,86 @@ def install_build(dist, exe, elf_hash):
             raise
 
 
-def update_game(project, dist, jobs, log, cancel):
+def move_prepared_game(installed, destination):
+    """Adopt an earlier prepared game and preserve its emulated user data."""
+    legacy_data = installed / "runtime/gamedata"
+    data = destination.parent / "saves"
+    reject_links_below(installed.parent, legacy_data)
+    reject_links_below(destination.parent, data)
+    if installed != destination:
+        move_game_directory(installed, destination)
+        legacy_data = destination / "runtime/gamedata"
+    if legacy_data.is_dir():
+        if os.path.lexists(data):
+            return legacy_data
+        legacy_data.rename(data)
+    return None
+
+
+def move_game_directory(installed, destination):
+    """Move a complete install without splitting its runtime and saves."""
+    reject_links_below(installed.parent, installed)
+    reject_links_below(destination.parent, destination)
+    if os.path.lexists(destination):
+        raise ValueError(f"Move the incomplete game folder before upgrading: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # A concurrent publication leaves a nonempty directory that rename cannot replace.
+        installed.rename(destination)
+    except OSError as error:
+        if error.errno == errno.EXDEV:
+            raise ValueError(f"The existing game and launcher data must be on the same drive to move {installed}.") from error
+        raise ValueError(f"Could not move the prepared game to {destination}. Close Buzz and retry. The original game folder is still at {installed}.") from error
+
+
+def archive_legacy_logs(project, dist, log):
+    install = install_root(project)
+    sources = (
+        (dist / "runtime/game.log", "game.log"),
+        (dist / "runtime/game-error.log", "game-error.log"),
+        (project / "runtime/setup/build-logs", "build"),
+    )
+    archive = None
+    for source, name in sources:
+        if not os.path.lexists(source):
+            continue
+        try:
+            reject_links_below(install, source)
+            if archive is None:
+                logs = install / "logs"
+                reject_links_below(install, logs)
+                logs.mkdir(exist_ok=True)
+                archive = Path(tempfile.mkdtemp(prefix="legacy-", dir=logs))
+                log(f"Older logs: {archive}")
+            source.rename(archive / name)
+        except (OSError, ValueError) as error:
+            log(f"Could not move {source}. The original log is still there: {error}")
+
+
+def update_standalone_game(project, jobs, log, cancel, *, bundled_only=False):
+    project = Path(project).resolve(strict=True)
+    dist = prepared_game_directory(project)
+    install = install_root(project)
+    if install == project or launcher_data(project) is not None:
+        return update_game(project, dist, jobs, log, cancel, bundled_only=bundled_only)
+
+    destination = install / "game"
+    reject_links_below(install, dist)
+    if dist == project / "dist" and os.path.lexists(destination):
+        raise ValueError(f"Move the incomplete game folder before upgrading: {destination}")
+
+    updated = update_game(project, dist, jobs, log, cancel, bundled_only=bundled_only)
+    if dist == project / "dist":
+        check_cancel(cancel)
+        # Windows cannot rename the prepared folder while its runtime lock is open.
+        move_game_directory(dist, destination)
+        dist = destination
+        log(f"Moved the prepared game, including saves and settings, to {dist}")
+    archive_legacy_logs(project, dist, log)
+    return updated
+
+
+def update_game(project, dist, jobs, log, cancel, *, bundled_only=False):
     project = Path(project).resolve(strict=True)
     dist = Path(dist).resolve(strict=True)
     runtime = dist / "runtime"
@@ -120,10 +200,13 @@ def update_game(project, dist, jobs, log, cancel):
         host.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="update-", dir=host) as temp:
             workspace = Path(temp)
-            revision = update_sources.select(project, workspace, installed.get("source_revision"), log)
-            if revision and revision == installed.get("source_revision"):
-                log("The installed game already uses these sources.")
-                return
+            if bundled_only:
+                revision, tag = update_sources.bundled_upgrade(project, workspace, installed)
+            else:
+                revision, tag = update_sources.select(project, workspace, installed.get("source_revision"), log)
+            if (revision or bundled_only) and revision == installed.get("source_revision"):
+                log("No game update is needed.")
+                return False
             extra = []
             pgo_hash = installed.get("pgo_profile_sha256")
             if os.name != "nt" and pgo_hash:
@@ -138,6 +221,9 @@ def update_game(project, dist, jobs, log, cancel):
             manifest = manifest_for(built, elf_hash)
             if revision:
                 manifest["source_revision"] = revision
+                if tag:
+                    manifest["source_release"] = tag
                 model.atomic_text(built.parent / "game-build.json", json.dumps(manifest))
             install_build(dist, built, elf_hash)
     log("Game updated. Your existing profiles, saves and settings are ready to use.")
+    return True

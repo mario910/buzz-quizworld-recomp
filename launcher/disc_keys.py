@@ -11,7 +11,7 @@ class DiscKey:
     key_sha256: str
 
 
-# Redump disc records 76597, 32130, 58234 and 33376. The key digests
+# Redump disc records 76597, 32130, 58234, 33376, 60151 and 102429. The key digests
 # match both Redump's PS3 disc key set and the pinned TSV below.
 DISCS = {
     (8191868928, "888beae930fbf70ae3d832c90a3b5462ee248c2f"):
@@ -22,6 +22,10 @@ DISCS = {
         DiscKey("BCES00645", "27c6e4e500b7f57f2dbee4ba09a35d8daecc7084b4a6446de9208305dee684d8"),
     (2112487424, "2e9814388f3bf1816d07d2792f8c390b9d51dc8a"):
         DiscKey("BCUS98209", "6152fba83463a23c847d2af3795da8e5f6da47466eff652e8fc31349acc004c9"),
+    (5764218880, "a257d1cd1526b62336c7208f1435a7d3ceeda418"):
+        DiscKey("BCES00440", "e7eeb591ccbb1307ba9544af9435dc9338d7d8fe5e373f544cefeb69ea55ba55"),
+    (8504475648, "59d5b2fffe5ad738ed892a8473e1c3dd3cfc48df"):
+        DiscKey("BCES00646", "8c64af61c460c781b201dd53e168f4817fbab26020b4d69d9fcad5eabaa70617"),
 }
 
 CATALOG_URL = ("https://raw.githubusercontent.com/DevYukine/rom-converto/"

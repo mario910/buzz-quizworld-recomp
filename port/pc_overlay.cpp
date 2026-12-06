@@ -8,6 +8,9 @@
 #include "phone_server.h"
 #include "answer_hints.h"
 #include "buzzer_input.h"
+#ifdef BUZZ_PC_TROPHIES
+#include "trophy_progress.h"
+#endif
 #include "../third_party/qrcodegen/qrcodegen.hpp"
 #include "ps3emu/host_overlay.h"
 #include "ps3emu/host_controls.h"
@@ -52,10 +55,16 @@ constexpr unsigned SYSUTIL_DRAWING_BEGIN=0x0121,SYSUTIL_DRAWING_END=0x0122,
     SYSUTIL_SYSTEM_MENU_OPEN=0x0131,SYSUTIL_SYSTEM_MENU_CLOSE=0x0132;
 
 namespace {
-#ifdef BUZZ_STUDIO_CONTROLS
-buzz_pc::MenuModel menu(true);
+#ifdef BUZZ_PC_TROPHIES
+constexpr int trophy_count=buzz_trophies::count;
+buzz_trophies::Toast trophy_toast;
 #else
-buzz_pc::MenuModel menu(false);
+constexpr int trophy_count=0;
+#endif
+#ifdef BUZZ_STUDIO_CONTROLS
+buzz_pc::MenuModel menu(true,trophy_count);
+#else
+buzz_pc::MenuModel menu(false,trophy_count);
 #endif
 buzz_pc::Preferences preferences;
 buzz_input::Config input;
@@ -220,6 +229,7 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==buzz_pc::row_quit)menu.show(MenuPage::quit_confirm);
         return;
     }
+    if(menu.page()==MenuPage::trophies)return;
     if(menu.page()==MenuPage::quit_confirm) {
         if(!accept)return;
         if(row==0)menu.back();
@@ -583,6 +593,73 @@ float menu_scale(float height) {
     }
     return ui_scale;
 }
+#ifdef BUZZ_PC_TROPHIES
+void draw_trophy_rows(uint64_t earned,float ui,bool scroll_selection) {
+    auto* font=ImGui::GetFont();
+    for(int row=0;row<trophy_count;++row){
+        const auto& trophy=buzz_trophies::catalog[row];
+        const bool unlocked=(earned&trophy.bit())!=0;
+        const bool selected=!menu.tabs_focused()&&menu.selection()==row;
+        ImGui::PushID(row);
+        const auto at=ImGui::GetCursorScreenPos();
+        const float width=ImGui::GetContentRegionAvail().x,height=78*ui,pad=13*ui;
+        ImGui::PushStyleColor(ImGuiCol_Header,ImVec4(.28f,.15f,.50f,1));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered,ImVec4(.25f,.19f,.43f,1));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive,ImVec4(.36f,.20f,.57f,1));
+        auto* draw=ImGui::GetWindowDrawList();
+        draw->AddRectFilled(at,ImVec2(at.x+width,at.y+height),IM_COL32(29,29,53,255),8*ui);
+        if(ImGui::Selectable("##trophy",selected,ImGuiSelectableFlags_None,ImVec2(width,height)))
+            menu.select(row);
+        ImGui::PopStyleColor(3);
+        if(selected&&scroll_selection)ImGui::SetScrollHereY(.5f);
+        const char* state=unlocked?"Unlocked":"Locked";
+        const float state_size=14*ui;
+        const float state_width=font->CalcTextSizeA(state_size,FLT_MAX,0,state).x;
+        const float title_width=font->CalcTextSizeA(20*ui,FLT_MAX,0,trophy.title).x;
+        const float title_size=20*ui*std::clamp((width-state_width-3*pad)/std::max(title_width,1.0f),.5f,1.0f);
+        draw->PushClipRect(at,ImVec2(at.x+width,at.y+height),true);
+        draw->AddText(font,title_size,ImVec2(at.x+pad,at.y+9*ui),IM_COL32(245,242,255,255),trophy.title);
+        draw->AddText(font,state_size,ImVec2(at.x+width-pad-state_width,at.y+12*ui),
+            unlocked?IM_COL32(255,215,119,255):IM_COL32(180,178,205,255),state);
+        draw->AddText(font,16*ui,ImVec2(at.x+pad,at.y+36*ui),IM_COL32(213,209,231,255),
+            trophy.description,nullptr,std::max(1.0f,width-2*pad));
+        draw->PopClipRect();
+        ImGui::PopID();
+    }
+}
+
+void draw_trophy_toast(const buzz_trophies::Trophy& trophy,uint64_t remaining) {
+    const auto size=ImGui::GetIO().DisplaySize;
+    if(size.x<240||size.y<130)return;
+    const float ui=std::min(menu_scale(size.y),size.x/420.0f);
+    const float fade=std::min({1.0f,float(remaining)/260.0f,
+        float(buzz_trophies::Toast::duration_ms-remaining)/160.0f});
+    const auto color=[fade](int r,int g,int b,int a=255){return IM_COL32(r,g,b,int(a*fade));};
+    const float width=350*ui,height=72*ui,margin=20*ui;
+    const ImVec2 high(size.x-margin,size.y-margin+(1-fade)*9*ui);
+    const ImVec2 low(high.x-width,high.y-height);
+    auto* draw=ImGui::GetForegroundDrawList();
+    draw->AddRectFilled(ImVec2(low.x,low.y+4*ui),ImVec2(high.x,high.y+4*ui),color(0,0,0,112),12*ui);
+    draw->AddRectFilled(low,high,color(23,20,43,248),12*ui);
+    draw->AddRect(low,high,color(111,86,158),12*ui,0,ui);
+
+    const ImVec2 center(low.x+36*ui,low.y+36*ui);
+    const auto point=[&](float x,float y){return ImVec2(center.x+x*ui,center.y+y*ui);};
+    const auto gold=color(255,212,116);
+    draw->AddCircleFilled(center,23*ui,color(62,45,73));
+    draw->AddRect(point(-12,-9),point(12,1),gold,3*ui,0,1.5f*ui);
+    draw->AddRectFilled(point(-8,-12),point(8,4),gold,5*ui,ImDrawFlags_RoundCornersBottom);
+    draw->AddLine(point(0,2),point(0,11),gold,2.5f*ui);
+    draw->AddLine(point(-6,11),point(6,11),gold,2.5f*ui);
+
+    auto* font=ImGui::GetFont();
+    draw->AddText(font,14*ui,ImVec2(low.x+70*ui,low.y+14*ui),gold,"Trophy unlocked");
+    const float available=width-84*ui;
+    const float title_width=font->CalcTextSizeA(22*ui,FLT_MAX,0,trophy.title).x;
+    const float title_size=22*ui*std::min(1.0f,available/std::max(title_width,1.0f));
+    draw->AddText(font,title_size,ImVec2(low.x+70*ui,low.y+35*ui),color(251,248,255),trophy.title);
+}
+#endif
 void draw_menu() {
     auto& io=ImGui::GetIO();auto size=io.DisplaySize;
     const float ui=menu_scale(size.y);
@@ -595,11 +672,12 @@ void draw_menu() {
     ImGui::GetWindowDrawList()->AddRectFilledMultiColor(p,ImVec2(p.x+available.x,p.y+64*ui),IM_COL32(145,20,255,255),IM_COL32(75,35,180,255),IM_COL32(45,30,120,255),IM_COL32(100,30,210,255));
     const bool phones=menu.page()==buzz_pc::MenuPage::phones;
     if(menu.tab()==buzz_pc::MenuTab::phones)phone_status=buzz_phone::host().status();
-    ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+14*ui));ImGui::TextUnformatted("BUZZ!  /  PC SETTINGS");
+    ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+14*ui));
+    ImGui::TextUnformatted(menu.page()==buzz_pc::MenuPage::trophies?"BUZZ!  /  TROPHIES":"BUZZ!  /  PC SETTINGS");
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+78*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
     // handset navigation. No ImGui tab-bar focus or keyboard-only shortcuts.
-    const int tab_count=int(buzz_pc::MenuTab::count);
+    const int tab_count=menu.tab_count();
     const float tab_width=(available.x-(tab_count-1)*ImGui::GetStyle().ItemSpacing.x)/tab_count;
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,ImVec2(4*ui,6*ui));
     for(int tab=0;tab<tab_count;++tab){
@@ -612,7 +690,7 @@ void draw_menu() {
     ImGui::PopStyleVar();
     if(menu.page()==buzz_pc::MenuPage::controllers) {
         const unsigned receivers=unsigned(buzz_input_physical_connected(0))+unsigned(buzz_input_physical_connected(1));
-        ImGui::TextDisabled("Buzz USB: %u receiver(s) | hardware-unverified%s",receivers,buzz_hid_host_registered()?"":" | unavailable");
+        ImGui::TextDisabled("Buzz USB: %u receiver(s) | hardware-unverified%s",receivers,(receivers||buzz_hid_host_registered())?"":" | unavailable");
         if(receivers>1&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
     }
     if(!menu.root()){
@@ -621,6 +699,19 @@ void draw_menu() {
             page==buzz_pc::MenuPage::controller_options?"ADVANCED CONTROLLER OPTIONS":
             page==buzz_pc::MenuPage::phone_seats?"PAIRED PHONES":"QUIT GAME?");
     }
+#ifdef BUZZ_PC_TROPHIES
+    const bool trophies=menu.page()==buzz_pc::MenuPage::trophies;
+    uint64_t earned=0;
+    if(trophies){
+        earned=buzz_trophies::progress.earned();
+        int unlocked=0;
+        for(const auto& trophy:buzz_trophies::catalog)if(earned&trophy.bit())++unlocked;
+        ImGui::Text("%d of %d trophies unlocked",unlocked,trophy_count);
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram,ImVec4(.93f,.68f,.27f,1));
+        ImGui::ProgressBar(float(unlocked)/trophy_count,ImVec2(-1,5*ui),"");
+        ImGui::PopStyleColor();
+    }
+#endif
     const float body_height=std::max(45*ui,ImGui::GetContentRegionAvail().y-(menu.root()?155:105)*ui);
     if(phones&&phone_status.running) {
         ImGui::BeginChild("pairing",ImVec2(std::max(160.0f*ui,available.x*.36f),body_height));draw_phone_pairing();ImGui::EndChild();ImGui::SameLine();
@@ -630,6 +721,11 @@ void draw_menu() {
     static buzz_pc::MenuTab last_tab=buzz_pc::MenuTab::general;
     const bool scroll_selection=menu.selection()!=last_selection||menu.page()!=last_page||menu.tab()!=last_tab;
     if(menu.page()!=last_page||menu.tab()!=last_tab)ImGui::SetScrollY(0);
+#ifdef BUZZ_PC_TROPHIES
+    if(trophies)draw_trophy_rows(earned,ui,scroll_selection);
+    else
+#endif
+    {
     const int rows=menu.option_rows();
     const float row_height=std::clamp((ImGui::GetContentRegionAvail().y-rows*ImGui::GetStyle().ItemSpacing.y)/rows,27.0f*ui,41.0f*ui);
     // Fixed-height buttons must still leave enough room for the font. The
@@ -655,8 +751,9 @@ void draw_menu() {
         ImGui::PopStyleColor(3);ImGui::PopID();
         if(!menu.open()||menu.page()!=page_before||menu.tab()!=tab_before)break;
     }
-    last_selection=menu.selection();last_page=menu.page();last_tab=menu.tab();
     ImGui::PopStyleVar();
+    }
+    last_selection=menu.selection();last_page=menu.page();last_tab=menu.tab();
     ImGui::EndChild();
     if(menu.root()){
         const float button_width=(ImGui::GetContentRegionAvail().x-2*ImGui::GetStyle().ItemSpacing.x)/3;
@@ -678,6 +775,7 @@ void draw_menu() {
     // Wrapped: system fonts differ in width (Segoe UI, Noto Sans, DejaVu Sans).
     ImGui::PushStyleColor(ImGuiCol_Text,ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s",menu.tabs_focused()?"Tabs: YELLOW / GREEN = previous / next   RED = enter":
+        menu.page()==buzz_pc::MenuPage::trophies?"Trophies: BLUE / ORANGE = browse":
         "Buzz: BLUE / ORANGE = up / down   YELLOW / GREEN = adjust   RED = select");
     ImGui::TextWrapped("BLUE above first option: tabs   Arrows / D-pad also work   ESC / START: resume");
     ImGui::PopStyleColor();
@@ -803,7 +901,10 @@ void test_actions() {
             press(2);press(0);press(3,4);press(0);verify(menu.page()==buzz_pc::MenuPage::phone_seats,"Phone-seats");
             press(3,8);press(0);verify(menu.page()==buzz_pc::MenuPage::phones,"Phones-back");press(4);++test_stage;
         }
-        if(test_stage==5&&elapsed>=8500){press(2);press(0);press(4,1,1);verify(menu.tab()==buzz_pc::MenuTab::general&&menu.tabs_focused(),"Player-2-keys");press(0);++test_stage;}
+        if(test_stage==5&&elapsed>=8500){
+            if(trophy_count){press(2);verify(menu.page()==buzz_pc::MenuPage::trophies,"Trophies");}
+            press(2);press(0);press(4,1,1);verify(menu.tab()==buzz_pc::MenuTab::general&&menu.tabs_focused(),"Player-2-keys");press(0);++test_stage;
+        }
         if(test_stage==6&&elapsed>=10000){
             press(3,2);press(0);press(3,2);press(0);press(3);press(0);
             verify(!menu.open()&&buzz_pc_performance_overlay_enabled(),"HUD-save-resume");++test_stage;
@@ -864,8 +965,25 @@ void draw(const ps3_host_overlay_frame* frame) {
     const bool show_performance=buzz_pc_performance_overlay_enabled();
     if(!show_performance)performance_sample.reset();
     const bool show_hints=button_hints_visible();
-    if(!menu.open()&&!show_performance&&!show_hints)return;
+#ifdef BUZZ_PC_TROPHIES
+    const auto now=menu_ticks();
+    const auto* trophy=trophy_toast.update(buzz_trophies::progress,now);
+    const bool show_trophy=trophy!=nullptr;
+#else
+    constexpr bool show_trophy=false;
+#endif
+    if(!menu.open()&&!show_performance&&!show_hints&&!show_trophy)return;
     if(!initialized&&!init(*frame)){release_resources();failed=true;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+    const auto draw_widgets=[&]{
+        ImGui::NewFrame();
+        if(menu.open())draw_menu();
+        if(show_hints)draw_button_hints(*frame);
+        if(show_performance)draw_performance(*frame);
+#ifdef BUZZ_PC_TROPHIES
+        if(trophy)draw_trophy_toast(*trophy,trophy_toast.remaining(now));
+#endif
+        ImGui::Render();
+    };
 #ifdef BUZZ_EXPERIMENTAL_VULKAN
     if(frame->api==PS3_HOST_OVERLAY_VULKAN) {
         ImGui_ImplVulkan_NewFrame();
@@ -875,7 +993,7 @@ void draw(const ps3_host_overlay_frame* frame) {
         ImGui_ImplSDL2_NewFrame();
 #endif
         auto& io=ImGui::GetIO();io.DisplayFramebufferScale=ImVec2(frame->width/io.DisplaySize.x,frame->height/io.DisplaySize.y);
-        ImGui::NewFrame();if(menu.open())draw_menu();if(show_hints)draw_button_hints(*frame);if(show_performance)draw_performance(*frame);ImGui::Render();
+        draw_widgets();
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(),static_cast<VkCommandBuffer>(frame->commands));
         return;
     }
@@ -883,7 +1001,7 @@ void draw(const ps3_host_overlay_frame* frame) {
 #ifdef _WIN32
     ImGui_ImplDX12_NewFrame();ImGui_ImplWin32_NewFrame();
     auto& io=ImGui::GetIO();io.DisplayFramebufferScale=ImVec2(frame->width/io.DisplaySize.x,frame->height/io.DisplaySize.y);
-    ImGui::NewFrame();if(menu.open())draw_menu();if(show_hints)draw_button_hints(*frame);if(show_performance)draw_performance(*frame);ImGui::Render();
+    draw_widgets();
     auto commands=static_cast<ID3D12GraphicsCommandList*>(frame->commands);
     commands->SetDescriptorHeaps(1,&descriptors);D3D12_CPU_DESCRIPTOR_HANDLE rtv{frame->rtv};commands->OMSetRenderTargets(1,&rtv,FALSE,nullptr);
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(),commands);

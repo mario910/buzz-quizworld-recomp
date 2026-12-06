@@ -6,7 +6,9 @@ import io
 import json
 import os
 from pathlib import Path
+import platform
 import struct
+import sys
 import tempfile
 import threading
 import time
@@ -85,6 +87,18 @@ def make_encrypted_iso(path, key, eboot, icon, **options):
     return plain
 
 
+standalone_host = unittest.skipUnless((os.name == "nt" or sys.platform == "linux") and
+                                     platform.machine().lower() in {"amd64", "x86_64"}, "standalone build host")
+
+
+def make_standalone_exe(path, profile):
+    path.parent.mkdir()
+    path.write_bytes(b"portable game")
+    path.with_name("game-build.json").write_text(json.dumps(dict(
+        standalone=True, renderer="vulkan", elf_sha256=profile.elf_sha256,
+        exe_sha256=pipeline.fingerprint(path)["sha256"])))
+
+
 class SetupTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -94,6 +108,84 @@ class SetupTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_build_activity_skips_compiler_warnings_and_preserves_full_failed_build(self):
+        workspace = self.root / "workspace"
+        log_dir = self.root / "logs"
+        log_dir.mkdir()
+        logfile = log_dir / "buzz-build-test.log"
+        generated = b"Generated translations.\n"
+        logfile.write_bytes(generated)
+        # Put the first warning across the tail reader's 8 KiB chunk boundary.
+        progress = b"[1/2] Building native game".ljust(8179) + b"\n"
+        warnings = (
+            b"C:\\source\\example.cpp(19,4): warning: unsafe buffer access [-Wunsafe-buffer-usage]\r\n"
+            b"  19 |     example[i];\r\n"
+            b"     |     ^~~~~~~~~~\r\n"
+            b"C:\\source\\example.cpp(19,4): note: compiler warning detail\r\n"
+            b"1 warning generated.\r\n"
+            b"example.cpp:19:4: warning: unused value [-Wunused-value]\n"
+            b"  19 |     example[i];\n"
+            b"C:\\source\\example.cpp(20): warning C4100: unreferenced parameter\r\n"
+        )
+        diagnostics = (
+            b"WARNING: Ignoring a certificate file that is missing.\n"
+            b"Windows SDK selected by Visual Studio: 10.0.26100.0\n"
+            b"example.cpp:21:3: fatal error: 'windows.h' file not found\n"
+            b"  21 | #include <windows.h>\n"
+            b"     |   ^~~~~~~~~~~~~~~~\n"
+            b"1 error generated."
+        )
+        output = progress + warnings + diagnostics
+        code = f"import sys; sys.stdout.buffer.write({output!r}); sys.exit(7)"
+        with self.assertRaises(pipeline.ProcessFailure) as failure:
+            pipeline.process([sys.executable, "-c", code], workspace, self.logs.append, self.cancel,
+                             logfile=logfile, quiet_warnings=True)
+
+        self.assertEqual(failure.exception.code, 7)
+        self.assertEqual(failure.exception.logfile, logfile)
+        self.assertEqual(logfile.read_bytes(), generated + output)
+        self.assertEqual("".join(self.logs), (progress + diagnostics).decode("utf-8"))
+
+    def test_unfiltered_process_keeps_compiler_warnings_in_command_line_output(self):
+        output = "example.cpp:19:4: warning: unused value"
+        pipeline.process([sys.executable, "-c", f"print({output!r})"],
+                         self.root, self.logs.append, self.cancel)
+        self.assertIn(output, "".join(self.logs))
+
+    def test_build_log_is_shared_by_generation_and_compiler_in_the_install_log_folder(self):
+        project = self.root / "build-files"
+        project.mkdir()
+        (project / "release-sources.json").write_text("{}", encoding="utf-8")
+        tool = self.root / "workspace/tools/build-linux.py"
+        tool.parent.mkdir(parents=True)
+        tool.write_text("import sys\nprint('output from ' + sys.argv[1])\n"
+                        "if sys.argv[1] == 'build': sys.exit(7)\n", encoding="utf-8")
+        for managed in (False, True):
+            data = self.root / "recompdata" if managed else self.root
+            with patch.object(pipeline, "launcher_data", return_value=data if managed else None):
+                with self.assertRaises(pipeline.ProcessFailure) as failure:
+                    pipeline.build_workspace(project, tool.parents[1], None, 2, self.logs.append,
+                                             self.cancel, lambda _, action: action(), True, True)
+            logfile, = (data / "logs").glob("buzz-build-*.log")
+            self.assertEqual(failure.exception.logfile, logfile)
+            self.assertEqual(logfile.read_text(encoding="utf-8"), "output from generate\noutput from build\n")
+            self.assertIn(f"Full build log: {logfile}", self.logs)
+
+    def test_recomplauncher_checks_the_supported_disc_editions(self):
+        from launcher.disc_keys import DISCS
+        from launcher.game_profiles import KNOWN_TITLE_IDS
+
+        profile = json.loads((Path(__file__).resolve().parents[1] / "recomplauncher.json").read_text(encoding="utf-8"))
+        game = next(item for item in profile["inputs"] if item.get("role") == "game")
+        self.assertEqual(set(game["check"]["ids"]), KNOWN_TITLE_IDS)
+        self.assertEqual({item["type"] for item in game["formats"]}, {"file", "folder"})
+        expected_sizes = {size for size, _ in DISCS}
+        self.assertEqual({dump["size"] for dump in game["dumps"]}, expected_sizes)
+        for size in expected_sizes:
+            self.assertEqual(len({dump["crc32"] for dump in game["dumps"] if dump["size"] == size}), 2)
+        for dump in game["dumps"]:
+            self.assertRegex(dump["crc32"], r"^[0-9a-f]{8}$")
 
     def test_source_snapshot_from_release_without_git(self):
         workspace = self.root / "runtime/setup/workspace"
@@ -156,8 +248,9 @@ class SetupTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         paths = {"game_root": str(game), "dev_flash": str(flash), "eboot_elf": str(elf)}
-        publish = lambda: pipeline.publish_distribution(self.root, workspace, paths, exe,
-                                                         self.logs.append, self.cancel)
+        def publish(**kwargs):
+            return pipeline.publish_distribution(self.root, workspace, paths, exe, self.logs.append,
+                                                 self.cancel, **kwargs)
         self.cancel.set()
         with self.assertRaises(pipeline.Cancelled):
             publish()
@@ -165,13 +258,212 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(list(self.root.glob(".dist-*")), [])
 
         self.cancel.clear()
-        dist = publish()
+        with self.assertRaisesRegex(ValueError, "staged game executable"):
+            publish(expected_exe_hash="0" * 64)
+        self.assertEqual(exe.read_bytes(), b"game exe")
+        self.assertFalse((self.root / "dist").exists())
+        self.assertEqual(list(self.root.glob(".dist-*")), [])
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=""):
+            dist = publish()
         self.assertEqual({str(path.relative_to(dist).as_posix()) for path in dist.rglob("*") if path.is_file()}, {
             exe.name, "vcruntime140.dll", "runtime/EBOOT.elf", "runtime/disc/PS3_GAME/PARAM.SFO",
             "runtime/dev_flash/sys/external/test.sprx", "runtime/dev_hdd0/game/test.edat"})
         with self.assertRaisesRegex(ValueError, "existing distribution"):
             publish()
         self.assertEqual((dist / exe.name).read_bytes(), b"game exe")
+
+        portable = self.root / "portable/build-files"
+        portable.mkdir(parents=True)
+        (portable / "release-sources.json").write_text("{}", encoding="utf-8")
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=""):
+            portable_dist = pipeline.publish_distribution(portable, workspace, paths, exe, self.logs.append,
+                                                          self.cancel)
+            self.assertEqual(portable_dist, portable.parent / "game")
+            self.assertEqual(pipeline.install_logs(portable), portable.parent / "logs")
+
+        managed = self.root / "managed"
+        managed.mkdir()
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=str(managed / "recompdata")):
+            restored = managed / "recompdata/saves/dev_hdd0/home/00000001/savedata/save"
+            restored.parent.mkdir(parents=True)
+            restored.write_bytes(b"restored save")
+            managed_dist = pipeline.publish_distribution(managed, workspace, paths, exe, self.logs.append,
+                                                         self.cancel)
+            self.assertEqual(restored.read_bytes(), b"restored save")
+            self.assertEqual(pipeline.install_logs(managed), managed / "recompdata/logs")
+        self.assertEqual(managed_dist, managed / "recompdata/game")
+        self.assertEqual((managed_dist / "runtime/pc-settings.ini").read_text(encoding="utf-8"), "version=2\n")
+
+    @unittest.skipUnless(os.name == "nt", "Windows Easy Setup migration")
+    def test_move_prepared_game_preserves_saves_and_refuses_existing_destination(self):
+        from launcher.game_update import move_prepared_game
+
+        project = self.root / "build-files"
+        legacy = project / "dist"
+        save_path = Path("runtime/gamedata/dev_hdd0/home/00000001/savedata/profile/profile.dat")
+        save = legacy / save_path
+        save.parent.mkdir(parents=True)
+        save.write_bytes(b"existing save")
+        (legacy / "BuzzQuizWorldRecomp.exe").write_bytes(b"game exe")
+        (legacy / "runtime/pc-settings.ini").write_text("version=2\nfullscreen=0\n", encoding="utf-8")
+        (project / "release-sources.json").write_text("{}", encoding="utf-8")
+        data = self.root / "recompdata"
+        with patch.dict(os.environ, RECOMPLAUNCHER_DATA=str(data)):
+            self.assertEqual(pipeline.prepared_game_directory(project), legacy)
+            destination = pipeline.game_destination(project)
+            destination.mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "existing|incomplete"):
+                move_prepared_game(legacy, destination)
+            self.assertEqual(save.read_bytes(), b"existing save")
+            destination.rmdir()
+            move_prepared_game(legacy, destination)
+            self.assertEqual(pipeline.prepared_game_directory(project), destination)
+        self.assertFalse(legacy.exists())
+        saved_to = data / "saves" / save_path.relative_to("runtime/gamedata")
+        self.assertEqual(saved_to.read_bytes(), b"existing save")
+        self.assertIn("fullscreen=0", (destination / "runtime/pc-settings.ini").read_text(encoding="utf-8"))
+        retained = destination / save_path
+        retained.parent.mkdir(parents=True)
+        retained.write_bytes(b"second legacy save")
+        self.assertEqual(move_prepared_game(destination, destination), destination / "runtime/gamedata")
+        self.assertEqual(retained.read_bytes(), b"second legacy save")
+        self.assertEqual(saved_to.read_bytes(), b"existing save")
+        manifest = json.loads((Path(__file__).resolve().parents[1] / "recomplauncher.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["name"], "Buzz! Quiz World Recomp")
+        self.assertEqual([Path(value.replace("{data}", str(data))) for value in manifest["saves"]],
+                         [saved_to.parent.parent])
+        self.assertEqual([Path(value.replace("{data}", str(data))) for value in manifest["prepare"]["done"]],
+                         [destination / "BuzzQuizWorldRecomp.exe", destination / "game-build.json"])
+
+    @standalone_host
+    def test_standalone_iso_assembles_disc_after_build_and_resumes(self):
+        image = self.root / "disc.iso"
+        elf = b"\x7fELF\x02\x02synthetic"
+        icon = b"\x89PNG\r\n\x1a\n" + bytes(range(255)) * 5
+        key = bytes(range(16))
+        make_encrypted_iso(image, key, elf, icon, udf=True, joliet=True)
+        inputs = replace(self.inputs(), game=str(image))
+        original = image.read_bytes()
+        disc = disc_keys.DiscKey("BCES00647", hashlib.sha256(key).hexdigest())
+        catalog = b"BCES00647\t" + key.hex().encode() + b"\n"
+        profile = identify("BCES00647", EU100_SHA256)
+        vswhere = self.root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vswhere.parent.mkdir(parents=True)
+        vswhere.touch()
+        builds = []
+
+        def build(project, workspace, profile, jobs, log, cancel, stage, standalone, linux):
+            source = Path(json.loads((workspace / "buzz-paths.json").read_text())["game_root"])
+            self.assertEqual({p.name for p in source.rglob("*") if p.is_file()}, {"PARAM.SFO", "EBOOT.BIN"})
+            exe = workspace / "out/game.exe"
+
+            def compile_game():
+                builds.append(exe)
+                make_standalone_exe(exe, profile)
+
+            stage("build test game", compile_game)
+            return exe
+
+        def stop_during_publication(message):
+            if message.startswith("ISO:") and list(self.root.glob(".dist-*/runtime/disc/PS3_GAME")):
+                self.cancel.set()
+
+        with patch.dict(os.environ, {"ProgramFiles(x86)": str(self.root)}), \
+             patch.object(disc_keys, "DISCS", {(len(original), hashlib.sha1(original).hexdigest()): disc}), \
+             patch.object(disc_keys, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(catalog)) as download, \
+             patch.object(pipeline, "identify", return_value=profile), patch.object(pipeline, "firmware_validator"), \
+             patch.object(pipeline, "copy_sources", side_effect=lambda _, target: target.mkdir()), \
+             patch.object(pipeline, "build_workspace", side_effect=build):
+            with self.assertRaises(pipeline.Cancelled):
+                pipeline.prepare(inputs, self.root, stop_during_publication, self.cancel, standalone=True)
+            self.assertFalse((self.root / "dist").exists())
+            self.assertEqual(list(self.root.glob(".dist-*")), [])
+            session, = (self.root / "runtime/setup/sessions").iterdir()
+            self.assertTrue((session / "boot/PS3_GAME/USRDIR/EBOOT.BIN").is_file())
+            self.assertTrue(builds[0].is_file())
+            self.cancel.clear()
+            _, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, standalone=True, resume=session)
+        self.assertEqual(download.call_count, 2)  # Once per run, shared by build and publication.
+        self.assertEqual(len(builds), 1)
+        self.assertEqual({p.name for p in session.iterdir()}, {"state.json"})
+        self.assertEqual(json.loads((session / "state.json").read_text()), json.loads(json.dumps(state)))
+        self.assertEqual(pipeline.fingerprint(self.root / "dist/game.exe"), state["built_exe"])
+        game = self.root / "dist/runtime/disc/PS3_GAME"
+        self.assertTrue(game.parent.samefile(state["paths"]["game_root"]))
+        self.assertEqual(Path(state["paths"]["eboot_elf"]).read_bytes(), elf)
+        self.assertTrue(Path(state["paths"]["dev_flash"]).is_dir())
+        self.assertEqual((game / "PARAM.SFO").read_bytes(), sfo())
+        self.assertEqual((game / "USRDIR/EBOOT.BIN").read_bytes(), elf)
+        self.assertEqual((game / "ICON0.PNG").read_bytes(), icon)
+        self.assertEqual(image.read_bytes(), original)
+
+    @standalone_host
+    def test_keep_build_files_retains_a_fresh_standalone_workspace(self):
+        inputs = self.inputs()
+        profile = identify("BCES00647", EU100_SHA256)
+        vswhere = self.root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vswhere.parent.mkdir(parents=True)
+        vswhere.touch()
+
+        def build(project, workspace, *args):
+            exe = workspace / "out/game.exe"
+            make_standalone_exe(exe, profile)
+            return exe
+
+        with patch.dict(os.environ, {"ProgramFiles(x86)": str(self.root)}), \
+             patch.object(pipeline, "identify", return_value=profile), patch.object(pipeline, "firmware_validator"), \
+             patch.object(pipeline, "copy_sources", side_effect=lambda _, target: target.mkdir()), \
+             patch.object(pipeline, "build_workspace", side_effect=build):
+            session, state = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel,
+                                              standalone=True, keep_build_files=True)
+        self.assertEqual(Path(state["built_exe"]["path"]), session / "workspace/out/game.exe")
+        self.assertTrue(Path(state["built_exe"]["path"]).is_file())
+        self.assertTrue((session / "executable/EBOOT.elf").is_file())
+        self.assertTrue((self.root / "dist/game.exe").is_file())
+
+    def test_cleanup_is_scoped_to_private_build_directories(self):
+        session = self.root / "runtime/setup/sessions/selected"
+        protected = session / "import/original.pup"
+        inputs = replace(self.inputs(), firmware=str(protected))
+        keep = [protected, session / "notes.txt", session.parent / "other/workspace/keep.o",
+                self.root / "toolenv/keep", self.root / "dist/runtime/dev_hdd0/savedata/save"]
+        for file in keep + [session / "workspace/build-vulkan-windows/discard.o"]:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"test")
+        pipeline.clean_published_build(self.root, session, inputs, self.logs.append)
+        self.assertFalse((session / "workspace").exists())
+        self.assertTrue(all(file.read_bytes() == b"test" for file in keep))
+
+    def test_cleanup_preserves_nested_mount(self):
+        inputs = self.inputs()
+        session = self.root / "runtime/setup/sessions/selected"
+        mount = session / "workspace/shared cache"
+        mount.mkdir(parents=True)
+        mount_record = b"41 35 0:22 / " + os.fsencode(mount).replace(b" ", rb"\040") + b" rw - tmpfs tmpfs rw\n"
+        with patch.object(sys, "platform", "linux"), patch("builtins.open", return_value=io.BytesIO(mount_record)):
+            pipeline.clean_published_build(self.root, session, inputs, self.logs.append)
+        self.assertTrue(mount.is_dir())
+
+    @standalone_host
+    def test_standalone_reuses_an_existing_full_iso_import(self):
+        image = self.root / "disc.iso"
+        make_iso(image, eboot=b"\x7fELF\x02\x02synthetic", icon=b"disc asset")
+        inputs = replace(self.inputs(), game=str(image))
+        profile = identify("BCES00647", EU100_SHA256)
+        exe = self.root / "out/game.exe"
+        make_standalone_exe(exe, profile)
+        vswhere = self.root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vswhere.parent.mkdir(parents=True)
+        vswhere.touch()
+        with patch.dict(os.environ, {"ProgramFiles(x86)": str(self.root)}), \
+             patch.object(pipeline, "identify", return_value=profile), patch.object(pipeline, "firmware_validator"):
+            session, _ = pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
+            with patch.object(pipeline, "open_game_iso", side_effect=AssertionError("ISO reopened")), \
+                 patch.object(pipeline, "copy_sources", side_effect=lambda _, target: target.mkdir()), \
+                 patch.object(pipeline, "build_workspace", return_value=exe):
+                pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, standalone=True, resume=session)
+        for game in (session / "game", self.root / "dist/runtime/disc"):
+            self.assertEqual((game / "PS3_GAME/ICON0.PNG").read_bytes(), b"disc asset")
 
     def test_update_content_staging_is_complete_and_does_not_copy_saves(self):
         source, workspace = self.root / "Patched", self.root / "workspace"
@@ -195,6 +487,7 @@ class SetupTests(unittest.TestCase):
     def test_regional_update_banks_are_installed_under_the_disc_title(self):
         for title, banks in (("BCES00440", ("AUS", "GBR", "INE")),
                              ("BCES00644", ("DEU", "FRA", "INE", "ITA", "NLD")),
+                             ("BCES00646", ("DNK", "FIN", "INE", "NOR", "SWE")),
                              ("BCUS98209", ("USA",))):
             with self.subTest(title=title):
                 source = self.root / title
@@ -223,11 +516,11 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(identify("BCES00647", EXPECTED_ELF_SHA256).buildable)
         self.assertTrue(identify("BCES00647", EU100_SHA256).buildable)
         self.assertTrue(identify("BCES00647", EU100_SHA256).compiler_options()["NativeSpuFloat"])
-        for title in ("BCES00644", "BCES00645"):
+        for title in ("BCES00644", "BCES00645", "BCES00440", "BCES00646"):
             self.assertEqual(identify(title, EU100_SHA256).adapter_family, "quizworld-eu100")
         with self.assertRaises(ValueError):
             identify("BCES00645", EXPECTED_ELF_SHA256)
-        for title in ("BCES00440", "BCES00644", "BCUS98209"):
+        for title in ("BCES00440", "BCES00644", "BCES00646", "BCUS98209"):
             profile = identify(title, EXPECTED_ELF_SHA256)
             reference = identify("BCES00647", EXPECTED_ELF_SHA256)
             self.assertEqual(profile.adapter_family, reference.adapter_family)
@@ -235,6 +528,8 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(profile.runtime_defaults, reference.runtime_defaults)
         with self.assertRaises(ValueError):
             identify("OTHER00001", EXPECTED_ELF_SHA256)
+        with self.assertRaises(ValueError):
+            identify("BCES00646", "0" * 64)
 
     def test_iso_and_udf_extract_only_game(self):
         for udf, joliet in ((False, False), (True, False), (False, True)):

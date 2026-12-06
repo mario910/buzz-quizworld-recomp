@@ -1,0 +1,355 @@
+{
+  "format": 1,
+  "name": "Buzz! Quiz World Recomp",
+  "saves": ["{data}/saves/dev_hdd0/home/00000001/savedata"],
+  "folders": {
+    "logs": [
+      {
+        "path": "{data}/logs"
+      }
+    ],
+    "game": [
+      {
+        "path": "{data}/game"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "buzz-logs",
+      "label": "Open Buzz logs",
+      "open": "logs"
+    }
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/game/runtime/pc-settings.ini",
+          "if": "{data}/game/runtime"
+        }
+      ],
+      "new": {
+        "version": "2"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Audio",
+      "slider": {
+        "key": "volume",
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "format": "%.0f"
+      },
+      "defaults": {
+        "volume": "100"
+      }
+    },
+    {
+      "id": "fps_limit",
+      "label": "Frame rate limit",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "30 FPS",
+          "set": {
+            "fps_limit": "30"
+          }
+        },
+        {
+          "label": "60 FPS",
+          "set": {
+            "fps_limit": "60"
+          }
+        },
+        {
+          "label": "Uncapped",
+          "set": {
+            "fps_limit": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "fps_limit": "30"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Display mode",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "fullscreen": "0"
+          }
+        },
+        {
+          "label": "Borderless fullscreen",
+          "set": {
+            "fullscreen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "1"
+      }
+    },
+    {
+      "id": "window_size",
+      "label": "Window size",
+      "group": "Display",
+      "help": "The preferred size of the game window.",
+      "when": {"fullscreen": "0"},
+      "choices": [
+        {"label": "Automatic", "set": {"window_width": "0", "window_height": "0", "version": "2"}},
+        {"label": "1280 × 720", "set": {"window_width": "1280", "window_height": "720", "version": "2"}},
+        {"label": "1920 × 1080", "set": {"window_width": "1920", "window_height": "1080", "version": "2"}},
+        {"label": "2560 × 1440", "set": {"window_width": "2560", "window_height": "1440", "version": "2"}},
+        {"label": "3840 × 2160", "set": {"window_width": "3840", "window_height": "2160", "version": "2"}}
+      ],
+      "defaults": {"window_width": "0", "window_height": "0", "version": "2"}
+    },
+    {
+      "id": "performance_overlay",
+      "label": "Performance overlay",
+      "group": "Display",
+      "help": "Show frame rate, draw calls and resolution while playing.",
+      "advanced": true,
+      "choices": [
+        {"label": "Off", "set": {"performance_overlay": "0", "version": "2"}},
+        {"label": "On", "set": {"performance_overlay": "1", "version": "2"}}
+      ],
+      "defaults": {"performance_overlay": "0", "version": "2"}
+    },
+    {
+      "id": "render_scale",
+      "label": "Internal resolution",
+      "group": "Graphics",
+      "help": "Changes how many pixels the game renders. Higher settings can reduce frame rate.",
+      "choices": [
+        {"label": "720p (100%)", "set": {"render_scale": "100", "version": "2"}},
+        {"label": "1080p (150%)", "set": {"render_scale": "150", "version": "2"}},
+        {"label": "1440p (200%)", "set": {"render_scale": "200", "version": "2"}},
+        {"label": "2160p (300%)", "set": {"render_scale": "300", "version": "2"}}
+      ],
+      "defaults": {"render_scale": "100", "version": "2"}
+    },
+    {
+      "id": "upscale_filter",
+      "label": "Upscaling",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Bilinear",
+          "set": {
+            "version": "2",
+            "upscale_filter": "bilinear"
+          }
+        },
+        {
+          "label": "AMD FSR 1",
+          "set": {
+            "version": "2",
+            "upscale_filter": "fsr1"
+          }
+        }
+      ],
+      "defaults": {
+        "version": "2",
+        "upscale_filter": "bilinear"
+      }
+    },
+    {
+      "id": "fsr_sharpness",
+      "label": "FSR sharpening",
+      "group": "Graphics",
+      "help": "Controls sharpening when AMD FSR 1 is selected.",
+      "when": {"upscale_filter": "fsr1"},
+      "advanced": true,
+      "choices": [
+        {"label": "0%", "set": {"fsr_sharpness": "0", "version": "2"}},
+        {"label": "25%", "set": {"fsr_sharpness": "25", "version": "2"}},
+        {"label": "50%", "set": {"fsr_sharpness": "50", "version": "2"}},
+        {"label": "80%", "set": {"fsr_sharpness": "80", "version": "2"}},
+        {"label": "100%", "set": {"fsr_sharpness": "100", "version": "2"}}
+      ],
+      "defaults": {"fsr_sharpness": "80", "version": "2"}
+    },
+    {
+      "id": "studio_effects",
+      "label": "Studio effects",
+      "group": "Graphics",
+      "help": "Floor reflections, bloom and audience lighting can reduce frame rate.",
+      "advanced": true,
+      "choices": [
+        {"label": "Balanced (effects off)", "set": {"studio_effects": "0", "version": "2"}},
+        {"label": "Floor reflections", "set": {"studio_effects": "1", "version": "2"}},
+        {"label": "Bloom", "set": {"studio_effects": "2", "version": "2"}},
+        {"label": "Floor reflections and bloom", "set": {"studio_effects": "3", "version": "2"}},
+        {"label": "Audience lighting", "set": {"studio_effects": "4", "version": "2"}},
+        {"label": "Floor reflections and audience lighting", "set": {"studio_effects": "5", "version": "2"}},
+        {"label": "Bloom and audience lighting", "set": {"studio_effects": "6", "version": "2"}},
+        {"label": "Original (all effects)", "set": {"studio_effects": "7", "version": "2"}}
+      ],
+      "defaults": {"studio_effects": "0", "version": "2"}
+    },
+    {
+      "id": "texture_replace",
+      "label": "Load texture packs",
+      "group": "Graphics",
+      "help": "Use replacement textures installed in the game's textures folder.",
+      "advanced": true,
+      "choices": [
+        {"label": "Off", "set": {"texture_replace": "0", "version": "2"}},
+        {"label": "On", "set": {"texture_replace": "1", "version": "2"}}
+      ],
+      "defaults": {"texture_replace": "1", "version": "2"}
+    },
+    {
+      "id": "button_hints",
+      "label": "Controller button hints",
+      "group": "Controls",
+      "help": "Show controller button icons beside the answers.",
+      "choices": [
+        {"label": "Off", "set": {"button_hints": "0", "version": "2"}},
+        {"label": "On", "set": {"button_hints": "1", "version": "2"}}
+      ],
+      "defaults": {"button_hints": "1", "version": "2"}
+    },
+    {
+      "id": "phone_buzzers",
+      "label": "Phone buzzers",
+      "group": "Controls",
+      "help": "Start the local phone buzzer host when Buzz opens.",
+      "choices": [
+        {"label": "Off", "set": {"phone_buzzers": "0"}},
+        {"label": "On", "set": {"phone_buzzers": "1"}}
+      ],
+      "defaults": {"phone_buzzers": "0"}
+    }
+  ],
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Buzz! Quiz World disc image or extracted copy",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ],
+      "help": "Known Redump ISOs get a verified match. You can also use a decrypted ISO or an extracted copy.",
+      "check": {
+        "ids": [
+          "BCES00440",
+          "BCES00644",
+          "BCES00645",
+          "BCES00646",
+          "BCES00647",
+          "BCUS98209"
+        ]
+      },
+      "dumps": [
+        {"name": "Europe and Australia (BCES00440)", "size": 5764218880, "crc32": "6f082b10"},
+        {"name": "Europe and Australia (BCES00440) (decrypted)", "size": 5764218880, "crc32": "1855a72e"},
+        {"name": "Western Europe (BCES00644)", "size": 8910471168, "crc32": "05414e42"},
+        {"name": "Western Europe (BCES00644) (decrypted)", "size": 8910471168, "crc32": "5242f53e"},
+        {"name": "Spain and Portugal (BCES00645)", "size": 5513150464, "crc32": "5886d6c5"},
+        {"name": "Spain and Portugal (BCES00645) (decrypted)", "size": 5513150464, "crc32": "49977a3a"},
+        {"name": "Scandinavia (BCES00646)", "size": 8504475648, "crc32": "dbfecced"},
+        {"name": "Scandinavia (BCES00646) (decrypted)", "size": 8504475648, "crc32": "48a15e95"},
+        {"name": "Eastern Europe (BCES00647)", "size": 8191868928, "crc32": "35fbfad5"},
+        {"name": "Eastern Europe (BCES00647) (decrypted)", "size": 8191868928, "crc32": "7bf71284"},
+        {"name": "USA (BCUS98209)", "size": 2112487424, "crc32": "618e2eda"},
+        {"name": "USA (BCUS98209) (decrypted)", "size": 2112487424, "crc32": "7dac27bd"}
+      ]
+    },
+    {
+      "id": "firmware",
+      "role": "other",
+      "label": "PS3 firmware PUP or extracted dev_flash",
+      "help": "Download PS3UPDAT.PUP from Sony at https://www.playstation.com/en-us/support/hardware/ps3/system-software/ then select it here, or choose an extracted dev_flash folder.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "pup"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
+    },
+    {
+      "id": "keys",
+      "role": "key",
+      "label": "PS3 system key file",
+      "optional": true,
+      "help": "Optional override. Leave blank to use BuzzSetup’s automatic key retrieval when needed.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "json",
+            "txt",
+            "keys"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "role": "update",
+      "label": "Matching PS3 game update",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "pkg"
+          ]
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "recompdata/game/BuzzQuizWorldRecomp.exe",
+      "game/BuzzQuizWorldRecomp.exe",
+      "build-files/dist/BuzzQuizWorldRecomp.exe"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "BuzzSetup.exe"
+    ],
+    "args": [
+      "--launcher-prepare",
+      "--game={input:game}",
+      "--firmware={input:firmware}",
+      "--keys={input:keys}",
+      "--update={input:update}"
+    ],
+    "label": "Build Buzz! Quiz World from your copy",
+    "done": [
+      "{data}/game/BuzzQuizWorldRecomp.exe",
+      "{data}/game/game-build.json"
+    ],
+    "keeps_copy": true
+  }
+}

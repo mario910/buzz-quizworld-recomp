@@ -7,6 +7,18 @@ if [ "${1:-}" = "--steam-deck" ]; then
     # Older prepared binaries still need the explicit studio environment.
     export BUZZ_STUDIO_DETAIL="${BUZZ_STUDIO_DETAIL:-balanced}" BUZZ_PRESENT_HOLD_MS="${BUZZ_PRESENT_HOLD_MS:-0}"
 fi
+if [ -f "$here/release-sources.json" ] && [ "${here##*/}" = build-files ]; then
+    install=${here%/*}
+    case "${RECOMPLAUNCHER_DATA:-}" in
+        /*) managed=$RECOMPLAUNCHER_DATA ;;
+        *) managed="$install/recompdata" ;;
+    esac
+    for game in "$managed/game" "$install/game"; do
+        if [ -x "$game/BuzzQuizWorldRecomp" ]; then
+            cd "$game" && exec ./BuzzQuizWorldRecomp "$@"
+        fi
+    done
+fi
 if [ -x "$here/dist/BuzzQuizWorldRecomp" ]; then
     cd "$here/dist" && exec ./BuzzQuizWorldRecomp "$@"
 fi

@@ -6,7 +6,7 @@
 # linker's dynamic TLS resolver; two of them sat inside the GETLLAR critical
 # section, extending every holder's time while the other threads spin:
 #   - spu_coh_holderless() reads a thread-local flag that only its own thread
-#     changes, so reading it just before the lock gives the same value;
+#     changes; the SDK now reads it before the lock itself;
 #   - the "[spu-spin]" diagnostic counts repeats of one line per thread and only
 #     logs; moved after the unlock it sees the same per-thread sequence. Its
 #     printed line head may be a moment later than the reserved copy.
@@ -31,20 +31,20 @@ if(NOT atomic_lock_input)
     message(FATAL_ERROR "SPU atomic lock trim: no compiled source defines spu_mfc_atomic")
 endif()
 string(REPLACE "\r\n" "\n" atomic_lock_text "${atomic_lock_text}")
-set(reserve_old "        spu_lockline_lock();\n        /* Tell the PPU store paths this line is live, so a store into it goes\n         * through the lock and raises SPU_EVENT_LR here instead of landing\n         * unannounced. Nothing else about this transaction changes. */\n        spu_coh_reserve(spu_coh_holderless() ? NULL : ctx, ea);")
-set(reserve_new "        spu_context* const buzz_reserve_holder = spu_coh_holderless() ? NULL : ctx;\n        spu_lockline_lock();\n        /* Tell the PPU store paths this line is live, so a store into it goes\n         * through the lock and raises SPU_EVENT_LR here instead of landing\n         * unannounced. Nothing else about this transaction changes. */\n        spu_coh_reserve(buzz_reserve_holder, ea);")
+# The SDK now reads spu_coh_holderless() before taking the lock and skips the
+# lock entirely on its fast reservation path. Only the diagnostic remains.
+set(reserve_sdk "        const int holderless = spu_coh_holderless();\n        const int llar_fast = !holderless && spu_coh_reserve_fast(ctx, ea);\n        if (!llar_fast) {\n            spu_lockline_lock();\n            spu_coh_reserve(holderless ? NULL : ctx, ea);\n        }")
 set(spin_old "        { static SPU_THREAD_LOCAL uint32_t t_ea; static SPU_THREAD_LOCAL unsigned long t_n;\n          if (ea != t_ea) { t_ea = ea; t_n = 0; }\n          else if (++t_n == 4000000) {")
-set(unlock_after_spin "          } }\n        spu_lockline_unlock();")
-foreach(anchor IN ITEMS "${reserve_old}" "${spin_old}" "${unlock_after_spin}")
+set(unlock_after_spin "          } }\n        if (!llar_fast) spu_lockline_unlock();")
+foreach(anchor IN ITEMS "${reserve_sdk}" "${spin_old}" "${unlock_after_spin}")
     string(FIND "${atomic_lock_text}" "${anchor}" anchor_at)
     string(FIND "${atomic_lock_text}" "${anchor}" anchor_last REVERSE)
     if(anchor_at LESS 0 OR NOT anchor_at EQUAL anchor_last)
         message(FATAL_ERROR "SPU atomic lock trim no longer matches spu_mfc_atomic")
     endif()
 endforeach()
-string(REPLACE "${reserve_old}" "${reserve_new}" atomic_lock_text "${atomic_lock_text}")
 # Unlock first, then run the thread-local diagnostic unchanged.
-string(REPLACE "${spin_old}" "        spu_lockline_unlock();\n${spin_old}" atomic_lock_text "${atomic_lock_text}")
+string(REPLACE "${spin_old}" "        if (!llar_fast) spu_lockline_unlock();\n${spin_old}" atomic_lock_text "${atomic_lock_text}")
 string(REPLACE "${unlock_after_spin}" "          } }" atomic_lock_text "${atomic_lock_text}")
 set(atomic_lock_output "${CMAKE_CURRENT_BINARY_DIR}/buzz_spu_atomic_lock.c")
 file(CONFIGURE OUTPUT "${atomic_lock_output}" CONTENT "${atomic_lock_text}" @ONLY)

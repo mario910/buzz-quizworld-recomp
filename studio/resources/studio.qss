@@ -38,7 +38,8 @@ QFrame#promo {
     border: 1px solid #59467b;
     border-radius: 10px;
 }
-QFrame#warningBar, QLabel#issues {
+QFrame#warningBar, QLabel#issues, QLabel#buildIssueDetails, QLabel#buildInstallWarning, QLabel#installWarning,
+QLabel#installedPackVerification {
     background: #3a2f22;
     color: #ffcf63;
     border: 0;
@@ -48,6 +49,10 @@ QFrame#warningBar, QLabel#issues {
 QFrame#warningBar {
     border-radius: 0;
     padding: 4px 12px;
+}
+QFrame#buildReviewPanel {
+    background: #292741;
+    border-bottom: 1px solid #494566;
 }
 QFrame#divider {
     background: #40405c;
@@ -93,7 +98,7 @@ QLabel#dirty {
     color: #ffcf63;
     font-size: 11px;
 }
-QLabel#accent {
+QLabel#accent, QLabel#buildReadiness {
     color: #c4a5ff;
 }
 QLabel#ready, QLabel#todo {
@@ -160,7 +165,7 @@ QPushButton:hover {
 QPushButton:focus {
     border-color: #dfcaff;
 }
-QPushButton#primary {
+QPushButton#primary, QPushButton[primary="true"] {
     background: #ffcf63;
     color: #271b23;
     border: 2px solid #ffcf63;
@@ -168,10 +173,10 @@ QPushButton#primary {
     min-height: 30px;
     padding: 4px 20px;
 }
-QPushButton#primary:hover {
+QPushButton#primary:hover, QPushButton[primary="true"]:hover {
     background: #ffe298;
 }
-QPushButton#primary:focus {
+QPushButton#primary:focus, QPushButton[primary="true"]:focus {
     border-color: #fff1c9;
 }
 QPushButton#quiet, QPushButton#tab, QPushButton#filter {
@@ -198,7 +203,7 @@ QPushButton#filter:checked {
 QPushButton#danger {
     color: #ffa3a3;
 }
-QPushButton:disabled, QPushButton#primary:disabled {
+QPushButton:disabled, QPushButton#primary:disabled, QPushButton[primary="true"]:disabled {
     background: #2c2b42;
     color: #a09ab3;
     border-color: #46445e;
@@ -220,6 +225,31 @@ QListWidget#categories::item {
 QListWidget#categories::item:selected {
     background: #302451;
     color: #f5f3ff;
+}
+QTreeWidget {
+    background: #222239;
+    alternate-background-color: #26263f;
+    border: 1px solid #40405c;
+    border-radius: 6px;
+    outline: 0;
+}
+QTreeWidget::item {
+    padding: 5px 4px;
+}
+QTreeWidget::item:selected {
+    background: #3a2f5c;
+    color: #f5f3ff;
+}
+QTreeWidget QLineEdit {
+    padding: 2px 6px;
+}
+QHeaderView::section {
+    background: #1b1b31;
+    color: #c4bfd9;
+    border: 0;
+    border-bottom: 1px solid #40405c;
+    padding: 6px 8px;
+    font-weight: 600;
 }
 QCheckBox::indicator, QRadioButton::indicator {
     width: 16px;

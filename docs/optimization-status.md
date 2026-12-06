@@ -163,6 +163,13 @@ captures at 205.3 s showed the same green challenge stage. The camera varied
 between a wide shot and a close-up of Buzz. All 1,597 session samples passed
 the same process and disconnected-session checks as the menu series.
 
+In the Polish menu, the extra 0.94 ms per frame comprised 0.58 ms in the RSX
+worker's wait, 0.33 ms processing the command queue and 0.03 ms presenting.
+Two further serial A–B–B–A series varied the maximum idle wait on both builds.
+The update averaged 8.6% fewer FPS at the default 4 ms and 8.1% fewer at 0 ms.
+With Vulkan counters enabled, the menu batched 1,255 draws per presented frame
+on 1.00 and 1,254 on 1.02. The producer-side cause remains undetermined.
+
 ## Android mobile CPU geometry and SPURS
 
 The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS DMA copy optimizations qualified on 19,508 saved jobs. The [replay results from 29c8a85](android-geometry-spurs-after-29c8a85.md) include CPU timings, remaining hotspots and the decisions for all 26 trials. The [skinning, rigid transform and full-image replay](android-skin-image-after-42b2db9.md) covers the following 29 trials and the separate CPU timings for each stage.
@@ -415,6 +422,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_REGIONAL_STUDIO` | `OFF` | Regional PPU translations include the studio dispatcher ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_SHADER_CONTEXT_CHECKS` | `OFF` | Run expensive SPIRV-Tools debug IR consistency checks ([source](../port/CMakeLists.txt)) |
 | `BUZZ_EXPERIMENTAL_VULKAN` | `OFF` | Developer-only Vulkan game build; keep outside build-windows ([source](../port/CMakeLists.txt)) |
+| `BUZZ_USE_INSTALLED_VULKAN_DEPS` | `OFF` | Use installed Vulkan headers and shader libraries ([source](../port/CMakeLists.txt)) |
 | `PORT_ENABLE_SPU` | `ON` | Compile and register the title's lifted SPU images ([source](../port/CMakeLists.txt)) |
 | `PORT_IMAGE7_COMPARE` | `OFF` | Compare Image 7 against its exact oracle on Android ([source](../port/CMakeLists.txt)) |
 | `PORT_AUDIO_COMPRESSOR_NEON` | `OFF` | Scoped checked NEON arithmetic in the reviewed audio DSP leaves ([source](../port/CMakeLists.txt)) |
@@ -426,7 +434,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_SPURS_DIRECT_INPUTS` | `${native_x86_geometry_default}` | Specialize staging for the image-41 geometry job ([source](../port/CMakeLists.txt)) |
 | `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the hash-bound native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
 | `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
-| `BUZZ_DISC_COMPLETION` | `OFF` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
+| `BUZZ_DISC_COMPLETION` | `${disc_completion_default}` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
 | `PORT_GEOMETRY_HOST_NEON` | `OFF` | Use the native host SoA geometry pipeline on ARM64 ([source](../port/CMakeLists.txt)) |
 | `PORT_ANDROID_GEOMETRY_COMPARE` | `OFF` | Check ARM64 whole geometry jobs against their retained I/O shadow (slow diagnostic) ([source](../port/CMakeLists.txt)) |
 | `BUZZ_NEON_SKIN_BLOCKS` | `OFF` | Unpack eight skin records with NEON and reuse repeated matrix blends ([source](../port/CMakeLists.txt)) |

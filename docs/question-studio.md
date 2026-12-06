@@ -16,21 +16,85 @@ Release packages (BuzzSetup) include Question Studio:
 
 When BuzzSetup opens Studio for a prepared game, it passes that folder as
 `--game-dir <dist>`. The build dialog proposes that copy's `runtime`, reads the
-title ID from its disc's `PARAM.SFO`, and looks for the PACK0100 template in the
-selected language.
+title ID from its disc's `PARAM.SFO`, and suggests a PACK0100 template from that
+disc. It prefers the question language, then English, then another available language.
 Installation works before the game's first start. The interface uses the same
 colours and controls as BuzzSetup.
 
+## Import questions
+
+Choose **Import** to start the three-step wizard:
+
+1. Choose a disc image or question file. For an extracted PS3 or Knowledge Is
+   Power game, choose its folder. You can also paste a path or drag the source
+   into the wizard. For an extracted PS2 or PSP game, choose its `ROUND.PAK`
+   or `MERGED.QDB` file.
+2. Choose from the detected question languages and decide whether to add the
+   questions to your current project or open them as a new project. For paid
+   PS3 DLC, the wizard asks for the `.rap` license if Studio cannot find it.
+3. Review the question totals, reasons questions were skipped and the original
+   rounds in which repeated questions appeared. If images or clips can be
+   recovered, **Recover game media** attaches them directly to their questions.
+   The wizard reports what is still missing and lists unsupported standalone
+   music separately. **Skip and go to the editor** leaves media recovery for later.
+
+Studio keeps a game's source categories when importing questions. A source
+section becomes a project category, with deeper levels combined into a
+subcategory name to fit Quiz World's two levels. Compatible base Quiz World
+categories retain their existing mapping. If the game supplies no category
+name or the project reaches its category limit, Studio reports the affected
+questions and keeps their source information.
+
+Use the category assignment button in the summary to remap a source section
+and its subsections to one Quiz World or custom category and subcategory.
+The summary limits changes to newly added questions. The same action in the
+main menu can map sections across the entire project. Each assignment is
+one undoable change and keeps the original section available for later use.
+
+Use **Open** to resume a saved Question Studio project.
+New projects start in the interface language, which follows the system until
+the user chooses another language. The example opens in the selected question language.
+
+## Upscale question media
+
+Choose **Improve media quality** in the import summary after media recovery,
+next to the media in the question editor, or from the main menu. The editor
+shows a low-resolution hint beside the action when applicable. You can skip
+this step and build a pack with the imported media. Upscaling starts when you
+choose **Process media** or confirm **Download and process**. In the panel, select
+a question, the last import, or the whole project across all question
+languages. You can select pictures and videos separately. By default Studio
+selects media whose longer side is under 640 px. It processes shared files
+once, preserves video audio, and applies the replacements as one undoable edit.
+
+Pictures use Real-ESRGAN. Videos offer Real-ESRGAN for frame-by-frame processing
+or RealBasicVSR, which uses neighboring frames to help reduce flicker. Studio
+can reuse Real-ESRGAN from the game prepared by BuzzSetup or download it after
+confirmation. For RealBasicVSR, Studio checks for a usable environment,
+including the OmniVoice environment. If needed, Studio installs a private
+copy of Python and its dependencies on Windows and Linux x64. When a supported
+graphics card is detected, you can choose GPU acceleration or the smaller CPU
+installation. The confirmation shows estimated download size, installed size,
+and free space needed for setup. Video processing needs FFmpeg and FFprobe and
+uses additional temporary disk space. Quiz World exports question videos at
+640 × 368.
+
 ## Implemented
 
-- Polish/English three-pane interface, switched live under **… → Język interfejsu /
-  Interface language**. The preference is remembered independently of project data.
+- Three-pane interface in the Buzz! game languages (Polish, English, German, French,
+  Italian, Spanish, Dutch, Portuguese, Swedish, Danish, Norwegian, Finnish, Russian,
+  Czech, Greek and Croatian). Switch it live under **… → Język interfejsu / Interface
+  language**. On the first start Studio uses the system language and falls back to
+  English. The preference is remembered independently of project data.
   Includes translated controls, validation, status messages and import errors.
 - Category/text/media filters and a virtualized list.
 - Create, edit, duplicate and delete questions; choose the correct answer and
-  difficulty; map questions to Quiz World subjects/subcategories.
+  difficulty; map questions to Quiz World subjects/subcategories or to the
+  project's own (see [Custom categories](#custom-categories)).
 - Question preview with four coloured answers and aspect-preserving images.
-- Attach images and audio files. Audio opens in the system's associated player;
+- Question cards show text, image or video as the content type and indicate
+  narration separately. The **With narration** filter includes any content type.
+- Attach images, videos and narration files. Narration opens in the system's associated player;
   this is not yet an internal RSF/WEM player.
 - Generate question audio locally as WAV, with voice selection, speed and
   pronunciation text: Windows SAPI voices on Windows, eSpeak NG on Linux.
@@ -45,19 +109,37 @@ colours and controls as BuzzSetup.
 - Native import of Knowledge Is Power / Wiedza to Potęga (PS4, CUSA09557) straight
   from the fake-signed `.pkg` (outer PFS decrypted with XTS-AES, compressed inner
   PFS read in place) or from an extracted folder (`Media/resources.assets`).
-  Reads the `KIP_*` question tables, every `*_text.loc` language, the
-  `QuestionImages.bytes` pictures and the selected language's `.wem` voice.
+  Reads the `KIP_*` question tables, offers locales with translated questions,
+  and imports the `QuestionImages.bytes` pictures and available `.wem`
+  narration for each language version kept in the project.
   AES comes from the system (CNG on Windows, OpenSSL libcrypto on Linux).
-  Sorting/linking rounds are skipped and categories still need mapping.
+  Sorting and linking with usable answer sets are converted to single-choice
+  questions. Studio reads category names from the game's localisation tables,
+  keeps the full source path, and uses its first three levels to group questions
+  within Quiz World's category limit.
 - Native read-only import of stored ZIP PAK / plaintext EDAT question archives
   from Quiz World and Quiz TV. Parses Huffman text, QAK records and category
   metadata; never executes imported Lua bytecode. Imported speech is cached
-  locally. Original SDI/music/video references are retained, not decoded yet.
-  Picture-answer and multiple-correct-answer questions are skipped with a count;
-  their indices are not misinterpreted as text. Only one correct answer out of
-  four text answers is currently supported.
-- PS3 sources are read in place, nothing is extracted to disk:
-  - Decrypted disc images (`.iso`) of Quiz TV, Quiz World and Brain of...: every
+  locally. Still-picture questions use the frame index in the QAK record to
+  import the matching frame from the pack's SDI picture sheet as a cached PNG.
+  This uses the format of the pack, not a list of game IDs or languages. Use
+  FFmpeg next to Studio, on PATH or selected in the Studio menu. If FFmpeg
+  is missing or a sheet cannot be decoded, the questions and their original
+  references are still imported with a warning. Use **Decode source media**
+  on an imported movie question to read its original SDI, or use **Recover game
+  media** for the whole project. Import from a decrypted PS3 ISO or question
+  pack copies music automatically. On older projects, **Play** can recover just
+  the selected question’s clip before opening the player. Studio stores the
+  clip separately from narration and includes it as streamed music in Quiz World packs.
+  Copying music works without FFmpeg. Questions whose clips could not
+  be recovered report the missing music and are skipped by default at build time.
+  Use **With music** to see all questions that use a music clip, including
+  questions still waiting for recovery. **Play** beside music, narration or
+  video opens a player in Studio. Previews of RSF and WEM use FFmpeg.
+  Multiple correct text answers can become one correct combination. Picture
+  answers and questions without a usable answer set are skipped with a count.
+- PS3 sources are read in place without unpacking the whole disc or package:
+  - Decrypted disc images (`.iso`) of Quiz TV, Quiz World, Brain of..., and The Ultimate Music Quiz: every
     `PS3_GAME/USRDIR/PACKnnnn/<LANG>PACKnnnn.PAK` in the chosen language is
     imported at once. An image whose files are still encrypted is reported.
   - PSN packages (`.pkg`, e.g. the Quiz TV Comedy/Horror/Sci-Fi/Video Games
@@ -77,24 +159,60 @@ colours and controls as BuzzSetup.
   not question packs and are refused.
 - Native read-only import from the PS2 and PSP games, straight from a disc image
   (`.iso`, PSP `.cso`) or from the extracted files:
-  - PS2 Buzz! The Mega Quiz / Mega Quiz (PL, EN/FR/NL) and Hollywood Quiz:
-    `<LANG>/<LANG>ROUND.PAK` (round `.rnd` tables with Huffman text, or `.adt`
-    tables). For the Polish Mega Quiz (SCES-54690) the picture references get the
-    same correction as the PCSX2 patch v0.4 (675 media ids pointed two or three
-    frames early, from a review of every `rri.dat` entry);
-    a copy whose `rri.dat` is already fixed is left as is.
-  - PSP Master Quiz and Polskie Łamigłówki (`MERGED.QDB` + `MERGED.TXT`) and Quiz
-    World PSP (per-language bundles in its numbered `.FLZ` archive).
-  The correct answer is stored first in these games. Categories map onto Quiz
-  World subjects where the source category is clear; general ones are left for
-  you to choose. Comparison, put-in-order, true/false and party-challenge rounds
-  are skipped, as are tables a localized disc left in another language.
-  Picture/video/music questions keep their references and need your own picture
-  before building; the editor lists them as problems. PSP Brain Bender has
-  puzzles only.
+  - PS2 The Music Quiz, The Big Quiz, The Mega Quiz, Hollywood Quiz, The Pop
+    Quiz, The Schools Quiz and The Sports Quiz. Studio reads the media links
+    from the game's own round tables. It supports RSV pictures and PAL/NTSC
+    video, Sports Quiz's separate image and indexed IPU archives, and VGP
+    music and sound clips. Sports Quiz's question narration is available in
+    its own player. Questions with four picture answers need a compatible
+    replacement to build as single-choice Quiz World questions.
+  - For the Polish Mega Quiz (SCES-54690), Studio applies the verified picture
+    offset correction to the original `rri.dat`. Australian Big Quiz v2.00
+    also has a verified correction for the picture sheet's ZIP checksum.
+  - PSP Master Quiz, the regional Brain quizzes, Quiz World (UMD and PSN),
+    and The Ultimate Music Quiz. Studio detects the languages present on the
+    disc and attaches imported pictures and music clips. **Play** recovers the
+    selected film or narration on demand. Studio combines the original PSP
+    video and soundtrack in an MP4 and uses the original narration when
+    building the pack if the source is still available. Brain Bender contains
+    puzzle minigames and has no quiz question bank to import.
+  The correct answer is stored first in these games. Studio keeps the category
+  names it can read or identify from the source. Comparison and true/false
+  rounds with identifiable correct
+  answers are converted to the four-choice format. An ordering table that labels
+  the first item can be converted to asking which item comes first. Rows without
+  a usable answer key and tables left in another language are skipped.
+  Select an imported question and click **Play** next to its video. Studio
+  uses FFmpeg to recover that clip, attaches it as an MP4 and plays it in the
+  editor. When the source clip includes its own audio, the MP4 includes it.
+  The **Play** buttons for narration and music can also recover their own
+  source audio on demand. When building a Quiz World pack, Studio encodes
+  recovered music and sound clips as stereo RSF and stores narration separately.
+  **Recover game media** tries missing images and clips in the current project.
+  It reuses shared images and clips, keeps existing attachments and edits, and
+  allows you to undo the recovered attachments together. Build Pack opens a
+  list of questions that still need media, with an option to recover them or
+  open a question to attach a replacement. The pack builder opens once recovery
+  clears the list.
+  The Quiz World pack builder plays the attached clip with its own audio.
+  If Studio cannot find FFmpeg, **Recover game media** offers to install it
+  through WinGet on Windows, APT, DNF or pacman on Linux, or Homebrew on macOS.
+  Studio checks the installed executable and resumes recovery. You can also
+  select an existing executable or open the [FFmpeg download page](https://ffmpeg.org/download.html).
+  Linux installations use the configured repositories. Studio offers a terminal
+  command when graphical authorization is unavailable and a manual executable
+  on systems such as SteamOS.
+  If an existing MP4 looks scrambled into blocks, remove the old video and
+  its generated still in the editor, then run **Decode source media** again and
+  rebuild the pack to use the corrected macroblock order. Unsupported
+  media keep their original references for manual replacement. Older imports
+  need to be reimported if they lack video references.
+  PSP Brain Bender has puzzles only.
 - Import into the current project with identity-based duplicate handling.
   Importing another language of the same Buzz question merges its translation;
   existing text/media is preserved and entirely empty drafts can be filled.
+  Reimporting can supply missing original narration for a matching question
+  and language whose prompt has stayed the same.
 - Export JSON for the existing buzzpack CLI, moving the correct answer first.
   That export requires complete questions and valid template category mappings.
 - Build aligned, stored-ZIP plaintext `.edat` packs directly in the application:
@@ -108,36 +226,115 @@ colours and controls as BuzzSetup.
 
 1. Select the content language in the header, complete its questions and category
    mappings, and attach images/audio or generate WAV with **Generate speech**.
-2. Click **Build an .edat pack…**. Choose the original Quiz World **PACK0100** PAK in
-   that language, an output directory, and a custom pack number (default 103).
-   For Polish, use `POLPACK0100.PAK`; English needs an English template. A template
-   for another language cannot supply translated category names. Project language,
-   not interface language, controls the resulting pack.
-3. Choose **Build .edat** or select the game's runtime folder (the folder containing
-   `dev_hdd0`) and click **Build and install**. Verify the title ID when you choose
-   a runtime folder manually. The completion dialog shows generated, installed,
-   and backup paths.
+2. Click **Build pack**. Choose an original Quiz World **PACK0100** PAK from your
+   copy of the game and enter a **Pack name**.
+   The name is shown in the game and on the saved folder. **Automatic** picks the
+   first free **Pack number** from 101 onward. It checks the saved packs folder
+   when saving and the selected game's packs when a runtime is available. It also
+   picks an available category range. Once a pack is saved or installed, the project keeps its
+   number for future updates. Turn **Automatic** back on to build a separate copy,
+   or choose a number manually. The template determines which language to select
+   in Quiz World.
+   For example, you can build Hungarian questions with `POLPACK0100.PAK` and
+   select Polish in the game. Questions, answers, attached narration and custom
+   category names stay in Hungarian. Built-in category names come from the template.
+3. Review the preliminary counts for ready, incomplete and empty questions in
+   the active language. Click **Needs fixes** to see the questions and their
+   reasons. Open a question in the editor, move through the list with
+   **Previous question** and **Next question**, then use **Back to build** to
+   keep your settings and refresh the counts. Studio checks the template and
+   decodes media during the build.
+4. Choose **Save an .edat copy**, **Install in game**, or both, then click **Build**.
+   Saving writes to the selected saved packs folder. Installing uses the game's
+   runtime folder (the folder containing `dev_hdd0`). Verify the title ID when you
+   choose a runtime folder manually. The completion dialog shows the copies you
+   selected and any backup.
    Existing packs can also be installed using **… → Install an .edat pack…**.
-4. Restart the game and choose the pack in the quiz-pack game mode.
+   Installing over an existing pack in the same language asks you to confirm the
+   replacement and keeps a backup. An existing `.edat` has its number built in.
+5. Restart the game and choose the pack in the quiz-pack game mode. To start
+   another project in Studio, click **New pack** in the header.
 
-Output is `PACKnnnn/LANGPACKnnnn.edat`. Only the selected language is emitted.
-Questions with an entirely empty selected translation are counted and skipped;
-partially completed translations stop the build with an error. Other translations
-stay in the project. Images retain their proportions in a 16:9 letterboxed canvas.
+Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. The game uses
+`PACKnnnn/LANGPACKnnnn.edat` inside its data folder. Only the selected language is emitted.
+Studio skips incomplete questions, invalid category mappings, and questions
+with missing or unreadable media. The build report lists excluded questions
+and their reasons. Select an entry to open the question in the editor. Empty
+translations for the selected language are counted separately. The project keeps
+all questions, and a question can be included after fixing it and rebuilding.
+If every question is excluded, Studio preserves the previous output.
+Images retain their proportions in a 16:9 letterboxed canvas. Studio supports
+up to 2,278 distinct images per pack.
+An attached video takes precedence over the still image. Studio supports up to
+2,048 distinct clips per pack and up to 120 seconds per clip, within the
+4 GiB ZIP pack size limit. FFmpeg supplies the MPEG-1 video and stereo
+48 kHz ADX audio. Studio writes a native `.sdi` movie using metadata from the
+selected Quiz World `PACK0100` template. A template without a compatible movie
+header reports an error rather than silently substituting a still. The
+converted media are inside the installed pack; the game does not need FFmpeg.
 Supported audio includes WAV/generated TTS, RSF and KiP ATRAC9 WEM; FFmpeg decodes
 foreign audio and the native encoder writes ATRAC3. Successfully encoded speech
 is cached by content and gain. Imported native SDI/video/music references require
-conversion or a replacement image; they are never silently dropped.
+conversion or a replacement image or video; they are never silently dropped.
 
 In **Advanced settings**, select FFmpeg if it is absent from the application
 directory and PATH. Change the category base if the installer reports a collision:
 custom category IDs must remain disjoint and fit 500..999. Defaults for packs
 101..105 use bases 500, 600, 700, 800, 900. The actual category count also has to fit.
-Supported title IDs are BCES00647, BCES00644, BCES00645 and BCUS98209.
+Supported title IDs are BCES00647, BCES00644, BCES00645, BCES00440 and BCUS98209.
 The installer writes only the selected language's custom pack (number >=101),
 and keeps backups under `runtime/pack-backups/<title>/PACKnnnn/`. Cancelling a
 replacement leaves the prior installed file intact. Builds use a document snapshot;
 edits made while building belong to the next build. Building does not save the project.
+
+## Manage installed packs
+
+Open **… → Manage installed packs…**, or use the same button after installation.
+Select the game runtime and version to see the installed custom packs by name,
+pack number, and language.
+
+The list checks pack numbers automatically when it opens or refreshes. It compares
+the number in the category records and the pack registration with the filename
+and folder. It flags numbers used by multiple packs in the same game language.
+Select a flagged row to see the details.
+
+- **Install an .edat pack…** adds a saved pack to the selected game.
+- **Remove pack** moves the selected language's installed file into the runtime's
+  `pack-backups` folder. Other language versions and saved exports stay in place.
+- **Restore removed pack…** opens the backups folder. Select the removed `.edat`
+  and install it again.
+
+Restart Quiz World after changing installed packs.
+
+## Custom categories
+
+**… → Kategorie paczki…** (or **Własne kategorie…** next to the category picker)
+creates the project's own subjects, such as "Harry Potter" or "Christmas", each
+with one or more subcategories. Every category has a name per project language,
+up to 40 characters. Own subjects appear after the Quiz World ones in the
+question's category picker. Removing a subject leaves its questions without a
+category; the change can be undone.
+
+When building, each own subject becomes a subject of the pack with its own round
+file, next to any Quiz World subjects the pack uses. Its name goes into the
+pack's NAMEDTEXT under a pack-specific `CAT_PK<number>_OWN<n>` key, which the
+category chooser displays. Internal names are `p<number>_OwnA`, `p<number>_OwnB`, …
+Imported categories use their source name when no translation is available.
+A manually created category still needs a name for the language being built.
+Own and Quiz World categories share the pack's limit of 99
+categories in the category base range. Own categories have not yet been checked
+in the game's category chooser with players; the buzzpack JSON export refuses
+them.
+
+## Round plans
+
+Open **… → Round plans…** to edit the solo, up to four players, and up to eight
+players plans independently. Select a round to change its type or question
+count, move it, add another round after it, or remove it. **Default** uses the
+pack's usual question count for that round. Some rounds can end early under
+their normal rules. Each mode needs at least one round.
+**Restore defaults** resets the selected mode. Studio saves the plans in the
+project and uses them when building an `.edat` pack.
 
 ## Project format
 
@@ -146,6 +343,13 @@ Save projects as `name.buzz.json`. The root has `format: "buzz-question-studio"`
 Each question keeps its stable id, four
 answers in editor order, explicit zero-based `correct_index`, and unknown source
 metadata. Legacy JSON without `correct_index` defaults to answer zero.
+
+`pack.categories` (optional) lists the custom categories as `{id, parent, names}`:
+ids from 10001, `parent` 0 for a subject or the id of one of the project's
+subjects, and `names` keyed by language code. Imported categories also keep a
+source key and fallback name. Questions refer to them through
+`subject`/`category` like Quiz World ids. `pack.titles`/`pack.descriptions`
+(optional) hold per-language titles; `pack.title` is the active language's.
 
 `pack.language` selects the currently edited language; `pack.languages` lists
 the project's languages. Each question's `translations` object is keyed by
@@ -160,7 +364,9 @@ switch the edited version or add a language. Common language choices are supplie
 other language/region codes, such as `en-GB`, can be entered. Adding a new project
 language creates empty drafts for authoring; importing sources skips questions
 without the selected language. Neither operation substitutes another language. Switching
-content language is undoable. Category mappings and the project title are shared.
+content language is undoable. Category mappings are shared; the pack title (and
+description) is kept per language: renaming changes the edited language's title,
+and a language without its own title uses the current one until renamed.
 The interface language does not translate authored questions or change their data.
 
 For Buzz archives, only the selected language is read; import the archive again
@@ -191,9 +397,9 @@ folder opens the same on Windows and Linux. Links to files that no longer
 exist are kept and reported (status bar and per-question problems).
 
 Each question (and each language variant) has `image`, `speech` and an optional
-`video`. Video is kept with the project and opened in the system player; the
-pack builder still uses only the picture and speech, so a video question needs a
-picture before building.
+`video`. Video is kept with the project and opened in the system player.
+The pack builder uses the video and its audio if attached; a poster image
+is optional.
 
 **… → Eksportuj projekt z mediami (.buzzproject)…** writes the project and all
 its media into one file (a ZIP: the `.buzz.json` at the root plus `media/`).
@@ -209,7 +415,7 @@ are not modified. Opening a non-Studio source requires Save As to create a proje
 ## Build on Windows
 
 Install Visual Studio 2022 C++ tools, CMake 3.21+, Ninja, and Qt 6.2+ for MSVC x64
-(qtbase plus Qt Tools/Linguist). Qt 6.8.3 was tested. zlib comes from the
+(Qt Base, Qt Multimedia and Qt Tools/Linguist). Qt 6.8.3 was tested. zlib comes from the
 `third_party/zlib` submodule.
 From PowerShell:
 
@@ -222,9 +428,9 @@ If using the repo's private CMake/Ninja toolenv, set `BUZZ_TOOL_ENV` to its root
 The script builds, runs tests, installs into `dist-studio/`, and uses windeployqt
 to collect Qt's runtime dependencies (no software OpenGL, DXC or VC++
 redistributable installer) plus the Visual C++ runtime DLLs. The release workflow
-places `BuzzQuestionStudio.exe` and the JPEG/GIF image plugins next to BuzzSetup
-in `BuzzPrepare/`; the Qt DLLs are shared and checked to be identical, so only the
-qtbase source archive is published. Running the resulting application needs
+places `BuzzQuestionStudio.exe`, its image plugins and the Windows playback backend
+next to BuzzSetup in `BuzzPrepare/`. It publishes the Qt Base and Qt Multimedia
+source archives. Running the resulting application needs
 neither Python, PowerShell nor a development Qt installation.
 For images or audio conversion, install FFmpeg, select its executable in the build
 dialog, or include an actual standalone executable using the build helper's
@@ -237,7 +443,7 @@ Ubuntu 22.04/24.04:
 
 ```sh
 git submodule update --init third_party/zlib
-sudo apt-get install build-essential cmake ninja-build libssl-dev qt6-base-dev \
+sudo apt-get install build-essential cmake ninja-build libssl-dev qt6-base-dev qt6-multimedia-dev \
   qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools ffmpeg
 cmake -S studio -B build-studio/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-studio/linux --parallel
@@ -259,6 +465,54 @@ voice for Polish questions. Generating WAV neither calls a cloud service nor
 requires an API key. Changing a question later does not regenerate its speech;
 use **Generate speech** again. Undo detaches a generated WAV but keeps the saved file.
 
+### Local voice cloning with OmniVoice
+
+On 64-bit Windows and Linux (x86-64), open **… → OmniVoice…** and click
+**Install OmniVoice…**. Review the download and disk space requirements and
+confirm to start. Studio creates a private Python environment, installs
+OmniVoice, PyTorch and FFmpeg, and downloads the model and speech codec. Allow
+several GB of downloads and disk space on first setup. Installation works with
+standard user permissions. After setup, synthesis runs offline.
+
+Studio selects CUDA for eligible NVIDIA cards and ROCm for eligible AMD GPUs.
+On Windows 11 it uses AMD's ROCm 7.2.1 wheels for compatible Radeon and Ryzen
+devices. On Linux it uses the PyTorch ROCm 6.4 wheel for the GPU architectures
+included in that build and requires access to the AMD kernel driver. The installer
+tests an FP16 operation on the GPU and switches to CPU if GPU setup fails.
+Choose **Reconfigure OmniVoice…** to detect hardware again after changing the
+GPU or its driver. Studio shows the selected backend when setup finishes.
+[Windows Radeon compatibility](https://rocm.docs.amd.com/projects/radeon-ryzen/en/docs-7.2.1/docs/compatibility/compatibilityrad/windows/windows_compatibility.html) ·
+[Linux PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v280)
+
+For an existing environment, use **Choose Python…** with a Python 3.11 or newer
+interpreter that has [OmniVoice 0.2.1](https://github.com/k2-fsa/OmniVoice#installation).
+The OmniVoice code is Apache-2.0. The pretrained weights are for noncommercial
+use under CC BY-NC. The Higgs Audio 2 tokenizer has separate Boson and Meta license
+terms. Studio links both licenses before setup. [Third-party notices](../THIRD_PARTY_NOTICES.md#optional-omnivoice-narration).
+
+1. Select the **Question language**. If you have no saved profile for it,
+   Studio looks for a reference in the game prepared by BuzzSetup. It reads
+   one narrated question in that language. To use a different reference,
+   choose **Use imported narration** or select an audio file.
+   A clean 3–10 second recording works well. Check that the transcript matches
+   what the speaker says and use only voices you have permission to clone.
+   Studio asks for confirmation when you use an imported recording, an audio
+   file or a saved profile. You can use the automatically selected sample
+   directly.
+   The FFmpeg installed with OmniVoice converts game formats such as RSF and
+   WEM and can also encode generated narration when building the pack.
+2. Use **Preview voice** to hear the current text. **Save profile** remembers
+   your choice for that language on this computer and gives it priority over
+   the automatic sample.
+3. Use **Generate for question** for the current question or **Fill missing
+   narration** for every question with text in the selected language. Existing
+   files and narration recoverable from an available game source are kept.
+   Studio uses a question's pronunciation text if it has one.
+
+Batch generation reports progress and can be cancelled. Completed clips are
+attached together as one undoable edit. WAVs become part of the project when
+it is saved or exported, and the normal `.edat` builder encodes them for the game.
+
 `--demo` opens authored sample questions. `--open <file>` opens a library.
 `--inspect <file>` runs a headless importer and reports counts/languages/errors;
 add `--language en` to select a source language.
@@ -267,7 +521,8 @@ add `--language en` to select a source language.
 `--demo --tts --screenshot <png>` captures the local voice-generation dialog.
 `--ui-language en` sets a session-only interface override without changing the
 saved preference. `--show-languages` opens the content-language dialog for capture.
-`--show-build` opens the build dialog for capture.
+`--show-build` opens the build dialog for capture; `--show-categories` opens the
+custom-category dialog after `--open` has loaded the project.
 `--game-dir <folder>` names a prepared game folder (the one containing `runtime/`);
 BuzzSetup passes it so build/install suggestions use that copy.
 
@@ -289,12 +544,13 @@ completion, or use `Start-Process -Wait` with redirected output.
 ## Remaining implementation stages
 
 1. Decoded native media previews (SDI/RSF/WEM, video thumbnails).
-2. Split PS3 images (`.iso.0`/`.iso.1`) and encrypted ones (`.dkey`); decoding PS2/PSP pictures (PS2 IPU frames
-   in `VIDEOS.PAK`) and the Hollywood Quiz picture-frame mapping.
+2. Split PS3 images (`.iso.0`/`.iso.1`) and encrypted ones (`.dkey`); decoding
+   additional PS2/PSP media formats.
 3. Additional TTS adapters (Piper and HTTP services), internal audio playback,
    batch generation and a generated-audio cache. `src/tts.h` is the provider
    boundary; the first local Windows/Linux adapters already produce WAV.
-4. Larger-library tooling, category authoring, additional interface translations
+4. Larger-library tooling, an in-game check of custom categories with players,
+   additional interface translations
    and broader Linux desktop coverage.
 
 Preserve the v7 pack rules: global category ids 1..999, disjoint installed-pack

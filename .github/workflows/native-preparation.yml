@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   pull_request:
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -23,13 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           submodules: true
           persist-credentials: false
       - name: Install native Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev libssl-dev libgl1-mesa-dev libopengl-dev patchelf \
+          # qt6-*-tools: lrelease for the BuzzSetup and Question Studio translations.
+          sudo apt-get install -y cmake ninja-build qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools \
+            libssl-dev libgl1-mesa-dev libopengl-dev patchelf \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
             libwayland-dev libxkbcommon-dev libegl1-mesa-dev xvfb
       - name: Test desktop adapter source encodings
@@ -43,6 +46,7 @@ jobs:
           "$tools/python" -m pip install -r "$RUNNER_TEMP/buzz-import-requirements.txt"
           "$tools/python" -m unittest discover -s tests -p test_ps3_import.py
           "$tools/python" -m unittest discover -s tests -p test_setup_pipeline.py
+          "$tools/python" -m unittest discover -s tests -p test_game_update.py
       - name: Install developer Qt on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -50,7 +54,7 @@ jobs:
           python -m pip install aqtinstall==3.3.0
           if ($LASTEXITCODE) { throw 'aqt failed' }
           # qttools: Question Studio's translations (lrelease) at build time.
-          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O qt --archives qtbase qttools
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O qt -m qtmultimedia --archives qtbase qttools qtmultimedia
           if ($LASTEXITCODE) { throw 'Qt installation failed' }
       - name: Build and test Linux
         if: runner.os == 'Linux'
@@ -76,18 +80,25 @@ jobs:
         run: |
           python -m pip install cmake==3.31.10 ninja==1.13.0
           # Question Studio (tested by its own workflow) shares BuzzSetup's bundled Qt.
-          sudo apt-get install -y qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools
+          sudo apt-get install -y qt6-multimedia-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools
+          python tools/build-preparation-tools.py --out "$RUNNER_TEMP/native-tools" --jobs 4
+          test -f "$RUNNER_TEMP/native-tools/licenses/ps3_glslang.txt"
           cmake -S studio -B build-studio/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
           cmake --build build-studio/linux --parallel 4
           tools="$RUNNER_TEMP/appimage"; mkdir -p "$tools"
-          curl --fail --location --retry 3 -o "$tools/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          curl --fail --location --retry 3 -o "$tools/runtime-x86_64" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          # GitHub release downloads redirect to expiring signed URLs.
+          download_query="ci=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          curl --fail --location --retry 3 --retry-all-errors -o "$tools/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage?$download_query"
+          curl --fail --location --retry 3 --retry-all-errors -o "$tools/runtime-x86_64" \
+            "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64?$download_query"
           printf '%s\n' 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool' \
             '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime-x86_64' > "$tools/SHA256SUMS"
           (cd "$tools" && sha256sum --check SHA256SUMS)
           chmod +x "$tools/appimagetool"
           python tools/package-preparation-linux.py \
             --studio build-studio/linux/BuzzQuestionStudio --output dist-preparation/release-linux \
+            --native-tools "$RUNNER_TEMP/native-tools" \
             --appimage-tool "$tools/appimagetool" --appimage-runtime "$tools/runtime-x86_64"
       - name: Test the extracted Linux package
         if: matrix.os == 'ubuntu-24.04'
@@ -95,17 +106,44 @@ jobs:
           mkdir -p "$RUNNER_TEMP/linux-smoke"
           tar -xzf dist-preparation/release-linux/BuzzPrepare-linux-x86_64.tar.gz -C "$RUNNER_TEMP/linux-smoke"
           package="$RUNNER_TEMP/linux-smoke/BuzzPrepare"
+          python -c 'import json, sys; from pathlib import Path; profile = json.loads(Path(sys.argv[1]).read_text()); assert profile["settings"] and "prepare" not in profile and profile["start"] == {"program": ["Play-Buzz.sh"]}' "$package/recomplauncher.json"
           env -i PATH=/usr/bin:/bin "$package/bin/BuzzPrepare" --inspect-iso preparation/tests/fixtures/iso-0-0.fixture
+          # Link the relocated, installed shader package with no Python or developer toolenv on PATH.
+          path="$RUNNER_TEMP/native-path"
+          mkdir "$path"
+          for tool in c++ ld as ninja; do ln -s "$(command -v "$tool")" "$path/$tool"; done
+          (
+            export PATH="$path"
+            if command -v python || command -v python3; then exit 1; fi
+            /usr/bin/cmake -S tests/native-tool-bundle -B "$RUNNER_TEMP/shader-smoke" -G Ninja \
+              "-DCMAKE_PREFIX_PATH=$package/build-files/native-tools/shader"
+            /usr/bin/cmake --build "$RUNNER_TEMP/shader-smoke"
+            /usr/bin/ctest --test-dir "$RUNNER_TEMP/shader-smoke" --output-on-failure
+          )
           (cd "$package/build-files" && python -c "from pathlib import Path; from tempfile import TemporaryDirectory; from launcher.setup_pipeline import copy_sources; scratch = TemporaryDirectory(); copy_sources(Path.cwd(), Path(scratch.name)); scratch.cleanup()")
           xvfb-run -a timeout 10 "$package/BuzzSetup" || test $? -eq 124
           # Question Studio starts from the bundled Qt only.
           env -i PATH=/usr/bin:/bin xvfb-run -a "$package/Question-Studio.sh" --smoke
           image="$PWD/dist-preparation/release-linux/BuzzSetup-x86_64.AppImage"
+          (cd "$RUNNER_TEMP/linux-smoke" && "$image" --appimage-extract recomplauncher.json &&
+            python -c 'import json; from pathlib import Path; profile = json.loads(Path("squashfs-root/recomplauncher.json").read_text()); assert profile["folders"]["logs"][0]["path"] == "{data}/logs" and profile["settings"] and profile["config"][0]["file"][0]["path"] == "{data}/game/runtime/pc-settings.ini" and profile["start"] == {"program": ["BuzzSetup-x86_64.AppImage"], "args": ["--play"]}')
           export BUZZ_HOME="$RUNNER_TEMP/appimage-home" APPIMAGE_EXTRACT_AND_RUN=1
           # Any AppImage entry first copies the bundled build sources to BUZZ_HOME.
           xvfb-run -a "$image" --studio --smoke
           test -f "$BUZZ_HOME/build-files/release-sources.json"
+          test -f "$BUZZ_HOME/build-files/native-tools/vulkan/include/vulkan/vulkan.h"
           test -x "$BUZZ_HOME/build-files/scripts/linux-build-container.sh"
+          launcher_data="$RUNNER_TEMP/appimage-recompdata"
+          RECOMPLAUNCHER_DATA="$launcher_data" xvfb-run -a "$image" --studio --smoke
+          test -f "$launcher_data/build-files/release-sources.json"
+          # Exercise Play with prepared binaries in the old home and then the managed folder.
+          mkdir -p "$BUZZ_HOME/build-files/dist" "$launcher_data/game"
+          printf '#!/bin/sh\nprintf "legacy game started\\n"\n' > "$BUZZ_HOME/build-files/dist/BuzzQuizWorldRecomp"
+          chmod +x "$BUZZ_HOME/build-files/dist/BuzzQuizWorldRecomp"
+          RECOMPLAUNCHER_DATA="$launcher_data" "$image" --play | grep -Fx 'legacy game started'
+          printf '#!/bin/sh\nprintf "managed game started\\n"\n' > "$launcher_data/game/BuzzQuizWorldRecomp"
+          chmod +x "$launcher_data/game/BuzzQuizWorldRecomp"
+          RECOMPLAUNCHER_DATA="$launcher_data" "$image" --play | grep -Fx 'managed game started'
           xvfb-run -a timeout 10 "$image" || test $? -eq 124
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: matrix.os == 'ubuntu-24.04'
@@ -114,6 +152,11 @@ jobs:
           path: dist-preparation/release-linux/
           if-no-files-found: error
           retention-days: 14
+      - name: Configure Windows game compiler
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+        with:
+          arch: x64
       - name: Build, test and package Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -121,17 +164,23 @@ jobs:
           ./scripts/build-preparation.ps1 -QtPrefix "$env:GITHUB_WORKSPACE/qt/6.8.3/msvc2022_64" -Jobs 4
           # Tested by the Question Studio workflow; here it is built and deployed for the package.
           ./scripts/build-question-studio.ps1 -QtPrefix "$env:GITHUB_WORKSPACE/qt/6.8.3/msvc2022_64" -Jobs 4 -SkipTests
+          # Python here is a release-build tool. Players use the native executables and installed libraries.
+          & ./scripts/Setup-Buzz.ps1 -BuildOnly
+          $developerTools = "$env:GITHUB_WORKSPACE/toolenv/Scripts"
+          $env:PATH = "$developerTools;$env:PATH"
+          & "$developerTools/python.exe" tools/build-preparation-tools.py --out "$env:RUNNER_TEMP/native-tools" --jobs 4
+          if ($LASTEXITCODE) { throw 'Native build tool bundle failed' }
           $output = New-Item -ItemType Directory -Path dist-preparation/release
           # Always an array: splatting a lone string would pass it character by character.
-          [string[]]$qtSources = foreach ($module in @('qtbase')) {
+          [string[]]$qtSources = foreach ($module in @('qtbase', 'qtmultimedia')) {
             $archive = Join-Path $output.FullName "$module-everywhere-src-6.8.3.tar.xz"
             curl.exe --fail --location --retry 3 --output $archive "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/$module-everywhere-src-6.8.3.tar.xz"
             if ($LASTEXITCODE) { throw "Qt source download failed: $module" }
             $archive
           }
-          python tools/package-preparation.py --qt-source $qtSources --output $output.FullName
+          python tools/package-preparation.py --qt-source $qtSources --output $output.FullName --native-tools "$env:RUNNER_TEMP/native-tools"
           if ($LASTEXITCODE) { throw 'Windows package failed' }
-      - name: Test the extracted Windows package without Git or Qt on PATH
+      - name: Test the extracted Windows package without Python, Git or Qt on PATH
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -139,11 +188,29 @@ jobs:
           $fixture = "$env:GITHUB_WORKSPACE/preparation/tests/fixtures/iso-0-0.fixture"
           Expand-Archive -LiteralPath dist-preparation/release/BuzzPrepare-windows-x64.zip -DestinationPath "$env:RUNNER_TEMP/prepare-smoke"
           $package = "$env:RUNNER_TEMP/prepare-smoke/BuzzPrepare"
+          $launcherProfile = Get-Content -Raw "$package/recomplauncher.json" | ConvertFrom-Json
+          if ($launcherProfile.format -ne 1 -or $launcherProfile.folders.logs[0].path -ne '{data}/logs') {
+            throw 'The packaged RecompLauncher manifest is missing the Buzz log folder.'
+          }
+          if ($launcherProfile.start.program[0] -ne 'recompdata/game/BuzzQuizWorldRecomp.exe' -or
+              $launcherProfile.start.program -contains 'BuzzSetup.exe' -or $launcherProfile.start.args) {
+            throw 'RecompLauncher Play must start the prepared game directly.'
+          }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/recomplauncher-missing-sdk-test.ps1 -Package $package
+          if ($LASTEXITCODE) { throw 'Packaged Easy Setup SDK test failed' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/recomplauncher-play-window-test.ps1 -Package $package
+          if ($LASTEXITCODE) { throw 'Packaged Play window startup test failed' }
           Set-Location -LiteralPath "$package/build-files"
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & "$package/build-files/native-tools/cmake/bin/cmake.exe" --version
+          if ($LASTEXITCODE) { throw 'Bundled CMake failed' }
+          & "$package/build-files/native-tools/ninja/ninja.exe" --version
+          if ($LASTEXITCODE) { throw 'Bundled Ninja failed' }
+          & "$package/build-files/native-tools/llvm/bin/clang-cl.exe" --version
+          if ($LASTEXITCODE) { throw 'Bundled Clang failed' }
           & $python -c "from pathlib import Path; from tempfile import TemporaryDirectory; from launcher.setup_pipeline import copy_sources; scratch = TemporaryDirectory(); copy_sources(Path.cwd(), Path(scratch.name)); scratch.cleanup()"
           if ($LASTEXITCODE) { throw 'Packaged source snapshot failed' }
-          & "$env:GITHUB_WORKSPACE/dist-preparation/bin/BuzzPrepare.exe" --inspect-iso $fixture
+          & "$package/BuzzPrepare.exe" --inspect-iso $fixture
           if ($LASTEXITCODE) { throw 'Native preparation CLI failed' }
           $gui = Start-Process -FilePath "$package/BuzzSetup.exe" -WorkingDirectory $env:RUNNER_TEMP -WindowStyle Hidden -PassThru
           try {
@@ -156,26 +223,20 @@ jobs:
             -WorkingDirectory $env:RUNNER_TEMP -WindowStyle Hidden -PassThru
           if (-not $studio.WaitForExit(60000)) { Stop-Process -Id $studio.Id; throw 'Question Studio did not finish its smoke test' }
           if ($studio.ExitCode) { throw "Question Studio smoke test failed ($($studio.ExitCode))" }
-      - name: Configure Windows game compiler
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
-        with:
-          arch: x64
       - name: Build and start the Windows Vulkan game host from the release ZIP
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $project = "$env:RUNNER_TEMP/prepare-smoke/BuzzPrepare/build-files"
-          & "$project/scripts/Setup-Buzz.ps1" -BuildOnly
-          $tools = "$project/toolenv/Scripts"
+          $tools = "$env:GITHUB_WORKSPACE/toolenv/Scripts"
           & "$tools/python.exe" -m unittest discover -s tests -p test_ps3_import.py
           if ($LASTEXITCODE) { throw 'Python import tests failed' }
           & "$tools/python.exe" -m unittest discover -s tests -p test_setup_pipeline.py
           if ($LASTEXITCODE) { throw 'Python preparation tests failed' }
-          $compiler = & "$tools/python.exe" -c "from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())"
-          if ($LASTEXITCODE) { throw 'Game compiler lookup failed' }
-          $env:PATH = "$compiler;$tools;$env:PATH"
+          & "$tools/python.exe" -m unittest discover -s tests -p test_game_update.py
+          if ($LASTEXITCODE) { throw 'Game update tests failed' }
           & "$tools/python.exe" tests/windows-game-build.py $project "$env:RUNNER_TEMP/game"
+          if ($LASTEXITCODE) { throw 'Packaged native Vulkan game host failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: runner.os == 'Windows'
         with:
@@ -223,5 +284,5 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "BuzzSetup $TAG" \
             --notes-file "$notes" \
-            BuzzPrepare-windows-x64.zip SHA256SUMS.txt qtbase-everywhere-src-6.8.3.tar.xz \
+            BuzzPrepare-windows-x64.zip SHA256SUMS.txt qtbase-everywhere-src-6.8.3.tar.xz qtmultimedia-everywhere-src-6.8.3.tar.xz \
             BuzzSetup-x86_64.AppImage BuzzPrepare-linux-x86_64.tar.gz SHA256SUMS-linux.txt

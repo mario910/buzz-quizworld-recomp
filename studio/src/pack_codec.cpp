@@ -1,6 +1,4 @@
 #include "pack_codec.h"
-#include <QSaveFile>
-#include <QSet>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -15,12 +13,15 @@ void patch(QByteArray &out, int offset, quint64 value, int bytes, bool be) {
     for (int i = 0; i < bytes; ++i)
         out[offset + i] = char(value >> (8 * (be ? bytes - i - 1 : i)));
 }
+bool unsupportedPackCharacter(QChar c) {
+    return c.isSurrogate() || c.unicode() == 0xfefe || c.unicode() == 0xfe00;
+}
 Huffman encodeHuffman(const QStringList &strings) {
     QMap<ushort, quint32> frequencies;
     quint64 total = strings.size();
     for (const auto &text : strings)
         for (auto c : text) {
-            if (c.isSurrogate() || c.unicode() == 0xfefe || c.unicode() == 0xfe00)
+            if (unsupportedPackCharacter(c))
                 fail(QCoreApplication::translate("PackBuilder",
                                                  "Tekst zawiera znak nieobsługiwany przez grę (np. emoji)."));
             ++frequencies[c.unicode()];
@@ -336,32 +337,42 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
     if (questions.isEmpty() || questions.size() * 6 > 65535 || name.size() > 24 || language.size() != 3)
         fail(QCoreApplication::translate("PackBuilder", "Przekroczono limit pytań jednej kategorii."));
     QStringList strings;
-    QSet<int> pictureSlots;
+    QMap<int, int> mediaSlots; // Local media ID -> QAK row, after sorting by ID.
+    const auto mediaAssets = [](const RoundQuestion &q) {
+        return std::array<int, 2>{q.music, q.movie ? q.movie : q.picture};
+    };
     for (const auto &q : questions) {
         strings << q.text << q.topic;
         strings << q.answers;
-        if (q.picture)
-            pictureSlots.insert(q.picture);
+        for (const int media : mediaAssets(q))
+            if (media)
+                mediaSlots.insert(media, 0);
     }
-    auto pictures = pictureSlots.values();
-    std::sort(pictures.begin(), pictures.end());
+    int mediaRow = 0;
+    for (auto &row : mediaSlots)
+        row = mediaRow++;
     auto qak = [&](bool be) {
         QVector<QByteArray> sections(11);
         QVector<int> counts(11);
         QVector<QPair<quint32, quint32>> mediaIndex, questionIndex, catIndex, roundIndex;
         QMap<int, int> categoryCounts;
         auto add = [&](int sec, quint64 value, int bytes) { put(sections[sec], value, bytes, be); };
-        for (int slot : pictures) {
+        for (int slot : mediaSlots.keys()) {
+            const bool movie = slot >= FirstExtendedMovieAsset || (slot >= FirstMovieAsset && slot < FirstMusicAsset);
+            const int type = movie ? 2 : slot >= FirstMusicAsset ? 1 : 3;
             add(0, slot, 4);
             add(0, slot, 4);
             add(0, 0, 2);
-            add(0, slot, 2);
-            sections[0] += QByteArray::fromHex("03100400");
+            add(0, type == 3 ? slot : 0, 2);
+            for (const int value : {type, 0x10, type == 3 ? 4 : 0, 0})
+                add(0, value, 1);
             mediaIndex << qMakePair(quint32(slot), 0u);
             ++counts[0];
         }
         for (int i = 0; i < questions.size(); ++i) {
             const auto &q = questions[i];
+            const auto media = mediaAssets(q);
+            const int mediaCount = int(std::count_if(media.begin(), media.end(), [](int asset) { return asset != 0; }));
             const int base = i * 6;
             if (q.answers.size() != 4)
                 fail(QCoreApplication::translate("PackBuilder", "Wymagane są cztery odpowiedzi."));
@@ -369,19 +380,21 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
             sections[1] += language.toLatin1() + '\0';
             add(1, 0, 4);
             add(1, i, 2);
-            add(1, q.picture ? counts[2] : 0xffff, 2);
+            add(1, mediaCount ? counts[2] : 0xffff, 2);
             add(1, i * 2, 2);
             add(1, i * 2, 2);
             add(1, 0, 2);
             add(1, 0x7ffe, 2);
             add(1, i * 4, 2);
-            add(1, q.picture ? 0 : 8, 2);
-            for (int v : {0, 1 + ((i + 1) % 6), q.difficulty, 1, q.picture ? 1 : 0, 2, 2, 4})
+            add(1, mediaCount ? 0 : 8, 2);
+            for (int v : {0, 1 + ((i + 1) % 6), q.difficulty, 1, mediaCount, 2, 2, 4})
                 add(1, v, 1);
             ++counts[1];
             questionIndex << qMakePair(q.id, 0u);
-            if (q.picture) {
-                add(2, pictures.indexOf(q.picture), 2);
+            for (const int asset : media) {
+                if (!asset)
+                    continue;
+                add(2, mediaSlots[asset], 2);
                 add(2, 1, 1);
                 add(2, 0, 1);
                 ++counts[2];
@@ -508,65 +521,71 @@ QByteArray swapRound(const QByteArray &little) {
     }
     return out;
 }
-void writeArchive(const QString &path, const Entries &entries) {
-    if (entries.size() > 65534)
+ArchiveWriter::ArchiveWriter(const QString &path) : file_(path) {
+    if (!file_.open(QIODevice::WriteOnly))
+        fail(file_.errorString());
+}
+void ArchiveWriter::write(const QByteArray &bytes) {
+    if (file_.write(bytes) != bytes.size())
+        fail(file_.errorString());
+}
+void ArchiveWriter::add(const QString &path, const QByteArray &data) {
+    if (names_.size() == 65534)
         fail(QCoreApplication::translate("PackBuilder", "Za dużo plików w paczce."));
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly))
-        fail(file.errorString());
-    QByteArray central;
-    QSet<QString> names;
-    auto write = [&](const QByteArray &b) {
-        if (file.write(b) != b.size())
-            fail(file.errorString());
-    };
-    for (const auto &entry : entries) {
-        const auto name = entry.first.toLatin1();
-        const auto &data = entry.second;
-        if (QString::fromLatin1(name) != entry.first || names.contains(entry.first))
-            fail(QCoreApplication::translate("PackBuilder", "Powtórzona lub niepoprawna ścieżka paczki."));
-        names.insert(entry.first);
-        write(QByteArray((-(file.pos() + 30 + name.size())) & 15, '\0'));
-        const auto offset = file.pos();
-        const auto crc = crc32(data);
-        QByteArray head;
-        put(head, 0x04034b50, 4);
-        put(head, 20, 2);
-        head += QByteArray(8, '\0');
-        put(head, crc, 4);
-        put(head, data.size(), 4);
-        put(head, data.size(), 4);
-        put(head, name.size(), 2);
-        put(head, 0, 2);
-        write(head + name);
-        write(data);
-        put(central, 0x02014b50, 4);
-        put(central, 20, 2);
-        put(central, 20, 2);
-        central += QByteArray(8, '\0');
-        put(central, crc, 4);
-        put(central, data.size(), 4);
-        put(central, data.size(), 4);
-        put(central, name.size(), 2);
-        central += QByteArray(12, '\0');
-        put(central, offset, 4);
-        central += name;
-        if (file.pos() > 0xffffffffll)
-            fail(QCoreApplication::translate("PackBuilder", "Paczka przekracza limit ZIP 4 GB."));
-    }
-    const auto start = file.pos();
-    write(central);
+    const auto name = path.toLatin1();
+    if (QString::fromLatin1(name) != path || name.size() > 65535 || names_.contains(path))
+        fail(QCoreApplication::translate("PackBuilder", "Powtórzona lub niepoprawna ścieżka paczki."));
+    const auto pad = (-(file_.pos() + 30 + name.size())) & 15;
+    const auto offset = file_.pos() + pad;
+    const auto newDirectorySize = central_.size() + 46 + name.size();
+    if (offset + 30 + name.size() + newDirectorySize + 22 > 0xffffffffll - data.size())
+        fail(QCoreApplication::translate("PackBuilder", "Paczka przekracza limit ZIP 4 GB."));
+    names_.insert(path);
+    write(QByteArray(pad, '\0'));
+    const auto crc = crc32(data);
+    QByteArray head;
+    put(head, 0x04034b50, 4);
+    put(head, 20, 2);
+    head += QByteArray(8, '\0');
+    put(head, crc, 4);
+    put(head, data.size(), 4);
+    put(head, data.size(), 4);
+    put(head, name.size(), 2);
+    put(head, 0, 2);
+    write(head + name);
+    write(data);
+    put(central_, 0x02014b50, 4);
+    put(central_, 20, 2);
+    put(central_, 20, 2);
+    central_ += QByteArray(8, '\0');
+    put(central_, crc, 4);
+    put(central_, data.size(), 4);
+    put(central_, data.size(), 4);
+    put(central_, name.size(), 2);
+    central_ += QByteArray(12, '\0');
+    put(central_, offset, 4);
+    central_ += name;
+}
+void ArchiveWriter::commit() {
+    const auto start = file_.pos();
+    write(central_);
     QByteArray end;
     put(end, 0x06054b50, 4);
     end += QByteArray(4, '\0');
-    put(end, entries.size(), 2);
-    put(end, entries.size(), 2);
-    put(end, central.size(), 4);
+    put(end, names_.size(), 2);
+    put(end, names_.size(), 2);
+    put(end, central_.size(), 4);
     put(end, start, 4);
     put(end, 0, 2);
     write(end);
-    if (!file.commit())
-        fail(file.errorString());
+    if (!file_.commit())
+        fail(file_.errorString());
+}
+void writeArchive(const QString &path, const Entries &entries) {
+    ArchiveWriter writer(path);
+    for (const auto &entry : entries)
+        writer.add(entry.first, entry.second);
+    writer.commit();
 }
 QByteArray namedIndex(const QStringList &lines) {
     return QByteArray::fromHex("efbbbf") + (lines.join("\r\n") + "\r\n").toUtf8();

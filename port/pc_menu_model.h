@@ -5,9 +5,9 @@
 #include "buzzer_input.h"
 namespace buzz_pc {
 enum class MenuAction {toggle,up,down,left,right,accept,back};
-enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats};
-enum class MenuTab {general,display,graphics,controllers,phones,count};
-inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones"};
+enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats,trophies};
+enum class MenuTab {general,display,graphics,controllers,phones,trophies,count};
+inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones","Trophies"};
 // Same five colours for physical handsets and configured keyboard buzzers.
 inline MenuAction buzzer_menu_action(unsigned button){
     return button==1?MenuAction::accept:button==2?MenuAction::left:
@@ -62,6 +62,7 @@ inline unsigned next_render_scale(unsigned current,int direction){
 }
 class MenuModel {
     bool studio_controls_;
+    int trophy_count_;
     bool opened_=false;
     MenuPage page_=MenuPage::settings;
     MenuTab tab_=MenuTab::general;
@@ -71,24 +72,28 @@ class MenuModel {
     inline static constexpr SettingsRow display_rows_[]={row_display_mode,row_window_size,row_render_scale,row_upscaler,row_sharpness};
     inline static constexpr SettingsRow graphics_rows_[]={row_texture_replace,row_texture_dump,row_texture_auto,row_studio_reflections,row_studio_bloom,row_studio_audience};
 public:
-    explicit MenuModel(bool studio_controls):studio_controls_(studio_controls) {}
+    explicit MenuModel(bool studio_controls,int trophy_count=0)
+        :studio_controls_(studio_controls),trophy_count_(trophy_count) {}
     bool open()const{return opened_;}
     MenuPage page()const{return page_;}
     MenuTab tab()const{return tab_;}
-    bool root()const{return page_==MenuPage::settings||page_==MenuPage::controllers||page_==MenuPage::phones;}
+    bool root()const{return page_==MenuPage::settings||page_==MenuPage::controllers||page_==MenuPage::phones||page_==MenuPage::trophies;}
     bool tabs_focused()const{return tabs_focused_;}
     void focus_tabs(){tabs_focused_=true;}
     void enter_options(){tabs_focused_=false;selection_=0;}
     void set_tab(MenuTab tab){
-        tab_=tab;page_=tab==MenuTab::controllers?MenuPage::controllers:tab==MenuTab::phones?MenuPage::phones:MenuPage::settings;
+        tab_=tab;page_=tab==MenuTab::controllers?MenuPage::controllers:tab==MenuTab::phones?MenuPage::phones:
+            tab==MenuTab::trophies?MenuPage::trophies:MenuPage::settings;
         selection_=0;tabs_focused_=true;
     }
+    int tab_count()const{return trophy_count_?int(MenuTab::count):int(MenuTab::trophies);}
     void cycle_tab(int direction){
-        set_tab(MenuTab((int(tab_)+direction+int(MenuTab::count))%int(MenuTab::count)));
+        set_tab(MenuTab((int(tab_)+direction+tab_count())%tab_count()));
     }
     int selection()const{return selection_;}
     int option_rows()const{
         if(page_==MenuPage::settings)return tab_==MenuTab::display?5:tab_==MenuTab::graphics?(studio_controls_?6:3):4;
+        if(page_==MenuPage::trophies)return trophy_count_;
         return page_==MenuPage::controllers?4:page_==MenuPage::phones?5:
             page_==MenuPage::bindings?8:
             page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:2;
@@ -104,7 +109,7 @@ public:
     }
     void select(int row){selection_=std::clamp(row,0,rows()-1);tabs_focused_=false;}
     void select_setting(SettingsRow setting){
-        for(int tab=0;tab<int(MenuTab::count);++tab){
+        for(int tab=0;tab<tab_count();++tab){
             set_tab(MenuTab(tab));
             for(int row=0;row<rows();++row)if(setting_row(row)==setting){select(row);return;}
         }

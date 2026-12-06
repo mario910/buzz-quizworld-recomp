@@ -36,8 +36,32 @@ if(NOT DEFINED PS3RECOMP_DIR)
 endif()
 get_filename_component(PS3RECOMP_DIR "${PS3RECOMP_DIR}" ABSOLUTE)
 
+set(BUZZ_NATIVE_GENERATION_DIR "" CACHE PATH "Source tree published by BuzzPrepare --generate-game")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    get_filename_component(BUZZ_NATIVE_GENERATION_DIR "${BUZZ_NATIVE_GENERATION_DIR}" ABSOLUTE)
+    set(native_manifest "${BUZZ_NATIVE_GENERATION_DIR}/analysis/game-generation.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${native_manifest}")
+    file(READ "${native_manifest}" native_generation)
+    string(JSON native_format GET "${native_generation}" format)
+    string(JSON native_version GET "${native_generation}" version)
+    string(JSON native_family GET "${native_generation}" family)
+    if(NOT native_format STREQUAL "buzz-native-game-sources" OR NOT native_version STREQUAL "1" OR
+       NOT native_family MATCHES "^quizworld-(eu100|us100|102-verified)$")
+        message(FATAL_ERROR "Unsupported native game generation manifest")
+    endif()
+    foreach(native_output IN ITEMS port/recompiled/ppu_recomp.h port/recompiled/ppu_function_table.cpp
+            port/spu/spu_workloads.c port/spu/jobmods_register.c analysis/mstream-modules/mstream_register.c)
+        if(NOT EXISTS "${BUZZ_NATIVE_GENERATION_DIR}/${native_output}")
+            message(FATAL_ERROR "Missing native generation output: ${native_output}")
+        endif()
+    endforeach()
+endif()
+
 set(RECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/recompiled" CACHE PATH
     "Directory holding the lifter's output: ppu_recomp.h and the lifted sources")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    set(RECOMP_DIR "${BUZZ_NATIVE_GENERATION_DIR}/port/recompiled")
+endif()
 get_filename_component(RECOMP_DIR "${RECOMP_DIR}" ABSOLUTE)
 
 message(STATUS "ps3recomp SDK:   ${PS3RECOMP_DIR}")
@@ -215,7 +239,11 @@ if(ANDROID)
     set(SPIRV_CHECK_CONTEXT ${BUZZ_ANDROID_SHADER_CONTEXT_CHECKS} CACHE BOOL "" FORCE)
 endif()
 option(BUZZ_EXPERIMENTAL_VULKAN "Developer-only Vulkan game build; keep outside build-windows" OFF)
+option(BUZZ_USE_INSTALLED_VULKAN_DEPS "Use installed Vulkan headers and shader libraries" OFF)
 if(BUZZ_EXPERIMENTAL_VULKAN)
+    if(BUZZ_NATIVE_GENERATION_DIR AND NOT BUZZ_USE_INSTALLED_VULKAN_DEPS)
+        message(FATAL_ERROR "Native game builds require BUZZ_USE_INSTALLED_VULKAN_DEPS=ON and the installed shader libraries")
+    endif()
     if(NOT WIN32 AND NOT ANDROID AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "Buzz Vulkan requires Windows, Linux or Android")
     endif()
@@ -223,7 +251,17 @@ if(BUZZ_EXPERIMENTAL_VULKAN)
         message(FATAL_ERROR "Use build-vulkan-windows: do not replace the tested D3D12 build")
     endif()
     set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
-    set(PS3RECOMP_FETCH_VULKAN_DEPS ON CACHE BOOL "" FORCE)
+    if(BUZZ_USE_INSTALLED_VULKAN_DEPS)
+        set(PS3RECOMP_FETCH_VULKAN_DEPS OFF CACHE BOOL "" FORCE)
+        # A release toolchain can supply these once, including SPIRV-Tools'
+        # generated tables. CMake on the player's machine only links them.
+        find_package(glslang 15.1.0 EXACT CONFIG REQUIRED)
+        if(NOT TARGET glslang::glslang OR NOT TARGET glslang::SPIRV OR NOT TARGET SPIRV-Tools-opt)
+            message(FATAL_ERROR "The installed glslang package needs SPIRV-Tools with optimizer support")
+        endif()
+    else()
+        set(PS3RECOMP_FETCH_VULKAN_DEPS ON CACHE BOOL "" FORCE)
+    endif()
 endif()
 add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk"
                  EXCLUDE_FROM_ALL)
@@ -253,6 +291,10 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPpuWordWait.cmake")
 # the canonical every-module table, which is what the toolkit's own boot
 # harness uses.
 set(PORT_PREPARATION_EXECUTABLE "" CACHE FILEPATH "BuzzPrepare host executable for HLE generation")
+if(BUZZ_NATIVE_GENERATION_DIR AND NOT PORT_PREPARATION_EXECUTABLE AND
+   NOT EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
+    message(FATAL_ERROR "Set PORT_PREPARATION_EXECUTABLE to BuzzPrepare for native HLE generation")
+endif()
 if(EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
     set(HLE_NID_TABLE "${RECOMP_DIR}/ppu_hle_nids.cpp")
     message(STATUS "HLE NID table:   ${HLE_NID_TABLE}")
@@ -315,6 +357,9 @@ set(PS3RECOMP_SCAFFOLD
 # that has not lifted its SPU images yet configures and links without them.
 set(SPU_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spu" CACHE PATH
     "Directory holding the lifted SPU images (<SPU_DIR>/<image>/spu_recomp.c)")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    set(SPU_DIR "${BUZZ_NATIVE_GENERATION_DIR}/port/spu")
+endif()
 option(PORT_ENABLE_SPU "Compile and register the title's lifted SPU images" ON)
 set(PORT_SPU_ISA "sse2" CACHE STRING "Lifted x86 SPU helpers: sse2, sse41, avx2 or experimental avx512")
 set_property(CACHE PORT_SPU_ISA PROPERTY STRINGS sse2 sse41 avx2 avx512)
@@ -324,6 +369,9 @@ endif()
 
 set(PORT_SPU_INPUTS "" CACHE STRING
     "Input files to scan for all embedded SPU ELF programs (semicolon-separated decrypted ELF/PRX/data paths)")
+if(BUZZ_NATIVE_GENERATION_DIR AND PORT_SPU_INPUTS)
+    message(FATAL_ERROR "PORT_SPU_INPUTS conflicts with the generated native SPU sources")
+endif()
 set(SPU_SOURCES "")
 set(PORT_IMAGE39_SOURCE "" CACHE FILEPATH "Experimental checked arithmetic for image 39; empty uses reference")
 set(PORT_IMAGE40_SOURCE "" CACHE FILEPATH "Experimental checked arithmetic for image 40; empty uses reference")
@@ -332,6 +380,9 @@ set(PORT_VIDEO_IDCT_SOURCE "" CACHE FILEPATH "EU 1.00 Sofdec native transform ad
 option(PORT_IMAGE7_COMPARE "Compare Image 7 against its exact oracle on Android" OFF)
 set(PORT_IMAGE36_SOURCE "" CACHE FILEPATH "Image36 lift with scoped native 0x06D8 SIMD (tools/codegen/generate-image36-native.py)")
 set(PORT_MSTREAM_DIR "" CACHE PATH "Lifted runtime-loaded MultiStream modules (tools/codegen/generate-mstream-modules.py); empty interprets them")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    set(PORT_MSTREAM_DIR "${BUZZ_NATIVE_GENERATION_DIR}/analysis/mstream-modules")
+endif()
 set(PORT_AUDIO_ATRAC_SOURCE "" CACHE FILEPATH "Optional hash-checked ATRAC two-block audio adapter; empty retains original")
 set(PORT_AUDIO_COMPRESSOR_SOURCE "" CACHE FILEPATH "Optional hash-pinned local-register compressor lift")
 set(PORT_AUDIO_MIXER_SOURCE "" CACHE FILEPATH "Optional hash-pinned local-register audio mixer lift")
@@ -550,6 +601,9 @@ elseif(PORT_ENABLE_SPU)
 endif()
 
 set(PORT_HOST_PROFILE_DIR "" CACHE PATH "Generated, hash-bound host adapters for a reviewed executable family")
+if(BUZZ_NATIVE_GENERATION_DIR AND native_family MATCHES "^quizworld-(eu100|us100)$")
+    set(PORT_HOST_PROFILE_DIR "${BUZZ_NATIVE_GENERATION_DIR}/analysis/host-disc100/port")
+endif()
 foreach(host_name stubs boot_trace frontend_policy video_queue edge_decompress)
     set(host_${host_name} "${CMAKE_CURRENT_SOURCE_DIR}/${host_name}.cpp")
     if(PORT_HOST_PROFILE_DIR)
@@ -603,6 +657,15 @@ if(ANDROID)
     endif()
 else()
     add_executable(${PROJECT_NAME} ${game_sources})
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include(trophy_ids.cmake)
+        target_sources(${PROJECT_NAME} PRIVATE trophy_bridge.cpp)
+        target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_PC_TROPHIES=1)
+        target_include_directories(${PROJECT_NAME} PRIVATE
+            "${CMAKE_CURRENT_BINARY_DIR}"
+            "${PS3RECOMP_DIR}/libs/network"
+            "${PS3RECOMP_DIR}/libs/system")
+    endif()
 endif()
 if(WIN32)
     enable_language(RC)
@@ -844,7 +907,17 @@ set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib"
                  "${CMAKE_BINARY_DIR}/zlib" EXCLUDE_FROM_ALL)
 option(BUZZ_STANDALONE "Build for the prepared distribution layout" OFF)
-option(BUZZ_DISC_COMPLETION "Enable the validated original disc completion mode" OFF)
+if(BUZZ_STANDALONE AND WIN32 AND MSVC)
+    # A portable desktop game should not allocate a console on double-click.
+    # Keep main() and redirected stdout/stderr for builds and diagnostic tools.
+    set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_options(${PROJECT_NAME} PRIVATE /ENTRY:mainCRTStartup)
+endif()
+set(disc_completion_default OFF)
+if(BUZZ_NATIVE_GENERATION_DIR AND native_family MATCHES "^quizworld-(eu100|us100)$")
+    set(disc_completion_default ON)
+endif()
+option(BUZZ_DISC_COMPLETION "Enable the validated original disc completion mode" ${disc_completion_default})
 if(BUZZ_STANDALONE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_STANDALONE=1
         BUZZ_DISC_COMPLETION=$<BOOL:${BUZZ_DISC_COMPLETION}>)
@@ -1091,9 +1164,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
 
 # Windows system import libraries. dbghelp symbolizes crash-handler addresses
 # against the PDB, user32 and gdi32 are what the backend's window and its GDI
-# present are made of, and winmm is timeBeginPeriod. None of the four names
-# anything a POSIX linker can find; the D3D12 backend's own imports come in
-# through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
+# present are made of, and winmm is timeBeginPeriod. The controller providers
+# use HID, WinUSB and the Windows device enumeration APIs. The D3D12 backend's
+# own imports come from libs/video/rsx_d3d12_backend.c.
 if(WIN32 OR BUZZ_EXPERIMENTAL_VULKAN)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzImGui.cmake")
     target_link_libraries(${PROJECT_NAME} PRIVATE buzz_game_imgui)
@@ -1102,10 +1175,15 @@ if(WIN32)
     # Keep native symbol addresses for resolving sampler RVAs. This changes
     # only the link, not the very large generated translation units.
     target_link_options(${PROJECT_NAME} PRIVATE /MAP)
+    target_sources(${PROJECT_NAME} PRIVATE buzzer_winusb.cpp)
     target_link_libraries(${PROJECT_NAME} PRIVATE
         dbghelp
         user32
         hid
+        winusb
+        cfgmgr32
+        advapi32
+        ole32
         gdi32
         winmm
     )

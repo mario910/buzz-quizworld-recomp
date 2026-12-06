@@ -1,21 +1,30 @@
 #include "buzz_import.h"
+#include "ps2_media.h"
+#include "psp_media.h"
+#include "media_tools.h"
 #include "pack_format.h"
+#include "ps3_source.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QMap>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QVariant>
 #include <QtEndian>
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 
 namespace studio {
@@ -77,8 +86,8 @@ Lua parseLua(const QByteArray &b) {
     }
     return out;
 }
-QMap<int, QString> categoryKeys(const Lua &lua) {
-    QMap<int, QString> out;
+QVector<QVariantList> literalCalls(const Lua &lua, const QString &function) {
+    QVector<QVariantList> calls;
     QMap<int, QVariant> regs;
     for (auto ins : lua.code) {
         const auto op = ins & 63, a = (ins >> 6) & 255, bx = ins >> 14;
@@ -86,25 +95,55 @@ QMap<int, QString> categoryKeys(const Lua &lua) {
             if (bx >= quint32(lua.constants.size()))
                 fail(QCoreApplication::translate("BuzzImport", "Niepoprawny indeks CLU."));
             regs[a] = lua.constants[bx];
-        } else if (op == 28 && regs[0].toString() == "AddQuestionCategoryItem")
-            out[regs[1].toInt()] = regs[3].toString();
+        } else if (op == 28 && regs.value(a).toString() == function) {
+            const int end = a + int((ins >> 23) & 511);
+            if (end <= 256) {
+                QVariantList args;
+                for (int i = a + 1; i < end; ++i)
+                    args << regs.value(i);
+                calls << args;
+            }
+        }
     }
-    return out;
+    return calls;
 }
-QString cachedAsset(Archive &archive, const QString &name, const QString &cache) {
-    if (!archive.entries.contains(name))
+QMap<int, QString> categoryKeys(const Lua &lua) {
+    QMap<int, QString> keys;
+    for (const auto &args : literalCalls(lua, "AddQuestionCategoryItem"))
+        if (args.size() >= 3)
+            keys[args[0].toInt()] = args[2].toString();
+    return keys;
+}
+QString cachedAsset(Archive &archive, const QString &name, const QString &cache, bool streamedMusic = false) {
+    const auto entry = archive.entries.constFind(name);
+    if (entry == archive.entries.cend() || (streamedMusic && entry->size > maxMusicBytes))
         return {};
     // Only a generated basename is used; archive paths are never extracted verbatim.
     const auto dest = QDir(cache).filePath(
         QString::fromLatin1(QCryptographicHash::hash(name.toUtf8(), QCryptographicHash::Sha256).toHex()) +
         "." + QFileInfo(name).suffix());
-    if (!QFileInfo::exists(dest)) {
+    bool cached = QFileInfo::exists(dest);
+    if (cached && streamedMusic) {
+        QFile file(dest);
+        cached = file.size() <= maxMusicBytes && file.open(QIODevice::ReadOnly) && isStreamedMusic(file.readAll());
+    }
+    if (!cached) {
         const auto bytes = archive.read(name);
+        if (streamedMusic && !isStreamedMusic(bytes))
+            fail(QCoreApplication::translate("BuzzImport", "Nieprawidłowy klip muzyczny w archiwum gry."));
         QSaveFile file(dest);
         if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
             fail(file.errorString());
     }
     return dest;
+}
+QString importCache(const QString &identity) {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
+        .filePath("imports/" + QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(),
+                                                                          QCryptographicHash::Sha256).toHex()));
+}
+QString musicCache(const QString &source, const QString &archive) {
+    return importCache(buzzFilePack(source.isEmpty() ? archive : source).identity + '\n' + archive);
 }
 } // namespace
 QStringList decodeHuffman(const QByteArray &header, const QByteArray &stream) {
@@ -174,7 +213,7 @@ namespace {
 QMap<QString, QString> archiveLanguages(Archive &archive) {
     QMap<QString, QString> languages;
     for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it)
-        if (it.key().endsWith(".qak")) {
+        if (it.key().endsWith(".qak") || it.key().endsWith(".kaq")) {
             const auto folder = it.key().section('/', 0, 0);
             const auto code = languageCode(folder);
             if (!code.isEmpty())
@@ -182,16 +221,109 @@ QMap<QString, QString> archiveLanguages(Archive &archive) {
         }
     return languages;
 }
+enum class UnsupportedAnswer { Count, Pictures, NoCorrectAnswer, CannotAdapt };
 struct Tally {
-    QSet<QString> ids;
-    int media = 0, unsupported = 0, duplicates = 0;
+    QHash<QString, qsizetype> ids;
+    QHash<QString, UnsupportedAnswer> unsupported;
+    int pictures = 0, adapted = 0, duplicates = 0;
+    QStringList pictureWarnings, musicWarnings, unsupportedRounds;
+    QMap<QString, QString> gameText;
+    bool gameTextRead = false;
 };
-void importArchive(Archive &archive, const BuzzPack &source, const QString &selected, bool extractSpeech,
-                   Tally &tally, Document &document) {
-    const auto languages = archiveLanguages(archive);
-    if (!languages.contains(selected))
-        return;
-    const auto language = languages[selected];
+// One stream decode per sheet, with passthrough timing: SDI slots are picture
+// ordinals, not timestamps. Only publish if the decoder emits exactly the
+// declared number of pictures, so dropped/duplicated frames cannot shift links.
+QMap<int, QString> importPictureSheet(const std::function<QByteArray()> &readSheet, const QString &name,
+                                      const QSet<int> &requested, const QString &cache, const QString &ffmpeg,
+                                      const std::atomic_bool *cancel = nullptr) {
+    QMap<int, QString> pictures;
+    const auto sheetKey = QCryptographicHash::hash(name.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
+    const auto cachePath = [&](int slot) {
+        return QDir(cache).filePath(QString("sdi-picture-v1-%1-%2.png").arg(QString::fromLatin1(sheetKey)).arg(slot));
+    };
+    for (int slot : requested)
+        if (QFileInfo(cachePath(slot)).size() > 0)
+            pictures[slot] = cachePath(slot);
+    if (pictures.size() == requested.size())
+        return pictures;
+    if (ffmpeg.isEmpty())
+        fail(missingMediaFfmpeg());
+    checkCancelled(cancel);
+    const auto sheet = readSheet();
+    check(sheet, 0, 0x50);
+    const auto table = u32(sheet, 36, true), offset = u32(sheet, 40, true), count = u32(sheet, 52, true);
+    const auto width = u32(sheet, 16, true), height = u32(sheet, 20, true);
+    if (sheet.mid(64, 8) != "SDIVIDEO" || u32(sheet, 0, true) != 1 ||
+        !count || count > 4096 || !width || !height || quint64(width) * height > 1920u * 1080u ||
+        quint64(width) * height * count > MaxSdiPicturePixels ||
+        table < 0x50 || quint64(table) + count * 4 > offset || offset >= quint64(sheet.size()) ||
+        u32(sheet, 48, true) != sheet.size())
+        fail(QCoreApplication::translate("BuzzImport", "Niepoprawny arkusz obrazków SDI."));
+    for (quint32 i = 0; i < count; ++i) {
+        const auto frame = u32(sheet, table + i * 4, true);
+        if (frame < offset || quint64(frame) + 4 > quint64(sheet.size()) ||
+            sheet.mid(frame, 4) != QByteArray::fromHex("000001ba"))
+            fail(QCoreApplication::translate("BuzzImport", "Niepoprawny indeks obrazków SDI."));
+    }
+    qsizetype remaining = 0;
+    for (int slot : requested)
+        if (quint32(slot) < count && !pictures.contains(slot))
+            ++remaining;
+    if (!remaining)
+        return pictures;
+    QTemporaryDir temp(QDir(cache).filePath("sdi-decode-XXXXXX"));
+    if (!temp.isValid())
+        fail(temp.errorString());
+    QFile input(temp.filePath("sheet.sdi"));
+    if (!input.open(QIODevice::WriteOnly) || input.write(sheet) != sheet.size() || !input.flush())
+        fail(input.errorString());
+    input.close();
+    // Export the entire sheet into a temporary directory, including frame 0.
+    // Retain only referenced frames after verifying all ordinals are present.
+    QProcess decoder;
+    const auto decode = [&](bool legacy) {
+        QStringList args{"-nostdin", "-v", "error", "-xerror", "-y", "-protocol_whitelist", "file,pipe",
+                         "-threads", "1", "-filter_threads", "1", "-max_pixels", "2073600",
+                         "-skip_initial_bytes", QString::number(offset), "-f", "mpeg", "-i", input.fileName()};
+        args << (legacy ? QStringList{"-vsync", "0"} : QStringList{"-fps_mode", "passthrough"});
+        args << "-map" << "0:v:0";
+        if (width == 640 && height == 368)
+            args << "-vf" << "scale=640:360,setsar=1";
+        args << "-threads" << "1" << "-start_number" << "0" << "-frames:v" << QString::number(count + 1)
+             << temp.filePath("frame-%05d.png");
+        decoder.start(ffmpeg, args);
+        if (!decoder.waitForStarted(5000))
+            fail(decoder.errorString());
+        QElapsedTimer timer;
+        timer.start();
+        while (!decoder.waitForFinished(100)) {
+            if (!(cancel && cancel->load()) && timer.elapsed() < 90000)
+                continue;
+            decoder.kill();
+            decoder.waitForFinished(5000);
+            checkCancelled(cancel);
+            fail(QCoreApplication::translate("BuzzImport", "Przekroczono limit czasu dekodowania obrazków SDI."));
+        }
+        return decoder.readAllStandardError().trimmed();
+    };
+    auto error = decode(false);
+    if (decoder.exitCode() != 0 && error.contains("Unrecognized option 'fps_mode'"))
+        error = decode(true);
+    if (decoder.exitStatus() != QProcess::NormalExit || decoder.exitCode() != 0)
+        fail(QStringLiteral("FFmpeg: ") + QString::fromUtf8(error.left(800)));
+    const auto files = QDir(temp.path()).entryList({"frame-*.png"}, QDir::Files, QDir::Name);
+    if (files.size() != qsizetype(count))
+        fail(QCoreApplication::translate("BuzzImport", "Liczba zdekodowanych klatek SDI nie zgadza się z indeksem."));
+    for (int slot : requested) {
+        if (quint32(slot) >= count || pictures.contains(slot))
+            continue;
+        const auto dest = cachePath(slot);
+        if (QFileInfo(dest).size() > 0 || QFile::rename(temp.filePath(files[slot]), dest))
+            pictures[slot] = dest;
+    }
+    return pictures;
+}
+QMap<QString, QString> readNamedText(Archive &archive, const QString &language) {
     QMap<QString, QString> named;
     const QString nt = language + "/NAMEDTEXT/default";
     if (archive.entries.contains(nt + ".hdr") && archive.entries.contains(nt + ".ndx")) {
@@ -206,6 +338,108 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             }
         }
     }
+    return named;
+}
+
+QString namedTextHash(const QString &key) {
+    return QString::number(qint32(crc32(key.toUtf8()) ^ 0xffffffffu ^ 0xfabcdef7u));
+}
+
+QString pictureSheetEntry(const Archive &archive, const QString &language) {
+    const auto expected = language + "/QUESTIONASSETS/VIDEO/pics001.sdi";
+    if (archive.entries.contains(expected))
+        return expected;
+    for (auto it = archive.entries.keyBegin(); it != archive.entries.keyEnd(); ++it)
+        if (it->compare(expected, Qt::CaseInsensitive) == 0)
+            return *it;
+    return {};
+}
+
+// Slots are local to a sheet. Only use a default picture if its asset ID
+// resolves to one unambiguous slot in the default language's QAK records.
+QHash<quint32, int> pictureSlots(Archive &archive, const QString &language) {
+    QHash<quint32, int> slotsByAsset;
+    for (auto it = archive.entries.keyBegin(); it != archive.entries.keyEnd(); ++it) {
+        const auto &name = *it;
+        if (!name.startsWith(language + '/') || (!name.endsWith(".qak") && !name.endsWith(".kaq")))
+            continue;
+        const auto data = archive.read(name);
+        const bool be = data.startsWith("\xff\xfe");
+        if (data.size() < 20 || (!be && !data.startsWith("\xfe\xff")))
+            continue;
+        const auto version = u16(data, 4, be);
+        if (version < 1001 || version > 1003)
+            continue;
+        const auto table = u32(data, 12, be);
+        check(data, table, 8);
+        const auto offset = u32(data, table, be);
+        const auto count = u16(data, table + 4, be);
+        check(data, offset, qint64(count) * 16);
+        for (qint64 row = offset; row < offset + qint64(count) * 16; row += 16) {
+            if (quint8(data[row + 12]) != 3)
+                continue;
+            const auto asset = u32(data, row + 4, be);
+            const int slot = u16(data, row + 10, be);
+            if (asset && slot)
+                slotsByAsset[asset] = slotsByAsset.value(asset, slot) == slot ? slot : 0;
+        }
+    }
+    return slotsByAsset;
+}
+
+void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sibling, const QString &selected,
+                   bool extractSpeech, const QString &title, Tally &tally, Document &document, bool narrationSample) {
+    const auto languages = archiveLanguages(archive);
+    if (!languages.contains(selected))
+        return;
+    const auto language = languages[selected];
+    const auto defaultFolder = languages.value("en");
+    const auto *sharedSource = !defaultFolder.isEmpty() && defaultFolder != language ? &source : sibling;
+    std::unique_ptr<Archive> siblingArchive;
+    Archive *sharedArchive = nullptr;
+    QString sharedLanguage;
+    bool checkedShared = false;
+    const auto openShared = [&] {
+        if (checkedShared)
+            return sharedArchive != nullptr;
+        checkedShared = true;
+        if (!sharedSource)
+            return false;
+        try {
+            if (sharedSource == &source) {
+                sharedLanguage = defaultFolder;
+                sharedArchive = &archive;
+            } else {
+                siblingArchive = sharedSource->open();
+                sharedLanguage = archiveLanguages(*siblingArchive).value(languageCode(sharedSource->mediaLocale),
+                                                                         sharedSource->mediaLocale);
+                if (!sharedLanguage.isEmpty())
+                    sharedArchive = siblingArchive.get();
+            }
+        } catch (const std::exception &) {
+            // A missing optional archive must not prevent reading localized questions.
+        }
+        return sharedArchive != nullptr;
+    };
+    const auto localSheet = pictureSheetEntry(archive, language);
+    QString sharedSheet;
+    std::optional<QHash<quint32, int>> sharedSlots;
+    const auto defaultPictureSlot = [&](quint32 asset) {
+        if (!asset || !openShared())
+            return 0;
+        if (!sharedSlots) {
+            sharedSlots.emplace();
+            sharedSheet = pictureSheetEntry(*sharedArchive, sharedLanguage);
+            if (!sharedSheet.isEmpty())
+                try {
+                    *sharedSlots = pictureSlots(*sharedArchive, sharedLanguage);
+                } catch (const std::exception &) {
+                    // Leave the question unresolved if the default slot cannot be established.
+                }
+        }
+        return sharedSlots->value(asset);
+    };
+    const auto named = readNamedText(archive, language);
     QMap<int, QString> categories, sourceKeys;
     for (const auto &name : {language + "/SCRIPTS/GENERATED/questioncategories.clu",
                              language + "/SCRIPTS/questioncategories.clu"}) {
@@ -214,35 +448,110 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
         const auto keys = categoryKeys(parseLua(archive.read(name)));
         sourceKeys = keys;
         for (auto it = keys.cbegin(); it != keys.cend(); ++it) {
-            const auto hash = qint32(crc32(it.value().toUtf8()) ^ 0xffffffffu ^ 0xfabcdef7u);
-            categories[it.key()] = named.value(
-                QString::number(hash), it.value().startsWith("CAT_") ? it.value().mid(4).replace('_', ' ') : it.value());
+            categories[it.key()] = named.value(namedTextHash(it.value()),
+                it.value().startsWith("CAT_") ? it.value().mid(4).replace('_', ' ') : it.value());
         }
     }
-    const auto cache =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
-            .filePath("imports/" + QString::fromLatin1(
-                                       QCryptographicHash::hash(source.identity.toUtf8(), QCryptographicHash::Sha256)
-                                           .toHex()));
+    QHash<QString, QString> roundSubjects;
+    QHash<int, QString> packTitles;
+    if (sourceKeys.contains(115) || sourceKeys.isEmpty()) {
+        const auto gen = language + "/SCRIPTS/GENERATED/";
+        if (archive.entries.contains(gen + "roundsetup.clu")) {
+            for (const auto &args : literalCalls(parseLua(archive.read(gen + "roundsetup.clu")), "AddRound")) {
+                const auto subject = args.value(4).toString();
+                const auto round = args.value(6).toString();
+                if (!subject.isEmpty() && !round.isEmpty())
+                    roundSubjects.insert(round.toCaseFolded(), subject);
+            }
+        }
+        if (archive.entries.contains(gen + "addpackinfo.clu"))
+            for (const auto &args : literalCalls(parseLua(archive.read(gen + "addpackinfo.clu")), "AddPackInfo"))
+                packTitles.insert(args.value(1).toInt(), args.value(3).toString());
+    }
+    auto gameLabel = [&](const QString &key) -> QString {
+        if (key.isEmpty())
+            return {};
+        const auto hash = namedTextHash(key);
+        if (const auto label = named.value(hash).simplified(); !label.isEmpty())
+            return label;
+        if (!tally.gameTextRead) {
+            tally.gameTextRead = true;
+            try {
+                if (auto game = ps3::openGameLanguageArchive(source.sourcePath, language))
+                    tally.gameText = readNamedText(*game, language);
+            } catch (const std::runtime_error &) {
+                // The disc's shared labels are optional for importing questions.
+            }
+        }
+        return tally.gameText.value(hash).simplified();
+    };
+    const auto cache = importCache(source.identity);
     if (extractSpeech && !QDir().mkpath(cache))
         fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
-    for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it) {
-        const auto name = it.key();
-        if (!name.startsWith(language + "/") || !name.endsWith(".qak"))
+    QMap<int, QVector<qsizetype>> localPictures, sharedPictures;
+    QHash<QString, QString> musicPaths;
+    QMap<QString, QStringList> roundFiles;
+    for (auto it = archive.entries.keyBegin(); it != archive.entries.keyEnd(); ++it) {
+        const auto &name = *it;
+        if (name.startsWith(language + "/") && (name.endsWith(".qak") || name.endsWith(".kaq"))) {
+            auto &files = roundFiles[name.chopped(4)];
+            if (name.endsWith(".qak"))
+                files.prepend(name);
+            else
+                files.append(name);
+        }
+    }
+    for (auto round = roundFiles.cbegin(); round != roundFiles.cend(); ++round) {
+        const auto &base = round.key();
+        QByteArray b;
+        bool be = false;
+        int version = 0;
+        QStringList headers;
+        for (const auto &name : round.value()) {
+            b = archive.read(name);
+            be = b.startsWith("\xff\xfe");
+            const bool marker = be || b.startsWith("\xfe\xff");
+            version = marker && b.size() >= 6 ? u16(b, 4, be) : 0;
+            if (b.size() >= 20 && version >= 1001 && version <= 1003)
+                break;
+            const auto header = QString::fromLatin1(b.left(16).toHex(' '));
+            headers << name + (version ? QString(" (QAK %1, %2)").arg(version).arg(header)
+                                       : QString(" [%1]").arg(header));
+            version = 0;
+        }
+        if (!version) {
+            tally.unsupportedRounds << QFileInfo(source.label).fileName() + " / " + headers.join(" | ");
             continue;
-        const auto base = name.left(name.size() - 4);
-        const auto b = archive.read(name);
+        }
         const auto text = decodeHuffman(archive.read(base + ".hdr"), archive.read(base + ".hst"));
-        if (u16(b, 0) != 0xfffe || (u16(b, 4) != 1002 && u16(b, 4) != 1003))
-            fail(QCoreApplication::translate("BuzzImport", "Nieobsługiwana wersja QAK."));
-        const int version = u16(b, 4), pack = u16(b, 0x12);
-        const auto table = u32(b, 0x0c);
+        const auto word = [&](qint64 at) { return u16(b, at, be); };
+        const auto dword = [&](qint64 at) { return u32(b, at, be); };
+        const int pack = word(0x12);
+        // The UK/US Quiz TV discs include a v1001 Stop the Clock round. The
+        // sections used here have the same layout as the later v1002 rounds.
+        const bool quizTv = version < 1003;
+        const bool ultimateMusic = pack == 111 && title.contains("The Ultimate Music Quiz", Qt::CaseInsensitive);
+        const auto sectionKey = roundSubjects.value(base.section('/', -1).toCaseFolded());
+        QString roundParentKey;
+        QJsonArray roundCategory;
+        if (quizTv && !sectionKey.isEmpty()) {
+            const auto titleKey = packTitles.value(pack);
+            const auto packKey = QString("PACK%1").arg(pack, 4, 10, QLatin1Char('0'));
+            const auto rootLabel = gameLabel(titleKey);
+            const auto sectionLabel = gameLabel(sectionKey);
+            roundParentKey = titleKey.isEmpty() ? packKey : titleKey;
+            roundCategory << (rootLabel.isEmpty() ? packKey : rootLabel)
+                          << (sectionLabel.isEmpty()
+                              ? QString(sectionKey).remove(QRegularExpression("^SUBJECT_")).replace('_', ' ')
+                              : sectionLabel);
+        }
+        const auto table = dword(0x0c);
         check(b, table, 88);
         const int strides[] = {16, 36, 4, 8, 4, 2, 2};
         QVector<QPair<quint32, int>> sections;
         for (int s = 0; s < 7; ++s) {
-            const auto offset = u32(b, table + s * 8);
-            const int count = u16(b, table + s * 8 + 4);
+            const auto offset = dword(table + s * 8);
+            const int count = word(table + s * 8 + 4);
             check(b, offset, qint64(count) * strides[s]);
             sections << qMakePair(offset, count);
         }
@@ -258,95 +567,401 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
         };
         for (int i = 0; i < sections[1].second; ++i) {
             const int p = row(1, i);
-            if (quint8(b[p + 35]) != 4) {
-                ++tally.unsupported;
-                continue;
-            }
-            const auto original = u32(b, p);
-            const auto sourceId = QString("%1:%2").arg(pack).arg(original);
-            if (tally.ids.contains(sourceId)) {
+            const auto original = dword(p);
+            const auto id = QString("buzz:%1:%2:%3").arg(quizTv ? 1002 : version).arg(pack).arg(original);
+            QJsonObject origin{{"archive", source.label}, {"round", base}};
+            if (!sectionKey.isEmpty())
+                origin["section"] = sectionKey;
+            if (const auto existing = tally.ids.constFind(id); existing != tally.ids.cend()) {
+                auto &question = document.questions[existing.value()];
+                auto localized = question.localized();
+                auto rounds = localized["source_rounds"].toArray();
+                if (!rounds.contains(origin)) {
+                    rounds << origin;
+                    localized["source_rounds"] = rounds;
+                    question.translations[selected] = localized;
+                }
                 ++tally.duplicates;
                 continue;
             }
-            // In Quiz TV, answer flag 2 refers to a media-table row, not a
-            // string number. Multi-answer rounds also cannot be represented
-            // by the editor's single correct_index. Never reinterpret either.
-            int correctCount = 0;
-            bool pictureAnswers = false;
-            for (int a = 0; a < 4; ++a) {
-                const int ar = row(4, u16(b, p + 24) + a);
-                const auto flags = quint8(b[ar + 2]);
-                correctCount += bool(flags & 4);
-                pictureAnswers |= bool(flags & 2);
-            }
-            if (pictureAnswers || correctCount != 1) {
-                ++tally.unsupported;
+            const int answerCount = quint8(b[p + 35]);
+            if (answerCount < 2 || answerCount > 4) {
+                tally.unsupported.insert(id, UnsupportedAnswer::Count);
                 continue;
             }
-            tally.ids.insert(sourceId);
+            // In Quiz TV, answer flag 2 refers to a media-table row, not a string number.
+            QList<int> correctAnswers;
+            bool pictureAnswers = false;
+            for (int a = 0; a < answerCount; ++a) {
+                const int ar = row(4, word(p + 24) + a);
+                const auto flags = quint8(b[ar + 2]);
+                if (flags & 4)
+                    correctAnswers << a;
+                pictureAnswers |= bool(flags & 2);
+            }
+            if (pictureAnswers || correctAnswers.isEmpty()) {
+                tally.unsupported.insert(id, pictureAnswers ? UnsupportedAnswer::Pictures : UnsupportedAnswer::NoCorrectAnswer);
+                continue;
+            }
             auto q = newQuestion();
             q.language = selected;
-            q.id = QString("buzz:%1:%2").arg(version).arg(sourceId);
+            q.id = id;
             // Pack numbers: Quiz TV discs/DLC 1..49, Brain of... 50..59, Quiz World 100+.
-            q.source = pack >= 50 && pack < 60 ? "Buzz! Brain of..."
-                       : version == 1002       ? "Buzz! Quiz TV"
-                                               : "Buzz! Quiz World";
+            q.source = ultimateMusic            ? "Buzz! The Ultimate Music Quiz"
+                       : pack >= 50 && pack < 60 ? "Buzz! Brain of..."
+                       : quizTv                  ? "Buzz! Quiz TV"
+                                                 : "Buzz! Quiz World";
             q.extra["source_archive"] = source.label;
             q.extra["source_question_id"] = double(original);
             q.extra["source_round"] = base;
             q.difficulty = std::clamp(int(quint8(b[p + 30])), 1, 3);
             q.answers.clear();
-            q.correct = -1;
-            for (int a = 0; a < 4; ++a) {
-                const int ar = row(4, u16(b, p + 24) + a);
-                q.answers << string(u16(b, ar));
-                if (quint8(b[ar + 2]) & 4)
-                    q.correct = a;
+            for (int a = 0; a < answerCount; ++a) {
+                const int ar = row(4, word(p + 24) + a);
+                q.answers << string(word(ar));
             }
             for (int t = 0; t < quint8(b[p + 33]); ++t) {
-                const int tr = row(3, u16(b, p + 16) + t);
+                const int tr = row(3, word(p + 16) + t);
                 const int kind = quint8(b[tr + 6]);
                 if (kind == 1) {
-                    q.text = string(u16(b, tr + 4));
+                    q.text = string(word(tr + 4));
                     if (extractSpeech)
                         q.speech = cachedAsset(archive,
                                                language + "/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/" +
-                                                   QString::number(6000000000ll + u32(b, tr)) + ".rsf",
+                                                   QString::number(6000000000ll + dword(tr)) + ".rsf",
                                                cache);
                 } else if (kind == 2)
-                    q.topic = string(u16(b, tr + 4));
+                    q.topic = string(word(tr + 4));
             }
+            if (narrationSample) {
+                if (!q.speech.isEmpty() && !q.text.trimmed().isEmpty()) {
+                    document.questions << q;
+                    return;
+                }
+                continue;
+            }
+            if (!adaptImportedAnswers(q, correctAnswers)) {
+                tally.unsupported.insert(id, UnsupportedAnswer::CannotAdapt);
+                continue;
+            }
+            tally.unsupported.remove(id);
+            tally.ids.insert(id, document.questions.size());
+            tally.adapted += answerCount != 4 || correctAnswers.size() != 1;
             QJsonArray cats;
             for (int c = 0; c < quint8(b[p + 34]); ++c)
-                cats << int(u16(b, row(5, u16(b, p + 18) + c)));
+                cats << int(word(row(5, word(p + 18) + c)));
             q.subjectId = cats.size() > 0 ? cats[0].toInt() : 0;
             q.categoryId = cats.size() > 1 ? cats[1].toInt() : q.subjectId;
             q.extra["source_subject_key"] = sourceKeys.value(q.subjectId);
             q.extra["source_category_key"] = sourceKeys.value(q.categoryId);
             q.category = categories.value(q.subjectId, q.topic.isEmpty() ? categoryName(q.subjectId) : q.topic);
             q.extra["source_category_ids"] = cats;
+            QJsonArray sourceCategoryPath;
+            if (!roundCategory.isEmpty() &&
+                (!q.subjectId || q.subjectId == 115 || sourceKeys.value(q.subjectId) == "QC_UNCATEGORISED")) {
+                q.category = roundCategory.first().toString();
+                q.extra["source_subject_key"] = roundParentKey;
+                q.extra["source_category_key"] = sectionKey;
+                sourceCategoryPath = roundCategory;
+            } else if (q.subjectId) {
+                sourceCategoryPath << categories.value(q.subjectId, categoryName(q.subjectId));
+                if (q.categoryId && q.categoryId != q.subjectId)
+                    sourceCategoryPath << categories.value(q.categoryId, categoryName(q.categoryId));
+            }
+            q.extra["source_category_path"] = sourceCategoryPath;
+            if (version == 1003 && pack == 100)
+                q.extra["source_uses_quiz_world_categories"] = true;
             if (quint8(b[p + 32])) {
-                ++tally.media;
                 QJsonArray media;
                 for (int m = 0; m < quint8(b[p + 32]); ++m) {
-                    const int link = row(2, u16(b, p + 14) + m), mr = row(0, u16(b, link));
-                    media << QJsonObject{{"type", int(quint8(b[mr + 12]))},
-                                         {"asset", double(u32(b, mr + 4))},
-                                         {"slot", int(u16(b, mr + 10))},
-                                         {"aspect", int(quint8(b[mr + 14]))}};
+                    const int link = row(2, word(p + 14) + m), mr = row(0, word(link));
+                    const auto type = quint8(b[mr + 12]);
+                    const auto asset = dword(mr + 4);
+                    QJsonObject ref{{"type", int(type)}, {"asset", double(asset)},
+                                    {"slot", int(word(mr + 10))}, {"aspect", int(quint8(b[mr + 14]))}};
+                    const auto *mediaSource = &source;
+                    auto *mediaArchive = &archive;
+                    QString entry;
+                    if (type == 1 || type == 2) {
+                        const auto findEntry = [&](const Archive &pack, const QString &folder) {
+                            const auto name = type == 1 ? musicEntry(folder, asset) : existingMovieEntry(pack, folder, asset);
+                            return pack.entries.contains(name) ? name : QString();
+                        };
+                        entry = findEntry(archive, language);
+                        if (entry.isEmpty() && openShared()) {
+                            entry = findEntry(*sharedArchive, sharedLanguage);
+                            if (!entry.isEmpty()) {
+                                mediaSource = sharedSource;
+                                mediaArchive = sharedArchive;
+                            }
+                        }
+                    } else if (type == 3 && ref["slot"].toInt() > 0) {
+                        entry = localSheet;
+                        if (entry.isEmpty()) {
+                            if (const int slot = defaultPictureSlot(asset)) {
+                                ref["slot"] = slot;
+                                entry = sharedSheet;
+                                mediaSource = sharedSource;
+                            }
+                        }
+                    }
+                    if (!entry.isEmpty()) {
+                        ref["entry"] = entry;
+                        ref["archive"] = mediaSource->label;
+                        ref["source_path"] = mediaSource->sourcePath;
+                    }
+                    if (extractSpeech && type == 1 && !entry.isEmpty() && q.music.isEmpty()) {
+                        if (!musicPaths.contains(entry)) {
+                            QString path;
+                            try {
+                                const auto directory = musicCache(mediaSource->sourcePath, mediaSource->label);
+                                if (!QDir().mkpath(directory))
+                                    fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
+                                path = cachedAsset(*mediaArchive, entry, directory, true);
+                            } catch (const std::exception &e) {
+                                if (tally.musicWarnings.size() < 5)
+                                    tally.musicWarnings << QString::fromUtf8(e.what());
+                            }
+                            musicPaths.insert(entry, path);
+                        }
+                        q.music = musicPaths.value(entry);
+                    }
+                    media << ref;
                 }
                 q.extra["source_media"] = media;
+                // Type 3 = still image on the question sheet; slot 0 is the
+                // missing-picture placeholder.
+                if (extractSpeech)
+                    for (const auto &m : media) {
+                        const auto ref = m.toObject();
+                        const int slot = ref["slot"].toInt();
+                        if (ref["type"].toInt() == 3 && slot > 0) {
+                            const bool useShared = localSheet.isEmpty() && !ref["entry"].toString().isEmpty();
+                            auto &pictures = useShared ? sharedPictures : localPictures;
+                            pictures[slot] << document.questions.size();
+                            break;
+                        }
+                    }
             }
             auto localized = q.localized();
             localized["source_media"] = q.extra["source_media"].toArray();
             localized["source_archive"] = source.label;
             localized["source_round"] = base;
+            localized["source_rounds"] = QJsonArray{origin};
             q.translations[selected] = localized;
             document.questions << q;
         }
     }
+    const auto attachPictures = [&](const auto &pending, Archive &mediaArchive, const BuzzPack &mediaSource,
+                                    const QString &sheet, const QString &directory) {
+        if (pending.isEmpty())
+            return;
+        try {
+            if (sheet.isEmpty())
+                fail(QCoreApplication::translate("BuzzImport", "Nie znaleziono arkusza obrazków do pytań."));
+            if (!QDir().mkpath(directory))
+                fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
+            const auto keys = pending.keys();
+            const auto pictures = importPictureSheet([&] { return mediaArchive.read(sheet); }, sheet,
+                                                     QSet<int>(keys.cbegin(), keys.cend()),
+                                                     directory, configuredMediaFfmpeg());
+            for (auto it = pictures.cbegin(); it != pictures.cend(); ++it)
+                for (const auto index : pending.value(it.key())) {
+                    auto &q = document.questions[index];
+                    q.image = it.value();
+                    auto localized = q.translations.value(selected).toObject();
+                    localized["image"] = q.image;
+                    q.translations[selected] = localized;
+                    ++tally.pictures;
+                }
+        } catch (const std::exception &e) {
+            tally.pictureWarnings << mediaSource.label + ": " + QString::fromUtf8(e.what());
+        }
+    };
+    attachPictures(localPictures, archive, source, localSheet, cache);
+    if (!sharedPictures.isEmpty())
+        attachPictures(sharedPictures, *sharedArchive, *sharedSource, sharedSheet,
+                       importCache(sharedSource->identity));
 }
 } // namespace
+
+QString buzzPackTitle(pack::Archive &archive, const QString &language, int number) {
+    const auto key = QString("PackTitlePk%1Pack").arg(number);
+    return readNamedText(archive, language).value(namedTextHash(key));
+}
+bool buzzPackRegisters(pack::Archive &archive, const QString &language, int number, const QString &folder) {
+    const auto path = language + "/SCRIPTS/GENERATED/addpackinfo.clu";
+    const auto calls = literalCalls(parseLua(archive.read(path)), "AddPackInfo");
+    if (calls.size() != 1)
+        return false;
+    const auto &args = calls.first();
+    // The full game and the compact template use different AddPackInfo signatures.
+    return (args.size() == 13 && args[1].toInt() == number && args[4].toString() == folder) ||
+           (args.size() == 7 && args[0].toInt() == number && args[1].toString() == folder);
+}
+
+namespace {
+struct BuzzPicture {
+    QString archive, sheet;
+    int slot = 0;
+};
+static const QRegularExpression innerPath(":(?:PS3_GAME|USRDIR)/", QRegularExpression::CaseInsensitiveOption);
+
+struct BuzzMusic {
+    QString archive, source, entry;
+};
+BuzzMusic buzzMusic(const Question &question) {
+    const auto ref = question.sourceMusic();
+    if (ref["type"] != 1 || !question.hasUnresolvedMusic())
+        return {};
+    const auto asset = ref["asset"].toInteger(-1);
+    if (asset < 0 || asset > 0xffffffffll)
+        return {};
+    const auto entry = ref["entry"].toString();
+    const auto mediaArchive = ref["archive"].toString();
+    const auto mediaLanguage = entry.section('/', 0, 0);
+    if (!mediaArchive.isEmpty() && !languageCode(mediaLanguage).isEmpty() &&
+        entry == musicEntry(mediaLanguage, quint32(asset))) {
+        const auto split = innerPath.match(mediaArchive).capturedStart();
+        auto source = ref["source_path"].toString();
+        if (source.isEmpty() && split >= 0)
+            source = mediaArchive.left(split);
+        return {mediaArchive, source, entry};
+    }
+    const auto localized = question.translations.value(question.language).toObject();
+    const auto archive = localized["source_archive"].toString(question.extra["source_archive"].toString());
+    const auto round = localized["source_round"].toString(question.extra["source_round"].toString());
+    const auto language = round.section('/', 0, 0);
+    if (archive.isEmpty() || !round.contains('/') || languageCode(language) != question.language)
+        return {};
+    // Existing projects stored the ISO and the pack name together in source_archive.
+    const auto split = innerPath.match(archive).capturedStart();
+    auto source = ref["source_path"].toString();
+    if (source.isEmpty() && split >= 0)
+        source = archive.left(split);
+    return {archive, source, musicEntry(language, quint32(asset))};
+}
+
+BuzzPicture buzzPicture(const Question &question) {
+    const auto localized = question.translations.value(question.language).toObject();
+    const auto archive = localized["source_archive"].toString(question.extra["source_archive"].toString());
+    const auto round = localized["source_round"].toString(question.extra["source_round"].toString());
+    const auto language = round.section('/', 0, 0);
+    if (archive.isEmpty() || !round.contains('/') || languageCode(language) != question.language)
+        return {};
+    const auto refs = question.translations.isEmpty() ? question.extra["source_media"] : localized["source_media"];
+    for (const auto &value : refs.toArray()) {
+        const auto ref = value.toObject();
+        const int slot = ref["slot"].toInt();
+        if (ref["type"].toInt() == 3 && slot > 0) {
+            const auto entry = ref["entry"].toString();
+            const auto mediaArchive = ref["archive"].toString();
+            if (!mediaArchive.isEmpty() && !languageCode(entry.section('/', 0, 0)).isEmpty() &&
+                entry.section('/', 1).compare("QUESTIONASSETS/VIDEO/pics001.sdi", Qt::CaseInsensitive) == 0)
+                return {mediaArchive, entry, slot};
+            return {archive, language + "/QUESTIONASSETS/VIDEO/pics001.sdi", slot};
+        }
+    }
+    return {};
+}
+} // namespace
+
+bool hasBuzzSourcePicture(const Question &question) { return buzzPicture(question).slot > 0; }
+bool hasBuzzSourceMusic(const Question &question) {
+    return hasPs2Music(question) || hasPspMusic(question) || !buzzMusic(question).entry.isEmpty();
+}
+
+void recoverBuzzMusic(QVector<Question> &questions, QStringList &warnings, const std::atomic_bool *cancel) {
+    recoverPs2Music(questions, warnings, cancel);
+    recoverPspMusic(questions, warnings, cancel);
+    QMap<QPair<QString, QString>, QMap<QString, QVector<qsizetype>>> sources;
+    for (qsizetype row = 0; row < questions.size(); ++row) {
+        const auto music = buzzMusic(questions[row]);
+        if (!music.entry.isEmpty())
+            sources[{music.source, music.archive}][music.entry] << row;
+    }
+    const auto warning = [&](const QString &details) {
+        if (warnings.size() < 5)
+            warnings << QCoreApplication::translate("BuzzImport", "Nie udało się odzyskać klipu muzycznego.") +
+                            " " + details;
+    };
+    for (auto group = sources.cbegin(); group != sources.cend(); ++group) {
+        if (cancel && cancel->load())
+            return;
+        const auto &[source, label] = group.key();
+        const auto cache = musicCache(source, label);
+        try {
+            auto archive = ps3::openQuestionArchive(source, label);
+            if (!QDir().mkpath(cache))
+                fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
+            for (auto item = group->cbegin(); item != group->cend(); ++item) {
+                if (cancel && cancel->load())
+                    return;
+                try {
+                    const auto path = cachedAsset(*archive, item.key(), cache, true);
+                    if (path.isEmpty()) {
+                        warning(QFileInfo(item.key()).fileName());
+                        continue;
+                    }
+                    for (const auto row : item.value()) {
+                        auto &question = questions[row];
+                        question.music = path;
+                        question.translations[question.language] = question.localized();
+                    }
+                } catch (const std::exception &e) {
+                    warning(QString::fromUtf8(e.what()));
+                }
+            }
+        } catch (const std::exception &e) {
+            warning(QString::fromUtf8(e.what()));
+        }
+    }
+}
+
+int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QStringList &warnings,
+                       const std::atomic_bool *cancel) {
+    QMap<QPair<QString, QString>, QMap<int, QVector<qsizetype>>> sheets;
+    for (qsizetype row = 0; row < questions.size(); ++row) {
+        const auto &question = questions.at(row);
+        if (!question.hasUnresolvedVisualMedia())
+            continue;
+        const auto picture = buzzPicture(question);
+        if (picture.slot > 0)
+            sheets[{picture.archive, picture.sheet}][picture.slot] << row;
+    }
+    int recovered = 0;
+    for (auto it = sheets.cbegin(); it != sheets.cend(); ++it) {
+        if (cancel && cancel->load())
+            break;
+        const auto &[archive, sheet] = it.key();
+        const auto split = innerPath.match(archive).capturedStart();
+        const auto source = split < 0 ? archive : archive.left(split);
+        const auto cacheKey = buzzFilePack(source).identity + '\n' + archive;
+        const auto cache = QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
+                               .filePath("imports/" + QString::fromLatin1(QCryptographicHash::hash(
+                                   cacheKey.toUtf8(), QCryptographicHash::Sha256).toHex()));
+        try {
+            if (!QDir().mkpath(cache))
+                fail(QCoreApplication::translate("BuzzImport", "Nie można utworzyć katalogu mediów."));
+            const auto frames = it->keys();
+            const auto pictures = importPictureSheet([&] { return ps3::readQuestionMedia(source, archive, sheet); },
+                                                     sheet, QSet<int>(frames.cbegin(), frames.cend()), cache, ffmpeg,
+                                                     cancel);
+            for (auto picture = pictures.cbegin(); picture != pictures.cend(); ++picture)
+                for (const auto row : it->value(picture.key())) {
+                    auto &question = questions[row];
+                    question.image = picture.value();
+                    question.translations[question.language] = question.localized();
+                    ++recovered;
+                }
+        } catch (const std::exception &e) {
+            if (cancel && cancel->load())
+                break;
+            warnings << archive + ": " + QString::fromUtf8(e.what());
+        }
+    }
+    return recovered;
+}
 
 QStringList buzzArchiveLanguages(Archive &archive) {
     auto codes = archiveLanguages(archive).keys();
@@ -379,7 +994,7 @@ SourceLanguages buzzLanguages(const QString &path) {
 }
 
 LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &requestedLanguage, bool extractSpeech,
-                           const QString &title) {
+                           const QString &title, bool narrationSample) {
     LoadResult out;
     try {
         Tally tally;
@@ -394,8 +1009,12 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
                 selected = preferredLanguage(named);
         }
         bool found = false;
+        QHash<QString, const BuzzPack *> defaultPacks;
+        for (const auto &source : packs)
+            if (!source.mediaGroup.isEmpty() && languageCode(source.mediaLocale) == "en" && !defaultPacks.contains(source.mediaGroup))
+                defaultPacks.insert(source.mediaGroup, &source);
         for (const auto &source : packs) {
-            // A pack whose file name already names another language is not opened.
+            // Packs named for a different language are skipped as question sources.
             if (!source.language.isEmpty() && !selected.isEmpty() && source.language != selected)
                 continue;
             const auto archive = source.open();
@@ -404,7 +1023,12 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
             if (!archiveLanguages(*archive).contains(selected))
                 continue;
             found = true;
-            importArchive(*archive, source, selected, extractSpeech, tally, out.document);
+            ++out.sourcePacks;
+            const auto *defaultPack = defaultPacks.value(source.mediaGroup);
+            importArchive(*archive, source, defaultPack == &source ? nullptr : defaultPack, selected,
+                          extractSpeech || narrationSample, title, tally, out.document, narrationSample);
+            if (narrationSample && !out.document.questions.isEmpty())
+                break;
         }
         if (packs.isEmpty())
             fail(QCoreApplication::translate("BuzzImport", "Brak baz pytań QAK w paczce."));
@@ -413,24 +1037,35 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
         out.document.title = title;
         out.document.language = selected;
         out.duplicates = tally.duplicates;
+        if (!tally.unsupportedRounds.isEmpty()) {
+            const auto message = QCoreApplication::translate("BuzzImport", "Nieobsługiwana wersja QAK.") + '\n' +
+                                 tally.unsupportedRounds.join('\n');
+            if (out.document.questions.isEmpty())
+                fail(message);
+            out.warnings << message;
+        }
         if (out.document.questions.isEmpty())
             fail(QCoreApplication::translate("BuzzImport", "Paczka nie zawiera obsługiwanych pytań."));
-        if (tally.unsupported)
-            out.warnings << QCoreApplication::translate(
-                                "BuzzImport",
-                                "Pominięto %1 pytań z odpowiedziami obrazkowymi, wielokrotnego "
-                                "wyboru lub bez czterech odpowiedzi. Ten edytor obsługuje jedną "
-                                "poprawną odpowiedź tekstową z czterech.")
-                                .arg(tally.unsupported);
-        if (tally.media)
-            out.warnings << QCoreApplication::translate(
-                                "BuzzImport",
-                                "%1 pytań ma media w SDI/RSF. Zachowano ich odwołania; podgląd tych "
-                                "mediów wymaga osobnej konwersji.")
-                                .arg(tally.media);
+        if (tally.adapted)
+            out.warnings << adaptedAnswersWarning(tally.adapted);
+        if (!tally.unsupported.isEmpty()) {
+            const auto count = [&](UnsupportedAnswer reason) {
+                return std::count(tally.unsupported.cbegin(), tally.unsupported.cend(), reason);
+            };
+            out.warnings << QCoreApplication::translate("BuzzImport",
+                "Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.")
+                .arg(tally.unsupported.size()).arg(count(UnsupportedAnswer::Pictures))
+                .arg(count(UnsupportedAnswer::NoCorrectAnswer)).arg(count(UnsupportedAnswer::Count))
+                .arg(count(UnsupportedAnswer::CannotAdapt));
+        }
+        if (tally.pictures)
+            out.warnings << QCoreApplication::translate("BuzzImport", "Zaimportowano obrazki do %1 pytań.")
+                                .arg(tally.pictures);
+        out.warnings << tally.pictureWarnings;
+        out.warnings << tally.musicWarnings;
         if (out.duplicates)
             out.warnings << QCoreApplication::translate(
-                                "BuzzImport", "Pominięto %1 powtórzeń identyfikatorów między rundami.")
+                                "BuzzImport", "Połączono wystąpienia pytań w rundach: %1. Każde pytanie jest zapisane raz, z listą rund źródłowych.")
                                 .arg(out.duplicates);
     } catch (const std::exception &e) {
         out.error = QString::fromUtf8(e.what());

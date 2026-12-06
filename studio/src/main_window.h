@@ -17,8 +17,14 @@ class QProgressBar;
 class QPushButton;
 class QRadioButton;
 class QStackedWidget;
+class ImportWizard;
 class Localization;
 class StudioController;
+namespace studio {
+struct BuildQuestionIssue;
+struct FfmpegInstallation;
+enum class UpscaleScope;
+}
 
 // Qt Widgets interface of Buzz! Question Studio (the same Qt modules as
 // BuzzSetup). All state lives in StudioController; the window is rebuilt when
@@ -31,7 +37,11 @@ class MainWindow final : public QMainWindow {
     Q_INVOKABLE void commitEdits();
     Q_INVOKABLE void openBuild();
     Q_INVOKABLE void openTts();
+    void openOmniVoice();
     Q_INVOKABLE void openProjectLanguages();
+    // The project's own subjects and subcategories, named per content language.
+    Q_INVOKABLE void openPackCategories();
+    Q_INVOKABLE void openRoundPlans();
     void setEditorTab(int tab);
     // The window with any open dialog drawn over it (for --screenshot).
     QImage capture();
@@ -46,17 +56,29 @@ class MainWindow final : public QMainWindow {
     Localization &i18n;
     QString categoryFilter, kindFilter;
     bool loading = false, allowClose = false;
+    bool buildAfterMediaRecovery = false;
+    QStringList mediaRecoveryErrors;
     int editorTab = 0;
     QPointer<QDialog> visibleDialog;
+    QPointer<ImportWizard> importWizard;
+    QVariantMap reviewBuildOptions;
+    QStringList reviewQuestionIds;
+    QString reviewLanguage;
+    QString probedVideo, videoProbeTool;
+    QSize imageResolution, videoResolution;
+    int reviewIndex = -1;
     // Widgets of the current build (recreated on language changes).
     QWidget *overlay = nullptr;
     QLabel *packTitle = nullptr, *saveState = nullptr, *statusText = nullptr, *footerCount = nullptr,
            *countText = nullptr, *readyChip = nullptr, *sourceText = nullptr, *imageName = nullptr,
-           *imageThumb = nullptr, *speechName = nullptr, *videoName = nullptr, *mediaNote = nullptr, *issues = nullptr, *idText = nullptr,
+           *imageThumb = nullptr, *speechName = nullptr, *videoName = nullptr, *mediaNote = nullptr, *musicNote = nullptr,
+           *issues = nullptr, *idText = nullptr,
            *overlayText = nullptr, *warningText = nullptr, *emptyTitle = nullptr, *emptyText = nullptr;
     QPushButton *languageButton = nullptr, *clearButton = nullptr, *undoButton = nullptr, *redoButton = nullptr,
-                *imageRemove = nullptr, *speechOpen = nullptr, *speechRemove = nullptr, *videoOpen = nullptr, *videoRemove = nullptr, *overlayCancel = nullptr,
-                *buildButton = nullptr, *imageButton = nullptr;
+                *imageRemove = nullptr, *speechPlay = nullptr, *speechRemove = nullptr, *videoPlay = nullptr,
+                *videoRemove = nullptr, *musicPlay = nullptr, *overlayCancel = nullptr,
+                *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
+                *importWarningsButton = nullptr, *recoverMediaButton = nullptr;
     QList<QPushButton *> filterButtons, tabButtons, busyDisabled;
     QListWidget *categories = nullptr;
     QListView *questionList = nullptr;
@@ -69,7 +91,13 @@ class MainWindow final : public QMainWindow {
     QStackedWidget *pages = nullptr, *editorPages = nullptr;
     QWidget *preview = nullptr, *emptyState = nullptr;
     QFrame *warningBar = nullptr;
+    QWidget *buildReviewPanel = nullptr;
+    QLabel *buildReviewTitle = nullptr, *buildReviewReason = nullptr;
+    QPushButton *previousReviewButton = nullptr, *nextReviewButton = nullptr;
     QProgressBar *overlayProgress = nullptr;
+    QWidget *mediaUpscaleRow = nullptr;
+    QLabel *mediaUpscaleHint = nullptr;
+    QPushButton *mediaUpscaleButton = nullptr;
 
     void buildUi();
     QWidget *buildHeader();
@@ -86,18 +114,39 @@ class MainWindow final : public QMainWindow {
     void applyFilter();
     // Runs the action now, or after asking to save unsaved changes.
     void guard(const std::function<void()> &action);
+    void newPack();
     void save(const std::function<void()> &done = {});
     void saveAs(const std::function<void()> &done = {});
-    void chooseOpen(bool append);
+    void chooseProject();
+    void openImportWizard(const QString &sourcePath = {}, bool preferAppend = true);
+    void openImportedCategories(bool latestOnly, QWidget *parent);
     void showError(const QString &message);
     void showWarnings();
     void showImportLanguages(const QVariantList &choices, const QString &preferred);
     void askLicense(const QUrl &source, bool append, const QString &contentId, const QString &message);
     void showPackResult(const QVariantMap &result);
-    void openInstall(const QString &source);
+    void showBuildIssues(const QVector<studio::BuildQuestionIssue> &questionsToFix);
+    QWidget *buildReviewControls();
+    bool refreshBuildReview(const QString &selectedId);
+    int nextReviewIndex(int index, int direction) const;
+    void moveBuildReview(int direction);
+    void clearBuildReview();
+    void openInstalledPacks();
+    void openInstall(const QString &source, const QString &runtimeRoot = {}, const QString &titleId = {});
     void renamePack();
+    QString languageLabel(const QString &code) const;
     void confirmDelete();
     void showAbout();
+    void recoverSourceMedia();
+    void openMediaUpscale(studio::UpscaleScope scope, const QString &language, QWidget *parent);
+    void refreshUpscaleHint();
+    void previewMedia(const char *field, const QString &title, bool video = false);
+    void playMedia(const QString &path, const QString &title, bool video = false);
+    bool chooseMediaFfmpeg(QWidget *parent = nullptr);
+    bool browseMediaFfmpeg(QWidget *parent = nullptr);
+    bool installMediaFfmpeg(const studio::FfmpegInstallation &installation, QWidget *parent);
+    void showUnresolvedMedia(const QStringList &errors);
+    void editReportedQuestion(const QString &id);
     void showDialog(QDialog *dialog);
     QVariantMap current() const;
 };

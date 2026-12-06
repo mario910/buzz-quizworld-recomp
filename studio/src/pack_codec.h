@@ -1,5 +1,7 @@
 #pragma once
 #include "pack_format.h"
+#include <QSaveFile>
+#include <QSet>
 #include <QVariant>
 #include <QVector>
 
@@ -10,6 +12,7 @@ struct Huffman {
     QByteArray header, stream;
 };
 Huffman encodeHuffman(const QStringList &strings);
+bool unsupportedPackCharacter(QChar c);
 struct LuaLocal {
     QByteArray name;
     quint32 start = 0, end = 0;
@@ -37,11 +40,24 @@ struct Category {
     QString name, key;
 };
 QVector<Category> readCategories(const QByteArray &bytes);
+inline constexpr int FirstMovieAsset = 20000, LegacyMovieAssetsPerPack = 512, MovieAssetsPerPack = 2048;
+inline constexpr int CustomPackSlots = 10000 - 101;
+inline constexpr int FirstMusicAsset = FirstMovieAsset + CustomPackSlots * LegacyMovieAssetsPerPack;
+inline constexpr int MusicAssetsPerPack = 65536;
+// Keep existing movie and music asset IDs stable across installed packs.
+inline constexpr int FirstExtendedMovieAsset = FirstMusicAsset + CustomPackSlots * MusicAssetsPerPack;
+inline constexpr int movieAssetId(int pack, int index) {
+    const int packIndex = pack - 101;
+    if (index < LegacyMovieAssetsPerPack)
+        return FirstMovieAsset + packIndex * LegacyMovieAssetsPerPack + index;
+    return FirstExtendedMovieAsset + packIndex * (MovieAssetsPerPack - LegacyMovieAssetsPerPack) +
+           index - LegacyMovieAssetsPerPack;
+}
 struct RoundQuestion {
     quint32 id = 0, speech = 0;
     QString text, topic;
     QStringList answers; // Correct first.
-    int difficulty = 2, root = 0, category = 0, picture = 0;
+    int difficulty = 2, root = 0, category = 0, picture = 0, movie = 0, music = 0;
 };
 struct RoundBytes {
     QByteArray header, stream, little, big;
@@ -50,6 +66,17 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
                       const QVector<RoundQuestion> &questions);
 QByteArray swapRound(const QByteArray &little);
 using Entries = QVector<QPair<QString, QByteArray>>;
+class ArchiveWriter {
+    QSaveFile file_;
+    QByteArray central_;
+    QSet<QString> names_;
+    void write(const QByteArray &bytes);
+
+  public:
+    explicit ArchiveWriter(const QString &path);
+    void add(const QString &path, const QByteArray &data);
+    void commit();
+};
 void writeArchive(const QString &path, const Entries &entries);
 QByteArray namedIndex(const QStringList &lines);
 } // namespace studio::pack

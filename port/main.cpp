@@ -139,6 +139,7 @@ static LONG WINAPI buzz_crash_report(EXCEPTION_POINTERS* exception)
  * there is nothing to shim: the 15.6 ms default timer granularity this works
  * around is a Windows problem. */
 #include <timeapi.h>
+#include <io.h>
 #include "windows_process_qos.h"
 #endif
 
@@ -159,6 +160,9 @@ int      ppu_run(uint32_t entry_opd, uint32_t stack_top);
  * a game with no lifted PRX wants. */
 void     ps3_load_prx_modules(void);
 void     buzz_register_overrides(void);
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+void     buzz_register_trophy_bridge();
+#endif
 void     buzz_register_frame_limit(void);
 void     buzz_edge_stats(unsigned*, unsigned long long*);
 int      buzz_job_corpus_replay(const char* where);
@@ -446,10 +450,15 @@ static void present_guest_frame(void)
 }
 
 #ifdef _WIN32
-static BOOL CALLBACK set_game_window_icon(HWND window, LPARAM icon)
+static BOOL CALLBACK finish_game_window_startup(HWND window, LPARAM icon)
 {
-    SendMessageW(window, WM_SETICON, ICON_BIG, icon);
-    SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    if (icon) {
+        SendMessageW(window, WM_SETICON, ICON_BIG, icon);
+        SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    }
+    const char* background = getenv("RSX_WINDOW_BACKGROUND");
+    if (IsIconic(window) && (!background || strcmp(background, "1") != 0))
+        ShowWindow(window, SW_RESTORE);
     return TRUE;
 }
 #endif
@@ -505,8 +514,8 @@ static DWORD WINAPI frame_clock(LPVOID)
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
 #ifdef _WIN32
     if (rsx_ok) {
-        if (const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)))
-            EnumThreadWindows(GetCurrentThreadId(), set_game_window_icon, reinterpret_cast<LPARAM>(icon));
+        const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+        EnumThreadWindows(GetCurrentThreadId(), finish_game_window_startup, reinterpret_cast<LPARAM>(icon));
     }
 #endif
     fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME,
@@ -822,6 +831,82 @@ extern "C" void buzz_android_apply_cpu_policy();
 extern "C" const char* buzz_android_cpu_policy_summary();
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
+#ifdef BUZZ_STANDALONE
+static std::filesystem::path launcher_data_path() {
+#ifdef _WIN32
+    const auto* data = _wgetenv(L"RECOMPLAUNCHER_DATA");
+#else
+    const auto* data = getenv("RECOMPLAUNCHER_DATA");
+#endif
+    if (data && *data && std::filesystem::path(data).is_absolute())
+        return std::filesystem::path(data);
+    return {};
+}
+
+static bool has_managed_saves(const std::filesystem::path& base) {
+    namespace fs = std::filesystem;
+    if (base.filename() != "game")
+        return false;
+    const auto parent = base.parent_path();
+    const auto data = launcher_data_path();
+    std::error_code error;
+    if (!data.empty())
+        return fs::equivalent(parent, data, error);
+    return parent.filename() == "recompdata" &&
+           fs::is_regular_file(parent.parent_path() / "build-files/release-sources.json", error);
+}
+
+static bool redirect_game_log(const std::filesystem::path& base) {
+    namespace fs = std::filesystem;
+    const auto data = launcher_data_path();
+    auto install = base.parent_path();
+    if (base.filename() == "dist" && install.filename() == "build-files")
+        install = install.parent_path();
+    if (!data.empty())
+        install = data;
+    else {
+#ifdef _WIN32
+        DWORD console_processes[2];
+        if (GetConsoleProcessList(console_processes, 2) > 1)
+            return false;
+#else
+        if (isatty(STDERR_FILENO))
+            return false;
+#endif
+    }
+    const auto logs = install / "logs";
+    std::error_code error;
+    fs::create_directories(logs, error);
+    if (error)
+        return false;
+
+    const auto path = logs / "buzz-game.log";
+#ifdef _WIN32
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"wb") != 0)
+        return false;
+    // Detached Windows processes can have FILE streams without CRT descriptors.
+    FILE* unused = nullptr;
+    if (_fileno(stderr) < 0)
+        _wfreopen_s(&unused, L"NUL", L"wb", stderr);
+    if (_fileno(stdout) < 0)
+        _wfreopen_s(&unused, L"NUL", L"wb", stdout);
+    const bool redirected = _fileno(stderr) >= 0 && _dup2(_fileno(file), _fileno(stderr)) == 0;
+    if (redirected && _fileno(stdout) >= 0)
+        (void)_dup2(_fileno(file), _fileno(stdout));
+#else
+    FILE* file = fopen(path.c_str(), "w");
+    if (!file)
+        return false;
+    const bool redirected = dup2(fileno(file), STDERR_FILENO) >= 0;
+    if (redirected)
+        (void)dup2(fileno(file), STDOUT_FILENO);
+#endif
+    fclose(file);
+    return redirected;
+}
+#endif
+
 int main(int argc, char** argv)
 #endif
 {
@@ -891,23 +976,21 @@ int main(int argc, char** argv)
                 set_path("PS3_DEV_FLASH", "dev_flash") || set_path("PS3_HDD0_ROOT", "dev_hdd0") ||
                 set_path("PS3_HDD1_ROOT", "dev_hdd1"))
                 throw std::runtime_error("Cannot configure the local game folders.");
+#ifndef __ANDROID__
+            // Keep launcher restores independent of the directory published by setup.
+            if (has_managed_saves(base) && set_path("PS3_GAMEDATA_ROOT", "../../saves"))
+                throw std::runtime_error("Cannot configure the RecompLauncher saves folder.");
+#endif
             elf = "EBOOT.elf";
-#ifdef _WIN32
-            DWORD consoleProcesses[2];
-            if (GetConsoleProcessList(consoleProcesses, 2) <= 1) {
-                FILE* output = nullptr;
-                if (!freopen_s(&output, "game.log", "w", stdout) &&
-                    !freopen_s(&output, "game-error.log", "w", stderr))
-                    ShowWindow(GetConsoleWindow(), SW_HIDE);
-            }
-#elif defined(__ANDROID__)
+#if defined(__ANDROID__)
             (void)freopen("game.log", "w", stdout);
             (void)freopen("game-error.log", "w", stderr);
+#elif defined(_WIN32)
+            DWORD console_processes[2];
+            if (redirect_game_log(base) && GetConsoleProcessList(console_processes, 2) <= 1)
+                ShowWindow(GetConsoleWindow(), SW_HIDE);
 #else
-            if (!isatty(STDERR_FILENO)) {
-                (void)freopen("game.log", "w", stdout);
-                (void)freopen("game-error.log", "w", stderr);
-            }
+            (void)redirect_game_log(base);
 #endif
         } catch (const std::exception& error) {
             fprintf(stderr, "%s\n", error.what());
@@ -1036,6 +1119,9 @@ int main(int argc, char** argv)
     ppu_recomp_register();   /* lifted function table -> address map */
     ps3_load_prx_modules();  /* this game's lifted system PRX, if it has any */
     ppu_hle_init();          /* firmware import NID -> HLE handlers */
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    buzz_register_trophy_bridge();
+#endif
     ppu_sysprx_register();   /* boot-critical CRT */
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */

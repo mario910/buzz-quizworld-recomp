@@ -72,8 +72,8 @@ Observed file layout: header, table (ends 0x1D4), sec0, sec1, sec2, sec3, sec4, 
 
 ### Section 0: media (16 B/row), sorted by localId
 `u32 localId, u32 assetNo, u16 0, u16 picSlot, u8 type, u8 0x10, u8 aspectRatio, u8 0`
-- type 1 = music: `QUESTIONASSETS/MUSIC/STREAMED/{1000000+assetNo}.rsf` [C: every one exists]
-- type 2 = video: `QUESTIONASSETS/VIDEO/{1000000+assetNo}.sdi` [C: every one exists]
+- type 1 = music: `QUESTIONASSETS/MUSIC/STREAMED/1%06d.rsf` with the asset number [C: every one exists]
+- type 2 = video: `QUESTIONASSETS/VIDEO/1%06d.sdi` with the asset number [C: every one exists]
 - type 3 = picture: picSlot 1..414 is unique per picture across the pack. It is the frame in `QUESTIONASSETS/VIDEO/pics001.sdi`, whose header says 0x1A4 = 420 frames. assetNo is not a file in the pack.
 - **aspectRatio at +0xE:** 1=4:3, 2=2:3, 3=1:1, 4=16:9, 0=none [C:
   `func_000DAE98` copies raw +0xE to cached +0x3E; `func_000DB098` and
@@ -152,7 +152,7 @@ Header (big-endian u32 words; `SDIVIDEO` at 0x40):
 | 7 | fps × 1000 (29970 video, 25000 sheets) |
 | 8 | bitrate |
 | 9 | index offset (0x50) |
-| 10, 11 | stream offset (0x800), twice |
+| 10, 11 | stream offset, twice (0x800 when the index fits one sector) |
 | 12 | file size |
 | 13 | entry count (frames for sheets) |
 | 14, 15 | video only; unknown |
@@ -161,7 +161,7 @@ Header (big-endian u32 words; `SDIVIDEO` at 0x40):
 Index: `count` absolute u32 offsets of the 2048-byte pack where each frame's first
 PES (the one carrying PTS/DTS) starts.
 
-Stream: a CRI Sofdec MPEG-1 system stream, 2048-byte packs (mux rate 0x040F39).
+Picture-sheet stream: a CRI Sofdec MPEG-1 system stream, 2048-byte packs (mux rate 0x040F39).
 - Pack 0: system header + padding.
 - Pack 1: `SofdecStream` header. LE fields at +0xBC: duration ms, frames, max frame size, average frame size.
 - Pack 2: `@CRITAGS` text tags with frame counts.
@@ -173,8 +173,24 @@ Stream: a CRI Sofdec MPEG-1 system stream, 2048-byte packs (mux rate 0x040F39).
   raster back to 16:9; fitting directly to 640×368 would leave a 2.2% stretch.
 
 Picture questions: slot = frame index; **frame 0 is a "Missing Picture" placeholder** [C:
-slot 1 decodes to the printing-press photo used by the printing questions]. The index area
-0x50..0x800 limits a sheet to 428 frames.
+slot 1 decodes to the printing-press photo used by the printing questions].
+Each frame uses four bytes in the index. The stream starts on the next
+2048-byte sector after the index. Studio supports up to 2,279 frames, including
+the placeholder, within its decode budget of 536,870,912 pixels. The Sofdec tags
+use the padding after the count to retain the terminating NUL for four digits.
+
+Movie questions use QAK media type 2, slot 0, and
+`QUESTIONASSETS/VIDEO/1%06d.sdi`, where the asset number is padded to at least
+six digits. The Studio builder emits MPEG-1
+I-frames at 30000/1001 fps and stereo ADX at 48 kHz. The indexed stream starts
+after the aligned header and index. It has two system headers, the Sofdec and
+CRI metadata packs, interleaved video (`0xe0`) and audio (`0xc0`) PES packs, and
+an end pack (`0xb9`). Video PTS/DTS advance by 3003 ticks per frame. The metadata
+layout is derived from a matching movie in the user's Quiz World template;
+none of the template movie's video or audio packets are included.
+Studio accepts up to 2,048 distinct clips per pack and up to 120 seconds per
+clip. Movies beyond the first 512 use an additional asset ID range to keep
+previously built movie and music IDs stable.
 
 ## 6. `.rsf` speech
 

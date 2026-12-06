@@ -114,4 +114,5 @@ extern "C" void buzz_print_runtime_defaults() {
         const char* value = std::getenv(option.name);
         std::printf("%s=%s\n", option.name, value ? value : "<unset>");
     }
+    std::fflush(stdout);
 }

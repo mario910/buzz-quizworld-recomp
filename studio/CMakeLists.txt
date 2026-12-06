@@ -5,8 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 include(CTest)
-# Only Qt Base (+ Linguist at build time): the same Qt libraries BuzzSetup ships.
-find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Concurrent LinguistTools)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Concurrent LinguistTools MultimediaWidgets Network)
 
 # zlib inflates PSP .cso disc images (the repository's pinned submodule).
 set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
@@ -14,10 +13,11 @@ set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(../third_party/zlib zlib EXCLUDE_FROM_ALL)
 add_library(studio_core STATIC src/document.cpp src/document.h src/buzz_import.cpp src/buzz_import.h src/languages.cpp src/languages.h
-    src/disc_image.cpp src/disc_image.h src/legacy_import.cpp src/legacy_import.h
+    src/disc_image.cpp src/disc_image.h src/pack_format.cpp src/legacy_import.cpp src/legacy_import.h
     src/ps4_pkg.cpp src/ps4_pkg.h src/kip_import.cpp src/kip_import.h src/ps3_source.cpp src/ps3_source.h
-    src/project_media.cpp src/project_media.h)
-target_link_libraries(studio_core PUBLIC Qt6::Core PRIVATE ZLIB::ZLIBSTATIC)
+    src/project_media.cpp src/project_media.h src/media_tools.cpp src/media_tools.h
+    src/ps2_media.h src/ps2_media.cpp src/psp_media.h src/psp_media.cpp src/source_movie.h src/source_movie.cpp)
+target_link_libraries(studio_core PUBLIC Qt6::Core PRIVATE Qt6::Gui ZLIB::ZLIBSTATIC)
 # AES for PS4 packages: the system's CNG on Windows, libcrypto elsewhere.
 if(WIN32)
     target_link_libraries(studio_core PRIVATE bcrypt)
@@ -29,21 +29,32 @@ target_include_directories(studio_core PUBLIC src)
 add_library(studio_build STATIC src/pack_format.h src/pack_codec.h src/pack_codec.cpp
     src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp)
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui)
-add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp src/tts.h src/localization.cpp src/localization.h)
-qt_add_translation(studio_translations i18n/studio_en.ts)
+add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp src/tts.h
+    src/omnivoice.cpp src/omnivoice.h src/omnivoice_runtime.cpp src/omnivoice_runtime.h
+    src/python_setup.cpp src/python_setup.h
+    src/media_upscale.cpp src/media_upscale.h
+    src/media_upscale_runtime.cpp src/media_upscale_runtime.h
+    src/localization.cpp src/localization.h)
+file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
+qt_add_translation(studio_translations ${studio_catalogs})
 qt_add_resources(studio_app studio_translations PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${studio_translations})
-target_link_libraries(studio_app PUBLIC studio_build Qt6::Gui Qt6::Concurrent)
+qt_add_resources(studio_app studio_tts PREFIX "/tts"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/omnivoice.py)
+qt_add_resources(studio_app studio_upscale PREFIX "/upscale"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/realbasicvsr.py)
+target_link_libraries(studio_app PUBLIC studio_build Qt6::Gui Qt6::Concurrent PRIVATE Qt6::Network)
 if(WIN32)
-    target_link_libraries(studio_app PRIVATE sapi ole32)
+    target_link_libraries(studio_app PRIVATE sapi ole32 dxgi)
 endif()
-set(studio_ui src/main_window.cpp src/main_window.h)
+set(studio_ui src/main_window.cpp src/main_window.h src/import_wizard.cpp src/import_wizard.h
+    src/media_preview.cpp src/media_preview.h src/media_upscale_dialog.cpp src/media_upscale_dialog.h)
 if(WIN32)
     set(studio_icon studio.rc)
 endif()
 add_executable(BuzzQuestionStudio WIN32 src/main.cpp ${studio_ui} resources.qrc ${studio_icon})
 target_compile_definitions(BuzzQuestionStudio PRIVATE STUDIO_VERSION="${PROJECT_VERSION}")
-target_link_libraries(BuzzQuestionStudio PRIVATE studio_app Qt6::Widgets)
+target_link_libraries(BuzzQuestionStudio PRIVATE studio_app Qt6::MultimediaWidgets)
 if(MSVC)
     target_compile_options(studio_core PRIVATE /W4 /utf-8)
     target_compile_options(studio_build PRIVATE /W4 /utf-8)
@@ -67,11 +78,16 @@ if(BUILD_TESTING)
     target_link_libraries(studio_builder_test PRIVATE studio_build Qt6::Test ZLIB::ZLIBSTATIC)
     add_test(NAME studio-builder COMMAND studio_builder_test)
     set_tests_properties(studio-builder PROPERTIES TIMEOUT 120)
+    add_executable(studio_ps2_media_test tests/ps2_media_test.cpp)
+    target_link_libraries(studio_ps2_media_test PRIVATE studio_build Qt6::Test)
+    add_test(NAME studio-ps2-media COMMAND studio_ps2_media_test)
     add_executable(studio_ui_test tests/ui_test.cpp ${studio_ui} resources.qrc)
-    target_link_libraries(studio_ui_test PRIVATE studio_app Qt6::Widgets Qt6::Test)
+    target_link_libraries(studio_ui_test PRIVATE studio_app Qt6::MultimediaWidgets Qt6::Test)
     target_include_directories(studio_ui_test PRIVATE src)
     if(MSVC)
-        target_compile_options(studio_ui_test PRIVATE /utf-8)
+        foreach(test studio_ui_test studio_controller_test studio_builder_test studio_document_test)
+            target_compile_options(${test} PRIVATE /utf-8)
+        endforeach()
     endif()
     add_test(NAME studio-ui-edit COMMAND studio_ui_test)
     add_test(NAME studio-ui COMMAND BuzzQuestionStudio --smoke)
@@ -83,4 +99,4 @@ endif()
 install(TARGETS BuzzQuestionStudio RUNTIME DESTINATION bin)
 install(FILES resources/buzz-question-studio.desktop DESTINATION share/applications)
 install(FILES resources/studio.svg DESTINATION share/icons/hicolor/scalable/apps RENAME buzz-question-studio.svg)
-install(FILES ../LICENSE DESTINATION share/licenses/BuzzQuestionStudio)
+install(FILES ../LICENSE ../THIRD_PARTY_NOTICES.md DESTINATION share/licenses/BuzzQuestionStudio)

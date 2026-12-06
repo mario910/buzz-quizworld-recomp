@@ -2,7 +2,9 @@
 #include "kip_import.h"
 #include "legacy_import.h"
 #include "pack_builder.h"
+#include "pack_media.h"
 #include "ps3_source.h"
+#include "source_movie.h"
 #include "project_media.h"
 #include "ps4_pkg.h"
 #include "languages.h"
@@ -70,15 +72,15 @@ class BuilderTest final : public QObject {
         return result + body;
     }
     // Minimal ISO 9660 image holding the given files (nested directories allowed).
-    static QByteArray isoImage(const QMap<QString, QByteArray> &files) {
+    static QByteArray isoImage(const QMap<QString, QByteArray> &files, const QString &splitFile = {}) {
         QVector<QByteArray> sectors(18, QByteArray(2048, '\0'));
-        auto record = [](quint32 extent, quint32 size, bool directory, const QByteArray &name) {
+        auto record = [](quint32 extent, quint32 size, bool directory, const QByteArray &name, bool more = false) {
             QByteArray r(33, '\0');
             qToLittleEndian<quint32>(extent, r.data() + 2);
             qToBigEndian<quint32>(extent, r.data() + 6);
             qToLittleEndian<quint32>(size, r.data() + 10);
             qToBigEndian<quint32>(size, r.data() + 14);
-            r[25] = directory ? 2 : 0;
+            r[25] = directory ? 2 : more ? char(0x80) : 0;
             r[28] = 1;
             r[31] = 1;
             r[32] = char(name.size());
@@ -105,10 +107,18 @@ class BuilderTest final : public QObject {
                         body += record(sub.first, sub.second, true, child.toLatin1());
                     }
                 } else {
-                    const auto start = quint32(sectors.size());
-                    for (qint64 at = 0; at < std::max<qint64>(1, it.value().size()); at += 2048)
+                    auto start = quint32(sectors.size());
+                    const auto name = (rest + ";1").toLatin1();
+                    const bool split = it.key() == splitFile && it->size() > 2048;
+                    const int firstExtentSize = split ? 2048 : 0;
+                    if (split) {
+                        body += record(start, firstExtentSize, false, name, true);
+                        sectors << it->left(firstExtentSize) << QByteArray(2048, '\xff');
+                        start = quint32(sectors.size());
+                    }
+                    for (qint64 at = firstExtentSize; at < std::max<qint64>(1, it.value().size()); at += 2048)
                         sectors << it.value().mid(at, 2048).leftJustified(2048, '\0');
-                    body += record(start, quint32(it.value().size()), false, (rest + ";1").toLatin1());
+                    body += record(start, quint32(it.value().size() - firstExtentSize), false, name);
                 }
             }
             sectors[self] = body.leftJustified(2048, '\0');
@@ -327,6 +337,8 @@ class BuilderTest final : public QObject {
         QVERIFY(root.mkpath("Media/StreamingAssets/Localisation"));
         QVERIFY(root.mkpath("Media/StreamingAssets/QuestionImages"));
         QVERIFY(root.mkpath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/Polish"));
+        QVERIFY(root.mkpath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/English(UK)"));
+        QVERIFY(root.mkpath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/PatchVoice"));
         // 21-column trivia rows: id, text key, 4 answer keys, category path, ..., image, frame, tags, difficulty.
         auto row = [](const QString &id, const QString &key, const QString &image, const QString &difficulty) {
             QStringList r(21);
@@ -336,6 +348,8 @@ class BuilderTest final : public QObject {
                 r[2 + a] = key + "_A" + QString::number(a + 1);
             r[6] = "Experience";
             r[7] = "ModernWorld";
+            r[8] = "Society";
+            r[9] = "Topic" + id;
             r[15] = image;
             r[18] = difficulty;
             return r.join('\t');
@@ -351,6 +365,8 @@ class BuilderTest final : public QObject {
         assets += textAsset("KIP_Trivia_KillList_pl", "TRV00003");
         assets += textAsset("KIP_Finale_QuestionText", QByteArray());
         assets += textAsset("KIP_Sorting_QuestionText", "SRT1\tx\r\nSRT2\ty");
+        assets += textAsset("KIP_Sorting_QuestionText_pl", "LSS1pl\tLSS1\tG1\tCat\tG2\tRose|~|Oak|~|Moss");
+        assets += textAsset("KIP_Linking_QuestionText_pl", "LSL1pl\tLSL1\tA01|~|A02|~|A03|~|A04\tB01|~|B02|~|B03|~|B04");
         QVERIFY(write(root.filePath("Media/resources.assets"), assets));
         QStringList pl, en;
         for (const auto &key : {"TRV00001", "TRV00002", "TRV00003", "LST00001"}) {
@@ -361,36 +377,101 @@ class BuilderTest final : public QObject {
                 en << QString("%1_A%2\tAnswer %2").arg(key).arg(a);
             }
         }
+        pl << "LSS1\tZwierzę czy roślina?" << "G1\tZwierzę" << "G2\tRoślina" << "Cat\tKot"
+           << "Rose\tRóża" << "Oak\tDąb" << "Moss\tMech" << "LSL1\tPołącz państwo ze stolicą."
+           << "A01\tPolska" << "A02\tFrancja" << "A03\tHiszpania" << "A04\tNiemcy"
+           << "B01\tWarszawa" << "B02\tParyż" << "B03\tMadryt" << "B04\tBerlin";
+        pl << "Experience\tDoświadczenie" << "ModernWorld\tŚwiat współczesny" << "Society\tSpołeczeństwo"
+           << "TopicTRV00001\tWydarzenia";
+        en << "ModernWorld\tThe Modern World";
         QVERIFY(write(root.filePath("Media/StreamingAssets/Localisation/pl_text.loc"), utf16Loc(pl)));
         QVERIFY(write(root.filePath("Media/StreamingAssets/Localisation/en_text.loc"), utf16Loc(en)));
+        QVERIFY(write(root.filePath("Media/StreamingAssets/Localisation/en-GB_text.loc"),
+                      utf16Loc({"menu	Play"})));
+        auto placeholder = en;
+        for (auto &line : placeholder)
+            line = line.section('\t', 0, 0) + "\t<Translate: " + line.section('\t', 0, 0) + '>';
+        QVERIFY(write(root.filePath("Media/StreamingAssets/Localisation/cs_text.loc"), utf16Loc(placeholder)));
+        const auto hu = QStringList{"TRV00001\tMelyik a helyes válasz?", "TRV00001_A1\tEgy", "TRV00001_A2\tKettő",
+                                    "TRV00001_A3\tHárom", "TRV00001_A4\tNégy"};
+        QVERIFY(write(root.filePath("Media/StreamingAssets/Localisation/hu_text.loc"), utf16Loc(hu)));
         const QByteArray jpeg = QByteArray("\xff\xd8\xff\xe0 fake jpeg ").repeated(40);
         QVERIFY(write(root.filePath("Media/StreamingAssets/QuestionImages/QuestionImages.bytes"),
                       deflatedZip("Pic1.jpg", jpeg)));
         QVERIFY(write(root.filePath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/Polish/pl_TRV00001.wem"),
                       "RIFF voice"));
+        QVERIFY(write(root.filePath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/English(UK)/en_TRV00001.wem"),
+                      "RIFF English voice"));
+        QVERIFY(write(root.filePath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/Polish/pl_LSS1.wem"),
+                      "RIFF sorting voice"));
+        QVERIFY(write(root.filePath("Media/StreamingAssets/Audio/GeneratedSoundBanks/PS4/PatchVoice/hu_TRV00001.wem"),
+                      "RIFF Hungarian voice"));
         const auto assetsPath = root.filePath("Media/resources.assets");
         QVERIFY(studio::isKipSource(assetsPath));
-        QCOMPARE(studio::kipLanguages(assetsPath).codes, QStringList({"en", "pl"}));
+        QCOMPARE(studio::kipLanguages(assetsPath).codes, QStringList({"en", "hu", "pl"}));
+        const auto hungarian = studio::importKip(assetsPath, "hu");
+        QVERIFY2(hungarian.ok(), qPrintable(hungarian.error));
+        QCOMPARE(hungarian.document.questions.size(), 1);
+        QCOMPARE(hungarian.document.questions.first().text, QString("Melyik a helyes válasz?"));
+        QCOMPARE(bytes(hungarian.document.questions.first().speech), QByteArray("RIFF Hungarian voice"));
         const auto r = studio::importKip(assetsPath, "pl");
         QVERIFY2(r.ok(), qPrintable(r.error));
         // TRV00003 is on the Polish kill list; the local question is Polish only.
         QStringList texts;
         for (const auto &question : r.document.questions)
             texts << question.text;
-        QVERIFY2(texts.size() == 3, qPrintable(texts.join(" | ") + " / " + r.warnings.join(" | ")));
-        QCOMPARE(texts, QStringList({"Pytanie TRV00001?", "Pytanie TRV00002?", "Pytanie LST00001?"}));
+        QVERIFY2(texts.size() == 5, qPrintable(texts.join(" | ") + " / " + r.warnings.join(" | ")));
+        QCOMPARE(texts, QStringList({"Pytanie TRV00001?", "Pytanie TRV00002?", "Pytanie LST00001?",
+                                    "Zwierzę czy roślina?\nZwierzę:", "Połącz państwo ze stolicą.\nPolska → …"}));
         const auto &q = r.document.questions[0];
         QCOMPARE(q.text, QString("Pytanie TRV00001?"));
         QCOMPARE(q.answers, QStringList({"Odpowiedź 1", "Odpowiedź 2", "Odpowiedź 3", "Odpowiedź 4"}));
         QCOMPARE(q.correct, 0);
         QCOMPARE(q.difficulty, 1);
         QCOMPARE(q.source, QString("Knowledge Is Power"));
+        QCOMPARE(q.sourceCategoryPath(),
+                 QStringList({"Doświadczenie", "Świat współczesny", "Społeczeństwo", "Wydarzenia"}));
+        QCOMPARE(q.extra["source_category_path"].toArray(),
+                 QJsonArray({"Experience", "ModernWorld", "Society", "TopicTRV00001"}));
         QCOMPARE(bytes(q.image), jpeg);
         QCOMPARE(bytes(q.speech), QByteArray("RIFF voice"));
+        auto englishVariant = q;
+        englishVariant.switchLanguage("en");
+        QCOMPARE(bytes(englishVariant.speech), QByteArray("RIFF English voice"));
         QCOMPARE(r.document.questions[1].difficulty, 3);
         QVERIFY(r.document.questions[1].speech.isEmpty());
         QCOMPARE(r.document.questions[2].text, QString("Pytanie LST00001?"));
-        QVERIFY(std::any_of(r.warnings.begin(), r.warnings.end(), [](const QString &w) { return w.contains("2"); }));
+        QCOMPARE(r.document.questions[3].answers, QStringList({"Kot", "Róża", "Dąb", "Mech"}));
+        QCOMPARE(bytes(r.document.questions[3].speech), QByteArray("RIFF sorting voice"));
+        QCOMPARE(r.document.questions[4].answers, QStringList({"Warszawa", "Paryż", "Madryt", "Berlin"}));
+        QVERIFY(r.document.questions[4].speech.isEmpty());
+        QVERIFY(r.warnings.contains(studio::adaptedAnswersWarning(2)));
+        QVERIFY(r.warnings.contains(studio::unsupportedAnswersWarning(2)));
+        auto mapped = r.document;
+        QStringList mappingWarnings;
+        QCOMPARE(studio::retainGameCategories(mapped, 0, "pl", mappingWarnings), 5);
+        QCOMPARE(mapped.categories.size(), 4);
+        QCOMPARE(mapped.questions[0].categoryId, mapped.questions[1].categoryId);
+        QCOMPARE(mapped.questions[0].sourceCategoryPath(), q.sourceCategoryPath());
+        QCOMPARE(mapped.categoryLabel(mapped.questions[0].subjectId), QString("Doświadczenie"));
+        QCOMPARE(mapped.categoryLabel(mapped.questions[0].categoryId), QString("Świat współczesny / Społeczeństwo"));
+        mapped.switchLanguage("en");
+        QCOMPARE(mapped.categoryLabel(mapped.questions[0].categoryId), QString("The Modern World / Society"));
+        QVERIFY(mappingWarnings.isEmpty());
+        auto oldImport = r.document;
+        for (auto &question : oldImport.questions)
+            question.extra.remove("source_category_labels");
+        studio::retainGameCategories(oldImport, 0, "pl", mappingWarnings);
+        QCOMPARE(oldImport.categoryLabel(oldImport.questions[0].subjectId), QString("Experience"));
+        const auto previousId = oldImport.questions[0].categoryId;
+        for (auto &category : oldImport.categories)
+            if (category.id == previousId)
+                category.names["pl"] = "Moja podkategoria";
+        for (int i = 0; i < oldImport.questions.size(); ++i)
+            oldImport.questions[i].extra["source_category_labels"] = r.document.questions[i].extra["source_category_labels"];
+        studio::retainGameCategories(oldImport, oldImport.questions.size(), "pl", mappingWarnings);
+        QCOMPARE(oldImport.categoryLabel(oldImport.questions[0].subjectId), QString("Doświadczenie"));
+        QCOMPARE(oldImport.categoryLabel(previousId), QString("Moja podkategoria"));
         // English keeps the killed question and has no local Polish one.
         const auto english = studio::importKip(assetsPath, "en");
         QVERIFY2(english.ok(), qPrintable(english.error));
@@ -426,6 +507,10 @@ class BuilderTest final : public QObject {
         const auto sport = encodeHuffman({"Ile graczy ma drużyna?", "11", "10", "9", "12", "Kto to jest?", "Adam",
                                           "Robert", "Kamil", "Piotr"});
         const auto compare = encodeHuffman({"Co jest większe?", "Słoń", "Mysz", "", ""});
+        const auto pictureText = encodeHuffman({"Kto napisał powieść?", "A", "B", "C", "D",
+                                                "Kto jest na zdjęciu?", "A", "B", "C", "D"});
+        auto noMedia = ps2Record(0x7fff, 22, 1);
+        patch(noMedia, 10, 0x0008, 2);
         Entries round{{"qe_Sport.rnd", ps2Record(0x7fff, 22, 1) + ps2Record(5, 22, 6)},
                       {"qe_Sport.hdr", sport.header},
                       {"qe_Sport.hst", sport.stream},
@@ -437,6 +522,12 @@ class BuilderTest final : public QObject {
                       {"qa_Sport.hst", sport.stream},
                       {"qm_Sport.hdr", sport.header},
                       {"qm_Sport.hst", sport.stream},
+                      {"qm_SportText.rnd", noMedia},
+                      {"qm_SportText.hdr", pictureText.header},
+                      {"qm_SportText.hst", pictureText.stream},
+                      {"qppe_Sport_pic.rnd", noMedia + ps2Record(0x7fff, 22, 6)},
+                      {"qppe_Sport_pic.hdr", pictureText.header},
+                      {"qppe_Sport_pic.hst", pictureText.stream},
                       {"qcompare.rnd", ps2Record(0x7fff, 29, 1)},
                       {"qcompare.hdr", compare.header},
                       {"qcompare.hst", compare.stream}};
@@ -448,19 +539,51 @@ class BuilderTest final : public QObject {
                 put(rri, v == 1 ? (id == 5 ? 9 : 0) : 0, 2);
         const QByteArray adt = "Id\tResource \tQuestion\tRight Answer\tWrong Answer\tWrong Answer\tWrong Answer\r\n"
                                "7\tnon-asset \tKto wyreżyserował film?\tA1\tB1\tC1\tD1\r\n";
+        const QByteArray order = "Id\tResource\tQuestion\tFirst\tSecond\tThird\tFourth\n"
+                                 "8\tnon-asset\tUstaw w kolejności\tA\tB\tC\tD\n";
+        const QByteArray unknownOrder = "Id\tResource\tQuestion\tItem\tItem\tItem\tItem\n"
+                                        "9\tnon-asset\tUłóż po kolei\tA\tB\tC\tD\n";
+        // QAK v1000 marks image answers in its answer rows, even when the ADT presents numbers.
+        QByteArray answerQak(152, '\0');
+        patch(answerQak, 0, 0xfffe, 2);
+        patch(answerQak, 4, 1000, 4);
+        patch(answerQak, 8, 5, 4);
+        patch(answerQak, 12, 16, 4);
+        patch(answerQak, 24, 56, 4);
+        patch(answerQak, 28, 2, 2);
+        patch(answerQak, 30, 1, 2);
+        patch(answerQak, 48, 128, 4);
+        patch(answerQak, 52, 6, 2);
+        patch(answerQak, 54, 4, 2);
+        patch(answerQak, 56, 10, 4);
+        patch(answerQak, 91, 2, 1);
+        patch(answerQak, 92, 11, 4);
+        patch(answerQak, 114, 2, 2);
+        patch(answerQak, 127, 4, 1);
+        patch(answerQak, 130, 6, 1);
+        patch(answerQak, 134, 2, 1);
+        patch(answerQak, 138, 5, 1);
+        patch(answerQak, 142, 1, 1);
+        patch(answerQak, 146, 1, 1);
+        patch(answerQak, 150, 1, 1);
+        const QByteArray numeric = "Id\tResource\tQuestion\tRight Answer\tWrong Answer\tWrong Answer\tWrong Answer\n"
+                                   "10\t2\tKtóry obrazek pasuje?\t494\t479\n"
+                                   "11\tnon-asset\tIle jest planet?\t8\t9\t10\t11\n";
         writeArchive(temp.filePath("POLROUND.PAK"),
                      {{"BG2/SK_POL/Rounds/POL/TEST_ROUND.pkg", bytes(temp.filePath("round.pkg"))},
                       {"BG2/SK_POL/Rounds/rri.dat", rri},
                       {"BHW/SK_POL/Rounds/POL/quickfire_hard.adt", adt},
-                      {"BHW/SK_POL/Rounds/POL/toprank_easy.adt", adt}});
+                      {"BHW/SK_POL/Rounds/POL/toprank_easy.adt", order},
+                      {"BHW/SK_POL/Rounds/POL/toprank_medium.adt", unknownOrder},
+                      {"BHW/SK_POL/Rounds/POL/qcompare_media.adt", numeric},
+                      {"BHW/SK_POL/Rounds/POL/qcompare_media.qak", answerQak}});
         const auto checkPs2 = [](const studio::LoadResult &r) {
             QVERIFY2(r.ok(), qPrintable(r.error));
             QCOMPARE(r.document.language, QString("pl"));
-            QCOMPARE(r.document.questions.size(), 3);
-            QCOMPARE(r.duplicates, 2);
-            // qcompare and the toprank (put-in-order) table are not four-answer questions.
-            QVERIFY(std::any_of(r.warnings.begin(), r.warnings.end(),
-                                [](const QString &w) { return w.startsWith("Pominięto 2 pytań innych typów"); }));
+            QCOMPARE(r.document.questions.size(), 8);
+            QCOMPARE(r.duplicates, 3);
+            QVERIFY(r.warnings.contains(studio::adaptedAnswersWarning(3)));
+            QVERIFY(r.warnings.contains(studio::unsupportedAnswersWarning(1)));
             QMap<QString, studio::Question> byText;
             for (const auto &q : r.document.questions)
                 byText[q.text] = q;
@@ -476,14 +599,31 @@ class BuilderTest final : public QObject {
             QCOMPARE(media["asset"].toInt(), 5);
             QCOMPARE(media["frame"].toInt(), 9); // Not the Polish retail table: no correction.
             QVERIFY(!media.contains("frame_corrected"));
+            QVERIFY(!byText.contains("Który obrazek pasuje?"));
+            QCOMPARE(byText["Ile jest planet?"].answers, QStringList({"8", "9", "10", "11"}));
+            QVERIFY(r.warnings.join('\n').contains("Odpowiedzi obrazkowe: 1."));
+            const auto plain = byText["Kto napisał powieść?"];
+            QVERIFY(plain.id.contains(":qppe_Sport_pic:"));
+            QVERIFY(plain.sourceMedia().isEmpty());
+            QVERIFY(plain.problems().isEmpty());
+            const auto missing = byText["Kto jest na zdjęciu?"];
+            QVERIFY(missing.hasUnresolvedVisualMedia());
+            QCOMPARE(missing.sourceMedia().first().toObject().value("type").toString(), QString("ps2-picture"));
             const auto film = byText["Kto wyreżyserował film?"];
             QCOMPARE(film.difficulty, 3);
             QCOMPARE(film.subjectId, 199);
+            const auto comparison = byText["Co jest większe?"];
+            QCOMPARE(comparison.answers.size(), 4);
+            QCOMPARE(comparison.answers[comparison.correct], QString("Słoń"));
+            QVERIFY(comparison.problems().isEmpty());
+            const auto ordered = byText["Ustaw w kolejności\nCo jest pierwsze w tej kolejności?"];
+            QCOMPARE(ordered.answers.value(ordered.correct), QString("A"));
         };
         checkPs2(studio::importLegacy(temp.filePath("POLROUND.PAK")));
         QCOMPARE(studio::legacyLanguages(temp.filePath("POLROUND.PAK")).codes, QStringList{"pl"});
         // The same archive on PS2 discs: plain ISO and compressed CSO.
-        const auto iso = isoImage({{"SYSTEM.CNF", "BOOT2 = cdrom0:\\SCES_546.90;1\n"},
+        const QByteArray discConfig = "BOOT2 = cdrom0:\\SCES_546.90;1\n";
+        const auto iso = isoImage({{"SYSTEM.CNF", discConfig},
                                    {"POL/POLROUND.PAK", bytes(temp.filePath("POLROUND.PAK"))}});
         QVERIFY(write(temp.filePath("ps2.iso"), iso));
         QVERIFY(write(temp.filePath("ps2.cso"), csoImage(iso)));
@@ -492,6 +632,15 @@ class BuilderTest final : public QObject {
             checkPs2(r);
             QCOMPARE(r.document.questions[0].source, QString("Buzz! Mega Quiz"));
         }
+        const auto extracted = temp.filePath("ps2-folder");
+        QVERIFY(QDir().mkpath(extracted + "/PoL"));
+        QVERIFY(write(extracted + "/system.cnf", discConfig));
+        QVERIFY(write(extracted + "/PoL/polround.pak", bytes(temp.filePath("POLROUND.PAK"))));
+        QVERIFY(studio::isLegacySource(extracted));
+        QCOMPARE(studio::legacyLanguages(extracted).codes, QStringList{"pl"});
+        const auto folderImport = studio::importLegacy(extracted, "pl");
+        checkPs2(folderImport);
+        QCOMPARE(folderImport.document.questions[0].source, QString("Buzz! Mega Quiz"));
 
         // PSP Master Quiz: MERGED.QDB (24-byte records) + MERGED.TXT lines.
         QVERIFY(QDir().mkpath(temp.filePath("psp/POLISH")));
@@ -501,9 +650,9 @@ class BuilderTest final : public QObject {
                           .toUtf8()));
         QByteArray qdb("\0BDQ", 4);
         put(qdb, 0, 4);
-        put(qdb, 3, 4);
+        put(qdb, 4, 4);
         put(qdb, 0, 4);
-        const auto pspRecord = [&](quint32 id, int category, int first, int flags, int level) {
+        const auto pspRecord = [&](quint32 id, int category, int first, int flags, int level, int mode = 0) {
             put(qdb, id, 4);
             put(qdb, 0, 2);
             put(qdb, category, 2);
@@ -512,21 +661,38 @@ class BuilderTest final : public QObject {
             put(qdb, 0, 2);
             put(qdb, flags, 2);
             qdb += char(level);
-            qdb += char(0);
+            qdb += char(mode);
         };
         pspRecord(100, 340, 0, 0, 0x21);
-        pspRecord(101, 345, 0, 0, 0x11); // Put-in-order round: skipped.
+        pspRecord(101, 345, 0, 0, 0x11); // Missing ordering mode: skipped.
         pspRecord(102, 335, 5, 0x3000, 0x31);
+        pspRecord(103, 345, 0, 0, 0x11, 3);
         QVERIFY(write(temp.filePath("psp/POLISH/MERGED.QDB"), qdb));
+        QVERIFY(QDir().mkpath(temp.filePath("QUIZASSETS")));
+        QByteArray texture("TEX\0", 4);
+        put(texture, 2, 4);
+        put(texture, 1, 4);
+        put(texture, 0x4005, 4);
+        QByteArray pixels(1026, '\0');
+        pixels.replace(4, 4, QByteArray::fromHex("4080ffff"));
+        pixels[1024] = 1;
+        texture += qCompress(pixels).mid(4);
+        QVERIFY(write(temp.filePath("QUIZASSETS/00000000.TEX"), texture));
         const auto psp = studio::importLegacy(temp.filePath("psp/POLISH/MERGED.QDB"));
         QVERIFY2(psp.ok(), qPrintable(psp.error));
-        QCOMPARE(psp.document.questions.size(), 2);
+        QCOMPARE(psp.document.questions.size(), 3);
         QCOMPARE(psp.document.questions[0].difficulty, 2);
         QCOMPARE(psp.document.questions[0].subjectId, 174);
         QCOMPARE(psp.document.questions[0].answers[0], QString("Legia"));
         QCOMPARE(psp.document.questions[1].subjectId, 199);
         QCOMPARE(psp.document.questions[1].extra["source_media"].toArray()[0].toObject()["type"].toString(),
                  QString("psp-picture"));
+        const QImage pspPicture(psp.document.questions[1].image);
+        QCOMPARE(pspPicture.size(), QSize(2, 1));
+        QCOMPARE(pspPicture.pixel(0, 0), qRgba(64, 128, 255, 255));
+        QCOMPARE(pspPicture.pixel(1, 0), qRgba(0, 0, 0, 0));
+        QCOMPARE(psp.document.questions[2].text, QString("Który klub wygrał?\nCo jest pierwsze w tej kolejności?"));
+        QVERIFY(psp.warnings.contains(studio::adaptedAnswersWarning(1)));
 
         // PSP Quiz World: per-language 1 MB bundle in a numbered .FLZ file.
         QByteArray bundle(0x100000, 'U');
@@ -840,11 +1006,17 @@ class BuilderTest final : public QObject {
         // Decrypted PS3 disc image: every pack of the chosen language.
         const auto iso = temp.filePath("ps3.iso");
         QVERIFY(write(iso, isoImage({{"PS3_GAME/PARAM.SFO", paramSfo("Buzz! Disc")},
-                                     {"PS3_GAME/USRDIR/PACK0103/ENGPACK0103.PAK", plainPack}})));
+                                     {"PS3_GAME/USRDIR/PACK0103/ENGPACK0103.PAK", plainPack},
+                                     {"PS3_GAME/USRDIR/PACK0104/FRAPACK0104.PAK", plainPack}})));
         QVERIFY(studio::ps3::isPs3Source(iso));
+        const auto detected = studio::inspectLanguages(iso);
+        QVERIFY2(detected.ok(), qPrintable(detected.error));
+        QCOMPARE(detected.codes, QStringList{"en"});
         const auto disc = studio::loadDocument(iso, "en");
         sameQuestions(disc);
         QCOMPARE(disc.document.title, QString("Buzz! Disc"));
+        QCOMPARE(disc.duplicates, disc.document.questions.size());
+        QCOMPARE(disc.document.questions[0].localized()["source_rounds"].toArray().size(), 2);
         // An image whose files are still encrypted says so.
         auto scrambled = plainPack;
         for (auto &c : scrambled)
@@ -853,10 +1025,172 @@ class BuilderTest final : public QObject {
                                      {"PS3_GAME/USRDIR/PACK0103/ENGPACK0103.PAK", scrambled}})));
         QVERIFY(!studio::loadDocument(iso, "en").ok());
     }
+    void importsSharedMediaFromTheDefaultLanguageOfTheSamePs3Pack() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QStringList answers{"Un", "Deux", "Trois", "Quatre"};
+        const auto french = writeRound("music", "FRA", 111, 1, 1,
+            {{1, 42, "Klip wspólny?", {}, answers, 2, 235, 237, 0, FirstMovieAsset},
+             {2, 43, "Klip lokalny?", {}, answers, 2, 235, 237, 0, FirstMovieAsset + 1},
+             {3, 0, "Klip z innej paczki?", {}, answers, 2, 235, 237, 0, FirstMovieAsset + 2},
+             {4, 0, "Który utwór?", {}, answers, 2, 235, 237, 0, 0, FirstMusicAsset},
+             {5, 0, "Które zdjęcie?", {}, answers, 2, 235, 237, 2}});
+        auto english = writeRound("music", "INE", 111, 1, 1,
+            {{5, 0, "Which picture?", {}, {"A", "B", "C", "D"}, 2, 235, 237, 1}});
+        patch(english.little, u32(english.little, u32(english.little, 12)) + 4, 2, 4);
+
+        const auto header = QByteArray::fromHex("06000200bb800006000001800000030000000180000003000102000000000000");
+        const auto music = (header + QByteArray(384, 'a')).leftJustified(65536, '\0') +
+                           (header + QByteArray(384, 'b')).leftJustified(65536, '\0');
+        const auto ffmpeg = studio::defaultFfmpeg();
+        QByteArray sheet = "sheet";
+        if (!ffmpeg.isEmpty()) {
+            QImage image(128, 128, QImage::Format_RGB32);
+            image.fill(Qt::red);
+            const auto path = temp.filePath("red.png");
+            QVERIFY(image.save(path));
+            sheet = pictureSheet(bytes(fixture("build-sheet-template.sdi")), {path}, ffmpeg, nullptr);
+        }
+        const auto frPack = temp.filePath("FRAPACK0111.PAK");
+        const auto enPack = temp.filePath("INEPACK0111.PAK");
+        const auto otherPack = temp.filePath("INEPACK0112.PAK");
+        writeArchive(frPack, {{"FRA/ROUNDS/music.qak", french.little}, {"FRA/ROUNDS/music.hdr", french.header},
+                              {"FRA/ROUNDS/music.hst", french.stream}, {movieEntry("FRA", FirstMovieAsset + 1), "local"},
+                              {"FRA/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/6000000043.rsf",
+                               bytes(fixture("atrac-reference.rsf"))}});
+        writeArchive(enPack, {{"INE/ROUNDS/music.qak", english.little}, {"INE/ROUNDS/music.hdr", english.header},
+                              {"INE/ROUNDS/music.hst", english.stream}, {movieEntry("INE", FirstMovieAsset), "shared"},
+                              {movieEntry("INE", FirstMovieAsset + 1), "unused"},
+                              {"INE/QUESTIONASSETS/VIDEO/pics001.sdi", sheet}, {musicEntry("INE", FirstMusicAsset), music},
+                              {"INE/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/6000000042.rsf",
+                               bytes(fixture("atrac-reference.rsf"))}});
+        writeArchive(otherPack, {{movieEntry("INE", FirstMovieAsset + 2), "different pack"}});
+        const auto iso = temp.filePath("disc.iso");
+        QVERIFY(write(iso, isoImage({{"PS3_GAME/USRDIR/PACK0111/FRAPACK0111.PAK", bytes(frPack)},
+                                     {"PS3_GAME/USRDIR/PACK0111/INEPACK0111.PAK", bytes(enPack)},
+                                     {"PS3_GAME/USRDIR/PACK0112/INEPACK0112.PAK", bytes(otherPack)}})));
+        auto imported = studio::ps3::importPs3(iso, "fr", false);
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.sourcePacks, 1);
+        auto &questions = imported.document.questions;
+        QCOMPARE(questions.size(), 5);
+        QCOMPARE(questions[0].text, QString("Klip wspólny?"));
+        QCOMPARE(questions[0].answers, answers);
+        QVERIFY(questions[0].localized()["source_archive"].toString().endsWith("FRAPACK0111.PAK"));
+        const auto shared = questions[0].sourceMedia().first().toObject();
+        QVERIFY(shared["archive"].toString().endsWith("INEPACK0111.PAK"));
+        QCOMPARE(shared["entry"].toString(), movieEntry("INE", FirstMovieAsset));
+        QCOMPARE(studio::ps3::readQuestionMedia(iso, shared["archive"].toString(), shared["entry"].toString()),
+                 QByteArray("shared"));
+        QCOMPARE(questions[1].sourceMedia().first().toObject()["entry"].toString(), movieEntry("FRA", FirstMovieAsset + 1));
+        QVERIFY(studio::sourceQuestionClipKey(questions[2]).isEmpty());
+        QCOMPARE(questions[4].sourceMedia().first().toObject()["slot"].toInt(), 1);
+        QVERIFY(questions[4].sourceMedia().first().toObject()["archive"].toString().endsWith("INEPACK0111.PAK"));
+
+        QStringList warnings;
+        studio::recoverBuzzMusic(questions, warnings);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCOMPARE(bytes(questions[3].music), music);
+        if (!ffmpeg.isEmpty()) {
+            QCOMPARE(studio::recoverBuzzPictures(questions, ffmpeg, warnings, nullptr), 1);
+            const auto image = QImage(questions[4].image);
+            QVERIFY(!image.isNull());
+            const auto pixel = image.pixelColor(image.width() / 2, image.height() / 2);
+            QVERIFY(pixel.red() > 200 && pixel.green() < 50 && pixel.blue() < 50);
+        }
+        const auto eager = studio::ps3::importPs3(iso, "fr");
+        QVERIFY2(eager.ok(), qPrintable(eager.error));
+        QCOMPARE(bytes(eager.document.questions[3].music), music);
+        QVERIFY(eager.document.questions[0].speech.isEmpty());
+
+        const auto narration = studio::ps3::importPs3(iso, "fr", false, true);
+        QVERIFY2(narration.ok(), qPrintable(narration.error));
+        QCOMPARE(narration.document.questions.size(), 1);
+        QCOMPARE(narration.document.questions.first().text, QString("Klip lokalny?"));
+        QCOMPARE(bytes(narration.document.questions.first().speech), bytes(fixture("atrac-reference.rsf")));
+    }
     void initTestCase() {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
         QCoreApplication::setApplicationName("BuilderTests");
         QStandardPaths::setTestModeEnabled(true);
+    }
+    void restoresQuizTvCategoriesFromRoundSetupAndSharedNamedText() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto named = [](const QString &key, const QString &label) {
+            const auto hash = qint32(crc32(key.toUtf8()) ^ 0xffffffffu ^ 0xfabcdef7u);
+            const auto code = encodeHuffman({label});
+            const QString base = "POL/NAMEDTEXT/default";
+            return Entries{{base + ".hdr", code.header}, {base + ".hst", code.stream},
+                           {base + ".ndx", namedIndex({QString::number(hash) + " 1"})}};
+        };
+        auto questions = named("PackTitleTest", "Music quiz");
+        questions << qMakePair(QString("POL/SCRIPTS/questioncategories.clu"),
+                               script({Call{{"AddQuestionCategoryItem"}, {115, "UNCATEGORISED", "QC_UNCATEGORISED", 67}}}));
+        questions << qMakePair(QString("POL/SCRIPTS/GENERATED/addpackinfo.clu"),
+                               script({Call{{"AddPackInfo"}, {1000, 2, 1, "PackTitleTest", "PACK0002", "Music"}}}));
+        questions << qMakePair(QString("POL/SCRIPTS/GENERATED/roundsetup.clu"),
+                               script({Call{{"AddRound"}, {1, "Quiz", 0, "First", "SUBJECT_RECENTMUSIC", "PACK0002", "recent_first"}},
+                                       Call{{"AddRound"}, {2, "Quiz", 0, "Final", "SUBJECT_RECENTMUSIC", "PACK0002", "recent_final"}}}));
+        for (const QString &name : {QString("recent_first"), QString("recent_final")}) {
+            const auto base = "POL/ROUNDS/" + name;
+            auto round = writeRound(name, "POL", 2, 1, 1, {{21, 0, "Question?", {}, {"A", "B", "C", "D"}, 2, 115, 115}});
+            patch(round.little, 4, name == "recent_first" ? 1001 : 1002, 2);
+            questions << qMakePair(base + ".hdr", round.header) << qMakePair(base + ".hst", round.stream);
+            if (name == "recent_first") {
+                questions << qMakePair(base + ".kaq", swapRound(round.little));
+                patch(round.little, 4, 1000, 2);
+            }
+            questions << qMakePair(base + ".qak", round.little);
+            if (name == "recent_first")
+                questions << qMakePair(QString("POL/ROUNDS/unsupported.qak"), round.little);
+        }
+        const auto questionsPath = temp.filePath("POLPACK0002.PAK");
+        const auto gamePath = temp.filePath("POL.PAK");
+        writeArchive(questionsPath, questions);
+        writeArchive(gamePath, named("SUBJECT_RECENTMUSIC", "Recent music"));
+        const auto iso = temp.filePath("quiz-tv.iso");
+        const auto questionPack = QStringLiteral("PS3_GAME/USRDIR/PACK0002/POLPACK0002.PAK");
+        QVERIFY(QFileInfo(questionsPath).size() > 2048);
+        QVERIFY(write(iso, isoImage({{"PS3_GAME/PARAM.SFO", paramSfo("Quiz TV")},
+                                     {questionPack, bytes(questionsPath)},
+                                     {"PS3_GAME/USRDIR/GAME/POL.PAK", bytes(gamePath)}}, questionPack)));
+        auto imported = studio::ps3::importPs3(iso, "pl", false);
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), 1);
+        auto &question = imported.document.questions.first();
+        QCOMPARE(question.sourceCategoryPath(), (QStringList{"Music quiz", "Recent music"}));
+        QCOMPARE(question.localized()["source_rounds"].toArray().size(), 2);
+        QVERIFY(imported.warnings.join('\n').contains("unsupported.qak (QAK 1000"));
+        QCOMPARE(studio::retainGameCategories(imported.document, 0, "pl", imported.warnings), 1);
+        QCOMPARE(imported.document.categoryLabel(question.subjectId), QString("Music quiz"));
+        QCOMPARE(imported.document.categoryLabel(question.categoryId), QString("Recent music"));
+        const auto unsupported = temp.filePath("unsupported.pak");
+        writeArchive(unsupported, {{"POL/ROUNDS/unsupported.qak", questions.last().second.left(4)}});
+        const auto failure = studio::importBuzz(unsupported, "pl", false);
+        QVERIFY(!failure.ok());
+        QVERIFY(failure.error.contains("unsupported.pak / POL/ROUNDS/unsupported.qak"));
+    }
+    void previewsLegacyRsfNarrationAndConvertsItForQuizWorld() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto music = encodeStreamedMusicPcm(QByteArray(4096, '\0'), nullptr);
+        const auto legacy = QByteArray::fromHex("06000101bb800001000000c0000000c0000000c0000000c00000000000000000")
+                            + music.mid(32, 192);
+        const auto path = temp.filePath("brain-narration.rsf");
+        QVERIFY(write(path, legacy));
+        const auto wave = previewAudioWave(path);
+        QCOMPARE(u16(wave, 22), 1u);
+        QCOMPARE(u16(wave, 32), 192u);
+        QVERIFY(wave.endsWith(legacy.mid(32)));
+        const auto ffmpeg = studio::defaultFfmpeg();
+        if (!ffmpeg.isEmpty()) {
+            const auto encoded = encodeSpeech(path, ffmpeg, 0, nullptr);
+            validateRsfSpeech(encoded);
+            QCOMPARE(u32(encoded, 16, true), 152u);
+        }
+        QVERIFY(write(path, legacy.chopped(1)));
+        QVERIFY_EXCEPTION_THROWN(previewAudioWave(path), std::runtime_error);
     }
     void matchesReferencePackEveryEntryAndByte() {
         QTemporaryDir temp;
@@ -871,6 +1205,154 @@ class BuilderTest final : public QObject {
         for (const auto &name : actual.entries.keys())
             QCOMPARE(actual.read(name), expected.read(name));
         QCOMPARE(bytes(r.path), bytes(fixture("build-reference.pak")));
+    }
+    void writesEditedRoundPlansAndRegistersTheirTypes() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        auto plans = studio::defaultRoundPlans();
+        plans["1p"][0].questionCount = 2;
+        plans["1p"][1] = {"StopTheClockChallenge", 4};
+        plans["1p"].append({"TriggerFinger", 7});
+        plans["4p"].swapItemsAt(0, 1);
+        plans["4p"].removeAt(2);
+        plans["4p"].last().questionCount = 5;
+        plans["8p"][0] = {"PieFight", 6};
+        plans["8p"].insert(2, {"BetIt"});
+        req.document.setRoundPlans(plans);
+        QCOMPARE(req.document.roundPlans(), plans);
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive archive(result.path);
+        const auto setup = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
+        studio::RoundPlans generated;
+        QMap<QString, QSet<QString>> registered;
+        const auto constant = [&](qsizetype at) { return setup.constants.at(setup.code.at(at) >> 14); };
+        const auto mode = [](const QVariant &game) { return game.toString().right(2); };
+        for (qsizetype i = 0; i < setup.code.size(); ++i) {
+            if ((setup.code[i] & 63) != 5) // GETGLOBAL begins a generated call.
+                continue;
+            const auto function = constant(i).toString();
+            if (function == "AddGamePlanRounds") {
+                generated[mode(constant(i + 1))].append({constant(i + 2).toString(), constant(i + 3).toInt()});
+            } else if (function == "AddRoundNew") {
+                registered[mode(constant(i + 2))].insert(constant(i + 4).toString());
+            }
+        }
+        auto expected = plans;
+        expected["8p"].last().questionCount = 8; // Keep the pack's default finale count.
+        QCOMPARE(generated, expected);
+        for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
+            QSet<QString> types;
+            for (const auto &round : it.value())
+                types.insert(round.type);
+            QCOMPARE(registered.value(it.key()), types);
+        }
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(req.document, {}, true), std::runtime_error);
+    }
+    void recoversMusicFromQuizWorldIsoAndBuildsItSeparatelyFromNarration() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto header = QByteArray::fromHex("06000200bb800006000001800000030000000180000003000102000000000000");
+        const auto first = QByteArray(384, 'a'), second = QByteArray(384, 'b');
+        const auto clip = (header + first).leftJustified(65536, '\0') +
+                          (header + second).leftJustified(65536, '\0');
+        const auto speech = bytes(fixture("atrac-reference.rsf"));
+        QVERIFY(!speech.isEmpty());
+        const QStringList answers{"One", "Two", "Three", "Four"};
+        const auto round = writeRound("q_music", "ENG", 100, 1, 1,
+            {{1, 42, "Which song is this?", {}, answers, 2, 235, 237, 0, 0, FirstMusicAsset},
+             {2, 42, "Which record is this?", {}, answers, 2, 235, 237, 0, 0, FirstMusicAsset},
+             {3, 42, "Which band is this?", {}, answers, 2, 235, 237, 0, 0, FirstMusicAsset + 1}});
+        const auto pack = temp.filePath("ENGPACK0100.PAK");
+        writeArchive(pack, {{"ENG/ROUNDS/q_music.qak", round.little}, {"ENG/ROUNDS/q_music.hdr", round.header},
+                            {"ENG/ROUNDS/q_music.hst", round.stream},
+                            {"ENG/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/6000000042.rsf", speech},
+                            {musicEntry("ENG", FirstMusicAsset), clip}});
+        const auto iso = temp.filePath("Quiz World.iso");
+        QVERIFY(write(iso, isoImage({{"PS3_GAME/USRDIR/PACK0100/ENGPACK0100.PAK", bytes(pack)}})));
+        auto imported = studio::ps3::importPs3(iso, "en");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), 3);
+        QCOMPARE(bytes(imported.document.questions[0].music), clip);
+        QCOMPARE(imported.document.questions[1].music, imported.document.questions[0].music);
+        QVERIFY(imported.document.questions[2].hasUnresolvedMusic());
+        const auto metadataOnly = studio::ps3::importPs3(iso, "en", false);
+        QVERIFY2(metadataOnly.ok(), qPrintable(metadataOnly.error));
+        QVERIFY(metadataOnly.document.questions[0].hasUnresolvedMusic());
+        for (auto &q : imported.document.questions) {
+            q.music.clear();
+            q.translations["en"] = q.localized();
+        }
+        auto oldVariant = imported.document.questions[1].localized();
+        oldVariant["source_media"] = QJsonArray{QJsonObject{{"type", 1}, {"asset", FirstMusicAsset}}};
+        imported.document.questions[1].translations["en"] = oldVariant;
+        for (const auto &q : imported.document.questions) {
+            QVERIFY(q.hasUnresolvedMusic());
+            QVERIFY(!q.hasUnresolvedVisualMedia());
+            QVERIFY(studio::hasBuzzSourceMusic(q));
+        }
+
+        QStringList warnings;
+        studio::recoverBuzzMusic(imported.document.questions, warnings);
+        QCOMPARE(warnings.size(), 1);
+        const auto &questions = imported.document.questions;
+        QCOMPARE(bytes(questions[0].music), clip);
+        const auto musicWave = previewAudioWave(questions[0].music);
+        QCOMPARE(u16(musicWave, 22), 2);
+        QCOMPARE(musicWave.mid(60), first + second);
+        QCOMPARE(questions[0].music, questions[1].music);
+        QCOMPARE(bytes(questions[0].speech), speech);
+        QCOMPARE(previewAudioWave(questions[0].speech).mid(60), speech.mid(32));
+        QVERIFY(questions[0].problems().isEmpty());
+        QVERIFY(questions[2].hasUnresolvedMusic());
+        QCOMPARE(questions[2].problems(), QStringList{QString::fromUtf8("Brakuje klipu muzycznego do pytania.")});
+
+        const auto project = temp.filePath("Music.buzzproject");
+        QVERIFY(studio::exportProjectArchive(imported.document, project).ok());
+        const auto reopened = studio::openProjectArchive(project);
+        QVERIFY2(reopened.ok(), qPrintable(reopened.error));
+        QCOMPARE(bytes(reopened.document.questions[0].music), clip);
+
+        auto req = request(temp.path());
+        req.document = reopened.document;
+        req.skipInvalid = true;
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        QCOMPARE(built.questions, 2);
+        QCOMPARE(built.excluded.size(), 1);
+        QCOMPARE(built.excluded[0].toMap()["reason"].toString(), questions[2].problems().first());
+        const auto builtPack = studio::importBuzz(built.path, "en");
+        QVERIFY2(builtPack.ok(), qPrintable(builtPack.error));
+        Archive archive(built.path);
+        const QJsonValue asset = builtPack.document.questions[0].sourceMusic()["asset"];
+        QVERIFY(asset.isDouble());
+        QCOMPARE(archive.read(QString("ENG/QUESTIONASSETS/MUSIC/STREAMED/1%1.rsf").arg(asset.toInteger(), 6, 10, QLatin1Char('0'))),
+                 clip);
+        QCOMPARE(builtPack.document.questions[1].sourceMusic()["asset"], asset);
+        QCOMPARE(bytes(builtPack.document.questions[0].speech), speech);
+    }
+    void encodesStereoMusicForQuizWorld() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        constexpr int samples = 48000 * 4;
+        QByteArray pcm(samples * 4, '\0');
+        for (int i = 0; i < samples; ++i) {
+            const auto left = qint16(i % 100 < 50 ? 5000 : -5000);
+            const auto right = qint16(i % 60 < 30 ? 3500 : -3500);
+            qToLittleEndian(left, pcm.data() + i * 4);
+            qToLittleEndian(right, pcm.data() + i * 4 + 2);
+        }
+        const auto clip = encodeStreamedMusicPcm(pcm);
+        QCOMPARE(clip.size(), 2 * 65536);
+        QVERIFY(isStreamedMusic(clip));
+        QCOMPARE(u16(clip, 6, true), 2);
+        const auto name = temp.filePath("music.rsf");
+        QVERIFY(write(name, clip));
+        const auto wave = previewAudioWave(name);
+        QCOMPARE(u16(wave, 22), 2);
+        QCOMPARE(u32(wave, 24), 48000u);
+        QCOMPARE(wave.size(), 60 + u32(clip, 20, true));
     }
     void selectedLanguageControlsPrefixAndSkipsMissingTranslations() {
         QTemporaryDir temp;
@@ -894,6 +1376,151 @@ class BuilderTest final : public QObject {
         const auto missing = studio::buildPack(req);
         QVERIFY(!missing.ok());
         QVERIFY(missing.path.isEmpty());
+    }
+    void roundTripsNarrationForTheRightQuestionAndLanguage() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        const auto pcm = bytes(fixture("atrac-input.pcm"));
+        QVERIFY(!pcm.isEmpty());
+        int recording = 0;
+        for (const QString &language : {QString("en"), QString("pl"), QString("hu")}) {
+            req.document.switchLanguage(language);
+            QMap<QString, QByteArray> expected;
+            for (auto &q : req.document.questions) {
+                q.text = (language == "hu" ? QString("Melyik az első? ") : language + ' ') + q.id;
+                q.answers = language == "hu" ? QStringList{"Tűz", "Víz", "Föld", "Levegő"}
+                                             : QStringList{"A", "B", "C", "D"};
+                q.correct = 0;
+                q.speech = temp.filePath(QString::number(++recording) + ".rsf");
+                const auto audio = encodeAtracPcm(pcm.repeated(recording));
+                QVERIFY(write(q.speech, audio));
+                expected.insert(q.text, audio);
+            }
+            const auto built = studio::buildPack(req);
+            QVERIFY2(built.ok(), qPrintable(built.error));
+            const auto slot = language == "hu" ? QString("en") : language;
+            QCOMPARE(studio::templateLanguageSlot(req.templatePath, language), slot == "pl" ? "POL" : "ENG");
+            if (language == "hu")
+                QVERIFY(built.path.endsWith("ENGPACK0103.edat"));
+            const auto imported = studio::importBuzz(built.path, slot);
+            QVERIFY2(imported.ok(), qPrintable(imported.error));
+            QCOMPARE(imported.document.questions.size(), expected.size());
+            for (const auto &q : imported.document.questions) {
+                QVERIFY(expected.contains(q.text));
+                if (language == "hu")
+                    QCOMPARE(q.answers, QStringList({"Tűz", "Víz", "Föld", "Levegő"}));
+                QVERIFY(!q.speech.isEmpty());
+                QCOMPARE(bytes(q.speech), expected.value(q.text));
+            }
+        }
+    }
+    void customCategoriesAreNamedPerLanguageAndTravelWithTheProject() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        auto &doc = req.document;
+        doc.categories = {{10001, 0, QJsonObject{{"en", "Harry Potter"}, {"pl", "Harry Potter"}}},
+                          {10002, 10001, QJsonObject{{"en", "Spells"}, {"pl", QString::fromUtf8("Zaklęcia")}}}};
+        doc.questions[0].subjectId = 10001;
+        doc.questions[0].categoryId = 10002;
+        doc.title = "Wizarding quiz";
+        doc.refreshCategoryNames();
+        QCOMPARE(doc.questions[0].category, QString("Harry Potter"));
+        // The project keeps the categories and one title per language.
+        auto saved = studio::parseJson(studio::serialize(doc));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        QVERIFY(saved.document.categories == doc.categories);
+        saved.document.switchLanguage("pl");
+        QCOMPARE(saved.document.title, QString("Wizarding quiz"));
+        saved.document.title = QString::fromUtf8("Quiz czarodziejów");
+        QCOMPARE(saved.document.questions[0].category, QString("Harry Potter"));
+        auto reloaded = studio::parseJson(studio::serialize(saved.document), {}, "en").document;
+        QCOMPARE(reloaded.title, QString("Wizarding quiz"));
+        reloaded.switchLanguage("pl");
+        QCOMPARE(reloaded.title, QString::fromUtf8("Quiz czarodziejów"));
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(doc, {}, true), std::runtime_error);
+
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        QCOMPARE(built.rounds, 2);
+        QCOMPARE(built.categories, 4);
+        Archive archive(built.path);
+        QMap<QString, studio::pack::Category> byKey;
+        for (const auto &c : studio::pack::readCategories(
+                 archive.read("ENG/SCRIPTS/GENERATED/questioncategories.clu")))
+            byKey[c.key] = c;
+        QVERIFY(byKey.contains("CAT_PK103_OWN1"));
+        QVERIFY(byKey.contains("CAT_PK103_OWN2"));
+        QCOMPARE(byKey["CAT_PK103_OWN1"].name, QString("p103_OwnA"));
+        QCOMPARE(byKey["CAT_PK103_OWN2"].parent, byKey["CAT_PK103_OWN1"].id);
+        QVERIFY(archive.entries.contains("ENG/ROUNDS/p103_owna.qak"));
+        // The game shows the names from NAMEDTEXT; reading the pack back resolves them too.
+        const auto imported = studio::importBuzz(built.path, "en", false);
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        bool found = false;
+        for (const auto &q : imported.document.questions)
+            if (q.text == doc.questions[0].text) {
+                found = true;
+                QCOMPARE(q.category, QString("Harry Potter"));
+            }
+        QVERIFY(found);
+
+        // A language without a category name stops that language's build.
+        req.document.categories[1].names.remove("pl");
+        req.document.switchLanguage("pl");
+        req.document.questions[0].text = QString::fromUtf8("Które zaklęcie otwiera zamki?");
+        req.document.questions[0].answers = QStringList{"Alohomora", "Lumos", "Accio", "Nox"};
+        const auto missing = studio::buildPack(req);
+        QVERIFY(!missing.ok());
+        QVERIFY2(missing.error.contains(studio::languageName("pl")), qPrintable(missing.error));
+    }
+    void buildsAnImportedCategoryWithoutManualMappingOrTranslation() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        req.document.questions.resize(1);
+        auto &question = req.document.questions.first();
+        question.source = "Knowledge Is Power";
+        question.subjectId = question.categoryId = 0;
+        question.extra["source_category_path"] = QJsonArray{"Experience", "Science", "General Science"};
+        QStringList warnings;
+        QCOMPARE(studio::retainGameCategories(req.document, 0, "pl", warnings), 1);
+        QVERIFY(warnings.isEmpty());
+        QCOMPARE(req.document.categories.size(), 2);
+        const int subject = question.subjectId;
+        QCOMPARE(question.category, QString("Experience"));
+        QCOMPARE(req.document.customCategory(question.categoryId)->name("en"), QString("Science / General Science"));
+        const auto saved = studio::parseJson(studio::serialize(req.document));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        QVERIFY(saved.document.categories == req.document.categories);
+        req.document = saved.document;
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto reopened = studio::importBuzz(built.path, "en", false);
+        QVERIFY2(reopened.ok(), qPrintable(reopened.error));
+        QCOMPARE(reopened.document.questions.first().sourceCategoryPath(),
+                 QStringList({"Experience", "Science / General Science"}));
+
+        auto other = req.document.questions.first();
+        other.id = "another";
+        other.extra.remove("category_override");
+        req.document.questions << other;
+        QCOMPARE(studio::retainGameCategories(req.document, 1, "en", warnings), 1);
+        QCOMPARE(req.document.categories.size(), 2);
+        QCOMPARE(req.document.questions.last().subjectId, subject);
+    }
+    void mergingProjectsReusesCategoriesWithTheSameNames() {
+        studio::Document into;
+        into.categories = {{10001, 0, QJsonObject{{"pl", "Święta"}}}, {10002, 10001, QJsonObject{{"pl", "Kolędy"}}}};
+        const QVector<studio::CustomCategory> incoming{{10001, 0, QJsonObject{{"pl", "Święta"}}},
+                                                       {10005, 10001, QJsonObject{{"pl", "Potrawy"}}},
+                                                       {10002, 0, QJsonObject{{"pl", "Harry Potter"}}}};
+        const auto remap = studio::mergeCustomCategories(into, incoming);
+        QCOMPARE(remap[10001], 10001);
+        QCOMPARE(into.categories.size(), 4);
+        QCOMPARE(into.customCategory(remap[10005])->parent, 10001);
+        QVERIFY(remap[10002] != 10002);
+        QCOMPARE(into.customCategory(remap[10002])->name("pl"), QString("Harry Potter"));
     }
     void failedOrCancelledBuildPreservesPreviousOutput() {
         QTemporaryDir temp;
@@ -920,6 +1547,70 @@ class BuilderTest final : public QObject {
         QVERIFY(!studio::buildPack(req).ok());
         QCOMPARE(bytes(first.path), original);
     }
+    void partialBuildReportsBadQuestionsAndPreservesTheLastPackWhenNoneAreReady() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        req.skipInvalid = true;
+        const auto valid = req.document.questions[0];
+        req.document.questions = {valid};
+        auto append = [&](const QString &id) -> studio::Question & {
+            auto bad = valid;
+            bad.id = id;
+            req.document.questions << bad;
+            return req.document.questions.last();
+        };
+        append("incomplete").answers[0].clear();
+        append("unsupported-text").text += QString::fromUcs4(U"\U0001F642");
+        append("missing-category").categoryId = 0;
+        append("missing-image").image = temp.filePath("missing.png");
+        const auto badSpeech = temp.filePath("invalid.rsf");
+        QVERIFY(write(badSpeech, "invalid RSF"));
+        append("broken-recording").speech = badSpeech;
+        auto &missingTranslation = append("no-language");
+        missingTranslation.switchLanguage("fr");
+        missingTranslation.translations.remove("en");
+
+        const auto readiness = studio::checkBuildReadiness(req.document);
+        QCOMPARE(readiness.ready, 2); // The invalid RSF is detected when build reads the file.
+        QCOMPARE(readiness.issues.size(), 4);
+        for (const auto &issue : readiness.issues)
+            QVERIFY(!issue.id.isEmpty() && !issue.reason.isEmpty());
+        QCOMPARE(readiness.missingLanguage, 1);
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        QCOMPARE(built.questions, 1);
+        QCOMPARE(built.skipped, 1);
+        QCOMPARE(built.excluded.size(), 5);
+        for (const auto &entry : built.excluded) {
+            const auto row = entry.toMap();
+            QVERIFY(!row["id"].toString().isEmpty());
+            QVERIFY(!row["reason"].toString().isEmpty());
+        }
+        QCOMPARE(built.excluded.last().toMap()["id"].toString(), QString("broken-recording"));
+        const auto reopened = studio::importBuzz(built.path, "en", false);
+        QVERIFY2(reopened.ok(), qPrintable(reopened.error));
+        QCOMPARE(reopened.document.questions.size(), 1);
+        QCOMPARE(reopened.document.questions[0].text, valid.text);
+        const auto previous = bytes(built.path);
+
+        req.document.questions.removeFirst();
+        const auto empty = studio::buildPack(req);
+        QVERIFY(!empty.ok());
+        QVERIFY(empty.path.isEmpty());
+        QCOMPARE(empty.excluded.size(), 5);
+        QCOMPARE(bytes(built.path), previous);
+
+        req.document.questions = {valid};
+        const auto wave = temp.filePath("voice.wav");
+        QVERIFY(write(wave, "invalid WAV"));
+        append("requires-ffmpeg").speech = wave;
+        req.ffmpeg = temp.filePath("missing-ffmpeg");
+        const auto missingTool = studio::buildPack(req);
+        QVERIFY(!missingTool.ok());
+        QVERIFY(missingTool.excluded.isEmpty());
+        QCOMPARE(bytes(built.path), previous);
+    }
     void installationMakesBackupAndRejectsCategoryCollisions() {
         QTemporaryDir temp;
         auto req = request(temp.filePath("out"));
@@ -932,6 +1623,10 @@ class BuilderTest final : public QObject {
         QCOMPARE(bytes(installed.installedPath), bytes(built.path));
         QVERIFY(installed.backupPath.isEmpty());
         QVERIFY(write(installed.installedPath, "previous version"));
+        const auto occupied = studio::installPack(built.path, runtime, "BCES00647", {}, nullptr, false);
+        QVERIFY(!occupied.ok());
+        QVERIFY(occupied.backupPath.isEmpty());
+        QCOMPARE(bytes(installed.installedPath), QByteArray("previous version"));
         installed = studio::installPack(built.path, runtime, "BCES00647");
         QVERIFY2(installed.ok(), qPrintable(installed.error));
         QCOMPARE(bytes(installed.backupPath), QByteArray("previous version"));
@@ -948,9 +1643,125 @@ class BuilderTest final : public QObject {
         const auto combined = studio::buildPack(req);
         QVERIFY2(combined.ok(), qPrintable(combined.error));
         QVERIFY(!combined.installedPath.isEmpty());
+        QVERIFY(combined.backupPath.isEmpty());
+        QCOMPARE(bytes(installed.installedPath), bytes(built.path));
         QVERIFY(!studio::installPack(built.path, runtime, "../../escape").ok());
     }
+    void removesOneLanguageAndRestoresItFromItsBackup() {
+        QTemporaryDir temp;
+        auto req = request(temp.filePath("out"));
+        req.runtimeRoot = temp.filePath("runtime");
+        req.install = true;
+        QVERIFY(QDir().mkpath(req.runtimeRoot + "/dev_hdd0"));
+        const auto english = studio::buildPack(req);
+        QVERIFY2(english.ok(), qPrintable(english.error));
+        const auto otherLanguage = QFileInfo(english.installedPath).dir().filePath("POLPACK0103.edat");
+        QVERIFY(write(otherLanguage, "other language data"));
+        const auto packs = studio::installedPacks(req.runtimeRoot, req.titleId);
+        QVERIFY2(packs.error.isEmpty(), qPrintable(packs.error));
+        QCOMPARE(packs.packs.size(), 2);
+        QCOMPARE(packs.packs[0].title, req.document.title);
+        QCOMPARE(packs.packs[0].language, QString("ENG"));
+        QVERIFY(packs.packs[0].removalError.isEmpty());
+        QVERIFY(packs.packs[0].verificationIssues.isEmpty());
+        QVERIFY(!packs.packs[1].removalError.isEmpty());
+        QVERIFY(!packs.packs[1].verificationIssues.isEmpty());
+
+        QString error;
+        QVERIFY(studio::removeInstalledPack(req.runtimeRoot, req.titleId, "POLPACK0103.edat", &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+        error.clear();
+        const auto backup = studio::removeInstalledPack(req.runtimeRoot, req.titleId, "ENGPACK0103.edat", &error);
+        QVERIFY2(!backup.isEmpty(), qPrintable(error));
+        QVERIFY(backup.contains("/pack-backups/BCES00647/PACK0103/removed-"));
+        QCOMPARE(QFileInfo(backup).fileName(), QString("ENGPACK0103.edat"));
+        QVERIFY(!QFileInfo::exists(english.installedPath));
+        QCOMPARE(bytes(backup), bytes(english.path));
+        QCOMPARE(bytes(otherLanguage), QByteArray("other language data"));
+        QCOMPARE(studio::installedPacks(req.runtimeRoot, req.titleId).packs.size(), 1);
+        const auto restored = studio::installPack(backup, req.runtimeRoot, req.titleId);
+        QVERIFY2(restored.ok(), qPrintable(restored.error));
+        QCOMPARE(bytes(restored.installedPath), bytes(backup));
+    }
+    void verifiesInstalledPackPathsAndDuplicateInternalNumbers() {
+        QTemporaryDir temp;
+        auto req = request(temp.filePath("out"));
+        req.runtimeRoot = temp.filePath("runtime");
+        req.install = true;
+        QVERIFY(QDir().mkpath(req.runtimeRoot + "/dev_hdd0"));
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto shared = req.runtimeRoot + "/dev_hdd0/game/BCES00195/USRDIR/PACK0104";
+        QVERIFY(QDir().mkpath(shared));
+        const auto misplaced = shared + "/POLPACK0105.edat";
+        QVERIFY(QFile::copy(built.path, misplaced));
+        const auto result = studio::installedPacks(req.runtimeRoot, req.titleId);
+        QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+        QCOMPARE(result.packs.size(), 2);
+        for (const auto &pack : result.packs) {
+            QCOMPARE(pack.number, 103);
+            QCOMPARE(pack.language, QString("ENG"));
+            QVERIFY(!pack.verificationIssues.isEmpty());
+            QVERIFY(pack.verificationIssues.last().contains("103"));
+            if (pack.titleId == "BCES00195") {
+                QCOMPARE(pack.verificationIssues.size(), 2);
+                QVERIFY(pack.verificationIssues.first().contains("PACK0103/ENGPACK0103.edat"));
+                QVERIFY(!pack.removalError.isEmpty());
+            } else {
+                QCOMPARE(pack.verificationIssues.size(), 1);
+                QVERIFY(pack.removalError.isEmpty());
+            }
+        }
+
+        QVERIFY(QFile::remove(misplaced));
+        Entries entries;
+        {
+            Archive archive(built.installedPath);
+            for (const auto &entry : archive.entries.keys()) {
+                const auto data = entry.endsWith("/addpackinfo.clu")
+                    ? script({Call{{"AddPackInfo"}, {104, "PACK0104", "Title", "Description", "1p", "4p", "8p"}}})
+                    : archive.read(entry);
+                entries << qMakePair(entry, data);
+            }
+        }
+        writeArchive(built.installedPath, entries);
+        const auto inconsistent = studio::installedPacks(req.runtimeRoot, req.titleId);
+        QCOMPARE(inconsistent.packs.size(), 1);
+        QCOMPARE(inconsistent.packs.first().number, 103);
+        QCOMPARE(inconsistent.packs.first().verificationIssues.size(), 1);
+        QVERIFY(inconsistent.packs.first().verificationIssues.first().contains("103"));
+    }
+    void automaticNumberChecksSavedAndSharedGamePacks() {
+        QTemporaryDir temp;
+        const auto output = temp.filePath("out");
+        const auto runtime = temp.filePath("runtime");
+        auto req = request(output);
+        req.number = 101;
+        req.categoryBase = 600;
+        req.namedOutput = true;
+        const auto saved = studio::buildPack(req);
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        const auto shared = runtime + "/dev_hdd0/game/BCES00195/USRDIR/PACK0102";
+        QVERIFY(QDir().mkpath(shared));
+        QVERIFY(write(shared + "/ENGPACK0102.edat", "occupies the shared game slot"));
+        QCOMPARE(studio::nextAvailablePackNumber(output, runtime, "BCUS98209", "ENG"), 103);
+        QCOMPARE(studio::nextAvailablePackNumber(output, runtime, "BCUS98209", "POL"), 101);
+        req.automaticNumber = true;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.number = studio::nextAvailablePackNumber(output, {}, "BCUS98209", "ENG");
+        QCOMPARE(req.number, 102);
+        const auto next = studio::buildPack(req);
+        QVERIFY2(next.ok(), qPrintable(next.error));
+        QVERIFY(next.categoryBase != saved.categoryBase);
+        QVERIFY(QFileInfo::exists(saved.path));
+    }
+    void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart_data() {
+        QTest::addColumn<QString>("titleId");
+        QTest::newRow("USA") << QStringLiteral("BCUS98209");
+        QTest::newRow("Australia") << QStringLiteral("BCES00440");
+    }
     void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart() {
+        QFETCH(QString, titleId);
         QTemporaryDir temp;
         // BuzzSetup's dist/runtime before the game's first start: no dev_hdd0 yet.
         const auto game = temp.filePath("dist");
@@ -968,13 +1779,17 @@ class BuilderTest final : public QObject {
         const auto sfo = runtime + "/disc/PS3_GAME/PARAM.SFO";
         QVERIFY(write(sfo, paramSfo("BLUS00000", "TITLE_ID")));
         QCOMPARE(studio::suggestBuildSettings("en")["titleId"].toString(), QString("BCES00647"));
-        QVERIFY(write(sfo, paramSfo("BCUS98209", "TITLE_ID")));
+        QVERIFY(write(sfo, paramSfo(titleId, "TITLE_ID")));
         const auto english = studio::suggestBuildSettings("en");
-        QCOMPARE(english["titleId"].toString(), QString("BCUS98209"));
+        QCOMPARE(english["titleId"].toString(), titleId);
         QCOMPARE(QFileInfo(english["runtimeRoot"].toString()).canonicalFilePath(),
                  QFileInfo(runtime).canonicalFilePath());
         QCOMPARE(QFileInfo(english["templatePath"].toString()).fileName(), QString("ENGPACK0100.PAK"));
         QCOMPARE(QFileInfo(studio::suggestBuildSettings("pl")["templatePath"].toString()).fileName(),
+                 QString("POLPACK0100.PAK"));
+        QCOMPARE(studio::suggestBuildSettings("hu")["templatePath"], english["templatePath"]);
+        QVERIFY(QFile::remove(packs + "/ENGPACK0100.PAK"));
+        QCOMPARE(QFileInfo(studio::suggestBuildSettings("hu")["templatePath"].toString()).fileName(),
                  QString("POLPACK0100.PAK"));
         studio::setGameDirectory({});
         QSettings().remove("build");
@@ -983,7 +1798,7 @@ class BuilderTest final : public QObject {
         const auto installed = studio::installPack(built.path, english["runtimeRoot"].toString(),
                                                    english["titleId"].toString());
         QVERIFY2(installed.ok(), qPrintable(installed.error));
-        QVERIFY(installed.installedPath.contains("/dev_hdd0/game/BCUS98209/USRDIR/PACK0103/"));
+        QVERIFY(installed.installedPath.contains(QStringLiteral("/dev_hdd0/game/%1/USRDIR/PACK0103/").arg(titleId)));
         QVERIFY(!QDir(runtime + "/dev_hdd0/game/BCES00647").exists());
         // A folder that is neither a runtime nor a prepared copy is still refused.
         QVERIFY(QDir().mkpath(temp.filePath("empty")));
@@ -1023,6 +1838,240 @@ class BuilderTest final : public QObject {
         QCOMPARE(unwrapWem(bytes(fixture("wem-input.riff"))), bytes(fixture("wem-at9-reference.riff")));
         QVERIFY_EXCEPTION_THROWN(unwrapWem("not a wave file"), std::runtime_error);
     }
+    void writesExtendedMovieIdsAlongsideExistingAssets() {
+        QCOMPARE(movieAssetId(103, 0), 21024);
+        QCOMPARE(movieAssetId(101, 511), 20511);
+        QCOMPARE(movieAssetId(101, 512), FirstExtendedMovieAsset);
+        QCOMPARE(movieEntry("ENG", movieAssetId(103, 512)), QString("ENG/QUESTIONASSETS/VIDEO/1653832224.sdi"));
+        QVERIFY(movieAssetId(101, 2047) < movieAssetId(102, 512));
+        QVERIFY(movieAssetId(9999, 511) < FirstMusicAsset);
+        const QStringList answers{"A", "B", "C", "D"};
+        QVector<RoundQuestion> questions;
+        for (int i = 0; i < MovieAssetsPerPack; ++i)
+            questions << RoundQuestion{quint32(i + 1), 42, "Question?", {}, answers, 2, 235, 237,
+                                       0, movieAssetId(103, i), 0};
+        questions.first().music = FirstMusicAsset;
+        const auto round = writeRound("movies", "ENG", 103, 1, 1, questions);
+        const auto table = u32(round.little, 12);
+        const auto media = u32(round.little, table);
+        QCOMPARE(u16(round.little, table + 4), MovieAssetsPerPack + 1);
+        QCOMPARE(quint8(round.little[media + 512 * 16 + 12]), quint8(1));
+        const auto firstExtended = media + 513 * 16;
+        QCOMPARE(u32(round.little, firstExtended + 4), quint32(movieAssetId(103, 512)));
+        QCOMPARE(quint8(round.little[firstExtended + 12]), quint8(2));
+        QCOMPARE(u32(round.little, media + MovieAssetsPerPack * 16 + 4),
+                 quint32(movieAssetId(103, MovieAssetsPerPack - 1)));
+    }
+    void buildsAQuestionMovieWithAudio_data() {
+        QTest::addColumn<int>("seconds");
+        QTest::addColumn<int>("packNumber");
+        QTest::addColumn<QString>("entry");
+        QTest::newRow("short") << 1 << 103 << QString("ENG/QUESTIONASSETS/VIDEO/1021024.sdi");
+        QTest::newRow("two-minutes") << 120 << 2048 << QString("ENG/QUESTIONASSETS/VIDEO/11016864.sdi");
+    }
+    void buildsAQuestionMovieWithAudio() {
+        QFETCH(int, seconds);
+        QFETCH(int, packNumber);
+        QFETCH(QString, entry);
+        const auto ffmpeg = studio::defaultFfmpeg();
+        if (ffmpeg.isEmpty())
+            QSKIP("FFmpeg not installed.");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.filePath("out"));
+        req.number = packNumber;
+        // Synthetic SDI metadata and a generated clip: no game media in this test.
+        QByteArray movieTemplate(5 * 2048, '\0');
+        const QVector<int> header = {0, 48000, 2, 0xa00, 640, 368, 640 * 368, 29970, 6000000,
+                                     0x50, 2048, 2048, int(movieTemplate.size()), 0, 1601, 12808};
+        for (int i = 0; i < header.size(); ++i)
+            patch(movieTemplate, i * 4, header[i], 4, true);
+        movieTemplate.replace(64, 8, "SDIVIDEO");
+        auto checksumInput = movieTemplate.left(0x4c);
+        checksumInput.replace(56, 4, movieTemplate.mid(60, 4));
+        checksumInput.replace(60, 4, movieTemplate.mid(56, 4));
+        patch(movieTemplate, 76, crc32(checksumInput) ^ 0xffffffffu ^ 0xfabcdef7u, 4, true);
+        for (int i = 0; i < 4; ++i)
+            movieTemplate.replace((i + 1) * 2048, 12, QByteArray::fromHex("000001ba2100010001882705"));
+        movieTemplate.replace(2048 + 12, 15, QByteArray::fromHex("000001bb00098827050620ffc0c004"));
+        movieTemplate.replace(4096 + 12, 15, QByteArray::fromHex("000001bb00098827050221ffe0e02e"));
+        movieTemplate.replace(6144 + 12, 6, QByteArray::fromHex("000001bf07ee"));
+        movieTemplate.replace(6144 + 32, 12, "SofdecStream");
+        movieTemplate.replace(8192 + 12, 6, QByteArray::fromHex("000001bf07ee"));
+        movieTemplate.replace(8192 + 18, 7, "CRITAGS");
+        movieTemplate.replace(8192 + 0x5f, 9, QByteArray("0V029970\0", 9));
+        movieTemplate.replace(8192 + 0x1a2, 7, "SFV:SRC");
+        QVERIFY(isMovieTemplate(movieTemplate));
+        Archive stock(req.templatePath);
+        Entries files;
+        for (const auto &path : stock.entries.keys())
+            files << qMakePair(path, stock.read(path));
+        files << qMakePair(QString("ENG/QUESTIONASSETS/VIDEO/1000001.sdi"), movieTemplate);
+        req.templatePath = temp.filePath("template.pak");
+        writeArchive(req.templatePath, files);
+        const auto clip = temp.filePath("clip.mp4");
+        runMedia(ffmpeg, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25",
+                          "-itsoffset", "0.25", "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000",
+                          "-t", QString::number(seconds),
+                          "-c:v", "mpeg4", "-c:a", "aac", clip}, nullptr);
+        auto &q = req.document.questions[0];
+        q.video = clip;
+        q.image = temp.filePath("unused-poster.png"); // A movie supersedes the still.
+        q.extra["source_media"] = QJsonArray{QJsonObject{{"type", "ps2-video"}}};
+        auto broken = q;
+        broken.id = "broken-video";
+        broken.video = temp.filePath("broken.mp4");
+        QVERIFY(write(broken.video, "not a video"));
+        req.document.questions.prepend(broken);
+        req.skipInvalid = true;
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        QCOMPARE(built.movies, 1);
+        QCOMPARE(built.pictures, 0);
+        QCOMPARE(built.excluded.size(), 1);
+        QCOMPARE(built.excluded.first().toMap()["id"].toString(), broken.id);
+        Archive output(built.path);
+        const auto movie = output.read(entry);
+        QVERIFY(isMovieTemplate(movie));
+        const auto frames = quint32((seconds * 30000 + 1000) / 1001);
+        QCOMPARE(u32(movie, 52, true), frames);
+        const auto tags = u32(movie, 40, true) + 3 * 2048;
+        QCOMPARE(movie.mid(tags + 0x68, QByteArray::number(frames).size() + 1), QByteArray::number(frames) + '\0');
+        // FFmpeg reads the MPEG program stream, starting after the variable-length SDI index.
+        const auto program = temp.filePath("movie.mpg"), audio = temp.filePath("decoded.pcm");
+        QVERIFY(write(program, movie.mid(u32(movie, 40, true))));
+        runMedia(ffmpeg, {"-v", "error", "-xerror", "-y", "-f", "mpeg", "-i", program, "-map", "0:a:0", "-f", "s16le",
+                          audio, "-map", "0:v:0", "-f", "null", "-"}, nullptr);
+        const auto verifyAudioTiming = [&](const QByteArray &samples) {
+            QVERIFY(samples.size() > 180000);
+            constexpr int stereoFrameBytes = 4, sampleRate = 48000;
+            qsizetype offset = 0;
+            for (; offset + stereoFrameBytes <= samples.size(); offset += stereoFrameBytes)
+                if (std::abs(int(qFromLittleEndian<qint16>(samples.constData() + offset))) > 1000)
+                    break;
+            const double onset = double(offset) / (stereoFrameBytes * sampleRate);
+            QVERIFY2(onset >= 0.215 && onset <= 0.285, qPrintable(QString::number(onset)));
+        };
+        verifyAudioTiming(bytes(audio));
+        const auto imported = studio::importBuzz(built.path, "en", false);
+        QVERIFY(imported.ok());
+        const auto &questions = imported.document.questions;
+        const auto importedMovie = std::find_if(questions.cbegin(), questions.cend(), [&](const auto &item) {
+            return item.text == req.document.questions[1].text;
+        });
+        QVERIFY(importedMovie != questions.cend());
+        const auto reference = importedMovie->extra["source_media"].toArray();
+        QVERIFY(!reference.isEmpty());
+        QCOMPARE(reference[0].toObject()["type"].toInt(), 2);
+        QCOMPARE(reference[0].toObject()["slot"].toInt(), 0);
+        QCOMPARE(reference[0].toObject()["asset"].toInt(), movieAssetId(packNumber, 0));
+        QCOMPARE(reference[0].toObject()["entry"].toString(), entry);
+        QVERIFY(studio::hasSourceQuestionMedia(*importedMovie));
+        QVERIFY(!studio::sourceQuestionClipKey(*importedMovie).isEmpty());
+        const auto decoded = studio::decodeSourceQuestionMedia(*importedMovie, ffmpeg);
+        QVERIFY2(decoded.error.isEmpty(), qPrintable(decoded.error));
+        const QImage poster(decoded.image);
+        QCOMPARE(poster.size(), QSize(640, 360));
+        const auto converted = temp.filePath("converted.pcm");
+        runMedia(ffmpeg, {"-v", "error", "-xerror", "-y", "-i", decoded.video, "-map", "0:a:0",
+                          "-f", "s16le", converted, "-map", "0:v:0", "-f", "null", "-"}, nullptr);
+        verifyAudioTiming(bytes(converted));
+    }
+    void hollywoodMapsPicturesByQuestion() {
+        QTemporaryDir temp;
+        const auto path = temp.filePath("POLROUND.PAK");
+        const QByteArray adt = "Id\tResource\tQuestion\tRight Answer\tWrong Answer\tWrong Answer\tWrong Answer\n"
+                               "71\t123\tCo jest na obrazku?\tA\tB\tC\tD\n"
+                               "72\t123\tCo jest na obrazku?\tA\tB\tC\tD\n"
+                               "73\t456\tTrzecie pytanie?\tA\tB\tC\tD\n";
+        constexpr int table = 0x17c, media = table + 24, questions = media + 60, links = questions + 108;
+        QByteArray qak(links + 12, '\0');
+        patch(qak, 0, 0xfffe, 2);
+        patch(qak, 4, 1000, 4);
+        patch(qak, 8, 3, 4);
+        patch(qak, 12, table, 4);
+        for (int i = 0; i < 3; ++i) {
+            patch(qak, table + i * 8, i == 0 ? media : i == 1 ? questions : links, 4);
+            patch(qak, table + i * 8 + 4, (i << 16) | 3, 4);
+            patch(qak, media + i * 20 + 4, i == 2 ? 456 : 123, 4);
+            patch(qak, media + i * 20 + 14, i == 2 ? 0 : i + 7, 2);
+            qak[media + i * 20 + 16] = i == 2 ? 2 : 3;
+            patch(qak, questions + i * 36, 71 + i, 4);
+            patch(qak, questions + i * 36 + 12, 2 - i, 2);
+            patch(qak, links + (2 - i) * 4, i, 2);
+        }
+        writeArchive(path, {{"BHW/SK_POL/Rounds/POL/quickfire.adt", adt},
+                            {"BHW/SK_POL/Rounds/POL/quickfire.qak", qak}});
+        const auto result = studio::importLegacy(path, "pl");
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.document.questions.size(), 3);
+        for (int i = 0; i < 3; ++i) {
+            const auto ref = result.document.questions[i].extra["source_media"].toArray()[0].toObject();
+            if (i < 2) {
+                QCOMPARE(ref["type"].toString(), QString("ps2-picture"));
+                QCOMPARE(ref["frame"].toInt(), i + 7);
+                QCOMPARE(ref["container"].toString(), QString("BHW/SK_POL/VIDEOS.PAK:Videos/pics001.rsv"));
+            } else {
+                QCOMPARE(ref["type"].toString(), QString("ps2-video"));
+                QCOMPARE(ref["container"].toString(), QString("BHW/SK_POL/VIDEOS.PAK:Videos/1000456.rsv"));
+                QVERIFY(!ref.contains("frame"));
+            }
+        }
+    }
+    void buildsAndReimportsPicturesAcrossSdiIndexSectors() {
+        const auto ffmpeg = studio::defaultFfmpeg();
+        if (ffmpeg.isEmpty())
+            QSKIP("FFmpeg not installed.");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.filePath("out"));
+        const auto question = req.document.questions.first();
+        req.document.questions.clear();
+        constexpr int pictures = 1024;
+        for (int i = 0; i < pictures; ++i) {
+            auto q = question;
+            q.id = QString::number(i);
+            q.text = QString("Picture %1?").arg(i);
+            q.image = temp.filePath(q.id + ".png");
+            QImage image(16, 16, QImage::Format_RGB32);
+            image.fill(i == pictures - 1 ? QColor(16, 240, 64) : QColor(192, i % 256, i / 256));
+            QVERIFY(image.save(q.image));
+            req.document.questions << q;
+        }
+        auto invalid = question;
+        invalid.id = "invalid";
+        invalid.image = temp.filePath("invalid.png");
+        QVERIFY(write(invalid.image, "not an image"));
+        req.document.questions.insert(480, invalid);
+        req.skipInvalid = true;
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.pictures, pictures);
+        QCOMPARE(result.questions, pictures);
+        QCOMPARE(result.excluded.size(), 1);
+        Archive archive(result.path);
+        const auto sheet = archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi");
+        const auto index = u32(sheet, 36, true);
+        QCOMPARE(u32(sheet, 40, true), 6144u);
+        QCOMPARE(u32(sheet, 44, true), 6144u);
+        QCOMPARE(u32(sheet, 52, true), quint32(pictures + 1));
+        QCOMPARE(u32(sheet, index, true), 6144u + 3 * 2048u);
+        QCOMPARE(sheet.mid(6144 + 2 * 2048 + 0x68, 5), QByteArray("1025\0", 5));
+        QVERIFY(u32(sheet, index + pictures * 4, true) < quint32(sheet.size()));
+
+        const auto imported = studio::importBuzz(result.path, "en");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), pictures);
+        for (const auto &q : imported.document.questions)
+            QVERIFY2(QFileInfo(q.image).isFile(), qPrintable(imported.warnings.join('\n')));
+        const auto last = std::find_if(imported.document.questions.cbegin(), imported.document.questions.cend(),
+                                       [](const auto &q) { return q.text == "Picture 1023?"; });
+        QVERIFY(last != imported.document.questions.cend());
+        const QImage image(last->image);
+        QVERIFY(!image.isNull());
+        const auto center = image.pixelColor(image.width() / 2, image.height() / 2);
+        QVERIFY(center.green() > 200 && center.red() < 50);
+    }
     void buildsAndDecodesPicturesAndSpeech() {
         const auto ffmpeg = studio::defaultFfmpeg();
         if (ffmpeg.isEmpty())
@@ -1052,9 +2101,17 @@ class BuilderTest final : public QObject {
         QVERIFY(portrait.save(imagePath));
         req.document.questions[0].speech = audioPath;
         req.document.questions[0].image = imagePath;
+        auto broken = req.document.questions[0];
+        broken.id = "broken-image";
+        broken.image = temp.filePath("broken.png");
+        QVERIFY(write(broken.image, "not an image"));
+        req.document.questions.prepend(broken);
+        req.skipInvalid = true;
         const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
         QCOMPARE(built.pictures, 1);
+        QCOMPARE(built.excluded.size(), 1);
+        QCOMPARE(built.excluded.first().toMap()["id"].toString(), broken.id);
         Archive archive(built.path);
         const auto speech = archive.read("ENG/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/6010300001.rsf");
         QCOMPARE(speech, bytes(fixture("atrac-reference.rsf")));
@@ -1109,6 +2166,16 @@ class BuilderTest final : public QObject {
         QCOMPARE(
             imported.document.questions[0].extra["source_media"].toArray()[0].toObject()["aspect"].toInt(),
             4);
+        QVERIFY(imported.document.questions[0].image.isEmpty());
+        const auto withMedia = studio::importBuzz(built.path, "en");
+        const auto warnings = withMedia.warnings.join('\n');
+        QVERIFY2(withMedia.ok(), qPrintable(withMedia.error));
+        QCOMPARE(withMedia.document.questions.size(), 1);
+        const auto &question = withMedia.document.questions[0];
+        QVERIFY2(!question.image.isEmpty(), qPrintable(warnings));
+        QCOMPARE(question.translations["en"].toObject()["image"].toString(), question.image);
+        QCOMPARE(question.extra["source_media"], imported.document.questions[0].extra["source_media"]);
+        QCOMPARE(QImage(question.image), frame);
     }
 };
 QTEST_GUILESS_MAIN(BuilderTest)

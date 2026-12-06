@@ -11,6 +11,9 @@ a = p.parse_args()
 root = Path(__file__).resolve().parents[2]
 sdk = root / 'ps3recomp/runtime/spu'
 fixture = (sdk / 'tests/test_mfc_resume_elements.c').read_text()
+sdk_watch = 'SPU_POISON_DMA_WATCH'
+buzz_watch = 'BUZZ_DMA_POISON_SCAN'
+sdk_has_opt_in = sdk_watch in (sdk / 'spu_dma.h').read_text()
 checks = r'''
     spu_context* probe = calloc(1,sizeof(*probe));
     check(probe != NULL,"allocate transfer probe");
@@ -47,10 +50,18 @@ with tempfile.TemporaryDirectory(prefix='buzz-dma-diagnostics-') as temp:
         bins[name]=exe
     for mode in ['empty','transfer','repark','concurrent']:
         outputs=[]
-        for name,enabled in [('sdk','0'),('candidate','0'),('candidate','1')]:
-            env=os.environ.copy();env['BUZZ_DMA_POISON_SCAN']=enabled
+        cases = [('sdk', None, not sdk_has_opt_in), ('candidate', None, False),
+                 ('candidate', buzz_watch, True)]
+        if sdk_has_opt_in:
+            cases.extend([('sdk', sdk_watch, True), ('candidate', sdk_watch, True)])
+        for name, knob, expect_log in cases:
+            env = os.environ.copy()
+            env.pop(sdk_watch, None)
+            env.pop(buzz_watch, None)
+            if knob:
+                env[knob] = '1'
             result=subprocess.run([str(bins[name]),mode],env=env,capture_output=True,text=True,check=True)
-            assert ('[POISON-DMA]' in result.stderr)==(name=='sdk' or enabled=='1')
+            assert ('[POISON-DMA]' in result.stderr) == expect_log
             outputs.append(result.stdout)
-        assert outputs[0]==outputs[1]==outputs[2]
+        assert all(output == outputs[0] for output in outputs[1:])
         print('PASS',mode,'SDK, diagnostic OFF and ON: identical transfer checks; expected logging',flush=True)

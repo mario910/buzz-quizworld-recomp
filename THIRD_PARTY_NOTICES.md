@@ -10,6 +10,7 @@ either, or the following separately licensed components.
 | [ps3recomp](https://github.com/sp00nznet/ps3recomp), Ned Heller / sp00nznet and contributors | `ps3recomp/LICENSE` (MIT), except separately licensed components | Runtime, lifters, port scaffolding; our normal fork `master` is pinned as a submodule; inherited-history caveat in `docs/publication.md` |
 | zlib, Jean-loup Gailly and Mark Adler | `third_party/zlib/LICENSE` (zlib) | Native decompression |
 | Qt Base 6.8.3, The Qt Company and contributors | LGPL-3.0 for the shared Qt libraries used by BuzzPrepare. See `licenses/Qt/` in the Windows package and the matching `qtbase-everywhere-src-6.8.3.tar.xz` release asset. | Windows preparation wizard |
+| Qt Multimedia 6.8.3, The Qt Company and contributors | LGPL-3.0 for the shared playback libraries. See `licenses/QtMultimedia/` and the matching `qtmultimedia-everywhere-src-6.8.3.tar.xz` archive. | Question Studio on Windows and macOS |
 | FFmpeg ATRAC3/ATRAC3plus decoders, extracted via PPSSPP | `ps3recomp/third_party/at3_standalone/COPYING.LGPLv2.1`, per-file notices and `README.txt` (LGPL-2.1-or-later; some shims have their own notices) | SDK codec component; compiled into the runtime |
 | stb_image, Sean Barrett and contributors | license text inside `ps3recomp/libs/codec/stb_image.h` (MIT or public domain) | SDK image decoding |
 | stb_truetype, Sean Barrett and contributors | license text inside `ps3recomp/libs/font/stb_truetype.h` (MIT or public domain) | SDK font support |
@@ -23,6 +24,35 @@ either, or the following separately licensed components.
 
 Other notices in upstream files remain in place. Tool dependencies installed
 by pip have their own licenses; they are not vendored by this repository.
+
+## Optional OmniVoice narration
+
+| Component | License and attribution |
+| --- | --- |
+| OmniVoice 0.2.1 Python package, Han Zhu and the k2-fsa contributors | Apache-2.0. See the [published package](https://pypi.org/project/omnivoice/0.2.1/) and [upstream source license](https://github.com/k2-fsa/OmniVoice/blob/master/LICENSE). |
+| Pretrained `k2-fsa/OmniVoice` weights, Han Zhu and the k2-fsa contributors | CC BY-NC for noncommercial use. The [pinned model card](https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/README.md#license) does not specify a CC license version. See the [maintainer's clarification](https://huggingface.co/k2-fsa/OmniVoice/discussions/37). |
+| Higgs Audio 2 tokenizer, Boson AI USA, Inc. | [Boson Higgs Audio 2 Community License Agreement](https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE), incorporating the [Meta Llama 3 Community License](https://www.llama.com/llama3/license/) and [acceptable use policy](https://www.llama.com/llama3/use-policy/). Section 2 of the Boson agreement requires expanded permission above its 100,000 annual active user threshold. |
+
+OmniVoice is an opt-in download from upstream. BuzzSetup and the Studio
+distributions contain the integration code. Users obtain the Python package,
+model and tokenizer in their own local environment, with the upstream tokenizer
+license in the model snapshot. Use the downloaded model for noncommercial
+narration and clone only voices you have permission to use.
+
+Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI
+USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3
+Community License, Copyright Meta Platforms, Inc., All Rights Reserved.
+Built with Meta Llama 3.
+
+## Other optional dependencies
+
+Question Studio can download the [Real-ESRGAN ncnn Vulkan release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)
+by Xintao Wang and contributors. See the [MIT license for the ncnn implementation](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/blob/master/LICENSE)
+and the [Real-ESRGAN project license](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE).
+The optional RealBasicVSR integration downloads the published checkpoint and
+pinned architecture definitions from [OpenMMLab MMagic](https://github.com/open-mmlab/mmagic/tree/0a560bba9b79ebe78574e1d4cbbdd0e798e63568/configs/real_basicvsr).
+The [MMagic source is Apache-2.0](https://github.com/open-mmlab/mmagic/blob/0a560bba9b79ebe78574e1d4cbbdd0e798e63568/LICENSE).
+The engines and model weights are fetched on demand from upstream.
 
 The built-in PS3 importer uses PyCryptodome (BSD/public-domain components;
 [upstream license](https://www.pycryptodome.org/src/license)) for AES, Python's

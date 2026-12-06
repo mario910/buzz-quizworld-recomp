@@ -1,4 +1,5 @@
 param(
+    [switch]$CheckTools,
     [string]$CompilerDirectory = '',
     [int]$Jobs = 6,
     [switch]$VulkanExperimental,
@@ -58,15 +59,81 @@ if (Get-Process -Name BuzzQuizWorldRecomp -ErrorAction SilentlyContinue | Where-
 }
 $toolEnvironment = if($env:BUZZ_TOOL_ENV){$env:BUZZ_TOOL_ENV}else{Join-Path $experimentRoot 'toolenv'}
 $toolScripts = Join-Path $toolEnvironment 'Scripts'
-if (-not (Test-Path -LiteralPath (Join-Path $toolScripts 'python.exe'))) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
-$env:PATH = "$toolScripts;$env:PATH"
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Install Visual Studio 2022 Build Tools with Desktop development with C++ and a Windows SDK.' }
-$vsRoot = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (-not $vsRoot) { throw 'No Visual Studio C++ toolchain found. Install the Desktop development with C++ workload.' }
-& (Join-Path $vsRoot 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+if (-not $CheckTools) {
+    if (-not (Test-Path -LiteralPath (Join-Path $toolScripts 'python.exe'))) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
+    $env:PATH = "$toolScripts;$env:PATH"
+}
+# VsDevCmd.bat runs under cmd.exe, whose 8191-character line limit a duplicated PATH overflows (issue #9).
+$pathSeen = @{}
+$env:PATH = (($env:PATH -split ';') | ForEach-Object { $_.Trim() } | Where-Object {
+    $key = $_.TrimEnd('\','/').ToLowerInvariant()
+    $key -and -not $pathSeen.ContainsKey($key) -and ($pathSeen[$key] = $true)
+}) -join ';'
+# A certificate override pointing at a missing file breaks Python TLS and the compiler download.
+foreach ($name in 'SSL_CERT_FILE','SSL_CERT_DIR','REQUESTS_CA_BUNDLE','CURL_CA_BUNDLE') {
+    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+    if ($value -and -not (Test-Path -LiteralPath $value)) {
+        Write-Warning "Ignoring $name; it points to a missing path: $value"
+        Remove-Item -LiteralPath "Env:$name"
+    }
+}
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+$toolsetHelp = 'Install Visual Studio 2022 Build Tools with MSVC v143 x64/x86 and a Windows 10 or 11 SDK. For Visual Studio 2026, open Individual components in Visual Studio Installer and install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).'
+if (-not (Test-Path -LiteralPath $vswhere)) { throw $toolsetHelp }
+# The bundled Clang 21 builds with v143. The default MSVC 14.52 headers require Clang 22.
+$vsRoot = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$useSideBySideToolset = -not $vsRoot
+if ($useSideBySideToolset) {
+    $vsRoot = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 -property installationPath
+}
+if (-not $vsRoot) { throw "A compatible MSVC v143 toolset was not found. $toolsetHelp" }
+$sdkRepair = 'In Visual Studio Installer, modify the selected installation and install or repair Windows 11 SDK (10.0.26100) or another Windows 10 or 11 SDK. Then retry preparation.'
+try {
+    if ($useSideBySideToolset) {
+        Import-Module (Join-Path $vsRoot 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+        Enter-VsDevShell -VsInstallPath $vsRoot -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44'
+    } else {
+        & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+    }
+} catch {
+    throw "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message) $toolsetHelp"
+}
+if ($useSideBySideToolset -and ($env:VCToolsVersion -notlike '14.44.*' -or
+    -not $env:VCToolsInstallDir -or -not $env:VCToolsInstallDir.StartsWith($vsRoot + '\', [StringComparison]::OrdinalIgnoreCase))) {
+    throw "Visual Studio at '$vsRoot' did not select its MSVC v143 (14.44) toolset. $toolsetHelp"
+}
+Write-Output "MSVC toolset selected by Visual Studio: $env:VCToolsVersion ($vsRoot)"
+if (-not $env:WindowsSdkDir -or -not $env:WindowsSDKVersion) {
+    throw "Visual Studio at '$vsRoot' did not select a Windows SDK for the x64 build (WindowsSdkDir or WindowsSDKVersion is empty). $sdkRepair"
+}
+$sdkVersion = $env:WindowsSDKVersion.TrimEnd('\', '/')
+$sdkLibVersion = if ($env:WindowsSDKLibVersion) { $env:WindowsSDKLibVersion.TrimEnd('\', '/') } else { $sdkVersion }
+$ucrtRoot = if ($env:UniversalCRTSdkDir) { $env:UniversalCRTSdkDir } else { $env:WindowsSdkDir }
+$ucrtVersion = if ($env:UCRTVersion) { $env:UCRTVersion.TrimEnd('\', '/') } else { $sdkVersion }
+Write-Output "Windows SDK selected by Visual Studio: $sdkVersion ($env:WindowsSdkDir)"
+$sdkFiles = @(
+    (Join-Path $env:WindowsSdkDir "Include/$sdkVersion/um/Windows.h")
+    (Join-Path $env:WindowsSdkDir "Lib/$sdkLibVersion/um/x64/kernel32.lib")
+    (Join-Path $ucrtRoot "Include/$ucrtVersion/ucrt/stdio.h")
+    (Join-Path $ucrtRoot "Lib/$ucrtVersion/ucrt/x64/ucrt.lib")
+)
+$missingSdkItems = @($sdkFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
+foreach ($tool in 'rc.exe', 'mt.exe') {
+    if (-not (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
+        $missingSdkItems += "$tool (missing from the Visual Studio build environment's PATH)"
+    }
+}
+if ($missingSdkItems.Count) {
+    $missing = $missingSdkItems -join "`n  "
+    throw "Visual Studio at '$vsRoot' selected Windows SDK $sdkVersion, but the x64 build is missing:`n  $missing`n$sdkRepair"
+}
+if ($CheckTools) { return }
 if (-not $CompilerDirectory) {
     $CompilerDirectory = & (Join-Path $toolScripts 'python.exe') -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
+    if ($LASTEXITCODE -or -not $CompilerDirectory) {
+        throw 'The Clang/LLVM toolchain could not be downloaded or installed; see the Python error above. Check the internet connection, proxy and antivirus, then retry.'
+    }
+    $CompilerDirectory = ($CompilerDirectory | Select-Object -Last 1).Trim()
 }
 $env:PATH = "$CompilerDirectory;$env:PATH"
 $compiler = Join-Path $CompilerDirectory 'clang-cl.exe'

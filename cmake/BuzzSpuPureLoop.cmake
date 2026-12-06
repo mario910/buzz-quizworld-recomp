@@ -28,7 +28,7 @@ foreach(anchor IN ITEMS
         "static inline void spu_step_hooks(spu_context* ctx, void* fn)\n{"
         "    t_recent[t_recent_n++ & 31] = (uint32_t)ctx->pc & SPU_LS_MASK;\n    if (g_spu_stack_reset_n)"
         "/* The same hooks for SPU_DRAIN"
-        "void spu_drain_call(spu_context* ctx, uint32_t return_pc)\n{\n    spu_depth_guard(ctx);"
+        "void spu_drain_call(spu_context* ctx, uint32_t return_pc)\n{\n    if (__atomic_load_n(&g_spu_direct, __ATOMIC_RELAXED) < 0) spu_direct_init();\n    spu_depth_guard(ctx);"
         "#undef SPU_DRAIN_POP_IRQ\n}")
     string(FIND "${drain_text}" "${anchor}" found)
     if(found EQUAL -1)
@@ -44,8 +44,8 @@ string(REPLACE "    t_recent[t_recent_n++ & 31] = (uint32_t)ctx->pc & SPU_LS_MAS
 string(REPLACE "/* The same hooks for SPU_DRAIN"
     "static inline void spu_step_hooks(spu_context* ctx, void* fn)\n{\n    spu_step_hooks_at(ctx, fn, t_recent, &t_recent_n);\n}\n\n/* The same hooks for SPU_DRAIN"
     drain_text "${drain_text}")
-string(REPLACE "void spu_drain_call(spu_context* ctx, uint32_t return_pc)\n{\n    spu_depth_guard(ctx);"
-    "void spu_drain_call(spu_context* ctx, uint32_t return_pc)\n{\n    void (**const buzz_tramp)(spu_context*) = &g_spu_trampoline_fn;\n    uint32_t* const buzz_recent = t_recent;\n    uint32_t* const buzz_recent_n = &t_recent_n;\n#define g_spu_trampoline_fn (*buzz_tramp)\n#define spu_step_hooks(c, f) spu_step_hooks_at((c), (f), buzz_recent, buzz_recent_n)\n    spu_depth_guard(ctx);"
+string(REPLACE "void spu_drain_call(spu_context* ctx, uint32_t return_pc)\n{\n    if (__atomic_load_n(&g_spu_direct, __ATOMIC_RELAXED) < 0) spu_direct_init();\n    spu_depth_guard(ctx);"
+    "void spu_drain_call(spu_context* ctx, uint32_t return_pc)\n{\n    if (__atomic_load_n(&g_spu_direct, __ATOMIC_RELAXED) < 0) spu_direct_init();\n    void (**const buzz_tramp)(spu_context*) = &g_spu_trampoline_fn;\n    uint32_t* const buzz_recent = t_recent;\n    uint32_t* const buzz_recent_n = &t_recent_n;\n#define g_spu_trampoline_fn (*buzz_tramp)\n#define spu_step_hooks(c, f) spu_step_hooks_at((c), (f), buzz_recent, buzz_recent_n)\n    spu_depth_guard(ctx);"
     drain_text "${drain_text}")
 string(REPLACE "#undef SPU_DRAIN_POP_IRQ\n}"
     "#undef SPU_DRAIN_POP_IRQ\n#undef g_spu_trampoline_fn\n#undef spu_step_hooks\n}"

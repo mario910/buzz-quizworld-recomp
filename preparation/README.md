@@ -6,14 +6,30 @@ uses system BCrypt; Linux AES uses OpenSSL Crypto. SHA/HMAC are implemented
 through Qt Core, and section decompression uses the pinned zlib submodule.
 
 Open `BuzzSetup.exe` on Windows or `BuzzPrepare` without arguments on Linux
-for the graphical wizard. Full game
-preparation targets Windows and Linux x86-64. The wizard checks the host and offers
-dependency installation, accepts local game and firmware inputs, then uses
-the Python import and generation pipeline, with PowerShell build commands on Windows, to build a
-standalone Vulkan distribution in `dist/` beside the build sources. Native
-command-line import and analysis remain available on Windows and Linux for
-decrypted images and folder dumps. For automatic disc-key lookup and sector
-decryption, use the wizard or `tools/prepare-game.py`.
+for the graphical wizard on Windows and Linux x86-64. **Prepare game** in
+the release package runs the native worker and publishes a standalone Vulkan
+distribution in `game/` beside the app. A source checkout with native tools
+publishes to `dist/`. The legacy Python pipeline is available for development
+in a source checkout.
+
+The optional Real-ESRGAN checkbox runs a separate native installation after
+the game is ready. `BuzzPrepare --install-upscaler <game-runtime>` runs the same
+installer from the command line. Add `--upscaler-archive <zip>` for a local copy
+of the pinned Windows or Linux archive.
+
+Native ISO import accepts
+`--disc-key-file <file>` for encrypted images with a readable ISO9660/Joliet
+bridge. Supply a local 16-byte binary or 32-digit hexadecimal disc key. Supply
+the same file when resuming an encrypted ISO import. **Prepare game** and
+`--build-game` automatically look up the key for an exact match in the
+supported disc catalog. The download fetches the same public catalog for
+every disc and checks the key against the pinned digest for that title. To
+supply a local key, use **ISO disc key** in Advanced options or pass
+`--disc-key-file`.
+When no system key file is selected, the native build worker downloads and
+verifies the shared PS3 system keys when it encounters a signed game
+executable or firmware PUP. A direct 1.02 executable import also needs its
+regional `Patched` folder next to the executable, as in the update PKG.
 UDF-only discs still need a native reader; the native CLI supports
 ISO9660/Joliet bridges, including hybrid UDF images with a readable bridge.
 
@@ -45,6 +61,10 @@ BuzzPrepare --lift-multistream <game-elf> --title-id <disc-id> --firmware <dev_f
 BuzzPrepare --generate-hle-nids <ps3recomp-sdk> --out <ppu_hle_nids.cpp>
 BuzzPrepare --decode-ppu <raw-executable-segment> --ppu-base <address> --out <instructions.tsv>
 BuzzPrepare --find-ppu-functions <game-elf> --out <functions-full.json>
+BuzzPrepare --lift-ppu <game-elf> --out <new-source-directory>
+BuzzPrepare --generate-game <game-elf> --title-id <disc-id> --firmware <dev_flash> --port-sources <checkout/port> --out <new-generation-directory>
+BuzzPrepare --build-game <game.iso-or-dump> --firmware <PUP-or-dev_flash> --project <checkout-or-build-files> --native-tools <directory>
+BuzzPrepare --rebuild-game --project <checkout-or-build-files> --native-tools <directory>
 ```
 
 For native sessions, add `--update <PKG-or-SELF-or-ELF>` to select an update, and
@@ -57,9 +77,19 @@ the whole directory atomically and verifies an already-published directory on
 recovery. The generated ELF must match a supported title/hash before publication.
 Key files are read locally; their values are never put into logs or ledgers.
 
-CLI results are JSON on stdout; progress goes to stderr. Import-only completion
-is deliberately separate from generation/build completion. No `last-ready.json`
-is written by this implementation stage.
+CLI results are JSON on stdout and progress goes to stderr. The standalone
+build publishes the game, its runtime files and `game-build.json` together
+after a successful link. Import-only sessions remain available for analysis.
+
+The native update command rebuilds using the installed ELF, disc and
+firmware and the tools and source bundle shipped with BuzzSetup. It keeps
+runtime data, saves and settings in place and retains a recovery record
+until the executable, manifest and runtime libraries have all been replaced.
+Windows RecompLauncher **Easy Setup** uses the same worker when the native
+tools are bundled. Easy Setup reuses a current build after verifying the
+installed manifest and file hashes. When the launcher supplies disc and
+firmware inputs again, the worker verifies them against the saved input
+record before reusing or updating the installed copy.
 
 ## Developer build
 
@@ -69,6 +99,45 @@ configures, builds and runs native tests. The developer helper can use a preexis
 tool environment for CMake/Ninja, but the resulting binary does not need it.
 The helper deploys `dist-preparation/bin/BuzzSetup.exe` as a Windows GUI
 application and `dist-preparation/bin/BuzzPrepare.exe` for native CLI commands.
+
+For a Vulkan compile from existing translations, CMake can use installed
+Vulkan headers and glslang 15.1.0 built with SPIRV-Tools optimizer support.
+Set `-DBUZZ_USE_INSTALLED_VULKAN_DEPS=ON` and supply the native package prefix
+through `CMAKE_PREFIX_PATH`. Point `PORT_PREPARATION_EXECUTABLE` at the native
+BuzzPrepare CLI if the translations need an HLE table. This mode is for the
+compile step after generation.
+
+## ISO preparation storage
+
+Two fresh Windows x64 builds of the EU 1.00 disc (BCES00647) used the same
+8.19 GB ISO, existing `dev_flash` folder, four build jobs and standard Vulkan
+configuration. The setup folder peaked at **17.20 GB** with full ISO extraction
+before compilation and **9.29 GB** with the legacy Python workflow, saving **7.91 GB
+(46%)**. Setup staged 9.15 MB of disc files for compilation and extracted the
+7.92 GB disc payload directly into the portable game during publication.
+
+The measurement sums file sizes in the setup folder every five seconds and
+after publication. It includes the build workspace and finished game. Budget
+separately for the original ISO, source firmware, build tools and system
+temporary files. Other disc editions and optional downloads can change the peak.
+
+A subsequent Windows build with the same inputs measured **9.29 GB** in the
+setup folder just before automatic cleanup and **8.26 GB** afterward. Cleanup
+freed **1.03 GB**. The portable game accounted for **8.23 GB**, and the
+completed session kept only its 2.8 KB `state.json`. These figures exclude
+shared tools. Use `--dist --keep-build-files` with `tools/prepare-game.py`
+to retain the workspace for debugging.
+
+## Windows build tool storage
+
+On a clean Windows x64 system, the Visual Studio 2022 Build Tools 17.14.45
+installer planned a **1.20 GB download and 3.61 GB installed** for the MSVC
+x64/x86 tools and Windows SDK 10.0.26100. With the full recommended C++
+workload, the same installer planned 1.89 GB downloaded and 5.51 GB installed.
+These figures cover the Microsoft components. Allow additional space for
+the bundled native tools, the game files and build output. BuzzSetup reuses a
+compatible SDK when present and discards installer downloads on a fresh
+automatic Build Tools installation.
 
 ## Windows release package
 
@@ -85,11 +154,12 @@ and private build output are under `build-files/`.
 
 To reproduce the package locally, build with the official Qt 6.8.3 MSVC
 2022 x64 distribution from the commit you want to package. Download
-[qtbase-everywhere-src-6.8.3.tar.xz](https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.tar.xz)
-and run:
+the pinned Qt Base and Qt Multimedia source archives, then build the native
+tool bundle and package the release from the developer environment.
 
 ```powershell
-python tools/package-preparation.py --qt-source <path-to-qt-source-archive> --output dist-preparation/release
+python tools/build-preparation-tools.py --out dist-preparation/native-tools
+python tools/package-preparation.py --qt-source <qtbase-archive> <qtmultimedia-archive> --native-tools dist-preparation/native-tools --output dist-preparation/release
 ```
 
 The release contains only BuzzPrepare, its support libraries and build sources.
@@ -104,7 +174,7 @@ and `BuzzPrepare-linux-x86_64.tar.gz` on Ubuntu 24.04 and attaches them to
 The AppImage is read-only, so its `AppRun` copies the bundled sources to
 `$BUZZ_HOME/build-files` (default `~/BuzzQuizWorld`), refreshing them only
 when a newer AppImage brings another source revision; the prepared game,
-saves, keys and Python environment there are kept. BuzzSetup then works in
+saves, keys and private preparation sessions there are kept. BuzzSetup works in
 that folder. `--play` starts the prepared game (the Steam launch option) and
 `--studio` opens Question Studio. It is built with the pinned
 appimagetool 1.9.1 and type2 runtime 20251108 (SHA-256 checked in CI).
@@ -119,25 +189,27 @@ Extract the tar package into your home folder and run `BuzzSetup`. It contains:
   `release-sources.json`, as in the Windows ZIP;
 - `licenses/` with the copyright file of every bundled Ubuntu package.
 
-BuzzSetup needs glibc 2.39+ (SteamOS 3.6+, Ubuntu 24.04+, Fedora 40+, Arch).
+BuzzSetup needs glibc 2.39+ (SteamOS 3.6+, Ubuntu 24.04+, Fedora 40+, Arch)
+and the host's desktop graphics libraries. On a minimal Ubuntu installation,
+the bundled Qt interface also needs host libraries such as `libopengl0` and
+`libharfbuzz0b`. The game needs a Vulkan driver.
 When the system has no compiler toolchain and `distrobox` is available
 (SteamOS, Bazzite, Fedora Atomic), the wizard offers **Set up the build
 container**: `scripts/linux-build-container.sh` creates an Ubuntu 24.04
 distrobox named `buzz-prepare` and installs the build packages inside it. Setup
 and preparation then run in the container; the system itself is not changed,
-and the prepared game in `build-files/dist` runs directly on the host with its
+and the prepared game in `game/` runs directly on the host with its
 Vulkan driver. On systems with a package manager the existing **Install Linux
-system tools** path remains. Windows and Linux Vulkan builds of the supported original discs
-enable native jobs, renderer and media adapters automatically. The EU 1.00
-build also uses the balanced studio settings. On Linux the builder selects
-Zen 2 compiler tuning only for compatible AMD hosts.
+system tools** path remains.
 
 To reproduce the package on Ubuntu 24.04 (or in that container) with
 `qt6-base-dev`, `patchelf`, CMake 3.31+ and the X11/Wayland headers:
 
 ```sh
 bash scripts/build-preparation-linux.sh
+python3 tools/build-preparation-tools.py --out dist-preparation/native-tools
 python3 tools/package-preparation-linux.py --output dist-preparation/release-linux \
+  --native-tools dist-preparation/native-tools \
   --appimage-tool <appimagetool-1.9.1> --appimage-runtime <type2-runtime-20251108>
 ```
 
@@ -156,6 +228,7 @@ Install the appropriate Vulkan driver for your GPU through your distribution.
 
 For headless preparation on Debian or Ubuntu, install `build-essential clang
 patch git python3-venv pkg-config libsdl2-dev libvulkan1` and a Vulkan driver.
+The setup script installs the pinned CMake and Ninja versions in `toolenv`.
 Initialize the submodules, then run:
 
 ```sh
@@ -235,5 +308,47 @@ system calls. The EU 1.00 executable segment yielded 1,654,055 matching
 statements, and 180,625 additional statements matched in a random-word
 corpus. The CTest suite covers TOC restoration and condition-record forms.
 
-PPU vector and branch lowering, function emission, adapter generation and
-integration into the preparation and build entry points are in progress.
+PPU vector lowering emits calls to the pinned runtime VMX helpers and statements
+for vector loads, stores, and lane operations. Add `--show-lowering` to
+`--decode-ppu` to inspect native scalar and vector statements in a fourth TSV
+column. Unhandled instructions have an empty fourth column.
+
+Comparison with the pinned SDK covered 10,741 vector instructions in a local
+game executable. For distinct encodings whose generated statements differ,
+179,008 executions matched vector registers, status registers, and memory.
+
+The native PPU lift emits the runtime ABI header, C++ function chunks, an
+address-to-function table, and a coverage report. It follows reachable
+instructions, lowers direct and conditional branches, dispatches register
+calls, and emits firmware import stubs. It recognizes constant-base computed
+jumps and memory-backed absolute and relative jump tables, including the form
+that reloads the table base before adding a signed offset. The command publishes a new directory only
+after a successful lift. Developers can add `--allow-incomplete-ppu` to
+inspect a diagnostic lift with traps at unsupported instructions and
+unresolved static targets. Use `--ppu-code-end <address>` to limit initial
+function discovery. Direct branches can still reach file-backed executable
+code past that boundary. A call to a recorded function descriptor uses its code
+and TOC and restores the caller's TOC on return.
+
+The local game passed strict native PPU generation on Windows and Linux with
+zero unsupported instructions and zero unresolved static targets. Its 178
+reference dispatchers had matching case targets in the native output.
+`--generate-game` checks the executable against the selected game profile and
+generates the PPU, embedded SPU, raw job, MultiStream, and original-disc host
+sources in one transaction. CMake loads the result through
+`BUZZ_NATIVE_GENERATION_DIR`. For Vulkan, supply the installed shader
+dependencies and a native `PORT_PREPARATION_EXECUTABLE` for HLE generation.
+The native worker uses the reference path. Put the native prerequisites under
+`native-tools/` in the source directory, or set `BUZZ_NATIVE_TOOLS` for the
+wizard. The directory needs `shader/` (installed glslang 15.1.0 and
+SPIRV-Tools optimizer), `vulkan/include/vulkan/` and `imgui/`. On Windows it
+also needs `cmake/bin/cmake.exe`, `ninja/ninja.exe` and an LLVM installation
+with `llvm/bin/clang-cl.exe`. The worker uses the installed Visual Studio C++
+tools and Windows SDK. On Linux, CMake, Ninja, Clang and the SDL2 development
+files come from the host or the configured build container. Release CI runs
+`tools/build-preparation-tools.py` on its build machines, then passes the
+result to both packagers with `--native-tools`. Use CMake 3.27 or newer to
+build the shader bundle. Windows bundle creation uses the pinned tools in
+the developer environment and an x64 Visual Studio developer shell. Python
+is used on the release build machine to generate the shader libraries'
+tables. The player receives the installed libraries and native tools.

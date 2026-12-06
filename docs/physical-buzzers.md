@@ -1,24 +1,30 @@
 # Physical Buzz receivers (Windows, hardware-unverified)
 
-The Windows game now has an experimental, default-enabled host HID provider
-for original Sony receivers: wired `054c:0002` and wireless `054c:1000`.
-It is **hardware-unverified**: a working receiver is not available locally.
-Synthetic tests are not a claim of a tested physical match or successful radio
-pairing. Linux host HID integration, receiver LEDs and other vendor/product IDs
-are not implemented by this provider yet.
+The Windows game supports original Buzz receivers over Raw Input. It recognizes
+Sony wired `054c:0002`, Sony wireless `054c:1000`, and Logitech wireless
+`046d:c220`. All three also have an experimental WinUSB path based on the
+original Quiz World USB driver. The WinUSB path needs verification on
+physical receivers. Gameplay LED control and Linux host HID are outside the
+current implementation.
 
 ## Player experience
 
-Plug in a receiver normally; no special/exclusive driver replacement is used.
-The game registers joystick/gamepad RawInput collections for its own window and
-accepts input only from the two supported IDs with valid button capabilities.
+Plug in a receiver using its existing Windows driver. The game uses Raw
+Input when the receiver has a standard HID driver. It discovers receivers
+bound to WinUSB automatically, including the Zadig setup described for
+Logitech in [Issue #23](https://github.com/mario910/buzz-quizworld-recomp/issues/23).
 Wireless handsets must already be paired with their receiver.
+
+To verify a receiver on WinUSB, open **Controllers** in the PC menu and use
+the game's buzzer test to check all five buttons on each handset.
+Under `[buzz-winusb]`, the game log records which USB ID it opened, whether
+initialization failed, and the length of the first input report.
 
 Receiver 1 maps to players 1-4. Receiver 2 maps to players 5-8 and requires the
 existing eight-buzzer setting and a game restart. It does not silently change
 the virtual USB topology or the game's chosen contestant count. Initial slots
-are assigned in device-interface order, not USB enumeration order; unplugging
-one receiver never renumbers the other. Changing USB ports between launches
+are assigned in device-interface order within each provider. Raw Input
+is scanned first on startup. Unplugging a receiver preserves the other slot. Changing USB ports between launches
 can change interface order. Persistent per-device reassignment is not provided.
 
 Physical, keyboard and XInput inputs are independent providers merged into the
@@ -33,8 +39,8 @@ to confirm. Return/Back rows are reachable using the handset. No delayed button
 chord is added to gameplay. Menu capture and held-input release gates apply to
 physical receivers as they do to keyboard and XInput.
 
-For diagnostic A/B only, set `BUZZ_PHYSICAL_BUZZERS=0` before launch. It disables
-registration, not the keyboard or XInput providers. Physical support is independent
+For diagnostic A/B only, set `BUZZ_PHYSICAL_BUZZERS=0` before launch to
+disable both physical receiver providers. Physical support is independent
 of `BUZZ_PC_OVERLAY=0` or an overlay initialization failure. Ordinary play needs
 no environment variables, Python, PowerShell, DLL downloads or HID polling tool.
 
@@ -68,6 +74,15 @@ WM_INPUT is still passed to DefWindowProc for OS cleanup. Shutdown unregisters
 this window's joystick/gamepad subscriptions and releases held inputs. HID
 failure leaves keyboard/XInput and the rest of the game available.
 
+`port/buzzer_winusb.cpp` uses the WinUSB device interface registered by Zadig
+or Windows. It verifies the receiver's USB ID, resets the output state with a
+seven-byte zero report, and reads buttons from the 20 low bits in bytes 2–4.
+The original `BCES00647` EU 1.00 executable registers `buzzer9` at
+`0x008BB1B0` and uses the same callbacks as the Sony IDs. This is the basis for
+the layout and initialization. WinUSB input runs on a worker and shares the
+same two receiver slots and input router as Raw Input. Both providers use
+the same list of exact USB IDs and can run at the same time.
+
 ## Verification
 
 - `buzzer-hid` (Windows and Linux): all 20 usages, ID allowlist, report prefixes,
@@ -77,6 +92,10 @@ failure leaves keyboard/XInput and the rest of the game available.
   Windows/HidP reads; two receivers, sorted slots, unknown-device filtering,
   batched reports, invalid-capability rejection, malformed-packet suspension,
   neutral recovery, hotplug and teardown. No actual device registration occurs.
+- `buzzer-winusb` (Windows): exercises discovery filtering for all three USB
+  IDs. Synthetic interrupt and control transfers verify the startup write,
+  button decoding, short-report recovery and cancellation on shutdown. The
+  Raw Input test also exercises shared receiver slots.
 - `buzzer-host-menu` (Windows): the real input router with synthetic OS reads;
   physical/keyboard/XInput isolation, receiver-2 topology masking, player 8,
   menu capture, background suppression, release gates and disconnection.
@@ -93,6 +112,9 @@ Device IDs and button numbering were checked against the Linux project's
 and [Buzz mapping documentation](https://raw.githubusercontent.com/torvalds/linux/master/drivers/hid/hid-sony.c).
 These are protocol facts; no Linux driver code or report descriptor is copied
 into the port.
+RPCS3 [lists the Logitech ID under Buzz controllers](https://github.com/RPCS3/rpcs3/blob/master/rpcs3/Emu/Cell/lv2/sys_usbd.cpp)
+for USB passthrough. Its wider Sony passthrough ranges are not evidence that
+every ID in those ranges is a Buzz receiver or shares the host HID layout.
 
 Windows integration follows Microsoft's [RawInput lifecycle](https://learn.microsoft.com/en-us/windows/win32/inputdev/using-raw-input),
 [HID report size/ID contract](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/hidpi/ns-hidpi-_hidp_caps)
