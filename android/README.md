@@ -639,6 +639,9 @@ Generate the three adapters and select `buzzNeonAudioDsp=true` in the Gradle pro
 python3 tools/codegen/generate-audio-compressor.py --workspace "$WORKSPACE" --include-mixer --include-atrac
 # Complete-state host validation (ASan/UBSan; not ARM64 NEON qualification):
 sh tests/scripts/test-audio-dsp-host.sh "$WORKSPACE"
+# Update 1.02 workspace: the joined mixer loop against the original split lift
+# (regenerates with --update-102; rerun the generator with the build's flags after it).
+sh tests/scripts/test-audio-mixer-join.sh "$WORKSPACE" --arm64-local
 ```
 
 `BUZZ_AUDIO_COMPRESSOR=0` rolls back to original functions without regenerating

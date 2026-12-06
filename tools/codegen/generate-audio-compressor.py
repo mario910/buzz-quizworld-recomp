@@ -235,8 +235,44 @@ def fuse_mixer_buffer_loop(source, prefix, first, latch):
     return source
 
 
+def join_split_loop(source, prefix, first, latch):
+    # The 1.02 lift breaks a loop that the EU lift keeps in one function:
+    # first ends with a hop to latch, and latch branches back to first before
+    # its own exits. Every trip then left the native leaf through the
+    # trampoline. Fall through to latch and take the back-edge as a goto,
+    # which gives the leaf the EU structure. Both PCs stay addressable.
+    def function(pc):
+        found = re.findall(r'void ' + prefix + f'_spu_func_{pc}' + r'\(spu_context\* ctx\) \{(.*?)\n\}', source, re.S)
+        if len(found) != 1:
+            raise SystemExit('Expected one split loop function')
+        return found[0]
+
+    def hop(pc):
+        return f'{{ ctx->pc = 0x{int(pc, 16):X}; g_spu_trampoline_fn = {prefix}_spu_func_{pc}; return; }}'
+
+    head, tail = function(first), function(latch)
+    fall = '\n        ' + hop(latch)
+    back = 'if (ctx->gpr[31]._u32[0] == 0) ' + hop(first)
+    if (not head.endswith(fall) or head.count('ctx->pc') != 1 or tail.count(back) != 1 or
+            tail.count(hop(first)) != 1 or re.search(r'loc_|goto |SPU_RET|spu_drain_call', head + tail)):
+        raise SystemExit('Unreviewed split loop')
+    joined = f'\nloc_{first}:' + head[:-len(fall)] + tail.replace(back, f'if (ctx->gpr[31]._u32[0] == 0) goto loc_{first};')
+    marker = f'void {prefix}_spu_func_{first}(spu_context* ctx) {{'
+    if source.count(marker + head + '\n}') != 1:
+        raise SystemExit('Expected one split loop head')
+    # The original pieces, chained through their own trampoline, for the
+    # complete-state test of the join (tests/audio-mixer-join-test.c).
+    pieces = {pc: f'audio_split_{pc}' for pc in (first, latch)}
+    split = ''.join(f'static void {name}(spu_context*);\n' for name in pieces.values())
+    for pc, body in ((first, head), (latch, tail)):
+        for target, name in pieces.items():
+            body = body.replace(f'g_spu_trampoline_fn = {prefix}_spu_func_{target};', f'g_spu_trampoline_fn = {name};')
+        split += f'static void {pieces[pc]}(spu_context* ctx) {{{body}\n}}\n'
+    return source.replace(marker + head + '\n}', marker + joined + '\n}', 1), split, pieces[first], pieces[latch]
+
+
 def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=False, relocate=lambda pc: pc, buffer_loops=MIXER_BUFFER_LOOPS,
-             arm64_local=False):
+             arm64_local=False, split_loops=()):
     raw = (directory / 'spu_recomp.c').read_bytes()
     # Older MultiStream pins were recorded with Windows CRLF, while the
     # embedded mixer pin uses LF. Accept either representation of the exact
@@ -246,6 +282,12 @@ def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=
                    hashlib.sha256(normalized.replace(b'\n', b'\r\n')).hexdigest()}:
         raise SystemExit(f'Unreviewed {output} lift; audit before generation')
     source = normalized.decode()
+    split_oracles = ''
+    for entry, latch in split_loops:
+        source, split, head, tail = join_split_loop(source, prefix, relocate(entry), latch)
+        split_oracles += split + (f'void buzz_audio_{entry}_split(spu_context* ctx) {{\n    {head}(ctx);\n'
+                                  f'    while (g_spu_trampoline_fn == {head} || g_spu_trampoline_fn == {tail})\n'
+                                  '        g_spu_trampoline_fn(ctx);\n}\n')
     kernel = '#include "spu_context.h"\n#include "spu_helpers.h"\n'
     oracle = kernel
     baseline = kernel
@@ -431,7 +473,8 @@ void {local}(spu_context* ctx) {{
 '''
     out = root / 'analysis' / output
     out.mkdir(parents=True, exist_ok=True)
-    for name, content in [('spu_recomp.c', source), ('kernel.c', kernel), ('oracle.c', oracle), ('baseline.c', baseline)]:
+    for name, content in [('spu_recomp.c', source), ('kernel.c', kernel), ('oracle.c', oracle + split_oracles),
+                          ('baseline.c', baseline)]:
         (out / name).write_text(content, encoding='utf-8', newline='\n')
     shutil.copyfile(directory / 'spu_recomp.h', out / 'spu_recomp.h')
     print(out)
@@ -472,7 +515,7 @@ def main():
         offsets = {
             '000047B4':'000047FC', '00004890':'000048D8', '000057EC':'00005834', '00005890':'000058D8',
             '00004E00':'00004E48', '00004DC8':'00004E10', '00004EEC':'00004F34',
-            '00004F24':'00004F6C', '00004FF0':'00004FF0', '00005048':'00005090',
+            '00004F24':'00004F6C', '00005010':'00005058', '00005048':'00005090',
             '00008400':'00008414', '00008460':'00008488', '0000C758':'0000C788', '0000C7E0':'0000C810',
             '0000C8D4':'0000C904', '0000C95C':'0000C98C', '00008578':'000085A0', '0000899C':'000089C8',
             '0000C65C':'0000C68C', '0000C6C0':'0000C6F0', '0000A504':'0000A538', '0000A590':'0000A5C4',
@@ -487,9 +530,13 @@ def main():
         }
         generate(root, root / 'port/spu/spu_0001_at_00706600',
                  'ca82a9e658356c9fe11476d1d4050188e63df46c72a6d40993dfaed52df775eb',
-                 'spu_0001_at_00706600', mixer_entries, 'native-audio-mixer', mixer_tails,
+                 # 0x4F6C is EU 0x4F24 up to its back-edge, which the 1.02 lift
+                 # put in 0x4FF0 together with EU's 0x4FF0 (exits 0x4F34/0x5058).
+                 'spu_0001_at_00706600', mixer_entries, 'native-audio-mixer',
+                 {**mixer_tails, '00004F24': ('00004EEC', '00005010')},
                  x86_rtz=args.x86_rtz, relocate=offsets.__getitem__, buffer_loops=(('3E74','3EBC'), ('3C18','3C64'), ('AB80','ABA4'),
-                               ('AFE4','B008'), ('6A54','6A84'), ('7BC8','7C0C')), arm64_local=args.arm64_local)
+                               ('AFE4','B008'), ('6A54','6A84'), ('7BC8','7C0C')), arm64_local=args.arm64_local,
+                 split_loops=(('00004F24', '00004FF0'),))
     elif args.include_mixer:
         generate(root, root / 'port/spu/spu_0001_at_0071D300',
                  'f198ca88edd7d30c393aa95656e5cb29ced60dedf393f128388373125a882e36',

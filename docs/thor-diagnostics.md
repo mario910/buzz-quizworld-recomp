@@ -64,6 +64,31 @@ addresses and accounted for almost all of the gap:
 The measured run after both changes started at 82 C (back-to-back runs), so its
 peak temperature does not compare with the 61.7 C start above.
 
+Measured over the same task-snapshot window (45-85 s), that run used 245.3% against
+244.2% for US 1.00. Window placement moves both by several points (US runs range
+241.8-252.0% across windows and runs), so the totals no longer separate the
+versions. The audio threads did not cost more either: in the profiles, 1.02 audio,
+ATRAC and mixer samples were at or below US. One audio leaf still differed:
+
+- **Mixer loop at EU 0x4F24.** The 1.02 lift breaks this loop into 0x4F6C and
+  0x4FF0, with the back-edge in 0x4FF0; the EU lift keeps the back-edge inside
+  0x4F24. The native 1.02 leaf therefore covered only the first half of the body,
+  and every trip left it through the trampoline into the lifted second half
+  (0.49% native plus 0.40% lifted samples, against 0.39% on US). `--update-102`
+  now joins the two functions before localizing the leaf, with exits 0x4F34 and
+  0x5058 (EU 0x4EEC and 0x5010). `tests/scripts/test-audio-mixer-join.sh` compares
+  the original split pieces, chained through their own trampoline, with the joined
+  lift and the native leaf on 4,000 complete states (both exits taken) for the
+  default, `--arm64-local` and `--x86-rtz` kernels; a deliberately broken join
+  fails it. EU/US generator output is byte-identical. In the profiled run that
+  followed (u102h, 29.93 FPS) the leaf took 0.37% and 0x4FF0 no longer appeared.
+  That run measured 239.0% (45-85 s) against 248.4% for the profiled US run, but its
+  little cores ran at 2.02 GHz against 1.31 GHz from a cool start (75.6 C peak), so
+  most of that difference is run conditions; the leaf itself saved about 0.5% of
+  samples, roughly 1.3 points of one core. A remaining split in the PCM conversion
+  (0x8414/0x8488) takes two hops per trip on EU too (0x83EC/0x8400/0x8460) and
+  costs about 0.1% on both.
+
 ## 2026-12-06: US 1.00 menu at the 30 FPS cap
 
 First device run of the US 1.00 APK (BCUS98209, `org.buzzrecomp.game.us100`,
