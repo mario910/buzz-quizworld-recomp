@@ -111,6 +111,7 @@ int main(int argc, char **argv) {
          QCommandLineOption("jobs", "Maximum parallel compiler processes.", "count", "6"),
          QCommandLineOption("cancel-file", "Cancel if this file appears.", "path"),
          QCommandLineOption("port-sources", "Directory containing the checked-in host port sources.", "directory"),
+         QCommandLineOption("target", "--optimize-game adapter target: desktop or android-arm64.", "target", "desktop"),
          QCommandLineOption("ppu-code-end", "Exclusive end for initial PPU code discovery.", "address", "0x100000000"),
          QCommandLineOption("allow-incomplete-ppu", "Publish diagnostic PPU sources with traps for unresolved code."),
          QCommandLineOption("decode-ppu", "Decode raw big-endian PPU instructions to TSV.", "file"),
@@ -278,6 +279,7 @@ int main(int argc, char **argv) {
                              parser.isSet("lift-ppu"),
                          "--allow-incomplete-ppu and --ppu-code-end require --lift-ppu.");
         const auto out = parser.value("out");
+        prepare::require(!parser.isSet("target") || parser.isSet("optimize-game"), "--target requires --optimize-game.");
         prepare::require(!parser.isSet("port-sources") || parser.isSet("generate-game") || parser.isSet("optimize-game"),
                          "--port-sources requires --generate-game or --optimize-game.");
         prepare::require(!parser.isSet("upscaler-archive") || parser.isSet("install-upscaler"),
@@ -317,10 +319,17 @@ int main(int argc, char **argv) {
             result["path"] = QFileInfo(out).absoluteFilePath();
         } else if (parser.isSet("optimize-game")) {
             prepare::require(parser.isSet("port-sources"), "Select --port-sources.");
-            const auto optimization = prepare::optimizeGame(QFileInfo(parser.value("optimize-game")).absoluteFilePath(),
-                QFileInfo(parser.value("port-sources")).absoluteFilePath(), log, cancel);
-            result["cmake_options"] = QJsonArray::fromStringList(optimization.cmakeOptions);
-            result["manifest"] = optimization.manifest;
+            const auto target = parser.value("target");
+            prepare::require(target == "desktop" || target == "android-arm64", "--target must be desktop or android-arm64.");
+            const auto generated = QFileInfo(parser.value("optimize-game")).absoluteFilePath();
+            const auto port = QFileInfo(parser.value("port-sources")).absoluteFilePath();
+            if (target == "android-arm64") {
+                result["android"] = prepare::optimizeAndroidGame(generated, port, log, cancel);
+            } else {
+                const auto optimization = prepare::optimizeGame(generated, port, log, cancel);
+                result["cmake_options"] = QJsonArray::fromStringList(optimization.cmakeOptions);
+                result["manifest"] = optimization.manifest;
+            }
         } else if (parser.isSet("generate-hle-nids")) {
             prepare::require(!out.isEmpty(), "Select an HLE table output file.");
             result["handlers"] = prepare::writeHleNids(parser.value("generate-hle-nids"), out, cancel);

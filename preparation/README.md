@@ -357,7 +357,15 @@ kernels on EU 1.00 and 1.02, and 19 on US 1.00. Each native edit matches the
 Python edit of the same function. The native lift places the studio commands
 and the end of the animation-slot scan in separate functions. The binder
 identifies the commands by their reviewed case bodies and reaches the scan's
-exit through a trampoline. Put the native prerequisites under
+exit through a trampoline. With `--target android-arm64` the command writes
+the ARM64 adapters for the Android APK instead: the same PPU, image, video,
+record and animation adapters, the local-register audio kernels, the NEON
+geometry adapter (the phase-3 host pipeline on 1.00, Stage F with the update
+host binding on 1.02) and the HLE NID table. It records them in
+`analysis/android-adapters.json`, which Gradle reads; see
+[the Android guide](../android/README.md). The ARM64 geometry adapters are
+byte-identical to the Python generators' output apart from the lifter banner.
+Put the native prerequisites under
 `native-tools/` in the source directory, or set `BUZZ_NATIVE_TOOLS` for the
 wizard. The directory needs `shader/` (installed glslang 15.1.0 and
 SPIRV-Tools optimizer), `vulkan/include/vulkan/` and `imgui/`. On Windows it

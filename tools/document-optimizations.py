@@ -47,7 +47,7 @@ def tables():
     lines += ['', '## Android properties', '',
               'The reference column is the explicit phone comparison profile, not a claim',
               'that every enabled experiment independently increases FPS. A bare Gradle build',
-              'uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are required separately.', '',
+              'uses the default column. Paths (`buzzWorkspace`, `sdlSource`) are required separately; `buzzPython` is optional.', '',
               '| Gradle `-P` property | Bare default | Reference 29 | Mobile CPU candidate |', '|---|---|---|---|']
     for name, default in properties:
         default = default.strip("'\"")

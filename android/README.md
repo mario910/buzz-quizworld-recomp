@@ -51,7 +51,7 @@ Besides the reference29 options it selects:
 
 | Property | Work affected |
 |---|---|
-| `buzzPpuKernels` | Hash-checked PPU producers and studio controls: the EU 1.00 kernels, or the regional adapter for US 1.00 and 1.02 (`tools/desktop_adapters.py --studio`). |
+| `buzzPpuKernels` | PPU producers and studio controls bound by reviewed native signatures (BuzzPrepare's regional adapter, all three families). |
 | `buzzNeonSkinBlocks` | Decodes four bone/weight pairs for eight vertices together and reuses an identical block's blended matrix within a job. |
 | `buzzGeometryIndexCache` | Reuses decoded mesh indices after checking the compressed bytes and codec. |
 | `buzzNeonAudioDsp` | The checked compressor, mixer and ATRAC kernels. |
@@ -60,12 +60,12 @@ Besides the reference29 options it selects:
 | `buzzNativeImage39Bounds`, `buzzNativeImage39Request` | Image 39 native bounds and request driver. |
 | `buzzAnimationJob=1` | The native image 40 animation pipeline. |
 | `buzzSpuDirectHops`, `buzzSpuAtomicLockTrim`, `buzzSpuListPutLean` | SPU runtime: direct hops, GETLLAR critical-section trim, lean DMA list PUT. |
-| `buzzSpursPublishSettle` | Part of the fix for an intermittent boot hang; the other part, the ordered slot join, comes from `generate-native-completion.py`. |
+| `buzzSpursPublishSettle` | Part of the fix for an intermittent boot hang; the other part, the ordered slot join, comes from BuzzPrepare's completion adapter. |
 | `buzzCriMpv=1` | Native MPEG-1 decoder for the studio monitor videos (`2` decodes beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the original). |
 | `buzzSpuRecords` | NEON radix and record kernels of the job-chain images 2b4b and 6874 (neutral on the Thor). |
 | `buzzNativeOptimization=2` | Non-generated native sources at `-O2`. |
 
-These need the extra generators in step 3 below. Select the Turnip driver under
+These need the BuzzPrepare Android adapters from step 3 below. Select the Turnip driver under
 **GPU** for each application ID: a newly installed APK starts on the system Adreno
 driver, with which the GPU was 98% busy for the first 30 s of the 1.02 menu (about
 10 FPS).
@@ -126,15 +126,16 @@ best with the prepared workspace/build outputs on its Linux filesystem.
 
 ## 2. Prepare the workspace for the selected game
 
-Use BuzzPrepare or `tools/prepare-game.py --dist` following
+Use BuzzPrepare following
 [the import guide](../docs/game-import.md). Supply your own disc/ISO, firmware
 and local key file where required. For 1.02, also supply the matching regional
 update with its Patched language banks. Successful preparation produces a distribution and an isolated
 session `workspace`. They serve different purposes:
 
-- `WORKSPACE`: generated `port/recompiled`, `port/spu`,
-  `analysis/game-generation.json`, native completion, reviewed host adapters
-  and lifted MultiStream modules; input to the APK compiler.
+- `WORKSPACE`: the native game sources (`BuzzPrepare --generate-game`):
+  `port/recompiled`, `port/spu`, `analysis/game-generation.json`, host
+  adapters and lifted MultiStream modules; step 3 adds the ARM64 adapters.
+  Input to the APK compiler.
 - `DIST`: prepared `runtime` with disc/firmware/ELF; input to the staging helper.
 - `CHECKOUT`: maintained port/CMake/Android sources used by Gradle.
 
@@ -152,64 +153,35 @@ PYTHON="$CHECKOUT/toolenv/bin/python"
 SDL_SOURCE=/absolute/path/to/SDL-release-2.32.10
 ```
 
-## 3. Generate the selected ARM adapters
+## 3. Generate the ARM64 adapters
 
-Use these generators for the selected game family. Run the generators located **inside the prepared
-workspace** so their root-relative outputs belong to that workspace:
-
-```sh
-cd "$WORKSPACE"
-"$PYTHON" tools/codegen/generate-image36-native.py
-"$PYTHON" tools/codegen/generate-image7-native.py
-"$PYTHON" tools/codegen/generate-image39-native.py
-"$PYTHON" tools/codegen/generate-image40-native.py
-"$PYTHON" tools/codegen/generate-video-idct.py --workspace "$WORKSPACE"
-"$PYTHON" tools/codegen/generate-spu-records.py port/spu analysis/native-spu-records
-cd "$CHECKOUT"
-```
-
-From the prepared workspace, generate the completion adapter and the geometry
-adapter for the matching guest register layout. US 1.00 and 1.02 also bind the
-regional PPU producers and studio controls. EU and US 1.00 share their SPU images,
-so the SPU generators serve both.
+BuzzPrepare generates every reviewed ARM64 adapter in one step; no Python
+generator runs. Point it at the generated game sources (the `--generate-game`
+output, with `analysis/game-generation.json`) and at the checkout's `port/`:
 
 ```sh
-cd "$WORKSPACE"
-family=$("$PYTHON" -c 'import json; print(json.load(open("analysis/game-generation.json", encoding="utf-8-sig"))["family"])')
-audio_args=()
-"$PYTHON" tools/codegen/generate-native-completion.py
-case "$family" in
-  quizworld-102-verified)
-    "$PYTHON" tools/codegen/generate-geometry-stagef.py --arm64 --update-host
-    "$PYTHON" tools/desktop_adapters.py --studio \
-      --completion "$WORKSPACE/analysis/native-completion/ppu_recomp_015.cpp" \
-      --output "$WORKSPACE/analysis/android-ppu-options.txt"
-    audio_args+=(--update-102) ;;
-  quizworld-us100)
-    "$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host
-    "$PYTHON" tools/desktop_adapters.py --studio       --completion "$WORKSPACE/analysis/native-completion/ppu_recomp_014.cpp"       --output "$WORKSPACE/analysis/android-ppu-options.txt" ;;
-  quizworld-eu100) "$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host ;;
-  *) echo "Unsupported Android profile: $family" >&2; exit 1 ;;
-esac
-# Additional audio adapters for mobile-cpu. --arm64-local also localizes the
-# mixer (including its FFT butterfly) and compressor entries; ATRAC stays on
-# the plain adapters.
-"$PYTHON" tools/codegen/generate-audio-compressor.py --include-mixer --include-atrac --arm64-local "${audio_args[@]}"
-# Image 39 kernels and the image 40 animation pipeline (reviewed for all families).
-"$PYTHON" tools/codegen/generate-image39-kernels.py
-"$PYTHON" tools/codegen/generate-animation-job-runtime.py   --fallback analysis/native-image40/spu_recomp.c --output analysis/native-image40 --in-place
-cd "$CHECKOUT"
+BuzzPrepare --optimize-game "$WORKSPACE" --port-sources "$CHECKOUT/port" --target android-arm64
 ```
 
-The 1.02 adapter is `analysis/stagef-geometry-arm64/spu_recomp.c`. Its retained
+It works on Windows or Linux and takes a few seconds. For each family it writes
+the completion and regional PPU adapters, the image 7/36/39/40 adapters with the
+animation pipeline, the video IDCT, the NEON record kernels, the local-register
+audio kernels (compressor and mixer; ATRAC keeps the plain adapter), the ARM64
+geometry adapter and the HLE NID table of the checkout's `ps3recomp`. It records
+them in `analysis/android-adapters.json` with paths relative to the workspace,
+so a workspace prepared on Windows can be copied to the WSL filesystem as is.
+Gradle reads only that manifest and refuses a workspace without it, or one whose
+manifest does not match `analysis/game-generation.json`. Rerun the command
+after updating the checkout.
+
+The 1.02 geometry adapter is `analysis/stagef-geometry-arm64/spu_recomp.c`. Its retained
 fallbacks use the 1.02 lift. Image 41 stages a 58,624-byte binary on 1.02 and
 a 59,008-byte binary on 1.00. The full 1.00 geometry adapter is
 `analysis/native-geometry/phase3-host-arm64/spu_recomp.c`. Both
 `buzzNeonGeometryDriver=true` and `buzzNeonHostGeometry=true` are required.
 Its own adapter metadata must agree with CMake's `PORT_GEOMETRY_HOST_NEON`;
-CMake rejects a mismatch. `--arm64` produces the earlier LS driver;
-`generate-geometry-phase2.py --arm64` produces only selected leaf kernels.
-Neither substitutes for `--arm64-host` in the reference profile.
+CMake rejects a mismatch. BuzzPrepare generates only this host pipeline, so
+`buzzNeonGeometry` stays false.
 
 The full host pipeline includes input decode, skinning, projection, culling,
 vertex/index output and command publication. Eight-lane AVX2 operations become
@@ -266,7 +238,6 @@ done < "$profile"
 
 CMAKE_BUILD_PARALLEL_LEVEL=6 gradle --no-daemon --max-workers=6 -p android \
   -PbuzzWorkspace="$WORKSPACE" \
-  -PbuzzPython="$PYTHON" \
   -PsdlSource="$SDL_SOURCE" \
   "${build_flags[@]}" :app:assembleDebug
 ```
@@ -417,8 +388,7 @@ The broader CPU suite uses the CMake-generated renderer adapter rather than a
 hand-recreated version; see [performance checks](../docs/performance.md).
 The optional `-PbuzzNativeImage39Bounds=true` object-visibility experiment is
 OFF by default and remains OFF in reference29. It requires `buzzNeonJobFp`,
-updated native sources and both `generate-image39-native.py` and
-`generate-image39-kernels.py` regenerated in the prepared workspace. It selects
+updated native sources and the BuzzPrepare adapters from step 3. It selects
 the wrapped EU100 image39 source and checked NEON bounds driver. Runtime
 `BUZZ_STAGEF=1` with mask bit 8 is also required; add it to the intended kernel
 mask rather than replacing other selections. `BUZZ_IMAGE39_BOUNDS=0` rolls
@@ -429,7 +399,7 @@ and native gameplay progression are not yet qualified. See the
 and [offline checks](../docs/performance.md).
 
 The optional `-PbuzzNativeImage39Request=true` experiment requires
-`-PbuzzNeonJobFp=true` and freshly generated EU 1.00 image39 sources. It uses
+`-PbuzzNeonJobFp=true` and the BuzzPrepare adapters from step 3. It uses
 the portable native descriptor-request plan; unsupported requests retain the
 original implementation. Bare builds and reference29 leave it false. ARM64
 oracle validation does not establish phone FPS; qualify it against the same
@@ -485,26 +455,15 @@ foreground SDL/game thread after surface/focus readiness, not to Android's UI
 or the Java watchdog; unavailable masks abort the diagnostic rather than
 silently using a subset.
 
-The whole image40 animation pipeline can now be compiled on Android ARM64,
-using the shared NEON vectors, checked exceptional-lane repair and restored
-FPCR/FPSR. It remains opt-in, outside reference29. In a prepared EU 1.00
-workspace, first regenerate `generate-image40-native.py`, then run:
+The whole image40 animation pipeline runs on Android ARM64 with the shared
+NEON vectors, checked exceptional-lane repair and restored FPCR/FPSR. Step 3
+wraps the exact pinned image40 fallback with it. `buzzAnimationJob=2` selects
+native/original whole-job I/O checks, `1` native execution without duplicate
+checking (mobile-cpu) and an empty value the original job. An explicit
+`BUZZ_ANIMATION_JOB` environment value still wins. Bare Android builds do not
+acquire the qualified desktop native-job defaults.
 
-```sh
-"$PYTHON" tools/codegen/generate-animation-job-runtime.py \
-  --fallback analysis/native-image40/spu_recomp.c \
-  --output analysis/native-image40 --in-place
-```
-
-Only the exact pinned private fallback may be wrapped in place. Configure the
-existing NDK CMake build with `PORT_ANIMATION_JOB_DEFAULT=2` for native/original
-whole-job I/O checks, or `1` for native execution without duplicate checking.
-An explicit `BUZZ_ANIMATION_JOB` environment value still wins. Bare Android
-builds do not acquire the qualified desktop native-job defaults. Regenerating
-the ordinary image40 source restores the old adapter.
-
-`generate-audio-compressor.py --include-atrac` additionally emits two private,
-hash-bound ATRAC filter blocks. The Gradle property `buzzNeonAudioDsp` selects
+Step 3 additionally emits two private, hash-bound ATRAC filter blocks. The Gradle property `buzzNeonAudioDsp` selects
 these with the compressor and mixer adapters.
 The original remains the fallback. This is not an approximate or replacement
 audio decoder. The host sanitizer suite also checks these blocks; native ARM

@@ -1,5 +1,7 @@
 #include "game_optimize.h"
+#include "hle_nids.h"
 #include "optimize_text.h"
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <map>
 
@@ -147,5 +149,65 @@ GameOptimization optimizeGame(const QString &generated, const QString &portSourc
                                   {"geometry_job_profile", geometryJobProfile},
                                   {"animation_job_profile", geometryJobProfile || update}};
     return result;
+}
+QJsonObject optimizeAndroidGame(const QString &generated, const QString &portSources, const Log &log, const Cancel &cancel) {
+    const opt::Workspace w{QDir(generated).absolutePath(), QDir(portSources).absolutePath()};
+    const auto generation = QJsonDocument::fromJson(readFile(w.root + "/analysis/game-generation.json")).object();
+    const auto family = generation["family"].toString();
+    const bool eu = family == "quizworld-eu100", us = family == "quizworld-us100", update = family == "quizworld-102-verified";
+    require(eu || us || update, "Unknown generation family");
+    const auto step = [&](const QString &message) {
+        cancelled(cancel);
+        if (log)
+            log(message);
+    };
+    const QDir root(w.root);
+    const auto rel = [&](const QString &path) { return path.isEmpty() ? QString() : root.relativeFilePath(path); };
+    QJsonObject sources;
+    step("Generating the reviewed ARM64 SPU image adapters.");
+    opt::image36(w);
+    opt::image7(w);
+    opt::image39(w);
+    sources["image36"] = rel(w.root + "/analysis/native-image36/spu_recomp.c");
+    sources["image7"] = rel(w.root + "/analysis/native-image7/spu_recomp.c");
+    sources["image39"] = rel(w.root + "/analysis/native-image39-kernels/spu_recomp.c");
+    // Image 40 with the animation pipeline (generate-animation-job-runtime.py --in-place).
+    sources["image40"] = rel(opt::animationRuntime(w, opt::image40(w)));
+    sources["video_idct"] = rel(opt::videoIdct(w));
+    sources["spu_records"] = rel(opt::spuRecords(w));
+
+    step("Generating the reviewed ARM64 geometry adapter.");
+    // 1.02: Stage F with the update host binding; 1.00: the full host pipeline.
+    sources["geometry"] = rel(update ? opt::stagef(w, true, true) : opt::geometryPhase3(w, true));
+
+    step("Generating the reviewed PPU adapters.");
+    const auto ppu = opt::ppuAdapters(w, eu, us || update);
+    require(!ppu.completion.isEmpty(), "Missing the native completion adapter");
+    sources["completion"] = rel(ppu.completion);
+    QJsonArray regional;
+    for (const auto &source : ppu.regionalSources)
+        regional.append(rel(source));
+    sources["regional_ppu"] = regional;
+    sources["regional_studio"] = ppu.regionalStudio == "ON";
+
+    step("Generating the reviewed ARM64 audio adapters.");
+    // generate-audio-compressor.py --include-mixer --include-atrac --arm64-local [--update-102]
+    const auto audio = opt::audioKernels(w, update, false, true);
+    sources["audio_compressor"] = rel(audio.compressor);
+    sources["audio_mixer"] = rel(audio.mixer);
+    sources["audio_atrac"] = rel(audio.atrac);
+
+    step("Generating the HLE NID table.");
+    const auto hle = w.root + "/analysis/android-hle/ppu_hle_nids.cpp";
+    QDir().mkpath(QFileInfo(hle).absolutePath());
+    writeHleNids(QDir(w.port).absoluteFilePath("../ps3recomp"), hle, cancel);
+    sources["hle_nids"] = rel(hle);
+
+    QJsonObject manifest{{"format", "buzz-android-adapters"}, {"version", 1}, {"family", family},
+                         {"elf_sha256", generation["elf_sha256"].toString()}, {"sources", sources}};
+    QFile file(w.root + "/analysis/android-adapters.json");
+    require(file.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot write android-adapters.json");
+    file.write(QJsonDocument(manifest).toJson(QJsonDocument::Indented));
+    return manifest;
 }
 } // namespace prepare

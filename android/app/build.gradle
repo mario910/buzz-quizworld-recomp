@@ -4,9 +4,11 @@ plugins {
 
 def workspace = providers.gradleProperty('buzzWorkspace').map { file(it).canonicalFile }.orNull
 def sdl = providers.gradleProperty('sdlSource').map { file(it).canonicalFile }.orNull
+// Optional: only third-party build scripts (SPIRV-Tools) use Python; the game
+// adapters come from BuzzPrepare. Without it CMake finds the host python3.
 def hostPython = providers.gradleProperty('buzzPython').map { file(it).canonicalFile }.orNull
-if (workspace == null || sdl == null || hostPython == null) {
-    throw new GradleException('Set -PbuzzWorkspace, -PsdlSource and -PbuzzPython to absolute paths. See android/README.md.')
+if (workspace == null || sdl == null) {
+    throw new GradleException('Set -PbuzzWorkspace and -PsdlSource to absolute paths. See android/README.md.')
 }
 def generation = new groovy.json.JsonSlurper().parse(new File(workspace, 'analysis/game-generation.json'))
 def update102 = generation.family == 'quizworld-102-verified' &&
@@ -20,9 +22,27 @@ def us100 = generation.family == 'quizworld-us100' &&
 if (!eu100 && !us100 && !update102) {
     throw new GradleException('Unsupported generated game profile or EBOOT SHA-256.')
 }
-def completion = new groovy.json.JsonSlurper().parse(new File(workspace, 'analysis/native-completion/profile.json')).source
-if (completion != (update102 ? 'ppu_recomp_015.cpp' : us100 ? 'ppu_recomp_014.cpp' : 'ppu_recomp_013.cpp')) {
-    throw new GradleException('Completion adapter does not match the game profile.')
+// BuzzPrepare --optimize-game WORKSPACE --target android-arm64 writes every
+// reviewed ARM64 adapter and this manifest; its paths are workspace-relative.
+def adaptersFile = new File(workspace, 'analysis/android-adapters.json')
+if (!adaptersFile.exists()) {
+    throw new GradleException('Run BuzzPrepare --optimize-game WORKSPACE --target android-arm64 first. See android/README.md.')
+}
+def adapters = new groovy.json.JsonSlurper().parse(adaptersFile)
+if (adapters.format != 'buzz-android-adapters' || adapters.version != 1 ||
+        adapters.family != generation.family || adapters.elf_sha256 != generation.elf_sha256) {
+    throw new GradleException('android-adapters.json does not match the generated game; rerun BuzzPrepare.')
+}
+def adapter = { String key ->
+    def path = adapters.sources[key]
+    if (!path) {
+        throw new GradleException("android-adapters.json lacks ${key}; rerun BuzzPrepare.")
+    }
+    def resolved = new File(workspace, path)
+    if (!resolved.exists()) {
+        throw new GradleException("Missing BuzzPrepare adapter ${resolved}; rerun BuzzPrepare.")
+    }
+    resolved.toString()
 }
 // The staging tool reads the same manifest from the APK before installing it.
 def profileAssets = tasks.register('stageGameProfile', Sync) {
@@ -66,12 +86,11 @@ def rsxParkWake = providers.gradleProperty('buzzRsxParkWake').map { it.toBoolean
 def rsxMethodFastpath = providers.gradleProperty('buzzRsxMethodFastpath').map { it.toBoolean() }.getOrElse(false)
 def ppuWordWait = providers.gradleProperty('buzzPpuWordWait').map { it.toBoolean() }.getOrElse(false)
 def ppuKernels = providers.gradleProperty('buzzPpuKernels').map { it.toBoolean() }.getOrElse(false)
-// US 1.00 and 1.02 bind their PPU producers and studio controls through the
-// regional adapter (tools/desktop_adapters.py --studio writes this directory).
-def regionalPpuSources = (new File(workspace, 'analysis/native-regional-ppu').listFiles() ?: [] as File[])
-        .findAll { it.name ==~ /ppu_recomp_\d+\.cpp/ }.sort { it.name }
-if (ppuKernels && !eu100 && regionalPpuSources.isEmpty()) {
-    throw new GradleException('buzzPpuKernels needs the regional PPU adapter (tools/desktop_adapters.py --studio, see android/README.md).')
+// Every family binds its PPU producers and studio controls through the
+// regional adapter BuzzPrepare matched by reviewed native signatures.
+def regionalPpuSources = (adapters.sources.regional_ppu ?: []).collect { new File(workspace, it).toString() }
+if (ppuKernels && regionalPpuSources.isEmpty()) {
+    throw new GradleException('buzzPpuKernels needs the regional PPU adapter; rerun BuzzPrepare.')
 }
 def audioDsp = providers.gradleProperty('buzzNeonAudioDsp').map { it.toBoolean() }.getOrElse(false)
 def skinBlocks = providers.gradleProperty('buzzNeonSkinBlocks').map { it.toBoolean() }.getOrElse(false)
@@ -115,11 +134,8 @@ if (!(nativeOptimization ==~ /[123]/)) {
     throw new GradleException('buzzNativeOptimization must be 1, 2 or 3')
 }
 // Reviewed radix and record kernels of the job-chain images 2b4b and 6874
-// (generate-spu-records.py into analysis/native-spu-records; NEON on ARM64).
+// (BuzzPrepare writes analysis/native-spu-records; NEON on ARM64).
 def spuRecords = providers.gradleProperty('buzzSpuRecords').map { it.toBoolean() }.getOrElse(false)
-if (spuRecords && !new File(workspace, 'analysis/native-spu-records/buzz_job_6874/spu_recomp.c').exists()) {
-    throw new GradleException('buzzSpuRecords requires generate-spu-records.py output in analysis/native-spu-records.')
-}
 def criMpv = providers.gradleProperty('buzzCriMpv').getOrElse('0')
 if (!(criMpv ==~ /[012]/)) {
     throw new GradleException('buzzCriMpv must be 0, 1 or 2')
@@ -164,12 +180,11 @@ android {
                     "-DBUZZ_RSX_PARK_WAKE=${rsxParkWake ? 'ON' : 'OFF'}",
                     "-DBUZZ_RSX_METHOD_FASTPATH=${rsxMethodFastpath ? 'ON' : 'OFF'}",
                     "-DBUZZ_PPU_WORD_WAIT=${ppuWordWait ? 'ON' : 'OFF'}",
-                    "-DBUZZ_ANDROID_PPU_KERNELS=${ppuKernels && eu100 ? 'ON' : 'OFF'}",
                     "-DBUZZ_NEON_SKIN_BLOCKS=${skinBlocks ? 'ON' : 'OFF'}",
                     "-DPORT_AUDIO_COMPRESSOR_NEON=${audioDsp ? 'ON' : 'OFF'}",
-                    "-DPORT_AUDIO_COMPRESSOR_SOURCE=${audioDsp ? workspace.toString() + '/analysis/native-audio-compressor/spu_recomp.c' : ''}",
-                    "-DPORT_AUDIO_MIXER_SOURCE=${audioDsp ? workspace.toString() + '/analysis/native-audio-mixer/spu_recomp.c' : ''}",
-                    "-DPORT_AUDIO_ATRAC_SOURCE=${audioDsp ? workspace.toString() + '/analysis/native-audio-atrac/spu_recomp.c' : ''}",
+                    "-DPORT_AUDIO_COMPRESSOR_SOURCE=${audioDsp ? adapter('audio_compressor') : ''}",
+                    "-DPORT_AUDIO_MIXER_SOURCE=${audioDsp ? adapter('audio_mixer') : ''}",
+                    "-DPORT_AUDIO_ATRAC_SOURCE=${audioDsp ? adapter('audio_atrac') : ''}",
                     "-DBUZZ_RENDERER_INDEX_FUSION=${indexFusion ? 'ON' : 'OFF'}",
                     "-DBUZZ_RENDERER_PACKED_FUSION=${packedIndexFusion ? 'ON' : 'OFF'}",
                     "-DBUZZ_GEOMETRY_DEFERRED_CLIP=${geometryDeferredClip ? 'ON' : 'OFF'}",
@@ -199,34 +214,37 @@ android {
                     "-DBUZZ_SPURS_IDLE_SPIN_US=${spursIdleSpinUs}",
                     "-DBUZZ_SPURS_POOL_AUTO_SPIN_US=${spursPoolAutoSpinUs}",
                     "-DPS3RECOMP_DIR=${rootProject.projectDir.parentFile}/ps3recomp",
-                    "-DPython3_EXECUTABLE=${hostPython}",
                     "-DRECOMP_DIR=${workspace}/port/recompiled",
                     "-DSPU_DIR=${workspace}/port/spu",
                     "-DPORT_HOST_PROFILE_DIR=${eu100 || us100 ? workspace.toString() + '/analysis/host-disc100/port' : ''}",
-                    "-DPORT_REGIONAL_PPU_SOURCES=${!eu100 && ppuKernels ? regionalPpuSources.join(';') : ''}",
-                    "-DPORT_REGIONAL_STUDIO=${!eu100 && ppuKernels ? 'ON' : 'OFF'}",
-                    "-DPORT_COMPLETION_SOURCE=${workspace}/analysis/native-completion/${completion}",
+                    "-DPORT_REGIONAL_PPU_SOURCES=${ppuKernels ? regionalPpuSources.join(';') : ''}",
+                    "-DPORT_REGIONAL_STUDIO=${ppuKernels && adapters.sources.regional_studio ? 'ON' : 'OFF'}",
+                    "-DPORT_COMPLETION_SOURCE=${adapter('completion')}",
+                    "-DPORT_HLE_NID_TABLE=${adapter('hle_nids')}",
                     "-DPORT_MSTREAM_DIR=${workspace}/analysis/mstream-modules"
-                def image36 = neonImage36 ? "${workspace}/analysis/native-image36/spu_recomp.c" : ""
-                def image7 = neonImage7 ? "${workspace}/analysis/native-image7/spu_recomp.c" : ""
-                def image39 = nativeImage39Bounds ? "${workspace}/analysis/native-image39-kernels/spu_recomp.c" :
-                    neonJobFp ? "${workspace}/analysis/native-image39/spu_recomp.c" : ""
-                def image40 = neonJobFp ? "${workspace}/analysis/native-image40/spu_recomp.c" : ""
-                if (update102 && (neonGeometry || neonGeometryDriver || neonHostGeometry) && !(neonGeometryDriver && neonHostGeometry)) {
-                    throw new GradleException('Use both host geometry flags with the 1.02 ARM64 adapter.')
+                def image36 = neonImage36 ? adapter('image36') : ""
+                def image7 = neonImage7 ? adapter('image7') : ""
+                // The image 39 kernels keep the checked job arithmetic; native
+                // bounds and requests stay behind BUZZ_IMAGE39_NATIVE_*.
+                def image39 = neonJobFp ? adapter('image39') : ""
+                def image40 = neonJobFp ? adapter('image40') : ""
+                // BuzzPrepare generates the reviewed host geometry pipeline only
+                // (1.02: Stage F with the update host binding).
+                if ((neonGeometry || neonGeometryDriver || neonHostGeometry) && !(neonGeometryDriver && neonHostGeometry && !neonGeometry)) {
+                    throw new GradleException('Use buzzNeonGeometryDriver=true and buzzNeonHostGeometry=true (buzzNeonGeometry=false) for the ARM64 geometry adapter.')
                 }
-                def geometry = update102 && neonGeometryDriver ? "${workspace}/analysis/stagef-geometry-arm64/spu_recomp.c" :
-                    neonGeometryDriver && neonHostGeometry ? "${workspace}/analysis/native-geometry/phase3-host-arm64/spu_recomp.c" :
-                    neonGeometryDriver ? "${workspace}/analysis/native-geometry/phase3-arm64/spu_recomp.c" :
-                    neonGeometry ? "${workspace}/analysis/native-geometry/arm64/spu_recomp.c" : ""
+                def geometry = neonGeometryDriver ? adapter('geometry') : ""
                 arguments "-DPORT_IMAGE36_SOURCE=${image36}", "-DPORT_IMAGE7_SOURCE=${image7}",
-                    "-DPORT_VIDEO_IDCT_SOURCE=${neonVideoIdct ? workspace.toString() + '/analysis/native-video-idct/spu_recomp.c' : ''}",
+                    "-DPORT_VIDEO_IDCT_SOURCE=${neonVideoIdct ? adapter('video_idct') : ''}",
                     "-DPORT_GEOMETRY_HOST_NEON=${neonHostGeometry ? 'ON' : 'OFF'}",
-                    "-DPORT_SPU_RECORDS_DIR=${spuRecords ? workspace.toString() + '/analysis/native-spu-records' : ''}",
+                    "-DPORT_SPU_RECORDS_DIR=${spuRecords ? adapter('spu_records') : ''}",
                     "-DPORT_IMAGE39_SOURCE=${image39}", "-DPORT_IMAGE40_SOURCE=${image40}",
                     "-DBUZZ_IMAGE39_NATIVE_REQUEST=${nativeImage39Request ? 'ON' : 'OFF'}",
                     "-DBUZZ_IMAGE39_NATIVE_BOUNDS=${nativeImage39Bounds ? 'ON' : 'OFF'}",
                     "-DPORT_GEOMETRY_SOURCE=${geometry}", "-DPORT_IMAGE7_COMPARE=${compareImage7 ? 'ON' : 'OFF'}"
+                if (hostPython != null) {
+                    arguments "-DPython3_EXECUTABLE=${hostPython}"
+                }
                 targets 'BuzzQuizWorldRecomp', 'main_hook', 'file_redirect_hook', 'gsl_alloc_hook'
             }
         }

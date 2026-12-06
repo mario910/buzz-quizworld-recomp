@@ -124,20 +124,6 @@ if(PORT_PRODUCER_PROBE_DIR)
     endforeach()
 endif()
 set(PORT_PPU_KERNEL_DIR "" CACHE PATH "Hash-checked native PPU translations")
-option(BUZZ_ANDROID_PPU_KERNELS "Use reviewed EU 1.00 PPU producers and studio controls on Android" OFF)
-if(ANDROID AND BUZZ_ANDROID_PPU_KERNELS)
-    set(PORT_PPU_KERNEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-ppu")
-    set(ppu_generator "${CMAKE_CURRENT_SOURCE_DIR}/../tools/codegen/generate-ppu-kernels.py")
-    foreach(chunk 014 015 016 017)
-        list(APPEND ppu_kernel_inputs "${RECOMP_DIR}/ppu_recomp_${chunk}.cpp")
-        list(APPEND ppu_kernel_outputs "${PORT_PPU_KERNEL_DIR}/ppu_recomp_${chunk}.cpp")
-    endforeach()
-    add_custom_command(OUTPUT ${ppu_kernel_outputs}
-        COMMAND "${Python3_EXECUTABLE}" "${ppu_generator}" "${RECOMP_DIR}" "${PORT_PPU_KERNEL_DIR}" --require-studio
-        DEPENDS "${ppu_generator}" ${ppu_kernel_inputs}
-        COMMENT "Binding ARM64 PPU producers and studio controls to EU 1.00"
-        VERBATIM)
-endif()
 if(PORT_PPU_KERNEL_DIR)
     list(APPEND RECOMP_SOURCES native_ppu_scene.cpp)
     # Use the runtime's checked store fast paths in these producers only.
@@ -304,11 +290,20 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPpuWordWait.cmake")
 # the canonical every-module table, which is what the toolkit's own boot
 # harness uses.
 set(PORT_PREPARATION_EXECUTABLE "" CACHE FILEPATH "BuzzPrepare host executable for HLE generation")
-if(BUZZ_NATIVE_GENERATION_DIR AND NOT PORT_PREPARATION_EXECUTABLE AND
+# Android builds take the table BuzzPrepare --optimize-game --target
+# android-arm64 wrote into the workspace; the NDK host has no BuzzPrepare.
+set(PORT_HLE_NID_TABLE "" CACHE FILEPATH "Pre-generated HLE NID table (BuzzPrepare --generate-hle-nids)")
+if(BUZZ_NATIVE_GENERATION_DIR AND NOT PORT_PREPARATION_EXECUTABLE AND NOT PORT_HLE_NID_TABLE AND
    NOT EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
     message(FATAL_ERROR "Set PORT_PREPARATION_EXECUTABLE to BuzzPrepare for native HLE generation")
 endif()
-if(EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
+if(PORT_HLE_NID_TABLE)
+    if(NOT EXISTS "${PORT_HLE_NID_TABLE}")
+        message(FATAL_ERROR "HLE NID table missing: ${PORT_HLE_NID_TABLE}")
+    endif()
+    set(HLE_NID_TABLE "${PORT_HLE_NID_TABLE}")
+    message(STATUS "HLE NID table:   ${HLE_NID_TABLE}")
+elseif(EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
     set(HLE_NID_TABLE "${RECOMP_DIR}/ppu_hle_nids.cpp")
     message(STATUS "HLE NID table:   ${HLE_NID_TABLE}")
 else()

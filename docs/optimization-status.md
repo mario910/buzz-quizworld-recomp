@@ -418,7 +418,6 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 
 | Switch | Source default | Meaning / defining source |
 |---|---|---|
-| `BUZZ_ANDROID_PPU_KERNELS` | `OFF` | Use reviewed EU 1.00 PPU producers and studio controls on Android ([source](../port/CMakeLists.txt)) |
 | `PORT_REGIONAL_STUDIO` | `OFF` | Regional PPU translations include the studio dispatcher ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_SHADER_CONTEXT_CHECKS` | `OFF` | Run expensive SPIRV-Tools debug IR consistency checks ([source](../port/CMakeLists.txt)) |
 | `BUZZ_EXPERIMENTAL_VULKAN` | `OFF` | Developer-only Vulkan game build; keep outside build-windows ([source](../port/CMakeLists.txt)) |
@@ -516,7 +515,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 
 The reference column is the explicit phone comparison profile, not a claim
 that every enabled experiment independently increases FPS. A bare Gradle build
-uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are required separately.
+uses the default column. Paths (`buzzWorkspace`, `sdlSource`) are required separately; `buzzPython` is optional.
 
 | Gradle `-P` property | Bare default | Reference 29 | Mobile CPU candidate |
 |---|---|---|---|

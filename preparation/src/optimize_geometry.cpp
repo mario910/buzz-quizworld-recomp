@@ -3,6 +3,7 @@
 // output of generate-geometry-phase2.py.
 #include "game_optimize.h"
 #include "optimize_text.h"
+#include <algorithm>
 #include <map>
 
 namespace prepare::opt {
@@ -134,27 +135,83 @@ QString wrapStagefKernel(const QString &source, const QString &pc, const QString
     return source.left(match->capturedStart()) + "void " + name + "_reference(spu_context* ctx) {" + body + "\n}\n" + wrapper +
            source.mid(end + 2);
 }
+
+// generate-geometry-stagef.py localize_arm64_block: SPU registers stay in host
+// locals within a block, including the fused 6EE0 back edge.
+QString localizeArm64Block(const QString &text, const QString &pc) {
+    const auto name = prefix + pc;
+    const auto match = search(block(name), text);
+    require(match.has_value(), "Missing ARM64 Stage F block " + pc);
+    auto body = match->captured(1);
+    const auto referenceBody = body;
+    const bool fused = pc == "6EE8";
+    QString prologue;
+    if (fused) {
+        const auto back = search(block(prefix + "6EE0"), text);
+        require(back.has_value() && back->captured(1).contains("ctx->gpr[54] = spu_ori(ctx->gpr[39], 0);") &&
+                    back->captured(1).contains("ctx->gpr[32] = spu_shlqbyi(ctx->gpr[35], 0);") &&
+                    findall(R"(ctx->gpr)", back->captured(1)).size() == 4,
+                "Geometry back edge 6EE0 changed; re-audit before fusing");
+        const auto branch = "if (ctx->gpr[101]._u32[0] != 0) { ctx->pc = 0x6EE0; g_spu_trampoline_fn = " + prefix + "6EE0; return; }";
+        require(count(body, branch) == 1, "Expected one geometry-loop back edge");
+        prologue = "    unsigned fused_pairs = 0;\n"
+                   "    const unsigned fusion_budget = buzz_spu_pure_loop_budget(ctx, 0x6EE0, 0x6EE8);\n";
+        body = "\nloc_00006EE8:\n" + body;
+        body = replace(body, branch,
+                       "if (ctx->gpr[101]._u32[0] != 0 && fusion_budget && fused_pairs + 1 < fusion_budget) {\n"
+                       "            ctx->gpr[54] = ctx->gpr[39]; ctx->gpr[32] = ctx->gpr[35];\n"
+                       "            ++fused_pairs; goto loc_00006EE8;\n        }\n        " + branch);
+    }
+    bool clean = !search(R"(\b(?:spu_(?:wrch|rdch|stop|mfc|halt|drain|indirect)\w*|SPU_(?!RET\b)\w+)\()", body);
+    for (const auto &field : findall(R"(ctx->(\w+))", body))
+        clean = clean && (field == "gpr" || field == "pc");
+    require(clean, "Unexpected side effect in ARM64 Stage F block " + pc);
+    const auto used = registers(R"(ctx->gpr\[(\d+)\])", body);
+    const auto written = registers(R"(ctx->gpr\[(\d+)\] =)", body);
+    require(!written.count(0), "ARM64 Stage F block " + pc + " writes the return address");
+    QStringList declarations, flushes;
+    for (int reg : used)
+        declarations.append(QString("    u128 r%1 = ctx->gpr[%1];").arg(reg));
+    for (int reg : written)
+        flushes.append(QString("ctx->gpr[%1] = r%1;").arg(reg));
+    const auto flush = flushes.join(' ');
+    auto local = sub(R"(ctx->gpr\[(\d+)\])", "r\\1", body);
+    local = replace(local, "spu_ls_read128(ctx,", "buzz_geometry_ls_read(ls,");
+    local = replace(local, "spu_ls_write128(ctx,", "buzz_geometry_ls_write(ls,");
+    local = sub(R"(\b(return;|SPU_RET\(ctx\);))", [&](const Match &exit) { return flush + " " + exit.captured(); }, local);
+    if (fused)
+        local = replace(local, "return;", "buzz_spu_pure_loop_hops(ctx, 0x6EE0, 0x6EE8, fused_pairs); return;");
+    const auto wrapper = "static void " + name + "_reference(spu_context* ctx) {" + referenceBody + "}\n"
+                         "void " + name + "(spu_context* ctx) {\n"
+                         "    if (buzz_stagef_mode != 1 || !buzz_stagef_arm_admit(ctx)) { " + name + "_reference(ctx); return; }\n"
+                         "    uint8_t* ls = ctx->ls;\n" + prologue + declarations.join('\n') + "\n" + local + "}";
+    return text.left(match->capturedStart()) + wrapper + text.mid(match->capturedEnd());
+}
 } // namespace
 
-QString stagef(const Workspace &w, bool updateHost) {
+QString stagef(const Workspace &w, bool updateHost, bool arm64) {
     const auto dir = w.root + "/port/spu/buzz_job_6eba";
     const auto raw = liftBytes(dir + "/spu_recomp.c");
     const auto digest = sha256(raw);
     require(digest == disc100A || digest == disc100B || digest == update102,
             "Unreviewed geometry image; do not infer the native ABI from addresses");
     const bool disc100 = digest != update102;
+    require(!arm64 || disc100 || updateHost, "ARM64 Stage F requires the reviewed disc lift or the 1.02 update host");
     auto source = QString::fromUtf8(raw);
     struct Kernel { QString pc, native; int id; };
     std::vector<Kernel> kernels = disc100
         ? std::vector<Kernel>{{"2C00", "buzz_stagef_native_normalize", 2}, {"63E0", "buzz_stagef_native_loop", 0}, {"C518", "buzz_stagef_native_xform", 1}}
         : std::vector<Kernel>{{"2C10", "buzz_stagef_native_normalize", 2}, {"6338", "buzz_stagef_native_loop", 0}, {"C3A0", "buzz_stagef_native_xform", 1}};
+    if (arm64) // Only the reviewed NEON xform/normalize kernels on disc 1.00.
+        kernels.erase(std::remove_if(kernels.begin(), kernels.end(), [&](const Kernel &k) { return !disc100 || (k.id != 1 && k.id != 2); }),
+                      kernels.end());
     bool included = false;
     for (const auto &kernel : kernels) {
         QString preamble;
         if (!included) {
             if (disc100)
                 preamble += "\n#define BUZZ_STAGEF_DISC100 1\n";
-            preamble += "\n#include \"native_stagef_loop.h\"\n"
+            preamble += QString("\n#include \"") + (arm64 ? "native_stagef_neon.h" : "native_stagef_loop.h") + "\"\n"
                         "extern void buzz_stagef_run(spu_context* ctx, void (*reference)(spu_context*),\n"
                         "                            int (*native)(spu_context*), int kernel);\n"
                         "extern int buzz_stagef_mode;\n";
@@ -162,7 +219,12 @@ QString stagef(const Workspace &w, bool updateHost) {
         }
         source = wrapStagefKernel(source, kernel.pc, kernel.native, kernel.id, preamble);
     }
-    const QStringList probes = disc100 ? QStringList{"6E08"} : QStringList{"6D28", "6888", "8FD4", "82B8"};
+    if (arm64 && disc100) {
+        source = replace(source, "#include \"native_stagef_neon.h\"", "#include \"native_stagef_neon.h\"\n#include \"spu_pure_loop.h\"", 1);
+        for (const QString pc : {"6490", "6EE8"})
+            source = localizeArm64Block(source, pc);
+    }
+    const QStringList probes = arm64 ? QStringList{} : disc100 ? QStringList{"6E08"} : QStringList{"6D28", "6888", "8FD4", "82B8"};
     for (const auto &pc : probes) {
         const auto probe = prefix + pc;
         const auto match = search("(?m)^void " + probe + R"(\(spu_context\* ctx\) \{)", source);
@@ -187,6 +249,9 @@ QString stagef(const Workspace &w, bool updateHost) {
         require(!disc100, "The update host adapter requires the pinned 1.02 lift");
         source = replace(source, "#include \"spu_recomp.h\"",
                          "#include \"spu_recomp.h\"\n#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1\n#include \"native_geometry_update.h\"");
+        if (arm64) // The update's lifted fallbacks keep the SPU register ABI; RTZ stays checked.
+            source = replace(source, "#include \"spu_helpers.h\"", "#include \"spu_helpers.h\"\n#include \"spu_neon_rtz.h\"\n"
+                             "#define BUZZ_GEOMETRY_HOST_NEON 1\n#define BUZZ_GEOMETRY_LS_DRIVER 1", 1);
         source = bindUpdateKernels(source);
         source = bindUpdateRing(source);
         QStringList entries;
@@ -224,7 +289,7 @@ QString stagef(const Workspace &w, bool updateHost) {
             require(made == 1, "Unexpected 1.02 geometry call at " + link);
         }
     }
-    const auto out = w.root + "/analysis/stagef-geometry";
+    const auto out = w.root + (arm64 ? "/analysis/stagef-geometry-arm64" : "/analysis/stagef-geometry");
     writeText(out + "/spu_recomp.c", source);
     copyFile(dir + "/spu_recomp.h", out + "/spu_recomp.h");
     return out + "/spu_recomp.c";
@@ -295,12 +360,13 @@ QString replaceFunction(const QString &source, const QString &name, const QStrin
 }
 } // namespace
 
-QString geometryPhase2(const Workspace &w) {
+QString geometryPhase2(const Workspace &w, bool arm64) {
     const auto raw = liftBytes(w.root + "/port/spu/buzz_job_6eba/spu_recomp.c");
     require(sha256(raw) == disc100B, "Unreviewed phase-2 lift; audit before adding a pin");
-    auto source = readText(stagef(w, false));
+    const auto parent = stagef(w, false, arm64);
+    auto source = readText(parent);
     if (source.startsWith("/* Auto-generated by BuzzPrepare"))
-        source = QString::fromUtf8(liftBytes(w.root + "/analysis/stagef-geometry/spu_recomp.c"));
+        source = QString::fromUtf8(liftBytes(parent));
     QString support = "#include \"native_geometry_shuffle.h\"\n#include \"native_geometry_ls.h\"";
     support += "\nextern void buzz_geometry_run(spu_context*, void (*)(spu_context*), int (*)(spu_context*), unsigned);\n";
     support += "extern int buzz_geometry_debug;\nextern unsigned buzz_geometry_active;\n";
@@ -313,6 +379,8 @@ QString geometryPhase2(const Workspace &w) {
     for (const auto &kernel : kernels)
         mask |= 1 << kernel.bit;
     support += QString("#define BUZZ_GEOMETRY_IMPLEMENTED_MASK %1\n").arg(mask);
+    if (arm64)
+        support += "#include \"spu_neon_rtz.h\"\n";
     for (const auto &kernel : kernels) {
         if (kernel.constants)
             support += constantsGuard(kernel.header == "half_decode" ? QString("dehalf") : kernel.header, *kernel.constants);
@@ -379,7 +447,7 @@ QString geometryPhase2(const Workspace &w) {
         noinline + "void " + name + "_reference(spu_context* ctx) { do { g_spu_trampoline_fn = 0; " + name + "_setup(ctx); g_spu_trampoline_fn = 0; "
         "if (ctx->pc == 0x51E0) " + f("51E0") + "(ctx); else " + f("50C8") + "(ctx); g_spu_trampoline_fn = 0; " + f("51C8") +
         "(ctx); } while (ctx->pc == 0x5008); }\n" + native(name, "buzz_compact_native", name + "_reference") + run(name, 4, "setup"));
-    const auto out = w.root + "/analysis/native-geometry/phase2";
+    const auto out = w.root + (arm64 ? "/analysis/native-geometry/arm64" : "/analysis/native-geometry/phase2");
     writeText(out + "/spu_recomp.c", source);
     copyFile(w.root + "/port/spu/buzz_job_6eba/spu_recomp.h", out + "/spu_recomp.h");
     return out + "/spu_recomp.c";

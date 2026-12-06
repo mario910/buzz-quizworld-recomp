@@ -4,6 +4,7 @@
 // stay with the Python tools.
 #include "game_optimize.h"
 #include "optimize_text.h"
+#include <QFileInfo>
 #include <map>
 #include <tuple>
 
@@ -439,10 +440,10 @@ QString wrapDriverIo(QString source) {
 }
 } // namespace
 
-QString geometryPhase3(const Workspace &w) {
+QString geometryPhase3(const Workspace &w, bool hostArm64) {
     const auto lift = liftBytes(w.root + "/port/spu/buzz_job_6eba/spu_recomp.c");
     require(sha256(lift) == pin, "Unreviewed image-41 lift");
-    const auto parent = geometryPhase2(w);
+    const auto parent = geometryPhase2(w, hostArm64);
     auto source = readText(parent);
     require(source.contains("#define BUZZ_GEOMETRY_IMPLEMENTED_MASK 6015"), "Expected all eleven validated phase-2 groups");
     const auto support = originals(QString::fromUtf8(lift));
@@ -659,9 +660,11 @@ QString geometryPhase3(const Workspace &w) {
     QString driver = "#include \"native_geometry_job.h\"\n";
     driver += "#define BUZZ_GEOMETRY_JOB_AUDIT_AVAILABLE 1\n#define BUZZ_GEOMETRY_JOB_NATIVE_SETUP_AVAILABLE 1\n#define BUZZ_GEOMETRY_JOB_DRIVER_ABI 48\n";
     source = replace(source, "#include \"spu_helpers.h\"", "#include \"spu_helpers.h\"\n" + driver + support, 1);
-    const auto out = w.root + "/analysis/native-geometry/phase3";
+    if (hostArm64)
+        source = "#define BUZZ_GEOMETRY_LS_DRIVER 1\n#define BUZZ_GEOMETRY_HOST_NEON 1\n" + source;
+    const auto out = w.root + (hostArm64 ? "/analysis/native-geometry/phase3-host-arm64" : "/analysis/native-geometry/phase3");
     writeText(out + "/spu_recomp.c", source);
-    copyFile(w.root + "/analysis/native-geometry/phase2/spu_recomp.h", out + "/spu_recomp.h");
+    copyFile(QFileInfo(parent).absolutePath() + "/spu_recomp.h", out + "/spu_recomp.h");
     return out + "/spu_recomp.c";
 }
 } // namespace prepare::opt
