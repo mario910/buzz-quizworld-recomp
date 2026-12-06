@@ -14,6 +14,7 @@ add_library(buzz_prepare_core STATIC src/common.cpp src/crypto.cpp src/certified
     src/session.cpp src/elf.cpp src/ppu_loader.cpp src/spu_images.cpp src/spu_decode.cpp src/spu_lift.cpp
     src/spu_workloads.cpp src/hle_nids.cpp src/ppu_decode.cpp src/ppu_functions.cpp src/ppu_scalar.cpp
     src/ppu_vector.cpp src/ppu_emit.cpp src/game_generate.cpp src/game_build.cpp
+    src/game_optimize.cpp src/optimize_text.cpp src/optimize_spu.cpp src/optimize_audio.cpp src/optimize_geometry.cpp src/optimize_phase3.cpp src/optimize_ppu.cpp
     src/steam_shortcut.cpp)
 target_include_directories(buzz_prepare_core PUBLIC src)
 set(minizip_dir "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/contrib/minizip")

@@ -1,6 +1,7 @@
 #include "game_build.h"
 
 #include "game_generate.h"
+#include "game_optimize.h"
 #include "install_folders.h"
 #include "windows_child_process.h"
 #include <QDirIterator>
@@ -184,9 +185,11 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
         generateGameSources(readFile(elf), profile["title_id"].toString(), path("dev_flash"),
                             sources.filePath("port"), generated, log, cancel);
     }
+    // The reviewed adapters are regenerated from the lift on every build.
+    const auto optimization = optimizeGame(generated, sources.filePath("port"), log, cancel);
     const QDir build(work.filePath("build"));
     rejectLinks(work.absolutePath(), build.absolutePath());
-    const QStringList options{
+    QStringList options{
         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE",
         "-DBUZZ_STANDALONE=ON", "-DBUZZ_EXPERIMENTAL_VULKAN=ON", "-DBUZZ_USE_INSTALLED_VULKAN_DEPS=ON",
         "-DPORT_SPU_ISA=avx2", "-DPORT_NATIVE_SPU_FLOAT=ON", "-DPORT_RTZ_RESULT_GUARD=ON",
@@ -195,6 +198,7 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
         "-DPS3RECOMP_VULKAN_INCLUDE_DIR=" + tools.filePath("vulkan/include"),
         "-DFETCHCONTENT_SOURCE_DIR_IMGUI=" + tools.filePath("imgui"),
         "-DPORT_PREPARATION_EXECUTABLE=" + worker, "-DBUZZ_NATIVE_GENERATION_DIR=" + generated};
+    options += optimization.cmakeOptions;
     if (log)
         log("Building the standalone Vulkan game.");
 #ifdef Q_OS_WIN
@@ -224,7 +228,9 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
     require(defaults.contains("BUZZ_STUDIO_DETAIL"), "Could not read runtime defaults from the rebuilt game.");
     QJsonObject manifest{{"family", profile["adapter_family"]}, {"elf_sha256", profile["elf_sha256"]},
                          {"exe_sha256", hash}, {"renderer", "vulkan"}, {"standalone", true},
-                         {"native_jobs", false}, {"runtime_defaults", defaults}};
+                         {"runtime_defaults", defaults}};
+    for (auto field = optimization.manifest.begin(); field != optimization.manifest.end(); ++field)
+        manifest[field.key()] = field.value();
     const auto inventoryPath = sources.filePath("release-sources.json");
     if (QFileInfo::exists(inventoryPath)) {
         const auto inventory = readJson(inventoryPath);
