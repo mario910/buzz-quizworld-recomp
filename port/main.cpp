@@ -504,10 +504,12 @@ static DWORD WINAPI frame_clock(LPVOID)
 #endif
 
 #ifdef __ANDROID__
-    if (std::filesystem::exists("profile-frames")) {
+    // Frame timing alone is cheap. The Vulkan breakdown reads the clock around
+    // every draw (~5% of the render thread), so it needs its own marker.
+    if (std::filesystem::exists("profile-frames"))
         setenv("BUZZ_RENDER_PERF", "frame-times.csv", 0);
+    if (std::filesystem::exists("profile-vulkan"))
         setenv("PS3RECOMP_VK_PROFILE", "1", 0);
-    }
 #endif
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
 #ifdef _WIN32

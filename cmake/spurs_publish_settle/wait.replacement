@@ -1,0 +1,12 @@
+        if (mode == CELL_SPURS_EVENT_FLAG_AND) {
+            if ((current & pattern) == pattern) {
+                if (spurs_publish_settle(sync)) continue;
+                break;
+            }
+        } else {
+            /* OR mode: any requested bit set */
+            if ((current & pattern) != 0) {
+                if (spurs_publish_settle(sync)) continue;
+                break;
+            }
+        }

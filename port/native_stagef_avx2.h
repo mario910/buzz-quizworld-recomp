@@ -105,7 +105,11 @@ static inline v8 v8_lookup32(const uint32_t* table, v8 index)
     const uint8x16x4_t high = {{vld1q_u8(bytes+64),vld1q_u8(bytes+80),vld1q_u8(bytes+96),vld1q_u8(bytes+112)}};
     auto lookup = [&](uint32x4_t words) {
         const auto offsets = vreinterpretq_u8_u32(vaddq_u32(vmulq_u32(words,vdupq_n_u32(0x04040404)),vdupq_n_u32(0x03020100)));
+#if BUZZ_GEOMETRY_MOBILE_KERNELS
+        return vreinterpretq_u32_u8(vqtbx4q_u8(vqtbl4q_u8(low,offsets), high, vsubq_u8(offsets, vdupq_n_u8(64))));
+#else
         return vreinterpretq_u32_u8(vorrq_u8(vqtbl4q_u8(low,offsets),vqtbl4q_u8(high,vsubq_u8(offsets,vdupq_n_u8(64)))));
+#endif
     };
     return {lookup(index.lo),lookup(index.hi)};
 #else
@@ -160,7 +164,11 @@ static inline v8 v8_fi(v8 a, v8 b)
     const v8 low = _mm256_slli_epi32(base, 19);
     const v8 product = _mm256_mullo_epi32(step, y);
     const v8 bias = v8_set(0x80000000u);
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+    const v8 borrow = {vcgtq_u32(product.lo,low.lo), vcgtq_u32(product.hi,low.hi)};
+#else
     const v8 borrow = _mm256_cmpgt_epi32(_mm256_xor_si256(product, bias), _mm256_xor_si256(low, bias));
+#endif
     const v8 difference = _mm256_sub_epi32(low, product);
     v8 fraction = _mm256_blendv_epi8(_mm256_srli_epi32(difference, 9), _mm256_srli_epi32(difference, 8), borrow);
     fraction = _mm256_and_si256(fraction, v8_set(0x7fffff));
@@ -169,8 +177,11 @@ static inline v8 v8_fi(v8 a, v8 b)
     v8 value = _mm256_or_si256(_mm256_and_si256(b, bias), _mm256_or_si256(_mm256_slli_epi32(exponent, 23), fraction));
     return _mm256_and_si256(value, _mm256_cmpgt_epi32(exponent, _mm256_setzero_si256()));
 }
+#ifndef BUZZ_NEON_CLIP_KERNELS
+#define BUZZ_NEON_CLIP_KERNELS 0
+#endif
 /* cflts(a, 170): a * 2^3 truncated, saturating; extended-range lanes exact */
-#if !defined(__AVX2__) || defined(__aarch64__)
+#if (!defined(__AVX2__) || defined(__aarch64__)) && !(defined(__aarch64__) && BUZZ_NEON_CLIP_KERNELS)
 static __attribute__((noinline, cold)) v8 v8_cfl_fix(v8 out, int valid, v8 a)
 {
     uint32_t o[8], x[8];
@@ -181,7 +192,18 @@ static __attribute__((noinline, cold)) v8 v8_cfl_fix(v8 out, int valid, v8 a)
 #endif
 static inline v8 v8_cflts3(v8 a)
 {
-#if defined(__AVX2__) && !defined(__aarch64__)
+#if defined(__aarch64__) && BUZZ_NEON_CLIP_KERNELS
+    // At scale eight, |x| >= 2^28 saturates. Clamp the guest magnitude as
+    // bits first so extended SPU encodings also convert with the right sign.
+    const auto convert = [](uint32x4_t words) {
+        const uint32x4_t sign_bit = vdupq_n_u32(0x80000000u);
+        const uint32x4_t magnitude = vbicq_u32(words, sign_bit);
+        const uint32x4_t limited = vminq_u32(magnitude, vdupq_n_u32(0x4d800000u));
+        const uint32x4_t bits = vorrq_u32(vandq_u32(words, sign_bit), limited);
+        return vreinterpretq_u32_s32(vcvtq_n_s32_f32(vreinterpretq_f32_u32(bits), 3));
+    };
+    return {convert(a.lo), convert(a.hi)};
+#elif defined(__AVX2__) && !defined(__aarch64__)
     // At scale eight, all positive words >= 2^28 saturate, including SPU
     // extended numbers. Negative overflow already yields INT_MIN in CVTTPS2DQ.
     const v8 positive_overflow = _mm256_cmpgt_epi32(a, v8_set(0x4d7fffff));
@@ -222,9 +244,14 @@ static inline v8 v8_nonzero(v8 a) { return _mm256_xor_si256(_mm256_cmpeq_epi32(a
 /* big-endian LS quadword pair <-> host words */
 static inline v8 v8_bswap(v8 v)
 {
+#if defined(__aarch64__)
+    return {vreinterpretq_u32_u8(vrev32q_u8(vreinterpretq_u8_u32(v.lo))),
+            vreinterpretq_u32_u8(vrev32q_u8(vreinterpretq_u8_u32(v.hi)))};
+#else
     const v8 swap = _mm256_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12,
                                      3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
     return _mm256_shuffle_epi8(v, swap);
+#endif
 }
 static inline v8 v8_ld2(const uint8_t* ls, uint32_t a, uint32_t b)
 {

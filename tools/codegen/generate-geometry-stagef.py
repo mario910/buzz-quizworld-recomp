@@ -28,7 +28,7 @@ import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--arm64", action="store_true")
-parser.add_argument("--update-host", action="store_true", help="Bind the 1.02 desktop geometry data path")
+parser.add_argument("--update-host", action="store_true", help="Bind the reviewed 1.02 geometry data path")
 args = parser.parse_args()
 arm64 = args.arm64
 
@@ -50,8 +50,8 @@ DISC100 = {"5ae9232d4f2d47004b687251b479b4515c1f2ea46e9f868332e3305a4a13434e",
 if digest not in DISC100 | {"7727abc0b151a75b9d480102192f2aac6b623da117d23e20662b8b7e02b3bd82"}:
     raise SystemExit("Unreviewed geometry image; do not infer the native ABI from addresses")
 disc100 = digest in DISC100
-if arm64 and not disc100:
-    raise SystemExit("ARM64 Stage F requires the reviewed EU 1.00 lift")
+if arm64 and not disc100 and not args.update_host:
+    raise SystemExit("ARM64 Stage F requires the reviewed disc lift or --update-host for 1.02")
 
 
 def localize_arm64_block(text, pc):
@@ -117,7 +117,7 @@ if disc100:
                ("C518", "buzz_stagef_native_xform", 1),
                ("2C00", "buzz_stagef_native_normalize", 2))
 if arm64:
-    KERNELS = tuple(kernel for kernel in KERNELS if kernel[2] in (1, 2))
+    KERNELS = tuple(kernel for kernel in KERNELS if disc100 and kernel[2] in (1, 2))
 header = "native_stagef_neon.h" if arm64 else "native_stagef_loop.h"
 included = False
 for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
@@ -147,7 +147,7 @@ for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
     source = (source[:match.start()] + f"void {name}_reference(spu_context* ctx) {{"
               + body + "\n}\n" + wrapper + source[body_end + 2:])
 
-if arm64:
+if arm64 and disc100:
     source = source.replace('#include "native_stagef_neon.h"',
                             '#include "native_stagef_neon.h"\n#include "spu_pure_loop.h"', 1)
     # Fall back to the original boundaries when interrupts or hooks are armed.
@@ -175,14 +175,20 @@ for pc in (() if arm64 else ("6E08",) if disc100 else ("6D28", "6888", "8FD4", "
               f"    {probe}_body(ctx);\n}}\n"
               f"static void {probe}_body(spu_context* ctx) {{" + source[m.end():])
 if args.update_host:
-    if disc100 or arm64:
-        raise SystemExit("The update host adapter requires the pinned desktop 1.02 lift")
+    if disc100:
+        raise SystemExit("The update host adapter requires the pinned 1.02 lift")
     from geometry_update_kernels import bind_update_kernels
     from geometry_update_ring import bind_update_ring
     # Specialize the common update ABI. Other job families retain the lift.
     source = source.replace('#include "spu_recomp.h"',
                             '#include "spu_recomp.h"\n#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1\n'
                             '#include "native_geometry_update.h"')
+    if arm64:
+        # Keep the update's own lifted fallback blocks and SPU register ABI.
+        # Checked RTZ arithmetic lives inside the image-41 SPURS FP scope.
+        source = source.replace('#include "spu_helpers.h"', '#include "spu_helpers.h"\n'
+                                '#include "spu_neon_rtz.h"\n#define BUZZ_GEOMETRY_HOST_NEON 1\n'
+                                '#define BUZZ_GEOMETRY_LS_DRIVER 1', 1)
     source = bind_update_kernels(source, PREFIX)
     source = bind_update_ring(source, PREFIX)
     entries = ("AB18", "0C18", "02B0", "AD50", "6558", "2B90", "3770",

@@ -1,0 +1,2 @@
+    ef_lock(sync);
+    int busy = (vm_read16(ea + EF_EVENTS) & pattern) != pattern;

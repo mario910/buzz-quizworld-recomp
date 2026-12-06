@@ -45,9 +45,14 @@ X(RSX_SHADER_CACHE_DIR, "shader-cache")
 #ifdef BUZZ_ANDROID_IMAGE39_NEON
 X(SPURS_NATIVE_IMAGE39_FP, "1")
 #endif
-#ifdef BUZZ_GEOMETRY_ARM_NEON
+#if defined(BUZZ_GEOMETRY_ARM_NEON) && !defined(BUZZ_GEOMETRY_UPDATE_102)
 X(BUZZ_STAGEF, "1")
+#ifdef BUZZ_ANDROID_IMAGE39_BOUNDS
+// Also run the image 39 0x05D0 kernel (bit 3) that the bounds driver needs.
+X(BUZZ_STAGEF_KERNELS, "14")
+#else
 X(BUZZ_STAGEF_KERNELS, "6")
+#endif
 #endif
 #ifdef BUZZ_GEOMETRY_LS_DRIVER
 #ifdef BUZZ_ANDROID_GEOMETRY_COMPARE
@@ -63,6 +68,11 @@ X(BUZZ_GEOMETRY_JOB_VERTEX, "1")
 X(BUZZ_NATIVE_COMPLETION, "2")
 #endif
 #endif
+#endif
+#if defined(BUZZ_UPDATE_COMPLETION) && !BUZZ_RUNTIME_DEFAULTS && !defined(BUZZ_STANDALONE)
+// 1.02 developer builds carry no runtime_defaults.inc; match the shipped
+// completion mode. The lifted mode 0 hung 3 times in 52 boots.
+X(BUZZ_NATIVE_COMPLETION, "2")
 #endif
 #undef X
 };

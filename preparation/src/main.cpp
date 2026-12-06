@@ -12,6 +12,8 @@
 #include "ppu_emit.h"
 #include "game_generate.h"
 #include "game_build.h"
+#include "game_optimize.h"
+#include <QJsonArray>
 #include "ppu_scalar.h"
 #include "ppu_vector.h"
 #include "session.h"
@@ -98,6 +100,8 @@ int main(int argc, char **argv) {
          QCommandLineOption("find-ppu-functions", "Discover function bounds in a PPU ELF.", "file"),
          QCommandLineOption("lift-ppu", "Generate native PPU C++ sources from a decrypted ELF.", "file"),
          QCommandLineOption("generate-game", "Generate the native sources for a verified game ELF.", "file"),
+         QCommandLineOption("optimize-game", "Generate the reviewed desktop optimization adapters for generated sources.",
+                            "directory"),
          QCommandLineOption("build-game", "Prepare a game ISO/dump and publish a standalone native game.", "path"),
          QCommandLineOption("rebuild-game", "Rebuild the installed standalone game using this source bundle."),
          QCommandLineOption("install-upscaler", "Install the verified Real-ESRGAN release into a game runtime.", "directory"),
@@ -107,6 +111,7 @@ int main(int argc, char **argv) {
          QCommandLineOption("jobs", "Maximum parallel compiler processes.", "count", "6"),
          QCommandLineOption("cancel-file", "Cancel if this file appears.", "path"),
          QCommandLineOption("port-sources", "Directory containing the checked-in host port sources.", "directory"),
+         QCommandLineOption("target", "--optimize-game adapter target: desktop or android-arm64.", "target", "desktop"),
          QCommandLineOption("ppu-code-end", "Exclusive end for initial PPU code discovery.", "address", "0x100000000"),
          QCommandLineOption("allow-incomplete-ppu", "Publish diagnostic PPU sources with traps for unresolved code."),
          QCommandLineOption("decode-ppu", "Decode raw big-endian PPU instructions to TSV.", "file"),
@@ -262,7 +267,7 @@ int main(int argc, char **argv) {
                           int(parser.isSet("lift-spu")) + int(parser.isSet("lift-spu-workloads")) +
                           int(parser.isSet("lift-spu-raw-jobs")) + int(parser.isSet("lift-multistream")) +
                           int(parser.isSet("generate-hle-nids")) + int(parser.isSet("lift-ppu")) +
-                          int(parser.isSet("generate-game")) + int(parser.isSet("build-game")) + int(parser.isSet("rebuild-game")) +
+                          int(parser.isSet("generate-game")) + int(parser.isSet("optimize-game")) + int(parser.isSet("build-game")) + int(parser.isSet("rebuild-game")) +
                           int(parser.isSet("install-upscaler"));
         prepare::require(modes == 1, "Select exactly one native import/validation operation.");
         prepare::require(!parser.isSet("disc-key-file") || parser.isSet("import-game") || parser.isSet("build-game") ||
@@ -274,8 +279,9 @@ int main(int argc, char **argv) {
                              parser.isSet("lift-ppu"),
                          "--allow-incomplete-ppu and --ppu-code-end require --lift-ppu.");
         const auto out = parser.value("out");
-        prepare::require(!parser.isSet("port-sources") || parser.isSet("generate-game"),
-                         "--port-sources requires --generate-game.");
+        prepare::require(!parser.isSet("target") || parser.isSet("optimize-game"), "--target requires --optimize-game.");
+        prepare::require(!parser.isSet("port-sources") || parser.isSet("generate-game") || parser.isSet("optimize-game"),
+                         "--port-sources requires --generate-game or --optimize-game.");
         prepare::require(!parser.isSet("upscaler-archive") || parser.isSet("install-upscaler"),
                          "--upscaler-archive requires --install-upscaler.");
         if (parser.isSet("install-upscaler")) {
@@ -311,6 +317,19 @@ int main(int argc, char **argv) {
             result["generation"] = prepare::generateGameSources(prepare::readFile(parser.value("generate-game")),
                 parser.value("title-id"), parser.value("firmware"), parser.value("port-sources"), out, log, cancel);
             result["path"] = QFileInfo(out).absoluteFilePath();
+        } else if (parser.isSet("optimize-game")) {
+            prepare::require(parser.isSet("port-sources"), "Select --port-sources.");
+            const auto target = parser.value("target");
+            prepare::require(target == "desktop" || target == "android-arm64", "--target must be desktop or android-arm64.");
+            const auto generated = QFileInfo(parser.value("optimize-game")).absoluteFilePath();
+            const auto port = QFileInfo(parser.value("port-sources")).absoluteFilePath();
+            if (target == "android-arm64") {
+                result["android"] = prepare::optimizeAndroidGame(generated, port, log, cancel);
+            } else {
+                const auto optimization = prepare::optimizeGame(generated, port, log, cancel);
+                result["cmake_options"] = QJsonArray::fromStringList(optimization.cmakeOptions);
+                result["manifest"] = optimization.manifest;
+            }
         } else if (parser.isSet("generate-hle-nids")) {
             prepare::require(!out.isEmpty(), "Select an HLE table output file.");
             result["handlers"] = prepare::writeHleNids(parser.value("generate-hle-nids"), out, cancel);

@@ -49,8 +49,14 @@ inline bool geometry_host_index_codec_matches(const spu_context& c)
         {0xd9d0,{0x00080109,0x020a030b,0x040c050d,0x060e070f}},
         {0xd9e0,{0x01010101,0x05050505,0x09090909,0x0d0d0d0d}},
         {0xda30,{0x04050607,0x08090a0b,0x0c0d0e0f,0x0c0d0e0f}}};
+#if BUZZ_GEOMETRY_MOBILE_KERNELS
+    static constexpr auto bytes = geometry_codec_bytes(tables);
+    for (unsigned i=0; i<bytes.size(); ++i)
+        if (memcmp(c.ls + geometry_table_lsa(tables[i].at),bytes[i].data(),16)) return false;
+#else
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
         if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return false;
+#endif
     // The original two-triangle shuffle tables implement precisely these
     // four edge rules. Validate that definition, without using SPU shuffles
     // or copying their data-flow implementation into the host decoder.
@@ -110,6 +116,9 @@ inline bool decode_geometry_host_indices_uncached(const spu_context& c, const Ge
         const auto* codes = bytes + 8 + flags;
         if ((codes[0] >> 6) != 3) return reject("host index initial triangle");
         uint16_t sequential = 0, a = 0, b = 0, d = 0;
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#pragma clang loop unroll_count(4)
+#endif
         for (unsigned triangle = 0; triangle < triangles; ++triangle) {
             const unsigned code = (codes[triangle / 4] >> (6 - triangle % 4 * 2)) & 3;
             if (code == 0) b = d;
@@ -169,14 +178,32 @@ inline bool decode_geometry_host_indices_uncached(const spu_context& c, const Ge
     unsigned flag_cursor = 0, explicit_cursor = 0, packed_cursor = packed, bit_count = 0, reservoir = 0, maximum = 0;
 #endif
     bool valid = true;
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+    unsigned flag_bits=0;
+#endif
     auto reference = [&]() __attribute__((always_inline)) -> uint16_t {
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+        if (!(flag_cursor & 7)) {
+            if (flag_cursor >= flags * 8) { valid = false; return 0; }
+            flag_bits = bytes[8 + flag_cursor / 8];
+        }
+        const bool explicit_value=flag_bits&0x80u;
+        flag_bits <<= 1;
+#else
         if (flag_cursor >= flags * 8) { valid = false; return 0; }
         const bool explicit_value = (bytes[8 + flag_cursor / 8] >> (7 - flag_cursor % 8)) & 1;
+#endif
         ++flag_cursor;
         if (!explicit_value) {
-            const uint16_t value = sequential++;
-            maximum = value > maximum ? value : maximum;
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+            // Sequential references increase monotonically up to index_count.
+            // Include their last value once after decoding the whole mesh.
+            return sequential++;
+#else
+            const uint16_t value=sequential++;
+            maximum=value>maximum ? value : maximum;
             return value;
+#endif
         }
         if (explicit_cursor >= deltas) { valid = false; return 0; }
 #if BUZZ_GEOMETRY_INDEX_BATCHED
@@ -192,9 +219,12 @@ inline bool decode_geometry_host_indices_uncached(const spu_context& c, const Ge
         auto& value = carry[explicit_cursor++ & 7]; value = uint16_t(value + raw - bias);
         maximum = value > maximum ? value : maximum; return value;
     };
+    if ((bytes[8+flags]>>6)!=3) return reject("host index initial triangle");
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+#pragma clang loop unroll_count(4)
+#endif
     for (unsigned triangle = 0; triangle < triangles; ++triangle) {
         const unsigned code = (bytes[8 + flags + triangle / 4] >> (6 - triangle % 4 * 2)) & 3;
-        if (triangle == 0 && code != 3) return reject("host index initial triangle");
         if (code == 0) b = d;
         else if (code == 1) a = d;
         else if (code == 2) { const uint16_t old = a; a = b; b = old; }
@@ -207,6 +237,9 @@ inline bool decode_geometry_host_indices_uncached(const spu_context& c, const Ge
     }
     for (unsigned triangle = triangles; triangle < ((triangles + 7) & ~7u); ++triangle)
         for (auto& component : output.component) component[triangle] = 0;
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+    if (sequential && unsigned(sequential-1)>maximum) maximum=sequential-1;
+#endif
     output.triangles = triangles; output.maximum_index = maximum; output.ready = true;
     if (reason) *reason = nullptr; return true;
 }
@@ -245,8 +278,11 @@ public:
         const uint64_t io_end=uint64_t(e.io_lsa)+e.io_bytes;
         if(c.ls!=c.ls_store || e.index_flavor()!=3 || !triangles || triangles>4096 ||
            e.index_count%3 || (source.lsa&15) || source.size<8 || source.size>8192 ||
-           source.lsa<e.io_lsa || uint64_t(source.lsa)+source.size>io_end || io_end>SPU_LS_SIZE ||
-           !geometry_host_index_codec_matches(c))
+           source.lsa<e.io_lsa || uint64_t(source.lsa)+source.size>io_end || io_end>SPU_LS_SIZE
+#if !BUZZ_GEOMETRY_MOBILE_KERNELS
+           || !geometry_host_index_codec_matches(c)
+#endif
+        )
             return decode_geometry_host_indices_uncached(c,e,output,reason);
         const uint8_t* bytes=c.ls+source.lsa;
         uint64_t first,middle,last;
@@ -267,6 +303,12 @@ public:
             auto& cell=cells[first_cell+way];
             if(cell.fingerprint==fingerprint && cell.index_count==e.index_count &&
                cell.source.size()==source.size && !memcmp(cell.source.data(),bytes,source.size)) {
+#if BUZZ_GEOMETRY_MOBILE_KERNELS
+                // A miss goes through the checked decoder. Hits still verify
+                // every guest codec byte before exposing host-owned indices.
+                if (!geometry_host_index_codec_matches(c))
+                    return decode_geometry_host_indices_uncached(c,e,output,reason);
+#endif
                 // The caller consumes this view before the next decode on this worker.
                 if (cached_indices) *cached_indices = cell.indices.data();
                 else for(unsigned corner=0;corner<3;++corner)

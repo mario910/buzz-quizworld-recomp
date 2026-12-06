@@ -77,11 +77,15 @@ public class BuzzActivity extends SDLActivity {
     @Override public void loadLibraries() {
         super.loadLibraries();
         nativeReady = true;
+        // SDL2 also reads its orientation hint on Android. A resizable Vulkan
+        // window otherwise overrides the manifest and switches to FULL_USER.
+        nativeSetenv("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight");
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             if (getIntent().getBooleanExtra("buzz_test_timeline", false)) {
-                if (getIntent().getIntExtra("buzz_test_seconds", 0) < 50)
-                    throw new IllegalArgumentException("Timeline diagnostic requires a bounded run of at least 50 seconds");
-                nativeSetenv("PS3_FTRACE", "32:10:" + new File(getFilesDir(), "diagnostic-timeline.txt").getAbsolutePath());
+                int timelineStart = getIntent().getIntExtra("buzz_test_timeline_start", 32);
+                if (timelineStart < 5 || getIntent().getIntExtra("buzz_test_seconds", 0) < timelineStart + 18)
+                    throw new IllegalArgumentException("Timeline diagnostic requires a bounded run that ends at least 18 seconds after the timeline start");
+                nativeSetenv("PS3_FTRACE", timelineStart + ":10:" + new File(getFilesDir(), "diagnostic-timeline.txt").getAbsolutePath());
                 nativeSetenv("PS3_FTRACE_MIN_US", "10");
                 nativeSetenv("PS3_FTRACE_CAP", "500000");
             }

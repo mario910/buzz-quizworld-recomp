@@ -170,6 +170,28 @@ The update averaged 8.6% fewer FPS at the default 4 ms and 8.1% fewer at 0 ms.
 With Vulkan counters enabled, the menu batched 1,255 draws per presented frame
 on 1.00 and 1,254 on 1.02. The producer-side cause remains undetermined.
 
+## Android mobile CPU geometry and SPURS
+
+The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS DMA copy optimizations qualified on 19,508 saved jobs. The [replay results from 29c8a85](android-geometry-spurs-after-29c8a85.md) include CPU timings, remaining hotspots and the decisions for all 26 trials. The [skinning, rigid transform and full-image replay](android-skin-image-after-42b2db9.md) covers the following 29 trials and the separate CPU timings for each stage.
+
+### What the ARM64 work means for x86
+
+Every SIMD kernel qualified on the Thor already has an x86 original that came first: image 7 bulk conversion (AVX2), the ranked index remap (SSE), the localized audio mixer/compressor (`BUZZ_AUDIO_X86_RTZ`) and the result-only float classification (`PORT_RTZ_RESULT_GUARD`, on in every supported desktop build). The NEON versions are ports of those, so there is nothing to rewrite for AVX.
+
+The portable runtime changes of the Thor profile are on in every native desktop build (`tools/desktop_adapters.py`: the EU 1.00 scene adapter or the US 1.00 / 1.02 studio adapter, Windows and Linux): `BUZZ_SPURS_PUBLISH_SETTLE`, `BUZZ_SPU_ATOMIC_LOCK_TRIM`, `BUZZ_SPU_LIST_PUT_LEAN` (on Windows it also enables the SDK's lean GET/PUT path, which was POSIX only, with the usleep wait-site wake of the full path; EU 1.00 uncapped menu ABBA on a 9800X3D: 152.9/153.5 FPS and 35.3/34.3 ms CPU per frame against 153.4/150.8 and 34.7/34.9 with `SPU_DMA_FULL=1`, i.e. neutral) and `BUZZ_CRI_MPV=1`. The ordered slot join (`port/native_join.h`) is now generated for all three executables; the US 1.00 (0x26A4D0) and 1.02 (0x26C030) joins are the EU function relinked.
+
+Measured on a Ryzen 7 9800X3D (2026-12-05, Vulkan, uncapped animated menu, 58 s window, quiet machine):
+
+| Executable | Check | Result |
+|---|---|---|
+| EU 1.00 | ABBAAB, A = defaults, B = `BUZZ_CRI_MPV=0 SPURS_PUBLISH_IMAGE=-1` | A 145.6/153.6/153.3 FPS, 35.6/34.2/34.0 ms CPU per frame; B 148.3/150.8/149.9 FPS, 35.3/34.7/35.1 ms. About +1% FPS and -1% CPU per frame (+2.5% / -2.6% without the first, warm-up run) |
+| EU 1.00 | native decoder in game | 0.62-0.67 ms per picture, no refusals or slice errors |
+| US 1.00 | `BUZZ_CRI_MPV=2` compare, 1,800 pictures (machine under other load) | no slice errors, worst PSNR 72.4 dB, max difference 1 level; native 0.80 ms against 5.23 ms per picture |
+| EU 1.00 / US 1.00 | boots to the menu with join and settle | 15/15 and 10/10 |
+| 1.02 | boots to the menu | 45/45 with settle, join and the shipped completion mode 2 (15 of them from the new built-in default). The lifted completion (mode 0) hung 3 times in 52 boots (1 in 8 without settle or join, 1 in 9 with settle only, 1 in 35 with both) (main thread waits on frame flag 0x701EB380 with no bits, all chains parked, no SPU busy). Standalone builds always defaulted to mode 2; non-standalone 1.02 builds had no `runtime_defaults.inc` and ran mode 0, so `port/runtime_defaults.cpp` now defaults them to 2 as well |
+
+The 1.02 menu does decode the monitor videos; the earlier desktop run never reached a decode because it hung at boot. In compare mode on the Thor (`BUZZ_CRI_MPV=2`) 1.02 decoded 1,200 pictures with 0 slice errors, worst 72.5 dB and max diff 1, 1.0 ms native against 7.7 ms original per picture, so every executable now uses the native decoder (1.02 through layout 1 in `port/native_cri_mpv.cpp`). At run time `BUZZ_CRI_MPV=0`, `SPURS_PUBLISH_IMAGE=-1` and `BUZZ_JOIN_ORDERED=0` restore the original paths.
+
 ## Steam Deck scoped audio arithmetic experiment
 
 `tools/build-linux.py build --media-cpu --audio-x86-rtz` enables checked native
@@ -337,7 +359,8 @@ also passes correctness but yields no useful live FPS gain.
   reference, `1` native and `2` compare/reference-result mode. Availability is
   decided by generated source/ISA options, not the mode variable alone.
 - Newly generated Image7 wrappers enable [exact SIMD video conversion](steam-deck-video-simd.md)
-  for the pinned `0x86B8` layout on AVX2/FMA builds with LS debug hooks disabled.
+  for the pinned `0x86B8` (1.00) and `0x8638` (1.02, U/V registers exchanged) layouts on
+  AVX2/FMA and ARM64 builds with LS debug hooks disabled.
   `BUZZ_IMAGE7_SIMD=0` retains the original native leaf; older wrappers, other
   layouts and unsupported builds keep that leaf automatically. The measured
   CPU saving does not establish stable 30+ FPS on Deck.
@@ -365,8 +388,9 @@ also passes correctness but yields no useful live FPS gain.
 - Job corpus capture/replay, geometry traces/snapshots, dump/compare modes,
   `BUZZ_RENDER_PERF`, `BUZZ_TRACE_TRIGGER`, `SPURS_JOB_TRACE_ALL`, `SPU_PCHIST`
   and descriptor/pipeline profiling are opt-in diagnostics, not optimizations.
-  Android's `files/runtime/profile-frames` marker enables frame CSV and Vulkan
-  counters only after restart; remove it and restart to disable.
+  Android's `files/runtime/profile-frames` marker enables the frame CSV and
+  `profile-vulkan` the Vulkan per-draw counters, each only after restart;
+  remove the marker and restart to disable.
 - `BUZZ_NO_FMV`, disabled audio/effects, lowered resolution and an in-game FPS
   cap change the workload or presentation policy. They are not equivalent
   performance comparisons. Driver choice is separate from code optimization.
@@ -406,17 +430,19 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_SPU_LS_DEBUG_HOOKS` | `${spu_probe_default}` | Keep SPU_LS_WATCH/SPU_SMC_WATCH probes in lifted SPU images ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_SPU_FLOAT` | `OFF` | Native RZ/FMA for the audited single-precision geometry image only ([source](../port/CMakeLists.txt)) |
 | `PORT_RTZ_RESULT_GUARD` | `OFF` | Experimental result classification instead of operand exponent checks; same exact lane repair ([source](../port/CMakeLists.txt)) |
+| `BUZZ_SPURS_DIRECT_INPUTS` | `${native_x86_geometry_default}` | Specialize staging for the image-41 geometry job ([source](../port/CMakeLists.txt)) |
 | `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the hash-bound native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
 | `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
 | `BUZZ_DISC_COMPLETION` | `${disc_completion_default}` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
 | `PORT_GEOMETRY_HOST_NEON` | `OFF` | Use the native host SoA geometry pipeline on ARM64 ([source](../port/CMakeLists.txt)) |
 | `PORT_ANDROID_GEOMETRY_COMPARE` | `OFF` | Check ARM64 whole geometry jobs against their retained I/O shadow (slow diagnostic) ([source](../port/CMakeLists.txt)) |
+| `BUZZ_NEON_SKIN_BLOCKS` | `OFF` | Unpack eight skin records with NEON and reuse repeated matrix blends ([source](../port/CMakeLists.txt)) |
 | `PORT_OPTIMIZE_PPU_HOT_PATHS` | `ON` | Optimize PPU bridge and profiled job-poll TU ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_JOB_DEFAULTS` | `${native_job_default_candidate}` | Embed the approved native/Vulkan runtime profile in the qualified EXE ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_INDEX_SEQUENTIAL` | `OFF` | Bulk-validated sequential geometry index decoding ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_DEFERRED_CLIP` | `OFF` | Defer exceptional geometry projection repair to one block check ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_NATIVE_RECIPROCAL` | `OFF` | Use native SIMD reciprocal division for ordinary geometry projection (relaxed intermediate values) ([source](../port/CMakeLists.txt)) |
-| `BUZZ_GEOMETRY_BOUNDED_SKIN` | `OFF` | Use native bounded palette blending and weighted transforms ([source](../port/CMakeLists.txt)) |
+| `BUZZ_GEOMETRY_BOUNDED_SKIN` | `${native_x86_geometry_default}` | Use native bounded palette blending and weighted transforms ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_COARSE_CLIP` | `OFF` | Reject offscreen geometry jobs and admit bounded native projection ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_LAZY_ATTRIBUTES` | `OFF` | Defer rigid geometry attributes until triangles survive culling ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_INDEX_BATCHED` | `OFF` | Eight-lane packed geometry delta decoding ([source](../port/CMakeLists.txt)) |
@@ -424,6 +450,10 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_GEOMETRY_INDEX_CACHE` | `OFF` | Content-verified cache of decoded geometry indices ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_HOST_COMMANDS` | `OFF` | Build and publish geometry command packets with host integer control ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_ZERO_VERTEX_PADDING` | `OFF` | Zero unindexed vertex alignment bytes instead of evaluating a padding vertex ([source](../port/CMakeLists.txt)) |
+| `BUZZ_NEON_INDEX_OUTPUT` | `OFF` | Store eight big-endian triangles per interleaved ARM64 write ([source](../port/CMakeLists.txt)) |
+| `BUZZ_NEON_CLIP_KERNELS` | `OFF` | Use exact ARM64 clip quantization and per-job clip flags ([source](../port/CMakeLists.txt)) |
+| `BUZZ_GEOMETRY_MOBILE_KERNELS` | `OFF` | Use measured mobile geometry input, clip and index kernels ([source](../port/CMakeLists.txt)) |
+| `BUZZ_NEON_CULL_AREA` | `OFF` | Use a proven finite range for triangle area on ARM64 ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_CULL_COMPACT` | `${WIN32}` | Eight-lane geometry output compaction ([source](../port/CMakeLists.txt)) |
 | `PORT_REGIONAL_PPU_SOURCES` | `empty` | Reviewed regional PPU translation units ([source](../port/CMakeLists.txt)) |
 | `PORT_SPU_ISA` | `sse2` | Lifted x86 SPU helpers: sse2, sse41, avx2 or experimental avx512 ([source](../port/CMakeLists.txt)) |
@@ -431,6 +461,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_SPU_OPT` | `-O2` | Optimization level of the lifted SPU TUs ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_JOB_PROFILE` | `eu100-vulkan-native-v1` | Identity of the reviewed disc native runtime profile ([source](../port/CMakeLists.txt)) |
 | `PORT_ANIMATION_JOB_DEFAULT` | `empty` | Animation job mode override: empty inherits profile, 0 retained, 1 native, 2 compare ([source](../port/CMakeLists.txt)) |
+| `BUZZ_CRI_MPV` | `0` | Default CRI MPEG picture decode: 0 original, 1 native, 2 compare ([source](../port/CMakeLists.txt)) |
 | `BUZZ_AUDIO_X86_RTZ` | `OFF` | Use generated scoped checked x86 audio kernels ([source](../cmake/BuzzAudioX86Rtz.cmake)) |
 | `BUZZ_DMA_DIAGNOSTICS_OPTIN` | `OFF` | Make the DMA poison logging scan opt-in ([source](../cmake/BuzzDmaDiagnostics.cmake)) |
 | `BUZZ_RSX_METHOD_FASTPATH` | `OFF` | Experimental compact FIFO method dispatch loop ([source](../cmake/BuzzFifoMethods.cmake)) |
@@ -459,14 +490,17 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_RENDERER_NORMAL_MULTIPLY` | `OFF` | Exact finite-domain CMP normalization with multiplication ([source](../cmake/BuzzRendererVertexStream.cmake)) |
 | `BUZZ_RENDERER_WAIT_TRACE` | `OFF` | Detailed RSX/FIFO/Vulkan wait timeline ([source](../cmake/BuzzRendererWait.cmake)) |
 | `BUZZ_PRODUCER_DEPENDENCY_TRACE` | `OFF` | Trace DMA publications and FIFO park addresses (diagnostics only) ([source](../cmake/BuzzRendererWait.cmake)) |
+| `BUZZ_SPU_ATOMIC_LOCK_TRIM` | `OFF` | Move thread-local work out of the GETLLAR lock-line critical section ([source](../cmake/BuzzSpuAtomicLock.cmake)) |
 | `BUZZ_SPU_DIRECT_HOPS` | `${BUZZ_ZEN2_TUNE}` | Direct tail calls between lifted SPU job fragments ([source](../cmake/BuzzSpuDirectHops.cmake)) |
 | `BUZZ_SPU_WRCH_INLINE` | `OFF` | Inline MFC parameter channel writes in lifted SPU sources ([source](../cmake/BuzzSpuDirectHops.cmake)) |
 | `BUZZ_SPU_JOB_RETURN` | `OFF` | Complete admitted SPURS job-manager returns on the native driver stack ([source](../cmake/BuzzSpuJobReturn.cmake)) |
+| `BUZZ_SPU_LIST_PUT_LEAN` | `OFF` | Copy DMA list PUT elements through the lean PUT path ([source](../cmake/BuzzSpuListPutLean.cmake)) |
 | `BUZZ_SPU_WRCH_WRAP` | `OFF` | Link-time fast front for MFC parameter channel writes ([source](../cmake/BuzzSpuWrchWrap.cmake)) |
 | `BUZZ_SPURS_EXECUTION_TRACE` | `OFF` | Diagnostic SPURS execution CPU counters and native-thread channel waits ([source](../cmake/BuzzSpursExecutionTrace.cmake)) |
 | `BUZZ_SPURS_INPUT_CLEAR` | `OFF` | Skip clearing SPURS input bytes immediately overwritten by staging ([source](../cmake/BuzzSpursInputClear.cmake)) |
 | `BUZZ_SPURS_POOL_LAYOUT` | `OFF` | Separate SPURS polling and bookkeeping cache lines ([source](../cmake/BuzzSpursPoolLayout.cmake)) |
 | `BUZZ_SPURS_POOL_AUTO_SPIN_US` | `-1` | Automatic SPURS worker poll on 12+ logical CPUs (-1: SDK policy, 0..1000 us) ([source](../cmake/BuzzSpursPoolSpin.cmake)) |
+| `BUZZ_SPURS_PUBLISH_SETTLE` | `OFF` | Let signal jobs finish publishing before PPU event-flag waits read them ([source](../cmake/BuzzSpursPublishSettle.cmake)) |
 | `BUZZ_SPURS_IDLE_SPIN_US` | `-1` | Experimental SPURS idle polling in microseconds (-1: SDK policy, 0..1000: override) ([source](../cmake/BuzzSpursWaits.cmake)) |
 | `BUZZ_VK_BATCH_UPLOAD` | `OFF` | Queue immutable texture uploads with draw batches ([source](../cmake/BuzzVulkanUpload.cmake)) |
 | `BUZZ_VK_DESCRIPTOR_BATCH` | `OFF` | Reuse retired immutable draw descriptor sets ([source](../cmake/BuzzVulkanUpload.cmake)) |
@@ -481,51 +515,69 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 
 The reference column is the explicit phone comparison profile, not a claim
 that every enabled experiment independently increases FPS. A bare Gradle build
-uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are required separately.
+uses the default column. Paths (`buzzWorkspace`, `sdlSource`) are required separately; `buzzPython` is optional.
 
-| Gradle `-P` property | Bare default | Reference 29 |
-|---|---|---|
-| `buzzNeonImage36` | `false` | `true` |
-| `buzzNeonImage7` | `false` | `true` |
-| `buzzCompareImage7` | `false` | `false` |
-| `buzzNeonJobFp` | `false` | `true` |
-| `buzzNativeImage39Request` | `false` | `false` |
-| `buzzNativeImage39Bounds` | `false` | `false` |
-| `buzzNeonGeometry` | `false` | `false` |
-| `buzzNeonGeometryDriver` | `false` | `true` |
-| `buzzNeonHostGeometry` | `false` | `true` |
-| `buzzNeonVideoIdct` | `false` | `true` |
-| `buzzRendererCpuRefinements` | `false` | `true` |
-| `buzzBatchedTextureUploads` | `false` | `false` |
-| `buzzSpecializedVertexFetch` | `false` | `true` |
-| `buzzTextureSnapshot` | `false` | `true` |
-| `buzzDescriptorBatch` | `false` | `true` |
-| `buzzDescriptorWrites` | `false` | `false` |
-| `buzzDrawState` | `false` | `false` |
-| `buzzStatePackets` | `false` | `false` |
-| `buzzDirectDraw` | `false` | `true` |
-| `buzzConstantRanges` | `false` | `true` |
-| `buzzVertexStream` | `false` | `true` |
-| `buzzRsxReadyCheck` | `false` | `true` |
-| `buzzRsxParkWake` | `false` | `false` |
-| `buzzRsxMethodFastpath` | `false` | `false` |
-| `buzzPpuWordWait` | `false` | `true` |
-| `buzzUniformReuse` | `false` | `true` |
-| `buzzIndexFusion` | `false` | `true` |
-| `buzzPackedIndexFusion` | `false` | `true` |
-| `buzzGeometryDeferredClip` | `false` | `false` |
-| `buzzGeometryLazyAttributes` | `false` | `false` |
-| `buzzGeometryIndexCache` | `false` | `false` |
-| `buzzGeometryHostCommands` | `false` | `false` |
-| `buzzGeometryZeroVertexPadding` | `false` | `false` |
-| `buzzSpuJobReturn` | `false` | `false` |
-| `buzzIndexPrepare` | `false` | `false` |
-| `buzzGeometryIndexSequential` | `false` | `false` |
-| `buzzGeometryIndexBatched` | `false` | `false` |
-| `buzzSpursPoolLayout` | `false` | `false` |
-| `buzzGeometryCullCompact` | `false` | `false` |
-| `buzzSpursIdleSpinUs` | `-1` | `-1` |
-| `buzzSpursPoolAutoSpinUs` | `-1` | `50` |
+| Gradle `-P` property | Bare default | Reference 29 | Mobile CPU candidate |
+|---|---|---|---|
+| `buzzNeonImage36` | `false` | `true` | `true` |
+| `buzzNeonImage7` | `false` | `true` | `true` |
+| `buzzCompareImage7` | `false` | `false` | `false` |
+| `buzzNeonJobFp` | `false` | `true` | `true` |
+| `buzzNativeImage39Request` | `false` | `false` | `true` |
+| `buzzNativeImage39Bounds` | `false` | `false` | `true` |
+| `buzzNeonGeometry` | `false` | `false` | `false` |
+| `buzzNeonGeometryDriver` | `false` | `true` | `true` |
+| `buzzNeonHostGeometry` | `false` | `true` | `true` |
+| `buzzNeonVideoIdct` | `false` | `true` | `true` |
+| `buzzRendererCpuRefinements` | `false` | `true` | `true` |
+| `buzzBatchedTextureUploads` | `false` | `false` | `false` |
+| `buzzSpecializedVertexFetch` | `false` | `true` | `true` |
+| `buzzTextureSnapshot` | `false` | `true` | `true` |
+| `buzzDescriptorBatch` | `false` | `true` | `true` |
+| `buzzDescriptorWrites` | `false` | `false` | `true` |
+| `buzzDrawState` | `false` | `false` | `true` |
+| `buzzStatePackets` | `false` | `false` | `true` |
+| `buzzDirectDraw` | `false` | `true` | `true` |
+| `buzzConstantRanges` | `false` | `true` | `true` |
+| `buzzVertexStream` | `false` | `true` | `true` |
+| `buzzRsxReadyCheck` | `false` | `true` | `true` |
+| `buzzRsxParkWake` | `false` | `false` | `false` |
+| `buzzRsxMethodFastpath` | `false` | `false` | `true` |
+| `buzzPpuWordWait` | `false` | `true` | `true` |
+| `buzzPpuKernels` | `false` | `false` | `true` |
+| `buzzNeonAudioDsp` | `false` | `false` | `true` |
+| `buzzNeonSkinBlocks` | `false` | `false` | `true` |
+| `buzzUniformReuse` | `false` | `true` | `true` |
+| `buzzIndexFusion` | `false` | `true` | `true` |
+| `buzzPackedIndexFusion` | `false` | `true` | `true` |
+| `buzzGeometryDeferredClip` | `false` | `false` | `true` |
+| `buzzGeometryLazyAttributes` | `false` | `false` | `true` |
+| `buzzGeometryCoarseClip` | `false` | `false` | `true` |
+| `buzzGeometryBoundedSkin` | `false` | `false` | `true` |
+| `buzzGeometryIndexCache` | `false` | `false` | `true` |
+| `buzzGeometryHostCommands` | `false` | `false` | `true` |
+| `buzzGeometryZeroVertexPadding` | `false` | `false` | `true` |
+| `buzzSpuJobReturn` | `false` | `false` | `false` |
+| `buzzIndexPrepare` | `false` | `false` | `true` |
+| `buzzGeometryIndexSequential` | `false` | `false` | `true` |
+| `buzzGeometryIndexBatched` | `false` | `false` | `true` |
+| `buzzSpursPoolLayout` | `false` | `false` | `false` |
+| `buzzSpursDirectInputs` | `false` | `false` | `true` |
+| `buzzNeonIndexOutput` | `false` | `false` | `true` |
+| `buzzNeonClipKernels` | `false` | `false` | `true` |
+| `buzzGeometryMobileKernels` | `false` | `false` | `true` |
+| `buzzNeonCullArea` | `false` | `false` | `true` |
+| `buzzGeometryCullCompact` | `false` | `false` | `true` |
+| `buzzSpuDirectHops` | `false` | `false` | `true` |
+| `buzzAnimationJob` | `` | `` | `1` |
+| `buzzSpuAtomicLockTrim` | `false` | `false` | `true` |
+| `buzzSpuListPutLean` | `false` | `false` | `true` |
+| `buzzSpursPublishSettle` | `false` | `false` | `true` |
+| `buzzNativeOptimization` | `1` | `1` | `2` |
+| `buzzSpuRecords` | `false` | `false` | `true` |
+| `buzzCriMpv` | `0` | `0` | `1` |
+| `buzzSpursIdleSpinUs` | `-1` | `-1` | `-1` |
+| `buzzSpursPoolAutoSpinUs` | `-1` | `50` | `50` |
 
 ## Embedded runtime values
 

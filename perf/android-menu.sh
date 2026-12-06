@@ -2,21 +2,24 @@
 # Matched Thor main-menu measurement: boot (startup video skipped), press red
 # through language + buzzer info, then record seconds 62-92 of the run.
 #   android-menu.sh <tag> [cpu_mask] [limit_C] [extra am args...]
+# MENU_PRESSES=6 presses red six times instead of detecting the menu by an FPS
+# drop (needed once the menu runs at the frame cap).
+# BUZZ_APP=org.buzzrecomp.game.update102 measures the 1.02 APK instead.
 # Prints menu FPS (frame CSV) and process CPU (supervisor task snapshots).
 set -u
 export MSYS_NO_PATHCONV=1
 ADB=${ADB:-adb}; HERE=$(cd "$(dirname "$0")" && pwd)
 TAG=$1; MASK=${2:-31}; LIMIT=${3:-80}; shift $(( $# < 3 ? $# : 3 ))
 OUT="$HERE/../../android-runs/$TAG"; mkdir -p "$OUT"
-P=org.buzzrecomp.game
+P=${BUZZ_APP:-org.buzzrecomp.game}
 $ADB shell am force-stop $P
 $ADB shell input keyevent WAKEUP
 $ADB shell run-as $P touch files/runtime/profile-frames
 $ADB shell run-as $P rm -f files/runtime/frame-times.csv
-$ADB shell "nohup sh /data/local/tmp/buzz-sup.sh $LIMIT 142 /data/local/tmp/buzz-run >/dev/null 2>&1 &"
+$ADB shell "nohup sh /data/local/tmp/buzz-sup.sh $LIMIT 142 /data/local/tmp/buzz-run $P >/dev/null 2>&1 &"
 sleep 1
 mask_args=(); [ "$MASK" != 0 ] && mask_args=(--ei buzz_test_cpu_mask "$MASK")
-$ADB shell am start -n $P/.BuzzActivity --ei buzz_test_seconds 140 --ez buzz_test_skip_intro true \
+$ADB shell am start -n $P/org.buzzrecomp.game.BuzzActivity --ei buzz_test_seconds 140 --ez buzz_test_skip_intro true \
   --ez buzz_test_input_file true "${mask_args[@]}" "$@" >/dev/null
 # Press red until the main menu is up, instead of at fixed times: boot time
 # varies, and a press that lands before the language screen is lost. The
@@ -30,19 +33,31 @@ frames_last3() {
 }
 start=$(date +%s); presses=0; slow=0; menu_at=
 sleep 15
-while [ $(( $(date +%s) - start )) -lt 75 ]; do
-  set -- $(frames_last3); fps=${1:-0}; at=${2:-0}
-  if [ "$presses" -ge 2 ] && awk "BEGIN{exit !($fps < 22)}"; then
-    slow=$((slow + 1)); [ $slow -ge 2 ] && { menu_at=$at; break; }
-  else
-    slow=0
-    if [ "$presses" -lt 8 ] && awk "BEGIN{exit !($fps >= 22)}"; then
-      ADB=$ADB "$HERE/android-press.sh" -g 0 P1r; presses=$((presses + 1))
-      echo "press $presses at game time ${at}s (${fps} FPS)"
+if [ -n "${MENU_PRESSES:-}" ]; then
+  # Fixed navigation for builds whose menu runs at the frame cap: an FPS drop
+  # then no longer marks the menu, and the adaptive loop below gives up.
+  for presses in $(seq 1 "$MENU_PRESSES"); do
+    ADB=$ADB "$HERE/android-press.sh" -g 0 P1r
+    echo "press $presses at $(( $(date +%s) - start + 1 ))s wall"
+    sleep 4
+  done
+  sleep 8
+  set -- $(frames_last3); menu_at=${2:-}
+else
+  while [ $(( $(date +%s) - start )) -lt 75 ]; do
+    set -- $(frames_last3); fps=${1:-0}; at=${2:-0}
+    if [ "$presses" -ge 2 ] && awk "BEGIN{exit !($fps < 22)}"; then
+      slow=$((slow + 1)); [ $slow -ge 2 ] && { menu_at=$at; break; }
+    else
+      slow=0
+      if [ "$presses" -lt 8 ] && awk "BEGIN{exit !($fps >= 22)}"; then
+        ADB=$ADB "$HERE/android-press.sh" -g 0 P1r; presses=$((presses + 1))
+        echo "press $presses at game time ${at}s (${fps} FPS)"
+      fi
     fi
-  fi
-  sleep 4
-done
+    sleep 4
+  done
+fi
 if [ -z "$menu_at" ]; then
   echo "MENU NOT REACHED after $presses presses (last ${fps} FPS at ${at}s); stopping"
   $ADB shell am force-stop $P

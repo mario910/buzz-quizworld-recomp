@@ -7,7 +7,7 @@
  *                  MXCSR RZ+FTZ+DAZ for exactly this call (default)
  *   BUZZ_IMAGE7=2  both, compared (registers, local store, pc, next block);
  *                  the reference result is kept
- *   BUZZ_IMAGE7_SIMD=0 disables the exact AVX2 bulk path for qualified layouts
+ *   BUZZ_IMAGE7_SIMD=0 disables the exact AVX2/NEON bulk path for qualified layouts
  *
  * The scope is the whole call: the conversion leaf has no channel access, stop or nested
  * call, so nothing can leave it by longjmp with the environment changed. */
@@ -34,24 +34,25 @@ int buzz_image7_mode = 1;
 void buzz_image7_run(spu_context* ctx, void (*reference)(spu_context*), void (*native)(spu_context*));
 void buzz_image7_run_layout(spu_context* ctx, void (*reference)(spu_context*),
                            void (*native)(spu_context*), unsigned layout_pc);
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
 void buzz_image7_8638_native(spu_context*);
 #endif
 }
 
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
-bool buzz_image7_try_simd(spu_context*);
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
+bool buzz_image7_try_simd(spu_context*, unsigned layout_pc);
 #endif
 
 namespace {
 
 std::atomic<long> g_compared{0}, g_mismatched{0};
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
 const bool g_simd = !getenv("BUZZ_IMAGE7_SIMD") || strcmp(getenv("BUZZ_IMAGE7_SIMD"), "0");
 
+template <unsigned LayoutPc>
 void run_simd(spu_context* ctx)
 {
-    const bool optimized = buzz_image7_try_simd(ctx);
+    const bool optimized = buzz_image7_try_simd(ctx, LayoutPc);
     if (!optimized) buzz_image7_8638_native(ctx);
     if (buzz_image7_mode == 2) {
         static std::atomic<unsigned> hits{0}, misses{0};
@@ -68,8 +69,8 @@ void run_simd(spu_context* ctx)
 struct Image7Init {
     Image7Init()
     {
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
-        fprintf(stderr, "[image7-simd] enabled=%d (qualified layout 0x86B8 only)\n", g_simd);
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
+        fprintf(stderr, "[image7-simd] enabled=%d (qualified layouts 0x86B8 and 0x8638)\n", g_simd);
 #endif
         if (const char* e = getenv("BUZZ_IMAGE7")) buzz_image7_mode = atoi(e);
         fprintf(stderr, "[image7] conversion loop 0x8638: mode=%d (0 lift, 1 native RTZ, 2 compare)\n",
@@ -80,10 +81,18 @@ struct Image7Init {
 /* Same environment as spurs_job_enter gives the native RTZ images. */
 inline void run_native(spu_context* ctx, void (*native)(spu_context*), unsigned layout_pc)
 {
-#ifdef BUZZ_IMAGE7_SIMD_AVX2
+#if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
     // Older generated wrappers carry no layout proof and keep the original path.
-    if (g_simd && layout_pc == 0x86b8 && native == buzz_image7_8638_native)
-        native = run_simd;
+    // 0x86B8 is EU/US 1.00, 0x8638 the 1.02 build of the same leaf: same live-in
+    // registers (100-115, 119), loop-carried pointers (107-111), increments,
+    // exit test, 34 table quads at 0xC9B0-0xCC20 and 16 stores; the schedule,
+    // temporaries and the U/V coefficient registers (r104/r105 swapped)
+    // differ. try_convert checks the registers and tables of that layout at
+    // run time, and the last iteration runs the leaf itself.
+    if (g_simd && native == buzz_image7_8638_native) {
+        if (layout_pc == 0x86b8) native = run_simd<0x86b8>;
+        else if (layout_pc == 0x8638) native = run_simd<0x8638>;
+    }
 #else
     (void)layout_pc;
 #endif

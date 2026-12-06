@@ -1,0 +1,3 @@
+    ef_lock(sync);
+
+    u16 current = vm_read16(ea + EF_EVENTS);
