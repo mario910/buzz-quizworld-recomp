@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("sources", type=Path)
@@ -64,3 +65,28 @@ for overrides in ({}, {"BUZZ_STUDIO_DETAIL": "original", "BUZZ_PRESENT_HOLD_MS":
     expected = {"BUZZ_STUDIO_DETAIL": "balanced", "BUZZ_PRESENT_HOLD_MS": "0", **overrides}
     for key, value in expected.items():
         assert f"{key}={value}" in output.splitlines(), f"Expected {key}={value}\n{output}"
+
+# A synthetic ELF lets us verify runtime selection without retail data or a GPU.
+with TemporaryDirectory(prefix="buzz-launch-") as directory:
+    data = Path(directory)
+    game = data / "game"
+    runtime = game / "runtime"
+    (runtime / "disc/PS3_GAME").mkdir(parents=True)
+    (runtime / "disc/PS3_GAME/PARAM.SFO").touch()
+    (runtime / "dev_flash").mkdir()
+    (runtime / "EBOOT.elf").write_bytes(b"synthetic ELF")
+    installed = Path(shutil.copy2(exe, game))
+    launch_env = {**env, "RECOMPLAUNCHER": "1", "RECOMPLAUNCHER_DATA": str(data)}
+    log_path = data / "logs/buzz-game.log"
+    for launch_args in ([], ["--no-gui"]):
+        result = subprocess.run([installed, *launch_args], cwd=data, env=launch_env,
+                                capture_output=True, text=True, timeout=30)
+        assert result.returncode == 1 and log_path.exists(), (launch_args, result.returncode, result.stderr)
+        log = log_path.read_text()
+        assert "ERROR: could not load EBOOT.elf" in log, (launch_args, log)
+        log_path.unlink()
+
+    result = subprocess.run([installed, "--no-gui", "explicit.elf"], cwd=data,
+                            env=launch_env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 1, (result.returncode, result.stderr)
+    assert "ERROR: could not load explicit.elf" in result.stderr, result.stderr

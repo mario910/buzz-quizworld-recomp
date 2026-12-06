@@ -926,7 +926,14 @@ int main(int argc, char** argv)
 #ifdef __ANDROID__
     const char* elf = nullptr;
 #else
-    const char* elf = argc > 1 ? argv[1] : nullptr;
+    int elf_arg = 1;
+#ifdef BUZZ_STANDALONE
+    // The standalone runner already skips the setup UI. Accept this launch
+    // option without letting it override the prepared runtime or an ELF path.
+    while (elf_arg < argc && strcmp(argv[elf_arg], "--no-gui") == 0)
+        ++elf_arg;
+#endif
+    const char* elf = elf_arg < argc ? argv[elf_arg] : nullptr;
 #endif
 #if defined(BUZZ_STANDALONE)
     if (!elf) {
