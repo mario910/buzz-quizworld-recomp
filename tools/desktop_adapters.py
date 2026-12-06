@@ -94,8 +94,10 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
     #     EU and US 1.00 share the task image. The 1.02 entry is wired too,
     #     but no 1.02 scene has issued a decode command yet, so it stays at
     #     the original decoder there (video_cpu marks the 1.02 video adapter);
-    #   - GETLLAR lock trim and lean DMA list PUT (the lean DMA paths are
-    #     POSIX only, so the list PUT branch compiles out on Windows).
+    #   - GETLLAR lock trim and lean DMA list PUT. On Windows the same
+    #     option also turns on the SDK's lean GET/PUT path, with the usleep
+    #     wait-site wake the full path does there (cmake/BuzzSpuListPutLean.cmake;
+    #     EU 1.00 menu on a 9800X3D: neutral, SPU_DMA_FULL=1 restores the full path).
     native_runtime = native_ppu or studio
     options["BUZZ_SPURS_PUBLISH_SETTLE"] = "ON" if native_runtime else "OFF"
     options["BUZZ_SPU_ATOMIC_LOCK_TRIM"] = "ON" if native_runtime else "OFF"

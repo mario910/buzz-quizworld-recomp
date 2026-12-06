@@ -103,6 +103,41 @@ set(list_put_branch [=[
 #endif
     return mfc_do_transfer_full(spu, lsa, ea, size, cmd);]=])
 string(REPLACE "${list_put_anchor}" "${list_put_branch}" list_put_text "${list_put_text}")
+# Windows: the SDK keeps the whole lean path off there, because only the full
+# PUT path wakes a PPU thread parked in a registered usleep wait site
+# (sys_timer.c, WakeByAddressAll on g_ppu_wake_ea). Give the lean single PUT
+# and the list PUT branch the same wake and lift both gates. SPU_DMA_FULL=1
+# still selects the full path at run time; SPU_DMA_LOG builds keep it.
+if(WIN32)
+    set(lean_wake_tail [=[
+#ifdef _WIN32
+        { extern volatile uint32_t g_ppu_wake_ea[2]; extern volatile long g_ppu_wake_count_dma;
+          for (int k = 0; k < 2; ++k) {
+              const uint32_t w = g_ppu_wake_ea[k];
+              if (w - e < size) { _InterlockedIncrement(&g_ppu_wake_count_dma); WakeByAddressAll(vm_base + w); }
+          } }
+#endif
+]=])
+    foreach(lean_hook IN ITEMS "\n          if (g_spu_put_hook) g_spu_put_hook(e, size); }\n"
+                               "\n              if (g_spu_put_hook) g_spu_put_hook(e, size); }\n")
+        string(FIND "${list_put_text}" "${lean_hook}" lean_at)
+        string(FIND "${list_put_text}" "${lean_hook}" lean_last REVERSE)
+        if(lean_at LESS 0 OR NOT lean_at EQUAL lean_last)
+            message(FATAL_ERROR "SPU lean DMA (Windows): PUT hook anchor changed")
+        endif()
+        string(REPLACE "${lean_hook}" "${lean_hook}${lean_wake_tail}" list_put_text "${list_put_text}")
+    endforeach()
+    foreach(lean_gate IN ITEMS "#if !defined(_WIN32) && !defined(SPU_DMA_LOG)\n"
+                               "#if defined(_WIN32) || defined(SPU_DMA_LOG)\n        v = 0;")
+        string(FIND "${list_put_text}" "${lean_gate}" lean_at)
+        string(FIND "${list_put_text}" "${lean_gate}" lean_last REVERSE)
+        if(lean_at LESS 0 OR NOT lean_at EQUAL lean_last)
+            message(FATAL_ERROR "SPU lean DMA (Windows): gate changed")
+        endif()
+    endforeach()
+    string(REPLACE "#if !defined(_WIN32) && !defined(SPU_DMA_LOG)\n" "#if !defined(SPU_DMA_LOG)\n" list_put_text "${list_put_text}")
+    string(REPLACE "#if defined(_WIN32) || defined(SPU_DMA_LOG)\n        v = 0;" "#if defined(SPU_DMA_LOG)\n        v = 0;" list_put_text "${list_put_text}")
+endif()
 set(list_put_directory "${CMAKE_CURRENT_BINARY_DIR}/buzz_list_put")
 file(MAKE_DIRECTORY "${list_put_directory}")
 file(CONFIGURE OUTPUT "${list_put_directory}/spu_dma.h" CONTENT "${list_put_text}" @ONLY)
