@@ -94,11 +94,16 @@ def validate(dist):
                     raise ValueError(f"Invalid update bank: {bank}")
                 size += info.st_size
                 entries.append(bank)
-    elif profile.adapter_family != "quizworld-eu100":
+    elif profile.adapter_family not in ("quizworld-eu100", "quizworld-us100"):
         raise ValueError(f"Unsupported Android game profile: {profile.key}")
     if not (runtime / "dev_flash/sys/external/flashATRAC.pic").is_file():
         raise ValueError("The prepared firmware is missing flashATRAC.pic.")
     return entries, size, profile
+
+
+def package_for(profile):
+    """Application ID of the APK built for this executable family."""
+    return PACKAGE + {UPDATE_FAMILY: ".update102", "quizworld-us100": ".us100"}.get(profile.adapter_family, "")
 
 
 def check_apk(apk, profile):
@@ -128,7 +133,7 @@ def main():
     entries, size, profile = validate(dist)
     if args.apk:
         check_apk(args.apk, profile)
-    package = PACKAGE + (".update102" if profile.adapter_family == UPDATE_FAMILY else "")
+    package = package_for(profile)
     activity = f"{package}/{PACKAGE}.BuzzActivity"
     print(f"{profile.key}: {size:,} bytes of game and firmware data.", flush=True)
     if args.check:

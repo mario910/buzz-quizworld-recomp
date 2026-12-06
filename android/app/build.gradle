@@ -13,11 +13,15 @@ def update102 = generation.family == 'quizworld-102-verified' &&
         generation.elf_sha256 == '9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241'
 def eu100 = generation.family == 'quizworld-eu100' &&
         generation.elf_sha256 == '6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8'
-if (!eu100 && !update102) {
+// US 1.00 shares the EU 1.00 SPU images and host adapters; its PPU side uses
+// the US completion/join profile and the regional studio adapter, as on desktop.
+def us100 = generation.family == 'quizworld-us100' &&
+        generation.elf_sha256 == 'fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d'
+if (!eu100 && !us100 && !update102) {
     throw new GradleException('Unsupported generated game profile or EBOOT SHA-256.')
 }
 def completion = new groovy.json.JsonSlurper().parse(new File(workspace, 'analysis/native-completion/profile.json')).source
-if (completion != (update102 ? 'ppu_recomp_015.cpp' : 'ppu_recomp_013.cpp')) {
+if (completion != (update102 ? 'ppu_recomp_015.cpp' : us100 ? 'ppu_recomp_014.cpp' : 'ppu_recomp_013.cpp')) {
     throw new GradleException('Completion adapter does not match the game profile.')
 }
 // The staging tool reads the same manifest from the APK before installing it.
@@ -62,6 +66,13 @@ def rsxParkWake = providers.gradleProperty('buzzRsxParkWake').map { it.toBoolean
 def rsxMethodFastpath = providers.gradleProperty('buzzRsxMethodFastpath').map { it.toBoolean() }.getOrElse(false)
 def ppuWordWait = providers.gradleProperty('buzzPpuWordWait').map { it.toBoolean() }.getOrElse(false)
 def ppuKernels = providers.gradleProperty('buzzPpuKernels').map { it.toBoolean() }.getOrElse(false)
+// US 1.00 and 1.02 bind their PPU producers and studio controls through the
+// regional adapter (tools/desktop_adapters.py --studio writes this directory).
+def regionalPpuSources = (new File(workspace, 'analysis/native-regional-ppu').listFiles() ?: [] as File[])
+        .findAll { it.name ==~ /ppu_recomp_\d+\.cpp/ }.sort { it.name }
+if (ppuKernels && !eu100 && regionalPpuSources.isEmpty()) {
+    throw new GradleException('buzzPpuKernels needs the regional PPU adapter (tools/desktop_adapters.py --studio, see android/README.md).')
+}
 def audioDsp = providers.gradleProperty('buzzNeonAudioDsp').map { it.toBoolean() }.getOrElse(false)
 def skinBlocks = providers.gradleProperty('buzzNeonSkinBlocks').map { it.toBoolean() }.getOrElse(false)
 if (skinBlocks && !(neonGeometryDriver && neonHostGeometry)) {
@@ -125,7 +136,7 @@ android {
     ndkVersion '30.0.16248370'
 
     defaultConfig {
-        applicationId (update102 ? 'org.buzzrecomp.game.update102' : 'org.buzzrecomp.game')
+        applicationId (update102 ? 'org.buzzrecomp.game.update102' : us100 ? 'org.buzzrecomp.game.us100' : 'org.buzzrecomp.game')
         minSdk 29
         targetSdk 35
         versionCode 1
@@ -153,7 +164,7 @@ android {
                     "-DBUZZ_RSX_PARK_WAKE=${rsxParkWake ? 'ON' : 'OFF'}",
                     "-DBUZZ_RSX_METHOD_FASTPATH=${rsxMethodFastpath ? 'ON' : 'OFF'}",
                     "-DBUZZ_PPU_WORD_WAIT=${ppuWordWait ? 'ON' : 'OFF'}",
-                    "-DBUZZ_ANDROID_PPU_KERNELS=${ppuKernels && !update102 ? 'ON' : 'OFF'}",
+                    "-DBUZZ_ANDROID_PPU_KERNELS=${ppuKernels && eu100 ? 'ON' : 'OFF'}",
                     "-DBUZZ_NEON_SKIN_BLOCKS=${skinBlocks ? 'ON' : 'OFF'}",
                     "-DPORT_AUDIO_COMPRESSOR_NEON=${audioDsp ? 'ON' : 'OFF'}",
                     "-DPORT_AUDIO_COMPRESSOR_SOURCE=${audioDsp ? workspace.toString() + '/analysis/native-audio-compressor/spu_recomp.c' : ''}",
@@ -191,9 +202,9 @@ android {
                     "-DPython3_EXECUTABLE=${hostPython}",
                     "-DRECOMP_DIR=${workspace}/port/recompiled",
                     "-DSPU_DIR=${workspace}/port/spu",
-                    "-DPORT_HOST_PROFILE_DIR=${eu100 ? workspace.toString() + '/analysis/host-disc100/port' : ''}",
-                    "-DPORT_REGIONAL_PPU_SOURCES=${update102 && ppuKernels ? ['015','016','017','018','019'].collect { new File(workspace, 'analysis/native-regional-ppu/ppu_recomp_' + it + '.cpp') }.join(';') : ''}",
-                    "-DPORT_REGIONAL_STUDIO=${update102 && ppuKernels ? 'ON' : 'OFF'}",
+                    "-DPORT_HOST_PROFILE_DIR=${eu100 || us100 ? workspace.toString() + '/analysis/host-disc100/port' : ''}",
+                    "-DPORT_REGIONAL_PPU_SOURCES=${!eu100 && ppuKernels ? regionalPpuSources.join(';') : ''}",
+                    "-DPORT_REGIONAL_STUDIO=${!eu100 && ppuKernels ? 'ON' : 'OFF'}",
                     "-DPORT_COMPLETION_SOURCE=${workspace}/analysis/native-completion/${completion}",
                     "-DPORT_MSTREAM_DIR=${workspace}/analysis/mstream-modules"
                 def image36 = neonImage36 ? "${workspace}/analysis/native-image36/spu_recomp.c" : ""

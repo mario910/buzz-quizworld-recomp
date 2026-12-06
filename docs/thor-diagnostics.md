@@ -21,15 +21,27 @@ mode 2; no run blocked on the frame flag 0x701EB380.
 | mobile-cpu plus settle, lock trim, lean PUT; system Adreno driver | 17.9-18.0 | 39 / 105 | - | - |
 | same, join and settle off at run time | 17.9 | 39 / 106 | - | - |
 | same build; Turnip v26.0.0 R8 | 24.5 | 41 / 51 | - | - |
-| mobile-cpu-update102 (EU Thor profile, CRI decoder off); Turnip | 29.9 | 33.3 / 37.0 | 281% | 93.5 C (61 C start) |
+| EU 1.00 options without regional PPU, SPU records or the CRI decoder; Turnip | 29.9 | 33.3 / 37.0 | 281% | 93.5 C (61 C start) |
+| unified mobile-cpu (regional PPU chunk 015, SPU records, native CRI decoder); Turnip | 30.00 | 33.3 / 37.0 | 259% | 86.8 C (61.7 C start) |
 
 With the system driver the first 30 s after the menu appears took about 102 ms per
 frame: the renderer drain waited about 86 ms per frame off-CPU while
 `gpu_busy_percentage` read 98%. Turnip brings that window to 22-24% GPU busy. The
 EU app had Turnip selected since 2026-11-08; the new application ID started on the
-system driver. The remaining CPU gap to EU 1.00 (241% in v28) comes from what 1.02
-still lacks: the native MPEG-1 decoder, the PPU kernels and the full host geometry
+system driver. The CRI compare mode (`buzzCriMpv=2`, 29.97 FPS) decoded 1,200
+pictures with no slice errors, worst picture 72.5 dB, maximum sample difference 1,
+native 1.0 ms against 7.7 ms per picture, so 1.02 now uses the native decoder like
+1.00. With the unified profile the remaining gap to EU 1.00 is the host geometry
 pipeline (1.02 uses the Stage F adapter).
+
+## 2026-12-06: US 1.00 menu at the 30 FPS cap
+
+First device run of the US 1.00 APK (BCUS98209, `org.buzzrecomp.game.us100`,
+Turnip copied from the EU app, five presses, window 54-84 s): unified mobile-cpu
+profile with regional PPU chunk 014 and the native CRI decoder (about 1.0 ms per
+picture, no blocks). 29.87 FPS, median 33.3 ms, p95 36.2 ms, 244% CPU, maximum
+81.2 C from a 44 C start. US and EU 1.00 share their SPU images, so the SPU
+generators serve both.
 
 ## 2026-12-03: EU 1.00 menu at the 30 FPS cap
 

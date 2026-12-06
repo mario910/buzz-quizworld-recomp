@@ -91,9 +91,9 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
     #     two atomics); the ordered slot join is in the completion adapter;
     #   - native CRI MPEG-1 picture decode for the studio monitors (Thor:
     #     1.25 ms against 8.5 ms per picture; 9800X3D: 0.62 against ~5 ms).
-    #     EU and US 1.00 share the task image. The 1.02 entry is wired too,
-    #     but no 1.02 scene has issued a decode command yet, so it stays at
-    #     the original decoder there (video_cpu marks the 1.02 video adapter);
+    #     EU and US 1.00 share the task image; 1.02 relinks it (layout 1 in
+    #     port/native_cri_mpv.cpp). 1.02 compare mode on the Thor menu:
+    #     1,200 pictures, 0 slice errors, worst 72.5 dB, max diff 1;
     #   - GETLLAR lock trim and lean DMA list PUT. On Windows the same
     #     option also turns on the SDK's lean GET/PUT path, with the usleep
     #     wait-site wake the full path does there (cmake/BuzzSpuListPutLean.cmake;
@@ -102,7 +102,7 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
     options["BUZZ_SPURS_PUBLISH_SETTLE"] = "ON" if native_runtime else "OFF"
     options["BUZZ_SPU_ATOMIC_LOCK_TRIM"] = "ON" if native_runtime else "OFF"
     options["BUZZ_SPU_LIST_PUT_LEAN"] = "ON" if native_runtime else "OFF"
-    options["BUZZ_CRI_MPV"] = "1" if native_runtime and options["PORT_VIDEO_IDCT_SOURCE"] and not video_cpu else "0"
+    options["BUZZ_CRI_MPV"] = "1" if native_runtime and options["PORT_VIDEO_IDCT_SOURCE"] else "0"
     return options
 
 

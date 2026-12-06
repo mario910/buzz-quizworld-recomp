@@ -171,7 +171,7 @@ The EU 1.00 mobile CPU profile uses ARM64 projection, index decoding and SPURS D
 
 Every SIMD kernel qualified on the Thor already has an x86 original that came first: image 7 bulk conversion (AVX2), the ranked index remap (SSE), the localized audio mixer/compressor (`BUZZ_AUDIO_X86_RTZ`) and the result-only float classification (`PORT_RTZ_RESULT_GUARD`, on in every supported desktop build). The NEON versions are ports of those, so there is nothing to rewrite for AVX.
 
-The portable runtime changes of the Thor profile are on in every native desktop build (`tools/desktop_adapters.py`: the EU 1.00 scene adapter or the US 1.00 / 1.02 studio adapter, Windows and Linux): `BUZZ_SPURS_PUBLISH_SETTLE`, `BUZZ_SPU_ATOMIC_LOCK_TRIM`, `BUZZ_SPU_LIST_PUT_LEAN` (on Windows it also enables the SDK's lean GET/PUT path, which was POSIX only, with the usleep wait-site wake of the full path; EU 1.00 uncapped menu ABBA on a 9800X3D: 152.9/153.5 FPS and 35.3/34.3 ms CPU per frame against 153.4/150.8 and 34.7/34.9 with `SPU_DMA_FULL=1`, i.e. neutral) and, for EU and US 1.00, `BUZZ_CRI_MPV=1`. The ordered slot join (`port/native_join.h`) is now generated for all three executables; the US 1.00 (0x26A4D0) and 1.02 (0x26C030) joins are the EU function relinked.
+The portable runtime changes of the Thor profile are on in every native desktop build (`tools/desktop_adapters.py`: the EU 1.00 scene adapter or the US 1.00 / 1.02 studio adapter, Windows and Linux): `BUZZ_SPURS_PUBLISH_SETTLE`, `BUZZ_SPU_ATOMIC_LOCK_TRIM`, `BUZZ_SPU_LIST_PUT_LEAN` (on Windows it also enables the SDK's lean GET/PUT path, which was POSIX only, with the usleep wait-site wake of the full path; EU 1.00 uncapped menu ABBA on a 9800X3D: 152.9/153.5 FPS and 35.3/34.3 ms CPU per frame against 153.4/150.8 and 34.7/34.9 with `SPU_DMA_FULL=1`, i.e. neutral) and `BUZZ_CRI_MPV=1`. The ordered slot join (`port/native_join.h`) is now generated for all three executables; the US 1.00 (0x26A4D0) and 1.02 (0x26C030) joins are the EU function relinked.
 
 Measured on a Ryzen 7 9800X3D (2026-12-05, Vulkan, uncapped animated menu, 58 s window, quiet machine):
 
@@ -183,7 +183,7 @@ Measured on a Ryzen 7 9800X3D (2026-12-05, Vulkan, uncapped animated menu, 58 s 
 | EU 1.00 / US 1.00 | boots to the menu with join and settle | 15/15 and 10/10 |
 | 1.02 | boots to the menu | 45/45 with settle, join and the shipped completion mode 2 (15 of them from the new built-in default). The lifted completion (mode 0) hung 3 times in 52 boots (1 in 8 without settle or join, 1 in 9 with settle only, 1 in 35 with both) (main thread waits on frame flag 0x701EB380 with no bits, all chains parked, no SPU busy). Standalone builds always defaulted to mode 2; non-standalone 1.02 builds had no `runtime_defaults.inc` and ran mode 0, so `port/runtime_defaults.cpp` now defaults them to 2 as well |
 
-No 1.02 scene tested so far issues a CRI decode command (its menu reached the picture entry once, with another command), so 1.02 keeps the lifted decoder by default; its relinked entry (LS 0x3700, layout 1 in `port/native_cri_mpv.cpp`) is generated and can be checked with `BUZZ_CRI_MPV=2`. At run time `BUZZ_CRI_MPV=0`, `SPURS_PUBLISH_IMAGE=-1` and `BUZZ_JOIN_ORDERED=0` restore the original paths.
+The 1.02 menu does decode the monitor videos; the earlier desktop run never reached a decode because it hung at boot. In compare mode on the Thor (`BUZZ_CRI_MPV=2`) 1.02 decoded 1,200 pictures with 0 slice errors, worst 72.5 dB and max diff 1, 1.0 ms native against 7.7 ms original per picture, so every executable now uses the native decoder (1.02 through layout 1 in `port/native_cri_mpv.cpp`). At run time `BUZZ_CRI_MPV=0`, `SPURS_PUBLISH_IMAGE=-1` and `BUZZ_JOIN_ORDERED=0` restore the original paths.
 
 ## Steam Deck scoped audio arithmetic experiment
 
@@ -515,8 +515,8 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzNeonImage7` | `false` | `true` | `true` |
 | `buzzCompareImage7` | `false` | `false` | `false` |
 | `buzzNeonJobFp` | `false` | `true` | `true` |
-| `buzzNativeImage39Request` | `false` | `false` | `false` |
-| `buzzNativeImage39Bounds` | `false` | `false` | `false` |
+| `buzzNativeImage39Request` | `false` | `false` | `true` |
+| `buzzNativeImage39Bounds` | `false` | `false` | `true` |
 | `buzzNeonGeometry` | `false` | `false` | `false` |
 | `buzzNeonGeometryDriver` | `false` | `true` | `true` |
 | `buzzNeonHostGeometry` | `false` | `true` | `true` |
@@ -526,15 +526,15 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzSpecializedVertexFetch` | `false` | `true` | `true` |
 | `buzzTextureSnapshot` | `false` | `true` | `true` |
 | `buzzDescriptorBatch` | `false` | `true` | `true` |
-| `buzzDescriptorWrites` | `false` | `false` | `false` |
-| `buzzDrawState` | `false` | `false` | `false` |
-| `buzzStatePackets` | `false` | `false` | `false` |
+| `buzzDescriptorWrites` | `false` | `false` | `true` |
+| `buzzDrawState` | `false` | `false` | `true` |
+| `buzzStatePackets` | `false` | `false` | `true` |
 | `buzzDirectDraw` | `false` | `true` | `true` |
 | `buzzConstantRanges` | `false` | `true` | `true` |
 | `buzzVertexStream` | `false` | `true` | `true` |
 | `buzzRsxReadyCheck` | `false` | `true` | `true` |
 | `buzzRsxParkWake` | `false` | `false` | `false` |
-| `buzzRsxMethodFastpath` | `false` | `false` | `false` |
+| `buzzRsxMethodFastpath` | `false` | `false` | `true` |
 | `buzzPpuWordWait` | `false` | `true` | `true` |
 | `buzzPpuKernels` | `false` | `false` | `true` |
 | `buzzNeonAudioDsp` | `false` | `false` | `true` |
@@ -547,10 +547,10 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzGeometryCoarseClip` | `false` | `false` | `true` |
 | `buzzGeometryBoundedSkin` | `false` | `false` | `true` |
 | `buzzGeometryIndexCache` | `false` | `false` | `true` |
-| `buzzGeometryHostCommands` | `false` | `false` | `false` |
-| `buzzGeometryZeroVertexPadding` | `false` | `false` | `false` |
+| `buzzGeometryHostCommands` | `false` | `false` | `true` |
+| `buzzGeometryZeroVertexPadding` | `false` | `false` | `true` |
 | `buzzSpuJobReturn` | `false` | `false` | `false` |
-| `buzzIndexPrepare` | `false` | `false` | `false` |
+| `buzzIndexPrepare` | `false` | `false` | `true` |
 | `buzzGeometryIndexSequential` | `false` | `false` | `true` |
 | `buzzGeometryIndexBatched` | `false` | `false` | `true` |
 | `buzzSpursPoolLayout` | `false` | `false` | `false` |
@@ -560,13 +560,14 @@ uses the default column. Paths (`buzzWorkspace`, `buzzPython`, `sdlSource`) are 
 | `buzzGeometryMobileKernels` | `false` | `false` | `true` |
 | `buzzNeonCullArea` | `false` | `false` | `true` |
 | `buzzGeometryCullCompact` | `false` | `false` | `true` |
-| `buzzSpuDirectHops` | `false` | `false` | `false` |
-| `buzzAnimationJob` | `` | `` | `` |
-| `buzzSpuAtomicLockTrim` | `false` | `false` | `false` |
-| `buzzSpuListPutLean` | `false` | `false` | `false` |
-| `buzzSpursPublishSettle` | `false` | `false` | `false` |
-| `buzzNativeOptimization` | `1` | `1` | `1` |
-| `buzzCriMpv` | `0` | `0` | `0` |
+| `buzzSpuDirectHops` | `false` | `false` | `true` |
+| `buzzAnimationJob` | `` | `` | `1` |
+| `buzzSpuAtomicLockTrim` | `false` | `false` | `true` |
+| `buzzSpuListPutLean` | `false` | `false` | `true` |
+| `buzzSpursPublishSettle` | `false` | `false` | `true` |
+| `buzzNativeOptimization` | `1` | `1` | `2` |
+| `buzzSpuRecords` | `false` | `false` | `true` |
+| `buzzCriMpv` | `0` | `0` | `1` |
 | `buzzSpursIdleSpinUs` | `-1` | `-1` | `-1` |
 | `buzzSpursPoolAutoSpinUs` | `-1` | `50` | `50` |
 

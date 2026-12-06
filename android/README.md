@@ -3,15 +3,18 @@
 The ARM64 Vulkan port targets Android 10 (API 29) and later. Gradle builds a
 separate APK for each verified executable family. One 1.02 APK serves all
 four regional discs. Stage each disc with its own matching update banks.
+All three families build with the same [mobile-cpu](profiles/mobile-cpu.properties)
+selection.
 
 | Game | Supported discs | APK application ID |
 |---|---|---|
 | Original EU 1.00 | BCES00440, BCES00644, BCES00645, BCES00647 | `org.buzzrecomp.game` |
+| Original US 1.00 | BCUS98209 | `org.buzzrecomp.game.us100` |
 | Update 1.02 | BCES00440, BCES00644, BCES00647, BCUS98209 | `org.buzzrecomp.game.update102` |
 
 The game-generation marker and completion adapter must match at build time.
 The staging helper checks the embedded executable identity before installation.
-Both apps can coexist and keep separate saves.
+The apps can coexist and keep separate saves.
 The Android controls, accessibility labels, driver status and import errors use
 English; this does not change the language of the supplied game content.
 
@@ -41,48 +44,31 @@ comparison configuration, not proof that every enabled option independently
 improves FPS. No gameplay/scoring or audio-listening validation is implied by
 these menu tests.
 
-For the next Android performance build, use [mobile-cpu.properties](profiles/mobile-cpu.properties).
-It adds four independently selectable changes to reference29. It targets the three
-geometry workers, the serial PPU scene producer and the continuously running audio
-SPU identified in the [Thor profile](../docs/thor-diagnostics.md). Device FPS for this
-combination is still unmeasured.
+For phones use [mobile-cpu.properties](profiles/mobile-cpu.properties), the same file
+for EU 1.00, US 1.00 and update 1.02. On the AYN Thor it held the 30 FPS cap in the
+main menu for all three (see the [Thor results](../docs/thor-diagnostics.md)).
+Besides the reference29 options it selects:
 
 | Property | Work affected |
 |---|---|
-| `buzzPpuKernels` | Generates hash-checked PPU producers from the EU lift. Five functions use ARM64 byte-table lookups for 39 VMX permutations. The scene dispatcher can bypass three optional studio passes before their geometry is submitted. |
-| `buzzNeonSkinBlocks` | Decodes four bone/weight pairs for eight vertices together. An identical consecutive full block reuses its 12 blended matrix coefficients within that job. Every vertex still receives its own transform. |
-| `buzzGeometryIndexCache` | Reuses decoded mesh indices after checking the compressed bytes and codec. The pose, projection and culling still run for the current job. |
-| `buzzNeonAudioDsp` | Uses the checked compressor, mixer and ATRAC kernels. Audio mixing and playback remain active. |
+| `buzzPpuKernels` | Hash-checked PPU producers and studio controls: the EU 1.00 kernels, or the regional adapter for US 1.00 and 1.02 (`tools/desktop_adapters.py --studio`). |
+| `buzzNeonSkinBlocks` | Decodes four bone/weight pairs for eight vertices together and reuses an identical block's blended matrix within a job. |
+| `buzzGeometryIndexCache` | Reuses decoded mesh indices after checking the compressed bytes and codec. |
+| `buzzNeonAudioDsp` | The checked compressor, mixer and ATRAC kernels. |
+| renderer bundle | `buzzStatePackets`, `buzzDescriptorWrites`, `buzzDrawState`, `buzzRsxMethodFastpath`, `buzzIndexPrepare`. |
+| `buzzGeometryHostCommands`, `buzzGeometryZeroVertexPadding` | Host-side geometry command publication and padding. |
+| `buzzNativeImage39Bounds`, `buzzNativeImage39Request` | Image 39 native bounds and request driver. |
+| `buzzAnimationJob=1` | The native image 40 animation pipeline. |
+| `buzzSpuDirectHops`, `buzzSpuAtomicLockTrim`, `buzzSpuListPutLean` | SPU runtime: direct hops, GETLLAR critical-section trim, lean DMA list PUT. |
+| `buzzSpursPublishSettle` | Part of the fix for an intermittent boot hang; the other part, the ordered slot join, comes from `generate-native-completion.py`. |
+| `buzzCriMpv=1` | Native MPEG-1 decoder for the studio monitor videos (`2` decodes beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the original). |
+| `buzzSpuRecords` | NEON radix and record kernels of the job-chain images 2b4b and 6874 (neutral on the Thor). |
+| `buzzNativeOptimization=2` | Non-generated native sources at `-O2`. |
 
-For EU 1.00 on the AYN Thor use [mobile-cpu-eu100.properties](profiles/mobile-cpu-eu100.properties).
-It held the 30 FPS cap in the main menu on 2026-12-03 (one run; see the
-[Thor results](../docs/thor-diagnostics.md#2026-12-03-eu-100-menu-at-the-30-fps-cap)).
-Besides mobile-cpu it selects the renderer bundle, geometry host commands and
-zero padding, direct SPU hops, the GETLLAR lock trim, image 39 native bounds and
-requests, the native image 40 animation pipeline (`buzzAnimationJob=1`) and the
-native MPEG-1 decoder for the studio monitor videos (`buzzCriMpv=1`; `2` decodes
-beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the original).
-It also enables `buzzSpursPublishSettle`, part of the fix for an intermittent
-boot hang (see the [Thor results](../docs/thor-diagnostics.md)); the other part,
-the ordered slot join, comes from `generate-native-completion.py`.
-`buzzSpuRecords` (off) builds the reviewed NEON radix and record kernels of
-the job-chain images 2b4b and 6874; they measured neutral on the Thor.
-Before building, also run inside the EU 1.00 workspace:
-
-```sh
-"$PYTHON" tools/codegen/generate-image39-kernels.py
-"$PYTHON" tools/codegen/generate-native-completion.py
-"$PYTHON" tools/codegen/generate-animation-job-runtime.py \
-  --fallback analysis/native-image40/spu_recomp.c --output analysis/native-image40 --in-place
-```
-
-For update 1.02 on the AYN Thor use [mobile-cpu-update102.properties](profiles/mobile-cpu-update102.properties):
-the same selection with the native MPEG-1 decoder off. Run the three commands above
-inside the 1.02 workspace as well; their generators carry reviewed 1.02 profiles.
-It held the 30 FPS cap in the main menu on 2026-12-06 with the Turnip driver
-selected under **GPU**. With the system Adreno driver the GPU was 98% busy for the
-first 30 s of the menu (about 10 FPS); each application ID keeps its own driver
-choice, so a newly installed 1.02 APK starts on the system driver.
+These need the extra generators in step 3 below. Select the Turnip driver under
+**GPU** for each application ID: a newly installed APK starts on the system Adreno
+driver, with which the GPU was 98% busy for the first 30 s of the 1.02 menu (about
+10 FPS).
 
 The CPU policy keeps the game's threads on the four performance cores with
 three list workers (the prime core only added heat once the audio kernels ran
@@ -182,14 +168,16 @@ cd "$WORKSPACE"
 cd "$CHECKOUT"
 ```
 
-From the prepared workspace, generate the geometry adapter for the matching
-guest register layout. The 1.02 profile also binds the regional PPU producers
-and completion code used by the studio controls.
+From the prepared workspace, generate the completion adapter and the geometry
+adapter for the matching guest register layout. US 1.00 and 1.02 also bind the
+regional PPU producers and studio controls. EU and US 1.00 share their SPU images,
+so the SPU generators serve both.
 
 ```sh
 cd "$WORKSPACE"
 family=$("$PYTHON" -c 'import json; print(json.load(open("analysis/game-generation.json", encoding="utf-8-sig"))["family"])')
 audio_args=()
+"$PYTHON" tools/codegen/generate-native-completion.py
 case "$family" in
   quizworld-102-verified)
     "$PYTHON" tools/codegen/generate-geometry-stagef.py --arm64 --update-host
@@ -197,6 +185,9 @@ case "$family" in
       --completion "$WORKSPACE/analysis/native-completion/ppu_recomp_015.cpp" \
       --output "$WORKSPACE/analysis/android-ppu-options.txt"
     audio_args+=(--update-102) ;;
+  quizworld-us100)
+    "$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host
+    "$PYTHON" tools/desktop_adapters.py --studio       --completion "$WORKSPACE/analysis/native-completion/ppu_recomp_014.cpp"       --output "$WORKSPACE/analysis/android-ppu-options.txt" ;;
   quizworld-eu100) "$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host ;;
   *) echo "Unsupported Android profile: $family" >&2; exit 1 ;;
 esac
@@ -204,6 +195,9 @@ esac
 # mixer (including its FFT butterfly) and compressor entries; ATRAC stays on
 # the plain adapters.
 "$PYTHON" tools/codegen/generate-audio-compressor.py --include-mixer --include-atrac --arm64-local "${audio_args[@]}"
+# Image 39 kernels and the image 40 animation pipeline (reviewed for all families).
+"$PYTHON" tools/codegen/generate-image39-kernels.py
+"$PYTHON" tools/codegen/generate-animation-job-runtime.py   --fallback analysis/native-image40/spu_recomp.c --output analysis/native-image40 --in-place
 cd "$CHECKOUT"
 ```
 
@@ -359,7 +353,7 @@ text redirection; use the helper or Python byte streams.
 For a new APK on an already staged phone, preserve data with:
 
 ```sh
-app=org.buzzrecomp.game.update102  # use org.buzzrecomp.game for EU 1.00
+app=org.buzzrecomp.game.update102  # org.buzzrecomp.game for EU 1.00, .us100 for US 1.00
 adb shell am force-stop "$app"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n "$app/org.buzzrecomp.game.BuzzActivity"

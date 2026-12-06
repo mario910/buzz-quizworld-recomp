@@ -55,3 +55,9 @@ class AndroidStagingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no 1.02"):
                 stage.check_apk(apk, profile)
             stage.check_apk(apk, other)
+
+    def test_package_per_family(self):
+        packages = {profile.adapter_family: stage.package_for(profile) for profile in PROFILES}
+        self.assertEqual(packages["quizworld-eu100"], "org.buzzrecomp.game")
+        self.assertEqual(packages["quizworld-us100"], "org.buzzrecomp.game.us100")
+        self.assertEqual(packages[stage.UPDATE_FAMILY], "org.buzzrecomp.game.update102")
