@@ -17,11 +17,13 @@ mkdir -p "$out/generated/port"
 ln -sfn "$workspace/port/spu" "$out/generated/port/spu"
 python3 "$root/tools/codegen/generate-image7-native.py" --workspace "$out/generated"
 generated="$out/generated/analysis/native-image7"
+# 1.02 workspaces carry the 0x8638 leaf with exchanged U/V registers.
+layout=0x86b8; [[ -d "$workspace/port/spu/spu_0006_at_007E7500" ]] && layout=0x8638
 "$cxx" "${target[@]}" -std=c++17 -O3 "${flags[@]}" "$root/tests/image7-simd-color-test.cpp" -o "$out/image7-color"
 "$cc" "${target[@]}" -std=gnu17 -O2 "${flags[@]}" -I"$generated" -DBUZZ_IMAGE7_NEON=1 \
     -c "$generated/kernel_8638.c" -o "$out/kernel.o"
 "$cc" "${target[@]}" -std=gnu17 -O2 "${flags[@]}" -I"$generated" -c "$generated/oracle_8638.c" -o "$out/oracle.o"
-"$cxx" "${target[@]}" -std=c++17 -O2 -g "${flags[@]}" -I"$generated" -DBUZZ_IMAGE7_SIMD_NEON=1 \
+"$cxx" "${target[@]}" -std=c++17 -O2 -g "${flags[@]}" -I"$generated" -DBUZZ_IMAGE7_SIMD_NEON=1 -DIMAGE7_LAYOUT=$layout \
     "$root/tests/image7-neon-bulk-test.cpp" "$root/port/native_image7.cpp" "$root/port/native_image7_simd.cpp" \
     "$out/kernel.o" "$out/oracle.o" -o "$out/image7-bulk"
 echo "Built $out/image7-color and $out/image7-bulk"

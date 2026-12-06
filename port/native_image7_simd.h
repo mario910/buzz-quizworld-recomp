@@ -1,7 +1,7 @@
 #pragma once
 #include "spu_context.h"
 
-// Exact bulk conversion (AVX2 or NEON) for the pinned 0x86B8 image-7 leaf. Call only inside
+// Exact bulk conversion (AVX2 or NEON) for the pinned image-7 leaf (0x86B8 in 1.00, 0x8638 in 1.02). Call only inside
 // buzz_spu_scoped_rtz, after the generated wrapper has proved the layout.
 // Admission is read-only; false leaves all guest state unchanged.
 #if ((defined(__AVX2__) && defined(__FMA__)) || defined(__aarch64__)) && !SPU_LS_DEBUG_HOOKS
@@ -106,7 +106,11 @@ inline void convert8(const uint8_t* yp, const uint8_t* up, const uint8_t* vp, ui
 }
 #endif
 
-inline bool try_convert(spu_context* c)
+// update_layout: the 1.02 leaf (0x8638) keeps the U coefficients in r105 and
+// the V coefficients in r104, and uses them swapped throughout; with r104 and
+// r105 exchanged, its 16 stored values and pointer updates are the same
+// expressions as the 1.00 leaf's (symbolic comparison of both lifts).
+inline bool try_convert(spu_context* c, bool update_layout = false)
 {
     if (c->ls != c->ls_store) return false;
     // Exact packing, scale, offset and color coefficients, including unused lanes.
@@ -117,6 +121,15 @@ inline bool try_convert(spu_context* c)
         {0x43000000u, 0x43000000u, 0x43000000u, 0x43000000u},
         {0x00000000u, 0xbec8b439u, 0x40011687u, 0x3f800000u},
         {0x3fcc49bau, 0xbf5020c5u, 0x00000000u, 0x3f800000u},
+        {0x3f000000u, 0x3f000000u, 0x3f000000u, 0x00000000u},
+    };
+    static constexpr uint32_t update_registers[7][4] = {
+        {0x00000000u, 0x00000000u, 0x65d55555u, 0x55555555u},
+        {0x3f94fdf4u, 0x3f94fdf4u, 0x3f94fdf4u, 0x3f800000u},
+        {0x41800000u, 0x41800000u, 0x41800000u, 0x41800000u},
+        {0x43000000u, 0x43000000u, 0x43000000u, 0x43000000u},
+        {0x3fcc49bau, 0xbf5020c5u, 0x00000000u, 0x3f800000u},
+        {0x00000000u, 0xbec8b439u, 0x40011687u, 0x3f800000u},
         {0x3f000000u, 0x3f000000u, 0x3f000000u, 0x00000000u},
     };
     // Every shuffle quad read by the original leaf, in host LS byte order.
@@ -164,7 +177,7 @@ inline bool try_convert(spu_context* c)
         {0, 0, 0, 31, 0, 0, 0, 31, 0, 0, 0, 31, 0, 0, 0, 8},
     };
     static_assert(sizeof tables / sizeof tables[0] == sizeof table_addresses / sizeof table_addresses[0]);
-    if (memcmp(&c->gpr[100], registers, sizeof registers)) return false;
+    if (memcmp(&c->gpr[100], update_layout ? update_registers : registers, sizeof registers)) return false;
     for (unsigned i = 0; i < sizeof(table_addresses) / sizeof(table_addresses[0]); ++i)
         if (memcmp(c->ls + table_addresses[i], tables[i], 16)) return false;
 
@@ -223,6 +236,6 @@ inline bool try_convert(spu_context* c)
 } // namespace buzz_image7_simd
 #else
 namespace buzz_image7_simd {
-inline bool try_convert(spu_context*) { return false; }
+inline bool try_convert(spu_context*, bool = false) { return false; }
 } // namespace buzz_image7_simd
 #endif

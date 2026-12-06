@@ -23,6 +23,7 @@ mode 2; no run blocked on the frame flag 0x701EB380.
 | same build; Turnip v26.0.0 R8 | 24.5 | 41 / 51 | - | - |
 | EU 1.00 options without regional PPU, SPU records or the CRI decoder; Turnip | 29.9 | 33.3 / 37.0 | 281% | 93.5 C (61 C start) |
 | unified mobile-cpu (regional PPU chunk 015, SPU records, native CRI decoder); Turnip | 30.00 | 33.3 / 37.0 | 259% | 86.8 C (61.7 C start) |
+| same, plus image 41 binary reuse and the image 7 SIMD layout for 1.02; Turnip | 29.90 | 33.3 / 36.7 | 250% | 91.1 C (82 C start) |
 
 With the system driver the first 30 s after the menu appears took about 102 ms per
 frame: the renderer drain waited about 86 ms per frame off-CPU while
@@ -31,8 +32,37 @@ EU app had Turnip selected since 2026-11-08; the new application ID started on t
 system driver. The CRI compare mode (`buzzCriMpv=2`, 29.97 FPS) decoded 1,200
 pictures with no slice errors, worst picture 72.5 dB, maximum sample difference 1,
 native 1.0 ms against 7.7 ms per picture, so 1.02 now uses the native decoder like
-1.00. With the unified profile the remaining gap to EU 1.00 is the host geometry
-pipeline (1.02 uses the Stage F adapter).
+1.00.
+
+1.02 against US 1.00, both with the unified profile (simpleperf `cpu-clock`, 300 Hz,
+20 s in the menu window; 269% against 248% process CPU in those profiled runs): the
+1.02 geometry jobs already run the same native host pipeline as 1.00
+(`project/skin/cull_geometry_host_*`). Two 1.00 optimizations were keyed to 1.00
+addresses and accounted for almost all of the gap:
+
+- **Job binary reuse (image 41).** `run_spurs_job_context` was 11.7% of one core
+  against 3.1%: 70% of it copying the 58 KB geometry binary into the local store for
+  every job. On 1.00 the native driver vouches that the binary below 0xE400 stays
+  intact (`spurs_job_binary_clean_below`), so the next job on that lane copies only
+  the top. The 1.02 binary ends 0x180 lower (0xE500 against 0xE680) and so do its
+  globals (constant stores 0xE3F0-0xE420 against 0xE570-0xE5A0); the 1.02 native
+  path now vouches for 0xE280. `SPURS_JOB_BINARY_REUSE_CHECK=1` compared about
+  2 million reused image-41 prefixes in the menu: 0 mismatches. After the change the
+  three geometry lanes are within 1.3 points of US.
+- **Image 7 SIMD conversion.** 1.02 ran `buzz_image7_8638_native` at 8.2% against
+  1.7% for the SIMD path on US. The 1.02 leaf (0x8638) has the same live-in and
+  loop-carried registers, increments, exit test, shuffle tables and 16 stores as
+  the 1.00 leaf (0x86B8), but keeps the U coefficients in r105 and V in r104.
+  Symbolic evaluation of both lifts gives identical stored expressions with r104 and
+  r105 exchanged (and different ones without), so the admission now accepts that
+  order for the 0x8638 layout. The NEON bulk test passes for both layouts on the
+  Thor against each lift's exact oracle (64 full states, 183 rejections each), and
+  in-game compare mode (`buzzCompareImage7=true`, `SPU_DIRECT_HOPS=0`, because a
+  direct-hop reference runs past the loop exit) compared 240,000 calls, all through
+  the SIMD path, with 0 mismatches.
+
+The measured run after both changes started at 82 C (back-to-back runs), so its
+peak temperature does not compare with the 61.7 C start above.
 
 ## 2026-12-06: US 1.00 menu at the 30 FPS cap
 

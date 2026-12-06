@@ -3,6 +3,8 @@
 // coefficient registers r100..r106, shuffle tables, random YUV data. Also
 // checks that every guarded byte rejects without touching guest state and
 // that the generated-layout dispatch restores FPCR/FPSR.
+// IMAGE7_LAYOUT=0x8638 checks the 1.02 leaf instead (its oracle, r104/r105
+// holding V/U); test-image7-neon.sh selects it from the workspace.
 // Build: tests/scripts/test-image7-neon.sh.
 #include "native_image7_simd.h"
 #include "spu_scoped_rtz.h"
@@ -10,13 +12,19 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <utility>
 
 extern "C" {
 void buzz_image7_8638_oracle(spu_context*);
 void buzz_image7_run_layout(spu_context*, void (*)(spu_context*), void (*)(spu_context*), unsigned);
 SPU_THREAD_LOCAL void (*g_spu_trampoline_fn)(spu_context*);
 void spu_0006_at_007FF780_spu_func_00008FF0(spu_context*) {}
+void spu_0006_at_007E7500_spu_func_00008F70(spu_context*) {}
 }
+#ifndef IMAGE7_LAYOUT
+#define IMAGE7_LAYOUT 0x86b8
+#endif
+static constexpr bool update_layout = IMAGE7_LAYOUT == 0x8638;
 
 static const uint32_t registers[7][4] = {
     {0x00000000u, 0x00000000u, 0x65d55555u, 0x55555555u},
@@ -27,6 +35,12 @@ static const uint32_t registers[7][4] = {
     {0x3fcc49bau, 0xbf5020c5u, 0x00000000u, 0x3f800000u},
     {0x3f000000u, 0x3f000000u, 0x3f000000u, 0x00000000u},
 };
+// The layout under test: 1.02 exchanges the U (r104) and V (r105) rows.
+static void set_registers(spu_context& c, bool other_layout = false)
+{
+    memcpy(&c.gpr[100], registers, sizeof registers);
+    if (update_layout != other_layout) std::swap(c.gpr[104], c.gpr[105]);
+}
 static const unsigned table_addresses[] = {
     0xc9b0,0xc9c0,0xc9d0,0xc9e0,0xc9f0,0xca00,0xca10,0xca20,
     0xca90,0xcaa0,0xcab0,0xcac0,0xcad0,0xcae0,0xcaf0,0xcb00,
@@ -77,7 +91,7 @@ static uint64_t fp_bits()
 static unsigned admitted;
 static void fast(spu_context* c)
 {
-    assert(buzz_image7_simd::try_convert(c));
+    assert(buzz_image7_simd::try_convert(c, update_layout));
     ++admitted;
 }
 
@@ -88,7 +102,7 @@ int main()
     auto b = std::make_unique<spu_context>();
     *base = {};
     base->ls = base->ls_store;
-    base->pc = 0x86b8;
+    base->pc = IMAGE7_LAYOUT;
     base->image_id = 7;
     for (unsigned offset = 0; offset < SPU_LS_SIZE; offset += 4) {
         const uint32_t w = random32();
@@ -103,7 +117,7 @@ int main()
             reset(*a, *base);
             for (unsigned reg = 0; reg < 128; ++reg)
                 for (auto& word : a->gpr[reg]._u32) word = random32();
-            memcpy(&a->gpr[100], registers, sizeof registers);
+            set_registers(*a);
             a->gpr[109]._u32[0] = 32;
             a->gpr[110]._u32[0] = 16;
             a->gpr[112]._u32[0] = 0x1000 - 32;
@@ -142,7 +156,7 @@ int main()
         reset(*a, *base);
         for (unsigned reg = 0; reg < 128; ++reg)
             for (auto& word : a->gpr[reg]._u32) word = random32();
-        memcpy(&a->gpr[100], registers, sizeof registers);
+        set_registers(*a);
         a->gpr[109]._u32[0] = 0; a->gpr[110]._u32[0] = 0;
         a->gpr[112]._u32[0] = 0x1000; a->gpr[113]._u32[0] = 0x9000;
         a->gpr[114]._u32[0] = 0x11000; a->gpr[115]._u32[0] = 0x15000;
@@ -154,7 +168,7 @@ int main()
         const auto next = g_spu_trampoline_fn;
         g_spu_trampoline_fn = nullptr;
         const uint64_t incoming = fp_bits();
-        buzz_image7_run_layout(b.get(), buzz_image7_8638_oracle, buzz_image7_8638_native, 0x86b8);
+        buzz_image7_run_layout(b.get(), buzz_image7_8638_oracle, buzz_image7_8638_native, IMAGE7_LAYOUT);
         assert(fp_bits() == incoming && g_spu_trampoline_fn == next);
         equal(*a, *b);
     }
@@ -162,7 +176,7 @@ int main()
     // Every guarded coefficient/shuffle byte must reject with no mutation,
     // and the layout dispatch must still match the oracle through the fallback.
     reset(*a, *base);
-    memcpy(&a->gpr[100], registers, sizeof registers);
+    set_registers(*a);
     a->gpr[109]._u32[0] = 0; a->gpr[110]._u32[0] = 0;
     a->gpr[112]._u32[0] = 0x1000; a->gpr[113]._u32[0] = 0x9000;
     a->gpr[114]._u32[0] = 0x11000; a->gpr[115]._u32[0] = 0x15000;
@@ -174,16 +188,20 @@ int main()
         reset(*b, state);
         auto before = std::make_unique<spu_context>(*b);
         before->ls = before->ls_store;
-        assert(!buzz_image7_simd::try_convert(b.get()));
+        assert(!buzz_image7_simd::try_convert(b.get(), update_layout));
         equal(*before, *b);
         reset(*b, state);
         auto expect = std::make_unique<spu_context>(state);
         expect->ls = expect->ls_store;
         buzz_image7_8638_oracle(expect.get());
-        buzz_image7_run_layout(b.get(), buzz_image7_8638_oracle, buzz_image7_8638_native, 0x86b8);
+        buzz_image7_run_layout(b.get(), buzz_image7_8638_oracle, buzz_image7_8638_native, IMAGE7_LAYOUT);
         equal(*expect, *b);
         ++mutations;
     };
+    // The other layout's coefficient order must not be admitted.
+    reset(*a, *good);
+    set_registers(*a, true);
+    rejected(*a);
     for (unsigned byte = 0; byte < 7 * 16; byte += 3) {
         reset(*a, *good);
         reinterpret_cast<uint8_t*>(&a->gpr[100])[byte] ^= 1;
@@ -209,9 +227,9 @@ int main()
         case 7: a->gpr[108]._u32[0] = SPU_LS_SIZE - 16; break;
         }
         reset(*b, *a);
-        assert(!buzz_image7_simd::try_convert(b.get()));
+        assert(!buzz_image7_simd::try_convert(b.get(), update_layout));
         ++mutations;
     }
-    printf("PASS Image 7 NEON bulk: %u synthetic full states (%u admitted), 64 layout dispatches, "
-           "%u mutation-free rejections, FPCR restored\n", synthetic, admitted, mutations);
+    printf("PASS Image 7 NEON bulk (layout 0x%X): %u synthetic full states (%u admitted), 64 layout dispatches, "
+           "%u mutation-free rejections, FPCR restored\n", IMAGE7_LAYOUT, synthetic, admitted, mutations);
 }

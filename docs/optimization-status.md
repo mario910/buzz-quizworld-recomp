@@ -352,7 +352,8 @@ also passes correctness but yields no useful live FPS gain.
   reference, `1` native and `2` compare/reference-result mode. Availability is
   decided by generated source/ISA options, not the mode variable alone.
 - Newly generated Image7 wrappers enable [exact SIMD video conversion](steam-deck-video-simd.md)
-  for the pinned `0x86B8` layout on AVX2/FMA builds with LS debug hooks disabled.
+  for the pinned `0x86B8` (1.00) and `0x8638` (1.02, U/V registers exchanged) layouts on
+  AVX2/FMA and ARM64 builds with LS debug hooks disabled.
   `BUZZ_IMAGE7_SIMD=0` retains the original native leaf; older wrappers, other
   layouts and unsupported builds keep that leaf automatically. The measured
   CPU saving does not establish stable 30+ FPS on Deck.
