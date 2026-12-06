@@ -76,6 +76,14 @@ Before building, also run inside the EU 1.00 workspace:
   --fallback analysis/native-image40/spu_recomp.c --output analysis/native-image40 --in-place
 ```
 
+For update 1.02 on the AYN Thor use [mobile-cpu-update102.properties](profiles/mobile-cpu-update102.properties):
+the same selection with the native MPEG-1 decoder off. Run the three commands above
+inside the 1.02 workspace as well; their generators carry reviewed 1.02 profiles.
+It held the 30 FPS cap in the main menu on 2026-12-06 with the Turnip driver
+selected under **GPU**. With the system Adreno driver the GPU was 98% busy for the
+first 30 s of the menu (about 10 FPS); each application ID keeps its own driver
+choice, so a newly installed 1.02 APK starts on the system driver.
+
 The CPU policy keeps the game's threads on the four performance cores with
 three list workers (the prime core only added heat once the audio kernels ran
 NEON), and waits up to two seconds after focus for the full set before

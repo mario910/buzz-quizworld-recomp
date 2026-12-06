@@ -9,6 +9,28 @@ or driver changes were made. Tests used an application deadline and a separate
 device-local supervisor, stopping at 63 C on any watched CPU/GPU sensor.
 This is a conservative diagnostic threshold, not a manufacturer safety rating.
 
+## 2026-12-06: update 1.02 menu at the 30 FPS cap
+
+First device runs of the 1.02 APK (BCES00647 with its update, branch
+`perf/android-mobile-cpu`), default CPU policy, five red presses to the main menu,
+frame CSV window 54-84 s. Every run used the ordered slot join and native completion
+mode 2; no run blocked on the frame flag 0x701EB380.
+
+| Build and driver | Menu FPS | Median / P95 ms | CPU | Max temp |
+|---|---|---|---|---|
+| mobile-cpu plus settle, lock trim, lean PUT; system Adreno driver | 17.9-18.0 | 39 / 105 | - | - |
+| same, join and settle off at run time | 17.9 | 39 / 106 | - | - |
+| same build; Turnip v26.0.0 R8 | 24.5 | 41 / 51 | - | - |
+| mobile-cpu-update102 (EU Thor profile, CRI decoder off); Turnip | 29.9 | 33.3 / 37.0 | 281% | 93.5 C (61 C start) |
+
+With the system driver the first 30 s after the menu appears took about 102 ms per
+frame: the renderer drain waited about 86 ms per frame off-CPU while
+`gpu_busy_percentage` read 98%. Turnip brings that window to 22-24% GPU busy. The
+EU app had Turnip selected since 2026-11-08; the new application ID started on the
+system driver. The remaining CPU gap to EU 1.00 (241% in v28) comes from what 1.02
+still lacks: the native MPEG-1 decoder, the PPU kernels and the full host geometry
+pipeline (1.02 uses the Stage F adapter).
+
 ## 2026-12-03: EU 1.00 menu at the 30 FPS cap
 
 Branch `perf/android-mobile-cpu` at 092d225 plus the changes below, EU 1.00,
