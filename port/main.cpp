@@ -930,6 +930,9 @@ int main(int argc, char** argv)
     // may touch the function table or game hooks before it is loaded.
     if (const std::string error = buzz_game_module_load(); !error.empty()) {
         std::fprintf(stderr, "[boot] %s\n", error.c_str());
+        // No Vulkan driver has run: a missing or mismatched game module is
+        // not evidence that the selected app-private driver crashed.
+        if (const char* pending = std::getenv("BUZZ_ANDROID_GPU_PENDING")) std::remove(pending);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Buzz!", error.c_str(), nullptr);
         return 4;
     }

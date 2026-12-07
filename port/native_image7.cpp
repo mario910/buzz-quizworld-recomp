@@ -37,6 +37,9 @@ void buzz_image7_run_layout(spu_context* ctx, void (*reference)(spu_context*),
 #if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
 void buzz_image7_8638_native(spu_context*);
 #endif
+#ifdef BUZZ_ANDROID_GAME_MODULE
+void* buzz_game_module_symbol(const char* name);
+#endif
 }
 
 #if defined(BUZZ_IMAGE7_SIMD_AVX2) || defined(BUZZ_IMAGE7_SIMD_NEON)
@@ -89,7 +92,16 @@ inline void run_native(spu_context* ctx, void (*native)(spu_context*), unsigned 
     // temporaries and the U/V coefficient registers (r104/r105 swapped)
     // differ. try_convert checks the registers and tables of that layout at
     // run time, and the last iteration runs the leaf itself.
-    if (g_simd && native == buzz_image7_8638_native) {
+#ifdef BUZZ_ANDROID_GAME_MODULE
+    // The split module binds its own functions (-Bsymbolic-non-weak-functions): the
+    // wrapper passes the module's address, not the shell's trampoline.
+    static void* const module_leaf = buzz_game_module_symbol("buzz_image7_8638_native");
+    const bool leaf = native == buzz_image7_8638_native ||
+                      (module_leaf && reinterpret_cast<void*>(native) == module_leaf);
+#else
+    const bool leaf = native == buzz_image7_8638_native;
+#endif
+    if (g_simd && leaf) {
         if (layout_pc == 0x86b8) native = run_simd<0x86b8>;
         else if (layout_pc == 0x8638) native = run_simd<0x8638>;
     }

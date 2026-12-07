@@ -338,36 +338,55 @@ Startup failures before native logs are opened use the `Buzz` logcat tag.
 ### Experimental: shell APK with a device-built game module
 
 `-PbuzzGameModule=true` builds `libmain.so` as a shell: the runtime, renderer,
-input and UI, without the lifted game. Every source under `buzzWorkspace`
-(except the SDK-derived HLE NID table) moves to the `libbuzzgame` CMake target
-(`cmake/BuzzAndroidGameModule.cmake`). That target is `EXCLUDE_FROM_ALL`; it
-exists so `compile_commands.json` carries its exact compile commands. At start
-the shell loads `files/game/libbuzzgame.so` (`BUZZ_GAME_MODULE` overrides the
-path), copies the game's function table and forwards the few game functions
-the runtime calls (`port/game_module.cpp`). The shell is linked with
-`-z global` and the whole runtime archive, so the module resolves its runtime
-symbols, and header-defined weak globals, against the shell.
+input and UI, identical for EU 1.00, US 1.00 and 1.02. Everything that depends
+on the game version moves to the `libbuzzgame` CMake target
+(`cmake/BuzzAndroidGameModule.cmake`):
 
-Link the module against the shell's `libmain.so`:
+- every source under `buzzWorkspace` except the SDK-derived HLE NID table;
+- the port sources compiled differently for 1.02 (geometry job, image 38/39
+  adapters, host adapters, job corpus), with the version defines.
+
+That target is `EXCLUDE_FROM_ALL`; it exists so `compile_commands.json`
+carries its exact compile commands, and `ninja libbuzzgame` builds a reference
+module on the host.
+
+At start the activity reads `files/game/module.json` (`{"family": "..."}`) and
+exports `BUZZ_GAME_FAMILY` before `libmain.so` loads, so the startup defaults
+match the version. The shell then loads `files/game/libbuzzgame.so`
+(`BUZZ_GAME_MODULE` overrides the path), checks the module's
+`buzz_game_family` tag and copies its function table (`port/game_module.cpp`).
+The functions the shell calls in the module are listed in
+`cmake/BuzzAndroidGameModule.symbols`; each becomes an exported ARM64
+trampoline that jumps through a slot filled at load. A function the module
+lacks aborts with its name instead of jumping to address 0. The shell is
+linked with `-z global` and the whole runtime and zlib archives, so the module
+resolves its runtime symbols, and header-defined weak globals, against it.
+
+Link the module against the shell's `libmain.so`. `-Bsymbolic-non-weak-functions`
+is required: module constructors call module functions while `dlopen` runs,
+before the trampoline slots are filled.
 
 ```sh
-clang++ --target=aarch64-none-linux-android29 -fuse-ld=lld -shared \
-  -Wl,-soname,libbuzzgame.so -o libbuzzgame.so <game objects> \
-  -L<dir with libmain.so> -lmain -llog -static-libstdc++ -Wl,--gc-sections -Wl,--no-undefined
-adb shell run-as "$app" sh -c 'mkdir -p files/game && cp /data/local/tmp/libbuzzgame.so files/game/'
+clang++ --target=aarch64-none-linux-android29 -fuse-ld=lld -shared   -Wl,-soname,libbuzzgame.so -o libbuzzgame.so <module objects>   -L<dir with libmain.so> -lmain -llog -static-libstdc++   -Wl,-Bsymbolic-non-weak-functions -Wl,--gc-sections -Wl,--no-undefined
+adb shell run-as "$app" sh -c 'mkdir -p files/game && cp /data/local/tmp/libbuzzgame.so files/game/ &&
+  echo "{\"family\":\"quizworld-eu100\"}" > files/game/module.json'
 ```
 
-Results on the AYN Thor (US 1.00, `mobile-cpu`, menu run):
+Results on the AYN Thor (`mobile-cpu`, menu run). The split builds all used
+the same `libmain.so`, built from the EU workspace; the shell objects built
+from the three workspaces are identical. CPU is measured from 45 s.
 
-| Build | Shell APK | FPS | CPU | Notes |
+| Version | Split FPS | Split CPU | Monolithic FPS | Monolithic CPU |
 |---|---|---|---|---|
-| Split | 6.3 MB | 30.03 | 253.1% | module compiled and linked on the phone |
-| Monolithic | — | 30.03 | 249.9% | the same profile as one `libmain.so` |
+| EU 1.00 | 30.03 | 249.2% | 29.97 | 247.4% |
+| US 1.00 | 30.03 | 258.2% | 30.03 | 249.9% |
+| 1.02 | 30.00 | 257.5% | 29.97 | 252.8% |
 
-Compiling the 92 module sources on the phone with an on-device clang 21 took
+The US and 1.02 runs followed the EU run without a cooldown (86-87 C).
+Compiling the module sources on the phone with an on-device clang 21 took
 about 6 minutes (`-j6`); linking takes about 1 second. The shell is still
-configured from one game's workspace (`ppu_recomp.h`, family defines), so
-it is not yet a single APK for every game version.
+configured from one game's workspace (it reads `ppu_recomp.h` boilerplate and
+the HLE table from there); both are identical for the three versions.
 
 ## 6. Touch controls, Turnip and lifecycle
 

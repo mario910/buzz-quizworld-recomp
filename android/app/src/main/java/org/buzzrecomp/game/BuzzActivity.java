@@ -74,7 +74,23 @@ public class BuzzActivity extends SDLActivity {
         android.util.Log.i("Buzz", "Diagnostic process deadline armed: " + seconds + " seconds");
     }
 
+    // Split build: files/game/module.json names the game version of the
+    // device-built module. The shell's startup defaults read it from the
+    // environment while libmain loads, so it is set before loading.
+    private void exportGameFamily() {
+        File manifest = new File(new File(getFilesDir(), "game"), "module.json");
+        if (!manifest.isFile()) return;
+        try {
+            String text = new String(Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8);
+            String family = new JSONObject(text).getString("family");
+            android.system.Os.setenv("BUZZ_GAME_FAMILY", family, true);
+        } catch (Exception error) {
+            android.util.Log.w("Buzz", "Unreadable game module manifest: " + error);
+        }
+    }
+
     @Override public void loadLibraries() {
+        exportGameFamily();
         super.loadLibraries();
         nativeReady = true;
         // SDL2 also reads its orientation hint on Android. A resizable Vulkan

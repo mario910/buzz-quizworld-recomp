@@ -1,9 +1,13 @@
-// Android split build: the APK shell carries the runtime and UI; the lifted
-// game is a separate libbuzzgame.so built on the device from the user's own
-// copy (BuzzPrepare). The runtime needs only a handful of game symbols; they
-// are reached through this bridge, which the shell exports so the module's own
-// references (address comparisons, trampolines) see the same addresses.
-//
+// Android split build: the APK shell carries the runtime and UI; the game is
+// a separate libbuzzgame.so built on the device from the user's own copy
+// (BuzzPrepare). The shell reaches the module through:
+//   - generated trampolines (cmake/BuzzAndroidGameModule.symbols): exported
+//     functions that jump through buzz_game_bridge_slots, filled here. The
+//     module is linked with -Bsymbolic-non-weak-functions, so its own calls (including
+//     those from its constructors, which run inside dlopen before the slots
+//     are filled) bind directly to its definitions. A shell comparison against
+//     a module function address uses buzz_game_module_symbol;
+//   - a copy of the lifted function table for the runtime's readers.
 // The module links against libmain.so. libmain is linked with -z global so it
 // sits in the global lookup group: weak globals defined in shared headers
 // (SPU probes, ps3_vm_watch_hook, ...) then resolve to one shell copy.
@@ -16,46 +20,35 @@
 #include <SDL.h>
 #include <android/log.h>
 
+extern "C" {
+extern void* buzz_game_bridge_slots[];
+extern const unsigned buzz_game_bridge_count;
+extern const char* const buzz_game_bridge_names[];
+}
+
 namespace {
 
 void* g_module = nullptr;
 
-struct Forward { const char* name; void* fn; };
+struct FuncEntry { uint64_t addr; void (*func)(void*); const char* name; };
 
-// Keep in step with the shell stubs below.
-Forward g_forwards[] = {
-    {"buzz_register_overrides", nullptr},
-    {"ps3_load_prx_modules", nullptr},
-    {"buzz_edge_stats", nullptr},
-    {"buzz_image7_8638_native", nullptr},
-    {"buzz_job_6eba_spu_func_00000BF8", nullptr},
-    {"buzz_job_6eba_spu_func_00000D04", nullptr},
-    {"buzz_job_6eba_spu_func_00002780", nullptr},
-    {"buzz_job_6eba_spu_func_00002C00", nullptr},
-    {"buzz_job_6eba_spu_func_00007118", nullptr},
-    {"buzz_job_6eba_spu_func_00007DF8", nullptr},
-};
-enum { kRegisterOverrides, kLoadPrx, kEdgeStats, kImage7, kJobBF8, kJobD04,
-       kJob2780, kJob2C00, kJob7118, kJob7DF8 };
+} // namespace
 
-[[noreturn]] void missing(const char* name)
+// A trampoline whose function the module does not define lands here with its
+// slot index in x17 (the trampolines set it; x16/x17 are free at calls).
+extern "C" [[noreturn]] void buzz_game_bridge_missing_index(unsigned index)
 {
+    const char* name = index < buzz_game_bridge_count ? buzz_game_bridge_names[index] : "?";
     __android_log_print(ANDROID_LOG_FATAL, "BuzzGame", "game module lacks %s", name);
     fprintf(stderr, "[game-module] game module lacks %s\n", name);
     abort();
 }
 
-template <typename F>
-F target(int index)
+extern "C" __attribute__((naked)) void buzz_game_bridge_missing()
 {
-    void* fn = g_forwards[index].fn;
-    if (!fn) missing(g_forwards[index].name);
-    return reinterpret_cast<F>(fn);
+    __asm__ volatile("mov w0, w17\n"
+                     "b buzz_game_bridge_missing_index\n");
 }
-
-struct FuncEntry { uint64_t addr; void (*func)(void*); const char* name; };
-
-} // namespace
 
 // The shell's function_table users are compiled with function_table renamed
 // to these (see BuzzAndroidGameModule.cmake). The module's table is copied
@@ -64,20 +57,12 @@ enum : uint64_t { kFunctionTableCapacity = 65536 };
 extern "C" {
 FuncEntry buzz_shell_function_table[kFunctionTableCapacity + 1];
 uint64_t buzz_shell_function_table_count;
-
-void buzz_register_overrides(void) { target<void (*)(void)>(kRegisterOverrides)(); }
-void ps3_load_prx_modules(void) { target<void (*)(void)>(kLoadPrx)(); }
-void buzz_edge_stats(unsigned* jobs, unsigned long long* bytes)
-{
-    target<void (*)(unsigned*, unsigned long long*)>(kEdgeStats)(jobs, bytes);
 }
-void buzz_image7_8638_native(void* ctx) { target<void (*)(void*)>(kImage7)(ctx); }
-void buzz_job_6eba_spu_func_00000BF8(void* ctx) { target<void (*)(void*)>(kJobBF8)(ctx); }
-void buzz_job_6eba_spu_func_00000D04(void* ctx) { target<void (*)(void*)>(kJobD04)(ctx); }
-void buzz_job_6eba_spu_func_00002780(void* ctx) { target<void (*)(void*)>(kJob2780)(ctx); }
-void buzz_job_6eba_spu_func_00002C00(void* ctx) { target<void (*)(void*)>(kJob2C00)(ctx); }
-void buzz_job_6eba_spu_func_00007118(void* ctx) { target<void (*)(void*)>(kJob7118)(ctx); }
-void buzz_job_6eba_spu_func_00007DF8(void* ctx) { target<void (*)(void*)>(kJob7DF8)(ctx); }
+
+// The module's own definition of a symbol (after a successful load).
+extern "C" void* buzz_game_module_symbol(const char* name)
+{
+    return g_module ? dlsym(g_module, name) : nullptr;
 }
 
 // Returns an empty string on success, otherwise a message for the user.
@@ -98,6 +83,15 @@ std::string buzz_game_module_load()
     g_module = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!g_module) return std::string("Cannot load the game module: ") + dlerror();
 
+    // runtime_defaults chose its version-specific defaults from
+    // BUZZ_GAME_FAMILY before any constructor ran; it must name this module.
+    const char* built = static_cast<const char*>(dlsym(g_module, "buzz_game_family"));
+    const char* started = getenv("BUZZ_GAME_FAMILY");
+    if (!built) return "The game module carries no game version tag.";
+    if (!started || strcmp(built, started) != 0)
+        return std::string("The game module was built for ") + built + " but the app started as " +
+               (started ? started : "(no version)") + ".";
+
     const auto* table = static_cast<const FuncEntry*>(dlsym(g_module, "function_table"));
     const auto* count = static_cast<const uint64_t*>(dlsym(g_module, "function_table_count"));
     if (!table || !count) return "The game module has no function table.";
@@ -105,22 +99,25 @@ std::string buzz_game_module_load()
     memcpy(buzz_shell_function_table, table, (*count + 1) * sizeof(FuncEntry));
     buzz_shell_function_table_count = *count;
 
+    // dlsym on the module handle searches the module first, then its
+    // dependencies -- the shell itself, whose trampoline must never fill its
+    // own slot.
     Dl_info self{};
-    dladdr(reinterpret_cast<void*>(&missing), &self);
+    dladdr(reinterpret_cast<void*>(&buzz_game_bridge_missing_index), &self);
     unsigned resolved = 0;
-    for (auto& f : g_forwards) {
-        f.fn = dlsym(g_module, f.name);
-        // dlsym on the module handle starts at the module itself; never the stub.
-        if (f.fn) {
-            Dl_info info{};
-            if (dladdr(f.fn, &info) && info.dli_fbase == self.dli_fbase) f.fn = nullptr;
-            else ++resolved;
-        }
+    std::string missing;
+    for (unsigned i = 0; i < buzz_game_bridge_count; ++i) {
+        void* fn = dlsym(g_module, buzz_game_bridge_names[i]);
+        Dl_info info{};
+        if (fn && dladdr(fn, &info) && info.dli_fbase == self.dli_fbase) fn = nullptr;
+        if (fn) ++resolved;
+        else missing += std::string(missing.empty() ? "" : ", ") + buzz_game_bridge_names[i];
+        buzz_game_bridge_slots[i] = fn ? fn : reinterpret_cast<void*>(&buzz_game_bridge_missing);
     }
-    fprintf(stderr, "[game-module] loaded %s: %llu functions, %u/%zu bridge symbols\n",
-            path.c_str(), (unsigned long long)*count, resolved,
-            sizeof(g_forwards) / sizeof(g_forwards[0]));
-    if (!g_forwards[kRegisterOverrides].fn || !g_forwards[kLoadPrx].fn)
+    fprintf(stderr, "[game-module] loaded %s (%s): %llu functions, %u/%u bridge symbols%s%s\n",
+            path.c_str(), built, (unsigned long long)*count, resolved, buzz_game_bridge_count,
+            missing.empty() ? "" : "; absent: ", missing.c_str());
+    if (!dlsym(g_module, "buzz_register_overrides") || !dlsym(g_module, "ps3_load_prx_modules"))
         return "The game module is incomplete.";
     return {};
 }
