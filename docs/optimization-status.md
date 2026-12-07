@@ -427,6 +427,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_AUDIO_COMPRESSOR_NEON` | `OFF` | Scoped checked NEON arithmetic in the reviewed audio DSP leaves ([source](../port/CMakeLists.txt)) |
 | `BUZZ_SPU_WRCH_FASTPATH` | `OFF` | Inline the MFC parameter channel writes in lifted SPU code (exact; no gain, invalidates lifted PGO counts) ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_LIMIT_EXPORTS` | `ON` | Expose only the Android JNI/SDL entry points, not lifted code or static dependency internals ([source](../port/CMakeLists.txt)) |
+| `BUZZ_ANDROID_GAME_MODULE` | `OFF` | Build libmain as the APK shell; the lifted game becomes libbuzzgame.so, built on the device ([source](../port/CMakeLists.txt)) |
 | `PORT_SPU_LS_DEBUG_HOOKS` | `${spu_probe_default}` | Keep SPU_LS_WATCH/SPU_SMC_WATCH probes in lifted SPU images ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_SPU_FLOAT` | `OFF` | Native RZ/FMA for the audited single-precision geometry image only ([source](../port/CMakeLists.txt)) |
 | `PORT_RTZ_RESULT_GUARD` | `OFF` | Experimental result classification instead of operand exponent checks; same exact lane repair ([source](../port/CMakeLists.txt)) |
@@ -527,6 +528,7 @@ uses the default column. Paths (`buzzWorkspace`, `sdlSource`) are required separ
 | `buzzNativeImage39Bounds` | `false` | `false` | `true` |
 | `buzzNeonGeometry` | `false` | `false` | `false` |
 | `buzzNeonGeometryDriver` | `false` | `true` | `true` |
+| `buzzGameModule` | `false` | `false` | `false` |
 | `buzzNeonHostGeometry` | `false` | `true` | `true` |
 | `buzzNeonVideoIdct` | `false` | `true` | `true` |
 | `buzzRendererCpuRefinements` | `false` | `true` | `true` |
