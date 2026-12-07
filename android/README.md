@@ -367,7 +367,10 @@ is required: module constructors call module functions while `dlopen` runs,
 before the trampoline slots are filled.
 
 ```sh
-clang++ --target=aarch64-none-linux-android29 -fuse-ld=lld -shared   -Wl,-soname,libbuzzgame.so -o libbuzzgame.so <module objects>   -L<dir with libmain.so> -lmain -llog -static-libstdc++   -Wl,-Bsymbolic-non-weak-functions -Wl,--gc-sections -Wl,--no-undefined
+clang++ --target=aarch64-none-linux-android29 -fuse-ld=lld -shared \
+  -Wl,-soname,libbuzzgame.so -o libbuzzgame.so <module objects> \
+  -L<dir with libmain.so> -lmain -llog -static-libstdc++ \
+  -Wl,-Bsymbolic-non-weak-functions -Wl,--gc-sections -Wl,--no-undefined
 adb shell run-as "$app" sh -c 'mkdir -p files/game && cp /data/local/tmp/libbuzzgame.so files/game/ &&
   echo "{\"family\":\"quizworld-eu100\"}" > files/game/module.json'
 ```
