@@ -8,6 +8,13 @@ inline const char* buzz_system_ui_font()
 {
 #ifdef _WIN32
     static const char* const candidates[]={"C:/Windows/Fonts/segoeui.ttf"};
+#elif defined(__ANDROID__)
+    // Static Roboto first: newer releases ship Roboto-Regular as a variable font.
+    static const char* const candidates[]={
+        "/system/fonts/RobotoStatic-Regular.ttf",
+        "/system/fonts/Roboto-Regular.ttf",
+        "/system/fonts/DroidSans.ttf",
+    };
 #else
     // Debian/Ubuntu, Arch/SteamOS, Fedora, then DejaVu and GNOME defaults.
     static const char* const candidates[]={

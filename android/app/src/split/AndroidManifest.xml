@@ -20,5 +20,10 @@
         <!-- BuzzPrepare (libbuzzprepare.so) runs here; the process ends with each command. -->
         <service android:name="org.buzzrecomp.game.PrepareService" android:process=":prepare"
             android:exported="false" />
+        <!-- "Restart game" in the settings menu: relaunches the game once its process has exited. -->
+        <activity android:name="org.buzzrecomp.game.RestartActivity" android:process=":restart"
+            android:taskAffinity="${applicationId}.restart"
+            android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

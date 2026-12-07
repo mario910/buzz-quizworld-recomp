@@ -38,6 +38,8 @@ public:
 // Settings page rows. Display (window/swapchain) size and the internal
 // render resolution are separate rows: one is live, one needs a restart.
 enum SettingsRow {row_volume,row_frame_lock,row_performance_overlay,row_display_mode,row_window_size,row_render_scale,row_upscaler,row_sharpness,row_texture_replace,row_texture_dump,row_texture_auto,row_studio_reflections,row_studio_bloom,row_studio_audience,row_offline,
+    // Android only: the GPU driver belongs with the graphics settings.
+    row_gpu_driver,row_gpu_install,row_gpu_remove,
     row_save,row_return,row_quit,row_settings_count};
 // Cycle a window size through Default (0x0), the presets and, when the
 // current size is none of those, that custom size kept in its place.
@@ -63,6 +65,7 @@ inline unsigned next_render_scale(unsigned current,int direction){
 class MenuModel {
     bool studio_controls_;
     int trophy_count_;
+    bool mobile_; // Android: no window rows or texture folders; GPU driver rows
     bool opened_=false;
     MenuPage page_=MenuPage::settings;
     MenuTab tab_=MenuTab::general;
@@ -71,9 +74,12 @@ class MenuModel {
     inline static constexpr SettingsRow general_rows_[]={row_volume,row_frame_lock,row_performance_overlay,row_offline};
     inline static constexpr SettingsRow display_rows_[]={row_display_mode,row_window_size,row_render_scale,row_upscaler,row_sharpness};
     inline static constexpr SettingsRow graphics_rows_[]={row_texture_replace,row_texture_dump,row_texture_auto,row_studio_reflections,row_studio_bloom,row_studio_audience};
+    inline static constexpr SettingsRow mobile_display_rows_[]={row_render_scale,row_upscaler,row_sharpness};
+    inline static constexpr SettingsRow mobile_graphics_rows_[]={row_gpu_driver,row_gpu_install,row_gpu_remove,row_studio_reflections,row_studio_bloom,row_studio_audience};
 public:
-    explicit MenuModel(bool studio_controls,int trophy_count=0)
-        :studio_controls_(studio_controls),trophy_count_(trophy_count) {}
+    explicit MenuModel(bool studio_controls,int trophy_count=0,bool mobile=false)
+        :studio_controls_(studio_controls),trophy_count_(trophy_count),mobile_(mobile) {}
+    bool mobile()const{return mobile_;}
     bool open()const{return opened_;}
     MenuPage page()const{return page_;}
     MenuTab tab()const{return tab_;}
@@ -92,11 +98,12 @@ public:
     }
     int selection()const{return selection_;}
     int option_rows()const{
-        if(page_==MenuPage::settings)return tab_==MenuTab::display?5:tab_==MenuTab::graphics?(studio_controls_?6:3):4;
+        if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:5):tab_==MenuTab::graphics?(studio_controls_?6:3):4;
         if(page_==MenuPage::trophies)return trophy_count_;
-        return page_==MenuPage::controllers?4:page_==MenuPage::phones?5:
+        // Mobile: Controls adds the on-screen buzzer row, Quit adds Restart.
+        return page_==MenuPage::controllers?(mobile_?5:4):page_==MenuPage::phones?5:
             page_==MenuPage::bindings?8:
-            page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:2;
+            page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:(mobile_?3:2);
     }
     int rows()const{return option_rows()+(root()?3:0);}
     // Stable setting/action IDs are separate from the short visible row index.
@@ -105,6 +112,7 @@ public:
         if(root()&&row>=option_rows())return row_save+(row-option_rows());
         if(page_!=MenuPage::settings)return -1;
         if(row<0||row>=option_rows())return -1;
+        if(mobile_)return tab_==MenuTab::display?mobile_display_rows_[row]:tab_==MenuTab::graphics?mobile_graphics_rows_[row]:general_rows_[row];
         return tab_==MenuTab::display?display_rows_[row]:tab_==MenuTab::graphics?graphics_rows_[row]:general_rows_[row];
     }
     void select(int row){selection_=std::clamp(row,0,rows()-1);tabs_focused_=false;}

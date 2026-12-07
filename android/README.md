@@ -65,8 +65,8 @@ Besides the reference29 options it selects:
 | `buzzSpuRecords` | NEON radix and record kernels of the job-chain images 2b4b and 6874 (neutral on the Thor). |
 | `buzzNativeOptimization=2` | Non-generated native sources at `-O2`. |
 
-These need the BuzzPrepare Android adapters from step 3 below. Select the Turnip driver under
-**GPU** for each application ID: a newly installed APK starts on the system Adreno
+These need the BuzzPrepare Android adapters from step 3 below. Select the Turnip driver in
+**Settings > Graphics** for each application ID: a newly installed APK starts on the system Adreno
 driver, with which the GPU was 98% busy for the first 30 s of the 1.02 menu (about
 10 FPS).
 
@@ -447,6 +447,19 @@ gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain 
   `files/runtime`, then builds the module.
 - Debug builds run it unattended:
   `am start -n $app/.SetupActivity --es buzz_prepare_game ISO --es buzz_prepare_firmware PUP`.
+- The launcher is the app's home screen: the game's state with the one next
+  step (prepare, build or play), readable progress with the log under
+  **Show details**, and **Prepare again** for another disc or version. A new
+  preparation keeps saves (`dev_hdd0/home`), trophies, `pc-settings.ini`,
+  `input-settings.ini`, phone pairings and custom question packs.
+- **Question packs** (right-hand side) installs Question Studio packs
+  (`LANGPACKnnnn.edat`, numbers 101 and up) into
+  `dev_hdd0/game/<title>/USRDIR/PACKnnnn/` and removes them. Like Studio's
+  installer it checks the name, the stored ZIP, the pack's scripts and the
+  pack number and language in every question database, and asks before
+  replacing an installed pack. It does not compare category ranges; Studio
+  assigns distinct ones. Encrypted Store packs (NPD) still need Studio on PC.
+  Packs are turned on or off in the game (Extras > Manage Quiz Packs).
 
 On the Thor, from the EU 1.00 retail ISO (7.9 GB) and firmware, preparation
 took 12.5 minutes (4 fingerprinting, 4.5 extracting, 2.5 generating) and the
@@ -464,18 +477,39 @@ the HLE table from there); both are identical for the three versions.
 
 The right-hand local buzzer has the physical order **red BUZZ, blue, orange,
 green, yellow**. `P1` selects a player from the configured 4 or 8. Multitouch
-is supported; focus loss, pause and menu opening release held inputs. `Menu`
-or Android Back opens game settings. `GPU` manages drivers and buzzer visibility.
-The app keeps the display awake while foregrounded and uses landscape orientation.
+is supported; focus loss, pause and menu opening release held inputs. The menu
+button (top left) or Android Back opens the settings. The app keeps the display
+awake while foregrounded and uses landscape orientation.
 
-Use `GPU → Options → Import driver from ZIP…` for an ADPKG with `meta.json`,
-its ARM64 `libraryName` and dependencies at the archive root. The importer
-validates metadata/API, ELF architecture, paths, duplicates and expanded size
-(up to 256 MiB), then selects the validated private installation. Restart the
-process to activate a new driver or return to the system driver. The app does
-not download or bundle drivers. If a selected driver fails before its first
-presented frame, the following launch falls back to the system driver; failures
-after the first frame require manual selection of the system driver.
+The on-screen controls hide when unused (**Settings > Controls > On-screen
+buzzers**): by default any touch shows them, and six idle seconds or input from
+a controller (the handheld's own buttons count) hides them. **Always shown**
+keeps them; **Off** removes the buzzers. The arrow beside `P1` hides the
+buzzers; the **BUZZ** tab at the right edge brings them back.
+
+The settings menu uses the whole screen on Android, sized from the display
+density (touch rows of at least 48 dp), and lists scroll by dragging. Android
+has no window size, display mode or texture-folder rows; **Quit game...**
+also offers **Restart game**, for changes that apply at the next start.
+
+Phone buzzers work as on PC (**Settings > Phones > Host phone buzzers**): other
+phones on the same Wi-Fi open the shown address or QR code in a browser, then
+press a button on the game's player screen to join. If there is no shared
+Wi-Fi, turn on the device's hotspot and connect the phones to it. Tested on the
+reference device: joining, BUZZ and colour buttons, about 60-70 ms round trip.
+
+GPU drivers are in **Settings > Graphics**. **Install GPU driver from ZIP...**
+takes an AdrenoTools package (ADPKG) with `meta.json`, its ARM64 `libraryName`
+and dependencies at the archive root. The importer validates metadata/API, ELF
+architecture, paths, duplicates and expanded size (up to 256 MiB), copies it
+into the app (`files/drivers/<id>`; the ZIP can be deleted) and selects it; an
+identical driver already installed is reused. **GPU driver** switches between
+the system driver and every installed one, and **Remove** deletes the shown
+one unless this run uses it. A change applies from the next start (Restart
+game). The app does not download or bundle drivers. If a selected driver fails
+before its first presented frame, the following launch falls back to the
+system driver; failures after the first frame require manual selection of the
+system driver.
 
 Custom loading uses pinned libadrenotools without root; SDL and RSX share the
 same forwarding loader. Hook libraries are packaged separately from the app's
