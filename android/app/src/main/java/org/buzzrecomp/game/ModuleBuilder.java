@@ -95,7 +95,7 @@ final class ModuleBuilder {
     }
 
     /** Unpacks the module kit once per installed APK. */
-    private File kit() throws IOException, BuildException {
+    File kit() throws IOException, BuildException {
         File kit = new File(context.getFilesDir(), "module-kit");
         File stamp = new File(kit, ".stamp");
         String current = shellStamp(context);

@@ -72,6 +72,12 @@ def toolchain = providers.gradleProperty('buzzToolchain').map { file(it).canonic
 if (gameModule && (toolchain == null || !new File(toolchain, 'jniLibs/arm64-v8a/libclang.so').exists())) {
     throw new GradleException('Split builds need -PbuzzToolchain=DIR from tools/android/build-toolchain.sh.')
 }
+// tools/android/build-prepare.sh output: libbuzzprepare.so (BuzzPrepare), Qt for
+// Android Core/Network and libc++_shared, plus Qt's Java classes Qt Core needs.
+def prepare = providers.gradleProperty('buzzPrepare').map { file(it).canonicalFile }.orNull
+if (gameModule && (prepare == null || !new File(prepare, 'jniLibs/arm64-v8a/libbuzzprepare.so').exists())) {
+    throw new GradleException('Split builds need -PbuzzPrepare=DIR from tools/android/build-prepare.sh.')
+}
 def repoRoot = rootProject.projectDir.parentFile
 // Everything the device needs besides the BuzzPrepare workspace. Only
 // repository sources go into src/; port/recompiled and port/spu (lifted game
@@ -79,12 +85,14 @@ def repoRoot = rootProject.projectDir.parentFile
 def moduleKit = tasks.register('moduleKit', Zip) {
     archiveFileName = 'buzz-module-kit.zip'
     destinationDirectory = layout.buildDirectory.dir('generated/module-kit')
+    // Top-level port files only: BuzzPrepare reads its templates and headers here.
     from(new File(repoRoot, 'port')) {
-        include '*.h', '*.hpp', '*.inc', '*.cpp', '*.c'
+        include '*'
         into 'src/port'
     }
+    // libs/**: the module includes the headers; BuzzPrepare reads the SDK sources for the HLE table.
     from(new File(repoRoot, 'ps3recomp')) {
-        include 'include/**', 'runtime/**/*.h', 'runtime/**/*.hpp', 'runtime/**/*.inc', 'libs/**/*.h'
+        include 'include/**', 'runtime/**/*.h', 'runtime/**/*.hpp', 'runtime/**/*.inc', 'libs/**'
         into 'src/ps3recomp'
     }
     from(new File(repoRoot, 'third_party/zlib')) {
@@ -297,6 +305,13 @@ android {
         sourceSets.main.manifest.srcFile 'src/split/AndroidManifest.xml'
         sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/module-kit'))
         sourceSets.main.jniLibs.srcDir(new File(toolchain, 'jniLibs'))
+        sourceSets.main.jniLibs.srcDir(new File(prepare, 'jniLibs'))
     }
     packagingOptions { jniLibs { useLegacyPackaging = true } }
+}
+
+dependencies {
+    if (gameModule) {
+        implementation files(new File(prepare, 'jar/Qt6Android.jar'))
+    }
 }

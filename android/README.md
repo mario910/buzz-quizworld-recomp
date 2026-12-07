@@ -417,8 +417,44 @@ gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain 
 
 On the Thor (EU 1.00 workspace copied into `files/workspace`), the app built
 the module in 444 s: 98 units at 4 jobs, then a 1-second link. That module ran
-the menu at 30.03 FPS and 248.8% CPU, matching the host-built one. BuzzPrepare
-itself does not run on the phone yet, so the workspace still comes from a PC.
+the menu at 30.03 FPS and 248.8% CPU, matching the host-built one.
+
+#### Preparing the game on the phone
+
+The split APK also carries BuzzPrepare, so a user needs only the APK, their
+disc image and the PS3 firmware, as with BuzzSetup on PC:
+
+```sh
+# Qt 6.8 for Android arm64-v8a (qtbase) and the same Qt for Linux x86_64 (qtbase + icu):
+tools/android/build-prepare.sh "$NDK" "$QT_ANDROID" "$QT_HOST" /var/tmp/buzz-prepare-build /var/tmp/buzz-prepare
+gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain \
+  -PbuzzPrepare=/var/tmp/buzz-prepare ... :app:assembleDebug
+```
+
+- Qt for Android needs the app's Java VM, so BuzzPrepare is built
+  `-DBUZZ_PREPARE_CLI_ONLY=ON` as `libbuzzprepare.so`. `PrepareService` runs
+  one command line in its own `:prepare` process (`android_entry.cpp`), with
+  `Qt6Android.jar` for Qt Core's JNI setup.
+- AES is built in (`aes_builtin.cpp`: ARMv8 AES instructions, reference code
+  elsewhere; `preparation-aes` known-answer test). The pinned HTTPS downloads
+  (shared keys, disc key catalog) go through Java; C++ still checks size and
+  SHA-256.
+- "Prepare from disc" picks the ISO and `PS3UPDAT.PUP` with the system file
+  picker and passes them as `/proc/self/fd/N`, so the disc is not copied.
+  `BuzzPrepare --prepare-android ROOT` imports them, generates the sources and
+  the ARM64 adapters (`ROOT/workspace`), and moves the disc, firmware and ELF
+  into `ROOT/runtime`. The app installs both as `files/workspace` and
+  `files/runtime`, then builds the module.
+- Debug builds run it unattended:
+  `am start -n $app/.SetupActivity --es buzz_prepare_game ISO --es buzz_prepare_firmware PUP`.
+
+On the Thor, from the EU 1.00 retail ISO (7.9 GB) and firmware, preparation
+took 12.5 minutes (4 fingerprinting, 4.5 extracting, 2.5 generating) and the
+module build 381 s. All 189 workspace files are byte-identical to the PC's
+BuzzPrepare output. The menu ran at 30.00 FPS and 249.2% CPU. The picker path
+(`/proc/self/fd`) is not yet tested on the device; the unattended run used
+files in the app's external folder. The Thor runs SELinux permissive, so an
+enforcing phone may still show differences.
 
 The shell is still
 configured from one game's workspace (it reads `ppu_recomp.h` boilerplate and

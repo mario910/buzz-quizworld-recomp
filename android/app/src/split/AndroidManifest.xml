@@ -17,5 +17,8 @@
         <activity android:name="org.buzzrecomp.game.BuzzActivity" android:exported="true"
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|density|locale|layoutDirection|fontScale|touchscreen|colorMode" />
+        <!-- BuzzPrepare (libbuzzprepare.so) runs here; the process ends with each command. -->
+        <service android:name="org.buzzrecomp.game.PrepareService" android:process=":prepare"
+            android:exported="false" />
     </application>
 </manifest>

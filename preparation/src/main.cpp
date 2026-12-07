@@ -1,5 +1,7 @@
 #include "disc.h"
+#ifndef BUZZ_PREPARE_CLI_ONLY
 #include "wizard.h"
+#endif
 #include "system_keys.h"
 #include "windows_child_process.h"
 #include "install_folders.h"
@@ -78,11 +80,21 @@ QString newBuildSession(const QDir &project) {
 }
 } // namespace
 
+#ifdef BUZZ_PREPARE_LIBRARY
+// Android: the app runs BuzzPrepare in its own process (Qt for Android needs the
+// Java VM), through android_entry.cpp.
+extern "C" int buzz_prepare_main(int argc, char **argv) {
+#else
 int main(int argc, char **argv) {
+#endif
+#ifndef BUZZ_PREPARE_CLI_ONLY
     if (argc == 1) return runPreparationWizard(argc, argv);
+#endif
+    // Set before construction: Qt for Android otherwise reads the version from the
+    // Android package through JNI, which a command-line process does not have.
+    QCoreApplication::setApplicationName("BuzzPrepare");
+    QCoreApplication::setApplicationVersion(BUZZ_PREPARE_VERSION);
     QCoreApplication app(argc, argv);
-    app.setApplicationName("BuzzPrepare");
-    app.setApplicationVersion(BUZZ_PREPARE_VERSION);
     QCommandLineParser parser;
     parser.setApplicationDescription(
         "Native preparation commands. Start without arguments to open the wizard.");
@@ -141,14 +153,17 @@ int main(int argc, char **argv) {
          QCommandLineOption("keys", "Local private key file (values are never logged).", "file"),
          QCommandLineOption("download-shared-keys", "Download and verify the shared PS3 key sources.", "project"),
          QCommandLineOption("out", "Output file/directory.", "path"),
-         QCommandLineOption("title-id", "Expected disc title ID.", "id", "BCES00647")});
+         QCommandLineOption("title-id", "Expected disc title ID.", "id", "BCES00647"),
+         QCommandLineOption("prepare-android",
+                            "Import --game with --firmware and publish DIR/workspace and DIR/runtime for Android.",
+                            "directory")});
 #ifdef Q_OS_WIN
     parser.addOptions({
         QCommandLineOption("launcher-play", "Start the prepared Windows game."),
         QCommandLineOption("launcher-prepare", "Prepare or update the game for RecompLauncher."),
-        QCommandLineOption("game", "Local PS3 disc image or extracted game folder.", "path"),
     });
 #endif
+    parser.addOption(QCommandLineOption("game", "Local PS3 disc image or extracted game folder.", "path"));
     parser.process(app);
     std::signal(SIGINT, interrupt);
     std::signal(SIGTERM, interrupt);
@@ -268,10 +283,10 @@ int main(int argc, char **argv) {
                           int(parser.isSet("lift-spu-raw-jobs")) + int(parser.isSet("lift-multistream")) +
                           int(parser.isSet("generate-hle-nids")) + int(parser.isSet("lift-ppu")) +
                           int(parser.isSet("generate-game")) + int(parser.isSet("optimize-game")) + int(parser.isSet("build-game")) + int(parser.isSet("rebuild-game")) +
-                          int(parser.isSet("install-upscaler"));
+                          int(parser.isSet("install-upscaler")) + int(parser.isSet("prepare-android"));
         prepare::require(modes == 1, "Select exactly one native import/validation operation.");
         prepare::require(!parser.isSet("disc-key-file") || parser.isSet("import-game") || parser.isSet("build-game") ||
-                             parser.isSet("inspect-iso") || parser.isSet("extract-iso"),
+                             parser.isSet("inspect-iso") || parser.isSet("extract-iso") || parser.isSet("prepare-android"),
                          "--disc-key-file requires a native ISO operation.");
         prepare::require(!parser.isSet("show-lowering") || parser.isSet("decode-ppu"),
                          "--show-lowering requires --decode-ppu.");
@@ -280,7 +295,8 @@ int main(int argc, char **argv) {
                          "--allow-incomplete-ppu and --ppu-code-end require --lift-ppu.");
         const auto out = parser.value("out");
         prepare::require(!parser.isSet("target") || parser.isSet("optimize-game"), "--target requires --optimize-game.");
-        prepare::require(!parser.isSet("port-sources") || parser.isSet("generate-game") || parser.isSet("optimize-game"),
+        prepare::require(!parser.isSet("port-sources") || parser.isSet("generate-game") || parser.isSet("optimize-game") ||
+                             parser.isSet("prepare-android"),
                          "--port-sources requires --generate-game or --optimize-game.");
         prepare::require(!parser.isSet("upscaler-archive") || parser.isSet("install-upscaler"),
                          "--upscaler-archive requires --install-upscaler.");
@@ -311,6 +327,22 @@ int main(int argc, char **argv) {
             result = prepare::buildGame(inputs, project.absolutePath(),
                 QFileInfo(parser.value("native-tools")).absoluteFilePath(), app.applicationFilePath(),
                 session, parser.isSet("resume"), log, cancel);
+        } else if (parser.isSet("prepare-android")) {
+            prepare::require(parser.isSet("game") && parser.isSet("firmware") && parser.isSet("port-sources"),
+                             "Select --game, --firmware and --port-sources.");
+            prepare::Inputs inputs{QFileInfo(parser.value("game")).absoluteFilePath(),
+                QFileInfo(parser.value("firmware")).absoluteFilePath(), parser.value("keys"), parser.value("update"),
+                parser.value("jobs").toInt(), false, parser.value("disc-key-file"), true, {}};
+            const auto root = QFileInfo(parser.value("prepare-android")).absoluteFilePath();
+            // The shared key cache lives next to ROOT, so it survives new preparations.
+            const auto keys = QFileInfo(root).absolutePath() + "/prepare-keys";
+            if (!parser.isSet("keys"))
+                inputs.sharedKeys = [&] {
+                    QDir().mkpath(keys);
+                    return sharedSystemKeys(keys, log, cancel);
+                };
+            result = prepare::prepareAndroidGame(inputs, QFileInfo(parser.value("port-sources")).absoluteFilePath(),
+                                                 root, log, cancel);
         } else if (parser.isSet("generate-game")) {
             prepare::require(!out.isEmpty() && parser.isSet("firmware") && parser.isSet("port-sources"),
                              "Select --firmware, --port-sources, and a new --out directory.");

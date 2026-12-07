@@ -477,6 +477,75 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     return {{"session", work.absolutePath()}, {"game", destination}, {"build", manifest}};
 }
 
+QJsonObject prepareAndroidGame(const Inputs &inputs, const QString &portSources, const QString &root,
+                               const Log &log, const Cancel &cancel) {
+    const QDir output(root), port(portSources);
+    require(port.exists("CMakeLists.txt"), "The port sources are missing.");
+    require(QDir().mkpath(output.absolutePath()), "Cannot create " + output.absolutePath());
+    require(!output.exists("workspace") && !output.exists("runtime"),
+            "Remove the previous workspace and runtime before preparing again.");
+    const QString session = output.filePath("session");
+    rejectLinks(output.absolutePath(), session);
+    const auto state = importSession(inputs, session, QFileInfo::exists(session), log, cancel);
+    const auto paths = state["paths"].toObject();
+    const auto profile = state["profile"].toObject();
+    const auto path = [&](const char *key) { return paths[key].toString(); };
+
+    // Sources: the lift, then the reviewed ARM64 adapters (android-adapters.json).
+    const auto staging = output.filePath(".workspace");
+    if (QFileInfo::exists(staging))
+        require(QDir(staging).removeRecursively(), "Cannot remove " + staging);
+    QJsonObject result;
+    result["generation"] = generateGameSources(readFile(path("eboot_elf")), profile["title_id"].toString(),
+                                               path("dev_flash"), port.absolutePath(), staging, log, cancel);
+    result["android"] = optimizeAndroidGame(staging, port.absolutePath(), log, cancel);
+    cancelled(cancel);
+
+    // Runtime: the layout of a prepared PC game's runtime folder. Session files
+    // move (the disc can be several GB); user folders are copied.
+    if (log)
+        log("Assembling the game data.");
+    const auto runtimeStaging = output.filePath(".runtime");
+    if (QFileInfo::exists(runtimeStaging))
+        require(QDir(runtimeStaging).removeRecursively(), "Cannot remove " + runtimeStaging);
+    const QDir runtime(runtimeStaging);
+    require(QDir().mkpath(runtime.filePath("disc")), "Cannot create " + runtimeStaging);
+    const auto sessionRoot = QFileInfo(session).canonicalFilePath() + "/";
+    const auto place = [&](const QString &source, const QString &destination, bool tree) {
+        const auto real = QFileInfo(source).canonicalFilePath();
+        if (real.startsWith(sessionRoot) && QDir().rename(real, destination))
+            return;
+        tree ? copyTree(source, destination, cancel) : copyFile(source, destination, cancel);
+    };
+    place(path("eboot_elf"), runtime.filePath("EBOOT.elf"), false);
+    require(fileHash(runtime.filePath("EBOOT.elf"), cancel) == profile["elf_sha256"].toString(),
+            "The game ELF changed during preparation.");
+    place(path("dev_flash"), runtime.filePath("dev_flash"), true);
+    const QDir disc(path("game_root"));
+    place(disc.filePath("PS3_GAME"), runtime.filePath("disc/PS3_GAME"), true);
+    if (QFileInfo::exists(disc.filePath("PS3_DISC.SFB")))
+        place(disc.filePath("PS3_DISC.SFB"), runtime.filePath("disc/PS3_DISC.SFB"), false);
+    if (QFileInfo::exists(QDir(session).filePath("import/dev_hdd0")))
+        place(QDir(session).filePath("import/dev_hdd0"), runtime.filePath("dev_hdd0"), true);
+    atomicWrite(runtime.absolutePath(), runtime.filePath("pc-settings.ini"), "version=2\n", cancel);
+    atomicWrite(runtime.absolutePath(), runtime.filePath("recomplauncher-inputs.json"),
+                QJsonDocument(state["identities"].toObject()).toJson(), cancel);
+    cancelled(cancel);
+    const auto workspace = output.filePath("workspace"), published = output.filePath("runtime");
+    require(!QFileInfo::exists(workspace) && !QFileInfo::exists(published) && QDir().rename(staging, workspace),
+            "Could not publish the prepared game in " + output.absolutePath());
+    if (!QDir().rename(runtimeStaging, published)) {
+        QDir().rename(workspace, staging);
+        fail("Could not publish the prepared game in " + output.absolutePath());
+    }
+    QDir(session).removeRecursively();
+    result["workspace"] = output.filePath("workspace");
+    result["runtime"] = output.filePath("runtime");
+    if (log)
+        log("Ready: " + output.absolutePath());
+    return result;
+}
+
 bool rebuildGame(const QString &project, const QString &prefix, const QString &worker, int jobs,
                  const Inputs &selection, const Log &log, const Cancel &cancel) {
     const QDir sources(project), game(gameDirectory(sources, exeName));

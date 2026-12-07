@@ -441,6 +441,28 @@ class ImportTest final : public QObject {
         QVERIFY_EXCEPTION_THROWN(image.extract(plan, cancelledOutput, {}, [] { fail("cancelled"); }),
                                  std::runtime_error);
         QVERIFY(!QFileInfo::exists(cancelledOutput));
+
+        // Dumps that write the descriptor set terminator with version 0 (BCES00647 retail rip).
+        auto bytes = readFile(fixture("iso-0-1.fixture"));
+        qsizetype terminator = -1;
+        for (qsizetype sector = 16; terminator < 0 && (sector + 1) * 2048 <= bytes.size(); ++sector)
+            if (quint8(bytes[sector * 2048]) == 255)
+                terminator = sector * 2048;
+        QVERIFY(terminator > 0);
+        bytes[terminator + 6] = 0;
+        const auto versionZero = temp.filePath("terminator-version-0.iso");
+        QFile out(versionZero);
+        QVERIFY(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size());
+        out.close();
+        QCOMPARE(DiscImage(versionZero).inspect().format, QString("Joliet"));
+        bytes[terminator + 6] = 2;
+        QVERIFY(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size());
+        out.close();
+        QCOMPARE(DiscImage(versionZero).inspect().format, QString("Joliet"));
+        bytes[16 * 2048 + 6] = 0;
+        QVERIFY(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size());
+        out.close();
+        QVERIFY_EXCEPTION_THROWN(DiscImage(versionZero).inspect(), std::runtime_error);
     }
     void catalogAcceptsOnlyThePinnedDiscKey() {
         const auto key = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
