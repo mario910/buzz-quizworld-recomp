@@ -238,6 +238,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         child.setProgram(exe);
+        child.setArguments(parser.positionalArguments());
         child.setWorkingDirectory(game.absolutePath());
         child.start();
         if (!child.waitForStarted() || !child.waitForFinished(-1)) {
