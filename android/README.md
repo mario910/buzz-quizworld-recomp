@@ -386,8 +386,41 @@ from the three workspaces are identical. CPU is measured from 45 s.
 | 1.02 | 30.00 | 257.5% | 29.97 | 252.8% |
 
 The US and 1.02 runs followed the EU run without a cooldown (86-87 C).
-Compiling the module sources on the phone with an on-device clang 21 took
-about 6 minutes (`-j6`); linking takes about 1 second. The shell is still
+
+#### Building the module on the phone
+
+A split APK also carries the compiler, so the phone builds the module itself:
+
+```sh
+# Once per LLVM version (~10 minutes; no game or repository input):
+tools/android/build-toolchain.sh "$NDK" /var/tmp/buzz-llvm-android /var/tmp/buzz-toolchain
+# After changing the module sources or flags, per version (no game content is stored):
+python3 tools/android/module_recipe.py <build>/compile_commands.json "$workspace" "$repo" \
+  "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot" android/module-recipes/<family>.json
+gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain ... :app:assembleDebug
+```
+
+- `libclang.so` and `liblld.so` (clang/lld 21.1.8, AArch64 only) are installed
+  as native libraries, the only app files Android lets an app execute.
+- `assets/buzz-module-kit.zip` (17 MB) holds the repository headers and the
+  version-specific port sources, the API 29 NDK sysroot, the clang resources,
+  and `android/module-recipes/*.json`: the exact compile commands per version,
+  with paths as placeholders.
+- `SetupActivity` is the launcher. It starts the game when
+  `files/game/module.json` was built by this installed APK. Otherwise it offers
+  to build from the BuzzPrepare workspace in `files/workspace`
+  (`ModuleBuilder.java`): the recipe must match the workspace's family and
+  EBOOT SHA-256. It compiles with as many jobs as memory allows (about 0.8 GB
+  each), links with the NDK's link line, and installs the module.
+- Debug builds start a build unattended with
+  `am start -n $app/.SetupActivity --ez buzz_setup_build true`.
+
+On the Thor (EU 1.00 workspace copied into `files/workspace`), the app built
+the module in 444 s: 98 units at 4 jobs, then a 1-second link. That module ran
+the menu at 30.03 FPS and 248.8% CPU, matching the host-built one. BuzzPrepare
+itself does not run on the phone yet, so the workspace still comes from a PC.
+
+The shell is still
 configured from one game's workspace (it reads `ppu_recomp.h` boilerplate and
 the HLE table from there); both are identical for the three versions.
 

@@ -66,6 +66,36 @@ def neonGeometry = providers.gradleProperty('buzzNeonGeometry').map { it.toBoole
 def neonGeometryDriver = providers.gradleProperty('buzzNeonGeometryDriver').map { it.toBoolean() }.getOrElse(false)
 // Split build: the APK carries the runtime shell; the lifted game is compiled on the device.
 def gameModule = providers.gradleProperty('buzzGameModule').map { it.toBoolean() }.getOrElse(false)
+// tools/android/build-toolchain.sh output: clang/lld as native libraries plus
+// the sysroot and clang resources the device compiles the module with.
+def toolchain = providers.gradleProperty('buzzToolchain').map { file(it).canonicalFile }.orNull
+if (gameModule && (toolchain == null || !new File(toolchain, 'jniLibs/arm64-v8a/libclang.so').exists())) {
+    throw new GradleException('Split builds need -PbuzzToolchain=DIR from tools/android/build-toolchain.sh.')
+}
+def repoRoot = rootProject.projectDir.parentFile
+// Everything the device needs besides the BuzzPrepare workspace. Only
+// repository sources go into src/; port/recompiled and port/spu (lifted game
+// code) come from the workspace, never from the APK.
+def moduleKit = tasks.register('moduleKit', Zip) {
+    archiveFileName = 'buzz-module-kit.zip'
+    destinationDirectory = layout.buildDirectory.dir('generated/module-kit')
+    from(new File(repoRoot, 'port')) {
+        include '*.h', '*.hpp', '*.inc', '*.cpp', '*.c'
+        into 'src/port'
+    }
+    from(new File(repoRoot, 'ps3recomp')) {
+        include 'include/**', 'runtime/**/*.h', 'runtime/**/*.hpp', 'runtime/**/*.inc', 'libs/**/*.h'
+        into 'src/ps3recomp'
+    }
+    from(new File(repoRoot, 'third_party/zlib')) {
+        include '*.h'
+        into 'src/third_party/zlib'
+    }
+    from(new File(projectDir.parentFile, 'module-recipes')) { into 'recipes' }
+    if (toolchain != null) {
+        from(new File(toolchain, 'kit'))
+    }
+}
 def neonHostGeometry = providers.gradleProperty('buzzNeonHostGeometry').map { it.toBoolean() }.getOrElse(false)
 def neonVideoIdct = providers.gradleProperty('buzzNeonVideoIdct').map { it.toBoolean() }.getOrElse(false)
 def rendererCpuRefinements = providers.gradleProperty('buzzRendererCpuRefinements').map { it.toBoolean() }.getOrElse(false)
@@ -262,5 +292,11 @@ android {
     preBuild.dependsOn(profileAssets)
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/game-profile'))
     sourceSets.main.java.srcDir new File(sdl, 'android-project/app/src/main/java')
+    if (gameModule) {
+        preBuild.dependsOn(moduleKit)
+        sourceSets.main.manifest.srcFile 'src/split/AndroidManifest.xml'
+        sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/module-kit'))
+        sourceSets.main.jniLibs.srcDir(new File(toolchain, 'jniLibs'))
+    }
     packagingOptions { jniLibs { useLegacyPackaging = true } }
 }
