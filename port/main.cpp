@@ -38,6 +38,11 @@
 #include <filesystem>
 #include <fstream>
 #include <thread>
+#include <atomic>
+#include <cmath>
+#include <algorithm>
+#include <string>
+#include <vector>
 #if defined(__linux__)
 #include <time.h>
 #endif
@@ -730,6 +735,205 @@ static DWORD WINAPI frame_clock(LPVOID)
 }
 
 /* ---------------------------------------------------------------------------
+ * Experimental ultrawide (Hor+) camera: BUZZ_ASPECT=21:9 | 32:9 | <ratio>
+ * -----------------------------------------------------------------------*/
+/* The 3D cameras receive a fixed 16:9 aspect from two TOC float constants,
+ * read by `lfs f1,d(r2)` before the Edge camera SetAspect calls. The lifted
+ * code reads them from guest memory, so rewriting the constants widens the
+ * view; the frame is still 1280x720 and the presenter stretches it to the
+ * window. The loads are found by their surrounding code (branch targets and
+ * TOC displacements masked), which is the same in EU 1.00, US 1.00 and 1.02. */
+static float s_experimental_aspect=0.0f;
+
+/* Ultrawide: before and between questions the game parks the answer bars
+ * just past the 16:9 edge, which a wider view shows. Their slide clips live in
+ * GLOBAL.PAK Global/GRAPHICS/BZ3_GUI/InGame.ean (stored, EA03, raw BE float3
+ * translation keys). Stretch every translation key away from the resting
+ * point so the parked end is past the real screen edge; clip length, and
+ * so the arrival time, are unchanged. Applied as 4-byte patches on reads,
+ * each only if the original bytes match. */
+struct ReadWordPatch {uint64_t offset;uint32_t from,to;};
+static std::vector<ReadWordPatch> s_read_patches;
+static uint64_t s_read_patch_lo=~0ull,s_read_patch_hi=0;
+static std::atomic<unsigned> s_read_patch_applied{0};
+
+static void apply_read_patches(uint64_t offset,uint8_t* data,size_t bytes)
+{
+    if(offset>=s_read_patch_hi||offset+bytes<=s_read_patch_lo)return;
+    unsigned applied=0;
+    for(const auto& p:s_read_patches) {
+        if(p.offset<offset||p.offset+4>offset+bytes)continue;
+        uint8_t* q=data+(p.offset-offset);uint32_t word;memcpy(&word,q,4);
+        if(word==p.from){memcpy(q,&p.to,4);++applied;}
+    }
+    if(applied) {
+        const unsigned total=s_read_patch_applied.fetch_add(applied)+applied;
+        fprintf(stderr,"[aspect] answer bar slides stretched: %u words at file offset 0x%llX guest 0x%08X (total %u)\n",
+                applied,(unsigned long long)offset,(unsigned)(data-vm_base),total);
+    }
+}
+
+static void build_answer_bar_patches(const char* root,float aspect)
+{
+    // 1 at 16:9; tuned in game so the parked bars clear the edge at 21:9 and 32:9.
+    float stretch=(std::max)(1.0f,1.0f+(aspect-16.0f/9.0f)*1.4f);
+    if(const char* s=getenv("BUZZ_BAR_STRETCH"))stretch=(float)atof(s);
+    const std::string pak=std::string(root)+"/PS3_GAME/USRDIR/GAME/GLOBAL.PAK";
+    FILE* f=fopen(pak.c_str(),"rb");
+    if(!f){fprintf(stderr,"[aspect] %s not found; answer bars not patched\n",pak.c_str());return;}
+    auto read_at=[&](uint64_t at,size_t n){std::vector<uint8_t> v(n);
+        if(fseek(f,(long)at,SEEK_SET)||fread(v.data(),1,n,f)!=n)v.clear();return v;};
+    auto le16=[](const uint8_t* p){return unsigned(p[0])|unsigned(p[1])<<8;};
+    auto le32=[](const uint8_t* p){return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;};
+    fseek(f,0,SEEK_END);const long size=ftell(f);
+    const size_t tail_bytes=size<0x10100?(size_t)size:0x10100;
+    const auto tail=read_at((uint64_t)size-tail_bytes,tail_bytes);
+    uint64_t data_at=0;size_t data_bytes=0;
+    for(size_t i=tail.size()>=22?tail.size()-22:0;i!=size_t(-1)&&!tail.empty();--i) {
+        if(le32(&tail[i])!=0x06054B50u)continue;
+        const auto dir=read_at(le32(&tail[i+16]),le32(&tail[i+12]));
+        const char* want="Global/GRAPHICS/BZ3_GUI/InGame.ean";
+        for(size_t p=0;p+46<=dir.size()&&le32(&dir[p])==0x02014B50u;) {
+            const unsigned name=le16(&dir[p+28]),extra=le16(&dir[p+30]),comment=le16(&dir[p+32]);
+            if(p+46+name<=dir.size()&&name==strlen(want)&&!memcmp(&dir[p+46],want,name)&&!le16(&dir[p+10])) {
+                const auto local=read_at(le32(&dir[p+42]),30);
+                if(local.size()==30&&le32(local.data())==0x04034B50u) {
+                    data_at=le32(&dir[p+42])+30+le16(&local[26])+le16(&local[28]);
+                    data_bytes=le32(&dir[p+24]);
+                }
+                break;
+            }
+            p+=46+name+extra+comment;
+        }
+        break;
+    }
+    const auto d=data_bytes?read_at(data_at,data_bytes):std::vector<uint8_t>();
+    fclose(f);
+    if(d.empty()){fprintf(stderr,"[aspect] InGame.ean not found in GLOBAL.PAK; answer bars not patched\n");return;}
+    auto be16=[&](size_t p){return unsigned(d[p])<<8|d[p+1];};
+    auto be32=[&](size_t p){return uint32_t(d[p])<<24|uint32_t(d[p+1])<<16|uint32_t(d[p+2])<<8|d[p+3];};
+    auto f32=[&](size_t p){const uint32_t w=be32(p);float v;memcpy(&v,&w,4);return v;};
+    unsigned clips=0;
+    struct Slide {float rest[3],parked[3];};
+    std::vector<Slide> slides;
+    // Move one BE float3 key away from a resting point by the stretch.
+    auto stretch_key=[&](size_t p,const float* rest) {
+        for(unsigned q=0;q<3;++q) {
+            const float v=f32(p+q*4),nv=rest[q]+(v-rest[q])*stretch;
+            uint32_t bits;memcpy(&bits,&nv,4);
+            if(bits==be32(p+q*4))continue;
+            ReadWordPatch patch{data_at+p+q*4,0,__builtin_bswap32(bits)};
+            memcpy(&patch.from,&d[p+q*4],4);
+            s_read_patches.push_back(patch);
+            s_read_patch_lo=(std::min)(s_read_patch_lo,patch.offset);
+            s_read_patch_hi=(std::max)(s_read_patch_hi,patch.offset+4);
+        }
+    };
+    auto close_to=[&](size_t p,const float* v){
+        for(unsigned q=0;q<3;++q)if(std::fabs(f32(p+q*4)-v[q])>0.01f)return false;return true;};
+    for(size_t c=0;c+96<=d.size();c+=16) {
+        if(be32(c)!=0x45413033u)continue;
+        // One joint, one key block, only an animated translation among T/S, no static T.
+        if(be16(c+14)!=1||be16(c+18)!=2||be16(c+38)||be16(c+24)||be16(c+32)!=1)continue;
+        unsigned animated[4],total=0;
+        for(unsigned k=0;k<4;++k){animated[k]=be16(c+30+k*2);total+=animated[k];}
+        const size_t dt=c+52+be32(c+52),tt=c+56+be32(c+56);
+        if(dt+8>d.size()||tt+4>d.size())continue;
+        const size_t blk=c+be32(dt+4);const unsigned width=be16(tt+2);
+        if(blk+16>d.size())continue;
+        size_t cur=blk+16,first[4],interior[4],last[4],interior_bytes[4];
+        for(unsigned k=0;k<4;++k){first[k]=cur;cur+=be16(blk+k*2);}
+        cur+=(size_t(total)*width+7)/8;
+        for(unsigned k=0;k<4;++k){if(k==3)cur=(cur+3)&~size_t(3);interior[k]=cur;interior_bytes[k]=be16(blk+8+k*2);cur+=interior_bytes[k];}
+        cur=blk+((cur-blk+15)&~size_t(15));
+        if(cur+16>d.size())continue;
+        const size_t end=cur;cur+=16;
+        for(unsigned k=0;k<4;++k){last[k]=cur;cur+=be16(end+k*2);}
+        if(cur>d.size()||interior_bytes[1]%12)continue;
+        // Bars rest at (5.374,0,0) and park ~20 units to the right; the bar
+        // group rests at the origin and parks ~30 units to the upper left.
+        static const float rests[2][3]={{5.374f,0,0},{0,0,0}};
+        const float* rest_pose=nullptr;size_t rest=0,parked=0;
+        for(const auto& r:rests) {
+            if(close_to(first[1],r)){rest_pose=r;rest=first[1];parked=last[1];break;}
+            if(close_to(last[1],r)){rest_pose=r;rest=last[1];parked=first[1];break;}
+        }
+        if(!rest_pose||std::fabs(f32(parked)-f32(rest))<10.0f||std::fabs(f32(parked+8))>0.01f)continue;
+        Slide slide;
+        for(unsigned q=0;q<3;++q){slide.rest[q]=rest_pose[q];slide.parked[q]=f32(parked+q*4);}
+        slides.push_back(slide);
+        std::vector<size_t> keys={first[1],last[1]};
+        for(size_t p=interior[1];p<interior[1]+interior_bytes[1];p+=12)keys.push_back(p);
+        for(size_t p:keys)stretch_key(p,rest_pose);
+        ++clips;
+    }
+    // Before the first slide the bars wait in their skeleton's default pose
+    // (ES01, 48 bytes Q/T/S per joint), which is a clip's parked end.
+    unsigned defaults=0;
+    for(size_t c=0;c+24<=d.size();c+=16) {
+        if(be32(c)!=0x45533031u||be16(c+12)!=1)continue;
+        const size_t t=c+20+be32(c+20)+16;
+        if(t+12>d.size())continue;
+        for(const auto& s:slides)if(close_to(t,s.parked)){stretch_key(t,s.rest);++defaults;break;}
+    }
+    printf("[aspect] answer bar slide clips: %u, parked defaults: %u, stretch %.2f, %zu key words\n",
+           clips,defaults,stretch,s_read_patches.size());
+    if(!s_read_patches.empty())ps3_host_set_read_patch(apply_read_patches);
+}
+
+// Keep branch opcodes and the displacement of TOC-relative loads out of the match.
+static uint32_t aspect_site_mask(uint32_t w)
+{
+    const uint32_t op=w>>26,ra=(w>>16)&31;
+    if(op==18)return w&0xFC000003u;
+    if(op==16)return w&0xFFFF0003u;
+    if(ra==2&&((op>=32&&op<=55)||op==14))return w&0xFFFF0000u;
+    if(ra==2&&op==58)return w&0xFFFF0003u;
+    return w;
+}
+
+static void apply_experimental_aspect(uint32_t entry)
+{
+    const char* text=getenv("BUZZ_ASPECT");
+    if(!text||!*text)return;
+    double w=0.0,h=0.0;
+    float aspect=0.0f;
+    if(sscanf(text,"%lf:%lf",&w,&h)==2&&w>0.0&&h>0.0)aspect=(float)(w/h);
+    else aspect=(float)atof(text);
+    if(!(aspect>=1.0f&&aspect<=6.0f)) {
+        fprintf(stderr,"[aspect] BUZZ_ASPECT=%s ignored (expected W:H or ratio 1..6)\n",text);
+        return;
+    }
+    const auto rd=[](uint32_t ea){uint32_t v;memcpy(&v,vm_base+ea,4);return __builtin_bswap32(v);};
+    // Masked code around each `lfs f1,d(r2)` (index 4): the virtual camera
+    // setup and the Edge camera constructor.
+    static const uint32_t patterns[2][9]={
+        {0x2F800000u,0x40DE0000u,0x813F0000u,0x787C0020u,0xC0220000u,0x7F83E378u,0x81690008u,0x800B0000u,0xF8410028u},
+        {0x78630020u,0x48000001u,0x60000000u,0x7FC3F378u,0xC0220000u,0x93BF0020u,0x48000001u,0x7E639B78u,0x7FC4F378u},
+    };
+    const uint32_t toc=rd(entry+4),code_end=entry&~3u;
+    uint32_t data[2]{};
+    for(unsigned k=0;k<2;++k) {
+        unsigned hits=0;
+        for(uint32_t at=0x10000;at+36<=code_end;at+=4) {
+            unsigned i=0;
+            while(i<9&&aspect_site_mask(rd(at+4*i))==patterns[k][i])++i;
+            if(i<9)continue;
+            data[k]=toc+(uint32_t)(int32_t)(int16_t)(rd(at+16)&0xFFFF);
+            ++hits;
+        }
+        if(hits!=1||rd(data[k])!=0x3FE38E39u) {
+            fprintf(stderr,"[aspect] camera site %u not found in this EBOOT (%u matches); not applied\n",k,hits);
+            return;
+        }
+    }
+    uint32_t bits;memcpy(&bits,&aspect,4);bits=__builtin_bswap32(bits);
+    for(uint32_t ea:data)memcpy(vm_base+ea,&bits,4);
+    s_experimental_aspect=aspect;
+    printf("[aspect] experimental camera aspect %.4f (16:9 constants at 0x%08X 0x%08X)\n",aspect,data[0],data[1]);
+}
+
+/* ---------------------------------------------------------------------------
  * VFS root
  * -----------------------------------------------------------------------*/
 /* Derive the directory holding PS3_GAME from the EBOOT path
@@ -1165,8 +1369,11 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    apply_experimental_aspect(entry);
+
     derive_vfs_root(elf);
     printf("[boot] VFS root: %s\n", ppu_vfs_root);
+    if (s_experimental_aspect > 0.0f) build_answer_bar_patches(ppu_vfs_root, s_experimental_aspect);
 
     ppu_recomp_register();   /* lifted function table -> address map */
     ps3_load_prx_modules();  /* this game's lifted system PRX, if it has any */
