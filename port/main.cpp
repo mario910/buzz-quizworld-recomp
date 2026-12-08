@@ -30,10 +30,13 @@
 
 /* The lifter's generated header, which declares ppu_context and the function
  * table. It comes first: everything below is written against that struct. */
+#include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <cstdlib>
 #include "vblank_clock.h"
 #include <filesystem>
+#include <fstream>
 #include <thread>
 #if defined(__linux__)
 #include <time.h>
@@ -830,6 +833,23 @@ extern "C" const char* buzz_android_cpu_policy_summary();
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
 #ifdef BUZZ_STANDALONE
+static bool is_elf_argument(const char* arg) {
+    if (!*arg || *arg == '-') return false;
+
+    const std::filesystem::path path(arg);
+    auto ext = path.extension().string();
+    for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (ext == ".elf") return true; // Let the loader report a missing or invalid explicit ELF.
+
+    // A caller can also supply an ELF under a different name. Other launcher
+    // arguments, including paths to unrelated files, leave the prepared game selected.
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error)) return false;
+    char magic[4];
+    std::ifstream file(path, std::ios::binary);
+    return file.read(magic, sizeof(magic)) && memcmp(magic, "\x7f" "ELF", sizeof(magic)) == 0;
+}
+
 static std::filesystem::path launcher_data_path() {
 #ifdef _WIN32
     const auto* data = _wgetenv(L"RECOMPLAUNCHER_DATA");
@@ -919,21 +939,29 @@ int main(int argc, char** argv)
     // Ordinary launches: keep the heavy threads off the efficiency cores.
     buzz_android_apply_cpu_policy();
 #endif
-    if (argc == 2 && strcmp(argv[1], "--runtime-defaults") == 0) {
+#if defined(BUZZ_STANDALONE) && !defined(__ANDROID__)
+    const bool show_defaults = argc > 1 && std::any_of(argv + 1, argv + argc, [](const char* arg) {
+        return strcmp(arg, "--runtime-defaults") == 0;
+    });
+#else
+    const bool show_defaults = argc == 2 && strcmp(argv[1], "--runtime-defaults") == 0;
+#endif
+    if (show_defaults) {
         buzz_print_runtime_defaults();
         return 0;
     }
 #ifdef __ANDROID__
     const char* elf = nullptr;
+#elif defined(BUZZ_STANDALONE)
+    const char* elf = nullptr;
+    for (int i = 1; i < argc; ++i) {
+        if (is_elf_argument(argv[i])) {
+            elf = argv[i];
+            break;
+        }
+    }
 #else
-    int elf_arg = 1;
-#ifdef BUZZ_STANDALONE
-    // The standalone runner already skips the setup UI. Accept this launch
-    // option without letting it override the prepared runtime or an ELF path.
-    while (elf_arg < argc && strcmp(argv[elf_arg], "--no-gui") == 0)
-        ++elf_arg;
-#endif
-    const char* elf = elf_arg < argc ? argv[elf_arg] : nullptr;
+    const char* elf = argc > 1 ? argv[1] : nullptr;
 #endif
 #if defined(BUZZ_STANDALONE)
     if (!elf) {
