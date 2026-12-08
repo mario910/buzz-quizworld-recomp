@@ -27,14 +27,17 @@ static __attribute__((noinline, cold)) u128 buzz_neon_repair(u128 result, uint32
     return result;
 }
 
-static inline __attribute__((always_inline)) u128 buzz_neon_finish(float32x4_t value, uint32x4_t operands,
+// Only the result is classified. IEEE add, multiply and fused multiply-add
+// return an infinity or NaN whenever any operand is one, so every lane with
+// an SPU extended-range operand (exponent 255) already fails the result test;
+// denormal operands read as zero under FZ, as on the SPU. Results at or above
+// max-finite (RZ overflow) conservatively use the exact repair.
+static inline __attribute__((always_inline)) u128 buzz_neon_finish(float32x4_t value,
                                     u128 a, u128 b, u128 c, unsigned operation)
 {
     uint32x4_t bits = vreinterpretq_u32_f32(value);
     const uint32x4_t magnitude = vandq_u32(bits, vdupq_n_u32(0x7fffffffu));
-    // One classification for operands and result replaces separate masks for
-    // every input. Max-finite operands conservatively use the exact repair.
-    const uint32x4_t valid = vcltq_u32(vmaxq_u32(operands, magnitude), vdupq_n_u32(0x7f7fffffu));
+    const uint32x4_t valid = vcltq_u32(magnitude, vdupq_n_u32(0x7f7fffffu));
     bits = vbicq_u32(bits, vceqq_u32(magnitude, vdupq_n_u32(0)));
     u128 result;
     vst1q_u32(result._u32, bits);
@@ -54,15 +57,13 @@ static inline __attribute__((always_inline)) u128 buzz_neon_add(u128 a, u128 b, 
     const uint32x4_t x = vld1q_u32(a._u32);
     const uint32x4_t y = veorq_u32(vld1q_u32(b._u32), vdupq_n_u32(negate));
     vst1q_u32(b._u32, y);
-    return buzz_neon_finish(vaddq_f32(vreinterpretq_f32_u32(x), vreinterpretq_f32_u32(y)),
-                            vmaxq_u32(buzz_neon_magnitude(x), buzz_neon_magnitude(y)), a, b, a, 0);
+    return buzz_neon_finish(vaddq_f32(vreinterpretq_f32_u32(x), vreinterpretq_f32_u32(y)), a, b, a, 0);
 }
 
 static inline __attribute__((always_inline)) u128 buzz_neon_mul(u128 a, u128 b)
 {
     const uint32x4_t x = vld1q_u32(a._u32), y = vld1q_u32(b._u32);
-    return buzz_neon_finish(vmulq_f32(vreinterpretq_f32_u32(x), vreinterpretq_f32_u32(y)),
-                            vmaxq_u32(buzz_neon_magnitude(x), buzz_neon_magnitude(y)), a, b, a, 1);
+    return buzz_neon_finish(vmulq_f32(vreinterpretq_f32_u32(x), vreinterpretq_f32_u32(y)), a, b, a, 1);
 }
 
 static inline __attribute__((always_inline)) u128 buzz_neon_fused(u128 a, u128 b, u128 c, uint32_t negp, uint32_t negc)
@@ -74,8 +75,7 @@ static inline __attribute__((always_inline)) u128 buzz_neon_fused(u128 a, u128 b
     vst1q_u32(c._u32, z);
     const float32x4_t value = vfmaq_f32(vreinterpretq_f32_u32(z), vreinterpretq_f32_u32(x),
                                       vreinterpretq_f32_u32(y));
-    return buzz_neon_finish(value, vmaxq_u32(vmaxq_u32(buzz_neon_magnitude(x), buzz_neon_magnitude(y)),
-                                          buzz_neon_magnitude(z)), a, b, c, 2);
+    return buzz_neon_finish(value, a, b, c, 2);
 }
 
 #ifndef BUZZ_NEON_RTZ_NO_REMAP

@@ -74,14 +74,34 @@ public class BuzzActivity extends SDLActivity {
         android.util.Log.i("Buzz", "Diagnostic process deadline armed: " + seconds + " seconds");
     }
 
+    // Split build: files/game/module.json names the game version of the
+    // device-built module. The shell's startup defaults read it from the
+    // environment while libmain loads, so it is set before loading.
+    private void exportGameFamily() {
+        File manifest = new File(new File(getFilesDir(), "game"), "module.json");
+        if (!manifest.isFile()) return;
+        try {
+            String text = new String(Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8);
+            String family = new JSONObject(text).getString("family");
+            android.system.Os.setenv("BUZZ_GAME_FAMILY", family, true);
+        } catch (Exception error) {
+            android.util.Log.w("Buzz", "Unreadable game module manifest: " + error);
+        }
+    }
+
     @Override public void loadLibraries() {
+        exportGameFamily();
         super.loadLibraries();
         nativeReady = true;
+        // SDL2 also reads its orientation hint on Android. A resizable Vulkan
+        // window otherwise overrides the manifest and switches to FULL_USER.
+        nativeSetenv("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight");
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             if (getIntent().getBooleanExtra("buzz_test_timeline", false)) {
-                if (getIntent().getIntExtra("buzz_test_seconds", 0) < 50)
-                    throw new IllegalArgumentException("Timeline diagnostic requires a bounded run of at least 50 seconds");
-                nativeSetenv("PS3_FTRACE", "32:10:" + new File(getFilesDir(), "diagnostic-timeline.txt").getAbsolutePath());
+                int timelineStart = getIntent().getIntExtra("buzz_test_timeline_start", 32);
+                if (timelineStart < 5 || getIntent().getIntExtra("buzz_test_seconds", 0) < timelineStart + 18)
+                    throw new IllegalArgumentException("Timeline diagnostic requires a bounded run that ends at least 18 seconds after the timeline start");
+                nativeSetenv("PS3_FTRACE", timelineStart + ":10:" + new File(getFilesDir(), "diagnostic-timeline.txt").getAbsolutePath());
                 nativeSetenv("PS3_FTRACE_MIN_US", "10");
                 nativeSetenv("PS3_FTRACE_CAP", "500000");
             }
@@ -148,18 +168,18 @@ public class BuzzActivity extends SDLActivity {
                 throw new IllegalArgumentException("Native sampling requires a bounded run and an unused profiler signal");
         }
         recovering = pending().exists();
-        if (recovering) { preferences().edit().remove("driver").commit(); pending().delete(); }
-        String selected = preferences().getString("driver", "");
+        DriverStore drivers = new DriverStore(this);
+        if (recovering) { drivers.select(""); pending().delete(); }
         String directory = null, library = null;
-        if (!selected.isEmpty()) try {
-            File dir = new File(getFilesDir(), "drivers/" + selected);
-            JSONObject meta = metadata(dir);
-            library = meta.getString("libraryName");
-            directory = dir.getAbsolutePath() + "/";
+        DriverStore.Driver driver = drivers.find(drivers.selected());
+        if (driver != null) try {
+            directory = new File(drivers.root(), driver.id).getAbsolutePath() + "/";
+            library = driver.library;
             pending().createNewFile();
-        } catch (Exception error) {
-            preferences().edit().remove("driver").commit(); directory = null; library = null;
-        }
+            loadedDriver = driver.id;
+        } catch (IOException error) {
+            directory = null; library = null;
+        } else drivers.select("");
         nativeConfigure(getApplicationInfo().nativeLibraryDir, directory, library,
             new File(getFilesDir(), "gpu-driver-status.txt").getAbsolutePath(), pending().getAbsolutePath());
     }
@@ -183,37 +203,33 @@ public class BuzzActivity extends SDLActivity {
         armDiagnosticTimeout();
         super.onCreate(state);
         if (!nativeReady || mLayout == null) return;
+        current = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        touchMode = touchModePreference(this);
         panel = new FrameLayout(this);
         mLayout.addView(panel, new android.view.ViewGroup.LayoutParams(-1, -1));
-        LinearLayout tools = new LinearLayout(this);
-        Button menu = button("Menu", 0xcc20252d);
-        menu.setContentDescription("Open game menu");
-        menu.setOnClickListener(v -> { release(); nativeMenu(); });
-        Button gpu = button("GPU", 0xcc20252d);
-        gpu.setContentDescription("GPU driver and on-screen controls");
-        gpu.setOnClickListener(v -> showSettings());
-        tools.addView(menu, new LinearLayout.LayoutParams(dp(76), dp(44)));
-        tools.addView(gpu, new LinearLayout.LayoutParams(dp(64), dp(44)));
-        TextView fps = new TextView(this); fps.setTextColor(Color.WHITE); fps.setTextSize(13);
-        fps.setGravity(Gravity.CENTER); fps.setBackgroundColor(0x9920252d);
-        tools.addView(fps, new LinearLayout.LayoutParams(dp(70), dp(44)));
-        fps.postDelayed(new Runnable() {
-            long frames = nativeFrames(), time = android.os.SystemClock.elapsedRealtime();
-            public void run() {
-                if (isFinishing() || isDestroyed()) return;
-                long now = android.os.SystemClock.elapsedRealtime(), count = nativeFrames();
-                fps.setText(String.format(java.util.Locale.ROOT, "%.1f FPS", 1000.0 * (count - frames) / Math.max(1, now - time)));
-                frames = count; time = now; fps.postDelayed(this, 1000);
-            }
-        }, 1000);
-        FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
-        top.setMargins(dp(12), dp(8), dp(12), 0); panel.addView(tools, top);
+
+        menuButton = button("☰", 0xaa20252d);
+        menuButton.setTextSize(22);
+        menuButton.setContentDescription("Open game menu");
+        menuButton.setOnClickListener(v -> { release(); nativeMenu(); });
+        FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP | Gravity.LEFT);
+        top.setMargins(dp(12), dp(10), 0, 0);
+        panel.addView(menuButton, top);
+
         buzzer = new LinearLayout(this); buzzer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout header = new LinearLayout(this);
         playerButton = button("P1", 0xcc20252d);
         playerButton.setContentDescription("Select buzzer player");
         playerButton.setOnClickListener(v -> choosePlayer());
-        buzzer.addView(playerButton, new LinearLayout.LayoutParams(dp(76), dp(36)));
+        Button hide = button("▸", 0xcc20252d);
+        hide.setContentDescription("Hide the on-screen buzzers");
+        hide.setOnClickListener(v -> { collapsed = true; release(); applyControls(); });
+        header.addView(playerButton, new LinearLayout.LayoutParams(dp(46), dp(36)));
+        LinearLayout.LayoutParams hideSpace = new LinearLayout.LayoutParams(dp(26), dp(36));
+        hideSpace.leftMargin = dp(4);
+        header.addView(hide, hideSpace);
+        buzzer.addView(header);
         int[] colors = {0xffd62c3a, 0xffffd043, 0xff39b967, 0xffff8e28, 0xff258de3};
         String[] labels = {"BUZZ", "Yellow", "Green", "Orange", "Blue"};
         // Physical handset order differs from the USB/router bit order.
@@ -229,7 +245,7 @@ public class BuzzActivity extends SDLActivity {
                         nativeButtons(player, held, false); return true;
                     case MotionEvent.ACTION_UP:
                         held &= ~bit; view.setAlpha(.78f); view.setPressed(false);
-                        nativeButtons(player, held, false); view.performClick(); return true;
+                        nativeButtons(player, held, false); view.performClick(); wake(); return true;
                     case MotionEvent.ACTION_CANCEL:
                         release(); return true;
                     default: return true;
@@ -241,16 +257,176 @@ public class BuzzActivity extends SDLActivity {
         }
         FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.BOTTOM);
         bottom.setMargins(0, 0, dp(12), dp(10)); panel.addView(buzzer, bottom);
-        buzzer.setVisibility(preferences().getBoolean("touch", true) ? View.VISIBLE : View.GONE);
+
+        // Brings hidden buzzers back: a tab at the right edge.
+        handle = button("◂ BUZZ", 0xaa20252d);
+        handle.setTextSize(12);
+        handle.setContentDescription("Show the on-screen buzzers");
+        handle.setOnClickListener(v -> {
+            collapsed = false;
+            if (touchMode == TOUCH_OFF) setTouchModeOnUi(TOUCH_AUTO);
+            awake = true;
+            applyControls();
+            scheduleSleep();
+        });
+        FrameLayout.LayoutParams edge = new FrameLayout.LayoutParams(dp(64), dp(44), Gravity.RIGHT | Gravity.BOTTOM);
+        edge.setMargins(0, 0, 0, dp(24)); panel.addView(handle, edge);
+
+        awake = true;
+        applyControls();
+        scheduleSleep();
         if (recovering) panel.post(() -> new AlertDialog.Builder(this).setTitle("GPU driver")
-            .setMessage("The previous launch did not display a frame. The system driver has been restored.")
+            .setMessage("The previous start with the selected GPU driver did not show a picture, so the system driver is used again. You can choose a driver in Settings > Graphics.")
             .setPositiveButton("OK", null).show());
     }
+
+    // ---- on-screen controls ---------------------------------------------------
+    // Hide when unused: any touch shows them, a few idle seconds or input from a
+    // controller hides them again. The settings menu always hides them.
+    static final int TOUCH_AUTO = 0, TOUCH_ALWAYS = 1, TOUCH_OFF = 2;
+    private static final long IDLE_MS = 6000;
+    private Button menuButton;
+    private Button handle;
+    private int touchMode;
+    private boolean awake, collapsed, menuOpen;
+    private final Runnable sleep = () -> { if (held == 0) { awake = false; applyControls(); } else scheduleSleep(); };
+    private static int touchModePreference(Context context) {
+        SharedPreferences preferences = context.getSharedPreferences("android", MODE_PRIVATE);
+        if (!preferences.contains("touch_mode") && !preferences.getBoolean("touch", true)) return TOUCH_OFF;
+        int mode = preferences.getInt("touch_mode", TOUCH_AUTO);
+        return mode >= TOUCH_AUTO && mode <= TOUCH_OFF ? mode : TOUCH_AUTO;
+    }
+    private void setTouchModeOnUi(int mode) {
+        touchMode = mode;
+        preferences().edit().putInt("touch_mode", mode).remove("touch").apply();
+        if (mode != TOUCH_OFF) collapsed = false;
+        applyControls();
+    }
+    private void scheduleSleep() {
+        if (panel == null) return;
+        panel.removeCallbacks(sleep);
+        if (touchMode != TOUCH_ALWAYS) panel.postDelayed(sleep, IDLE_MS);
+    }
+    private void wake() {
+        if (panel == null || menuOpen) return;
+        if (!awake) { awake = true; applyControls(); }
+        scheduleSleep();
+    }
+    private void sleepNow() {
+        if (panel == null || !awake || touchMode == TOUCH_ALWAYS) return;
+        panel.removeCallbacks(sleep);
+        release();
+        awake = false; applyControls();
+    }
+    private void applyControls() {
+        if (panel == null) return;
+        boolean shown = !menuOpen && (awake || touchMode == TOUCH_ALWAYS);
+        boolean pad = shown && touchMode != TOUCH_OFF && !collapsed;
+        if (!pad && held != 0) release();
+        fade(menuButton, shown);
+        fade(buzzer, pad);
+        fade(handle, shown && !pad);
+    }
+    private static void fade(View view, boolean visible) {
+        if (view == null) return;
+        view.animate().cancel();
+        if (visible) {
+            if (view.getVisibility() != View.VISIBLE) { view.setAlpha(0); view.setVisibility(View.VISIBLE); }
+            view.animate().alpha(1).setDuration(150).start();
+        } else if (view.getVisibility() == View.VISIBLE) {
+            view.animate().alpha(0).setDuration(250).withEndAction(() -> view.setVisibility(View.GONE)).start();
+        }
+    }
+    private static boolean controller(int source) {
+        return (source & (android.view.InputDevice.SOURCE_GAMEPAD | android.view.InputDevice.SOURCE_JOYSTICK)) != 0 ||
+               (source & android.view.InputDevice.SOURCE_DPAD) == android.view.InputDevice.SOURCE_DPAD;
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) wake();
+        return super.dispatchTouchEvent(event);
+    }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK && controller(event.getSource())) sleepNow();
+        return super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (controller(event.getSource()) && event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+            // Ignore stick noise: only a clear deflection counts as use.
+            boolean moved = false;
+            for (int axis : new int[] {MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y})
+                moved |= Math.abs(event.getAxisValue(axis)) > .5f;
+            if (moved) sleepNow();
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    // ---- called by the native settings menu (port/android_ui.cpp) ------------
+    private static volatile BuzzActivity current;
+    private static volatile int revision;
+    private static volatile String loadedDriver = "";
+    static int uiRevision() { return revision; }
+    static String gpuDrivers() {
+        BuzzActivity activity = current;
+        if (activity == null) return "";
+        DriverStore store = new DriverStore(activity);
+        String selected = store.find(store.selected()) != null ? store.selected() : "";
+        StringBuilder text = new StringBuilder(selected).append('\n').append(loadedDriver).append('\n');
+        text.append('\t').append("System driver").append('\n');
+        for (DriverStore.Driver driver : store.list())
+            text.append(driver.id).append('\t').append(driver.label().replace('\n', ' ').replace('\t', ' ')).append('\n');
+        return text.toString();
+    }
+    static void selectGpuDriver(String id) {
+        BuzzActivity activity = current;
+        if (activity == null) return;
+        new DriverStore(activity).select(id);
+        revision++;
+    }
+    static void installGpuDriver() {
+        BuzzActivity activity = current;
+        if (activity != null) activity.runOnUiThread(() -> activity.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload")), IMPORT_DRIVER));
+    }
+    static boolean removeGpuDriver(String id) {
+        BuzzActivity activity = current;
+        if (activity == null || id == null || id.isEmpty() || id.equals(loadedDriver)) return false;
+        boolean removed = new DriverStore(activity).remove(id);
+        revision++;
+        return removed;
+    }
+    static void restartGame() {
+        BuzzActivity activity = current;
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            activity.startActivity(new Intent(activity, RestartActivity.class)
+                .putExtra(RestartActivity.EXTRA_PID, Process.myPid())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            activity.finishAndRemoveTask();
+            activity.panel.postDelayed(() -> Process.killProcess(Process.myPid()), 300);
+        });
+    }
+    static int touchMode() { BuzzActivity activity = current; return activity == null ? TOUCH_AUTO : activity.touchMode; }
+    static void setTouchMode(int mode) {
+        BuzzActivity activity = current;
+        if (activity != null && mode >= TOUCH_AUTO && mode <= TOUCH_OFF) activity.runOnUiThread(() -> activity.setTouchModeOnUi(mode));
+    }
+    static void menuVisible(boolean open) {
+        BuzzActivity activity = current;
+        if (activity != null) activity.runOnUiThread(() -> {
+            activity.menuOpen = open;
+            if (open) activity.release();
+            activity.awake = false;
+            activity.applyControls();
+        });
+    }
+
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private Button button(String text, int color) {
         Button b = new Button(this); b.setText(text); b.setTextColor(Color.WHITE);
         b.setTextSize(13); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        b.setPadding(0, 0, 0, 0); b.setMinWidth(0); b.setMinHeight(0);
+        b.setPadding(0, 0, 0, 0); b.setMinWidth(0); b.setMinHeight(0); b.setAllCaps(false);
         GradientDrawable background = new GradientDrawable(); background.setColor(color);
         background.setCornerRadius(dp(14)); background.setStroke(dp(1), 0x88ffffff);
         b.setBackground(background); return b;
@@ -271,61 +447,29 @@ public class BuzzActivity extends SDLActivity {
             release(); player = which; playerButton.setText("P" + (player + 1)); dialog.dismiss();
         }).show();
     }
-    private void showSettings() {
-        release();
-        String status = "System driver";
-        try { status = new String(Files.readAllBytes(new File(getFilesDir(), "gpu-driver-status.txt").toPath()), StandardCharsets.UTF_8); }
-        catch (IOException ignored) {}
-        final String[] actions = {"Import driver from ZIP…", "Use system driver", "Show / hide buzzer"};
-        new AlertDialog.Builder(this).setTitle("GPU / controls").setMessage(status)
-            .setPositiveButton("Close", null).setNeutralButton("Options", (dialog, which) ->
-                new AlertDialog.Builder(this).setItems(actions, (options, index) -> {
-                    if (index == 0) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
-                            android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload")), IMPORT_DRIVER);
-                    else if (index == 1) { preferences().edit().remove("driver").commit(); restartNotice(); }
-                    else { boolean show = buzzer.getVisibility() != View.VISIBLE;
-                        release(); buzzer.setVisibility(show ? View.VISIBLE : View.GONE);
-                        preferences().edit().putBoolean("touch", show).apply(); }
-                }).show()).show();
-    }
-    private static JSONObject metadata(File dir) throws Exception {
-        File json = new File(dir, "meta.json");
-        if (json.length() > 65536) throw new IOException("meta.json is too large");
-        JSONObject meta = new JSONObject(new String(Files.readAllBytes(json.toPath()), StandardCharsets.UTF_8));
-        String library = meta.getString("libraryName");
-        if (meta.getInt("schemaVersion") != 1 || meta.getInt("minApi") > Build.VERSION.SDK_INT ||
-            !library.matches("[A-Za-z0-9_+.-]{1,157}\\.so") || !new File(dir, library).isFile())
-            throw new IOException("Unsupported driver package");
-        DriverArchive.validateElf(new File(dir, library));
-        meta.getString("name"); return meta;
-    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != IMPORT_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
         final android.net.Uri uri = data.getData();
-        Toast.makeText(this, "Importing driver…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Installing driver…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
-            File root = new File(getFilesDir(), "drivers"); root.mkdirs();
-            String id = UUID.randomUUID().toString(); File dir = new File(root, id);
             try (InputStream input = getContentResolver().openInputStream(uri)) {
                 if (input == null) throw new IOException("Cannot open file");
-                DriverArchive.extract(input, dir); JSONObject meta = metadata(dir);
-                preferences().edit().putString("driver", id).commit();
-                runOnUiThread(() -> restartNotice());
+                DriverStore store = new DriverStore(this);
+                DriverStore.Driver driver = store.install(input);
+                store.select(driver.id);
+                revision++;
+                runOnUiThread(() -> Toast.makeText(this, driver.label() + " installed. It is used after restarting the game.", Toast.LENGTH_LONG).show());
             } catch (Exception error) {
-                DriverArchive.remove(dir);
-                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Cannot import driver")
-                    .setMessage(error.getMessage()).setPositiveButton("OK", null).show());
+                revision++;
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Cannot install driver")
+                    .setMessage(String.valueOf(error.getMessage())).setPositiveButton("OK", null).show());
             }
         }, "DriverImport").start();
     }
-    private void restartNotice() {
-        new AlertDialog.Builder(this).setTitle("Driver settings saved")
-            .setMessage("The change will take effect after restarting the game.")
-            .setPositiveButton("Close game", (dialog, which) -> { finishAndRemoveTask(); Process.killProcess(Process.myPid()); })
-            .setNegativeButton("Later", null).show();
+    @Override protected void onDestroy() {
+        if (current == this) current = null;
+        super.onDestroy();
     }
     @Override protected void onPause() {
         activityResumed = false;

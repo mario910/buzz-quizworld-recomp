@@ -18,6 +18,18 @@ int main(){
   _mm256_storeu_si256((__m256i*)out,_mm256_shuffle_epi8(av,kv));
   auto* x=(unsigned char*)a;auto* idx=(unsigned char*)k;auto* y=(unsigned char*)out;
   for(unsigned i=0;i<32;++i)assert(y[i]==(idx[i]&128?0:x[(i&16)+(idx[i]&15)]));
+  // Gathers: word and unaligned byte scales, negative indices, masked lanes.
+  static unsigned char table[1024];for(auto& c:table)c=(unsigned char)next();
+  const int* base=(const int*)(table+512);
+  int32_t gi[8],gm[8];uint32_t src[8],expect[8];
+  for(unsigned i=0;i<8;++i){gi[i]=int32_t(next()%250)-125;gm[i]=(next()&1)?-1:0;src[i]=next();}
+  auto gv=_mm256_loadu_si256((const __m256i*)gi),mv=_mm256_loadu_si256((const __m256i*)gm),sv=_mm256_loadu_si256((const __m256i*)src);
+  for(int scale=1;scale<=4;scale+=3){
+   for(unsigned i=0;i<8;++i)memcpy(expect+i,(const char*)base+(int64_t)gi[i]*scale,4);
+   _mm256_storeu_si256((__m256i*)out,_mm256_i32gather_epi32(base,gv,scale));for(unsigned i=0;i<8;++i)assert(out[i]==expect[i]);
+   _mm256_storeu_si256((__m256i*)out,_mm256_mask_i32gather_epi32(sv,base,gv,mv,scale));
+   for(unsigned i=0;i<8;++i)assert(out[i]==(gm[i]<0?expect[i]:src[i]));
+  }
  }
- puts("PASS NEON vectors: 100000 randomized masks, cross-half permutations, byte shuffles and variable shifts");
+ puts("PASS NEON vectors: 100000 randomized masks, cross-half permutations, byte shuffles, variable shifts and gathers");
 }

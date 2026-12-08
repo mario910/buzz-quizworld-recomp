@@ -12,5 +12,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- "Restart game" in the settings menu: relaunches the game once its process has exited. -->
+        <activity android:name="org.buzzrecomp.game.RestartActivity" android:process=":restart"
+            android:taskAffinity="${applicationId}.restart"
+            android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

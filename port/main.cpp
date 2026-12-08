@@ -43,6 +43,8 @@
 #endif
 #ifdef __ANDROID__
 #include <SDL_system.h>
+#include <SDL_messagebox.h>
+#include <string>
 #include <android/log.h>
 #endif
 #include <stdexcept>
@@ -507,10 +509,12 @@ static DWORD WINAPI frame_clock(LPVOID)
 #endif
 
 #ifdef __ANDROID__
-    if (std::filesystem::exists("profile-frames")) {
+    // Frame timing alone is cheap. The Vulkan breakdown reads the clock around
+    // every draw (~5% of the render thread), so it needs its own marker.
+    if (std::filesystem::exists("profile-frames"))
         setenv("BUZZ_RENDER_PERF", "frame-times.csv", 0);
+    if (std::filesystem::exists("profile-vulkan"))
         setenv("PS3RECOMP_VK_PROFILE", "1", 0);
-    }
 #endif
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
 #ifdef _WIN32
@@ -830,6 +834,9 @@ extern "C" void buzz_print_runtime_defaults();
 extern "C" int buzz_android_apply_diagnostic_affinity();
 extern "C" void buzz_android_apply_cpu_policy();
 extern "C" const char* buzz_android_cpu_policy_summary();
+#ifdef BUZZ_ANDROID_GAME_MODULE
+std::string buzz_game_module_load();
+#endif
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
 #ifdef BUZZ_STANDALONE
@@ -938,6 +945,18 @@ int main(int argc, char** argv)
     }
     // Ordinary launches: keep the heavy threads off the efficiency cores.
     buzz_android_apply_cpu_policy();
+#ifdef BUZZ_ANDROID_GAME_MODULE
+    // Split build: the lifted game is a device-built module; nothing below
+    // may touch the function table or game hooks before it is loaded.
+    if (const std::string error = buzz_game_module_load(); !error.empty()) {
+        std::fprintf(stderr, "[boot] %s\n", error.c_str());
+        // No Vulkan driver has run: a missing or mismatched game module is
+        // not evidence that the selected app-private driver crashed.
+        if (const char* pending = std::getenv("BUZZ_ANDROID_GPU_PENDING")) std::remove(pending);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Buzz!", error.c_str(), nullptr);
+        return 4;
+    }
+#endif
 #endif
 #if defined(BUZZ_STANDALONE) && !defined(__ANDROID__)
     const bool show_defaults = argc > 1 && std::any_of(argv + 1, argv + argc, [](const char* arg) {

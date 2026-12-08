@@ -1,6 +1,7 @@
 #include "game_build.h"
 
 #include "game_generate.h"
+#include "game_optimize.h"
 #include "install_folders.h"
 #include "windows_child_process.h"
 #include <QDirIterator>
@@ -184,9 +185,11 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
         generateGameSources(readFile(elf), profile["title_id"].toString(), path("dev_flash"),
                             sources.filePath("port"), generated, log, cancel);
     }
+    // The reviewed adapters are regenerated from the lift on every build.
+    const auto optimization = optimizeGame(generated, sources.filePath("port"), log, cancel);
     const QDir build(work.filePath("build"));
     rejectLinks(work.absolutePath(), build.absolutePath());
-    const QStringList options{
+    QStringList options{
         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE",
         "-DBUZZ_STANDALONE=ON", "-DBUZZ_EXPERIMENTAL_VULKAN=ON", "-DBUZZ_USE_INSTALLED_VULKAN_DEPS=ON",
         "-DPORT_SPU_ISA=avx2", "-DPORT_NATIVE_SPU_FLOAT=ON", "-DPORT_RTZ_RESULT_GUARD=ON",
@@ -195,6 +198,7 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
         "-DPS3RECOMP_VULKAN_INCLUDE_DIR=" + tools.filePath("vulkan/include"),
         "-DFETCHCONTENT_SOURCE_DIR_IMGUI=" + tools.filePath("imgui"),
         "-DPORT_PREPARATION_EXECUTABLE=" + worker, "-DBUZZ_NATIVE_GENERATION_DIR=" + generated};
+    options += optimization.cmakeOptions;
     if (log)
         log("Building the standalone Vulkan game.");
 #ifdef Q_OS_WIN
@@ -224,7 +228,9 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
     require(defaults.contains("BUZZ_STUDIO_DETAIL"), "Could not read runtime defaults from the rebuilt game.");
     QJsonObject manifest{{"family", profile["adapter_family"]}, {"elf_sha256", profile["elf_sha256"]},
                          {"exe_sha256", hash}, {"renderer", "vulkan"}, {"standalone", true},
-                         {"native_jobs", false}, {"runtime_defaults", defaults}};
+                         {"runtime_defaults", defaults}};
+    for (auto field = optimization.manifest.begin(); field != optimization.manifest.end(); ++field)
+        manifest[field.key()] = field.value();
     const auto inventoryPath = sources.filePath("release-sources.json");
     if (QFileInfo::exists(inventoryPath)) {
         const auto inventory = readJson(inventoryPath);
@@ -469,6 +475,75 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     if (log)
         log("Ready: " + QDir(destination).filePath(exeName));
     return {{"session", work.absolutePath()}, {"game", destination}, {"build", manifest}};
+}
+
+QJsonObject prepareAndroidGame(const Inputs &inputs, const QString &portSources, const QString &root,
+                               const Log &log, const Cancel &cancel) {
+    const QDir output(root), port(portSources);
+    require(port.exists("CMakeLists.txt"), "The port sources are missing.");
+    require(QDir().mkpath(output.absolutePath()), "Cannot create " + output.absolutePath());
+    require(!output.exists("workspace") && !output.exists("runtime"),
+            "Remove the previous workspace and runtime before preparing again.");
+    const QString session = output.filePath("session");
+    rejectLinks(output.absolutePath(), session);
+    const auto state = importSession(inputs, session, QFileInfo::exists(session), log, cancel);
+    const auto paths = state["paths"].toObject();
+    const auto profile = state["profile"].toObject();
+    const auto path = [&](const char *key) { return paths[key].toString(); };
+
+    // Sources: the lift, then the reviewed ARM64 adapters (android-adapters.json).
+    const auto staging = output.filePath(".workspace");
+    if (QFileInfo::exists(staging))
+        require(QDir(staging).removeRecursively(), "Cannot remove " + staging);
+    QJsonObject result;
+    result["generation"] = generateGameSources(readFile(path("eboot_elf")), profile["title_id"].toString(),
+                                               path("dev_flash"), port.absolutePath(), staging, log, cancel);
+    result["android"] = optimizeAndroidGame(staging, port.absolutePath(), log, cancel);
+    cancelled(cancel);
+
+    // Runtime: the layout of a prepared PC game's runtime folder. Session files
+    // move (the disc can be several GB); user folders are copied.
+    if (log)
+        log("Assembling the game data.");
+    const auto runtimeStaging = output.filePath(".runtime");
+    if (QFileInfo::exists(runtimeStaging))
+        require(QDir(runtimeStaging).removeRecursively(), "Cannot remove " + runtimeStaging);
+    const QDir runtime(runtimeStaging);
+    require(QDir().mkpath(runtime.filePath("disc")), "Cannot create " + runtimeStaging);
+    const auto sessionRoot = QFileInfo(session).canonicalFilePath() + "/";
+    const auto place = [&](const QString &source, const QString &destination, bool tree) {
+        const auto real = QFileInfo(source).canonicalFilePath();
+        if (real.startsWith(sessionRoot) && QDir().rename(real, destination))
+            return;
+        tree ? copyTree(source, destination, cancel) : copyFile(source, destination, cancel);
+    };
+    place(path("eboot_elf"), runtime.filePath("EBOOT.elf"), false);
+    require(fileHash(runtime.filePath("EBOOT.elf"), cancel) == profile["elf_sha256"].toString(),
+            "The game ELF changed during preparation.");
+    place(path("dev_flash"), runtime.filePath("dev_flash"), true);
+    const QDir disc(path("game_root"));
+    place(disc.filePath("PS3_GAME"), runtime.filePath("disc/PS3_GAME"), true);
+    if (QFileInfo::exists(disc.filePath("PS3_DISC.SFB")))
+        place(disc.filePath("PS3_DISC.SFB"), runtime.filePath("disc/PS3_DISC.SFB"), false);
+    if (QFileInfo::exists(QDir(session).filePath("import/dev_hdd0")))
+        place(QDir(session).filePath("import/dev_hdd0"), runtime.filePath("dev_hdd0"), true);
+    atomicWrite(runtime.absolutePath(), runtime.filePath("pc-settings.ini"), "version=2\n", cancel);
+    atomicWrite(runtime.absolutePath(), runtime.filePath("recomplauncher-inputs.json"),
+                QJsonDocument(state["identities"].toObject()).toJson(), cancel);
+    cancelled(cancel);
+    const auto workspace = output.filePath("workspace"), published = output.filePath("runtime");
+    require(!QFileInfo::exists(workspace) && !QFileInfo::exists(published) && QDir().rename(staging, workspace),
+            "Could not publish the prepared game in " + output.absolutePath());
+    if (!QDir().rename(runtimeStaging, published)) {
+        QDir().rename(workspace, staging);
+        fail("Could not publish the prepared game in " + output.absolutePath());
+    }
+    QDir(session).removeRecursively();
+    result["workspace"] = output.filePath("workspace");
+    result["runtime"] = output.filePath("runtime");
+    if (log)
+        log("Ready: " + output.absolutePath());
+    return result;
 }
 
 bool rebuildGame(const QString &project, const QString &prefix, const QString &worker, int jobs,

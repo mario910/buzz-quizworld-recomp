@@ -4,6 +4,9 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#ifdef Q_OS_ANDROID
+#include "android_fetch.h"
+#endif
 #include <QTimer>
 
 namespace prepare {
@@ -54,6 +57,12 @@ QByteArray verifiedCatalogKey(const QByteArray &catalog, const DiscCatalogEntry 
 
 QByteArray downloadCatalogKey(const DiscCatalogEntry &disc, const Cancel &cancel) {
     cancelled(cancel);
+#ifdef Q_OS_ANDROID
+    const auto catalog = androidFetch(catalogUrl, maxCatalogBytes);
+    cancelled(cancel);
+    require(!catalog.isEmpty(), "Could not read the PS3 disc key catalog. Retry or select a local disc key.");
+    return verifiedCatalogKey(catalog, disc);
+#endif
     QNetworkAccessManager network;
     QNetworkRequest request{QUrl(catalogUrl)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);

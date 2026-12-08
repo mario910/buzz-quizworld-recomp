@@ -62,8 +62,14 @@ inline bool read_geometry_host_cull_parameters(const spu_context& c, const Geome
         {0xcff0,{0x08080808,0x08080808,0x18181818,0x18181818}},
         {0xcfe0,{0xffffffef,0xffffffdf,0,0}},
         {0xdaa0,{0x18191a1b,0x1c1d1e1f,0x00010203,0x04050607}}};
+#if BUZZ_GEOMETRY_MOBILE_KERNELS
+    static constexpr auto bytes = geometry_codec_bytes(tables);
+    for (unsigned i=0; i<bytes.size(); ++i)
+        if (memcmp(c.ls + geometry_table_lsa(tables[i].at),bytes[i].data(),16)) return reject("host cull codec definition");
+#else
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
         if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return reject("host cull codec definition");
+#endif
     // The expected codec is immutable; guest bytes are still checked on EVERY
     // job. Build the reference once at compile time, not in each worker call.
     static constexpr auto compaction = [] {
@@ -97,6 +103,15 @@ inline bool cull_geometry_host_triangles(const spu_context& c, const GeometryJob
         indices.maximum_index >= clips.vertices) return reject("host cull source readiness/range");
     GeometryHostCullParameters params;
     if (!read_geometry_host_cull_parameters(c,e,params,reason)) return false;
+#if defined(__aarch64__) && BUZZ_NEON_CLIP_KERNELS
+    if (clips.outside_common_plane) {
+        indices.triangles = indices.maximum_index = indices.final_group_kept = 0;
+        indices.ready = true;
+        if (reason) *reason = nullptr;
+        return true;
+    }
+    no_clip_flags |= clips.no_vertex_clip_flags;
+#endif
 #if BUZZ_GEOMETRY_CULL_COMPACT
     static constexpr auto compact = [] {
         std::array<std::array<uint8_t,16>,256> table{};
@@ -156,7 +171,7 @@ inline bool cull_geometry_host_triangles(const spu_context& c, const GeometryJob
             y[corner] = geometry_cull_gather(clips.component[1], corners[corner] + first);
         }
         v8 area;
-#if defined(__AVX2__) && !defined(__aarch64__)
+#if (defined(__AVX2__) && !defined(__aarch64__)) || BUZZ_NEON_CULL_AREA
         if (clips.bounded_area) {
             const auto diff = [](v8 a, v8 b) { return _mm256_sub_ps(_mm256_castsi256_ps(a), _mm256_castsi256_ps(b)); };
             const __m256 left = _mm256_mul_ps(diff(x[1], x[0]), diff(y[2], y[0]));
@@ -169,10 +184,17 @@ inline bool cull_geometry_host_triangles(const spu_context& c, const GeometryJob
             area = v8_fs(v8_fm(v8_fs(x[1],x[0]),v8_fs(y[2],y[0])),v8_fm(v8_fs(y[1],y[0]),v8_fs(x[2],x[0])));
         }
         v8 back = _mm256_setzero_si256();
-        if (params.mode != 1)
-            back = _mm256_and_si256(_mm256_and_si256(v8_fcgt(_mm256_xor_si256(area,v8_set(params.winding)),_mm256_setzero_si256()),
+        if (params.mode != 1) {
+            const v8 oriented=_mm256_xor_si256(area,v8_set(params.winding));
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+            const v8 positive=_mm256_cmpgt_epi32(oriented,v8_set(0x007fffff));
+#else
+            const v8 positive=v8_fcgt(oriented,_mm256_setzero_si256());
+#endif
+            back = _mm256_and_si256(_mm256_and_si256(positive,
                 v8_clgt(v8_set(0x80000000),_mm256_or_si256(_mm256_or_si256(flags[0],flags[1]),flags[2]))),
                 _mm256_srai_epi32(_mm256_and_si256(_mm256_and_si256(packed[0],packed[1]),packed[2]),31));
+        }
         // The original FNMS uses boolean float masks. Its low-bit truth
         // table is exactly common || (back && enabled), including -MAX.
         const v8 drop = _mm256_or_si256(early_drop, _mm256_or_si256(v8_fcmeq(area,_mm256_setzero_si256()), back));

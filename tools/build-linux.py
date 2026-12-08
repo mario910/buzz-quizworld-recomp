@@ -143,7 +143,7 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
                                    ppu_columns=ppu_columns, media_cpu=media_cpu, update_audio=not disc, video_cpu=native_jobs and not disc,
                                    audio_x86_rtz=audio_x86_rtz, renderer_cpu=renderer_cpu,
                                    renderer_bundle=renderer_bundle, geometry_cpu=geometry_cpu,
-                                   geometry_index_cache=geometry_index_cache))
+                                   geometry_index_cache=geometry_index_cache, update_geometry=geometry_cpu and not disc))
     if native_jobs:
         options.update(native_adapters(analysis, disc, image39_fast, image39_native))
     directory = ROOT / "build-vulkan-linux"

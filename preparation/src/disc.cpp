@@ -189,9 +189,10 @@ DiscPlan DiscImage::inspect(const Cancel &cancel) {
     for (quint64 sector = 16; sector < 272 && (sector + 1) * Block <= quint64(originalSize_); ++sector) {
         cancelled(cancel);
         const auto descriptor = at(sector * Block, Block);
-        require(descriptor.mid(1, 5) == "CD001" && quint8(descriptor[6]) == 1,
-                "Unsupported ISO descriptor; expected an ISO9660/Joliet bridge.");
         const auto type = quint8(descriptor[0]);
+        // Some dumps write the set terminator with version 0.
+        require(descriptor.mid(1, 5) == "CD001" && (quint8(descriptor[6]) == 1 || type == 255),
+                "Unsupported ISO descriptor; expected an ISO9660/Joliet bridge.");
         if (type == 255) {
             ended = true;
             break;

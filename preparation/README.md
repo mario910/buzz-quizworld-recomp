@@ -338,7 +338,34 @@ generates the PPU, embedded SPU, raw job, MultiStream, and original-disc host
 sources in one transaction. CMake loads the result through
 `BUZZ_NATIVE_GENERATION_DIR`. For Vulkan, supply the installed shader
 dependencies and a native `PORT_PREPARATION_EXECUTABLE` for HLE generation.
-The native worker uses the reference path. Put the native prerequisites under
+After generation, the native worker runs the reviewed performance adapters in
+process. To run them separately, use
+`BuzzPrepare --optimize-game <generation-directory> --port-sources <checkout/port>`.
+The command prints the CMake options and the manifest fields as JSON. It writes
+the SPU records, the CRI MPV video IDCT, MultiStream ATRAC/compressor/mixer,
+geometry phases 2-4, host animation and image 36/39/40 adapters under
+`analysis/` in that directory. On EU/US 1.00 and 1.02 it also writes the PPU
+native completion, slot selector and ordered slot join. Each adapter checks
+SHA-256 pins on its input and stops on a mismatch. For EU and US 1.00, the SPU
+and geometry outputs are byte-identical to the Python generators. The PPU
+completion bodies are pinned on the native lift and were reviewed
+instruction by instruction against the Python lift. The regional PPU scene,
+job, transform and studio kernels are bound by normalized native body
+signatures. The binder writes them to `analysis/native-regional-ppu` with a
+`mapping.json` report. Coverage is the same as the Python generator: 22
+kernels on EU 1.00 and 1.02, and 19 on US 1.00. Each native edit matches the
+Python edit of the same function. The native lift places the studio commands
+and the end of the animation-slot scan in separate functions. The binder
+identifies the commands by their reviewed case bodies and reaches the scan's
+exit through a trampoline. With `--target android-arm64` the command writes
+the ARM64 adapters for the Android APK instead: the same PPU, image, video,
+record and animation adapters, the local-register audio kernels, the NEON
+geometry adapter (the phase-3 host pipeline on 1.00, Stage F with the update
+host binding on 1.02) and the HLE NID table. It records them in
+`analysis/android-adapters.json`, which Gradle reads; see
+[the Android guide](../android/README.md). The ARM64 geometry adapters are
+byte-identical to the Python generators' output apart from the lifter banner.
+Put the native prerequisites under
 `native-tools/` in the source directory, or set `BUZZ_NATIVE_TOOLS` for the
 wizard. The directory needs `shader/` (installed glslang 15.1.0 and
 SPIRV-Tools optimizer), `vulkan/include/vulkan/` and `imgui/`. On Windows it

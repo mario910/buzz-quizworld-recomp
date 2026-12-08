@@ -46,6 +46,10 @@ inline CpuPolicy choose_cpu_policy(const unsigned* capacity, size_t count)
     unsigned at_best = 0, top = 0;
     for (size_t i = 0; i < count; ++i) if (capacity[i] == best) { ++at_best; top = unsigned(i); }
     if (at_best == 1 && fast >= 5) { mask &= ~(uint64_t(1) << top); --fast; }
+    // Re-measured 2026-12-03 with the NEON audio kernels and the full-mask wait
+    // in android_controls.cpp: the Thor menu held 30 FPS on CPUs 3-6 with three
+    // workers (p95 36.9 ms, 84-89 C), and also with the prime core added (p95
+    // 38.7 ms, 92-95 C), so the prime core still only adds heat.
     policy.mask = mask;
     // Lanes share those cores with the audio SPU, the RSX worker, the PPU
     // threads and the object chain: one lane per core up to five cores (the

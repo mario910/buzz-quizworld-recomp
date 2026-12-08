@@ -1,10 +1,20 @@
 # Android ARM64: build, install and validate
 
-The Android port currently supports **EU original-disc 1.00**, `arm64-v8a`,
-Android 10 / API 29 or newer and Vulkan. The generated guest ELF must have
-SHA-256 `6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8`.
-US and EU 1.02 desktop support does not imply Android support: Gradle rejects
-other generated profiles. The activity is landscape and uses SDL2.
+The ARM64 Vulkan port targets Android 10 (API 29) and later. Gradle builds a
+separate APK for each verified executable family. One 1.02 APK serves all
+four regional discs. Stage each disc with its own matching update banks.
+All three families build with the same [mobile-cpu](profiles/mobile-cpu.properties)
+selection.
+
+| Game | Supported discs | APK application ID |
+|---|---|---|
+| Original EU 1.00 | BCES00440, BCES00644, BCES00645, BCES00647 | `org.buzzrecomp.game` |
+| Original US 1.00 | BCUS98209 | `org.buzzrecomp.game.us100` |
+| Update 1.02 | BCES00440, BCES00644, BCES00647, BCUS98209 | `org.buzzrecomp.game.update102` |
+
+The game-generation marker and completion adapter must match at build time.
+The staging helper checks the embedded executable identity before installation.
+The apps can coexist and keep separate saves.
 The Android controls, accessibility labels, driver status and import errors use
 English; this does not change the language of the supplied game content.
 
@@ -33,6 +43,42 @@ was not reached. `buzzGeometryDeferredClip` stays false. Reference29 is a tested
 comparison configuration, not proof that every enabled option independently
 improves FPS. No gameplay/scoring or audio-listening validation is implied by
 these menu tests.
+
+For phones use [mobile-cpu.properties](profiles/mobile-cpu.properties), the same file
+for EU 1.00, US 1.00 and update 1.02. On the AYN Thor it held the 30 FPS cap in the
+main menu for all three (see the [Thor results](../docs/thor-diagnostics.md)).
+Besides the reference29 options it selects:
+
+| Property | Work affected |
+|---|---|
+| `buzzPpuKernels` | PPU producers and studio controls bound by reviewed native signatures (BuzzPrepare's regional adapter, all three families). |
+| `buzzNeonSkinBlocks` | Decodes four bone/weight pairs for eight vertices together and reuses an identical block's blended matrix within a job. |
+| `buzzGeometryIndexCache` | Reuses decoded mesh indices after checking the compressed bytes and codec. |
+| `buzzNeonAudioDsp` | The checked compressor, mixer and ATRAC kernels. |
+| renderer bundle | `buzzStatePackets`, `buzzDescriptorWrites`, `buzzDrawState`, `buzzRsxMethodFastpath`, `buzzIndexPrepare`. |
+| `buzzGeometryHostCommands`, `buzzGeometryZeroVertexPadding` | Host-side geometry command publication and padding. |
+| `buzzNativeImage39Bounds`, `buzzNativeImage39Request` | Image 39 native bounds and request driver. |
+| `buzzAnimationJob=1` | The native image 40 animation pipeline. |
+| `buzzSpuDirectHops`, `buzzSpuAtomicLockTrim`, `buzzSpuListPutLean` | SPU runtime: direct hops, GETLLAR critical-section trim, lean DMA list PUT. |
+| `buzzSpursPublishSettle` | Part of the fix for an intermittent boot hang; the other part, the ordered slot join, comes from BuzzPrepare's completion adapter. |
+| `buzzCriMpv=1` | Native MPEG-1 decoder for the studio monitor videos (`2` decodes beside the original and logs `[cri-mpv]` PSNR and timings, `0` keeps the original). |
+| `buzzSpuRecords` | NEON radix and record kernels of the job-chain images 2b4b and 6874 (neutral on the Thor). |
+| `buzzNativeOptimization=2` | Non-generated native sources at `-O2`. |
+
+These need the BuzzPrepare Android adapters from step 3 below. Select the Turnip driver in
+**Settings > Graphics** for each application ID: a newly installed APK starts on the system Adreno
+driver, with which the GPU was 98% busy for the first 30 s of the 1.02 menu (about
+10 FPS).
+
+The CPU policy keeps the game's threads on the four performance cores with
+three list workers (the prime core only added heat once the audio kernels ran
+NEON), and waits up to two seconds after focus for the full set before
+accepting a subset.
+
+Open **Menu → Graphics** to change studio floor reflections, bloom or extra
+audience lighting independently. With fresh preferences the three passes are off.
+Existing explicit studio settings take precedence. Use **Save settings** to keep
+changes across restarts.
 
 ## 1. Host tools and sources
 
@@ -78,17 +124,18 @@ binary itself. Generated data and source can be large; use local filesystem
 space for preparation, NDK intermediate objects and the APK. WSL builds work
 best with the prepared workspace/build outputs on its Linux filesystem.
 
-## 2. Prepare the EU 1.00 workspace
+## 2. Prepare the workspace for the selected game
 
-Use BuzzPrepare or `tools/prepare-game.py --dist` following
+Use BuzzPrepare following
 [the import guide](../docs/game-import.md). Supply your own disc/ISO, firmware
-and local key file where required; do not select the EU 1.02 update for this
-Android target. Successful preparation produces a distribution and an isolated
+and local key file where required. For 1.02, also supply the matching regional
+update with its Patched language banks. Successful preparation produces a distribution and an isolated
 session `workspace`. They serve different purposes:
 
-- `WORKSPACE`: generated `port/recompiled`, `port/spu`,
-  `analysis/game-generation.json`, native completion, reviewed host adapters
-  and lifted MultiStream modules; input to the APK compiler.
+- `WORKSPACE`: the native game sources (`BuzzPrepare --generate-game`):
+  `port/recompiled`, `port/spu`, `analysis/game-generation.json`, host
+  adapters and lifted MultiStream modules; step 3 adds the ARM64 adapters.
+  Input to the APK compiler.
 - `DIST`: prepared `runtime` with disc/firmware/ELF; input to the staging helper.
 - `CHECKOUT`: maintained port/CMake/Android sources used by Gradle.
 
@@ -106,30 +153,35 @@ PYTHON="$CHECKOUT/toolenv/bin/python"
 SDL_SOURCE=/absolute/path/to/SDL-release-2.32.10
 ```
 
-## 3. Generate the selected ARM adapters
+## 3. Generate the ARM64 adapters
 
-The following is the complete generator set for reference29, not a list of
-optional cumulative upgrades. Run the generators located **inside the prepared
-workspace** so their root-relative outputs belong to that workspace:
+BuzzPrepare generates every reviewed ARM64 adapter in one step; no Python
+generator runs. Point it at the generated game sources (the `--generate-game`
+output, with `analysis/game-generation.json`) and at the checkout's `port/`:
 
 ```sh
-cd "$WORKSPACE"
-"$PYTHON" tools/codegen/generate-image36-native.py
-"$PYTHON" tools/codegen/generate-image7-native.py
-"$PYTHON" tools/codegen/generate-image39-native.py
-"$PYTHON" tools/codegen/generate-image40-native.py
-"$PYTHON" tools/codegen/generate-geometry-phase3.py --arm64-host
-"$PYTHON" tools/codegen/generate-video-idct.py --workspace "$WORKSPACE"
-cd "$CHECKOUT"
+BuzzPrepare --optimize-game "$WORKSPACE" --port-sources "$CHECKOUT/port" --target android-arm64
 ```
 
-The full geometry adapter is
+It works on Windows or Linux and takes a few seconds. For each family it writes
+the completion and regional PPU adapters, the image 7/36/39/40 adapters with the
+animation pipeline, the video IDCT, the NEON record kernels, the local-register
+audio kernels (compressor and mixer; ATRAC keeps the plain adapter), the ARM64
+geometry adapter and the HLE NID table of the checkout's `ps3recomp`. It records
+them in `analysis/android-adapters.json` with paths relative to the workspace,
+so a workspace prepared on Windows can be copied to the WSL filesystem as is.
+Gradle reads only that manifest and refuses a workspace without it, or one whose
+manifest does not match `analysis/game-generation.json`. Rerun the command
+after updating the checkout.
+
+The 1.02 geometry adapter is `analysis/stagef-geometry-arm64/spu_recomp.c`. Its retained
+fallbacks use the 1.02 lift. Image 41 stages a 58,624-byte binary on 1.02 and
+a 59,008-byte binary on 1.00. The full 1.00 geometry adapter is
 `analysis/native-geometry/phase3-host-arm64/spu_recomp.c`. Both
 `buzzNeonGeometryDriver=true` and `buzzNeonHostGeometry=true` are required.
 Its own adapter metadata must agree with CMake's `PORT_GEOMETRY_HOST_NEON`;
-CMake rejects a mismatch. `--arm64` produces the earlier LS driver;
-`generate-geometry-phase2.py --arm64` produces only selected leaf kernels.
-Neither substitutes for `--arm64-host` in the reference profile.
+CMake rejects a mismatch. BuzzPrepare generates only this host pipeline, so
+`buzzNeonGeometry` stays false.
 
 The full host pipeline includes input decode, skinning, projection, culling,
 vertex/index output and command publication. Eight-lane AVX2 operations become
@@ -139,29 +191,63 @@ SPU extended floating-point values retain exact repair; this is not unchecked
 fast-math. The selected Image7/36 leaves, Image39/40 checked arithmetic and
 video IDCT adapter are separate from the full geometry driver.
 
-## 4. Build reference29 or one controlled experiment
+### Verification on update 1.02
+
+The APK's ARM64 library was loaded with the Android 11 AOSP libraries under
+QEMU AArch64. All 421 completed image-41 replays matched the recorded DMA
+order, addresses, payload bytes and final controls. This includes 63 held-out
+jobs with blend streams. Two additional Polish recordings time out in the
+desktop reference and are excluded from that count. A separate input/geometry
+test agreed on the complete 256 KiB local store for 360 snapshots on x86-64
+and ARM64, including those two Polish inputs.
+
+On the Android 15 x86-64 emulator with ARM64 translation, the library from
+the APK also passed all 421 replays, with 372 jobs taking the native geometry
+path. BCUS98209 reached the game menu from a cold shader cache with the
+normal intro and audio enabled. Tapping the on-screen buzzer opened the
+game-type menu. Three further starts with the startup-only video skip reached
+the first menu. The Android surface and touch controls stayed in landscape.
+
+On Windows the four regional discs reached the first menu with the update
+profile. All 421 outputs matched the prior regional PC build. The Windows
+zero-padding policy accounts for 456 unused vertex-alignment bytes across
+51 recordings. Android keeps the captured padding with the mobile defaults.
+In an interleaved Windows replay benchmark the median time per image-41 job
+fell from 9.32 to 8.96 microseconds (11,151 executions per block, four blocks
+per build).
+
+Use an ARM64 CPU or an emulator implementing fused ARM floating-point
+instructions for arithmetic comparisons. Android 11's x86 app translator
+returned zero for a fused multiply-add with exact result 0x337ffffe and
+introduced differences in a geometry replay. Hardware frame rate requires
+a device measurement.
+
+## 4. Build a performance candidate or reference29
 
 Bash command, run from `CHECKOUT`:
 
 ```sh
 build_flags=()
+# Use reference29.properties here for the comparison build.
+profile=android/profiles/mobile-cpu.properties
 while IFS='=' read -r key value; do
   [[ -z "$key" || "$key" == \#* ]] && continue
   value=${value%$'\r'} # also accept a Windows checkout's CRLF property file
   build_flags+=("-P${key}=${value}")
-done < android/profiles/reference29.properties
+done < "$profile"
 
 CMAKE_BUILD_PARALLEL_LEVEL=6 gradle --no-daemon --max-workers=6 -p android \
   -PbuzzWorkspace="$WORKSPACE" \
-  -PbuzzPython="$PYTHON" \
   -PsdlSource="$SDL_SOURCE" \
   "${build_flags[@]}" :app:assembleDebug
 ```
 
 Output: `android/app/build/outputs/apk/debug/app-debug.apk` in the checkout
 passed to `gradle -p`. The debug build supports `run-as` for staging/profiling;
-its name does not mean the entire runtime is unoptimized. Large PPU units use
-`-O1`, while reviewed hot/runtime/SPU paths have their own flags.
+its name does not mean the entire runtime is unoptimized: generated lifted SPU
+and PPU code adds `-O2`. Every other source (runtime, port adapters, native
+kernels) uses `-O1` unless `buzzNativeOptimization=2` (the EU 1.00 Thor profile)
+raises it; that took the Thor menu from 253% to 243% of one core.
 
 For the conservative baseline, omit `"${build_flags[@]}"`; missing optional
 properties select the bare defaults. To reproduce an experiment, copy the
@@ -222,13 +308,14 @@ Unlock the phone and authorize ADB. For a fresh install/runtime:
 
 ```sh
 adb devices -l
-"$PYTHON" android/stage-runtime.py --check "$DIST"
+"$PYTHON" android/stage-runtime.py --check "$DIST" --apk android/app/build/outputs/apk/debug/app-debug.apk
 "$PYTHON" android/stage-runtime.py "$DIST"   --apk android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Use `--serial` when several devices are connected. The helper verifies the
 EU title/ELF, installs the debug APK, checks free space and streams data into
-`/data/data/org.buzzrecomp.game/files/runtime`. It **refuses to replace an
+`files/runtime` under the selected app ID. For 1.02 it includes the verified
+`dev_hdd0/game/<TITLE_ID>/USRDIR/Patched` banks. It **refuses to replace an
 existing runtime**; it is not an update/merge command. Windows staging uses a
 temporary archive and `adb push`, requiring room for an extra runtime copy
 on host and phone. Binary data must not be piped through Windows PowerShell's
@@ -237,32 +324,192 @@ text redirection; use the helper or Python byte streams.
 For a new APK on an already staged phone, preserve data with:
 
 ```sh
-adb shell am force-stop org.buzzrecomp.game
+app=org.buzzrecomp.game.update102  # org.buzzrecomp.game for EU 1.00, .us100 for US 1.00
+adb shell am force-stop "$app"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.buzzrecomp.game/.BuzzActivity
-adb shell run-as org.buzzrecomp.game tail -n 80 files/runtime/game-error.log
+adb shell am start -n "$app/org.buzzrecomp.game.BuzzActivity"
+adb shell run-as "$app" tail -n 80 files/runtime/game-error.log
 ```
 
 Use the same signing identity for updates; an incompatible signature cannot
 update in place. Do not uninstall or clear app data merely to compare builds.
 Startup failures before native logs are opened use the `Buzz` logcat tag.
 
+### Experimental: shell APK with a device-built game module
+
+`-PbuzzGameModule=true` builds `libmain.so` as a shell: the runtime, renderer,
+input and UI, identical for EU 1.00, US 1.00 and 1.02. Everything that depends
+on the game version moves to the `libbuzzgame` CMake target
+(`cmake/BuzzAndroidGameModule.cmake`):
+
+- every source under `buzzWorkspace` except the SDK-derived HLE NID table;
+- the port sources compiled differently for 1.02 (geometry job, image 38/39
+  adapters, host adapters, job corpus), with the version defines.
+
+That target is `EXCLUDE_FROM_ALL`; it exists so `compile_commands.json`
+carries its exact compile commands, and `ninja libbuzzgame` builds a reference
+module on the host.
+
+At start the activity reads `files/game/module.json` (`{"family": "..."}`) and
+exports `BUZZ_GAME_FAMILY` before `libmain.so` loads, so the startup defaults
+match the version. The shell then loads `files/game/libbuzzgame.so`
+(`BUZZ_GAME_MODULE` overrides the path), checks the module's
+`buzz_game_family` tag and copies its function table (`port/game_module.cpp`).
+The functions the shell calls in the module are listed in
+`cmake/BuzzAndroidGameModule.symbols`; each becomes an exported ARM64
+trampoline that jumps through a slot filled at load. A function the module
+lacks aborts with its name instead of jumping to address 0. The shell is
+linked with `-z global` and the whole runtime and zlib archives, so the module
+resolves its runtime symbols, and header-defined weak globals, against it.
+
+Link the module against the shell's `libmain.so`. `-Bsymbolic-non-weak-functions`
+is required: module constructors call module functions while `dlopen` runs,
+before the trampoline slots are filled.
+
+```sh
+clang++ --target=aarch64-none-linux-android29 -fuse-ld=lld -shared \
+  -Wl,-soname,libbuzzgame.so -o libbuzzgame.so <module objects> \
+  -L<dir with libmain.so> -lmain -llog -static-libstdc++ \
+  -Wl,-Bsymbolic-non-weak-functions -Wl,--gc-sections -Wl,--no-undefined
+adb shell run-as "$app" sh -c 'mkdir -p files/game && cp /data/local/tmp/libbuzzgame.so files/game/ &&
+  echo "{\"family\":\"quizworld-eu100\"}" > files/game/module.json'
+```
+
+Results on the AYN Thor (`mobile-cpu`, menu run). The split builds all used
+the same `libmain.so`, built from the EU workspace; the shell objects built
+from the three workspaces are identical. CPU is measured from 45 s.
+
+| Version | Split FPS | Split CPU | Monolithic FPS | Monolithic CPU |
+|---|---|---|---|---|
+| EU 1.00 | 30.03 | 249.2% | 29.97 | 247.4% |
+| US 1.00 | 30.03 | 258.2% | 30.03 | 249.9% |
+| 1.02 | 30.00 | 257.5% | 29.97 | 252.8% |
+
+The US and 1.02 runs followed the EU run without a cooldown (86-87 C).
+
+#### Building the module on the phone
+
+A split APK also carries the compiler, so the phone builds the module itself:
+
+```sh
+# Once per LLVM version (~10 minutes; no game or repository input):
+tools/android/build-toolchain.sh "$NDK" /var/tmp/buzz-llvm-android /var/tmp/buzz-toolchain
+# After changing the module sources or flags, per version (no game content is stored):
+python3 tools/android/module_recipe.py <build>/compile_commands.json "$workspace" "$repo" \
+  "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot" android/module-recipes/<family>.json
+gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain ... :app:assembleDebug
+```
+
+- `libclang.so` and `liblld.so` (clang/lld 21.1.8, AArch64 only) are installed
+  as native libraries, the only app files Android lets an app execute.
+- `assets/buzz-module-kit.zip` (17 MB) holds the repository headers and the
+  version-specific port sources, the API 29 NDK sysroot, the clang resources,
+  and `android/module-recipes/*.json`: the exact compile commands per version,
+  with paths as placeholders.
+- `SetupActivity` is the launcher. It starts the game when
+  `files/game/module.json` was built by this installed APK. Otherwise it offers
+  to build from the BuzzPrepare workspace in `files/workspace`
+  (`ModuleBuilder.java`): the recipe must match the workspace's family and
+  EBOOT SHA-256. It compiles with as many jobs as memory allows (about 0.8 GB
+  each), links with the NDK's link line, and installs the module.
+- Debug builds start a build unattended with
+  `am start -n $app/.SetupActivity --ez buzz_setup_build true`.
+
+On the Thor (EU 1.00 workspace copied into `files/workspace`), the app built
+the module in 444 s: 98 units at 4 jobs, then a 1-second link. That module ran
+the menu at 30.03 FPS and 248.8% CPU, matching the host-built one.
+
+#### Preparing the game on the phone
+
+The split APK also carries BuzzPrepare, so a user needs only the APK, their
+disc image and the PS3 firmware, as with BuzzSetup on PC:
+
+```sh
+# Qt 6.8 for Android arm64-v8a (qtbase) and the same Qt for Linux x86_64 (qtbase + icu):
+tools/android/build-prepare.sh "$NDK" "$QT_ANDROID" "$QT_HOST" /var/tmp/buzz-prepare-build /var/tmp/buzz-prepare
+gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain \
+  -PbuzzPrepare=/var/tmp/buzz-prepare ... :app:assembleDebug
+```
+
+- Qt for Android needs the app's Java VM, so BuzzPrepare is built
+  `-DBUZZ_PREPARE_CLI_ONLY=ON` as `libbuzzprepare.so`. `PrepareService` runs
+  one command line in its own `:prepare` process (`android_entry.cpp`), with
+  `Qt6Android.jar` for Qt Core's JNI setup.
+- AES is built in (`aes_builtin.cpp`: ARMv8 AES instructions, reference code
+  elsewhere; `preparation-aes` known-answer test). The pinned HTTPS downloads
+  (shared keys, disc key catalog) go through Java; C++ still checks size and
+  SHA-256.
+- "Prepare from disc" picks the ISO and `PS3UPDAT.PUP` with the system file
+  picker and passes them as `/proc/self/fd/N`, so the disc is not copied.
+  `BuzzPrepare --prepare-android ROOT` imports them, generates the sources and
+  the ARM64 adapters (`ROOT/workspace`), and moves the disc, firmware and ELF
+  into `ROOT/runtime`. The app installs both as `files/workspace` and
+  `files/runtime`, then builds the module.
+- Debug builds run it unattended:
+  `am start -n $app/.SetupActivity --es buzz_prepare_game ISO --es buzz_prepare_firmware PUP`.
+- The launcher is the app's home screen: the game's state with the one next
+  step (prepare, build or play), readable progress with the log under
+  **Show details**, and **Prepare again** for another disc or version. A new
+  preparation keeps saves (`dev_hdd0/home`), trophies, `pc-settings.ini`,
+  `input-settings.ini`, phone pairings and custom question packs.
+- **Question packs** (right-hand side) installs Question Studio packs
+  (`LANGPACKnnnn.edat`, numbers 101 and up) into
+  `dev_hdd0/game/<title>/USRDIR/PACKnnnn/` and removes them. Like Studio's
+  installer it checks the name, the stored ZIP, the pack's scripts and the
+  pack number and language in every question database, and asks before
+  replacing an installed pack. It does not compare category ranges; Studio
+  assigns distinct ones. Encrypted Store packs (NPD) still need Studio on PC.
+  Packs are turned on or off in the game (Extras > Manage Quiz Packs).
+
+On the Thor, from the EU 1.00 retail ISO (7.9 GB) and firmware, preparation
+took 12.5 minutes (4 fingerprinting, 4.5 extracting, 2.5 generating) and the
+module build 381 s. All 189 workspace files are byte-identical to the PC's
+BuzzPrepare output. The menu ran at 30.00 FPS and 249.2% CPU. The picker path
+(`/proc/self/fd`) is not yet tested on the device; the unattended run used
+files in the app's external folder. The Thor runs SELinux permissive, so an
+enforcing phone may still show differences.
+
+The shell is still
+configured from one game's workspace (it reads `ppu_recomp.h` boilerplate and
+the HLE table from there); both are identical for the three versions.
+
 ## 6. Touch controls, Turnip and lifecycle
 
 The right-hand local buzzer has the physical order **red BUZZ, blue, orange,
 green, yellow**. `P1` selects a player from the configured 4 or 8. Multitouch
-is supported; focus loss, pause and menu opening release held inputs. `Menu`
-or Android Back opens game settings. `GPU` manages drivers and buzzer visibility.
-The app keeps the display awake while foregrounded and uses landscape orientation.
+is supported; focus loss, pause and menu opening release held inputs. The menu
+button (top left) or Android Back opens the settings. The app keeps the display
+awake while foregrounded and uses landscape orientation.
 
-Use `GPU → Options → Import driver from ZIP…` for an ADPKG with `meta.json`,
-its ARM64 `libraryName` and dependencies at the archive root. The importer
-validates metadata/API, ELF architecture, paths, duplicates and expanded size
-(up to 256 MiB), then selects the validated private installation. Restart the
-process to activate a new driver or return to the system driver. The app does
-not download or bundle drivers. If a selected driver fails before its first
-presented frame, the following launch falls back to the system driver; failures
-after the first frame require manual selection of the system driver.
+The on-screen controls hide when unused (**Settings > Controls > On-screen
+buzzers**): by default any touch shows them, and six idle seconds or input from
+a controller (the handheld's own buttons count) hides them. **Always shown**
+keeps them; **Off** removes the buzzers. The arrow beside `P1` hides the
+buzzers; the **BUZZ** tab at the right edge brings them back.
+
+The settings menu uses the whole screen on Android, sized from the display
+density (touch rows of at least 48 dp), and lists scroll by dragging. Android
+has no window size, display mode or texture-folder rows; **Quit game...**
+also offers **Restart game**, for changes that apply at the next start.
+
+Phone buzzers work as on PC (**Settings > Phones > Host phone buzzers**): other
+phones on the same Wi-Fi open the shown address or QR code in a browser, then
+press a button on the game's player screen to join. If there is no shared
+Wi-Fi, turn on the device's hotspot and connect the phones to it. Tested on the
+reference device: joining, BUZZ and colour buttons, about 60-70 ms round trip.
+
+GPU drivers are in **Settings > Graphics**. **Install GPU driver from ZIP...**
+takes an AdrenoTools package (ADPKG) with `meta.json`, its ARM64 `libraryName`
+and dependencies at the archive root. The importer validates metadata/API, ELF
+architecture, paths, duplicates and expanded size (up to 256 MiB), copies it
+into the app (`files/drivers/<id>`; the ZIP can be deleted) and selects it; an
+identical driver already installed is reused. **GPU driver** switches between
+the system driver and every installed one, and **Remove** deletes the shown
+one unless this run uses it. A change applies from the next start (Restart
+game). The app does not download or bundle drivers. If a selected driver fails
+before its first presented frame, the following launch falls back to the
+system driver; failures after the first frame require manual selection of the
+system driver.
 
 Custom loading uses pinned libadrenotools without root; SDL and RSX share the
 same forwarding loader. Hook libraries are packaged separately from the app's
@@ -300,8 +547,7 @@ The broader CPU suite uses the CMake-generated renderer adapter rather than a
 hand-recreated version; see [performance checks](../docs/performance.md).
 The optional `-PbuzzNativeImage39Bounds=true` object-visibility experiment is
 OFF by default and remains OFF in reference29. It requires `buzzNeonJobFp`,
-updated native sources and both `generate-image39-native.py` and
-`generate-image39-kernels.py` regenerated in the prepared workspace. It selects
+updated native sources and the BuzzPrepare adapters from step 3. It selects
 the wrapped EU100 image39 source and checked NEON bounds driver. Runtime
 `BUZZ_STAGEF=1` with mask bit 8 is also required; add it to the intended kernel
 mask rather than replacing other selections. `BUZZ_IMAGE39_BOUNDS=0` rolls
@@ -312,7 +558,7 @@ and native gameplay progression are not yet qualified. See the
 and [offline checks](../docs/performance.md).
 
 The optional `-PbuzzNativeImage39Request=true` experiment requires
-`-PbuzzNeonJobFp=true` and freshly generated EU 1.00 image39 sources. It uses
+`-PbuzzNeonJobFp=true` and the BuzzPrepare adapters from step 3. It uses
 the portable native descriptor-request plan; unsupported requests retain the
 original implementation. Bare builds and reference29 leave it false. ARM64
 oracle validation does not establish phone FPS; qualify it against the same
@@ -338,7 +584,9 @@ adb exec-out run-as org.buzzrecomp.game cat files/runtime/frame-times.csv > fram
 adb shell run-as org.buzzrecomp.game rm -f files/runtime/profile-frames
 ```
 
-The marker enables frame CSV and Vulkan CPU/wait counters. A profiled launch
+The marker enables the frame CSV. Vulkan CPU/wait counters, which read the
+clock around every draw, need a second marker, `files/runtime/profile-vulkan`.
+A profiled launch
 replaces the CSV; pull it before restarting. Removing the marker without a
 restart does not disable already-cached settings. Run CPU `simpleperf` separately
 from FPS qualification and symbolize with the matching unstripped ELF/build ID.
@@ -357,35 +605,25 @@ Full-round/scoring/input/audio validation is a separate step from menu FPS.
 Additional opt-in diagnostics (never shipping defaults):
 `--ei buzz_test_job_workers 1..4` changes the existing SPURS list-worker count;
 `--ez buzz_test_timeline true` captures the existing dependency timeline for
-seconds 32–42, with a 500,000-span cap. The latter requires a bounded process
-deadline of at least 50 seconds. The trace is app-private
+seconds 32–42, with a 500,000-span cap; `--ei buzz_test_timeline_start N` moves
+the ten-second window to start at second N (for example 60 for the menu). The
+bounded process deadline must end at least 18 seconds after the start. The trace is app-private
 `files/diagnostic-timeline.txt`; inspect it with the SDK's `tools/ftrace_report.py`.
 Neither diagnostic is a clean FPS benchmark. CPU affinity is applied to the
 foreground SDL/game thread after surface/focus readiness, not to Android's UI
 or the Java watchdog; unavailable masks abort the diagnostic rather than
 silently using a subset.
 
-The whole image40 animation pipeline can now be compiled on Android ARM64,
-using the shared NEON vectors, checked exceptional-lane repair and restored
-FPCR/FPSR. It remains opt-in, outside reference29. In a prepared EU 1.00
-workspace, first regenerate `generate-image40-native.py`, then run:
+The whole image40 animation pipeline runs on Android ARM64 with the shared
+NEON vectors, checked exceptional-lane repair and restored FPCR/FPSR. Step 3
+wraps the exact pinned image40 fallback with it. `buzzAnimationJob=2` selects
+native/original whole-job I/O checks, `1` native execution without duplicate
+checking (mobile-cpu) and an empty value the original job. An explicit
+`BUZZ_ANIMATION_JOB` environment value still wins. Bare Android builds do not
+acquire the qualified desktop native-job defaults.
 
-```sh
-"$PYTHON" tools/codegen/generate-animation-job-runtime.py \
-  --fallback analysis/native-image40/spu_recomp.c \
-  --output analysis/native-image40 --in-place
-```
-
-Only the exact pinned private fallback may be wrapped in place. Configure the
-existing NDK CMake build with `PORT_ANIMATION_JOB_DEFAULT=2` for native/original
-whole-job I/O checks, or `1` for native execution without duplicate checking.
-An explicit `BUZZ_ANIMATION_JOB` environment value still wins. Bare Android
-builds do not acquire the qualified desktop native-job defaults. Regenerating
-the ordinary image40 source restores the old adapter.
-
-`generate-audio-compressor.py --include-atrac` additionally emits two private,
-hash-bound ATRAC filter blocks. Select their `spu_recomp.c` with the optional
-`PORT_AUDIO_ATRAC_SOURCE`; it requires the compressor wrapper configuration.
+Step 3 additionally emits two private, hash-bound ATRAC filter blocks. The Gradle property `buzzNeonAudioDsp` selects
+these with the compressor and mixer adapters.
 The original remains the fallback. This is not an approximate or replacement
 audio decoder. The host sanitizer suite also checks these blocks; native ARM
 checks include all GPR/LS state, tail continuations and FPCR/FPSR restoration.
@@ -513,20 +751,17 @@ order, exact exceptional-lane repair, original reciprocal/interpolation helpers,
 and original fallback for external LS or enabled LS debug hooks. Host FPCR/FPSR
 is restored on every exit; no whole-image FP mode or audio disable is used.
 
-Generate from a prepared EU 1.00 workspace, then select these CMake cache values
-in that workspace's existing Android native build directory:
+Generate the three adapters and select `buzzNeonAudioDsp=true` in the Gradle profile:
 
 ```sh
-python3 tools/codegen/generate-audio-compressor.py --workspace "$WORKSPACE" --include-mixer
-# Extra CMake arguments (keep the existing Android toolchain/profile arguments):
-# -DPORT_AUDIO_COMPRESSOR_SOURCE="$WORKSPACE/analysis/native-audio-compressor/spu_recomp.c"
-# -DPORT_AUDIO_MIXER_SOURCE="$WORKSPACE/analysis/native-audio-mixer/spu_recomp.c"
-# -DPORT_AUDIO_COMPRESSOR_NEON=ON
+python3 tools/codegen/generate-audio-compressor.py --workspace "$WORKSPACE" --include-mixer --include-atrac
 # Complete-state host validation (ASan/UBSan; not ARM64 NEON qualification):
 sh tests/scripts/test-audio-dsp-host.sh "$WORKSPACE"
+# Update 1.02 workspace: the joined mixer loop against the original split lift
+# (regenerates with --update-102; rerun the generator with the build's flags after it).
+sh tests/scripts/test-audio-mixer-join.sh "$WORKSPACE" --arm64-local
 ```
 
 `BUZZ_AUDIO_COMPRESSOR=0` rolls back to original functions without regenerating
-inputs. Clear both source cache values and set `PORT_AUDIO_COMPRESSOR_NEON=OFF`
-to remove the experiment from a rebuild. APKs built without these adapters
+inputs. Set `buzzNeonAudioDsp=false` to remove the adapters from a rebuild. APKs built without these adapters
 retain the original audio path regardless of diagnostic mode selection.

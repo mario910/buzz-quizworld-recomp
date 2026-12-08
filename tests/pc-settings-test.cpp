@@ -58,7 +58,24 @@ int main() {
             check(menu.setting_row(menu.option_rows()+1)==row_return);
             check(menu.setting_row(menu.option_rows()+2)==row_quit);
         }
-        for(bool found:reachable)check(found);
+        for(int row=0;row<row_settings_count;++row) // GPU driver rows are Android-only
+            check(reachable[size_t(row)]||row==row_gpu_driver||row==row_gpu_install||row==row_gpu_remove);
+        {
+            // Android: no window/texture-folder rows, GPU driver rows in Graphics,
+            // the on-screen buzzer row in Controls and Restart in the quit page.
+            MenuModel mobile(true,0,true);std::array<bool,row_settings_count> seen{};
+            for(int tab=0;tab<mobile.tab_count();++tab){
+                mobile.set_tab(MenuTab(tab));
+                for(int row=0;row<mobile.rows();++row){const int setting=mobile.setting_row(row);if(setting>=0)seen[size_t(setting)]=true;}
+            }
+            check(seen[row_gpu_driver]&&seen[row_gpu_install]&&seen[row_gpu_remove]&&seen[row_render_scale]&&seen[row_studio_bloom]);
+            check(!seen[row_display_mode]&&!seen[row_window_size]&&!seen[row_texture_replace]&&!seen[row_texture_dump]&&!seen[row_texture_auto]);
+            mobile.set_tab(MenuTab::graphics);check(mobile.option_rows()==6&&mobile.setting_row(0)==row_gpu_driver);
+            MenuModel plain_mobile(false,0,true);plain_mobile.set_tab(MenuTab::graphics);
+            check(plain_mobile.option_rows()==3&&plain_mobile.setting_row(2)==row_gpu_remove);
+            mobile.show(MenuPage::controllers);check(mobile.option_rows()==5);
+            mobile.show(MenuPage::quit_confirm);check(mobile.rows()==3);
+        }
         MenuModel trophies(true,15);
         trophies.navigate(MenuAction::toggle);
         trophies.navigate(MenuAction::left);

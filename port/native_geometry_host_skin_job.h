@@ -147,50 +147,117 @@ inline bool read_geometry_host_skin_recipe(const spu_context& c, const GeometryJ
     output = recipe; if (reason) *reason = nullptr; return true;
 }
 
-template<bool BoundedDirection = false>
+// Bounded mobile dot products use intermediate zeros only as FMA addends.
+// Callers canonicalize final components before publishing them.
+template<bool Bounded>
+inline v8 geometry_skin_mul(v8 a, v8 b)
+{
+    if constexpr (Bounded) {
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+        return _mm256_castps_si256(_mm256_mul_ps(_mm256_castsi256_ps(a), _mm256_castsi256_ps(b)));
+#else
+        return geometry_bounded_mul(a, b);
+#endif
+    }
+    return v8_fm(a, b);
+}
+
+template<bool Bounded>
+inline v8 geometry_skin_fma(v8 a, v8 b, v8 c)
+{
+    if constexpr (Bounded) {
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+        return _mm256_castps_si256(_mm256_fmadd_ps(_mm256_castsi256_ps(a), _mm256_castsi256_ps(b),
+                                                  _mm256_castsi256_ps(c)));
+#else
+        return geometry_bounded_fma(a, b, c);
+#endif
+    }
+    return v8_fma(a, b, c);
+}
+
+template<bool BoundedDirection = false, bool IdentityDirection = false>
 inline void transform_geometry_host_object_value(GeometryHostSoA8& value,
     const v8* matrix, bool direction, v8 mask)
 {
     if constexpr (BoundedDirection) {
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+        uint32x4_t magnitude=vdupq_n_u32(0);
+        for (unsigned axis=0;axis<3;++axis) {
+            const v8 bits=_mm256_and_si256(value.component[axis],v8_set(0x7fffffff));
+            magnitude=vmaxq_u32(magnitude,vmaxq_u32(bits.lo,bits.hi));
+        }
+        if (vmaxvq_u32(magnitude)>0x49800000u) {
+#else
         v8 outside = _mm256_setzero_si256();
         for (unsigned axis = 0; axis < 3; ++axis)
             outside = _mm256_or_si256(outside, _mm256_cmpgt_epi32(
                 _mm256_and_si256(value.component[axis], v8_set(0x7fffffff)), v8_set(0x49800000)));
         if (_mm256_movemask_ps(_mm256_castsi256_ps(outside))) {
+#endif
             transform_geometry_host_object_value<false>(value, matrix, direction, mask);
             return;
         }
     }
     // A bounded matrix (2^30) and direction (2^20) keep the squared length
     // below 2^106. Normalization still uses the complete SPU reciprocal path.
-    const auto mul = [](v8 a, v8 b) {
-        if constexpr (BoundedDirection) return geometry_bounded_mul(a,b);
-        return v8_fm(a,b);
-    };
-    const auto madd = [](v8 a, v8 b, v8 c) {
-        if constexpr (BoundedDirection) return geometry_bounded_fma(a,b,c);
-        return v8_fma(a,b,c);
-    };
+    constexpr auto mul = geometry_skin_mul<BoundedDirection>;
+    constexpr auto madd = geometry_skin_fma<BoundedDirection>;
     const v8 x = value.component[0], y = value.component[1], z = value.component[2], w = value.component[3];
-    // Preserve each coordinate's cyclic arithmetic order. Every intermediate
-    // below is already a canonical SPU result: FMA(w,+0,acc) for a direction
-    // is exactly acc, even for extended w. Raw inputs are never simplified.
-    v8 a = mul(x, matrix[0]);
-    v8 b = mul(y, matrix[5]);
-    v8 d = mul(z, matrix[10]);
-    a = madd(y, matrix[1], a);
-    b = madd(z, matrix[6], b);
-    if (!direction) d = madd(w, matrix[11], d);
-    a = madd(z, matrix[2], a);
-    if (!direction) b = madd(w, matrix[7], b);
-    d = madd(x, matrix[8], d);
-    if (!direction) a = madd(w, matrix[3], a);
-    b = madd(x, matrix[4], b);
-    d = madd(y, matrix[9], d);
+    // Preserve each coordinate's cyclic arithmetic order.
+    // FMA(w,+0,acc) for a direction preserves the accumulated value,
+    // including when w is extended. Final products canonicalize zero.
+    v8 a, b, d;
+    if constexpr (IdentityDirection) {
+        a = x; b = y; d = z;
+    } else {
+        a = mul(x, matrix[0]);
+        b = mul(y, matrix[5]);
+        d = mul(z, matrix[10]);
+        a = madd(y, matrix[1], a);
+        b = madd(z, matrix[6], b);
+        if (!direction) d = madd(w, matrix[11], d);
+        a = madd(z, matrix[2], a);
+        if (!direction) b = madd(w, matrix[7], b);
+        d = madd(x, matrix[8], d);
+        if (!direction) a = madd(w, matrix[3], a);
+        b = madd(x, matrix[4], b);
+        d = madd(y, matrix[9], d);
+    }
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+    // Directions repair zero in the normalization product. Points are final here.
+    if (BoundedDirection && !direction) {
+        a=geometry_bounded_finish(_mm256_castsi256_ps(a));
+        b=geometry_bounded_finish(_mm256_castsi256_ps(b));
+        d=geometry_bounded_finish(_mm256_castsi256_ps(d));
+    }
+#endif
     if (direction) {
         v8 length = mul(a, a); length = madd(b, b, length); length = madd(d, d, length);
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+        const v8 inverse = geometry_inverse_sqrt_estimate(length);
+#else
         const v8 inverse = v8_fi(length, v8_frsqest(length));
-        a = v8_fm(a, inverse); b = v8_fm(b, inverse); d = v8_fm(d, inverse);
+#endif
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+        // A nonzero squared length has a normal inverse square root. Bounded
+        // directions and this seed have a finite product even at the interval endpoints.
+#if defined(__aarch64__)
+        const bool normal_lengths = vminvq_u32(vminq_u32(length.lo, length.hi)) >= 0x00800000u;
+#else
+        const v8 exponents = _mm256_and_si256(length, v8_set(0x7f800000));
+        const bool normal_lengths = _mm256_movemask_ps(_mm256_castsi256_ps(
+            _mm256_cmpeq_epi32(exponents, _mm256_setzero_si256()))) == 0;
+#endif
+        if (BoundedDirection && normal_lengths) {
+            a = geometry_bounded_mul(a, inverse);
+            b = geometry_bounded_mul(b, inverse);
+            d = geometry_bounded_mul(d, inverse);
+        } else
+#endif
+        {
+            a = v8_fm(a, inverse); b = v8_fm(b, inverse); d = v8_fm(d, inverse);
+        }
     }
     value.component[0] = _mm256_and_si256(a, mask);
     value.component[1] = _mm256_and_si256(b, mask);
@@ -218,8 +285,8 @@ inline void transform_geometry_host_weighted_value(GeometryHostSoA8& value,
     // Bounded callers proved each palette coefficient <= 2^30. Four byte
     // weights <= 1 give blended coefficients <= 2^32; input <= 2^30 keeps
     // every transform intermediate below 2^65, within ordinary FP range.
-    auto fm=[](v8 a,v8 b) { if constexpr(Bounded)return geometry_bounded_mul(a,b);else return v8_fm(a,b); };
-    auto fma=[](v8 a,v8 b,v8 c) { if constexpr(Bounded)return geometry_bounded_fma(a,b,c);else return v8_fma(a,b,c); };
+    constexpr auto fm = geometry_skin_mul<Bounded>;
+    constexpr auto fma = geometry_skin_fma<Bounded>;
     const v8 x = value.component[0], y = value.component[1], z = value.component[2];
     v8 a = point ? fma(x, blended[0], blended[3]) : fm(x, blended[0]);
     v8 b = point ? fma(y, blended[5], blended[7]) : fm(y, blended[5]);
@@ -227,6 +294,13 @@ inline void transform_geometry_host_weighted_value(GeometryHostSoA8& value,
     a = fma(y, blended[1], a); a = fma(z, blended[2], a);
     b = fma(z, blended[6], b); b = fma(x, blended[4], b);
     d = fma(x, blended[8], d); d = fma(y, blended[9], d);
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+    if constexpr (Bounded) {
+        a = geometry_bounded_finish(_mm256_castsi256_ps(a));
+        b = geometry_bounded_finish(_mm256_castsi256_ps(b));
+        d = geometry_bounded_finish(_mm256_castsi256_ps(d));
+    }
+#endif
     value.component[0] = _mm256_and_si256(a, mask);
     value.component[1] = _mm256_and_si256(b, mask);
     value.component[2] = _mm256_and_si256(d, mask);
@@ -346,25 +420,72 @@ inline bool skin_geometry_host_inputs_impl(const spu_context& c, const GeometryJ
     }
     if (recipe.object) {
         v8 matrix[12];
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+        for (unsigned group = 0; group < 3; ++group) {
+            const auto words = vrev32q_u8(vld1q_u8(c.ls + recipe.palette + group * 16));
+            vst1q_u32(workspace.object + group * 4, vreinterpretq_u32_u8(words));
+        }
+        for (unsigned coefficient = 0; coefficient < 12; ++coefficient)
+            matrix[coefficient] = v8_set(workspace.object[coefficient]);
+#else
         for (unsigned coefficient = 0; coefficient < 12; ++coefficient) {
             workspace.object[coefficient] = geometry_job_be32(c.ls + recipe.palette + coefficient * 4);
             matrix[coefficient] = v8_set(workspace.object[coefficient]);
         }
+#endif
         const bool bounded_object=geometry_object_matrix_bounded(workspace.object);
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+        const auto* m = workspace.object;
+        const bool translation = bounded_object && m[0] == 0x3f800000u && m[5] == 0x3f800000u &&
+            m[10] == 0x3f800000u && !((m[1] | m[2] | m[4] | m[6] | m[8] | m[9]) & 0x7fffffffu);
+#endif
+        auto transform = [&](unsigned semantic, GeometryHostSoA8& value, v8 mask) {
+            if (semantic==0 && bounded_object && transform_geometry_bounded_position(value,matrix,mask)) return;
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+            if (semantic && translation)
+                transform_geometry_host_object_value<true, true>(value, matrix, true, mask);
+            else
+#endif
+            if (semantic && bounded_object)
+                transform_geometry_host_object_value<true>(value,matrix,true,mask);
+            else
+                transform_geometry_host_object_value(value,matrix,semantic!=0,mask);
+        };
+#if BUZZ_GEOMETRY_SIMD_TRANSFORMS
+        for (unsigned semantic=0;semantic<3;++semantic) {
+            if (!geometry_host_capture_field<Phase>(semantic+1) || recipe.field[semantic]==16 ||
+                (semantic && e.position_only())) continue;
+            auto* values = &data.at(input, recipe.field[semantic], 0);
+            if (semantic == 0 && translation) {
+                for (unsigned first = 0; first < input.vertices; first += 8) {
+                    auto& value = values[first / 8];
+                    const v8 mask = _mm256_cmpgt_epi32(v8_set(input.vertices - first),
+                        _mm256_setr_epi32(0,1,2,3,4,5,6,7));
+                    if (!transform_geometry_bounded_position<true>(value, matrix, mask))
+                        transform_geometry_host_object_value(value, matrix, false, mask);
+                }
+                continue;
+            }
+            unsigned first = 0;
+#pragma clang loop unroll_count(2)
+            for (; first + 8 <= input.vertices; first += 8)
+                transform(semantic, values[first / 8], v8_set(~0u));
+            if (first < input.vertices) {
+                const v8 mask = _mm256_cmpgt_epi32(v8_set(input.vertices - first), _mm256_setr_epi32(0,1,2,3,4,5,6,7));
+                transform(semantic, values[first / 8], mask);
+            }
+        }
+#else
         for (unsigned first = 0; first < input.vertices; first += 8) {
             const unsigned active = input.vertices - first < 8 ? input.vertices - first : 8;
             const v8 mask = _mm256_cmpgt_epi32(v8_set(active), _mm256_setr_epi32(0,1,2,3,4,5,6,7));
             for (unsigned semantic = 0; semantic < 3; ++semantic) {
                 if(!geometry_host_capture_field<Phase>(semantic+1))continue;
                 if (recipe.field[semantic] == 16 || (semantic && e.position_only())) continue;
-                auto& value = data.at(input, recipe.field[semantic], first / 8);
-                if (semantic==0 && bounded_object && transform_geometry_bounded_position(value,matrix,mask)) continue;
-                if (semantic && bounded_object)
-                    transform_geometry_host_object_value<true>(value,matrix,true,mask);
-                else
-                    transform_geometry_host_object_value(value,matrix,semantic!=0,mask);
+                transform(semantic, data.at(input, recipe.field[semantic], first / 8), mask);
             }
         }
+#endif
         data.ready = true; if (reason) *reason = nullptr; return true;
     }
     if (!recipe.active) { data.ready = true; return true; }
@@ -408,28 +529,65 @@ inline bool skin_geometry_host_inputs_impl(const spu_context& c, const GeometryJ
         return true;
     }
 #endif
+    v8 blended[12];
     for (unsigned first = 0; first < input.vertices; first += 8) {
         const unsigned active = input.vertices - first < 8 ? input.vertices - first : 8;
+#if defined(__aarch64__) && BUZZ_NEON_SKIN_BLOCKS
+        const uint8_t* records = c.ls + recipe.weights + first * 8;
+        // The palette is immutable during this job. Equal full blocks have
+        // identical validated indices and weights, including zero-weight lanes.
+        if (first && active == 8 && std::memcmp(records, records - 64, 64) == 0) {
+            if (bounded_palette)
+                transform_geometry_skin_block<true>(input, recipe, data, first / 8, blended, active);
+            else
+                transform_geometry_skin_block<false>(input, recipe, data, first / 8, blended, active);
+            continue;
+        }
+        alignas(16) uint16_t tail[32];
+        if (active < 8) {
+            std::memset(tail, 0, sizeof tail);
+            std::memcpy(tail, records, active * 8);
+        }
+        // Each little-endian halfword contains a weight byte and a bone index.
+        const auto pairs = vld4q_u16(active == 8 ? reinterpret_cast<const uint16_t*>(records) : tail);
+#else
         alignas(32) uint32_t indices[4][8]{}, weights[4][8]{};
         for (unsigned lane = 0; lane < active; ++lane) for (unsigned influence = 0; influence < 4; ++influence) {
             const auto* at = c.ls + recipe.weights + (first + lane) * 8 + influence * 2;
             weights[influence][lane] = at[0]; indices[influence][lane] = at[1];
         }
+#endif
         v8 index[4], factor[4];
         bool contributes[4];
         for (unsigned influence = 0; influence < 4; ++influence) {
+#if defined(__aarch64__) && BUZZ_NEON_SKIN_BLOCKS
+            const auto bones = vshrq_n_u16(pairs.val[influence], 8);
+            const auto weights = vandq_u16(pairs.val[influence], vdupq_n_u16(255));
+            index[influence] = {vmovl_u16(vget_low_u16(bones)), vmovl_high_u16(bones)};
+            const v8 weight = {vmovl_u16(vget_low_u16(weights)), vmovl_high_u16(weights)};
+#else
             index[influence] = _mm256_load_si256(reinterpret_cast<const v8*>(indices[influence]));
+            const v8 weight = _mm256_load_si256(reinterpret_cast<const v8*>(weights[influence]));
+#endif
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__) && BUZZ_NEON_SKIN_BLOCKS
+            if (vmaxvq_u16(bones)>=recipe.matrices) {
+#else
             if (_mm256_movemask_epi8(_mm256_cmpgt_epi32(index[influence], v8_set(recipe.matrices - 1)))) {
+#endif
                 if (reason) *reason = "host skin palette index"; return false;
             }
-            const v8 integer_weight=_mm256_castps_si256(_mm256_cvtepi32_ps(
-                _mm256_load_si256(reinterpret_cast<const v8*>(weights[influence]))));
+            const v8 integer_weight=_mm256_castps_si256(_mm256_cvtepi32_ps(weight));
             // Staged weights are uint8, so this conversion is always finite.
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__) && BUZZ_NEON_SKIN_BLOCKS
+            factor[influence] = _mm256_castps_si256(_mm256_mul_ps(
+                _mm256_castsi256_ps(integer_weight), _mm256_castsi256_ps(v8_set(0x3b808080))));
+            contributes[influence] = vmaxvq_u16(weights) != 0;
+#else
             factor[influence] = Bounded ? geometry_bounded_mul(integer_weight,v8_set(0x3b808080))
                                         : v8_fm(integer_weight,v8_set(0x3b808080));
             contributes[influence] = _mm256_movemask_ps(_mm256_castsi256_ps(v8_nonzero(factor[influence]))) != 0;
+#endif
         }
-        v8 blended[12];
 #if BUZZ_GEOMETRY_SKIN_ROWS
         v8 fetched[4][12];
         for (unsigned influence = 0; influence < 4; ++influence)
