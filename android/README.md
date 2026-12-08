@@ -8,6 +8,9 @@ ARM64 device with Vulkan and Android 10 (API 29) or later. Open Buzz, select
 updater (`PS3UPDAT.PUP`). Buzz prepares the game and compiles it on your
 device. One APK supports all three executable families listed below.
 
+The bundled Qt preparation libraries use 4 KB pages. Preparation on devices
+running with 16 KB pages has not been verified.
+
 ## Development APKs
 
 For development, Gradle can also build a separate APK per executable family
