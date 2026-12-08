@@ -61,7 +61,8 @@ exe = build / "BuzzQuizWorldRecomp.exe"
 for key in ("BUZZ_STUDIO_DETAIL", "BUZZ_PRESENT_HOLD_MS"):
     env.pop(key, None)
 for overrides in ({}, {"BUZZ_STUDIO_DETAIL": "original", "BUZZ_PRESENT_HOLD_MS": "8"}):
-    output = subprocess.check_output([exe, "--runtime-defaults"], env={**env, **overrides}, text=True)
+    options = ["--future-option", "--runtime-defaults"] if overrides else ["--runtime-defaults"]
+    output = subprocess.check_output([exe, *options], env={**env, **overrides}, text=True, timeout=30)
     expected = {"BUZZ_STUDIO_DETAIL": "balanced", "BUZZ_PRESENT_HOLD_MS": "0", **overrides}
     for key, value in expected.items():
         assert f"{key}={value}" in output.splitlines(), f"Expected {key}={value}\n{output}"
@@ -76,9 +77,11 @@ with TemporaryDirectory(prefix="buzz-launch-") as directory:
     (runtime / "dev_flash").mkdir()
     (runtime / "EBOOT.elf").write_bytes(b"synthetic ELF")
     installed = Path(shutil.copy2(exe, game))
-    launch_env = {**env, "RECOMPLAUNCHER": "1", "RECOMPLAUNCHER_DATA": str(data)}
+    launch_env = {**env, "RECOMPLAUNCHER": "1", "RECOMPLAUNCHER_DATA": str(data), "BUZZ_UNBUFFERED_LOG": "1"}
     log_path = data / "logs/buzz-game.log"
-    for launch_args in ([], ["--no-gui"]):
+    (data / "launcher.ini").write_text("[Launcher]\n")
+    for launch_args in ([], ["--no-gui"], ["--no-gui", "%RPCS3_GAMEID%:BCES00644"],
+                        ["--future-option", "some value", "--config", "launcher.ini", "--other=default.elf"]):
         result = subprocess.run([installed, *launch_args], cwd=data, env=launch_env,
                                 capture_output=True, text=True, timeout=30)
         assert result.returncode == 1 and log_path.exists(), (launch_args, result.returncode, result.stderr)
@@ -86,7 +89,10 @@ with TemporaryDirectory(prefix="buzz-launch-") as directory:
         assert "ERROR: could not load EBOOT.elf" in log, (launch_args, log)
         log_path.unlink()
 
-    result = subprocess.run([installed, "--no-gui", "explicit.elf"], cwd=data,
-                            env=launch_env, capture_output=True, text=True, timeout=30)
-    assert result.returncode == 1, (result.returncode, result.stderr)
-    assert "ERROR: could not load explicit.elf" in result.stderr, result.stderr
+    # An unsupported ELF class exercises selection under a nonstandard filename without booting it.
+    (data / "guest image").write_bytes(b"\x7fELF" + bytes(60))
+    for name in ("explicit.ELF", "guest image"):
+        result = subprocess.run([installed, "--no-gui", "extra", name, "--another-option"], cwd=data,
+                                env=launch_env, capture_output=True, text=True, timeout=30)
+        assert result.returncode == 1, (result.returncode, result.stderr)
+        assert f"ERROR: could not load {name}" in result.stderr, result.stderr
