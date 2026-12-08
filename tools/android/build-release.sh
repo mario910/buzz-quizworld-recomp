@@ -18,7 +18,7 @@ output=$(realpath -m "$5")
 mapfile -t profile < <(grep -E '^buzz[A-Za-z0-9]+=' "$repo/android/profiles/mobile-cpu.properties" |
     grep -v '^buzzGameModule=' | sed 's/^/-P/;s/\r$//')
 
-gradle --no-daemon -p "$repo/android" \
+gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx2g -p "$repo/android" \
     "${profile[@]}" \
     "-PsdlSource=$sdl" "-PbuzzToolchain=$toolchain" "-PbuzzPrepare=$prepare" \
     -PbuzzGameModule=true "-PbuzzReleaseVersion=$version" \

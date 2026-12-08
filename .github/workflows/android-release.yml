@@ -87,6 +87,8 @@ jobs:
       - name: Build and verify the source-only APK
         env:
           TAG: ${{ inputs.tag }}
+          # Also applies when a manually rebuilt tag predates the Gradle heap setting.
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
         run: |
           bash tools/android/build-release.sh "${TAG#v}" "$RUNNER_TEMP/sdl" "$RUNNER_TEMP/buzz-android-toolchain" \
             "$RUNNER_TEMP/buzz-android-prepare" "$RUNNER_TEMP/buzz-android-unsigned.apk"
