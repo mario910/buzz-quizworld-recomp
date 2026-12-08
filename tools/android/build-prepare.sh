@@ -23,7 +23,7 @@ cmake -G Ninja -S "$REPO/preparation" -B "$WORK" -DCMAKE_BUILD_TYPE=Release -DBU
     -DBUZZ_PREPARE_CLI_ONLY=ON -DCMAKE_TOOLCHAIN_FILE="$QT/lib/cmake/Qt6/qt.toolchain.cmake" \
     -DQT_HOST_PATH="$QT_HOST" -DQT_CHAINLOAD_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_NDK="$NDK" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared
-ninja -C "$WORK" BuzzPrepare
+cmake --build "$WORK" --parallel "${BUZZ_ANDROID_BUILD_JOBS:-4}" --target BuzzPrepare
 
 rm -rf "$OUT"; mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/jar"
 cp "$WORK/libbuzzprepare.so" "$QT/lib/libQt6Core_arm64-v8a.so" "$QT/lib/libQt6Network_arm64-v8a.so" \

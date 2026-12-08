@@ -15,12 +15,14 @@
 # in compile_commands.json for the on-device build, and so a host build can
 # produce a reference module (`ninja libbuzzgame`).
 set(BUZZ_GAME_WORKSPACE "${BUZZ_NATIVE_GENERATION_DIR}" CACHE PATH "BuzzPrepare workspace whose generated sources form the game module")
-if(NOT BUZZ_GAME_WORKSPACE)
-    message(FATAL_ERROR "BUZZ_ANDROID_GAME_MODULE needs BUZZ_GAME_WORKSPACE (a BuzzPrepare workspace)")
+if(NOT BUZZ_ANDROID_SHELL_ONLY)
+    if(NOT BUZZ_GAME_WORKSPACE)
+        message(FATAL_ERROR "BUZZ_ANDROID_GAME_MODULE needs BUZZ_GAME_WORKSPACE (a BuzzPrepare workspace)")
+    endif()
+    get_filename_component(buzz_workspace "${BUZZ_GAME_WORKSPACE}" ABSOLUTE)
+    file(READ "${buzz_workspace}/analysis/game-generation.json" buzz_generation)
+    string(JSON buzz_game_family GET "${buzz_generation}" family)
 endif()
-get_filename_component(buzz_workspace "${BUZZ_GAME_WORKSPACE}" ABSOLUTE)
-file(READ "${buzz_workspace}/analysis/game-generation.json" buzz_generation)
-string(JSON buzz_game_family GET "${buzz_generation}" family)
 
 # Port sources whose compilation depends on the game version.
 # The host adapters (stubs, boot_trace, ...) are generated per family for
@@ -42,8 +44,10 @@ foreach(source IN LISTS buzz_all_sources)
         continue()
     endif()
     get_filename_component(path "${source}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-    string(FIND "${path}" "${buzz_workspace}/" prefix)
-    if((prefix EQUAL 0 AND NOT path STREQUAL buzz_hle_table) OR path IN_LIST buzz_version_sources)
+    if(NOT BUZZ_ANDROID_SHELL_ONLY)
+        string(FIND "${path}" "${buzz_workspace}/" prefix)
+    endif()
+    if((NOT BUZZ_ANDROID_SHELL_ONLY AND prefix EQUAL 0 AND NOT path STREQUAL buzz_hle_table) OR path IN_LIST buzz_version_sources)
         list(APPEND buzz_module_sources "${path}")
     else()
         list(APPEND buzz_shell_sources "${source}")
@@ -52,7 +56,7 @@ endforeach()
 list(LENGTH buzz_module_sources buzz_module_count)
 list(LENGTH buzz_shell_sources buzz_shell_count)
 message(STATUS "Game module:     ${buzz_module_count} sources for ${buzz_game_family} (shell keeps ${buzz_shell_count})")
-if(buzz_module_count EQUAL 0)
+if(NOT BUZZ_ANDROID_SHELL_ONLY AND buzz_module_count EQUAL 0)
     message(FATAL_ERROR "No generated sources found under ${buzz_workspace}")
 endif()
 set_property(TARGET ${PROJECT_NAME} PROPERTY SOURCES ${buzz_shell_sources})
@@ -141,6 +145,10 @@ target_link_options(${PROJECT_NAME} PRIVATE
     "-Wl,--no-whole-archive")
 set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS
     "$<TARGET_FILE:ps3recomp_runtime>" "$<TARGET_FILE:zlibstatic>")
+
+if(BUZZ_ANDROID_SHELL_ONLY)
+    return()
+endif()
 
 set(buzz_family_source "${CMAKE_CURRENT_BINARY_DIR}/buzz_game_family.c")
 file(CONFIGURE OUTPUT "${buzz_family_source}"

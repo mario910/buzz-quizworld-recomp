@@ -1,0 +1,110 @@
+name: Android release build
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      BUZZ_ANDROID_SIGNING_KEY_B64:
+        required: true
+      BUZZ_ANDROID_SIGNING_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      NDK_VERSION: 30.0.16248370
+      BUZZ_ANDROID_BUILD_JOBS: 4
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install Android SDK, Gradle, SDL and build tools
+        run: |
+          sdkmanager --channel=3 --install "ndk;$NDK_VERSION" 'platforms;android-35' 'build-tools;35.0.0'
+          python -m venv "$RUNNER_TEMP/android-python"
+          "$RUNNER_TEMP/android-python/bin/pip" install aqtinstall==3.3.0 cmake==4.4.4 ninja==1.13.2
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/sdl.tar.gz" https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/release-2.32.10
+          (
+            cd "$RUNNER_TEMP"
+            echo 'f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  gradle.zip' | sha256sum --check
+            echo '03f9d7c191a837525c9cda6406af2f2e48be02b5e7eb03d949cc9f1e9ca41c8b  sdl.tar.gz' | sha256sum --check
+            unzip -q gradle.zip
+            mkdir sdl
+            tar -xzf sdl.tar.gz --strip-components=1 -C sdl
+          )
+          printf '%s\n' "$RUNNER_TEMP/android-python/bin" "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
+          printf 'sdk.dir=%s\ncmake.dir=%s\n' "$ANDROID_HOME" "$RUNNER_TEMP/android-python" > android/local.properties
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: android-toolchain
+        with:
+          path: ${{ runner.temp }}/buzz-android-toolchain
+          key: buzz-device-compiler-linux-${{ env.NDK_VERSION }}-${{ hashFiles('tools/android/build-toolchain.sh') }}
+      - name: Build the on-device compiler
+        if: steps.android-toolchain.outputs.cache-hit != 'true'
+        run: |
+          bash tools/android/build-toolchain.sh "$ANDROID_HOME/ndk/$NDK_VERSION" \
+            "$RUNNER_TEMP/buzz-android-llvm" "$RUNNER_TEMP/buzz-android-toolchain"
+      - name: Build Android BuzzPrepare
+        run: |
+          aqt install-qt linux desktop 6.8.3 linux_gcc_64 -O "$RUNNER_TEMP/qt" --archives qtbase icu
+          aqt install-qt linux android 6.8.3 android_arm64_v8a -O "$RUNNER_TEMP/qt" --archives qtbase
+          bash tools/android/build-prepare.sh "$ANDROID_HOME/ndk/$NDK_VERSION" \
+            "$RUNNER_TEMP/qt/6.8.3/android_arm64_v8a" "$RUNNER_TEMP/qt/6.8.3/gcc_64" \
+            "$RUNNER_TEMP/buzz-android-prepare-build" "$RUNNER_TEMP/buzz-android-prepare"
+      - name: Build and verify the source-only APK
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          bash tools/android/build-release.sh "${TAG#v}" "$RUNNER_TEMP/sdl" "$RUNNER_TEMP/buzz-android-toolchain" \
+            "$RUNNER_TEMP/buzz-android-prepare" "$RUNNER_TEMP/buzz-android-unsigned.apk"
+          python tools/android/check-release-apk.py "$RUNNER_TEMP/buzz-android-unsigned.apk"
+      - name: Sign and validate the release APK
+        env:
+          SIGNING_KEY_B64: ${{ secrets.BUZZ_ANDROID_SIGNING_KEY_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.BUZZ_ANDROID_SIGNING_PASSWORD }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          : "${SIGNING_KEY_B64:?Missing Android signing keystore}" "${SIGNING_PASSWORD:?Missing Android signing password}"
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/buzz-android-signing.XXXXXX")
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$SIGNING_KEY_B64" | base64 --decode > "$keystore"
+          unset SIGNING_KEY_B64
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          output="$GITHUB_WORKSPACE/dist-android/release"
+          mkdir -p "$output"
+          "$tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/buzz-android-unsigned.apk" "$RUNNER_TEMP/buzz-android-aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias buzz-release \
+            --ks-pass env:SIGNING_PASSWORD --v4-signing-enabled false \
+            --out "$output/BuzzSetup-android-arm64.apk" "$RUNNER_TEMP/buzz-android-aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$output/BuzzSetup-android-arm64.apk"
+          "$tools/zipalign" -c -P 16 4 "$output/BuzzSetup-android-arm64.apk"
+          "$tools/aapt" dump badging "$output/BuzzSetup-android-arm64.apk" > "$RUNNER_TEMP/buzz-apk-badging.txt"
+          grep -F "package: name='org.buzzrecomp.game'" "$RUNNER_TEMP/buzz-apk-badging.txt"
+          grep -F "versionName='${TAG#v}'" "$RUNNER_TEMP/buzz-apk-badging.txt"
+          grep -Fx "sdkVersion:'29'" "$RUNNER_TEMP/buzz-apk-badging.txt"
+          grep -Ex "native-code: 'arm64-v8a'[[:space:]]*" "$RUNNER_TEMP/buzz-apk-badging.txt"
+          (cd "$output" && sha256sum BuzzSetup-android-arm64.apk > SHA256SUMS-android.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: BuzzSetup-android-arm64
+          path: dist-android/release/
+          if-no-files-found: error

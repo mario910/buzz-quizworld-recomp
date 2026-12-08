@@ -9,13 +9,14 @@ either, or the following separately licensed components.
 |---|---|---|
 | [ps3recomp](https://github.com/sp00nznet/ps3recomp), Ned Heller / sp00nznet and contributors | `ps3recomp/LICENSE` (MIT), except separately licensed components | Runtime, lifters, port scaffolding; our normal fork `master` is pinned as a submodule; inherited-history caveat in `docs/publication.md` |
 | zlib, Jean-loup Gailly and Mark Adler | `third_party/zlib/LICENSE` (zlib) | Native decompression |
-| Qt Base 6.8.3, The Qt Company and contributors | LGPL-3.0 for the shared Qt libraries used by BuzzPrepare. See `licenses/Qt/` in the Windows package and the matching `qtbase-everywhere-src-6.8.3.tar.xz` release asset. | Windows preparation wizard |
+| Qt Base 6.8.3, The Qt Company and contributors | LGPL-3.0 for the shared Qt libraries used by BuzzPrepare. See the matching `qtbase-everywhere-src-6.8.3.tar.xz` release asset. | BuzzPrepare and Android preparation engine |
 | Qt Multimedia 6.8.3, The Qt Company and contributors | LGPL-3.0 for the shared playback libraries. See `licenses/QtMultimedia/` and the matching `qtmultimedia-everywhere-src-6.8.3.tar.xz` archive. | Question Studio on Windows and macOS |
 | FFmpeg ATRAC3/ATRAC3plus decoders, extracted via PPSSPP | `ps3recomp/third_party/at3_standalone/COPYING.LGPLv2.1`, per-file notices and `README.txt` (LGPL-2.1-or-later; some shims have their own notices) | SDK codec component; compiled into the runtime |
 | stb_image, Sean Barrett and contributors | license text inside `ps3recomp/libs/codec/stb_image.h` (MIT or public domain) | SDK image decoding |
 | stb_truetype, Sean Barrett and contributors | license text inside `ps3recomp/libs/font/stb_truetype.h` (MIT or public domain) | SDK font support |
 | pycdlib, Chris Lalancette and contributors | LGPL-2.1-only; [upstream license](https://github.com/clalancette/pycdlib/blob/master/COPYING), also installed with the pip distribution | ISO/Joliet/UDF import tool, not vendored source |
 | [SDL2](https://github.com/libsdl-org/SDL/tree/release-2.32.10), SDL contributors | zlib; see the SDL source's `LICENSE.txt` | Android activity and native input, window and audio runtime |
+| [LLVM 21.1.8](https://github.com/llvm/llvm-project/tree/llvmorg-21.1.8) and the [Android NDK](https://developer.android.com/ndk), their respective contributors | See `licenses/llvm/` and `licenses/android-ndk/` in the Android module kit. | On-device Clang/LLD, compiler runtime and Android sysroot |
 | [libucontext](https://github.com/kaniini/libucontext/tree/49e671dd52ff6791295d8161ad3b6da7dc5f6f9d), Ariadne Conill and contributors | ISC; see the pinned source's `LICENSE` | Android ARM64 fiber context switching |
 | Dear ImGui, Omar Cornut and contributors | MIT; pinned source `LICENSE.txt`, installed as `licenses/ImGui.txt` | In-game PC settings overlay |
 | cpp-httplib, Yuji Hirose and contributors, v0.18.7 | MIT; `third_party/cpp-httplib/LICENSE` | Embedded local HTTP phone-controller server |

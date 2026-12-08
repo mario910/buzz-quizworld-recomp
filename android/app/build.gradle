@@ -4,13 +4,17 @@ plugins {
 
 def workspace = providers.gradleProperty('buzzWorkspace').map { file(it).canonicalFile }.orNull
 def sdl = providers.gradleProperty('sdlSource').map { file(it).canonicalFile }.orNull
+// A public APK builds only the split shell. The development split build can
+// still use a private workspace to regenerate module recipes.
+def gameModule = providers.gradleProperty('buzzGameModule').map { it.toBoolean() }.getOrElse(false)
+def shellOnly = gameModule && workspace == null
 // Optional: only third-party build scripts (SPIRV-Tools) use Python; the game
 // adapters come from BuzzPrepare. Without it CMake finds the host python3.
 def hostPython = providers.gradleProperty('buzzPython').map { file(it).canonicalFile }.orNull
-if (workspace == null || sdl == null) {
-    throw new GradleException('Set -PbuzzWorkspace and -PsdlSource to absolute paths. See android/README.md.')
+if (sdl == null || (workspace == null && !shellOnly)) {
+    throw new GradleException('Set -PsdlSource and either -PbuzzWorkspace or -PbuzzGameModule=true. See android/README.md.')
 }
-def generation = new groovy.json.JsonSlurper().parse(new File(workspace, 'analysis/game-generation.json'))
+def generation = shellOnly ? [:] : new groovy.json.JsonSlurper().parse(new File(workspace, 'analysis/game-generation.json'))
 def update102 = generation.family == 'quizworld-102-verified' &&
         generation.elf_sha256 == '9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241'
 def eu100 = generation.family == 'quizworld-eu100' &&
@@ -19,21 +23,22 @@ def eu100 = generation.family == 'quizworld-eu100' &&
 // the US completion/join profile and the regional studio adapter, as on desktop.
 def us100 = generation.family == 'quizworld-us100' &&
         generation.elf_sha256 == 'fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d'
-if (!eu100 && !us100 && !update102) {
+if (!shellOnly && !eu100 && !us100 && !update102) {
     throw new GradleException('Unsupported generated game profile or EBOOT SHA-256.')
 }
 // BuzzPrepare --optimize-game WORKSPACE --target android-arm64 writes every
 // reviewed ARM64 adapter and this manifest; its paths are workspace-relative.
-def adaptersFile = new File(workspace, 'analysis/android-adapters.json')
-if (!adaptersFile.exists()) {
+def adaptersFile = shellOnly ? null : new File(workspace, 'analysis/android-adapters.json')
+if (adaptersFile != null && !adaptersFile.exists()) {
     throw new GradleException('Run BuzzPrepare --optimize-game WORKSPACE --target android-arm64 first. See android/README.md.')
 }
-def adapters = new groovy.json.JsonSlurper().parse(adaptersFile)
-if (adapters.format != 'buzz-android-adapters' || adapters.version != 1 ||
-        adapters.family != generation.family || adapters.elf_sha256 != generation.elf_sha256) {
+def adapters = shellOnly ? [sources: [:]] : new groovy.json.JsonSlurper().parse(adaptersFile)
+if (!shellOnly && (adapters.format != 'buzz-android-adapters' || adapters.version != 1 ||
+        adapters.family != generation.family || adapters.elf_sha256 != generation.elf_sha256)) {
     throw new GradleException('android-adapters.json does not match the generated game; rerun BuzzPrepare.')
 }
 def adapter = { String key ->
+    if (shellOnly) return ''
     def path = adapters.sources[key]
     if (!path) {
         throw new GradleException("android-adapters.json lacks ${key}; rerun BuzzPrepare.")
@@ -45,7 +50,7 @@ def adapter = { String key ->
     resolved.toString()
 }
 // The staging tool reads the same manifest from the APK before installing it.
-def profileAssets = tasks.register('stageGameProfile', Sync) {
+def profileAssets = shellOnly ? null : tasks.register('stageGameProfile', Sync) {
     from(new File(workspace, 'analysis/game-generation.json'))
     into(layout.buildDirectory.dir('generated/game-profile'))
 }
@@ -64,8 +69,6 @@ if (nativeImage39Bounds && !neonJobFp) {
 }
 def neonGeometry = providers.gradleProperty('buzzNeonGeometry').map { it.toBoolean() }.getOrElse(false)
 def neonGeometryDriver = providers.gradleProperty('buzzNeonGeometryDriver').map { it.toBoolean() }.getOrElse(false)
-// Split build: the APK carries the runtime shell; the lifted game is compiled on the device.
-def gameModule = providers.gradleProperty('buzzGameModule').map { it.toBoolean() }.getOrElse(false)
 // tools/android/build-toolchain.sh output: clang/lld as native libraries plus
 // the sysroot and clang resources the device compiles the module with.
 def toolchain = providers.gradleProperty('buzzToolchain').map { file(it).canonicalFile }.orNull
@@ -99,6 +102,14 @@ def moduleKit = tasks.register('moduleKit', Zip) {
         include '*.h'
         into 'src/third_party/zlib'
     }
+    into('licenses') {
+        from(new File(repoRoot, 'THIRD_PARTY_NOTICES.md'))
+        from(new File(repoRoot, 'LICENSE')) { rename { 'BuzzRecomp.txt' } }
+        from(new File(repoRoot, 'ps3recomp/LICENSE')) { rename { 'ps3recomp.txt' } }
+        from(new File(repoRoot, 'third_party/zlib/LICENSE')) { rename { 'zlib.txt' } }
+        from(new File(repoRoot, 'ps3recomp/third_party/at3_standalone/COPYING.LGPLv2.1')) { into 'ATRAC' }
+        from(new File(sdl, 'LICENSE.txt')) { rename { 'SDL.txt' } }
+    }
     from(new File(projectDir.parentFile, 'module-recipes')) { into 'recipes' }
     if (toolchain != null) {
         from(new File(toolchain, 'kit'))
@@ -129,7 +140,7 @@ def ppuKernels = providers.gradleProperty('buzzPpuKernels').map { it.toBoolean()
 // Every family binds its PPU producers and studio controls through the
 // regional adapter BuzzPrepare matched by reviewed native signatures.
 def regionalPpuSources = (adapters.sources.regional_ppu ?: []).collect { new File(workspace, it).toString() }
-if (ppuKernels && regionalPpuSources.isEmpty()) {
+if (!shellOnly && ppuKernels && regionalPpuSources.isEmpty()) {
     throw new GradleException('buzzPpuKernels needs the regional PPU adapter; rerun BuzzPrepare.')
 }
 def audioDsp = providers.gradleProperty('buzzNeonAudioDsp').map { it.toBoolean() }.getOrElse(false)
@@ -186,6 +197,16 @@ if (!(spursIdleSpinUs ==~ /-1|0|[1-9][0-9]{0,3}/) || spursIdleSpinUs.toInteger()
     throw new GradleException('buzzSpursIdleSpinUs must be -1 or an integer from 0 to 1000')
 }
 
+def releaseVersion = providers.gradleProperty('buzzReleaseVersion').orNull
+if (releaseVersion != null && !(releaseVersion ==~ /(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){2}/)) {
+    throw new GradleException('buzzReleaseVersion must use MAJOR.MINOR.PATCH with components below 1000.')
+}
+def releaseParts = releaseVersion?.split(/\./)?.collect { it.toInteger() }
+def apkVersionCode = releaseParts == null ? 1 : releaseParts[0] * 1000000 + releaseParts[1] * 1000 + releaseParts[2]
+if (releaseVersion != null && (!shellOnly || apkVersionCode < 2)) {
+    throw new GradleException('Public versions require a source-only shell and a version code greater than 1.')
+}
+
 android {
     namespace 'org.buzzrecomp.game'
     compileSdk 35
@@ -195,14 +216,16 @@ android {
         applicationId (update102 ? 'org.buzzrecomp.game.update102' : us100 ? 'org.buzzrecomp.game.us100' : 'org.buzzrecomp.game')
         minSdk 29
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode apkVersionCode
+        versionName (releaseVersion ?: '0.1.0')
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
             cmake {
                 arguments "-DBUZZ_ANDROID_SDL_SOURCE=${sdl}",
                     "-DCMAKE_C_FLAGS_DEBUG=-O${nativeOptimization} -g1",
                     "-DCMAKE_CXX_FLAGS_DEBUG=-O${nativeOptimization} -g1",
+                    "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O${nativeOptimization} -g1 -DNDEBUG",
+                    "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O${nativeOptimization} -g1 -DNDEBUG",
                     '-DPORT_SPU_LS_DEBUG_HOOKS=OFF',
                     "-DBUZZ_RENDERER_CPU_REFINEMENTS=${rendererCpuRefinements ? 'ON' : 'OFF'}",
                     "-DBUZZ_VK_BATCH_UPLOAD=${batchedTextureUploads ? 'ON' : 'OFF'}",
@@ -221,7 +244,7 @@ android {
                     "-DBUZZ_RSX_METHOD_FASTPATH=${rsxMethodFastpath ? 'ON' : 'OFF'}",
                     "-DBUZZ_PPU_WORD_WAIT=${ppuWordWait ? 'ON' : 'OFF'}",
                     "-DBUZZ_NEON_SKIN_BLOCKS=${skinBlocks ? 'ON' : 'OFF'}",
-                    "-DPORT_AUDIO_COMPRESSOR_NEON=${audioDsp ? 'ON' : 'OFF'}",
+                    "-DPORT_AUDIO_COMPRESSOR_NEON=${audioDsp && !shellOnly ? 'ON' : 'OFF'}",
                     "-DPORT_AUDIO_COMPRESSOR_SOURCE=${audioDsp ? adapter('audio_compressor') : ''}",
                     "-DPORT_AUDIO_MIXER_SOURCE=${audioDsp ? adapter('audio_mixer') : ''}",
                     "-DPORT_AUDIO_ATRAC_SOURCE=${audioDsp ? adapter('audio_atrac') : ''}",
@@ -254,14 +277,14 @@ android {
                     "-DBUZZ_SPURS_IDLE_SPIN_US=${spursIdleSpinUs}",
                     "-DBUZZ_SPURS_POOL_AUTO_SPIN_US=${spursPoolAutoSpinUs}",
                     "-DPS3RECOMP_DIR=${rootProject.projectDir.parentFile}/ps3recomp",
-                    "-DRECOMP_DIR=${workspace}/port/recompiled",
-                    "-DSPU_DIR=${workspace}/port/spu",
+                    "-DRECOMP_DIR=${shellOnly ? '' : workspace.toString() + '/port/recompiled'}",
+                    "-DSPU_DIR=${shellOnly ? '' : workspace.toString() + '/port/spu'}",
                     "-DPORT_HOST_PROFILE_DIR=${eu100 || us100 ? workspace.toString() + '/analysis/host-disc100/port' : ''}",
                     "-DPORT_REGIONAL_PPU_SOURCES=${ppuKernels ? regionalPpuSources.join(';') : ''}",
-                    "-DPORT_REGIONAL_STUDIO=${ppuKernels && adapters.sources.regional_studio ? 'ON' : 'OFF'}",
+                    "-DPORT_REGIONAL_STUDIO=${ppuKernels && (shellOnly || adapters.sources.regional_studio) ? 'ON' : 'OFF'}",
                     "-DPORT_COMPLETION_SOURCE=${adapter('completion')}",
                     "-DPORT_HLE_NID_TABLE=${adapter('hle_nids')}",
-                    "-DPORT_MSTREAM_DIR=${workspace}/analysis/mstream-modules"
+                    "-DPORT_MSTREAM_DIR=${shellOnly ? '' : workspace.toString() + '/analysis/mstream-modules'}"
                 def image36 = neonImage36 ? adapter('image36') : ""
                 def image7 = neonImage7 ? adapter('image7') : ""
                 // The image 39 kernels keep the checked job arithmetic; native
@@ -283,7 +306,8 @@ android {
                     "-DBUZZ_IMAGE39_NATIVE_BOUNDS=${nativeImage39Bounds ? 'ON' : 'OFF'}",
                     "-DPORT_GEOMETRY_SOURCE=${geometry}", "-DPORT_IMAGE7_COMPARE=${compareImage7 ? 'ON' : 'OFF'}",
                     "-DBUZZ_ANDROID_GAME_MODULE=${gameModule ? 'ON' : 'OFF'}",
-                    "-DBUZZ_GAME_WORKSPACE=${workspace}"
+                    "-DBUZZ_ANDROID_SHELL_ONLY=${shellOnly ? 'ON' : 'OFF'}",
+                    "-DBUZZ_GAME_WORKSPACE=${workspace ?: ''}"
                 if (hostPython != null) {
                     arguments "-DPython3_EXECUTABLE=${hostPython}"
                 }
@@ -297,8 +321,10 @@ android {
             version '4.4.4'
         }
     }
-    preBuild.dependsOn(profileAssets)
-    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/game-profile'))
+    if (profileAssets != null) {
+        preBuild.dependsOn(profileAssets)
+        sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/game-profile'))
+    }
     sourceSets.main.java.srcDir new File(sdl, 'android-project/app/src/main/java')
     if (gameModule) {
         preBuild.dependsOn(moduleKit)

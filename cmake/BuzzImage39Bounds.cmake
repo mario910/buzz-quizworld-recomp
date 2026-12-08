@@ -1,6 +1,8 @@
 # Experimental direct object-bounds culling, independent of whole-image FP.
 option(BUZZ_IMAGE39_NATIVE_BOUNDS "Use the hash-bound host object-bounds driver" OFF)
-if(BUZZ_IMAGE39_NATIVE_BOUNDS)
+if(BUZZ_IMAGE39_NATIVE_BOUNDS AND BUZZ_ANDROID_SHELL_ONLY)
+    set_property(SOURCE runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_ANDROID_IMAGE39_BOUNDS=1)
+elseif(BUZZ_IMAGE39_NATIVE_BOUNDS)
     if(NOT PORT_IMAGE39_SOURCE)
         message(FATAL_ERROR "Native image39 bounds require a hash-bound Stage F adapter")
     endif()

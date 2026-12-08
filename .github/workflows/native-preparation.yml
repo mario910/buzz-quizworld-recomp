@@ -244,11 +244,20 @@ jobs:
           path: dist-preparation/release/
           if-no-files-found: error
           retention-days: 14
+  android:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/android-release.yml
+    with:
+      tag: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.2' }}
+    secrets:
+      BUZZ_ANDROID_SIGNING_KEY_B64: ${{ secrets.BUZZ_ANDROID_SIGNING_KEY_B64 }}
+      BUZZ_ANDROID_SIGNING_PASSWORD: ${{ secrets.BUZZ_ANDROID_SIGNING_PASSWORD }}
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, android]
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     steps:
       # Only the hand-written changelog (docs/releases/<tag>.md); the build
@@ -266,13 +275,39 @@ jobs:
         with:
           name: BuzzPrepare-linux-x86_64
           path: assets
-      - name: Publish Windows and Linux preparation release
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: BuzzSetup-android-arm64
+          path: assets
+      - name: Verify the macOS preview build identity
+        if: github.ref_name == 'v0.3.24'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/45903512569" \
+            --jq '[.head_sha, .conclusion] | @tsv' |
+            grep -Fx $'aa0cfc1d8fac74e2328b3d94402a0445b21a9c53\tsuccess'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: github.ref_name == 'v0.3.24'
+        with:
+          name: BuzzPrepare-macos-arm64
+          run-id: '45903512569'
+          github-token: ${{ github.token }}
+          path: macos-preview
+      - name: Publish Windows, Linux and Android release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         working-directory: assets
         run: |
-          sha256sum --check SHA256SUMS.txt SHA256SUMS-linux.txt
+          sha256sum --check SHA256SUMS.txt SHA256SUMS-linux.txt SHA256SUMS-android.txt
+          extra_assets=()
+          if [ "$TAG" = v0.3.24 ]; then
+            (cd ../macos-preview && sha256sum --check SHA256SUMS-macos.txt)
+            cmp qtbase-everywhere-src-6.8.3.tar.xz ../macos-preview/qtbase-everywhere-src-6.8.3.tar.xz
+            cp ../macos-preview/BuzzPrepare-macos-arm64.zip ../macos-preview/SHA256SUMS-macos.txt .
+            extra_assets+=(BuzzPrepare-macos-arm64.zip SHA256SUMS-macos.txt)
+          fi
           # docs/releases/<tag>.md (changelog with screenshots) goes first when
           # present, then the install instructions, then GitHub's commit list.
           notes="$RUNNER_TEMP/release-notes.md"
@@ -280,9 +315,11 @@ jobs:
           {
             if [ -f "$changelog" ]; then cat "$changelog"; printf '\n\n---\n\n## Install\n\n'; fi
             printf '%s\n' 'Download **BuzzPrepare-windows-x64.zip**, extract the entire ZIP to a writable folder, and open **BuzzSetup.exe**. Choose your Buzz! Quiz World disc or ISO and PS3 firmware. For supported encrypted ISOs, BuzzSetup fetches the disc key and decrypts the image during extraction. Use the firmware and key file buttons or select your own files for the separate PS3 system keys. If Windows build tools are missing, the app will show installation options. Select **Prepare game**, then **Play Buzz!**. **Question Studio** in BuzzSetup writes your own questions and installs them as a quiz pack for the prepared copy. The Qt source archives accompany the bundled Qt libraries. **Linux / Steam Deck:** download **BuzzSetup-x86_64.AppImage**, make it executable and run it (or use **BuzzPrepare-linux-x86_64.tar.gz** and its **BuzzSetup**). The game is prepared in ~/BuzzQuizWorld; on SteamOS and other image-based systems BuzzSetup builds inside a distrobox container without changing the system. Start the prepared game with **BuzzSetup-x86_64.AppImage --play** (also the Steam launch option).'
+            printf '\n%s\n' '**Android (ARM64, Android 10 or later):** install **BuzzSetup-android-arm64.apk**, open Buzz, and select **Prepare from disc**. Choose your Buzz! Quiz World ISO and PS3 firmware updater. The app builds the game on the device. Allow time for preparation and the first build.'
           } > "$notes"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "BuzzSetup $TAG" \
             --notes-file "$notes" \
             BuzzPrepare-windows-x64.zip SHA256SUMS.txt qtbase-everywhere-src-6.8.3.tar.xz qtmultimedia-everywhere-src-6.8.3.tar.xz \
-            BuzzSetup-x86_64.AppImage BuzzPrepare-linux-x86_64.tar.gz SHA256SUMS-linux.txt
+            BuzzSetup-x86_64.AppImage BuzzPrepare-linux-x86_64.tar.gz SHA256SUMS-linux.txt \
+            BuzzSetup-android-arm64.apk SHA256SUMS-android.txt "${extra_assets[@]}"

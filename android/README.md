@@ -1,10 +1,19 @@
 # Android ARM64: build, install and validate
 
-The ARM64 Vulkan port targets Android 10 (API 29) and later. Gradle builds a
-separate APK for each verified executable family. One 1.02 APK serves all
-four regional discs. Stage each disc with its own matching update banks.
-All three families build with the same [mobile-cpu](profiles/mobile-cpu.properties)
-selection.
+## Install the release APK
+
+Install **BuzzSetup-android-arm64.apk** from the project's releases on an
+ARM64 device with Vulkan and Android 10 (API 29) or later. Open Buzz, select
+**Prepare from disc**, and choose your Buzz! Quiz World ISO and PS3 firmware
+updater (`PS3UPDAT.PUP`). Buzz prepares the game and compiles it on your
+device. One APK supports all three executable families listed below.
+
+## Development APKs
+
+For development, Gradle can also build a separate APK per executable family
+from an existing BuzzPrepare workspace. One 1.02 APK serves all four regional
+discs. Stage each disc with its own matching update banks. All three families
+use the [mobile-cpu](profiles/mobile-cpu.properties) selection.
 
 | Game | Supported discs | APK application ID |
 |---|---|---|
@@ -18,13 +27,25 @@ The apps can coexist and keep separate saves.
 The Android controls, accessibility labels, driver status and import errors use
 English; this does not change the language of the supplied game content.
 
-**The APK does not yet import ISO/PUP and prepare the game on-device.** Prepare
-on Windows/Linux first, build the ARM64 APK on Linux/WSL, then stage the user's
-runtime over ADB. Native preparation primitives exist in `preparation/`, but
-are not an Android import UI. The APK contains locally generated translations;
-retail assets, ELF, firmware, keys and saves are not committed or bundled for
-publication. See [preparation](../docs/game-import.md) and
-[source publication](../docs/publication.md).
+For a pre-lifted development APK, prepare on Windows or Linux first, build
+the APK on Linux or WSL, then stage the local runtime over ADB. Development
+APKs with locally generated game code are for local testing. See
+[preparation](../docs/game-import.md) and [source publication](../docs/publication.md).
+
+## Build the public APK
+
+The [release workflow](../.github/workflows/android-release.yml) uses
+`tools/android/build-toolchain.sh` and `tools/android/build-prepare.sh` to build
+the compiler and preparation engine. With these dependencies and SDL ready,
+`bash tools/android/build-release.sh VERSION SDL_SOURCE TOOLCHAIN BUZZ_PREPARE OUTPUT`
+builds the unsigned release APK from a clean checkout. You can rebuild it from
+source, including changes to the runtime and codec, and sign your local APK
+with your own key.
+
+For each `v*` tag, CI signs the APK with a PKCS#12 keystore (alias
+`buzz-release`) stored as `BUZZ_ANDROID_SIGNING_KEY_B64`, with its password in
+`BUZZ_ANDROID_SIGNING_PASSWORD`. Keep a secure backup of that key and password.
+Android requires the same signing identity for updates to an installed APK.
 
 ## Build configurations and current result
 
@@ -469,9 +490,9 @@ BuzzPrepare output. The menu ran at 30.00 FPS and 249.2% CPU. The picker path
 files in the app's external folder. The Thor runs SELinux permissive, so an
 enforcing phone may still show differences.
 
-The shell is still
-configured from one game's workspace (it reads `ppu_recomp.h` boilerplate and
-the HLE table from there); both are identical for the three versions.
+The release shell builds from the checked-in PPU ABI template and SDK HLE
+sources. The workspace-based split build can generate updated module recipes
+when the game adapters change.
 
 ## 6. Touch controls, Turnip and lifecycle
 

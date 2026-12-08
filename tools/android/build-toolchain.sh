@@ -44,7 +44,7 @@ if [ ! -x build/bin/clang-21 ] || [ ! -x build/bin/lld ]; then
         -DLLVM_INCLUDE_DOCS=OFF -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
         -DCLANG_PLUGIN_SUPPORT=OFF \
         -DCROSS_TOOLCHAIN_FLAGS_NATIVE="-DCMAKE_C_COMPILER=clang;-DCMAKE_CXX_COMPILER=clang++"
-    ninja -C build clang lld
+    cmake --build build --parallel "${BUZZ_ANDROID_BUILD_JOBS:-4}" --target clang lld
 fi
 
 rm -rf "$OUT"; mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/kit"
@@ -70,4 +70,10 @@ cp -r "$SYS/usr/lib/aarch64-linux-android/29" "$OUT/kit/sysroot/usr/lib/aarch64-
 for lib in libc++_static.a libc++abi.a; do
     cp "$SYS/usr/lib/aarch64-linux-android/$lib" "$OUT/kit/sysroot/usr/lib/aarch64-linux-android/"
 done
+
+for project in llvm clang lld; do
+    install -Dm644 "src/$project/LICENSE.TXT" "$OUT/kit/licenses/llvm/$project.txt"
+done
+install -Dm644 "$NDK/NOTICE" "$OUT/kit/licenses/android-ndk/NOTICE"
+install -Dm644 "$NDK/NOTICE.toolchain" "$OUT/kit/licenses/android-ndk/NOTICE.toolchain"
 du -sh "$OUT/jniLibs" "$OUT/kit"
