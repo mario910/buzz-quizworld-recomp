@@ -203,6 +203,7 @@ void navigate(buzz_pc::MenuAction action) {
 void apply_live() {
     auto change=buzz_pc_apply_preferences(preferences,false);
     if(!change.accepted)status=change.error;
+    else if(change.restart&buzz_pc::aspect_restart)status=std::string("Aspect ratio changes take effect after restarting the game.")+restart_hint();
     else if(change.restart&buzz_pc::resolution_restart)status=std::string("Internal resolution changes take effect after restarting the game.")+restart_hint();
     else if(change.restart&buzz_pc::texture_restart)status=std::string("Texture pack changes take effect after restarting the game.")+restart_hint();
     else if(change.restart)status=std::string("Online/renderer changes take effect after restarting the game.")+restart_hint();
@@ -321,6 +322,7 @@ void act(buzz_pc::MenuAction action) {
             preferences.window_width=size.width;preferences.window_height=size.height;apply_live();
             if(preferences.fullscreen&&status.rfind("Applied",0)==0)status="Window size applies in windowed mode. Borderless uses the desktop resolution.";
         }
+        else if(setting==row_aspect_ratio){preferences.aspect_ratio=next_aspect_ratio(preferences.aspect_ratio,direction);apply_live();}
         else if(setting==row_render_scale){preferences.render_scale=next_render_scale(preferences.render_scale,direction);apply_live();}
         else if(setting==row_upscaler) {
             preferences.upscaler=preferences.upscaler==Upscaler::fsr1?Upscaler::bilinear:Upscaler::fsr1;apply_live();
@@ -588,6 +590,10 @@ std::string row_label(int row) {
                 if(!preset)value+=" CUSTOM";
                 return "WINDOW SIZE         "+value+(preferences.fullscreen?" [windowed]":"");
             }
+            case row_aspect_ratio:
+                return std::string("ASPECT RATIO        ")+aspect_ratio_name(preferences.aspect_ratio)+
+                       (preferences.aspect_ratio==AspectRatio::wide16x9?"":" HOR+")+
+                       (preferences.aspect_ratio!=buzz_pc_active_aspect_ratio()?" [restart]":"");
             case row_render_scale: {
                 const auto active=buzz_pc_active_render_scale();
                 const auto scaled=[](unsigned v,unsigned pct){return (v*pct+50)/100;};
@@ -624,7 +630,7 @@ std::string row_label(int row) {
 }
 bool row_adjustable(int row) {
     const int setting=menu.setting_row(row);
-    return (menu.page()==buzz_pc::MenuPage::settings&&(setting==buzz_pc::row_volume||setting==buzz_pc::row_frame_lock||setting==buzz_pc::row_window_size||setting==buzz_pc::row_render_scale||setting==buzz_pc::row_sharpness||setting==buzz_pc::row_gpu_driver))||
+    return (menu.page()==buzz_pc::MenuPage::settings&&(setting==buzz_pc::row_volume||setting==buzz_pc::row_frame_lock||setting==buzz_pc::row_window_size||setting==buzz_pc::row_aspect_ratio||setting==buzz_pc::row_render_scale||setting==buzz_pc::row_sharpness||setting==buzz_pc::row_gpu_driver))||
         (mobile_ui&&menu.page()==buzz_pc::MenuPage::controllers&&row==4)||
         (menu.page()==buzz_pc::MenuPage::controller_options&&row==1)||
         (menu.page()==buzz_pc::MenuPage::bindings&&row==0)||

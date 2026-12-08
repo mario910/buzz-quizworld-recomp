@@ -166,6 +166,10 @@ unsigned buzz_pc_active_render_scale() {
     std::lock_guard lock(apply_mutex);
     return state?state->active().render_scale:100;
 }
+buzz_pc::AspectRatio buzz_pc_active_aspect_ratio() {
+    std::lock_guard lock(apply_mutex);
+    return state?state->active().aspect_ratio:buzz_pc::AspectRatio::wide16x9;
+}
 void buzz_pc_phone_initialize(unsigned players,buzz_phone::Server::Input input) {
     std::lock_guard lock(apply_mutex);phone_players=players;phone_input=std::move(input);
     // Phones keep their QR code and player slots across restarts.

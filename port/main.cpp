@@ -735,16 +735,16 @@ static DWORD WINAPI frame_clock(LPVOID)
 }
 
 /* ---------------------------------------------------------------------------
- * Experimental ultrawide (Hor+) camera: BUZZ_ASPECT=21:9 | 32:9 | <ratio>
+ * Ultrawide (Hor+) camera: the aspect_ratio preference (21:9, 32:9)
  * -----------------------------------------------------------------------*/
 /* The 3D cameras receive a fixed 16:9 aspect from two TOC float constants,
  * read by `lfs f1,d(r2)` before the Edge camera SetAspect calls. The lifted
  * code reads them from guest memory, so rewriting the constants widens the
- * view; the frame is still 1280x720 and the presenter stretches it to the
- * window, only once both constants are patched. The loads are found by their
- * surrounding code (branch targets and TOC displacements masked), which is
- * the same in EU 1.00, US 1.00 and 1.02. */
-static float s_experimental_aspect=0.0f;
+ * view; the frame is still 1280x720 and the presenter shows it at the chosen
+ * aspect (letterboxed in a window of another shape), only once both constants
+ * are patched. The loads are found by their surrounding code (branch targets
+ * and TOC displacements masked), which is the same in EU 1.00, US 1.00 and
+ * 1.02. */
 
 /* Ultrawide: before and between questions the game parks the answer bars
  * just past the 16:9 edge, which a wider view shows. Their slide clips live in
@@ -777,8 +777,7 @@ static void apply_read_patches(uint64_t offset,uint8_t* data,size_t bytes)
 static void build_answer_bar_patches(const char* root,float aspect)
 {
     // 1 at 16:9; tuned in game so the parked bars clear the edge at 21:9 and 32:9.
-    float stretch=(std::max)(1.0f,1.0f+(aspect-16.0f/9.0f)*1.4f);
-    if(const char* s=getenv("BUZZ_BAR_STRETCH"))stretch=(float)atof(s);
+    const float stretch=(std::max)(1.0f,1.0f+(aspect-16.0f/9.0f)*1.4f);
     const std::string pak=std::string(root)+"/PS3_GAME/USRDIR/GAME/GLOBAL.PAK";
     FILE* f=fopen(pak.c_str(),"rb");
     if(!f){fprintf(stderr,"[aspect] %s not found; answer bars not patched\n",pak.c_str());return;}
@@ -893,18 +892,12 @@ static uint32_t aspect_site_mask(uint32_t w)
     return w;
 }
 
-static void apply_experimental_aspect(uint32_t entry)
+/* True when the camera now renders num:den. Then the presenter fits that
+ * aspect and the answer bars park past the wider edges. */
+static bool apply_aspect_ratio(uint32_t entry,unsigned num,unsigned den)
 {
-    const char* text=getenv("BUZZ_ASPECT");
-    if(!text||!*text)return;
-    double w=0.0,h=0.0;
-    float aspect=0.0f;
-    if(sscanf(text,"%lf:%lf",&w,&h)==2&&w>0.0&&h>0.0)aspect=(float)(w/h);
-    else aspect=(float)atof(text);
-    if(!(aspect>=1.0f&&aspect<=6.0f)) {
-        fprintf(stderr,"[aspect] BUZZ_ASPECT=%s ignored (expected W:H or ratio 1..6)\n",text);
-        return;
-    }
+    if(num*9==den*16)return false; // the game's own 16:9
+    const float aspect=(float)num/(float)den;
     const auto rd=[](uint32_t ea){uint32_t v;memcpy(&v,vm_base+ea,4);return __builtin_bswap32(v);};
     // Masked code around each `lfs f1,d(r2)` (index 4): the virtual camera
     // setup and the Edge camera constructor.
@@ -924,15 +917,16 @@ static void apply_experimental_aspect(uint32_t entry)
             ++hits;
         }
         if(hits!=1||rd(data[k])!=0x3FE38E39u) {
-            fprintf(stderr,"[aspect] camera site %u not found in this EBOOT (%u matches); not applied\n",k,hits);
-            return;
+            fprintf(stderr,"[aspect] camera site %u not found in this EBOOT (%u matches); staying at 16:9\n",k,hits);
+            return false;
         }
     }
     uint32_t bits;memcpy(&bits,&aspect,4);bits=__builtin_bswap32(bits);
     for(uint32_t ea:data)memcpy(vm_base+ea,&bits,4);
-    s_experimental_aspect=aspect;
-    ps3_host_set_fill_window(1); // the view now matches the window shape
-    printf("[aspect] experimental camera aspect %.4f (16:9 constants at 0x%08X 0x%08X)\n",aspect,data[0],data[1]);
+    ps3_host_set_present_aspect(num,den);
+    build_answer_bar_patches(ppu_vfs_root,aspect);
+    printf("[aspect] camera aspect %u:%u = %.4f (16:9 constants at 0x%08X 0x%08X)\n",num,den,aspect,data[0],data[1]);
+    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1371,11 +1365,8 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    apply_experimental_aspect(entry);
-
     derive_vfs_root(elf);
     printf("[boot] VFS root: %s\n", ppu_vfs_root);
-    if (s_experimental_aspect > 0.0f) build_answer_bar_patches(ppu_vfs_root, s_experimental_aspect);
 
     ppu_recomp_register();   /* lifted function table -> address map */
     ps3_load_prx_modules();  /* this game's lifted system PRX, if it has any */
@@ -1387,6 +1378,12 @@ int main(int argc, char** argv)
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */
     if(!buzz_pc_runtime_init())return 1;
+    {
+        // Before any guest code runs: the camera constants and the read
+        // patches for the answer bars' slides.
+        const auto ratio=buzz_pc::aspect_ratio_size(buzz_pc_active_aspect_ratio());
+        apply_aspect_ratio(entry,ratio.num,ratio.den);
+    }
     buzz_register_overrides();
     // Phones, gamepads and keyboard key sets share automatic player slots
     // (lock-free masks). Phones join only on the game's player-join screen and

@@ -89,9 +89,12 @@ int main() {
         menu.select_setting(row_performance_overlay);check(menu.tab()==MenuTab::general&&menu.setting_row(menu.selection())==row_performance_overlay);
         menu.select_setting(row_render_scale);check(menu.tab()==MenuTab::display&&menu.setting_row(menu.selection())==row_render_scale);
         menu.select_setting(row_texture_auto);check(menu.tab()==MenuTab::graphics&&menu.setting_row(menu.selection())==row_texture_auto);
-        check(next_window_size({0,0},1).width==1280&&next_window_size({0,0},-1).width==3840);
-        check(next_window_size({3840,2160},1).width==0);
-        {auto custom=next_window_size({1000,700},1);check(custom.width==0);check(next_window_size({1000,700},-1).width==3840);}
+        check(next_window_size({0,0},1).width==1280&&next_window_size({0,0},-1).width==5120);
+        check(next_window_size({3840,2160},1).width==2560&&next_window_size({5120,1440},1).width==0);
+        {auto custom=next_window_size({1000,700},1);check(custom.width==0);check(next_window_size({1000,700},-1).width==5120);}
+        check(next_aspect_ratio(AspectRatio::wide16x9,1)==AspectRatio::ultrawide21x9&&next_aspect_ratio(AspectRatio::wide16x9,-1)==AspectRatio::super32x9);
+        check(aspect_ratio_size(AspectRatio::ultrawide21x9).num==64&&aspect_ratio_size(AspectRatio::super32x9).den==9);
+        menu.select_setting(row_aspect_ratio);check(menu.tab()==MenuTab::display&&menu.setting_row(menu.selection())==row_aspect_ratio);
         check(next_render_scale(100,1)==150&&next_render_scale(300,1)==300&&next_render_scale(100,-1)==100);
         check(next_render_scale(175,-1)==150&&next_render_scale(175,1)==200);
         menu.show(MenuPage::controllers);check(menu.rows()==7&&menu.tab()==MenuTab::controllers);
@@ -198,6 +201,18 @@ int main() {
         p.texture_dump=false;check(state.apply(p).restart==no_restart);
         p.texture_auto_upscale=true;check(state.apply(p).restart==texture_restart);
         p.texture_auto_upscale=false;check(state.apply(p).restart==no_restart);
+        p.aspect_ratio=AspectRatio::super32x9;result=state.apply(p);
+        check(result.restart==aspect_restart&&state.active().aspect_ratio==AspectRatio::wide16x9&&state.requested().aspect_ratio==AspectRatio::super32x9);
+        {
+            // Saved as text, version 2 only when not 16:9.
+            const auto text=serialize(p);Preferences back;
+            check(text.find("aspect_ratio=32:9\n")!=std::string::npos&&text.find("version=2")!=std::string::npos);
+            check(parse(text,back,error)&&back==p);
+            check(parse("version=2\naspect_ratio=21:9",back,error)&&back.aspect_ratio==AspectRatio::ultrawide21x9);
+            check(!parse("version=2\naspect_ratio=4:3",back,error)&&!parse("version=1\naspect_ratio=21:9",back,error));
+            Preferences plain;check(serialize(plain).find("aspect_ratio")==std::string::npos);
+        }
+        p.aspect_ratio=AspectRatio::wide16x9;check(state.apply(p).restart==no_restart);
         std::thread writer([&]{for(unsigned i=0;i<10000;++i){Preferences q;q.volume_percent=i%101;state.apply(q);}});
         for(unsigned i=0;i<10000;++i)check(state.active().volume_percent<=100);
         writer.join();
