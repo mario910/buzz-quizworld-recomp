@@ -418,6 +418,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 
 | Switch | Source default | Meaning / defining source |
 |---|---|---|
+| `BUZZ_ANDROID_SHELL_ONLY` | `OFF` | Build the Android launcher and runtime without a game workspace ([source](../port/CMakeLists.txt)) |
 | `PORT_REGIONAL_STUDIO` | `OFF` | Regional PPU translations include the studio dispatcher ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_SHADER_CONTEXT_CHECKS` | `OFF` | Run expensive SPIRV-Tools debug IR consistency checks ([source](../port/CMakeLists.txt)) |
 | `BUZZ_EXPERIMENTAL_VULKAN` | `OFF` | Developer-only Vulkan game build; keep outside build-windows ([source](../port/CMakeLists.txt)) |
@@ -520,6 +521,7 @@ uses the default column. Paths (`buzzWorkspace`, `sdlSource`) are required separ
 
 | Gradle `-P` property | Bare default | Reference 29 | Mobile CPU candidate |
 |---|---|---|---|
+| `buzzGameModule` | `false` | `false` | `false` |
 | `buzzNeonImage36` | `false` | `true` | `true` |
 | `buzzNeonImage7` | `false` | `true` | `true` |
 | `buzzCompareImage7` | `false` | `false` | `false` |
@@ -528,7 +530,6 @@ uses the default column. Paths (`buzzWorkspace`, `sdlSource`) are required separ
 | `buzzNativeImage39Bounds` | `false` | `false` | `true` |
 | `buzzNeonGeometry` | `false` | `false` | `false` |
 | `buzzNeonGeometryDriver` | `false` | `true` | `true` |
-| `buzzGameModule` | `false` | `false` | `false` |
 | `buzzNeonHostGeometry` | `false` | `true` | `true` |
 | `buzzNeonVideoIdct` | `false` | `true` | `true` |
 | `buzzRendererCpuRefinements` | `false` | `true` | `true` |
