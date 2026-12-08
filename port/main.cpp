@@ -741,8 +741,9 @@ static DWORD WINAPI frame_clock(LPVOID)
  * read by `lfs f1,d(r2)` before the Edge camera SetAspect calls. The lifted
  * code reads them from guest memory, so rewriting the constants widens the
  * view; the frame is still 1280x720 and the presenter stretches it to the
- * window. The loads are found by their surrounding code (branch targets and
- * TOC displacements masked), which is the same in EU 1.00, US 1.00 and 1.02. */
+ * window, only once both constants are patched. The loads are found by their
+ * surrounding code (branch targets and TOC displacements masked), which is
+ * the same in EU 1.00, US 1.00 and 1.02. */
 static float s_experimental_aspect=0.0f;
 
 /* Ultrawide: before and between questions the game parks the answer bars
@@ -930,6 +931,7 @@ static void apply_experimental_aspect(uint32_t entry)
     uint32_t bits;memcpy(&bits,&aspect,4);bits=__builtin_bswap32(bits);
     for(uint32_t ea:data)memcpy(vm_base+ea,&bits,4);
     s_experimental_aspect=aspect;
+    ps3_host_set_fill_window(1); // the view now matches the window shape
     printf("[aspect] experimental camera aspect %.4f (16:9 constants at 0x%08X 0x%08X)\n",aspect,data[0],data[1]);
 }
 
