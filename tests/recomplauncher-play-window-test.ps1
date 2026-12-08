@@ -29,27 +29,30 @@ public class GameLaunchProbe {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern void GetStartupInfo(out StartupInfo info);
 
-    public static int Main() {
+    public static int Main(string[] args) {
         if (GetConsoleWindow() != IntPtr.Zero) return 21;
         if (!String.Equals(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'),
                            Environment.CurrentDirectory, StringComparison.OrdinalIgnoreCase)) return 23;
         StartupInfo info;
         GetStartupInfo(out info);
         if ((info.Flags & 1) == 0 || info.ShowWindow != 1) return 22;
-        return 0;
+        if (args.Length == 0) return 0;
+        // A distinct exit code also checks that the launcher receives the game's status.
+        return args.Length == 1 && args[0] == "game file.elf" ? 37 : 24;
     }
 }
 "@ -OutputAssembly (Join-Path $game 'BuzzQuizWorldRecomp.exe') -OutputType ConsoleApplication
 
-function Test-Play([string]$layout) {
-    $child = Start-Process -FilePath (Join-Path $root 'BuzzSetup.exe') -ArgumentList '--launcher-play' `
-        -WindowStyle Hidden -PassThru
+function Test-Play([string]$layout, [string]$arguments = '--launcher-play', [int]$expectedExit = 0) {
+    $options = @{}
+    if ($arguments) { $options.ArgumentList = $arguments }
+    $child = Start-Process -FilePath (Join-Path $root 'BuzzSetup.exe') @options -WindowStyle Hidden -PassThru
     try {
         if (-not $child.WaitForExit(15000)) { throw 'Packaged Play did not finish in time.' }
         if ($child.ExitCode -eq 21) { throw 'The packaged Play command gave the game a console window.' }
         if ($child.ExitCode -eq 22) { throw 'The packaged Play command did not give the game a normal window startup state.' }
         if ($child.ExitCode -eq 23) { throw 'The packaged Play command used the wrong working directory.' }
-        if ($child.ExitCode -ne 0) { throw "Packaged Play failed for ${layout}: $($child.ExitCode)" }
+        if ($child.ExitCode -ne $expectedExit) { throw "Packaged Play failed for ${layout}: $($child.ExitCode)" }
         Write-Output "Packaged Play launched the $layout game with no console and a normal window state."
     } finally {
         if (-not $child.HasExited) { Stop-Process -Id $child.Id }
@@ -57,6 +60,8 @@ function Test-Play([string]$layout) {
 }
 
 $previousData = $env:RECOMPLAUNCHER_DATA
+$previousLauncher = $env:RECOMPLAUNCHER
+$previousMode = $env:RECOMPLAUNCHER_MODE
 try {
     Remove-Item Env:RECOMPLAUNCHER_DATA -ErrorAction SilentlyContinue
     Test-Play 'legacy'
@@ -67,6 +72,15 @@ try {
     New-Item -ItemType Directory -Path $env:RECOMPLAUNCHER_DATA | Out-Null
     Move-Item -LiteralPath $portable -Destination (Join-Path $env:RECOMPLAUNCHER_DATA 'game')
     Test-Play 'managed'
+    $env:RECOMPLAUNCHER = '1'
+    $env:RECOMPLAUNCHER_MODE = 'desktop'
+    Test-Play 'saved setup executable' '--no-gui'
+    Test-Play 'legacy Play command with launcher switch' '--launcher-play --no-gui'
+    Test-Play 'game argument after launcher switch' '--no-gui "game file.elf"' 37
+    $env:RECOMPLAUNCHER_MODE = 'bigpicture'
+    Test-Play 'Big Picture without arguments' ''
 } finally {
     $env:RECOMPLAUNCHER_DATA = $previousData
+    $env:RECOMPLAUNCHER = $previousLauncher
+    $env:RECOMPLAUNCHER_MODE = $previousMode
 }
