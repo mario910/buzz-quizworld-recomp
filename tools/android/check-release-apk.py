@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Verify that the public APK contains the on-device builder and no lifted game."""
 
+import argparse
 import io
-from pathlib import PurePosixPath
-import sys
+from pathlib import Path, PurePosixPath
+import shutil
+import subprocess
+import tempfile
 import zipfile
 
 
-def check(apk_path):
+def check(apk_path, llvm_nm):
     abi = "lib/arm64-v8a/"
     required_libraries = {
         "libmain.so",
@@ -33,6 +36,17 @@ def check(apk_path):
                 elf = library.read(20)
             if elf[:6] != b"\x7fELF\x02\x01" or int.from_bytes(elf[18:20], "little") != 183:
                 raise SystemExit(f"APK library is not an ARM64 ELF: {name}")
+        with tempfile.TemporaryDirectory() as work:
+            shell = Path(work) / "libmain.so"
+            with apk.open(abi + shell.name) as src, shell.open("wb") as dest:
+                shutil.copyfileobj(src, dest)
+            symbols = subprocess.check_output(
+                [llvm_nm, "--dynamic", "--defined-only", "--format=posix", shell], text=True)
+            required_exports = {"buzz_audio_compressor_run", "spu_native_extra_fp_mode",
+                                "spu_native_image39_fp_mode", "spu_indirect_branch_mt"}
+            exports = {line.split()[0] for line in symbols.splitlines() if line}
+            if missing := required_exports - exports:
+                raise SystemExit(f"APK shell is missing module dependencies: {sorted(missing)}")
         with zipfile.ZipFile(io.BytesIO(apk.read(kit_path))) as kit:
             kit_names = set(kit.namelist())
             required = {f"recipes/{family}.json" for family in recipes}
@@ -51,4 +65,8 @@ def check(apk_path):
 
 
 if __name__ == "__main__":
-    check(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk")
+    parser.add_argument("--llvm-nm", required=True, help="Host llvm-nm from the Android NDK")
+    args = parser.parse_args()
+    check(args.apk, args.llvm_nm)

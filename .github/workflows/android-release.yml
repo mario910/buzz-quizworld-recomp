@@ -90,7 +90,8 @@ jobs:
         run: |
           bash tools/android/build-release.sh "${TAG#v}" "$RUNNER_TEMP/sdl" "$RUNNER_TEMP/buzz-android-toolchain" \
             "$RUNNER_TEMP/buzz-android-prepare" "$RUNNER_TEMP/buzz-android-unsigned.apk"
-          python tools/android/check-release-apk.py "$RUNNER_TEMP/buzz-android-unsigned.apk"
+          python tools/android/check-release-apk.py "$RUNNER_TEMP/buzz-android-unsigned.apk" \
+            --llvm-nm "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
       - name: Sign and validate the release APK
         env:
           SIGNING_KEY_B64: ${{ secrets.BUZZ_ANDROID_SIGNING_KEY_B64 }}

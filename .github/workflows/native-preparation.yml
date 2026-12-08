@@ -287,7 +287,7 @@ jobs:
           name: BuzzSetup-android-arm64
           path: assets
       - name: Verify the macOS preview build identity
-        if: github.ref_name == 'v0.3.24'
+        if: github.ref_name == 'v0.3.25'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -295,7 +295,7 @@ jobs:
             --jq '[.head_sha, .conclusion] | @tsv' |
             grep -Fx $'aa0cfc1d8fac74e2328b3d94402a0445b21a9c53\tsuccess'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        if: github.ref_name == 'v0.3.24'
+        if: github.ref_name == 'v0.3.25'
         with:
           name: BuzzPrepare-macos-arm64
           run-id: '45903512569'
@@ -309,7 +309,7 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS.txt SHA256SUMS-linux.txt SHA256SUMS-android.txt
           extra_assets=()
-          if [ "$TAG" = v0.3.24 ]; then
+          if [ "$TAG" = v0.3.25 ]; then
             (cd ../macos-preview && sha256sum --check SHA256SUMS-macos.txt)
             cmp qtbase-everywhere-src-6.8.3.tar.xz ../macos-preview/qtbase-everywhere-src-6.8.3.tar.xz
             cp ../macos-preview/BuzzPrepare-macos-arm64.zip ../macos-preview/SHA256SUMS-macos.txt .

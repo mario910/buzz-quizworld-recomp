@@ -430,7 +430,8 @@ set(geometry_job_native_setup_available 0)
 set(animation_job_available 0)
 set(native_geometry "${SPU_DIR}/buzz_job_6eba/spu_recomp.c")
 if(BUZZ_ANDROID_SHELL_ONLY)
-    list(APPEND SPU_SOURCES "${PS3RECOMP_DIR}/runtime/spu/spu_dispatch_mt.c")
+    list(APPEND SPU_SOURCES "${PS3RECOMP_DIR}/runtime/spu/spu_dispatch_mt.c"
+                           "${CMAKE_CURRENT_SOURCE_DIR}/native_audio_compressor.cpp")
     set(animation_job_available 1)
 elseif(PORT_ENABLE_SPU AND PORT_SPU_INPUTS)
     include("${PS3RECOMP_DIR}/cmake/PS3RecompSPU.cmake")
@@ -824,7 +825,8 @@ if(geometry_arm_neon)
 endif()
 if(BUZZ_ANDROID_SHELL_ONLY)
     set_property(SOURCE "${spurs_job_source}" TARGET_DIRECTORY ps3recomp_runtime
-                 APPEND PROPERTY COMPILE_DEFINITIONS SPU_NATIVE_RTZ_IMAGE=41 SPU_NATIVE_RTZ_IMAGE39=39)
+                 APPEND PROPERTY COMPILE_DEFINITIONS
+                 SPU_NATIVE_RTZ_IMAGE=41 SPU_NATIVE_RTZ_IMAGE39=39 SPU_NATIVE_RTZ_EXTRA_IMAGE=40)
     set_property(SOURCE runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS
                  BUZZ_GEOMETRY_ARM_NEON=1 BUZZ_GEOMETRY_LS_DRIVER=1 BUZZ_ANDROID_IMAGE39_NEON=1)
 endif()
