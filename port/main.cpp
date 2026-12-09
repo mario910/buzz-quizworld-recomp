@@ -923,6 +923,29 @@ static bool apply_aspect_ratio(uint32_t entry,unsigned num,unsigned den)
     }
     uint32_t bits;memcpy(&bits,&aspect,4);bits=__builtin_bswap32(bits);
     for(uint32_t ea:data)memcpy(vm_base+ea,&bits,4);
+    // 2D screens (menus, question text, scores): the UI camera is built from a
+    // 640x480 canvas and a 4/3 constant, which stretched with the wider view.
+    // Its `lfs f3,d(r2)` (index 6) before the tail call to the ortho builder;
+    // widening the constant by the same factor keeps the UI centred, at its
+    // own proportions, inside the 16:9 middle of the screen.
+    static const uint32_t ui_pattern[10]={0x7F63DB78u,0xEB810080u,0xEB610078u,0x7C0803A6u,0xEBA10088u,
+                                          0x382100A0u,0xC0620000u,0xC0220000u,0xC0420000u,0x48000000u};
+    uint32_t ui_const=0;unsigned ui_hits=0;
+    for(uint32_t at=0x10000;at+40<=code_end;at+=4) {
+        unsigned i=0;
+        while(i<10&&aspect_site_mask(rd(at+4*i))==ui_pattern[i])++i;
+        if(i<10)continue;
+        ui_const=toc+(uint32_t)(int32_t)(int16_t)(rd(at+24)&0xFFFF);
+        ++ui_hits;
+    }
+    if(ui_hits==1&&rd(ui_const)==0x3FAAAAABu) {
+        const float ui_aspect=4.0f/3.0f*(aspect/(16.0f/9.0f));
+        uint32_t ui_bits;memcpy(&ui_bits,&ui_aspect,4);ui_bits=__builtin_bswap32(ui_bits);
+        memcpy(vm_base+ui_const,&ui_bits,4);
+        printf("[aspect] UI canvas aspect %.4f (4:3 constant at 0x%08X)\n",ui_aspect,ui_const);
+    } else {
+        fprintf(stderr,"[aspect] UI camera site not found (%u matches); 2D screens stay stretched\n",ui_hits);
+    }
     ps3_host_set_present_aspect(num,den);
     build_answer_bar_patches(ppu_vfs_root,aspect);
     printf("[aspect] camera aspect %u:%u = %.4f (16:9 constants at 0x%08X 0x%08X)\n",num,den,aspect,data[0],data[1]);
