@@ -892,6 +892,54 @@ static uint32_t aspect_site_mask(uint32_t w)
     return w;
 }
 
+/* Full-screen movies (the intro FMV): Video.SetScreensToFmv builds the movie
+ * quad as 640 x the UI canvas constant, so a widened canvas stretched the film
+ * to the whole screen. While the game builds that quad, the constant goes
+ * back to 4/3; the quad stays 16:9 and centred, pillarboxed. The Lua binding
+ * is called through the function table, so it is found by name. */
+extern "C" void ppu_register_function(uint64_t,void(*)(ppu_context*));
+extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
+static uint32_t s_fmv_ui_const=0,s_fmv_ui_wide=0;
+static void (*s_fmv_original)(ppu_context*)=nullptr;
+
+static void fmv_screens_16x9(ppu_context* c)
+{
+    const uint32_t narrow=__builtin_bswap32(0x3FAAAAABu);
+    memcpy(vm_base+s_fmv_ui_const,&narrow,4);
+    s_fmv_original(c);
+    while(g_trampoline_fn){auto fn=g_trampoline_fn;g_trampoline_fn=nullptr;fn(c);}
+    memcpy(vm_base+s_fmv_ui_const,&s_fmv_ui_wide,4);
+}
+
+static void keep_fmv_16x9(uint32_t toc,uint32_t ui_const)
+{
+    const auto rd=[](uint32_t ea){uint32_t v;memcpy(&v,vm_base+ea,4);return __builtin_bswap32(v);};
+    static const char name[]="SetScreensToFmv";
+    const uint32_t end=toc+0x10000u;
+    uint32_t code=0;unsigned hits=0;
+    for(uint32_t at=0x10000;at+sizeof name<=end;++at) {
+        if(memcmp(vm_base+at,name,sizeof name))continue;
+        for(uint32_t ref=0x10000;ref+8<=end;ref+=4) {
+            if(rd(ref)!=at)continue;
+            const uint32_t opd=rd(ref+4);
+            if(opd<0x10000||opd+8>end||rd(opd+4)!=toc)continue;
+            code=rd(opd);++hits;
+        }
+    }
+    void (*original)(ppu_context*)=nullptr;
+    for(uint64_t k=0;hits==1&&k<function_table_count;++k)
+        if(function_table[k].addr==code){original=function_table[k].func;break;}
+    if(!original) {
+        fprintf(stderr,"[aspect] Video.SetScreensToFmv not found (%u bindings); movies stay stretched\n",hits);
+        return;
+    }
+    s_fmv_ui_const=ui_const;
+    memcpy(&s_fmv_ui_wide,vm_base+ui_const,4);
+    s_fmv_original=original;
+    ppu_register_function(code,fmv_screens_16x9);
+    printf("[aspect] full-screen movies kept at 16:9 (Video.SetScreensToFmv 0x%08X)\n",code);
+}
+
 /* True when the camera now renders num:den. Then the presenter fits that
  * aspect and the answer bars park past the wider edges. */
 static bool apply_aspect_ratio(uint32_t entry,unsigned num,unsigned den)
@@ -943,6 +991,7 @@ static bool apply_aspect_ratio(uint32_t entry,unsigned num,unsigned den)
         uint32_t ui_bits;memcpy(&ui_bits,&ui_aspect,4);ui_bits=__builtin_bswap32(ui_bits);
         memcpy(vm_base+ui_const,&ui_bits,4);
         printf("[aspect] UI canvas aspect %.4f (4:3 constant at 0x%08X)\n",ui_aspect,ui_const);
+        if(aspect>16.0f/9.0f)keep_fmv_16x9(toc,ui_const);
     } else {
         fprintf(stderr,"[aspect] UI camera site not found (%u matches); 2D screens stay stretched\n",ui_hits);
     }
