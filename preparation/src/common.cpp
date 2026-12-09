@@ -2,11 +2,15 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #ifdef Q_OS_WIN
 #define NOMINMAX
 #include <windows.h>
+#endif
+#ifdef Q_OS_ANDROID
+#include <unistd.h>
 #endif
 
 namespace prepare {
@@ -29,10 +33,38 @@ QByteArray readFile(const QString &path, quint64 limit) {
             "Input file changed or could not be read.");
     return data;
 }
+bool isInputDescriptor(const QString &path) {
+#ifdef Q_OS_ANDROID
+    static const QRegularExpression pattern("^/proc/self/fd/[0-9]+$");
+    return pattern.match(path).hasMatch();
+#else
+    Q_UNUSED(path);
+    return false;
+#endif
+}
+bool openInput(QFile &file) {
+    if (file.open(QIODevice::ReadOnly))
+        return true;
+#ifdef Q_OS_ANDROID
+    // Shared storage refuses to reopen a picked document by its /proc path.
+    // Read through the granted descriptor; its duplicates share one offset, so
+    // only one of them may be in use at a time.
+    if (isInputDescriptor(file.fileName())) {
+        const int copy = ::dup(file.fileName().section('/', -1).toInt());
+        if (copy < 0)
+            return false;
+        ::lseek64(copy, 0, SEEK_SET);
+        if (file.open(copy, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle))
+            return true;
+        ::close(copy);
+    }
+#endif
+    return false;
+}
 QString fileHash(const QString &path, const Cancel &cancel, QCryptographicHash *additional) {
     require(QFileInfo(path).isFile(), "Expected a regular input file: " + path);
     QFile file(path);
-    require(file.open(QIODevice::ReadOnly), "Cannot open input file: " + path);
+    require(openInput(file), "Cannot open input file: " + path);
     const auto initial = file.size();
     QCryptographicHash hash(QCryptographicHash::Sha256);
     qint64 read = 0;

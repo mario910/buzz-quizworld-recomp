@@ -78,7 +78,7 @@ public class SetupActivity extends Activity {
             startGame();
             return;
         }
-        setContentView(layout());
+        setContentView(insideSystemBars(layout()));
         refresh();
         if (autoGame != null && autoFirmware != null) startPrepare(autoGame, autoFirmware, null, true);
         else if (autoBuild) startBuild();
@@ -90,6 +90,23 @@ public class SetupActivity extends Activity {
     }
 
     // --- Layout ---------------------------------------------------------------
+
+    /** Android 15 draws apps edge to edge: keep the launcher clear of the system bars and the camera hole. */
+    private View insideSystemBars(View content) {
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackground(content.getBackground());
+        frame.addView(content);
+        frame.setOnApplyWindowInsetsListener((view, insets) -> {
+            android.view.DisplayCutout cutout = insets.getDisplayCutout();
+            view.setPadding(
+                Math.max(insets.getSystemWindowInsetLeft(), cutout == null ? 0 : cutout.getSafeInsetLeft()),
+                Math.max(insets.getSystemWindowInsetTop(), cutout == null ? 0 : cutout.getSafeInsetTop()),
+                Math.max(insets.getSystemWindowInsetRight(), cutout == null ? 0 : cutout.getSafeInsetRight()),
+                Math.max(insets.getSystemWindowInsetBottom(), cutout == null ? 0 : cutout.getSafeInsetBottom()));
+            return insets.consumeSystemWindowInsets();
+        });
+        return frame;
+    }
 
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
@@ -359,8 +376,13 @@ public class SetupActivity extends Activity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
         if (multiple) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        if (request == PICK_DISC) headline.setText("Choose your Buzz! Quiz World disc image (.iso)");
-        else if (request == PICK_FIRMWARE) headline.setText("Now choose the PS3 firmware file (PS3UPDAT.PUP)");
+        // The picker covers the launcher, so say what to choose on top of it as well.
+        String hint = request == PICK_DISC ? "Choose your Buzz! Quiz World disc image (.iso)"
+            : request == PICK_FIRMWARE ? "Now choose the PS3 firmware file (PS3UPDAT.PUP)" : null;
+        if (hint != null) {
+            headline.setText(hint);
+            android.widget.Toast.makeText(this, hint, android.widget.Toast.LENGTH_LONG).show();
+        }
         startActivityForResult(intent, request);
     }
 
