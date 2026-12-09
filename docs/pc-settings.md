@@ -89,7 +89,7 @@ in the menu:
 
 - **Display mode / window size** is the window client area and swapchain.
   Windowed sizes are Default (1280x720), 1280x720, 1920x1080, 2560x1440,
-  3840x2160, 2560x1080, 3440x1440, 5120x1440 or a custom 640x360-7680x7680, in physical pixels (the window is
+  3840x2160, the ultrawide sizes below or a custom 640x360-7680x7680, in physical pixels (the window is
   per-monitor DPI aware; `RSX_PIXEL_WINDOW=0` restores the old DPI-unaware
   window). A size larger than the monitor's work area is shrunk to fit,
   keeping its proportions. Borderless fullscreen covers the monitor at the
@@ -107,7 +107,12 @@ in the menu:
   sharper picture. The answer bars normally wait just past the 16:9 edge;
   their slide-in clips (InGame.ean in GLOBAL.PAK) are stretched as the file is
   read, so they wait past the wider edge and still arrive on time. Restart-only.
-  Ultrawide window sizes 2560x1080, 3440x1440 and 5120x1440 are presets too.
+  In the menu the window size list follows the aspect ratio: 21:9 offers
+  2560x1080, 3440x1440 and 5120x2160, 32:9 offers 3840x1080, 5120x1440 and
+  7680x2160, and changing the aspect ratio moves a preset window size to the
+  new shape at the same height. **QUIT / RESTART... > SAVE AND RESTART** saves
+  the settings and starts the game again (desktop: a new copy that waits for
+  this one to exit, same command line and folder).
 - **Internal resolution** is the size the game renders at: 100% (1280x720),
   150% (1920x1080), 200% (2560x1440) or 300% (3840x2160). Every guest colour
   and depth surface is created that much larger; viewports, scissors, clear

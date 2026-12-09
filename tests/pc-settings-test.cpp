@@ -89,9 +89,15 @@ int main() {
         menu.select_setting(row_performance_overlay);check(menu.tab()==MenuTab::general&&menu.setting_row(menu.selection())==row_performance_overlay);
         menu.select_setting(row_render_scale);check(menu.tab()==MenuTab::display&&menu.setting_row(menu.selection())==row_render_scale);
         menu.select_setting(row_texture_auto);check(menu.tab()==MenuTab::graphics&&menu.setting_row(menu.selection())==row_texture_auto);
-        check(next_window_size({0,0},1).width==1280&&next_window_size({0,0},-1).width==5120);
-        check(next_window_size({3840,2160},1).width==2560&&next_window_size({5120,1440},1).width==0);
-        {auto custom=next_window_size({1000,700},1);check(custom.width==0);check(next_window_size({1000,700},-1).width==5120);}
+        check(next_window_size({0,0},1).width==1280&&next_window_size({0,0},-1).width==3840);
+        check(next_window_size({3840,2160},1).width==0);
+        {auto custom=next_window_size({1000,700},1);check(custom.width==0);check(next_window_size({1000,700},-1).width==3840);}
+        // Ultrawide: only that shape's presets, plus the current size if it is another one.
+        check(next_window_size({0,0},1,AspectRatio::ultrawide21x9).width==2560&&next_window_size({0,0},-1,AspectRatio::ultrawide21x9).width==5120);
+        check(next_window_size({1920,1080},1,AspectRatio::super32x9).width==0&&next_window_size({1920,1080},-1,AspectRatio::super32x9).width==7680);
+        check(window_size_for_aspect({1920,1080},AspectRatio::ultrawide21x9).width==2560&&window_size_for_aspect({2560,1080},AspectRatio::super32x9).width==3840);
+        check(window_size_for_aspect({3440,1440},AspectRatio::wide16x9).width==2560&&window_size_for_aspect({1000,700},AspectRatio::super32x9).width==1000);
+        check(window_size_for_aspect({0,0},AspectRatio::super32x9).width==0&&size_aspect_ratio({3440,1440})==AspectRatio::ultrawide21x9);
         check(next_aspect_ratio(AspectRatio::wide16x9,1)==AspectRatio::ultrawide21x9&&next_aspect_ratio(AspectRatio::wide16x9,-1)==AspectRatio::super32x9);
         check(aspect_ratio_size(AspectRatio::ultrawide21x9).num==64&&aspect_ratio_size(AspectRatio::super32x9).den==9);
         menu.select_setting(row_aspect_ratio);check(menu.tab()==MenuTab::display&&menu.setting_row(menu.selection())==row_aspect_ratio);
@@ -101,7 +107,7 @@ int main() {
         for(auto page:{MenuPage::bindings,MenuPage::controller_options}){
             menu.show(page);menu.navigate(MenuAction::back);check(menu.open()&&menu.page()==MenuPage::controllers);
         }
-        menu.show(MenuPage::quit_confirm);check(menu.rows()==2&&menu.selection()==0);
+        menu.show(MenuPage::quit_confirm);check(menu.rows()==3&&menu.selection()==0);
         menu.navigate(MenuAction::back);check(menu.tab()==MenuTab::controllers&&menu.root());
         menu.navigate(MenuAction::back);check(menu.tabs_focused());menu.navigate(MenuAction::back);check(!menu.open());
         menu.show(MenuPage::phones);check(menu.rows()==8);menu.show(MenuPage::phone_seats);check(menu.rows()==9);

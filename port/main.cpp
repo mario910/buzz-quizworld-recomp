@@ -1135,6 +1135,7 @@ static bool redirect_game_log(const std::filesystem::path& base) {
 int main(int argc, char** argv)
 #endif
 {
+    buzz_pc_wait_for_restart(); // a copy started by SAVE AND RESTART
 #ifdef __ANDROID__
     if(!buzz_android_apply_diagnostic_affinity()) {
         // No Vulkan driver has run: a rejected diagnostic CPU constraint is

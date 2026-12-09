@@ -41,19 +41,17 @@ enum SettingsRow {row_volume,row_frame_lock,row_performance_overlay,row_display_
     // Android only: the GPU driver belongs with the graphics settings.
     row_gpu_driver,row_gpu_install,row_gpu_remove,
     row_save,row_return,row_quit,row_settings_count};
-// Cycle a window size through Default (0x0), the presets and, when the
-// current size is none of those, that custom size kept in its place.
-inline Size next_window_size(Size current,int direction){
-    constexpr int presets=int(sizeof(window_presets)/sizeof(window_presets[0]));
-    int index=-1;bool custom=current.width!=0;
-    if(!current.width)index=0;
-    for(int i=0;i<presets;++i)if(window_presets[i].width==current.width&&window_presets[i].height==current.height){index=i+1;custom=false;}
-    const int count=presets+1+(custom?1:0);
-    if(index<0)index=presets+1; // the custom entry sits last
+// Cycle a window size through Default (0x0), the presets of the chosen aspect
+// ratio and, when the current size is none of those, that size kept in its
+// place (a custom size, or a preset of another shape).
+inline Size next_window_size(Size current,int direction,AspectRatio aspect=AspectRatio::wide16x9){
+    Size list[1+sizeof(window_presets)/sizeof(window_presets[0])+1]{};int count=1;
+    for(auto p:window_presets)if(size_aspect_ratio(p)==aspect)list[count++]=p;
+    int index=-1;
+    for(int i=0;i<count;++i)if(list[i].width==current.width&&list[i].height==current.height)index=i;
+    if(index<0){list[count]=current;index=count++;} // the extra entry sits last
     index=((index+direction)%count+count)%count;
-    if(index==0)return {0,0};
-    if(index<=presets)return window_presets[index-1];
-    return current;
+    return list[index];
 }
 inline unsigned next_render_scale(unsigned current,int direction){
     constexpr int presets=int(sizeof(render_scale_presets)/sizeof(render_scale_presets[0]));
@@ -103,7 +101,7 @@ public:
         // Mobile: Controls adds the on-screen buzzer row, Quit adds Restart.
         return page_==MenuPage::controllers?(mobile_?5:4):page_==MenuPage::phones?5:
             page_==MenuPage::bindings?8:
-            page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:(mobile_?3:2);
+            page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:3;
     }
     int rows()const{return option_rows()+(root()?3:0);}
     // Stable setting/action IDs are separate from the short visible row index.
