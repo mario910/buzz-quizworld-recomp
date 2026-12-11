@@ -60,6 +60,20 @@ endif()
 
 # Tests of the PS3Recomp SDK host layer need the ps3recomp submodule.
 if(EXISTS "${root}/ps3recomp/libs/system/host_controls.c")
+    if(UNIX)
+        buzz_test(spurs-job-pool SOURCES spurs-job-pool-test.c
+                  ${root}/ps3recomp/runtime/spu/spurs_job_pool.c
+                  ${root}/ps3recomp/runtime/platform/win32_compat.c
+                  INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/runtime
+                  LIBRARIES Threads::Threads)
+        # The test submits jobs inside assert(), including in Release CI.
+        target_compile_options(spurs_job_pool_test PRIVATE -UNDEBUG)
+        add_test(NAME spurs-job-pool-caller COMMAND spurs_job_pool_test)
+        set_tests_properties(spurs-job-pool PROPERTIES
+            ENVIRONMENT "SPURS_POOL_SPIN_US=0;SPURS_POOL_CALLER_HELP=0;SPURS_POOL_HELPERS=0")
+        set_tests_properties(spurs-job-pool-caller PROPERTIES
+            ENVIRONMENT "SPURS_POOL_SPIN_US=0;SPURS_POOL_CALLER_HELP=1;SPURS_POOL_HELPERS=0")
+    endif()
     buzz_test(game-host-paths SOURCES game-host-paths-test.cpp ${root}/ps3recomp/libs/system/cellGame.c
               INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/libs/system)
     add_library(buzz_host_controls STATIC ${root}/ps3recomp/libs/system/host_controls.c)
