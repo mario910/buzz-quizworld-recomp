@@ -113,9 +113,27 @@
         {"label": "1280 × 720", "set": {"window_width": "1280", "window_height": "720", "version": "2"}},
         {"label": "1920 × 1080", "set": {"window_width": "1920", "window_height": "1080", "version": "2"}},
         {"label": "2560 × 1440", "set": {"window_width": "2560", "window_height": "1440", "version": "2"}},
-        {"label": "3840 × 2160", "set": {"window_width": "3840", "window_height": "2160", "version": "2"}}
+        {"label": "3840 × 2160", "set": {"window_width": "3840", "window_height": "2160", "version": "2"}},
+        {"label": "2560 × 1080 (21:9)", "set": {"window_width": "2560", "window_height": "1080", "version": "2"}},
+        {"label": "3440 × 1440 (21:9)", "set": {"window_width": "3440", "window_height": "1440", "version": "2"}},
+        {"label": "5120 × 2160 (21:9)", "set": {"window_width": "5120", "window_height": "2160", "version": "2"}},
+        {"label": "3840 × 1080 (32:9)", "set": {"window_width": "3840", "window_height": "1080", "version": "2"}},
+        {"label": "5120 × 1440 (32:9)", "set": {"window_width": "5120", "window_height": "1440", "version": "2"}},
+        {"label": "7680 × 2160 (32:9)", "set": {"window_width": "7680", "window_height": "2160", "version": "2"}}
       ],
       "defaults": {"window_width": "0", "window_height": "0", "version": "2"}
+    },
+    {
+      "id": "aspect_ratio",
+      "label": "Aspect ratio",
+      "group": "Display",
+      "help": "Widen the view for ultrawide monitors. 21:9 and 32:9 show more of the studio at the sides; the picture keeps its shape in any window. Pick a window size of the same shape.",
+      "choices": [
+        {"label": "16:9 (original)", "set": {"aspect_ratio": "16:9", "version": "2"}},
+        {"label": "21:9 ultrawide", "set": {"aspect_ratio": "21:9", "version": "2"}},
+        {"label": "32:9 super ultrawide", "set": {"aspect_ratio": "32:9", "version": "2"}}
+      ],
+      "defaults": {"aspect_ratio": "16:9", "version": "2"}
     },
     {
       "id": "performance_overlay",

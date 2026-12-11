@@ -134,7 +134,7 @@ std::string gpu_label(const std::string& id) {
 }
 #endif
 // Where a restart-only change is applied: Android has no desktop to relaunch from.
-const char* restart_hint(){return mobile_ui?" Restart it from QUIT GAME... > RESTART GAME.":"";}
+const char* restart_hint(){return " Restart it from QUIT / RESTART... > SAVE AND RESTART.";}
 void release_resources() {
 #ifdef _WIN32
     if(dx12_initialized){ImGui_ImplDX12_Shutdown();dx12_initialized=false;}
@@ -203,6 +203,7 @@ void navigate(buzz_pc::MenuAction action) {
 void apply_live() {
     auto change=buzz_pc_apply_preferences(preferences,false);
     if(!change.accepted)status=change.error;
+    else if(change.restart&buzz_pc::aspect_restart)status=std::string("Aspect ratio changes take effect after restarting the game.")+restart_hint();
     else if(change.restart&buzz_pc::resolution_restart)status=std::string("Internal resolution changes take effect after restarting the game.")+restart_hint();
     else if(change.restart&buzz_pc::texture_restart)status=std::string("Texture pack changes take effect after restarting the game.")+restart_hint();
     else if(change.restart)status=std::string("Online/renderer changes take effect after restarting the game.")+restart_hint();
@@ -232,14 +233,15 @@ void assign_binding(std::array<Code,5>& mapping,Code code) {
     binding_button=-1;
     if(!apply_input())mapping=previous;
 }
-void save_all() {
+bool save_all() {
     auto change=buzz_pc_apply_preferences(preferences,true);
-    if(!change.accepted){status=change.error;return;}
+    if(!change.accepted){status=change.error;return false;}
     std::string error;
-    if(!buzz_pc_save_input_preferences(input,error)){status="Audio/video saved; controller settings were NOT saved: "+error;return;}
-    if(!apply_input()){status="Settings saved, but controller changes could not be applied: "+status;return;}
+    if(!buzz_pc_save_input_preferences(input,error)){status="Audio/video saved; controller settings were NOT saved: "+error;return false;}
+    if(!apply_input()){status="Settings saved, but controller changes could not be applied: "+status;return false;}
     status=change.restart||input.players!=buzz_input_players()?"Settings saved. Some changes require a game restart.":"Settings saved.";
     fprintf(stderr,"[pc-menu] settings saved: volume=%u cap=%u fullscreen=%d offline=%d window=%ux%u render_scale=%u%%\n",preferences.volume_percent,preferences.fps_limit,preferences.fullscreen,preferences.offline,preferences.window_width,preferences.window_height,preferences.render_scale);
+    return true;
 }
 void toggle_studio_effect(buzz::StudioEffect effect) {
     preferences.studio_effects=preferences.studio_effects.value_or(buzz::default_studio_effects()) ^ effect;
@@ -263,14 +265,22 @@ void act(buzz_pc::MenuAction action) {
     if(menu.page()==MenuPage::trophies)return;
     if(menu.page()==MenuPage::quit_confirm) {
         if(!accept)return;
-        if(row==0)menu.back();
+        if(row==0){menu.back();return;}
+        if(row==1) {
+            // Save first: what needs a restart is only kept in the file.
+            if(!save_all())return;
+            fprintf(stderr,"[pc-menu] restart requested\n");
 #ifdef __ANDROID__
-        else if(row==1){fprintf(stderr,"[pc-menu] restart requested\n");buzz_android_ui::restart_game();}
-#endif
-#ifdef _WIN32
-        else PostMessageW(window,WM_CLOSE,0,0);
+            buzz_android_ui::restart_game();return;
 #else
-        else {SDL_Event quit{};quit.type=SDL_QUIT;SDL_PushEvent(&quit);}
+            // The new copy waits for this one to exit before it starts.
+            if(!buzz_pc_spawn_restart()){status="Could not start the game again. Settings were saved; start it yourself.";return;}
+#endif
+        }
+#ifdef _WIN32
+        PostMessageW(window,WM_CLOSE,0,0);
+#elif !defined(__ANDROID__)
+        {SDL_Event quit{};quit.type=SDL_QUIT;SDL_PushEvent(&quit);}
 #endif
         return;
     }
@@ -317,9 +327,14 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==row_performance_overlay){preferences.performance_overlay=!preferences.performance_overlay;apply_live();fprintf(stderr,"[pc-menu] performance overlay=%d\n",buzz_pc_performance_overlay_enabled());}
         else if(setting==row_display_mode){preferences.fullscreen=!preferences.fullscreen;apply_live();}
         else if(setting==row_window_size) {
-            const auto size=next_window_size({preferences.window_width,preferences.window_height},direction);
+            const auto size=next_window_size({preferences.window_width,preferences.window_height},direction,preferences.aspect_ratio);
             preferences.window_width=size.width;preferences.window_height=size.height;apply_live();
             if(preferences.fullscreen&&status.rfind("Applied",0)==0)status="Window size applies in windowed mode. Borderless uses the desktop resolution.";
+        }
+        else if(setting==row_aspect_ratio) {
+            preferences.aspect_ratio=next_aspect_ratio(preferences.aspect_ratio,direction);
+            const auto size=window_size_for_aspect({preferences.window_width,preferences.window_height},preferences.aspect_ratio);
+            preferences.window_width=size.width;preferences.window_height=size.height;apply_live();
         }
         else if(setting==row_render_scale){preferences.render_scale=next_render_scale(preferences.render_scale,direction);apply_live();}
         else if(setting==row_upscaler) {
@@ -532,10 +547,9 @@ std::string row_label(int row) {
     using buzz_pc::MenuPage;
     const int setting=menu.setting_row(row);
     if(menu.root()&&setting>=buzz_pc::row_save)
-        return setting==buzz_pc::row_save?"SAVE SETTINGS":setting==buzz_pc::row_return?"RESUME GAME":"QUIT GAME...";
+        return setting==buzz_pc::row_save?"SAVE SETTINGS":setting==buzz_pc::row_return?"RESUME GAME":"QUIT / RESTART...";
     if(menu.page()==MenuPage::quit_confirm){
-        if(mobile_ui)return row==0?"KEEP PLAYING":row==1?"RESTART GAME":"QUIT GAME";
-        return row==0?"KEEP PLAYING":"QUIT GAME";
+        return row==0?"KEEP PLAYING":row==1?"SAVE AND RESTART":"QUIT GAME";
     }
     if(menu.page()==MenuPage::phones) {
         if(row==0)return std::string("HOST PHONE BUZZERS: ")+(phone_status.running?"ON":preferences.phone_buzzers?"ON [unavailable]":"OFF");
@@ -588,6 +602,10 @@ std::string row_label(int row) {
                 if(!preset)value+=" CUSTOM";
                 return "WINDOW SIZE         "+value+(preferences.fullscreen?" [windowed]":"");
             }
+            case row_aspect_ratio:
+                return std::string("ASPECT RATIO        ")+aspect_ratio_name(preferences.aspect_ratio)+
+                       (preferences.aspect_ratio==AspectRatio::wide16x9?"":" HOR+")+
+                       (preferences.aspect_ratio!=buzz_pc_active_aspect_ratio()?" [restart]":"");
             case row_render_scale: {
                 const auto active=buzz_pc_active_render_scale();
                 const auto scaled=[](unsigned v,unsigned pct){return (v*pct+50)/100;};
@@ -624,7 +642,7 @@ std::string row_label(int row) {
 }
 bool row_adjustable(int row) {
     const int setting=menu.setting_row(row);
-    return (menu.page()==buzz_pc::MenuPage::settings&&(setting==buzz_pc::row_volume||setting==buzz_pc::row_frame_lock||setting==buzz_pc::row_window_size||setting==buzz_pc::row_render_scale||setting==buzz_pc::row_sharpness||setting==buzz_pc::row_gpu_driver))||
+    return (menu.page()==buzz_pc::MenuPage::settings&&(setting==buzz_pc::row_volume||setting==buzz_pc::row_frame_lock||setting==buzz_pc::row_window_size||setting==buzz_pc::row_aspect_ratio||setting==buzz_pc::row_render_scale||setting==buzz_pc::row_sharpness||setting==buzz_pc::row_gpu_driver))||
         (mobile_ui&&menu.page()==buzz_pc::MenuPage::controllers&&row==4)||
         (menu.page()==buzz_pc::MenuPage::controller_options&&row==1)||
         (menu.page()==buzz_pc::MenuPage::bindings&&row==0)||
@@ -815,7 +833,7 @@ void draw_menu() {
         const auto page=menu.page();
         ImGui::TextDisabled("%s",page==buzz_pc::MenuPage::bindings?"KEYBOARD / PAD BINDINGS":
             page==buzz_pc::MenuPage::controller_options?"ADVANCED CONTROLLER OPTIONS":
-            page==buzz_pc::MenuPage::phone_seats?"PAIRED PHONES":"QUIT GAME?");
+            page==buzz_pc::MenuPage::phone_seats?"PAIRED PHONES":"QUIT OR RESTART?");
     }
 #ifdef BUZZ_PC_TROPHIES
     const bool trophies=menu.page()==buzz_pc::MenuPage::trophies;
