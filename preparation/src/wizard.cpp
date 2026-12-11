@@ -125,6 +125,11 @@ constexpr KeySource firmwareHmac{
     "https://raw.githubusercontent.com/Sonyk/ps3keys/52b76dbc2f4a45d7898e68ec6ff5b512b67d658f/pup-hmac",
     64, "0ac9eb5ba3b1aa9ea2fbe9578552dd537b4ed20b348a3d6d4f612413426f4727"};
 constexpr auto downloadedKeysPath = "runtime/keys/downloaded/ps3.keys";
+constexpr auto homebrewPackageUrl = "https://github.com/Homebrew/brew/releases/download/7.0.21/Homebrew.pkg";
+constexpr auto homebrewPackageSha256 = "e202a560faad3b2e81c734789dccdfd7bd60f511eff15861d9e9c4464cce773b";
+constexpr auto homebrewPackageSize = "159396279";
+
+enum class MacPrerequisite { None, Xcode, Homebrew, Formulae, Environment };
 
 bool hasSources(const QDir& dir) {
     return dir.exists("tools/prepare-game.py") && dir.exists("scripts/Setup-Buzz.ps1");
@@ -246,7 +251,7 @@ class Wizard final : public QWidget {
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *update{}, *resume{};
     QPushButton *check{}, *setup{}, *submodules{}, *prepare{}, *play{}, *openGame{}, *addToSteam{}, *pythonInstall{}, *gitInstall{}, *vsInstall{}, *linuxInstall{}, *cancel{};
     QPushButton *vsDownload{}, *recheckSystem{}, *containerSetup{};
-    QPushButton *macChooseSources{}, *macXcodeInstall{}, *macHomebrewPage{}, *macDependenciesInstall{};
+    QPushButton *macChooseSources{}, *macDependenciesInstall{};
     QPushButton* questionStudio{};
     QPushButton* downloadKeysButton{};
     QComboBox language;
@@ -267,6 +272,8 @@ class Wizard final : public QWidget {
     bool busy = false;
     bool localToolsReady = false;
     bool prepareAfterSetup = false;
+    MacPrerequisite macPrerequisite = MacPrerequisite::None;
+    MacPrerequisite macInstalling = MacPrerequisite::None;
 
     bool verifyPython(const QString& program, const QString& code) const {
         if (program.isEmpty()) return false;
@@ -604,11 +611,20 @@ class Wizard final : public QWidget {
         setup->setEnabled(supported && sources && basePython);
         const bool canSetUp = supported && !ready;
         macChooseSources->setVisible(canSetUp && !sources);
-        const bool canInstallTools = canSetUp && sources;
-        macXcodeInstall->setVisible(canInstallTools && !compiler);
-        macHomebrewPage->setVisible(canInstallTools && compiler && brew.isEmpty());
-        macDependenciesInstall->setVisible(canInstallTools && compiler && !brew.isEmpty() &&
-                                          (!missingTools.isEmpty() || (!tools && !basePython)));
+        const bool canInstallTools = canSetUp && sources && controlFiles.isValid();
+        macPrerequisite = MacPrerequisite::None;
+        if (canInstallTools) {
+            if (!compiler)
+                macPrerequisite = MacPrerequisite::Xcode;
+            else if (brew.isEmpty())
+                macPrerequisite = MacPrerequisite::Homebrew;
+            else if (!missingTools.isEmpty() || (!tools && !basePython))
+                macPrerequisite = MacPrerequisite::Formulae;
+            else if (!tools)
+                macPrerequisite = MacPrerequisite::Environment;
+        }
+        macDependenciesInstall->setVisible(macPrerequisite != MacPrerequisite::None &&
+                                          macPrerequisite != MacPrerequisite::Environment);
         const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
         status.setText(T("%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4\n"
                          "Build sources %5 | local Python environment %6")
@@ -628,7 +644,7 @@ class Wizard final : public QWidget {
             problems.append(T("BuzzSetup needs a writable temporary folder."));
         else {
             if (!compiler)
-                problems.append(T("Install Xcode Command Line Tools with xcode-select --install."));
+                problems.append(T("Xcode Command Line Tools are required."));
             if (!missingTools.isEmpty())
                 problems.append(T("Missing tools: %1.").arg(missingTools.join(", ")));
             if (!tools && !basePython)
@@ -636,6 +652,13 @@ class Wizard final : public QWidget {
         }
         prepare->setEnabled(!ready && problems.isEmpty() && hasInputs());
         showState(ready, problems.join('\n'));
+        if (macInstalling != MacPrerequisite::None && macInstalling != macPrerequisite) {
+            macInstalling = MacPrerequisite::None;
+            if (macPrerequisite != MacPrerequisite::None)
+                QTimer::singleShot(0, this, [this] { installMacDependencies(); });
+        } else if (macInstalling == MacPrerequisite::Xcode || macInstalling == MacPrerequisite::Homebrew) {
+            guidance->setText(T("Finish the macOS installation window, then return to BuzzSetup."));
+        }
     }
 
     void refresh() {
@@ -885,6 +908,7 @@ class Wizard final : public QWidget {
     void done(const QString& result, bool success = false) {
         log.appendPlainText(result);
         if (auto next = std::exchange(afterSuccess, nullptr); next && success) next();
+        if (!success) macInstalling = MacPrerequisite::None;
         busy = false;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, update, resume}) field->setEnabled(true);
@@ -906,6 +930,53 @@ class Wizard final : public QWidget {
             details.setChecked(true);
         } else if (play->isVisible()) {
             play->setFocus();
+        }
+    }
+
+    void openHomebrewInstaller(const QString& package) {
+        try {
+            prepare::require(prepare::fileHash(package) == QLatin1String(homebrewPackageSha256),
+                             T("The Homebrew installer did not match the verified download."));
+            prepare::require(QDesktopServices::openUrl(QUrl::fromLocalFile(package)),
+                             T("Could not open the Homebrew installer."));
+        } catch (const std::exception& error) {
+            macInstalling = MacPrerequisite::None;
+            const auto message = QString::fromUtf8(error.what());
+            log.appendPlainText(message);
+            guidance->setText(message);
+            details.setChecked(true);
+        }
+    }
+
+    void installMacDependencies() {
+        if (busy) return;
+        macInstalling = macPrerequisite;
+        switch (macPrerequisite) {
+        case MacPrerequisite::None:
+            break;
+        case MacPrerequisite::Xcode:
+            start("/usr/bin/xcode-select", {"--install"}, T("Opening the Xcode Command Line Tools installer…"));
+            break;
+        case MacPrerequisite::Homebrew: {
+            const auto package = controlFiles.filePath("Homebrew.pkg");
+            afterSuccess = [this, package] {
+                QTimer::singleShot(0, this, [this, package] { openHomebrewInstaller(package); });
+            };
+            start("/usr/bin/curl", {"--fail", "--location", "--silent", "--show-error", "--retry", "2",
+                                   "--max-time", "300", "--max-filesize", homebrewPackageSize,
+                                   "--proto", "=https", "--proto-redir", "=https", "--output", package,
+                                   homebrewPackageUrl}, T("Downloading the official Homebrew installer…"));
+            break;
+        }
+        case MacPrerequisite::Formulae:
+            details.setChecked(true);
+            log.appendPlainText(T("Installing macOS build dependencies…"));
+            start(brew, {"install", "python", "sdl2-compat", "glslang", "spirv-cross"},
+                  T("Installing macOS build dependencies…"));
+            break;
+        case MacPrerequisite::Environment:
+            startSetup();
+            break;
         }
     }
 
@@ -1022,17 +1093,26 @@ public:
                 return;
             }
         }
-        prepare->click();
+        const bool canPrepare = prepare->isEnabled();
+        if (canPrepare)
+            prepare->click();
+        else if (macPrerequisite == MacPrerequisite::Formulae && macDependenciesInstall->isVisible())
+            macDependenciesInstall->click();
         if (!busy) {
             qCritical().noquote() << guidance->text() << '\n' << status.text();
             QCoreApplication::exit(1);
             return;
         }
         auto* completionCheck = new QTimer(this);
-        connect(completionCheck, &QTimer::timeout, this, [this] {
+        connect(completionCheck, &QTimer::timeout, this, [this, startedPreparation = canPrepare]() mutable {
             if (busy) return;
+            if (!startedPreparation && prepare->isEnabled()) {
+                startedPreparation = true;
+                prepare->click();
+                return;
+            }
             qInfo().noquote() << log.toPlainText();
-            QCoreApplication::exit(0);
+            QCoreApplication::exit(startedPreparation ? 0 : 1);
         });
         completionCheck->start(100);
         QTimer::singleShot(8 * 60 * 1000, this, [this] {
@@ -1149,17 +1229,12 @@ public:
             const auto selected = QFileDialog::getExistingDirectory(this, T("Build sources"), start);
             if (!selected.isEmpty()) project->setText(selected);
         });
-        macXcodeInstall = button(*dependencies, T("Install Xcode Command Line Tools"), [this] {
-            start("/usr/bin/xcode-select", {"--install"});
-        });
-        macHomebrewPage = button(*dependencies, T("Open Homebrew installation instructions"), [this] {
-            openPage(QUrl("https://brew.sh/"));
-        });
         macDependenciesInstall = button(*dependencies, T("Install macOS build dependencies"), [this] {
-            details.setChecked(true);
-            start(brew, {"install", "python", "sdl2-compat", "glslang", "spirv-cross"});
+            refresh();
+            installMacDependencies();
         });
-        for (auto* control : {macChooseSources, macXcodeInstall, macHomebrewPage, macDependenciesInstall}) control->hide();
+        macChooseSources->hide();
+        macDependenciesInstall->hide();
         auto* actions = new QHBoxLayout;
         prepareCard->addLayout(actions);
 
@@ -1338,7 +1413,7 @@ public:
         connect(&recheck, &QTimer::timeout, this, [this] { refresh(); });
         connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
             if (state == Qt::ApplicationActive && !busy &&
-                (recheckSystem->isVisible() || macXcodeInstall->isVisible() || macHomebrewPage->isVisible()))
+                (recheckSystem->isVisible() || macDependenciesInstall->isVisible()))
                 recheck.start();
         });
         for (auto* field : {project, game, firmware})

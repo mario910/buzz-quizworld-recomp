@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from threading import Event
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("sources", type=Path)
@@ -62,3 +63,27 @@ for overrides in ({}, {"BUZZ_STUDIO_DETAIL": "original", "BUZZ_PRESENT_HOLD_MS":
     expected = {"BUZZ_STUDIO_DETAIL": "balanced", "BUZZ_PRESENT_HOLD_MS": "0", **overrides}
     for key, value in expected.items():
         assert f"{key}={value}" in output.splitlines()
+
+if sys.platform == "darwin":
+    from launcher.setup_pipeline import publish_distribution
+
+    fixture = build / "distribution fixture"
+    disc = fixture / "disc"
+    firmware = fixture / "dev_flash"
+    (disc / "PS3_GAME").mkdir(parents=True)
+    firmware.mkdir()
+    (disc / "PS3_GAME/PARAM.SFO").write_bytes(b"synthetic disc metadata")
+    elf = fixture / "EBOOT.elf"
+    elf.write_bytes(b"synthetic executable")
+    dist = publish_distribution(fixture, fixture, {
+        "game_root": str(disc), "dev_flash": str(firmware), "eboot_elf": str(elf),
+    }, exe, print, Event())
+
+    # Launch the published host exactly as BuzzSetup does. It must load the
+    # staged runtime and reject the synthetic ELF after reaching its loader.
+    result = subprocess.run([dist / exe.name], cwd=dist, env={"PATH": "/usr/bin:/bin", "HOME": os.environ["HOME"]},
+                            text=True, capture_output=True, timeout=30)
+    error_log = dist / "runtime/game-error.log"
+    error = error_log.read_text(encoding="utf-8", errors="replace") if error_log.is_file() else result.stderr
+    assert result.returncode == 1 and "ERROR: could not load EBOOT.elf" in error, error
+    assert (dist / "runtime/dev_hdd0").is_dir()

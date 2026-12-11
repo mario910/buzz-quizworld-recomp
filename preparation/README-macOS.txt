@@ -10,12 +10,10 @@ open it from within BuzzSetup.
 Select your own PS3 disc image or game folder and firmware. Select Prepare
 game, then Play Buzz! when preparation completes.
 
-If tools are missing, BuzzSetup shows the installation buttons next to
-Prepare game. You can also install Xcode Command Line Tools and the native
-Apple Silicon Homebrew dependencies from Terminal:
-
-  xcode-select --install
-  brew install python sdl2-compat glslang spirv-cross
+If tools are missing, select Install macOS build dependencies. Follow the
+system prompts to install Xcode Command Line Tools and Homebrew if needed,
+then return to BuzzSetup. It installs the remaining build tools and sets up
+its local Python environment.
 
 When you prepare from PS3UPDAT.PUP, BuzzSetup downloads the verified system
 keys if you haven't selected a key file. You can also browse for one.

@@ -23,7 +23,7 @@ jobs:
           python-version: '3.12'
       - name: Install native dependencies and Qt
         run: |
-          brew install ninja openssl@3 python sdl2-compat glslang spirv-cross
+          brew install ninja openssl@3
           python -m pip install aqtinstall==3.3.0
           python -m aqt install-qt -O "$RUNNER_TEMP/qt" mac desktop 6.8.3 clang_64 --archives qtbase qttools
           echo "QT_ROOT=$RUNNER_TEMP/qt/6.8.3/macos" >> "$GITHUB_ENV"
@@ -79,11 +79,16 @@ jobs:
           done
           studio="$package/BuzzQuestionStudio.app/Contents/MacOS/BuzzQuestionStudio"
           (cd "$RUNNER_TEMP" && env -i HOME="$HOME" PATH=/usr/bin:/bin "$studio" --smoke -platform cocoa)
-      - name: Verify first launch, key download, and preparation from BuzzSetup.app alone
+      - name: Verify first launch, dependency installation, keys, and preparation from BuzzSetup.app alone
         timeout-minutes: 10
         run: |
           set -o pipefail
           test "$(uname -m)" = arm64
+          for formula in sdl2-compat glslang spirv-cross; do
+            if brew list --versions "$formula" >/dev/null; then
+              brew uninstall --ignore-dependencies --force "$formula"
+            fi
+          done
           package="$RUNNER_TEMP/preview-smoke/BuzzPrepare"
           detached="$RUNNER_TEMP/standalone-buzz-setup"
           mkdir -p "$detached"
@@ -102,6 +107,8 @@ jobs:
 
           # The packaged importer validates the automatically selected keys
           # before starting a session. The synthetic ISO then stops extraction.
+          grep -F 'Installing macOS build dependencies' "$log"
+          for formula in sdl2-compat glslang spirv-cross; do brew list --versions "$formula"; done
           grep -Fx '=== extract ISO ===' "$log"
           grep -F 'Preparation stopped: Cannot read the disc filesystem:' "$log"
           cmp "$workspace/release-sources.json" "$detached/BuzzSetup.app/Contents/Resources/build-files-manifest.json"
@@ -167,7 +174,7 @@ jobs:
         run: brew install sdl2-compat glslang spirv-cross
       - name: Build the Metal host from the packaged sources
         run: |
-          sources="$RUNNER_TEMP/build-files"
+          sources="$RUNNER_TEMP/Build workspace/build-files"
           python tools/prepare_sources.py "$sources"
           python "$sources/tools/setup-linux.py"
           "$sources/toolenv/bin/python" -m unittest discover -s tests -p test_setup_pipeline.py
