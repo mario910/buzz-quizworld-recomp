@@ -191,8 +191,11 @@ timed runs.
 Metal releases a guest texture-read label once the engine owns the staged
 draw inputs. Backend completion labels, reports, references and readbacks
 still wait for the GPU. Set `BUZZ_METAL_RETIRE_TEXTURE_LABELS=0` for a controlled
-comparison. `BUZZ_METAL_DRAW_STATE_CACHE=1` also enables experimental reuse of
-identical bindings within one Metal render pass.
+comparison.
+
+The standalone macOS game skips redundant state changes between consecutive
+draws on the same Metal render encoder. The first draw on each encoder binds
+all required state. Set `BUZZ_METAL_DRAW_STATE_CACHE=0` to rebind on every draw.
 
 The build options `--arm64-animation` and `--media-cpu` enable the separate
 original-disc animation and audio experiments. Combine them with

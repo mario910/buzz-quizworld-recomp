@@ -70,12 +70,16 @@ if sys.platform == "darwin":
     for mode in (None, "0"):
         options = dict(env)
         options.pop("BUZZ_FUNCTION_CHECK", None)
-        options.pop("BUZZ_STAGEF", None)
-        if mode is not None:
-            options["BUZZ_STAGEF"] = mode
+        keys = ("BUZZ_STAGEF", "BUZZ_METAL_DRAW_STATE_CACHE")
+        for key in keys:
+            if mode is None:
+                options.pop(key, None)
+            else:
+                options[key] = mode
         probe = subprocess.run([exe, "--runtime-defaults"], env=options,
                                capture_output=True, text=True, check=True)
-        assert f"BUZZ_STAGEF={mode or '1'}" in probe.stdout.splitlines()
+        for key in keys:
+            assert f"{key}={mode or '1'}" in probe.stdout.splitlines()
         assert ("[stagef] mode=1 " in probe.stderr) == (mode is None), probe.stderr
 
     from launcher.setup_pipeline import publish_distribution
