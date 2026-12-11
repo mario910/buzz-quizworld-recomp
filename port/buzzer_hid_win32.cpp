@@ -262,5 +262,5 @@ bool buzz_hid_host_registered(){return registered;}
 #else
 void buzz_hid_host_message(void*,unsigned,uintptr_t,intptr_t){}
 void buzz_hid_host_shutdown(){}
-bool buzz_hid_host_registered(){return false;}
+bool buzz_hid_host_registered(){return buzz_input_receivers_ready();}
 #endif

@@ -80,7 +80,7 @@ In **Point Builder**, answer before the timer runs out. The game reveals the cor
 | Green | B | Circle | 3 |
 | Yellow | A | Cross | 4 |
 
-More keyboard sets are available. Their red buzzers are **Q**, **A** and **Z**, with the next four keys on each row answering blue, orange, green and yellow. Change the bindings under **Controls → Keyboard and pad bindings**. Windows supports Xbox-compatible controllers, DualShock 4 and DualSense. Original USB Buzz! receivers have experimental Windows support. [Input guide](docs/input-and-offline.md) · [Original Buzz! receivers](docs/physical-buzzers.md).
+More keyboard sets are available. Their red buzzers are **Q**, **A** and **Z**, with the next four keys on each row answering blue, orange, green and yellow. Change the bindings under **Controls → Keyboard and pad bindings**. Windows supports Xbox-compatible controllers, DualShock 4 and DualSense. Original USB Buzz! receivers have experimental support on Windows, Linux, macOS and Android. Physical hardware testing is still needed. [Input guide](docs/input-and-offline.md) · [Original Buzz! receivers](docs/physical-buzzers.md).
 
 ### Change settings mid-game
 

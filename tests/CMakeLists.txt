@@ -42,6 +42,13 @@ buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sess
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)
 buzz_test(buzzer-hid SOURCES buzzer-hid-test.cpp)
+buzz_test(buzzer-hid-sdl SOURCES buzzer-hid-sdl-test.cpp)
+option(BUZZ_TEST_SDL_VIRTUAL "Exercise virtual receivers on an isolated SDL2 desktop" OFF)
+if(BUZZ_TEST_SDL_VIRTUAL AND NOT WIN32 AND NOT ANDROID)
+    find_package(SDL2 2.24 CONFIG REQUIRED)
+    buzz_test(buzzer-sdl-virtual SOURCES buzzer-sdl-virtual-test.cpp
+              ${root}/port/buzzer_input_win32.cpp LIBRARIES buzz_port_settings SDL2::SDL2)
+endif()
 buzz_test(sony-pad SOURCES sony-pad-test.cpp ${root}/port/buzzer_input_config.cpp)
 buzz_test(answer-hints SOURCES answer-hints-test.cpp)
 buzz_test(pc-settings SOURCES pc-settings-test.cpp LIBRARIES buzz_port_settings)

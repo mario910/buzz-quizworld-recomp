@@ -1,34 +1,40 @@
-# Physical Buzz receivers (Windows, hardware-unverified)
+# Physical Buzz receivers
 
-The Windows game now has an experimental, default-enabled host HID provider
-for original Sony receivers: wired `054c:0002` and wireless `054c:1000`.
-It is **hardware-unverified**: a working receiver is not available locally.
-Synthetic tests are not a claim of a tested physical match or successful radio
-pairing. Linux host HID integration, receiver LEDs and other vendor/product IDs
-are not implemented by this provider yet.
+Windows, Linux (including Steam Deck), macOS and Android enable experimental
+input for original Sony wired `054c:0002` and wireless `054c:1000` receivers.
+Both models are **hardware-unverified** on every platform. The port reads
+buttons only. Pair wireless handsets with the USB receiver before playing.
+LED control, pairing and other vendor/product IDs are outside this implementation.
 
 ## Player experience
 
-Plug in a receiver normally; no special/exclusive driver replacement is used.
-The game registers joystick/gamepad RawInput collections for its own window and
-accepts input only from the two supported IDs with valid button capabilities.
-Wireless handsets must already be paired with their receiver.
+Connect the receiver before launch or while playing. Open **Controls** to
+check each group. **Ready** means the input provider started. **Connected**
+means it opened a receiver. Neither status confirms wireless pairing.
+
+- Windows uses the system HID driver and RawInput.
+- macOS and Linux use SDL2 HIDAPI with a 20-button joystick fallback.
+  Linux needs user access to the matching hidraw or joystick device.
+  If neither is accessible, check the device permissions and local udev
+  rules for the two IDs. Keep the game running as a normal user.
+- Android requires USB host mode and a data-capable adapter. Grant the
+  system USB prompt for each receiver. If denied, unplug and reconnect
+  to retry. The app scans while in the foreground every two seconds.
 
 Receiver 1 maps to players 1-4. Receiver 2 maps to players 5-8 and requires the
 existing eight-buzzer setting and a game restart. It does not silently change
-the virtual USB topology or the game's chosen contestant count. Initial slots
-are assigned in device-interface order, not USB enumeration order; unplugging
-one receiver never renumbers the other. Changing USB ports between launches
-can change interface order. Persistent per-device reassignment is not provided.
+the virtual USB topology or the game's chosen contestant count. Unplugging
+one receiver leaves the other in place. Connection order, backend and USB
+ports can affect assignment after restarting the game.
 
-Physical, keyboard and XInput inputs are independent providers merged into the
-same logical players. Assign XInput pads to other player slots if mixing devices
-without intending them to share a handset. Removing a receiver releases only
-its own held buttons and retained taps.
+For mixed play, join with fixed-number handsets first. Automatic pads,
+keyboards and phones skip places claimed by those handsets. An idle USB
+receiver reserves no places. Pressing a fixed-number handset whose player
+already belongs to another device sends input to that same player.
+Removing a receiver releases its claims, held buttons and retained taps.
 
-The PC menu's Controllers page shows the usable receiver count and the
-hardware-unverified label. Physical buzzers have no START: open the PC menu
-with Escape, then use blue/orange for up/down, yellow/green to adjust and red
+Physical buzzers have no START. Open the menu with Escape or Android Back,
+then use blue/orange for up/down, yellow/green to adjust and red
 to confirm. Return/Back rows are reachable using the handset. No delayed button
 chord is added to gameplay. Menu capture and held-input release gates apply to
 physical receivers as they do to keyboard and XInput.
@@ -38,7 +44,26 @@ registration, not the keyboard or XInput providers. Physical support is independ
 of `BUZZ_PC_OVERLAY=0` or an overlay initialization failure. Ordinary play needs
 no environment variables, Python, PowerShell, DLL downloads or HID polling tool.
 
-## Implementation and safety
+## SDL and Android
+
+`port/buzzer_hid_sdl.h` reads up to 32 queued packets per receiver per
+frame using [SDL's zero-timeout read](https://wiki.libsdl.org/SDL2/SDL_hid_read_timeout).
+The adapter selects one API per product ID to avoid duplicate button presses.
+Two identical receivers need to be accessible through the same API.
+
+`BuzzUsb.java` uses [Android USB host](https://developer.android.com/develop/connectivity/usb/host)
+and [UsbRequest](https://developer.android.com/reference/android/hardware/usb/UsbRequest)
+to read interrupt IN endpoints on worker threads. An OUT endpoint is optional.
+The activity discards late callbacks after a disconnect. Pausing or losing
+focus suppresses gameplay and requires a release before the next answer.
+
+Both raw readers use the five-byte layout of the
+[wired HID descriptor](https://gist.github.com/AJFaraday/d9cb53f2583d6f5c2eaf).
+The first two bytes are axes. The following 20 low bits are the buttons.
+A leading zero report ID is accepted. Unexpected lengths or prefixes
+suspend input until a neutral report. The wireless layout needs confirmation.
+
+## Windows RawInput
 
 `port/buzzer_hid_win32.cpp` owns RawInput registration and device lifetimes.
 It caches the OS's preparsed capabilities at attachment and uses HidP button
@@ -70,9 +95,16 @@ failure leaves keyboard/XInput and the rest of the game available.
 
 ## Verification
 
-- `buzzer-hid` (Windows and Linux): all 20 usages, ID allowlist, report prefixes,
+- `buzzer-hid` covers all 20 usages, raw packets, ID allowlist, report prefixes,
   length checks, descriptor coverage, duplicate/unknown usages, multiple report
   IDs, state isolation and transactional failures.
+- `buzzer-hid-sdl` exercises the adapter with simulated HID and joystick
+  devices, short taps, invalid packets, hotplug, duplicate filtering and teardown.
+- `buzzer-sdl-virtual` runs the input router with two virtual receivers in
+  SDL2 2.24 or newer. On an isolated macOS or Linux desktop with no real
+  controllers attached, configure the tests with
+  `cmake -S tests -B build-tests -DBUZZ_TEST_SDL_VIRTUAL=ON`, then build
+  and run `ctest --test-dir build-tests -R buzzer --output-on-failure`.
 - `buzzer-hid-win32` (Windows): the real RawInput adapter compiled with synthetic
   Windows/HidP reads; two receivers, sorted slots, unknown-device filtering,
   batched reports, invalid-capability rejection, malformed-packet suspension,
@@ -80,6 +112,11 @@ failure leaves keyboard/XInput and the rest of the game available.
 - `buzzer-host-menu` (Windows): the real input router with synthetic OS reads;
   physical/keyboard/XInput isolation, receiver-2 topology masking, player 8,
   menu capture, background suppression, release gates and disconnection.
+
+For hardware validation, try both models separately and together. Check all
+five colours on each handset, a simultaneous press, a quick tap, holding red
+through menu close and focus loss, and unplugging receiver one while player
+eight answers. Check Android permission denial, retry and resume as well.
 
 The local game integration test checks registration during a bounded D3D12 boot
 and menu operation with no working receiver. It cannot prove real descriptor,

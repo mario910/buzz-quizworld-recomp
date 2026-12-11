@@ -8,6 +8,9 @@
 #include "buzzer_sdl.h"
 #include "buzzer_hid.h"
 #include <SDL.h>
+#ifndef __ANDROID__
+#include "buzzer_hid_sdl.h"
+#endif
 #include <chrono>
 #endif
 #include <algorithm>
@@ -63,7 +66,10 @@ uint64_t ticks(){return GetTickCount64();}
 #else
 bool controllers_ready=false;
 std::array<SDL_GameController*,4> pads{};
-std::array<SDL_Joystick*,2> receivers{};
+bool receivers_ready=false;
+#ifndef __ANDROID__
+buzz_hid::DesktopReceivers receivers(buzz_input_physical_state);
+#endif
 uint64_t next_scan=0;
 bool controllers_available(){return controllers_ready;}
 uint64_t ticks(){
@@ -72,29 +78,14 @@ uint64_t ticks(){
 }
 void scan_devices(){
     if(!controllers_ready)return;
-    const auto now=ticks();
-    if(now<next_scan)return;
-    next_scan=now+1000;
     for(auto& pad:pads)if(pad&&!SDL_GameControllerGetAttached(pad)){
         SDL_GameControllerClose(pad);pad=nullptr;
-    }
-    for(auto& receiver:receivers)if(receiver&&!SDL_JoystickGetAttached(receiver)){
-        SDL_JoystickClose(receiver);receiver=nullptr;
     }
     for(int index=0;index<SDL_NumJoysticks();++index){
         const auto id=SDL_JoystickGetDeviceInstanceID(index);
         if(id<0)continue;
-        if(buzz_hid::supported(SDL_JoystickGetDeviceVendor(index),SDL_JoystickGetDeviceProduct(index))){
-            const char* enabled=getenv("BUZZ_PHYSICAL_BUZZERS");
-            if(enabled&&std::string(enabled)=="0")continue;
-            auto free=std::find(receivers.begin(),receivers.end(),nullptr);
-            if(free==receivers.end()||std::any_of(receivers.begin(),receivers.end(),[id](auto* r){
-                return r&&SDL_JoystickInstanceID(r)==id;}))continue;
-            if(auto* device=SDL_JoystickOpen(index)){
-                if(SDL_JoystickNumButtons(device)>=20)*free=device;
-                else SDL_JoystickClose(device);
-            }
-        }else if(SDL_IsGameController(index)){
+        if(buzz_hid::supported(SDL_JoystickGetDeviceVendor(index),SDL_JoystickGetDeviceProduct(index)))continue;
+        if(SDL_IsGameController(index)){
             auto free=std::find(pads.begin(),pads.end(),nullptr);
             if(free!=pads.end()&&std::none_of(pads.begin(),pads.end(),[id](auto* pad){
                 return pad&&SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))==id;}))
@@ -139,8 +130,11 @@ bool join_was_open=false;
 std::atomic<bool> join_open_flag{false};
 void (*phone_release)(uint32_t,bool)=nullptr;
 uint32_t joined_in_game(){return uint32_t(join_watch[0].joined())|(uint32_t(join_watch[1].joined())<<4);}
+// A USB handset has a fixed player number. Reserve just the places used
+// during joining, so plugging in a receiver doesn't block four phones.
+uint32_t physical_claims=0;
 uint32_t claimed_slots(){
-    uint32_t mask=0;
+    uint32_t mask=physical_claims;
     auto add=[&](int player){if(player>=0&&unsigned(player)<config.players)mask|=1u<<player;};
     for(int player:pad_auto_player)add(player);
     for(int player:key_player)add(player);
@@ -214,6 +208,7 @@ uint32_t close_join(uint64_t now,bool& offline_only){
     // Lit places that someone holds or the blinking confirmed are the game's
     // players; lights left on at a title screen alone do not count.
     in_game_mask=joined&(holders()|joined_in_game())&all_players();
+    physical_claims&=in_game_mask;
     for(unsigned s=0;s<key_player.size();++s)if(key_player[s]>=0&&!(joined>>key_player[s]&1)){
         fprintf(stderr,"[input] keyboard set %u released P%d (not joined)\n",s+1,key_player[s]+1);key_player[s]=-1;}
     for(unsigned i=0;i<4;++i)if(pad_auto_player[i]>=0&&!(joined>>pad_auto_player[i]&1)){
@@ -228,6 +223,9 @@ std::array<buzz_pc::MenuInputGate,buzz_input::provider_count> menu_gates{};
 bool foreground(){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);return pid==GetCurrentProcessId();}
 #else
 bool focused=false; // Published by the SDL window thread under input_mutex.
+#ifdef __ANDROID__
+bool usb_visible=false;
+#endif
 bool foreground(){return focused;}
 #endif
 void capture_locked(bool open){
@@ -241,12 +239,23 @@ void capture_locked(bool open){
     for(unsigned i=0;i<menu_gates.size();++i){menu_gates[i].set_open(open);if(!open)menu_gates[i].require_neutral();router.release(i,true);}
 }
 void route_physical(unsigned receiver,bool active,uint64_t now) {
+#ifdef __ANDROID__
+    active=active&&usb_visible;
+#endif
     const auto source=buzz_input::physical0+receiver;
     if(!physical_connected[receiver]){router.release(source,true);return;}
     const auto mask=uint64_t(physical_held[receiver])<<(receiver*20);
     const auto allowed=(uint64_t{1}<<(config.players*5))-1;
     if(!active){menu_gates[source].require_neutral();menu_gates[source].filter(mask);router.release(source,true);return;}
-    router.state(source,menu_gates[source].filter(mask)&allowed,now);
+    const auto buttons=menu_gates[source].filter(mask)&allowed;
+    if(buttons && may_claim(now)){
+        uint32_t pressed=0;
+        for(unsigned p=receiver*4;p<receiver*4+4;++p)
+            if((buttons>>(p*5))&31)pressed|=1u<<p;
+        const auto places=pressed & ~holders() & (join_open(now)?all_players():orphans(now));
+        if(places){physical_claims|=places;publish_pad_slots();}
+    }
+    router.state(source,buttons,now);
 }
 // raw: key-set buttons in player bit layout (set N at bits(N,...)). Each key
 // set is its own device and joins like a pad.
@@ -266,6 +275,10 @@ void route_keyboard(uint64_t raw,uint64_t now){
 }
 }
 void buzz_input_init(){
+#ifdef __ANDROID__
+    // The Activity can already be receiving USB input on another thread.
+    std::unique_lock lock(input_mutex);
+#endif
 #ifdef _WIN32
     const auto* path=_wgetenv(L"BUZZ_INPUT_CONFIG");
 #else
@@ -317,9 +330,21 @@ void buzz_input_init(){
         if(!get_state)fprintf(stderr,"[input] XInput unavailable; DualShock 4/DualSense and keyboard remain active\n");
     }
 #else
+#ifdef __ANDROID__
+    lock.unlock(); // SDL may need the Activity thread during initialization.
+#endif
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
     controllers_ready=SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)==0;
     if(!controllers_ready)fprintf(stderr,"[input] SDL game controllers unavailable: %s\n",SDL_GetError());
+#ifndef __ANDROID__
+    const char* enabled=getenv("BUZZ_PHYSICAL_BUZZERS");
+    if(!enabled || std::string(enabled)!="0"){
+        const bool hid=receivers.init();
+        receivers_ready=hid||controllers_ready;
+        fprintf(stderr,"[buzz-hid] SDL HID=%d joystick=%d (hardware-unverified)\n",hid,controllers_ready);
+        std::atexit([]{receivers.shutdown();});
+    }
+#endif
 #endif
     fprintf(stderr,"[input] logical-players=%u receivers=%u pulse=%ums gamepads=%s background-pads=%s\n",
         config.players,config.players/4,config.pulse_ms,controllers_available()?"on":"unavailable",config.background_gamepads?"on":"off");
@@ -364,7 +389,11 @@ void buzz_input_physical_state(unsigned receiver,uint32_t buttons,bool is_connec
     if(receiver>=2)return;
     std::lock_guard lock(input_mutex);
     physical_connected[receiver]=is_connected;physical_held[receiver]=is_connected?(buttons&0xfffff):0;
-    if(!is_connected)menu_gates[buzz_input::physical0+receiver].require_neutral();
+    if(!is_connected){
+        physical_claims&=~(15u<<(4*receiver));
+        publish_pad_slots();
+        menu_gates[buzz_input::physical0+receiver].require_neutral();
+    }
     route_physical(receiver,foreground(),ticks());
 }
 void buzz_input_hid_pad(unsigned index,uint16_t buttons,bool is_connected){
@@ -382,8 +411,11 @@ bool buzz_input_physical_connected(unsigned receiver){
     std::lock_guard lock(input_mutex);return receiver<2&&physical_connected[receiver];
 }
 uint8_t buzz_input_host_physical_buttons(){
-    if(!foreground())return 0;
     std::lock_guard lock(input_mutex);uint8_t result=0;
+#ifdef __ANDROID__
+    if(!usb_visible)return 0;
+#endif
+    if(!foreground())return 0;
     for(unsigned r=0;r<2;++r)if(physical_connected[r])for(unsigned p=0;p<4&&r*4+p<config.players;++p)result|=uint8_t((physical_held[r]>>(p*5))&31);
     return result;
 }
@@ -502,23 +534,41 @@ void buzz_input_touch(unsigned player,uint8_t held,bool cancel){
 }
 
 #ifndef _WIN32
+bool buzz_input_receivers_ready(){
+    std::lock_guard lock(input_mutex);
+    return receivers_ready;
+}
+#ifdef __ANDROID__
+void buzz_input_usb_host(bool available){
+    std::lock_guard lock(input_mutex);
+    receivers_ready=available;
+}
+void buzz_input_usb_visibility(bool visible){
+    std::lock_guard lock(input_mutex);
+    usb_visible=visible;
+    if(!visible)for(unsigned i=0;i<2;++i)route_physical(i,false,ticks());
+}
+#endif
 // SDL events and hardware polling run on the window thread. USB report
 // callbacks consume the routed state independently on guest threads.
 extern "C" void buzz_input_sdl_frame(int has_focus){
-    std::lock_guard lock(input_mutex);
-    focused=has_focus;
-    scan_devices();
-    for(unsigned slot=0;slot<receivers.size();++slot){
-        auto* receiver=receivers[slot];
-        const bool found=receiver&&SDL_JoystickGetAttached(receiver);
-        uint32_t buttons=0;
-        if(found)for(int button=0;button<20;++button)
-            if(SDL_JoystickGetButton(receiver,button))buttons|=1u<<button;
-        physical_held[slot]=buttons;
-        physical_connected[slot]=found;
-        if(!found)menu_gates[buzz_input::physical0+slot].require_neutral();
-        route_physical(slot,has_focus,ticks());
+    const auto now=ticks();
+    const bool scan=now>=next_scan;
+    if(scan)next_scan=now+1000;
+    {
+        std::lock_guard lock(input_mutex);
+        focused=has_focus;
+        if(!focused)for(unsigned i=0;i<2;++i)route_physical(i,false,now);
+        if(scan)scan_devices();
     }
+#ifndef __ANDROID__
+    // The HID callbacks acquire input_mutex themselves. Enumeration and
+    // driver I/O must not hold that mutex across guest USB polls.
+    if(receivers_ready){
+        if(scan)receivers.scan(controllers_ready);
+        receivers.poll();
+    }
+#endif
 }
 extern "C" uint32_t buzz_sdl_key_code(int key){
     if(key>=SDLK_a&&key<=SDLK_z)return unsigned(key-SDLK_a+'A');

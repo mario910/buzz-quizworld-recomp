@@ -672,9 +672,13 @@ void draw_menu() {
     }
     ImGui::PopStyleVar();
     if(menu.page()==buzz_pc::MenuPage::controllers) {
-        const unsigned receivers=unsigned(buzz_input_physical_connected(0))+unsigned(buzz_input_physical_connected(1));
-        ImGui::TextDisabled("Buzz USB: %u receiver(s) | hardware-unverified%s",receivers,buzz_hid_host_registered()?"":" | unavailable");
-        if(receivers>1&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
+        const bool first=buzz_input_physical_connected(0),second=buzz_input_physical_connected(1);
+        const char* enabled=getenv("BUZZ_PHYSICAL_BUZZERS");
+        const char* state=enabled&&std::strcmp(enabled,"0")==0?"disabled":
+            buzz_hid_host_registered()?"ready":"unavailable";
+        ImGui::TextDisabled("Buzz USB: %s | P1-4 %s | P5-8 %s | hardware-unverified",
+            state,first?"connected":"-",second?"connected":"-");
+        if(second&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
     }
     if(!menu.root()){
         const auto page=menu.page();
