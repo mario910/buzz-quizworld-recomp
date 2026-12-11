@@ -3,8 +3,8 @@
 Windows, Linux (including Steam Deck), macOS and Android enable experimental
 input for original Sony wired `054c:0002` and wireless `054c:1000` receivers.
 Both models are **hardware-unverified** on every platform. The port reads
-buttons only. Pair wireless handsets with the USB receiver before playing.
-LED control, pairing and other vendor/product IDs are outside this implementation.
+buttons and mirrors the game's four handset lights per receiver. Pair
+wireless handsets with the USB receiver before playing.
 
 ## Player experience
 
@@ -44,6 +44,35 @@ registration, not the keyboard or XInput providers. Physical support is independ
 of `BUZZ_PC_OVERLAY=0` or an overlay initialization failure. Ordinary play needs
 no environment variables, Python, PowerShell, DLL downloads or HID polling tool.
 
+## Handset lights
+
+The game controls the red buttons' lights, including the blinking pattern
+on the join screen. Each receiver follows its own four-bit state. The second
+group stays dark in four-player mode. Reconnecting restores the latest state.
+The game attempts to switch off the lights on normal shutdown. A sudden
+disconnect or forced termination may leave the last state visible.
+
+The [Sony driver mapping](https://raw.githubusercontent.com/torvalds/linux/master/drivers/hid/hid-sony.c)
+and [wired report descriptor](https://gist.github.com/AJFaraday/d9cb53f2583d6f5c2eaf)
+give a seven-byte output payload. It starts with zero, has one byte per
+handset in order (00 off, FF on), then ends with two zeros. The port
+generates this fixed payload from four bits. It never forwards guest bytes.
+
+- Windows uses a separate shared [HID write handle](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/sending-hid-reports)
+  for receivers exposing an eight-byte output report including the ID.
+- Linux and macOS use [SDL_hid_write](https://wiki.libsdl.org/SDL2/SDL_hid_write)
+  with a leading zero report ID. The joystick fallback provides buttons
+  only. On Linux, check both read and write access to the matching hidraw device.
+- Android sends HID SET_REPORT through [USB control transfers](https://developer.android.com/reference/android/hardware/usb/UsbDeviceConnection#controlTransfer(int,int,int,int,byte%5B%5D,int,int))
+  without the ID prefix. Pausing requests lights off and resuming restores
+  the current pattern.
+
+Output runs on receiver threads. A write error disables further LED updates
+on that connection and leaves input available. Reconnect to retry.
+For diagnostics, set `BUZZ_TRACE_LEDS=1` before launch. The log shows
+the requested receiver and hexadecimal light mask. It cannot confirm
+physical illumination.
+
 ## SDL and Android
 
 `port/buzzer_hid_sdl.h` reads up to 32 queued packets per receiver per
@@ -74,7 +103,7 @@ capabilities are rejected. Buttons are ordered red/yellow/green/orange/blue
 within each five-button handset.
 
 RawInput registration does not include keyboard/mouse collections, use
-NOLEGACY, capture other windows, replace drivers or write feature/output reports.
+NOLEGACY, capture other windows, replace drivers or write feature reports.
 Background reports track releases; the router suppresses unfocused gameplay
 and requires held buttons to be released before refocusing can answer again.
 Unknown controllers' report bodies are not read. Device paths/serials are not
@@ -99,7 +128,8 @@ failure leaves keyboard/XInput and the rest of the game available.
   length checks, descriptor coverage, duplicate/unknown usages, multiple report
   IDs, state isolation and transactional failures.
 - `buzzer-hid-sdl` exercises the adapter with simulated HID and joystick
-  devices, short taps, invalid packets, hotplug, duplicate filtering and teardown.
+  devices, short taps, invalid packets, hotplug, duplicate filtering, all 16
+  LED masks, failed writes, reconnect and teardown.
 - `buzzer-sdl-virtual` runs the input router with two virtual receivers in
   SDL2 2.24 or newer. On an isolated macOS or Linux desktop with no real
   controllers attached, configure the tests with
@@ -108,7 +138,8 @@ failure leaves keyboard/XInput and the rest of the game available.
 - `buzzer-hid-win32` (Windows): the real RawInput adapter compiled with synthetic
   Windows/HidP reads; two receivers, sorted slots, unknown-device filtering,
   batched reports, invalid-capability rejection, malformed-packet suspension,
-  neutral recovery, hotplug and teardown. No actual device registration occurs.
+  neutral recovery, independent LED writes, denied write access, hotplug and
+  teardown. No actual device registration occurs.
 - `buzzer-host-menu` (Windows): the real input router with synthetic OS reads;
   physical/keyboard/XInput isolation, receiver-2 topology masking, player 8,
   menu capture, background suppression, release gates and disconnection.
@@ -116,7 +147,9 @@ failure leaves keyboard/XInput and the rest of the game available.
 For hardware validation, try both models separately and together. Check all
 five colours on each handset, a simultaneous press, a quick tap, holding red
 through menu close and focus loss, and unplugging receiver one while player
-eight answers. Check Android permission denial, retry and resume as well.
+eight answers. Check that the blinking lights match the join screen and
+that each joined handset stays lit when the others blink. Verify shutdown,
+reconnection and Android permission denial, retry and resume as well.
 
 The local game integration test checks registration during a bounded D3D12 boot
 and menu operation with no working receiver. It cannot prove real descriptor,

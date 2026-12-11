@@ -1,5 +1,6 @@
 #include "buzzer_input.h"
 #include "buzzer_hid.h"
+#include "buzzer_led.h"
 #include <SDL.h>
 #include <jni.h>
 #include <cstdlib>
@@ -296,6 +297,16 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_buzzrecomp_game_BuzzActivity_nati
     const bool enabled=available && (!setting || std::strcmp(setting,"0")!=0);
     buzz_input_usb_host(enabled);
     return enabled;
+}
+extern "C" JNIEXPORT jint JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeUsbLights(
+    JNIEnv* env, jclass, jint index, jint last, jbyteArray payload) {
+    if (index<0 || index>=2 || !payload || env->GetArrayLength(payload)!=7) return -1;
+    const auto mask=buzz_hid::lights[index].get();
+    if (mask!=last) {
+        const auto report=buzz_hid::led_report(mask);
+        env->SetByteArrayRegion(payload,0,7,reinterpret_cast<const jbyte*>(report.data()+1));
+    }
+    return mask;
 }
 // BuzzUsb serializes attach, input and detach on the Activity UI thread.
 extern "C" JNIEXPORT void JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeUsbReport(

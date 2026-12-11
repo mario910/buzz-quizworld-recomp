@@ -2,6 +2,7 @@
 // Run with no real game controllers attached. See docs/physical-buzzers.md.
 #include <SDL.h>
 #include "buzzer_input.h"
+#include "buzzer_led.h"
 #include "buzzer_sdl.h"
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +36,9 @@ int main(){
     };
     CHECK(!frame());
     CHECK(buzz_input_physical_connected(0) && buzz_input_physical_connected(1));
+    buzz_input_lights(0,9);
+    buzz_input_lights(1,6);
+    CHECK(buzz_hid::lights[0].get()==9 && buzz_hid::lights[1].get()==6);
     for(unsigned bit=0;bit<40;++bit){
         CHECK(!SDL_JoystickSetVirtualButton(joy[bit/20],bit%20,1));
         CHECK(frame()==(uint64_t{1}<<bit));

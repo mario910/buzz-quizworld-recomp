@@ -1,4 +1,5 @@
 #include "buzzer_input.h"
+#include "buzzer_led.h"
 #include "pc_settings.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -602,6 +603,14 @@ void buzz_input_lights(unsigned receiver,uint8_t handsets){
     uint32_t release=0;bool offline_only=false;void (*notify)(uint32_t,bool)=nullptr;
     {
         std::lock_guard lock(input_mutex);const auto now=ticks();
+        const uint8_t mask=receiver*4<config.players?uint8_t(handsets&15):0;
+        buzz_hid::lights[receiver].set(mask);
+        static const bool trace=getenv("BUZZ_TRACE_LEDS")!=nullptr;
+        static uint8_t previous[2]={255,255};
+        if(trace && previous[receiver]!=mask){
+            previous[receiver]=mask;
+            fprintf(stderr,"[buzz-hid] LED request receiver=%u mask=%X\n",receiver+1,unsigned(mask));
+        }
         join_watch[receiver].lights(handsets,now);
         publish_pad_slots();release=close_join(now,offline_only);notify=phone_release;
     }

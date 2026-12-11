@@ -160,7 +160,12 @@ int main(){try {
     buzz_input_physical_state(0,0,true);poll();
     // Fixture-only startup topology. Public live reconfiguration still rejects
     // count changes; virtual-buzzer tests independently cover two USB devices.
+    buzz_input_lights(1,5);
+    check(buzz_hid::lights[1].get()==0,"Four-player mode keeps receiver two dark");
     config.players=8;buzz_input_physical_state(1,0,true);poll();
+    buzz_input_lights(1,0xa5);
+    check(buzz_hid::lights[1].get()==5,"Second receiver gets only its four light bits");
+    buzz_input_lights(1,0);
     buzz_input_physical_state(1,1u<<19,true);check((poll()&buzz_input::bits(7,16))!=0,"Receiver two reaches player eight");
     buzz_input_physical_state(1,0,false);check((poll()&buzz_input::bits(7,16))==0,"Disconnect discards physical pulses immediately");
     test_keys[32]=true;buzz_input_key(32,1);buzz_input_physical_state(0,1u<<9,true);

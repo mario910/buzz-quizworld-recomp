@@ -258,7 +258,9 @@ The app keeps the display awake while foregrounded and uses landscape orientatio
 Experimental [physical Buzz receivers](../docs/physical-buzzers.md) require
 USB host mode and a data-capable USB adapter or hub. Connect the receiver
 and grant Android's USB prompt. Reconnect after denying access to retry.
-Touch controls remain available without USB. Physical hardware is unverified.
+The game also sends handset light updates over USB. If a receiver rejects
+light commands, button input remains enabled. Touch controls remain available
+without USB. Physical hardware is unverified.
 
 Use `GPU → Options → Import driver from ZIP…` for an ADPKG with `meta.json`,
 its ARM64 `libraryName` and dependencies at the archive root. The importer

@@ -1,7 +1,8 @@
 #pragma once
-// SDL2 joystick and HIDAPI calls belong to the window thread. The adapter
-// publishes complete states to the same router as Windows RawInput.
+// The window thread owns discovery and input. Each HID output worker
+// shares the handle under its own I/O mutex and stops before close.
 #include "buzzer_hid.h"
+#include "buzzer_led.h"
 #include <algorithm>
 #include <array>
 #include <string>
@@ -17,6 +18,7 @@ class DesktopReceivers {
         UsbReports reports;
     };
     std::array<Slot,2> slots{};
+    std::mutex io[2];
     bool hid_ready = false;
     bool scanned = false;
     uint32_t generation = 0;
@@ -25,7 +27,10 @@ class DesktopReceivers {
 
     void remove(unsigned i) {
         auto& s = slots[i];
-        if (s.hid) SDL_hid_close(s.hid);
+        if (s.hid) {
+            lights[i].detach();
+            SDL_hid_close(s.hid);
+        }
         if (s.joystick) SDL_JoystickClose(s.joystick);
         s = {};
         publish(i,0,false);
@@ -64,6 +69,10 @@ class DesktopReceivers {
             s.hid = hid;
             s.path = path;
             s.product = product;
+            lights[i].attach(i,[this,i,hid](const LedReport& report){
+                std::lock_guard lock(io[i]);
+                return SDL_hid_write(hid,report.data(),report.size())==int(report.size());
+            });
             publish(i,0,true);
         }
     }
@@ -117,7 +126,10 @@ public:
             // use timeout zero so idle receivers never block rendering.
             for (int n=0;n<32;++n) {
                 uint8_t bytes[64];
+                std::unique_lock lock(io[i],std::try_to_lock);
+                if (!lock) break; // an output transfer is in progress
                 const int size = SDL_hid_read_timeout(s.hid,bytes,sizeof bytes,0);
+                lock.unlock();
                 if (!size) break;
                 if (size<0) { remove(i); scanned=false; break; }
                 uint32_t buttons = 0;

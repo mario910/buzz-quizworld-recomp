@@ -6,6 +6,7 @@
 #include "buzzer_protocol.h"
 #include "buzzer_script.h"
 #include "buzzer_input.h"
+#include "buzzer_led.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
 #include <array>
@@ -211,6 +212,7 @@ void worker()
 void init(ppu_context* c) { online=true;result(c,0); }
 void end(ppu_context* c) {
     online=false;attach_pending=false;
+    for(auto& lights:buzz_hid::lights)lights.set(0);
     { std::lock_guard lock(state_mutex);transfers.clear();pipes.fill(0);receivers={};ldd=0; }
     result(c,0);
 }
@@ -228,7 +230,10 @@ void register_ldd(ppu_context* c) {
 }
 void unregister_ldd(ppu_context* c) {
     std::lock_guard lock(state_mutex);
-    if ((uint32_t)c->gpr[3]==ldd) {receivers={};attach_pending=false;ldd=0;transfers.clear();pipes.fill(0);}
+    if ((uint32_t)c->gpr[3]==ldd) {
+        receivers={};attach_pending=false;ldd=0;transfers.clear();pipes.fill(0);
+        for(auto& lights:buzz_hid::lights)lights.set(0);
+    }
     result(c,0);
 }
 void scan(ppu_context* c) {

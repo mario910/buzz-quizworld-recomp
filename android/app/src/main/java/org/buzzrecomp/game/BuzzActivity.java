@@ -32,6 +32,7 @@ public class BuzzActivity extends SDLActivity {
     private BuzzUsb usb;
     static native boolean nativeUsbHost(boolean available);
     static native void nativeUsbReport(int slot, byte[] packet);
+    static native int nativeUsbLights(int slot, int previous, byte[] payload);
     private static final int IMPORT_DRIVER = 41;
     private boolean nativeReady, recovering, surfaceAvailable, activityResumed, windowFocused;
     private int player, held;

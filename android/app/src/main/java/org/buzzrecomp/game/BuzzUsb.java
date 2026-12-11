@@ -27,7 +27,8 @@ final class BuzzUsb extends BroadcastReceiver {
     private final HashSet<String> attempted = new HashSet<>();
     private final HashSet<String> failed = new HashSet<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean closed, resumed;
+    private boolean closed;
+    private volatile boolean resumed;
     private String pending;
     // Some hosts deliver ATTACHED only as an activity intent. Discover
     // connections made while playing without launching the game on plug-in.
@@ -181,6 +182,35 @@ final class BuzzUsb extends BroadcastReceiver {
             }
         }
 
+        final byte[] lights = new byte[7];
+        int lastLights = -1;
+        boolean ledFailed;
+
+        void updateLights(UsbDeviceConnection connection, UsbInterface iface, boolean off) {
+            if (ledFailed) return;
+            try {
+                int next = off ? 0 : BuzzActivity.nativeUsbLights(slot,lastLights,lights);
+                if (next<0 || next==lastLights) return;
+                if (off) Arrays.fill(lights,(byte)0);
+                // HID SET_REPORT, Output, report ID zero. Works with IN-only interfaces.
+                if (connection.controlTransfer(0x21,0x09,0x0200,iface.getId(),
+                        lights,lights.length,100)==lights.length) {
+                    lastLights=next;
+                    return;
+                }
+            } catch (RuntimeException ignored) {
+                // A failed output transfer must not disconnect the input reader.
+            }
+            android.util.Log.w("Buzz","USB LED output unavailable");
+            ledFailed=true;
+            if (lastLights>0 && !off) {
+                Arrays.fill(lights,(byte)0);
+                try {
+                    connection.controlTransfer(0x21,0x09,0x0200,iface.getId(),lights,lights.length,100);
+                } catch (RuntimeException ignored) {}
+            }
+        }
+
         void read(UsbInterface iface, UsbEndpoint endpoint) {
             UsbDeviceConnection connection = manager.openDevice(device);
             if (connection==null) return;
@@ -197,8 +227,9 @@ final class BuzzUsb extends BroadcastReceiver {
                         if (!request.queue(packet)) break;
                         while (true) {
                             if (stopped) { request.cancel(); return; }
+                            updateLights(connection,iface,!resumed);
                             try {
-                                if (connection.requestWait(250)!=request) return;
+                                if (connection.requestWait(ledFailed?250:32)!=request) return;
                                 break;
                             } catch (TimeoutException idle) {
                                 // The same request is still queued.
@@ -212,6 +243,7 @@ final class BuzzUsb extends BroadcastReceiver {
                         previous = bytes;
                     }
                 } finally {
+                    if (lastLights>0) updateLights(connection,iface,true);
                     request.close();
                     connection.releaseInterface(iface);
                 }

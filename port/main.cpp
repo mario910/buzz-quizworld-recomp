@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cstdlib>
 #include "vblank_clock.h"
+#include "buzzer_led.h"
 #include <filesystem>
 #include <thread>
 #ifdef __APPLE__
@@ -468,6 +469,10 @@ extern "C" int __llvm_profile_write_file(void);
 
 static void exit_closed_window()
 {
+#ifndef __ANDROID__
+    // Linux skips atexit below. Finish any writes before process teardown.
+    for (auto& lights : buzz_hid::lights) lights.detach();
+#endif
     fprintf(stderr, "[host] Game window closed; exiting experimental process.\n");
 #if defined(__linux__) && !defined(__ANDROID__)
     // Guest/SPURS workers still own global storage. Running C++ static
