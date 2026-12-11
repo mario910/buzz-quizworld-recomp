@@ -67,7 +67,27 @@ def native_adapters(analysis, disc, image39_fast=False, image39_native=False):
     }
 
 
-def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geometry_cpu=False, media_cpu=False,
+def arm64_adapters(analysis, disc, animation):
+    for image in ("image7", "image36", "image39", "image40"):
+        python(f"tools/codegen/generate-{image}-native.py")
+    options = {
+        f"PORT_{image.upper()}_SOURCE": analysis / f"native-{image}" / "spu_recomp.c"
+        for image in ("image7", "image36", "image39", "image40")
+    }
+    if disc:
+        python("tools/codegen/generate-geometry-phase3.py", "--arm64-host")
+        options.update(PORT_GEOMETRY_SOURCE=analysis / "native-geometry/phase3-host-arm64/spu_recomp.c",
+                       PORT_GEOMETRY_HOST_NEON="ON")
+    if animation:
+        output = analysis / "native-geometry/phase4" / ("macos-runtime-" + uuid.uuid4().hex)
+        python("tools/codegen/generate-animation-job-runtime.py",
+               "--fallback", options["PORT_IMAGE40_SOURCE"], "--output", output)
+        options.update(PORT_IMAGE40_SOURCE=output / "spu_recomp.c", PORT_ANIMATION_JOB_DEFAULT="1")
+    return options
+
+
+def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_animation=False,
+          renderer_cpu=False, geometry_cpu=False, media_cpu=False,
           spurs_input_clear=False, spu_job_return=False, zen2_tune=False, geometry_zero_padding=False, dma_diagnostics_optin=False,
           geometry_index_cache=False, geometry_scalar_gather=False, audio_x86_rtz=False, pgo_profile=None,
           renderer_bundle=False, image39_fast=False, image39_native=False, ppu_columns="none"):
@@ -89,18 +109,20 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
     if not disc and (image39_fast or image39_native or geometry_cpu or geometry_zero_padding
                      or geometry_scalar_gather or geometry_index_cache):
         raise ValueError("The requested disc-specific geometry or image 39 adapter requires a 1.00 executable.")
-    if geometry_cpu and not native_jobs:
-        raise ValueError("Geometry CPU experiments require --native-jobs.")
-    if geometry_scalar_gather and not native_jobs:
-        raise ValueError("Geometry scalar gather requires --native-jobs.")
-    if geometry_index_cache and not native_jobs:
-        raise ValueError("Geometry index cache requires --native-jobs.")
-    if geometry_zero_padding and not native_jobs:
+    if geometry_cpu and not (native_jobs or arm64_native):
+        raise ValueError("Geometry CPU experiments require --native-jobs or --arm64-native.")
+    if geometry_scalar_gather and not (native_jobs or arm64_native):
+        raise ValueError("Geometry scalar gather requires --native-jobs or --arm64-native.")
+    if geometry_index_cache and not (native_jobs or arm64_native):
+        raise ValueError("Geometry index cache requires --native-jobs or --arm64-native.")
+    if geometry_zero_padding and not (native_jobs or arm64_native):
         raise ValueError("Zero vertex padding requires --native-jobs.")
     if audio_x86_rtz and not media_cpu:
         raise ValueError("Scoped x86 audio arithmetic requires --media-cpu.")
     if media_cpu and not disc:
         raise ValueError("Bundled audio kernels require a supported 1.00 executable.")
+    if arm64_animation and (not arm64_native or not disc):
+        raise ValueError("ARM64 animation requires --arm64-native and a supported 1.00 executable.")
     python("tools/codegen/generate-mstream-modules.py", "--dev-flash", paths["dev_flash"])
     python("tools/codegen/generate-native-completion.py")
     completion = json.loads((analysis / "native-completion/profile.json").read_text())["source"]
@@ -144,14 +166,23 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
                     "PORT_IMAGE36_SOURCE", "PORT_IMAGE39_SOURCE", "PORT_IMAGE40_SOURCE")})
     options.update(desktop_options(native_ppu=native_ppu, native_records=native_jobs,
                                    studio=native_jobs and not native_ppu, completion=options["PORT_COMPLETION_SOURCE"],
-                                   ppu_columns=ppu_columns, media_cpu=media_cpu, video_cpu=native_jobs and not disc,
+                                   ppu_columns=ppu_columns, media_cpu=media_cpu, video_cpu=arm64_native or native_jobs and not disc,
                                    audio_x86_rtz=audio_x86_rtz, renderer_cpu=renderer_cpu,
                                    renderer_bundle=renderer_bundle, geometry_cpu=geometry_cpu,
                                    geometry_index_cache=geometry_index_cache))
-    if native_jobs:
+    if arm64_native:
+        options.update(arm64_adapters(analysis, disc, arm64_animation))
+    elif native_jobs:
         options.update(native_adapters(analysis, disc, image39_fast, image39_native))
     directory = ROOT / ("build-metal-macos" if macos else "build-vulkan-linux")
     if macos:
+        options.update(BUZZ_VK_DESCRIPTOR_BATCH="OFF", BUZZ_VK_DESCRIPTOR_WRITES="OFF",
+                       BUZZ_VK_UNIFORM_REUSE="OFF", BUZZ_VK_DRAW_STATE="OFF",
+                       BUZZ_METAL_RETIRE_TEXTURE_SOURCES="ON" if arm64_native else "OFF",
+                       BUZZ_SPURS_POOL_AUTO_SPIN_US="50" if arm64_native else "-1")
+        options.setdefault("PORT_GEOMETRY_HOST_NEON", "OFF")
+        options.setdefault("PORT_ANIMATION_JOB_DEFAULT", "")
+        options["PORT_AUDIO_COMPRESSOR_NEON"] = "ON" if media_cpu else "OFF"
         options["CMAKE_OSX_ARCHITECTURES"] = "arm64"
         options["CMAKE_PREFIX_PATH"] = subprocess.check_output(["brew", "--prefix"], text=True).strip()
     # The vendored CMake logic reads fixed offsets from this header.
@@ -179,7 +210,8 @@ def build(paths, profile, jobs, *, native_jobs=False, renderer_cpu=False, geomet
     (directory / "game-build.json").write_text(json.dumps(dict(
         **binding, renderer="metal" if macos else "vulkan", standalone=True, elf_sha256=profile.elf_sha256,
         exe_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
-        native_jobs=native_jobs, renderer_cpu=renderer_cpu, geometry_cpu=geometry_cpu, media_cpu=media_cpu,
+        native_jobs=native_jobs, arm64_native=arm64_native, arm64_animation=arm64_animation, renderer_cpu=renderer_cpu,
+        geometry_cpu=geometry_cpu, media_cpu=media_cpu,
         spurs_input_clear=spurs_input_clear, spu_job_return=spu_job_return,
         zen2_tune=zen2_tune, ppu_columns=ppu_columns, dma_diagnostics_optin=dma_diagnostics_optin,
         geometry_zero_padding=geometry_zero_padding, geometry_index_cache=geometry_index_cache,
@@ -212,6 +244,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--profile", choices=("desktop", "custom"), default=None,
                         help="A plain build uses desktop defaults. Use custom for the reference build or to select individual experiments.")
+    parser.add_argument("--arm64-native", action="store_true", help="Enable the checked ARM64 adapters on macOS")
+    parser.add_argument("--arm64-animation", action="store_true", help="Opt in to whole-job NEON animation on macOS")
     parser.add_argument("--native-jobs", action="store_true", help="Opt in to the profile-specific native SPU adapters")
     parser.add_argument("--renderer-cpu", action="store_true", help="Opt in to the retained renderer CPU experiments; benchmark separately")
     parser.add_argument("--geometry-cpu", action="store_true", help="Opt in to exact geometry CPU experiments; requires --native-jobs")
@@ -238,11 +272,19 @@ def main():
         generate(elf, profile, args.jobs)
     else:
         options = {k: v for k, v in vars(args).items() if k not in {"stage", "jobs", "profile"}}
+        desktop = args.profile == "desktop" or (args.profile is None and not options)
         if sys.platform == "darwin":
-            if options:
-                parser.error("Linux build experiments are unavailable on macOS.")
-        elif args.profile == "desktop" or (args.profile is None and not options):
-            options = {**linux_build_defaults(profile), **options}
+            if options.keys() - {"arm64_native", "arm64_animation", "renderer_cpu", "renderer_bundle", "media_cpu",
+                                 "geometry_cpu", "geometry_scalar_gather", "geometry_index_cache",
+                                 "geometry_zero_padding", "spu_job_return", "spurs_input_clear", "dma_diagnostics_optin"}:
+                parser.error("These build experiments require a Linux x86-64 build.")
+            if desktop:
+                options = {"arm64_native": True, "renderer_cpu": True, **options}
+        else:
+            if options.keys() & {"arm64_native", "arm64_animation"}:
+                parser.error("The ARM64 build options require macOS.")
+            if desktop:
+                options = {**linux_build_defaults(profile), **options}
         build(paths, profile, args.jobs, **options)
 
 

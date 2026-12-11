@@ -53,6 +53,10 @@ BNI __m256i _mm256_cmpeq_epi32(__m256i a,__m256i b){return {vceqq_u32(a.lo,b.lo)
 BNI __m256i _mm256_cmpgt_epi32(__m256i a,__m256i b){return {vcgtq_s32(vreinterpretq_s32_u32(a.lo),vreinterpretq_s32_u32(b.lo)),vcgtq_s32(vreinterpretq_s32_u32(a.hi),vreinterpretq_s32_u32(b.hi))};}
 BNI __m256i _mm256_cmpeq_epi16(__m256i a,__m256i b){return {vreinterpretq_u32_u16(vceqq_u16(vreinterpretq_u16_u32(a.lo),vreinterpretq_u16_u32(b.lo))),vreinterpretq_u32_u16(vceqq_u16(vreinterpretq_u16_u32(a.hi),vreinterpretq_u16_u32(b.hi)))};}
 BNI __m256 _mm256_add_ps(__m256 a,__m256 b){return {vaddq_f32(a.lo,b.lo),vaddq_f32(a.hi,b.hi)};}
+BNI __m256 _mm256_sub_ps(__m256 a, __m256 b)
+{
+    return {vsubq_f32(a.lo, b.lo), vsubq_f32(a.hi, b.hi)};
+}
 BNI __m256 _mm256_mul_ps(__m256 a,__m256 b){return {vmulq_f32(a.lo,b.lo),vmulq_f32(a.hi,b.hi)};}
 BNI __m256 _mm256_fmadd_ps(__m256 a,__m256 b,__m256 c){return {vfmaq_f32(c.lo,a.lo,b.lo),vfmaq_f32(c.hi,a.hi,b.hi)};}
 BNI __m256i _mm256_slli_epi32(__m256i a,int n){int32x4_t k=vdupq_n_s32(n>=32?32:n);return {vshlq_u32(a.lo,k),vshlq_u32(a.hi,k)};}
@@ -76,6 +80,35 @@ BNI __m256i _mm256_blend_epi32(__m256i a,__m256i b,int mask){uint32_t m[8];for(i
 BNI __m256i _mm256_blendv_epi8(__m256i a,__m256i b,__m256i m){return {vreinterpretq_u32_u8(vbslq_u8(vreinterpretq_u8_s8(vshrq_n_s8(vreinterpretq_s8_u32(m.lo),7)),vreinterpretq_u8_u32(b.lo),vreinterpretq_u8_u32(a.lo))),vreinterpretq_u32_u8(vbslq_u8(vreinterpretq_u8_s8(vshrq_n_s8(vreinterpretq_s8_u32(m.hi),7)),vreinterpretq_u8_u32(b.hi),vreinterpretq_u8_u32(a.hi)))};}
 BNI __m256i _mm256_i32gather_epi32(const int* base,__m256i idx,int scale){int32_t k[8];uint32_t v[8];_mm256_storeu_si256((__m256i*)k,idx);for(int i=0;i<8;i++)memcpy(v+i,(const char*)base+(int64_t)k[i]*scale,4);return _mm256_loadu_si256((const __m256i*)v);}
 BNI __m256i _mm256_mask_i32gather_epi32(__m256i src,const int* base,__m256i idx,__m256i mask,int scale){int32_t k[8],m[8];uint32_t v[8];_mm256_storeu_si256((__m256i*)k,idx);_mm256_storeu_si256((__m256i*)m,mask);_mm256_storeu_si256((__m256i*)v,src);for(int i=0;i<8;i++)if(m[i]<0)memcpy(v+i,(const char*)base+(int64_t)k[i]*scale,4);return _mm256_loadu_si256((const __m256i*)v);}
+BNI __m256i _mm256_unpacklo_epi32(__m256i a, __m256i b)
+{
+    return {vzip1q_u32(a.lo, b.lo), vzip1q_u32(a.hi, b.hi)};
+}
+
+BNI __m256i _mm256_unpackhi_epi32(__m256i a, __m256i b)
+{
+    return {vzip2q_u32(a.lo, b.lo), vzip2q_u32(a.hi, b.hi)};
+}
+
+BNI __m256i _mm256_unpacklo_epi64(__m256i a, __m256i b)
+{
+    return {vreinterpretq_u32_u64(vzip1q_u64(vreinterpretq_u64_u32(a.lo), vreinterpretq_u64_u32(b.lo))),
+            vreinterpretq_u32_u64(vzip1q_u64(vreinterpretq_u64_u32(a.hi), vreinterpretq_u64_u32(b.hi)))};
+}
+
+BNI __m256i _mm256_unpackhi_epi64(__m256i a, __m256i b)
+{
+    return {vreinterpretq_u32_u64(vzip2q_u64(vreinterpretq_u64_u32(a.lo), vreinterpretq_u64_u32(b.lo))),
+            vreinterpretq_u32_u64(vzip2q_u64(vreinterpretq_u64_u32(a.hi), vreinterpretq_u64_u32(b.hi)))};
+}
+
+BNI __m256i _mm256_permute2x128_si256(__m256i a, __m256i b, int control)
+{
+    const uint32x4_t halves[] = {a.lo, a.hi, b.lo, b.hi};
+    return {(control & 0x08) ? vdupq_n_u32(0) : halves[control & 3],
+            (control & 0x80) ? vdupq_n_u32(0) : halves[(control >> 4) & 3]};
+}
+
 BNI __m256i _mm256_permutevar8x32_epi32(__m256i a,__m256i idx){
     // Convert eight word indices into two byte-table lookups across both halves.
     uint8x16x2_t table={{vreinterpretq_u8_u32(a.lo),vreinterpretq_u8_u32(a.hi)}};

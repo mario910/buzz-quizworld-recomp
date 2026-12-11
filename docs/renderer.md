@@ -168,6 +168,25 @@ retires the request, including on write failure.
 Use GPU readback for native content inspection; a black `PrintWindow` result
 is not a valid scene capture. Keep captures outside timed windows.
 
+### Apple Silicon
+
+BuzzSetup builds the macOS ARM64 desktop profile with native NEON SPU
+arithmetic and video kernels, the original-disc host geometry driver, and the
+shared renderer CPU and FIFO options. The generated inputs still have to match
+the checks in each adapter. For a baseline build, run
+`toolenv/bin/python tools/build-linux.py build --profile custom` in the
+prepared workspace.
+
+Metal releases a guest texture-read label once the engine owns the staged
+draw inputs. Backend completion labels, reports, references and readbacks
+still wait for the GPU. Set `BUZZ_METAL_RETIRE_TEXTURE_LABELS=0` for a controlled
+comparison. `BUZZ_METAL_DRAW_STATE_CACHE=1` also enables experimental reuse of
+identical bindings within one Metal render pass.
+
+The build options `--arm64-animation` and `--media-cpu` enable the separate
+original-disc animation and audio experiments. Combine them with
+`--profile desktop` to keep the default NEON and renderer options.
+
 ## Profiling and experiments
 
 | Option/tool | Meaning |
