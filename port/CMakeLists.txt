@@ -1011,7 +1011,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
 # present are made of, and winmm is timeBeginPeriod. None of the four names
 # anything a POSIX linker can find; the D3D12 backend's own imports come in
 # through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
-if(WIN32 OR BUZZ_EXPERIMENTAL_VULKAN)
+if(WIN32 OR APPLE OR BUZZ_EXPERIMENTAL_VULKAN)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzImGui.cmake")
     target_link_libraries(${PROJECT_NAME} PRIVATE buzz_game_imgui)
 endif()

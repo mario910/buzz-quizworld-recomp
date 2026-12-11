@@ -25,7 +25,12 @@ button hints on the answers (on/off); advanced input options, bindings (keyboard
 sets and the one gamepad layout) and paired phones use short subpages with a
 Back option. Settings are applied and saved exactly as before.
 
-Open with **Escape / controller START**. With a physical buzzer or any player's
+Open with **Escape / controller START**. On macOS, Metal supports window size,
+internal resolution and AMD FSR 1. Internal resolution applies after restarting,
+and FSR runs when the output is larger than the rendered frame.
+Physical USB receiver support depends on the platform.
+
+With a physical buzzer or any player's
 configured keyboard buzzer, **blue/orange** move up/down, **yellow/green**
 decrease/increase, and **red** selects. The menu initially highlights the tab
 strip: yellow/green switch tabs, red (or orange) enters the options. Blue above

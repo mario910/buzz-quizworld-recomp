@@ -1,12 +1,21 @@
 #import <AppKit/AppKit.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
 #include <SDL.h>
+#include <imgui.h>
+#include <imgui_impl_metal.h>
+#include <algorithm>
+#include <atomic>
+#include <chrono>
 
 #include "buzzer_input.h"
 #include "buzzer_sdl.h"
 #include "pc_runtime.h"
-#include "../ps3recomp/libs/system/cellSysutil.h"
+#include "pc_overlay.h"
+#include "ps3emu/host_overlay.h"
 
 namespace {
+std::atomic<bool> quit_requested{false};
 int sdl_key(unichar key) {
     if (key >= NSF1FunctionKey && key <= NSF12FunctionKey)
         return SDLK_F1 + key - NSF1FunctionKey;
@@ -30,137 +39,8 @@ int sdl_key(unichar key) {
 }
 }
 
-@interface BuzzMacSettings : NSObject <NSWindowDelegate>
-@property(nonatomic, readonly) BOOL visible;
-- (instancetype)initWithGameWindow:(NSWindow*)window;
-- (void)open:(id)sender;
-- (void)cancel:(id)sender;
-@end
-
-@implementation BuzzMacSettings {
-    NSWindow* gameWindow;
-    NSPanel* panel;
-    NSSlider* volume;
-    NSPopUpButton* frameLimit;
-    NSButton* fullscreen;
-    NSButton* phoneHost;
-    NSTextField* errorLabel;
-}
-
-- (instancetype)initWithGameWindow:(NSWindow*)window {
-    if ((self = [super init])) gameWindow = window;
-    return self;
-}
-
-- (BOOL)visible {
-    return panel.isVisible;
-}
-
-- (void)buildPanel {
-    panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 420, 238)
-                                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
-                                        backing:NSBackingStoreBuffered defer:NO];
-    panel.title = @"Game Settings";
-    panel.delegate = self;
-    panel.releasedWhenClosed = NO;
-
-    volume = [NSSlider sliderWithValue:100 minValue:0 maxValue:100 target:nil action:nil];
-    [volume setAccessibilityLabel:@"Volume"];
-    frameLimit = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    [frameLimit addItemsWithTitles:@[@"30 FPS", @"60 FPS", @"Unlimited"]];
-    [frameLimit setAccessibilityLabel:@"Frame rate limit"];
-    fullscreen = [NSButton checkboxWithTitle:@"Full Screen" target:nil action:nil];
-    phoneHost = [NSButton checkboxWithTitle:@"Host Phone Buzzers" target:nil action:nil];
-
-    errorLabel = [NSTextField wrappingLabelWithString:@""];
-    errorLabel.textColor = NSColor.systemRedColor;
-    errorLabel.hidden = YES;
-
-    NSButton* cancel = [NSButton buttonWithTitle:@"Cancel" target:self action:@selector(cancel:)];
-    NSButton* save = [NSButton buttonWithTitle:@"Save Settings" target:self action:@selector(save:)];
-    save.keyEquivalent = @"\r";
-    NSStackView* buttons = [NSStackView stackViewWithViews:@[cancel, save]];
-    NSStackView* frames = [NSStackView stackViewWithViews:@[
-        [NSTextField labelWithString:@"Frame rate limit"], frameLimit]];
-    NSStackView* volumes = [NSStackView stackViewWithViews:@[
-        [NSTextField labelWithString:@"Volume"], volume]];
-    [volume.widthAnchor constraintEqualToConstant:192].active = YES;
-    NSStackView* stack = [NSStackView stackViewWithViews:@[
-        volumes, frames, fullscreen, phoneHost, errorLabel, buttons]];
-    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
-    stack.alignment = NSLayoutAttributeLeading;
-    stack.spacing = 12;
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    NSView* content = panel.contentView;
-    [content addSubview:stack];
-    [NSLayoutConstraint activateConstraints:@[
-        [stack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:24],
-        [stack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-24],
-        [stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:20]]];
-}
-
-- (void)open:(id)sender {
-    (void)sender;
-    NSWindow* parent = gameWindow;
-    if (!parent || panel.isVisible) return;
-    if (!panel) [self buildPanel];
-
-    const auto prefs = buzz_pc_requested_preferences();
-    volume.integerValue = prefs.volume_percent;
-    for (NSInteger i = 0; i < frameLimit.numberOfItems; ++i) {
-        if (prefs.fps_limit == buzz_pc::frame_limit_presets[i]) [frameLimit selectItemAtIndex:i];
-    }
-    fullscreen.state = prefs.fullscreen ? NSControlStateValueOn : NSControlStateValueOff;
-    phoneHost.state = prefs.phone_buzzers ? NSControlStateValueOn : NSControlStateValueOff;
-    errorLabel.hidden = YES;
-
-    const NSRect frame = parent.frame;
-    const NSRect dialog = panel.frame;
-    [panel setFrameOrigin:NSMakePoint(NSMidX(frame) - NSWidth(dialog) / 2,
-                                     NSMidY(frame) - NSHeight(dialog) / 2)];
-    buzz_input_capture(true);
-    cellSysutilBroadcastEvent(CELL_SYSUTIL_SYSTEM_MENU_OPEN, 0);
-    cellSysutilBroadcastEvent(CELL_SYSUTIL_DRAWING_BEGIN, 0);
-    [parent addChildWindow:panel ordered:NSWindowAbove];
-    [panel makeKeyAndOrderFront:nil];
-    fprintf(stderr, "[pc-menu] macOS settings opened\n");
-}
-
-- (void)cancel:(id)sender {
-    (void)sender;
-    if (!panel.isVisible) return;
-    [gameWindow removeChildWindow:panel];
-    [panel orderOut:nil];
-    [gameWindow makeKeyWindow];
-    cellSysutilBroadcastEvent(CELL_SYSUTIL_DRAWING_END, 0);
-    cellSysutilBroadcastEvent(CELL_SYSUTIL_SYSTEM_MENU_CLOSE, 0);
-    buzz_input_capture(false);
-    fprintf(stderr, "[pc-menu] macOS settings closed\n");
-}
-
-- (void)save:(id)sender {
-    const auto index = frameLimit.indexOfSelectedItem;
-    auto prefs = buzz_pc_requested_preferences();
-    if (index >= 0) prefs.fps_limit = buzz_pc::frame_limit_presets[index];
-    prefs.volume_percent = unsigned(volume.integerValue);
-    prefs.fullscreen = fullscreen.state == NSControlStateValueOn;
-    prefs.phone_buzzers = phoneHost.state == NSControlStateValueOn;
-    const auto result = buzz_pc_apply_preferences(prefs, true);
-    if (!result.accepted) {
-        errorLabel.stringValue = [NSString stringWithUTF8String:result.error.c_str()];
-        errorLabel.hidden = NO;
-        return;
-    }
-    [self cancel:sender];
-}
-
-- (BOOL)windowShouldClose:(id)sender {
-    [self cancel:sender];
-    return NO;
-}
-@end
-
 @interface BuzzMacMenu : NSObject <NSMenuDelegate>
+- (void)showSettings:(id)sender;
 - (void)toggleFullscreen:(id)sender;
 - (void)togglePhoneHost:(id)sender;
 - (void)copyPhoneAddress:(NSMenuItem*)sender;
@@ -168,6 +48,10 @@ int sdl_key(unichar key) {
 @end
 
 @implementation BuzzMacMenu
+- (void)showSettings:(id)sender {
+    (void)sender;
+    if (!buzz_mac_overlay_visible()) buzz_mac_overlay_key(27, false);
+}
 - (void)showError:(const std::string&)error {
     NSAlert* alert = [NSAlert new];
     alert.messageText = @"Buzz Settings";
@@ -177,6 +61,7 @@ int sdl_key(unichar key) {
 
 - (void)toggleFullscreen:(id)sender {
     (void)sender;
+    if (buzz_mac_overlay_visible()) return;
     auto prefs = buzz_pc_requested_preferences();
     prefs.fullscreen = !prefs.fullscreen;
     const auto result = buzz_pc_apply_preferences(prefs, true);
@@ -185,6 +70,7 @@ int sdl_key(unichar key) {
 
 - (void)togglePhoneHost:(id)sender {
     (void)sender;
+    if (buzz_mac_overlay_visible()) return;
     auto prefs = buzz_pc_requested_preferences();
     prefs.phone_buzzers = !prefs.phone_buzzers;
     const auto result = buzz_pc_apply_preferences(prefs, true);
@@ -230,12 +116,12 @@ int sdl_key(unichar key) {
 @end
 
 namespace {
-void install_mac_menu(BuzzMacSettings* settings) {
+void install_mac_menu() {
     static BuzzMacMenu* actions = [BuzzMacMenu new];
     NSMenu* menu = [NSMenu new];
     NSMenuItem* app = [menu addItemWithTitle:@"Buzz! Quiz World" action:nil keyEquivalent:@""];
     app.submenu = [[NSMenu alloc] initWithTitle:@"Buzz! Quiz World"];
-    [app.submenu addItemWithTitle:@"Game Settings..." action:@selector(open:) keyEquivalent:@","].target = settings;
+    [app.submenu addItemWithTitle:@"Game Settings..." action:@selector(showSettings:) keyEquivalent:@","].target = actions;
     [app.submenu addItem:NSMenuItem.separatorItem];
     [app.submenu addItemWithTitle:@"Quit Buzz! Quiz World" action:@selector(closeGame:) keyEquivalent:@"q"].target = actions;
 
@@ -260,25 +146,51 @@ void install_mac_menu(BuzzMacSettings* settings) {
 void buzz_macos_input_start() {
     if (!NSApp) return;
     NSWindow* gameWindow = NSApp.keyWindow ?: NSApp.mainWindow ?: NSApp.windows.firstObject;
-    BuzzMacSettings* settings = [[BuzzMacSettings alloc] initWithGameWindow:gameWindow];
-    install_mac_menu(settings);
-    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskKeyUp
+    install_mac_menu();
+    [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSWindowDidResignKeyNotification object:gameWindow queue:nil
+        usingBlock:^(NSNotification* note) {
+            (void)note;
+            buzz_mac_overlay_focus_lost();
+        }];
+    const NSEventMask mouseEvents = NSEventMaskMouseMoved | NSEventMaskLeftMouseDragged |
+                                    NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp;
+    gameWindow.acceptsMouseMovedEvents = YES;
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskKeyUp | mouseEvents
                                          handler:^NSEvent*(NSEvent* event) {
         NSWindow* activeWindow = event.window ?: NSApp.keyWindow;
-        if (!activeWindow.isKeyWindow || (event.modifierFlags & NSEventModifierFlagCommand))
+        if (activeWindow != gameWindow || !activeWindow.isKeyWindow ||
+            (event.modifierFlags & NSEventModifierFlagCommand))
             return event;
-        NSString* key = event.charactersIgnoringModifiers.lowercaseString;
-        const bool escape = event.keyCode == 53 || [key isEqualToString:@"\x1b"];
-        const bool keyDown = event.type == NSEventTypeKeyDown;
-        if (escape && (settings.visible || activeWindow == gameWindow)) {
-            if (keyDown && !event.isARepeat) {
-                if (settings.visible) [settings cancel:nil];
-                else [settings open:nil];
+        const bool menuVisible = buzz_mac_overlay_visible();
+        if (NSEventMaskFromType(event.type) & mouseEvents) {
+            if (!menuVisible) return event;
+            NSView* view = gameWindow.contentView;
+            const NSPoint point = [view convertPoint:event.locationInWindow fromView:nil];
+            const NSRect bounds = view.bounds;
+            const CGSize drawable = [(CAMetalLayer*)view.layer drawableSize];
+            if (drawable.width > 0 && drawable.height > 0) {
+                // CAMetalLayer uses aspect-fit presentation, including on ultrawide displays.
+                const CGFloat scale = std::min(NSWidth(bounds) / drawable.width, NSHeight(bounds) / drawable.height);
+                const CGFloat width = drawable.width * scale, height = drawable.height * scale;
+                if (width > 0 && height > 0) {
+                    const bool down = event.type == NSEventTypeLeftMouseDown;
+                    const bool click = down || event.type == NSEventTypeLeftMouseUp;
+                    buzz_mac_overlay_pointer(float((point.x - NSMidX(bounds)) / width + 0.5),
+                                             float((NSMidY(bounds) - point.y) / height + 0.5),
+                                             click ? 0 : -1, down);
+                }
             }
             return nil;
         }
-        if (settings.visible || activeWindow != gameWindow || key.length != 1) return event;
-        const auto code = buzz_sdl_key_code(sdl_key([key characterAtIndex:0]));
+        NSString* key = event.charactersIgnoringModifiers.lowercaseString;
+        const bool escape = event.keyCode == 53 || [key isEqualToString:@"\x1b"];
+        const bool keyDown = event.type == NSEventTypeKeyDown;
+        const auto code = escape ? 27u : key.length == 1 ? buzz_sdl_key_code(sdl_key([key characterAtIndex:0])) : 0u;
+        if (escape || menuVisible) {
+            if (keyDown && code) buzz_mac_overlay_key(code, event.isARepeat);
+            return nil;
+        }
         if (code) buzz_input_key(code, keyDown);
         return event;
     }];
@@ -286,7 +198,47 @@ void buzz_macos_input_start() {
 
 void buzz_macos_input_frame() {
     @autoreleasepool {
+        if (quit_requested.exchange(false)) [NSApp.mainWindow close];
         SDL_GameControllerUpdate();
         buzz_input_sdl_frame(NSApp.isActive && NSApp.keyWindow != nil);
+    }
+}
+
+
+void buzz_mac_overlay_request_quit() {
+    quit_requested.store(true);
+}
+
+bool buzz_mac_overlay_init(const ps3_host_overlay_frame& frame) {
+    return ImGui_ImplMetal_Init((__bridge id<MTLDevice>)frame.device);
+}
+void buzz_mac_overlay_shutdown() {
+    ImGui_ImplMetal_Shutdown();
+}
+void buzz_mac_overlay_render(const ps3_host_overlay_frame& frame,
+                             void (*build_ui)(const ps3_host_overlay_frame&)) {
+    @autoreleasepool {
+        id<MTLCommandBuffer> commands = (__bridge id<MTLCommandBuffer>)frame.commands;
+        MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = (__bridge id<MTLTexture>)frame.metal_target;
+        pass.colorAttachments[0].loadAction = MTLLoadActionLoad;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+
+        using Clock = std::chrono::steady_clock;
+        static auto last = Clock::now();
+        const auto now = Clock::now();
+        auto& io = ImGui::GetIO();
+        io.DeltaTime = std::clamp(std::chrono::duration<float>(now - last).count(), 0.001f, 0.1f);
+        last = now;
+        io.DisplaySize = ImVec2(float(frame.width), float(frame.height));
+        io.DisplayFramebufferScale = ImVec2(1, 1);
+        ImGui_ImplMetal_NewFrame(pass);
+        ImGui::NewFrame();
+        build_ui(frame);
+        ImGui::Render();
+        id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
+        if (!encoder) return;
+        ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), commands, encoder);
+        [encoder endEncoding];
     }
 }
