@@ -64,6 +64,8 @@ uint64_t script_start=0;
 const char* test_input_path=nullptr;
 buzz_usb::TestMailbox test_mailbox;
 uint64_t test_input_next_poll=0;
+std::atomic<bool> worker_stopping{false};
+std::thread buzzer_worker;
 
 uint64_t now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -163,7 +165,7 @@ uint32_t control_response(const Transfer& t)
 
 void worker()
 {
-    for (;;) {
+    while (!worker_stopping.load(std::memory_order_relaxed)) {
         if (online && attach_pending.exchange(false)) {
             uint32_t ops;
             { std::lock_guard lock(state_mutex); ops=ldd; }
@@ -206,6 +208,18 @@ void worker()
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
+}
+
+void stop_worker()
+{
+    worker_stopping.store(true, std::memory_order_relaxed);
+    if (!buzzer_worker.joinable())
+        return;
+    // A guest callback can request process exit from the worker itself.
+    if (buzzer_worker.get_id() == std::this_thread::get_id())
+        buzzer_worker.detach();
+    else
+        buzzer_worker.join();
 }
 
 void init(ppu_context* c) { online=true;result(c,0); }
@@ -322,6 +336,12 @@ void buzz_register_virtual_buzzer()
         }
         script_start=now_ms();
     }
+    // Register after static initialization so exit joins the worker before
+    // destroying the callback map and transfer queue.
+    if (std::atexit(stop_worker) != 0) {
+        fprintf(stderr, "[buzzer] could not register worker shutdown; adapter disabled\n");
+        return;
+    }
     struct Hook {uint32_t nid;const char* name;void(*fn)(ppu_context*);};
     const Hook hooks[]={
         {0xD0E766FE,"init",init},{0x35F22AC3,"end",end},
@@ -335,5 +355,5 @@ void buzz_register_virtual_buzzer()
     for (const auto& h:hooks) ps3_hle_register_ctx(h.nid,h.name,h.fn);
     fprintf(stderr,"[buzzer] virtual USB 054C:1000 enabled, %u receiver(s); mapping via input router\n",receiver_count);
     buzz_set_host_key_handler(buzz_input_key);
-    std::thread(worker).detach();
+    buzzer_worker = std::thread(worker);
 }
