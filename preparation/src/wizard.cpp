@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "common.h"
 #include "release_update.h"
 #include "crypto.h"
 #include "steam_shortcut.h"
@@ -38,6 +39,7 @@
 #include <QProcessEnvironment>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -128,6 +130,11 @@ bool hasSources(const QDir& dir) {
     return dir.exists("tools/prepare-game.py") && dir.exists("scripts/Setup-Buzz.ps1");
 }
 
+bool hasMacBuildSources(const QDir& dir) {
+    return hasSources(dir) && dir.exists("ps3recomp/tools/ppu_loader.py") &&
+           dir.exists("third_party/zlib/CMakeLists.txt");
+}
+
 QString findCheckout() {
     for (const auto& start : {QCoreApplication::applicationDirPath(), QDir::currentPath()}) {
         QDir dir(start);
@@ -140,6 +147,54 @@ QString findCheckout() {
         } while (dir.cdUp());
     }
     return {};
+}
+
+QString unpackMacBuildSources() {
+    const QDir application(QCoreApplication::applicationDirPath());
+    const QDir resources(application.absoluteFilePath("../Resources"));
+    const auto archive = resources.filePath("build-files.tar.gz");
+    if (!QFileInfo(archive).isFile()) return {};
+
+    // Keep an installed game usable when BuzzSetup replaces the app in an older ZIP.
+    const QDir legacy(application.absoluteFilePath("../../../build-files"));
+    if (hasMacBuildSources(legacy) && QFileInfo(legacy.filePath("dist/BuzzQuizWorldRecomp")).isExecutable())
+        return legacy.absolutePath();
+
+    const auto manifest = prepare::readFile(resources.filePath("build-files-manifest.json"));
+    const auto revision = QJsonDocument::fromJson(manifest).object().value("revision").toString();
+    const QRegularExpression revisionPattern(QStringLiteral("\\A[0-9a-f]{40}\\z"));
+    prepare::require(revisionPattern.match(revision).hasMatch(), T("The bundled build sources have an invalid manifest."));
+
+    const auto appData = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const auto builds = QDir(appData).filePath("builds");
+    prepare::require(!appData.isEmpty() && QDir().mkpath(builds), T("Could not create the BuzzSetup workspace: %1").arg(builds));
+    const auto destination = QDir(builds).filePath(revision);
+    const auto complete = [&manifest](const QDir& directory) {
+        QFile installed(directory.filePath("build-files/release-sources.json"));
+        return hasMacBuildSources(QDir(directory.filePath("build-files"))) &&
+               installed.open(QIODevice::ReadOnly) && installed.readAll() == manifest;
+    };
+    const QDir workspace(destination);
+    if (!complete(workspace)) {
+        QTemporaryDir staging(QDir(builds).filePath(".unpack-XXXXXX"));
+        prepare::require(staging.isValid(), T("Could not create a temporary folder for the build sources in %1.").arg(builds));
+        QProcess tar;
+        tar.start("/usr/bin/tar", {"-xzf", archive, "-C", staging.path()});
+        if (!tar.waitForFinished(60000)) {
+            tar.kill();
+            tar.waitForFinished();
+            prepare::fail(T("Could not extract the bundled build sources: %1").arg(tar.errorString()));
+        }
+        prepare::require(tar.exitStatus() == QProcess::NormalExit && tar.exitCode() == 0,
+                         T("Could not extract the bundled build sources: %1").arg(QString::fromUtf8(tar.readAllStandardError()).trimmed()));
+        prepare::require(complete(QDir(staging.path())), T("The bundled build sources are incomplete."));
+        // A second instance may finish first. Reuse its complete tree without replacing it.
+        if (QDir().rename(staging.path(), destination))
+            staging.setAutoRemove(false);
+        else
+            prepare::require(complete(workspace), T("Could not install the bundled build sources in %1.").arg(destination));
+    }
+    return workspace.filePath("build-files");
 }
 
 void hideConsole(QProcess& process) {
@@ -174,6 +229,7 @@ class Wizard final : public QWidget {
     QLabel status;
     QLabel *guidance{}, *prepareTitle{}, *heroDescription{}, *gameVersion{};
     QString startupRoot;
+    QString macSourcesError;
     bool attemptedUpgrade = false;
     QWidget* inputs{};
     QProgressBar progress;
@@ -536,8 +592,7 @@ class Wizard final : public QWidget {
         const QDir dir(root());
         const bool checkout = !root().isEmpty() && hasSources(dir);
         const bool gitCheckout = checkout && dir.exists(".git");
-        const bool sources = checkout && dir.exists("ps3recomp/tools/ppu_loader.py") &&
-                             dir.exists("third_party/zlib/CMakeLists.txt");
+        const bool sources = checkout && hasMacBuildSources(dir);
         const bool tools = sources && QFileInfo::exists(toolHome() + "/bin/cmake") &&
             QFileInfo::exists(toolHome() + "/bin/ninja") &&
             verifyPython(toolPython(), "import capstone, construct, pycdlib, tabulate, tqdm; from Crypto.Cipher import AES");
@@ -562,6 +617,8 @@ class Wizard final : public QWidget {
         QStringList problems;
         if (!supported)
             problems.append(T("This preview requires a Mac with Apple Silicon."));
+        else if (!sources && !macSourcesError.isEmpty())
+            problems.append(macSourcesError);
         else if (!sources)
             problems.append(gitCheckout ? T("Choose your checkout and initialize its submodules in Advanced options.")
                                         : T("Extract the entire ZIP and select the build-files folder next to BuzzSetup.app."));
@@ -1114,7 +1171,16 @@ public:
         options->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         advancedForm->addLayout(options);
         project = pathRow(*options, T("Build sources"), {}, true);
-        project->setText(findCheckout());
+        auto sourcePath = findCheckout();
+        if (macHost && supported) {
+            try {
+                const auto bundled = unpackMacBuildSources();
+                if (!bundled.isEmpty()) sourcePath = bundled;
+            } catch (const std::exception& error) {
+                macSourcesError = QString::fromUtf8(error.what());
+            }
+        }
+        project->setText(sourcePath);
         startupRoot = root();
         if (!root().isEmpty()) {
             const QDir source(root());

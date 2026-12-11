@@ -1,12 +1,14 @@
 BuzzSetup for macOS 15 or later on Apple Silicon (development preview)
 
-Extract BuzzPrepare-macos-arm64.zip into a folder you can write to. Keep
-BuzzSetup.app, BuzzQuestionStudio.app and build-files together. Open
-BuzzSetup.app and select your own PS3 disc image or game folder and firmware.
-Select Prepare game, then Play Buzz! when preparation completes. The prepared
-game and its runtime data are stored in build-files/dist. If BuzzSetup
-cannot find the sources, use Select build-files folder next to Prepare game
-and choose the folder from the extracted ZIP.
+Extract BuzzPrepare-macos-arm64.zip and open BuzzSetup.app. On first launch
+it extracts its bundled build sources into a workspace in
+~/Library/Application Support/BuzzSetup/builds. It reuses that workspace on
+later launches of the same version. Each workspace holds its prepared game
+and runtime data. Keep BuzzQuestionStudio.app next to BuzzSetup.app to
+open it from within BuzzSetup.
+
+Select your own PS3 disc image or game folder and firmware. Select Prepare
+game, then Play Buzz! when preparation completes.
 
 If tools are missing, BuzzSetup shows the installation buttons next to
 Prepare game. You can also install Xcode Command Line Tools and the native

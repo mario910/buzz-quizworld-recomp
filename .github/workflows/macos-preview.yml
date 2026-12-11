@@ -44,11 +44,16 @@ jobs:
           mkdir -p "$package/licenses" "$output"
           ditto build-preparation/macos/BuzzSetup.app "$package/BuzzSetup.app"
           ditto build-studio/macos/BuzzQuestionStudio.app "$package/BuzzQuestionStudio.app"
+          resources="$package/BuzzSetup.app/Contents/Resources"
+          staging="$RUNNER_TEMP/preview-sources"
+          mkdir -p "$staging"
+          python tools/prepare_sources.py "$staging/build-files"
+          tar -czf "$resources/build-files.tar.gz" -C "$staging" build-files
+          cp "$staging/build-files/release-sources.json" "$resources/build-files-manifest.json"
           for app in BuzzSetup BuzzQuestionStudio; do
             "$QT_ROOT/bin/macdeployqt" "$package/$app.app" -codesign=-
             codesign --verify --deep --strict "$package/$app.app"
           done
-          python tools/prepare_sources.py "$package/build-files"
           cp LICENSE THIRD_PARTY_NOTICES.md "$package/licenses/"
           cp "$(brew --prefix openssl@3)/LICENSE.txt" "$package/licenses/OpenSSL.txt"
           cp preparation/README-macOS.txt "$package/"
@@ -63,26 +68,35 @@ jobs:
         run: |
           ditto -x -k dist-preparation/macos/BuzzPrepare-macos-arm64.zip "$RUNNER_TEMP/preview-smoke"
           package="$RUNNER_TEMP/preview-smoke/BuzzPrepare"
+          test ! -e "$package/build-files"
+          test -f "$package/BuzzSetup.app/Contents/Resources/build-files.tar.gz"
           for app in BuzzSetup BuzzQuestionStudio; do
             bundle="$package/$app.app"
             binary="$bundle/Contents/MacOS/$app"
             test "$(lipo -archs "$binary")" = arm64
             test -f "$bundle/Contents/PlugIns/platforms/libqcocoa.dylib"
-            (cd "$RUNNER_TEMP" && env -i HOME="$HOME" PATH=/usr/bin:/bin "$binary" --smoke -platform cocoa)
+            codesign --verify --deep --strict "$bundle"
           done
-      - name: Verify key download and preparation from the extracted ZIP
+          studio="$package/BuzzQuestionStudio.app/Contents/MacOS/BuzzQuestionStudio"
+          (cd "$RUNNER_TEMP" && env -i HOME="$HOME" PATH=/usr/bin:/bin "$studio" --smoke -platform cocoa)
+      - name: Verify first launch, key download, and preparation from BuzzSetup.app alone
         timeout-minutes: 10
         run: |
           set -o pipefail
           test "$(uname -m)" = arm64
           package="$RUNNER_TEMP/preview-smoke/BuzzPrepare"
+          detached="$RUNNER_TEMP/standalone-buzz-setup"
+          mkdir -p "$detached"
+          ditto "$package/BuzzSetup.app" "$detached/BuzzSetup.app"
+          workspace="$HOME/Library/Application Support/BuzzSetup/builds/$GITHUB_SHA/build-files"
+          test ! -e "$workspace"
           fixtures="$RUNNER_TEMP/First run fixtures"
           mkdir -p "$fixtures"
           printf 'Synthetic ISO for the preparation smoke test\n' > "$fixtures/game.iso"
           printf 'Synthetic firmware for the preparation smoke test\n' > "$fixtures/PS3UPDAT.PUP"
-          binary="$package/BuzzSetup.app/Contents/MacOS/BuzzSetup"
+          binary="$detached/BuzzSetup.app/Contents/MacOS/BuzzSetup"
           log="$RUNNER_TEMP/buzz-prepare-smoke.log"
-          cd "$RUNNER_TEMP"
+          cd "$detached"
           env -i HOME="$HOME" PATH=/usr/bin:/bin "$binary" -platform cocoa \
             --smoke-prepare "$fixtures/game.iso" "$fixtures/PS3UPDAT.PUP" 2>&1 | tee "$log"
 
@@ -90,7 +104,9 @@ jobs:
           # before starting a session. The synthetic ISO then stops extraction.
           grep -Fx '=== extract ISO ===' "$log"
           grep -F 'Preparation stopped: Cannot read the disc filesystem:' "$log"
-          python - "$package/build-files" <<'PY'
+          cmp "$workspace/release-sources.json" "$detached/BuzzSetup.app/Contents/Resources/build-files-manifest.json"
+          codesign --verify --deep --strict "$detached/BuzzSetup.app"
+          python - "$workspace" <<'PY'
           import json
           from pathlib import Path
           import sys
@@ -103,6 +119,16 @@ jobs:
           inputs = json.loads(ledger.read_text(encoding="utf-8"))["inputs"]
           assert Path(inputs["keys"]).resolve() == downloaded
           PY
+      - name: Verify relaunch keeps the writable build workspace
+        run: |
+          workspace="$HOME/Library/Application Support/BuzzSetup/builds/$GITHUB_SHA/build-files"
+          marker="$workspace/runtime/first-launch-marker"
+          touch "$marker"
+          detached="$RUNNER_TEMP/standalone-buzz-setup"
+          cd "$detached"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin "$detached/BuzzSetup.app/Contents/MacOS/BuzzSetup" --smoke -platform cocoa
+          test -f "$marker"
+          test -f "$workspace/runtime/keys/downloaded/ps3.keys"
       - name: Verify setup recovery when the app cannot see its bundled sources
         timeout-minutes: 5
         run: |
@@ -112,10 +138,14 @@ jobs:
           detached="$RUNNER_TEMP/detached-buzz-setup"
           mkdir -p "$detached"
           ditto "$package/BuzzSetup.app" "$detached/BuzzSetup.app"
+          resources="$detached/BuzzSetup.app/Contents/Resources"
+          rm "$resources/build-files.tar.gz" "$resources/build-files-manifest.json"
+          codesign --force --sign - "$detached/BuzzSetup.app"
           log="$RUNNER_TEMP/buzz-prepare-recovery.log"
+          workspace="$HOME/Library/Application Support/BuzzSetup/builds/$GITHUB_SHA/build-files"
           cd "$detached"
           env -i HOME="$HOME" PATH=/usr/bin:/bin "$detached/BuzzSetup.app/Contents/MacOS/BuzzSetup" -platform cocoa \
-            --smoke-prepare "$fixtures/game.iso" "$fixtures/PS3UPDAT.PUP" "$package/build-files" 2>&1 | tee "$log"
+            --smoke-prepare "$fixtures/game.iso" "$fixtures/PS3UPDAT.PUP" "$workspace" 2>&1 | tee "$log"
           grep -Fx '=== extract ISO ===' "$log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
