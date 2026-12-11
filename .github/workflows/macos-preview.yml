@@ -46,7 +46,7 @@ jobs:
           ditto build-studio/macos/BuzzQuestionStudio.app "$package/BuzzQuestionStudio.app"
           resources="$package/BuzzSetup.app/Contents/Resources"
           staging="$RUNNER_TEMP/preview-sources"
-          mkdir -p "$staging"
+          mkdir -p "$staging" "$resources"
           python tools/prepare_sources.py "$staging/build-files"
           tar -czf "$resources/build-files.tar.gz" -C "$staging" build-files
           cp "$staging/build-files/release-sources.json" "$resources/build-files-manifest.json"
