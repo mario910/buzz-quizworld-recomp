@@ -190,7 +190,7 @@ class Wizard final : public QWidget {
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *update{}, *resume{};
     QPushButton *check{}, *setup{}, *submodules{}, *prepare{}, *play{}, *openGame{}, *addToSteam{}, *pythonInstall{}, *gitInstall{}, *vsInstall{}, *linuxInstall{}, *cancel{};
     QPushButton *vsDownload{}, *recheckSystem{}, *containerSetup{};
-    QPushButton *macXcodeInstall{}, *macHomebrewPage{}, *macDependenciesInstall{};
+    QPushButton *macChooseSources{}, *macXcodeInstall{}, *macHomebrewPage{}, *macDependenciesInstall{};
     QPushButton* questionStudio{};
     QPushButton* downloadKeysButton{};
     QComboBox language;
@@ -548,9 +548,11 @@ class Wizard final : public QWidget {
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
         setup->setEnabled(supported && sources && basePython);
         const bool canSetUp = supported && !ready;
-        macXcodeInstall->setVisible(canSetUp && !compiler);
-        macHomebrewPage->setVisible(canSetUp && compiler && brew.isEmpty());
-        macDependenciesInstall->setVisible(canSetUp && compiler && !brew.isEmpty() &&
+        macChooseSources->setVisible(canSetUp && !sources);
+        const bool canInstallTools = canSetUp && sources;
+        macXcodeInstall->setVisible(canInstallTools && !compiler);
+        macHomebrewPage->setVisible(canInstallTools && compiler && brew.isEmpty());
+        macDependenciesInstall->setVisible(canInstallTools && compiler && !brew.isEmpty() &&
                                           (!missingTools.isEmpty() || (!tools && !basePython)));
         const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
         status.setText(T("%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4\n"
@@ -562,7 +564,7 @@ class Wizard final : public QWidget {
             problems.append(T("This preview requires a Mac with Apple Silicon."));
         else if (!sources)
             problems.append(gitCheckout ? T("Choose your checkout and initialize its submodules in Advanced options.")
-                                        : T("Select the extracted build-files folder in Advanced options."));
+                                        : T("Extract the entire ZIP and select the build-files folder next to BuzzSetup.app."));
         else if (existingDist && !ready)
             problems.append(T("Move the incomplete dist folder aside before preparing another copy."));
         else if (!controlFiles.isValid())
@@ -943,11 +945,26 @@ class Wizard final : public QWidget {
     }
 
 public:
-    void smokePrepare(const QString& gamePath, const QString& firmwarePath) {
+    void smokePrepare(const QString& gamePath, const QString& firmwarePath, const QString& sourcesPath) {
         game->setText(gamePath);
         firmware->setText(firmwarePath);
         recheck.stop();
         refresh();
+        if (!sourcesPath.isEmpty()) {
+            if (!macChooseSources->isVisible() || downloadKeysButton->isEnabled() || prepare->isEnabled()) {
+                qCritical().noquote() << "Expected the source folder chooser and a blocked setup." << guidance->text();
+                QCoreApplication::exit(1);
+                return;
+            }
+            project->setText(sourcesPath);
+            recheck.stop();
+            refresh();
+            if (macChooseSources->isVisible() || !downloadKeysButton->isEnabled()) {
+                qCritical().noquote() << "Selecting the packaged sources did not restore setup." << guidance->text();
+                QCoreApplication::exit(1);
+                return;
+            }
+        }
         prepare->click();
         if (!busy) {
             qCritical().noquote() << guidance->text() << '\n' << status.text();
@@ -1069,6 +1086,12 @@ public:
         prepareCard->addWidget(&progress);
         auto* dependencies = new QVBoxLayout;
         prepareCard->addLayout(dependencies);
+        macChooseSources = button(*dependencies, T("Select build-files folder…"), [this] {
+            const auto start = root().isEmpty()
+                ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : root();
+            const auto selected = QFileDialog::getExistingDirectory(this, T("Build sources"), start);
+            if (!selected.isEmpty()) project->setText(selected);
+        });
         macXcodeInstall = button(*dependencies, T("Install Xcode Command Line Tools"), [this] {
             start("/usr/bin/xcode-select", {"--install"});
         });
@@ -1079,7 +1102,7 @@ public:
             details.setChecked(true);
             start(brew, {"install", "python", "sdl2-compat", "glslang", "spirv-cross"});
         });
-        for (auto* control : {macXcodeInstall, macHomebrewPage, macDependenciesInstall}) control->hide();
+        for (auto* control : {macChooseSources, macXcodeInstall, macHomebrewPage, macDependenciesInstall}) control->hide();
         auto* actions = new QHBoxLayout;
         prepareCard->addLayout(actions);
 
@@ -1289,7 +1312,7 @@ int runPreparationWizard(int argc, char** argv) {
     const auto style = stylesheet.open(QIODevice::ReadOnly) ? QString::fromUtf8(stylesheet.readAll()) : QString();
     const auto args = app.arguments();
     const auto smokeIndex = args.indexOf(QStringLiteral("--smoke-prepare"));
-    if (smokeIndex >= 0 && args.size() != smokeIndex + 3) return 2;
+    if (smokeIndex >= 0 && args.size() != smokeIndex + 3 && args.size() != smokeIndex + 4) return 2;
     std::function<void(const QRect&)> open = [&](const QRect& geometry) {
         auto* wizard = new Wizard(open);
         wizard->setAttribute(Qt::WA_DeleteOnClose);
@@ -1298,7 +1321,7 @@ int runPreparationWizard(int argc, char** argv) {
         wizard->show();
         if (smokeIndex >= 0) {
             QTimer::singleShot(0, wizard, [wizard, &args, smokeIndex] {
-                wizard->smokePrepare(args[smokeIndex + 1], args[smokeIndex + 2]);
+                wizard->smokePrepare(args[smokeIndex + 1], args[smokeIndex + 2], args.value(smokeIndex + 3));
             });
         }
     };
