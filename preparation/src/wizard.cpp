@@ -8,6 +8,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QClipboard>
+#include <QDebug>
 #include <QDesktopServices>
 #include <QIcon>
 #include <QLibrary>
@@ -45,6 +46,7 @@
 #include <QSet>
 #include <QSettings>
 #include <QTextCursor>
+#include <QTime>
 #include <QTranslator>
 #include <QLibraryInfo>
 #include <QTimer>
@@ -188,11 +190,12 @@ class Wizard final : public QWidget {
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *update{}, *resume{};
     QPushButton *check{}, *setup{}, *submodules{}, *prepare{}, *play{}, *openGame{}, *addToSteam{}, *pythonInstall{}, *gitInstall{}, *vsInstall{}, *linuxInstall{}, *cancel{};
     QPushButton *vsDownload{}, *recheckSystem{}, *containerSetup{};
+    QPushButton *macXcodeInstall{}, *macHomebrewPage{}, *macDependenciesInstall{};
     QPushButton* questionStudio{};
     QPushButton* downloadKeysButton{};
     QComboBox language;
     std::function<void(const QRect&)> reopen;
-    QString powershell, python, git, winget, vsInstaller;
+    QString powershell, python, git, winget, vsInstaller, brew;
     QString packageManager;
     QStringList packageArgs;
     // Linux hosts without a compiler toolchain (SteamOS and other image-based
@@ -521,11 +524,15 @@ class Wizard final : public QWidget {
         process.setProcessEnvironment(environment);
         python = locate("python3");
         git = locate("git");
+        brew = locate("brew");
         const bool basePython = verifyPython(python, "import sys, platform, venv, ensurepip; "
                                              "assert sys.version_info >= (3, 10) and platform.machine() == 'arm64'");
         const bool compiler = succeeds("/usr/bin/xcode-select", {"-p"}) && !locate("clang++").isEmpty();
-        const bool libraries = !locate("brew").isEmpty() && !locate("sdl2-config").isEmpty() &&
-                               !locate("glslangValidator").isEmpty() && !locate("spirv-cross").isEmpty();
+        QStringList missingTools;
+        if (brew.isEmpty()) missingTools.append(QStringLiteral("brew"));
+        for (const auto* tool : {"sdl2-config", "glslangValidator", "spirv-cross"}) {
+            if (locate(QLatin1String(tool)).isEmpty()) missingTools.append(QLatin1String(tool));
+        }
         const QDir dir(root());
         const bool checkout = !root().isEmpty() && hasSources(dir);
         const bool gitCheckout = checkout && dir.exists(".git");
@@ -540,25 +547,36 @@ class Wizard final : public QWidget {
         submodules->setVisible(gitCheckout);
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
         setup->setEnabled(supported && sources && basePython);
-        prepare->setEnabled(supported && sources && (tools || setup->isEnabled()) && compiler && libraries &&
-                            !existingDist && controlFiles.isValid() && hasInputs());
+        const bool canSetUp = supported && !ready;
+        macXcodeInstall->setVisible(canSetUp && !compiler);
+        macHomebrewPage->setVisible(canSetUp && compiler && brew.isEmpty());
+        macDependenciesInstall->setVisible(canSetUp && compiler && !brew.isEmpty() &&
+                                          (!missingTools.isEmpty() || (!tools && !basePython)));
         const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
         status.setText(T("%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4\n"
                          "Build sources %5 | local Python environment %6")
-                           .arg(QSysInfo::prettyProductName(), mark(compiler), mark(libraries), mark(basePython),
+                           .arg(QSysInfo::prettyProductName(), mark(compiler), mark(missingTools.isEmpty()), mark(basePython),
                                 mark(sources), mark(tools)));
-        QString problem;
+        QStringList problems;
         if (!supported)
-            problem = T("This preview requires a Mac with Apple Silicon.");
+            problems.append(T("This preview requires a Mac with Apple Silicon."));
         else if (!sources)
-            problem = T("Choose your checkout and initialize its submodules in Advanced options.");
+            problems.append(gitCheckout ? T("Choose your checkout and initialize its submodules in Advanced options.")
+                                        : T("Select the extracted build-files folder in Advanced options."));
         else if (existingDist && !ready)
-            problem = T("Move the incomplete dist folder aside before preparing another copy.");
+            problems.append(T("Move the incomplete dist folder aside before preparing another copy."));
         else if (!controlFiles.isValid())
-            problem = T("BuzzSetup needs a writable temporary folder.");
-        else if (!compiler || !libraries || !basePython)
-            problem = T("Install Xcode Command Line Tools and the Homebrew dependencies listed in README-macOS.txt.");
-        showState(ready, problem);
+            problems.append(T("BuzzSetup needs a writable temporary folder."));
+        else {
+            if (!compiler)
+                problems.append(T("Install Xcode Command Line Tools with xcode-select --install."));
+            if (!missingTools.isEmpty())
+                problems.append(T("Missing tools: %1.").arg(missingTools.join(", ")));
+            if (!tools && !basePython)
+                problems.append(T("Install Homebrew Python 3.10 or later for Apple Silicon."));
+        }
+        prepare->setEnabled(!ready && problems.isEmpty() && hasInputs());
+        showState(ready, problems.join('\n'));
     }
 
     void refresh() {
@@ -749,6 +767,11 @@ class Wizard final : public QWidget {
         process.start(program, args);
     }
 
+    void keyDownloadFailed(const QString& message) {
+        done(message);
+        guidance->setText(message);
+    }
+
     void fetchKeySource(KeySource source, std::function<void(QByteArray)> next) {
         QNetworkRequest request{QUrl(source.url)};
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -763,34 +786,39 @@ class Wizard final : public QWidget {
         });
         connect(reply, &QNetworkReply::finished, this, [this, reply, source, next = std::move(next)] {
             reply->deleteLater();
-            if (reply->error() != QNetworkReply::NoError ||
-                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
-                done(T("Could not download the PS3 key sources. Retry or browse for a local key file."));
+            const auto statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (reply->error() != QNetworkReply::NoError || statusCode != 200) {
+                const auto reason = reply->error() == QNetworkReply::NoError
+                    ? QStringLiteral("HTTP %1").arg(statusCode) : reply->errorString();
+                keyDownloadFailed(T("Could not download the PS3 key sources. Retry or browse for a local key file.") +
+                                  QLatin1Char('\n') + reason);
                 return;
             }
             auto bytes = reply->readAll();
             if (bytes.size() != source.size ||
                 QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex() != source.sha256) {
-                done(T("The PS3 key source did not match the verified download. Browse for a local key file."));
+                keyDownloadFailed(T("The PS3 key source did not match the verified download. Browse for a local key file."));
                 return;
             }
             next(std::move(bytes));
         });
     }
 
-    void downloadKeys() {
+    void downloadKeys(std::function<void()> onSuccess = {}) {
         if (busy || root().isEmpty() || !hasSources(QDir(root()))) return;
         begin(T("Downloading shared PS3 keys…"));
-        fetchKeySource(systemKeys, [this](QByteArray database) {
-            fetchKeySource(firmwareHmac, [this, database = std::move(database)](QByteArray hmac) {
+        fetchKeySource(systemKeys, [this, onSuccess = std::move(onSuccess)](QByteArray database) {
+            fetchKeySource(firmwareHmac, [this, database = std::move(database), onSuccess](QByteArray hmac) {
                 try {
                     const auto output = QDir(root()).filePath(downloadedKeysPath);
                     prepare::atomicWrite(root(), output, prepare::systemKeyFile(database, hmac));
                     keys->setText(QDir::toNativeSeparators(output));
                     done(T("PS3 key file downloaded and selected."), true);
                 } catch (const std::exception& error) {
-                    done(QString::fromUtf8(error.what()));
+                    keyDownloadFailed(QString::fromUtf8(error.what()));
+                    return;
                 }
+                if (onSuccess && prepare->isEnabled()) onSuccess();
             });
         });
     }
@@ -833,6 +861,12 @@ class Wizard final : public QWidget {
     }
 
     void startPreparation() {
+        const QFileInfo firmwareFile(firmware->text());
+        if (macHost && keys->text().isEmpty() && firmwareFile.isFile() &&
+            firmwareFile.suffix().compare(QStringLiteral("pup"), Qt::CaseInsensitive) == 0) {
+            downloadKeys([this] { startPreparation(); });
+            return;
+        }
         QStringList args{root() + "/tools/prepare-game.py", "--dist", "--game",
                          QDir::toNativeSeparators(QFileInfo(game->text()).absoluteFilePath()),
                          "--firmware", QDir::toNativeSeparators(QFileInfo(firmware->text()).absoluteFilePath())};
@@ -909,6 +943,30 @@ class Wizard final : public QWidget {
     }
 
 public:
+    void smokePrepare(const QString& gamePath, const QString& firmwarePath) {
+        game->setText(gamePath);
+        firmware->setText(firmwarePath);
+        recheck.stop();
+        refresh();
+        prepare->click();
+        if (!busy) {
+            qCritical().noquote() << guidance->text() << '\n' << status.text();
+            QCoreApplication::exit(1);
+            return;
+        }
+        auto* completionCheck = new QTimer(this);
+        connect(completionCheck, &QTimer::timeout, this, [this] {
+            if (busy) return;
+            qInfo().noquote() << log.toPlainText();
+            QCoreApplication::exit(0);
+        });
+        completionCheck->start(100);
+        QTimer::singleShot(8 * 60 * 1000, this, [this] {
+            qCritical().noquote() << guidance->text() << '\n' << log.toPlainText();
+            QCoreApplication::exit(1);
+        });
+    }
+
     explicit Wizard(std::function<void(const QRect&)> reopenWindow) : reopen(std::move(reopenWindow)) {
         setObjectName("wizard");
         setWindowTitle("Buzz! Quiz World");
@@ -1011,6 +1069,17 @@ public:
         prepareCard->addWidget(&progress);
         auto* dependencies = new QVBoxLayout;
         prepareCard->addLayout(dependencies);
+        macXcodeInstall = button(*dependencies, T("Install Xcode Command Line Tools"), [this] {
+            start("/usr/bin/xcode-select", {"--install"});
+        });
+        macHomebrewPage = button(*dependencies, T("Open Homebrew installation instructions"), [this] {
+            openPage(QUrl("https://brew.sh/"));
+        });
+        macDependenciesInstall = button(*dependencies, T("Install macOS build dependencies"), [this] {
+            details.setChecked(true);
+            start(brew, {"install", "python", "sdl2-compat", "glslang", "spirv-cross"});
+        });
+        for (auto* control : {macXcodeInstall, macHomebrewPage, macDependenciesInstall}) control->hide();
         auto* actions = new QHBoxLayout;
         prepareCard->addLayout(actions);
 
@@ -1045,7 +1114,12 @@ public:
         status.setTextFormat(Qt::PlainText);
         status.setObjectName("muted");
         advancedForm->addWidget(&status);
-        check = button(*advancedForm, T("Recheck system tools"), [this] { refresh(); });
+        check = button(*advancedForm, T("Recheck system tools"), [this] {
+            recheck.stop();
+            refresh();
+            const auto time = QLocale().toString(QTime::currentTime(), QLocale::LongFormat);
+            status.setText(QStringLiteral("%1 %2\n%3").arg(T("Completed."), time, status.text()));
+        });
         submodules = button(*advancedForm, T("Download source submodules"), [this] {
             start(git, {"submodule", "update", "--init", "--recursive"});
         });
@@ -1174,7 +1248,8 @@ public:
         recheck.setInterval(250);
         connect(&recheck, &QTimer::timeout, this, [this] { refresh(); });
         connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-            if (state == Qt::ApplicationActive && recheckSystem->isVisible() && !busy)
+            if (state == Qt::ApplicationActive && !busy &&
+                (recheckSystem->isVisible() || macXcodeInstall->isVisible() || macHomebrewPage->isVisible()))
                 recheck.start();
         });
         for (auto* field : {project, game, firmware})
@@ -1212,15 +1287,23 @@ int runPreparationWizard(int argc, char** argv) {
     applyLanguage(savedLanguage());
     QFile stylesheet(":/setup/wizard.qss");
     const auto style = stylesheet.open(QIODevice::ReadOnly) ? QString::fromUtf8(stylesheet.readAll()) : QString();
+    const auto args = app.arguments();
+    const auto smokeIndex = args.indexOf(QStringLiteral("--smoke-prepare"));
+    if (smokeIndex >= 0 && args.size() != smokeIndex + 3) return 2;
     std::function<void(const QRect&)> open = [&](const QRect& geometry) {
         auto* wizard = new Wizard(open);
         wizard->setAttribute(Qt::WA_DeleteOnClose);
         wizard->setStyleSheet(style);
         if (geometry.isValid()) wizard->setGeometry(geometry);
         wizard->show();
+        if (smokeIndex >= 0) {
+            QTimer::singleShot(0, wizard, [wizard, &args, smokeIndex] {
+                wizard->smokePrepare(args[smokeIndex + 1], args[smokeIndex + 2]);
+            });
+        }
     };
     open({});
-    if (app.arguments().contains("--smoke"))
+    if (args.contains("--smoke"))
         QTimer::singleShot(0, &app, &QCoreApplication::quit);
     return app.exec();
 }

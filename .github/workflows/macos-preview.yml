@@ -1,7 +1,7 @@
 name: macOS ARM64 preview
 on:
   push:
-    branches: [feature/macos-arm64]
+    branches: [feature/macos-arm64, 'fix/macos-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           python-version: '3.12'
       - name: Install native dependencies and Qt
         run: |
-          brew install ninja openssl@3
+          brew install ninja openssl@3 python sdl2-compat glslang spirv-cross
           python -m pip install aqtinstall==3.3.0
           python -m aqt install-qt -O "$RUNNER_TEMP/qt" mac desktop 6.8.3 clang_64 --archives qtbase qttools
           echo "QT_ROOT=$RUNNER_TEMP/qt/6.8.3/macos" >> "$GITHUB_ENV"
@@ -70,6 +70,39 @@ jobs:
             test -f "$bundle/Contents/PlugIns/platforms/libqcocoa.dylib"
             (cd "$RUNNER_TEMP" && env -i HOME="$HOME" PATH=/usr/bin:/bin "$binary" --smoke -platform cocoa)
           done
+      - name: Verify key download and preparation from the extracted ZIP
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          test "$(uname -m)" = arm64
+          package="$RUNNER_TEMP/preview-smoke/BuzzPrepare"
+          fixtures="$RUNNER_TEMP/First run fixtures"
+          mkdir -p "$fixtures"
+          printf 'Synthetic ISO for the preparation smoke test\n' > "$fixtures/game.iso"
+          printf 'Synthetic firmware for the preparation smoke test\n' > "$fixtures/PS3UPDAT.PUP"
+          binary="$package/BuzzSetup.app/Contents/MacOS/BuzzSetup"
+          log="$RUNNER_TEMP/buzz-prepare-smoke.log"
+          cd "$RUNNER_TEMP"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin "$binary" -platform cocoa \
+            --smoke-prepare "$fixtures/game.iso" "$fixtures/PS3UPDAT.PUP" 2>&1 | tee "$log"
+
+          # The packaged importer validates the automatically selected keys
+          # before starting a session. The synthetic ISO then stops extraction.
+          grep -Fx '=== extract ISO ===' "$log"
+          grep -F 'Preparation stopped: Cannot read the disc filesystem:' "$log"
+          python - "$package/build-files" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1]).resolve()
+          downloaded = root / "runtime/keys/downloaded/ps3.keys"
+          keys = json.loads(downloaded.read_text(encoding="utf-8"))
+          assert keys["format"] == 1 and len(bytes.fromhex(keys["named"]["pup_hmac"])) == 64
+          ledger, = (root / "runtime/setup/sessions").glob("*/state.json")
+          inputs = json.loads(ledger.read_text(encoding="utf-8"))["inputs"]
+          assert Path(inputs["keys"]).resolve() == downloaded
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: BuzzPrepare-macos-arm64
