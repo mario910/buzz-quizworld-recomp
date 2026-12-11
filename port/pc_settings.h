@@ -17,7 +17,12 @@ struct Preferences {
     // Controller button icons beside the answer boards (port/answer_hints.h). Live.
     bool button_hints = true;
     std::optional<unsigned> studio_effects; // Unset inherits BUZZ_STUDIO_DETAIL.
-    bool fullscreen = false; // Borderless at the desktop resolution of the window's monitor.
+    // Borderless on the window's monitor. Existing preferences override this default.
+#ifdef __APPLE__
+    bool fullscreen = true;
+#else
+    bool fullscreen = false;
+#endif
     // Windowed client size in physical pixels. 0x0 keeps the backend's own
     // default size; the backend shrinks it to fit the monitor's work area.
     unsigned window_width = 0, window_height = 0;

@@ -48,9 +48,12 @@ if(WIN32)
     target_link_libraries(BuzzSetup PRIVATE buzz_prepare_wizard)
     install(TARGETS BuzzSetup RUNTIME DESTINATION bin)
 elseif(APPLE)
-    qt_add_executable(BuzzSetup MACOSX_BUNDLE src/setup_main.cpp src/wizard.qrc)
+    set(setup_icon src/buzz-setup.icns)
+    set_source_files_properties(${setup_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    qt_add_executable(BuzzSetup MACOSX_BUNDLE src/setup_main.cpp src/wizard.qrc ${setup_icon})
     target_link_libraries(BuzzSetup PRIVATE buzz_prepare_wizard)
     set_target_properties(BuzzSetup PROPERTIES
+        MACOSX_BUNDLE_ICON_FILE buzz-setup.icns
         MACOSX_BUNDLE_GUI_IDENTIFIER io.github.mario910.buzzsetup
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${BUZZ_PREPARE_VERSION}")
     install(TARGETS BuzzSetup BUNDLE DESTINATION .)

@@ -7,6 +7,12 @@ later launches of the same version. Each workspace holds its prepared game
 and runtime data. Keep BuzzQuestionStudio.app next to BuzzSetup.app to
 open it from within BuzzSetup.
 
+The game starts in full screen. Use Display > Full Screen or
+Control-Command-F to switch between full screen and a window. Use
+Phone Buzzers > Host Phone Buzzers, or Control-Command-B, to let phones on
+the same network join. Open the address shown in the Phone Buzzers menu
+on each phone.
+
 Select your own PS3 disc image or game folder and firmware. Select Prepare
 game, then Play Buzz! when preparation completes.
 

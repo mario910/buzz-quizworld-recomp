@@ -245,6 +245,7 @@ class Wizard final : public QWidget {
     QPushButton* updateGame{};
     QProcess process;
     QTimer recheck;
+    QTimer macInstallerCheck;
     QTemporaryDir controlFiles;
     QSpinBox jobs;
     QCheckBox upscaler{T("Download the optional Real-ESRGAN texture upscaler")};
@@ -588,9 +589,11 @@ class Wizard final : public QWidget {
         python = locate("python3");
         git = locate("git");
         brew = locate("brew");
-        const bool basePython = verifyPython(python, "import sys, platform, venv, ensurepip; "
-                                             "assert sys.version_info >= (3, 10) and platform.machine() == 'arm64'");
-        const bool compiler = succeeds("/usr/bin/xcode-select", {"-p"}) && !locate("clang++").isEmpty();
+        // The system python and clang shims can open Apple's installer on a clean Mac.
+        const bool compiler = succeeds("/usr/bin/xcode-select", {"-p"}) &&
+            succeeds("/usr/bin/xcrun", {"--find", "clang++"});
+        const bool basePython = compiler && verifyPython(python, "import sys, platform, venv, ensurepip; "
+                                                         "assert sys.version_info >= (3, 10) and platform.machine() == 'arm64'");
         QStringList missingTools;
         if (brew.isEmpty()) missingTools.append(QStringLiteral("brew"));
         for (const auto* tool : {"sdl2-config", "glslangValidator", "spirv-cross"}) {
@@ -654,10 +657,12 @@ class Wizard final : public QWidget {
         showState(ready, problems.join('\n'));
         if (macInstalling != MacPrerequisite::None && macInstalling != macPrerequisite) {
             macInstalling = MacPrerequisite::None;
+            macInstallerCheck.stop();
             if (macPrerequisite != MacPrerequisite::None)
                 QTimer::singleShot(0, this, [this] { installMacDependencies(); });
         } else if (macInstalling == MacPrerequisite::Xcode || macInstalling == MacPrerequisite::Homebrew) {
             guidance->setText(T("Finish the macOS installation window, then return to BuzzSetup."));
+            if (!macInstallerCheck.isActive()) macInstallerCheck.start();
         }
     }
 
@@ -908,7 +913,10 @@ class Wizard final : public QWidget {
     void done(const QString& result, bool success = false) {
         log.appendPlainText(result);
         if (auto next = std::exchange(afterSuccess, nullptr); next && success) next();
-        if (!success) macInstalling = MacPrerequisite::None;
+        if (!success) {
+            macInstalling = MacPrerequisite::None;
+            macInstallerCheck.stop();
+        }
         busy = false;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, update, resume}) field->setEnabled(true);
@@ -941,6 +949,7 @@ class Wizard final : public QWidget {
                              T("Could not open the Homebrew installer."));
         } catch (const std::exception& error) {
             macInstalling = MacPrerequisite::None;
+            macInstallerCheck.stop();
             const auto message = QString::fromUtf8(error.what());
             log.appendPlainText(message);
             guidance->setText(message);
@@ -1411,6 +1420,8 @@ public:
         recheck.setSingleShot(true);
         recheck.setInterval(250);
         connect(&recheck, &QTimer::timeout, this, [this] { refresh(); });
+        macInstallerCheck.setInterval(3000);
+        connect(&macInstallerCheck, &QTimer::timeout, this, [this] { refresh(); });
         connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
             if (state == Qt::ApplicationActive && !busy &&
                 (recheckSystem->isVisible() || macDependenciesInstall->isVisible()))

@@ -25,6 +25,10 @@ int main(){try {
 #endif
     check(!fs::exists(file));
     check(buzz_pc_runtime_init()&&buzz_pc_requested_preferences().fps_limit==30&&ps3_host_get_frame_limit()==30);
+    check(!buzz_pc_requested_preferences().phone_buzzers);
+#ifdef __APPLE__
+    check(buzz_pc_requested_preferences().fullscreen && ps3_host_get_fullscreen()==1);
+#endif
     check(!fs::exists(file));
     {std::ofstream out(file,std::ios::binary);out<<buzz_pc::serialize(p);}
     check(buzz_pc_runtime_init());
