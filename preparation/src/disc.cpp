@@ -60,7 +60,7 @@ QByteArray readDiscKey(const QString &path) {
 
 DiscImage::DiscImage(const QString &path, const QByteArray &key) : file_(path), key_(key) {
     require(QFileInfo(path).isFile(), "Expected a regular game ISO file.");
-    require(file_.open(QIODevice::ReadOnly), "Cannot open game ISO.");
+    require(openInput(file_), "Cannot open game ISO.");
     originalSize_ = file_.size();
     require(originalSize_ >= 18 * qint64(Block) && quint64(originalSize_) <= MaxGame,
             "Game ISO is truncated or exceeds 64 GiB.");

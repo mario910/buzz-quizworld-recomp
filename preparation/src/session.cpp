@@ -49,11 +49,12 @@ void Inputs::validate() const {
     for (const auto &path : {game, firmware})
         require(!path.isEmpty() && QFileInfo(path).isAbsolute() && QFileInfo::exists(path),
                 "Choose absolute paths to a game ISO/dump and firmware PUP/dev_flash.");
-    require(QFileInfo(game).isDir() || QFileInfo(game).suffix().compare("iso", Qt::CaseInsensitive) == 0,
+    require(QFileInfo(game).isDir() || isInputDescriptor(game) ||
+                QFileInfo(game).suffix().compare("iso", Qt::CaseInsensitive) == 0,
             "Game input must be an ISO or a dump directory.");
     if (!discKeyFile.isEmpty())
         require(QFileInfo(game).isFile(), "A disc key file requires a game ISO.");
-    require(QFileInfo(firmware).isDir() ||
+    require(QFileInfo(firmware).isDir() || isInputDescriptor(firmware) ||
                 QFileInfo(firmware).suffix().compare("pup", Qt::CaseInsensitive) == 0,
             "Firmware input must be a PUP or dev_flash directory.");
     if (!keys.isEmpty())

@@ -488,10 +488,21 @@ gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain 
 On the Thor, from the EU 1.00 retail ISO (7.9 GB) and firmware, preparation
 took 12.5 minutes (4 fingerprinting, 4.5 extracting, 2.5 generating) and the
 module build 381 s. All 189 workspace files are byte-identical to the PC's
-BuzzPrepare output. The menu ran at 30.00 FPS and 249.2% CPU. The picker path
-(`/proc/self/fd`) is not yet tested on the device; the unattended run used
-files in the app's external folder. The Thor runs SELinux permissive, so an
-enforcing phone may still show differences.
+BuzzPrepare output. The menu ran at 30.00 FPS and 249.2% CPU. That run used
+files in the app's external folder and a device with permissive SELinux.
+
+A Galaxy S21 Ultra (Exynos 2100, Mali-G78 r38p0, Android 15, SELinux enforcing)
+covers the rest: files chosen in the system picker, preparation in about 12
+minutes and a module build of 816 s. Two Mali differences are handled in the
+Vulkan backend (`cmake/BuzzVulkanUpload.cmake`):
+
+- No BC textures: BC1-3 are decoded to RGBA8 at upload
+  (`port/vulkan_bc_fallback.h`, test `tests/bc-decode-test.c`).
+- A render pass with more than about 3700 vertices loses or misplaces triangles
+  of its first draw. On Arm GPUs a merged pass stops at 2048 vertices or
+  128 KiB (`port/vulkan_pass_budget.h`); other GPUs keep unlimited passes.
+
+The menu does not hold 30 FPS there: the phone lowers its CPU clocks when warm.
 
 The release shell builds from the checked-in PPU ABI template and SDK HLE
 sources. The workspace-based split build can generate updated module recipes
