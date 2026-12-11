@@ -1,6 +1,7 @@
 // EXE-owned defaults, installed before constructors cache getenv() options.
 #include <cstdio>
 #include <cstdlib>
+#include "runtime_defaults.h"
 
 #ifndef BUZZ_RUNTIME_DEFAULTS
 #define BUZZ_RUNTIME_DEFAULTS 0
@@ -84,7 +85,20 @@ int install_defaults() {
     return 0;
 }
 
-#ifdef _MSC_VER
+#if defined(__APPLE__) && defined(BUZZ_STANDALONE)
+}
+// Mach-O can run a different object's C++ initializers before this file's
+// constructor. The first native option reader must see the same defaults as
+// main, including when job_corpus.cpp is the first caller.
+void buzz_ensure_runtime_defaults() {
+    static const int result = install_defaults();
+    if (result) std::abort();
+}
+namespace {
+__attribute__((constructor(101))) void initialize() {
+    buzz_ensure_runtime_defaults();
+}
+#elif defined(_MSC_VER)
 // MSVC exe_common.inl initializes the narrow environment in .CRT$XIAA.
 // XIB follows that initialization and precedes ALL .CRT$XC* C++ constructors
 // (including clang __attribute__((constructor)) in the linked runtime).

@@ -177,6 +177,17 @@ the checks in each adapter. For a baseline build, run
 `toolenv/bin/python tools/build-linux.py build --profile custom` in the
 prepared workspace.
 
+On macOS the first geometry option read installs the embedded defaults,
+even if another translation unit's constructor runs before the usual startup
+hook. To verify a prepared ARM64 desktop build, run
+`./BuzzQuizWorldRecomp --runtime-defaults` and check stderr for
+`[stagef] mode=1`, `[geometry-job] mode=1` and
+`[geometry-job] host pipeline=1`. The table on stdout alone cannot detect
+an earlier cached setting. Explicit environment values still win. For
+a reference comparison use `BUZZ_STAGEF=0 BUZZ_GEOMETRY_JOB=0`. Use
+`BUZZ_GEOMETRY_JOB=2` for the slower paired geometry I/O check outside
+timed runs.
+
 Metal releases a guest texture-read label once the engine owns the staged
 draw inputs. Backend completion labels, reports, references and readbacks
 still wait for the GPU. Set `BUZZ_METAL_RETIRE_TEXTURE_LABELS=0` for a controlled

@@ -65,6 +65,19 @@ for overrides in ({}, {"BUZZ_STUDIO_DETAIL": "original", "BUZZ_PRESENT_HOLD_MS":
         assert f"{key}={value}" in output.splitlines()
 
 if sys.platform == "darwin":
+    # On Mach-O the table can be correct by main() even when an earlier
+    # constructor cached the reference path. Check the actual consumer too.
+    for mode in (None, "0"):
+        options = dict(env)
+        options.pop("BUZZ_FUNCTION_CHECK", None)
+        options.pop("BUZZ_STAGEF", None)
+        if mode is not None:
+            options["BUZZ_STAGEF"] = mode
+        probe = subprocess.run([exe, "--runtime-defaults"], env=options,
+                               capture_output=True, text=True, check=True)
+        assert f"BUZZ_STAGEF={mode or '1'}" in probe.stdout.splitlines()
+        assert ("[stagef] mode=1 " in probe.stderr) == (mode is None), probe.stderr
+
     from launcher.setup_pipeline import publish_distribution
 
     fixture = build / "distribution fixture"
