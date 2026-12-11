@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <thread>
@@ -33,9 +34,23 @@ void buzz_input_init(){}
 unsigned buzz_input_players(){return 8;}
 void buzz_input_key(uint32_t,int){}
 uint64_t buzz_input_poll(uint32_t){return buzz_input::bits(0,1)|buzz_input::bits(7,16);}
+void buzz_input_lights(unsigned, uint8_t){}
 static std::atomic<unsigned> completions{0};
+static DWORD callback_thread_id;
+static HANDLE callback_thread;
 static uint64_t callback_status,callback_size;
-static void completed(ppu_context* c){assert(vm_read32(c->gpr[13]-0x7000)==0x01234567);callback_status=c->gpr[3];callback_size=c->gpr[4];completions.fetch_add(1);}
+static void completed(ppu_context* c){
+    assert(vm_read32(c->gpr[13]-0x7000)==0x01234567);
+    callback_status=c->gpr[3];
+    callback_size=c->gpr[4];
+    callback_thread_id=GetCurrentThreadId();
+    completions.fetch_add(1);
+}
+static void check_worker_stopped(){
+    assert(WaitForSingleObject(callback_thread, 0)==WAIT_OBJECT_0);
+    CloseHandle(callback_thread);
+    puts("PASS: virtual buzzer worker joined during exit");
+}
 extern "C" const func_entry function_table[]={{0x123456,completed,"synthetic callback"}};
 extern "C" const uint64_t function_table_count=1;
 void buzz_register_virtual_buzzer();
@@ -50,6 +65,9 @@ int main(){
     _putenv_s("BUZZ_NO_VIRTUAL_BUZZER","");_putenv_s("BUZZ_SCRIPT","");
     vm_base=static_cast<uint8_t*>(VirtualAlloc(nullptr,0x1000000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));assert(vm_base);
     g_vm_stack_alloc.next_addr=0xa00000;g_vm_stack_alloc.region_end=0xe00000;
+    // Exit handlers run in reverse registration order. Check immediately after
+    // the adapter's handler, before the callback table is destroyed.
+    assert(std::atexit(check_worker_stopped)==0);
     buzz_register_virtual_buzzer();
     const auto d1=call(0x2fb08e1e,1,0,1),d2=call(0x2fb08e1e,2,0,1);
     assert(d1&&d2==d1+0x100&&!memcmp(vm_base+d1,vm_base+d2,52));
@@ -73,9 +91,9 @@ int main(){
     assert(call(0x9763e962,pipe2)==0);
     assert(call(0x0f411262,pipe2,0x60010,5,0x50000)==0x8011000d);
     count=completions.load();assert(call(0x0f411262,pipe1,0x60000,5,0x50000)==0);await(count);
+    callback_thread=OpenThread(SYNCHRONIZE, FALSE, callback_thread_id);
+    assert(callback_thread);
     call(0x35f22ac3);
     puts("PASS: two USB devices, descriptors/location/private state/pipe isolation, P1/P8 reports, serial and close");fflush(stdout);
-    // Production owns a detached worker for process lifetime. Don't run static
-    // destructors underneath it in this synthetic standalone process.
-    ExitProcess(0);
+    return 0;
 }
