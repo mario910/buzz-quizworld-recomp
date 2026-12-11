@@ -7,6 +7,9 @@ later launches of the same version. Each workspace holds its prepared game
 and runtime data. Keep BuzzQuestionStudio.app next to BuzzSetup.app to
 open it from within BuzzSetup.
 
+Press Esc in the game to open Game Settings for volume, the frame rate limit,
+full screen and phone buzzers. Esc closes the panel.
+
 The game starts in full screen. Use Display > Full Screen or
 Control-Command-F to switch between full screen and a window. Use
 Phone Buzzers > Host Phone Buzzers, or Control-Command-B, to let phones on

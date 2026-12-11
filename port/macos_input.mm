@@ -4,6 +4,7 @@
 #include "buzzer_input.h"
 #include "buzzer_sdl.h"
 #include "pc_runtime.h"
+#include "../ps3recomp/libs/system/cellSysutil.h"
 
 namespace {
 int sdl_key(unichar key) {
@@ -28,6 +29,136 @@ int sdl_key(unichar key) {
     }
 }
 }
+
+@interface BuzzMacSettings : NSObject <NSWindowDelegate>
+@property(nonatomic, readonly) BOOL visible;
+- (instancetype)initWithGameWindow:(NSWindow*)window;
+- (void)open:(id)sender;
+- (void)cancel:(id)sender;
+@end
+
+@implementation BuzzMacSettings {
+    NSWindow* gameWindow;
+    NSPanel* panel;
+    NSSlider* volume;
+    NSPopUpButton* frameLimit;
+    NSButton* fullscreen;
+    NSButton* phoneHost;
+    NSTextField* errorLabel;
+}
+
+- (instancetype)initWithGameWindow:(NSWindow*)window {
+    if ((self = [super init])) gameWindow = window;
+    return self;
+}
+
+- (BOOL)visible {
+    return panel.isVisible;
+}
+
+- (void)buildPanel {
+    panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 420, 238)
+                                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+                                        backing:NSBackingStoreBuffered defer:NO];
+    panel.title = @"Game Settings";
+    panel.delegate = self;
+    panel.releasedWhenClosed = NO;
+
+    volume = [NSSlider sliderWithValue:100 minValue:0 maxValue:100 target:nil action:nil];
+    [volume setAccessibilityLabel:@"Volume"];
+    frameLimit = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [frameLimit addItemsWithTitles:@[@"30 FPS", @"60 FPS", @"Unlimited"]];
+    [frameLimit setAccessibilityLabel:@"Frame rate limit"];
+    fullscreen = [NSButton checkboxWithTitle:@"Full Screen" target:nil action:nil];
+    phoneHost = [NSButton checkboxWithTitle:@"Host Phone Buzzers" target:nil action:nil];
+
+    errorLabel = [NSTextField wrappingLabelWithString:@""];
+    errorLabel.textColor = NSColor.systemRedColor;
+    errorLabel.hidden = YES;
+
+    NSButton* cancel = [NSButton buttonWithTitle:@"Cancel" target:self action:@selector(cancel:)];
+    NSButton* save = [NSButton buttonWithTitle:@"Save Settings" target:self action:@selector(save:)];
+    save.keyEquivalent = @"\r";
+    NSStackView* buttons = [NSStackView stackViewWithViews:@[cancel, save]];
+    NSStackView* frames = [NSStackView stackViewWithViews:@[
+        [NSTextField labelWithString:@"Frame rate limit"], frameLimit]];
+    NSStackView* volumes = [NSStackView stackViewWithViews:@[
+        [NSTextField labelWithString:@"Volume"], volume]];
+    [volume.widthAnchor constraintEqualToConstant:192].active = YES;
+    NSStackView* stack = [NSStackView stackViewWithViews:@[
+        volumes, frames, fullscreen, phoneHost, errorLabel, buttons]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = 12;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    NSView* content = panel.contentView;
+    [content addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-24],
+        [stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:20]]];
+}
+
+- (void)open:(id)sender {
+    (void)sender;
+    NSWindow* parent = gameWindow;
+    if (!parent || panel.isVisible) return;
+    if (!panel) [self buildPanel];
+
+    const auto prefs = buzz_pc_requested_preferences();
+    volume.integerValue = prefs.volume_percent;
+    for (NSInteger i = 0; i < frameLimit.numberOfItems; ++i) {
+        if (prefs.fps_limit == buzz_pc::frame_limit_presets[i]) [frameLimit selectItemAtIndex:i];
+    }
+    fullscreen.state = prefs.fullscreen ? NSControlStateValueOn : NSControlStateValueOff;
+    phoneHost.state = prefs.phone_buzzers ? NSControlStateValueOn : NSControlStateValueOff;
+    errorLabel.hidden = YES;
+
+    const NSRect frame = parent.frame;
+    const NSRect dialog = panel.frame;
+    [panel setFrameOrigin:NSMakePoint(NSMidX(frame) - NSWidth(dialog) / 2,
+                                     NSMidY(frame) - NSHeight(dialog) / 2)];
+    buzz_input_capture(true);
+    cellSysutilBroadcastEvent(CELL_SYSUTIL_SYSTEM_MENU_OPEN, 0);
+    cellSysutilBroadcastEvent(CELL_SYSUTIL_DRAWING_BEGIN, 0);
+    [parent addChildWindow:panel ordered:NSWindowAbove];
+    [panel makeKeyAndOrderFront:nil];
+    fprintf(stderr, "[pc-menu] macOS settings opened\n");
+}
+
+- (void)cancel:(id)sender {
+    (void)sender;
+    if (!panel.isVisible) return;
+    [gameWindow removeChildWindow:panel];
+    [panel orderOut:nil];
+    [gameWindow makeKeyWindow];
+    cellSysutilBroadcastEvent(CELL_SYSUTIL_DRAWING_END, 0);
+    cellSysutilBroadcastEvent(CELL_SYSUTIL_SYSTEM_MENU_CLOSE, 0);
+    buzz_input_capture(false);
+    fprintf(stderr, "[pc-menu] macOS settings closed\n");
+}
+
+- (void)save:(id)sender {
+    const auto index = frameLimit.indexOfSelectedItem;
+    auto prefs = buzz_pc_requested_preferences();
+    if (index >= 0) prefs.fps_limit = buzz_pc::frame_limit_presets[index];
+    prefs.volume_percent = unsigned(volume.integerValue);
+    prefs.fullscreen = fullscreen.state == NSControlStateValueOn;
+    prefs.phone_buzzers = phoneHost.state == NSControlStateValueOn;
+    const auto result = buzz_pc_apply_preferences(prefs, true);
+    if (!result.accepted) {
+        errorLabel.stringValue = [NSString stringWithUTF8String:result.error.c_str()];
+        errorLabel.hidden = NO;
+        return;
+    }
+    [self cancel:sender];
+}
+
+- (BOOL)windowShouldClose:(id)sender {
+    [self cancel:sender];
+    return NO;
+}
+@end
 
 @interface BuzzMacMenu : NSObject <NSMenuDelegate>
 - (void)toggleFullscreen:(id)sender;
@@ -99,11 +230,13 @@ int sdl_key(unichar key) {
 @end
 
 namespace {
-void install_mac_menu() {
+void install_mac_menu(BuzzMacSettings* settings) {
     static BuzzMacMenu* actions = [BuzzMacMenu new];
     NSMenu* menu = [NSMenu new];
     NSMenuItem* app = [menu addItemWithTitle:@"Buzz! Quiz World" action:nil keyEquivalent:@""];
     app.submenu = [[NSMenu alloc] initWithTitle:@"Buzz! Quiz World"];
+    [app.submenu addItemWithTitle:@"Game Settings..." action:@selector(open:) keyEquivalent:@","].target = settings;
+    [app.submenu addItem:NSMenuItem.separatorItem];
     [app.submenu addItemWithTitle:@"Quit Buzz! Quiz World" action:@selector(closeGame:) keyEquivalent:@"q"].target = actions;
 
     NSMenuItem* display = [menu addItemWithTitle:@"Display" action:nil keyEquivalent:@""];
@@ -126,15 +259,27 @@ void install_mac_menu() {
 
 void buzz_macos_input_start() {
     if (!NSApp) return;
-    install_mac_menu();
+    NSWindow* gameWindow = NSApp.keyWindow ?: NSApp.mainWindow ?: NSApp.windows.firstObject;
+    BuzzMacSettings* settings = [[BuzzMacSettings alloc] initWithGameWindow:gameWindow];
+    install_mac_menu(settings);
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskKeyUp
                                          handler:^NSEvent*(NSEvent* event) {
-        if (!event.window.isKeyWindow || (event.modifierFlags & NSEventModifierFlagCommand))
+        NSWindow* activeWindow = event.window ?: NSApp.keyWindow;
+        if (!activeWindow.isKeyWindow || (event.modifierFlags & NSEventModifierFlagCommand))
             return event;
         NSString* key = event.charactersIgnoringModifiers.lowercaseString;
-        if (key.length != 1) return event;
+        const bool escape = event.keyCode == 53 || [key isEqualToString:@"\x1b"];
+        const bool keyDown = event.type == NSEventTypeKeyDown;
+        if (escape && (settings.visible || activeWindow == gameWindow)) {
+            if (keyDown && !event.isARepeat) {
+                if (settings.visible) [settings cancel:nil];
+                else [settings open:nil];
+            }
+            return nil;
+        }
+        if (settings.visible || activeWindow != gameWindow || key.length != 1) return event;
         const auto code = buzz_sdl_key_code(sdl_key([key characterAtIndex:0]));
-        if (code) buzz_input_key(code, event.type == NSEventTypeKeyDown);
+        if (code) buzz_input_key(code, keyDown);
         return event;
     }];
 }
