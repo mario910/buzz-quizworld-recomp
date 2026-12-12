@@ -44,8 +44,54 @@ if(NOT DEFINED PS3RECOMP_DIR)
 endif()
 get_filename_component(PS3RECOMP_DIR "${PS3RECOMP_DIR}" ABSOLUTE)
 
+option(BUZZ_ANDROID_SHELL_ONLY "Build the Android launcher and runtime without a game workspace" OFF)
+if(BUZZ_ANDROID_SHELL_ONLY AND (NOT ANDROID OR NOT BUZZ_ANDROID_GAME_MODULE OR BUZZ_NATIVE_GENERATION_DIR))
+    message(FATAL_ERROR "The source-only shell requires an Android split build without generated game inputs")
+endif()
+
+set(BUZZ_NATIVE_GENERATION_DIR "" CACHE PATH "Source tree published by BuzzPrepare --generate-game")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    get_filename_component(BUZZ_NATIVE_GENERATION_DIR "${BUZZ_NATIVE_GENERATION_DIR}" ABSOLUTE)
+    set(native_manifest "${BUZZ_NATIVE_GENERATION_DIR}/analysis/game-generation.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${native_manifest}")
+    file(READ "${native_manifest}" native_generation)
+    string(JSON native_format GET "${native_generation}" format)
+    string(JSON native_version GET "${native_generation}" version)
+    string(JSON native_family GET "${native_generation}" family)
+    if(NOT native_format STREQUAL "buzz-native-game-sources" OR NOT native_version STREQUAL "1" OR
+       NOT native_family MATCHES "^quizworld-(eu100|us100|102-verified)$")
+        message(FATAL_ERROR "Unsupported native game generation manifest")
+    endif()
+    foreach(native_output IN ITEMS port/recompiled/ppu_recomp.h port/recompiled/ppu_function_table.cpp
+            port/spu/spu_workloads.c port/spu/jobmods_register.c analysis/mstream-modules/mstream_register.c)
+        if(NOT EXISTS "${BUZZ_NATIVE_GENERATION_DIR}/${native_output}")
+            message(FATAL_ERROR "Missing native generation output: ${native_output}")
+        endif()
+    endforeach()
+endif()
+
 set(RECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/recompiled" CACHE PATH
     "Directory holding the lifter's output: ppu_recomp.h and the lifted sources")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    set(RECOMP_DIR "${BUZZ_NATIVE_GENERATION_DIR}/port/recompiled")
+endif()
+if(BUZZ_ANDROID_SHELL_ONLY)
+    set(RECOMP_DIR "${CMAKE_CURRENT_BINARY_DIR}/shell-abi")
+    set(abi_template "${CMAKE_CURRENT_SOURCE_DIR}/../preparation/src/ppu_templates.inc")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${abi_template}")
+    file(READ "${abi_template}" abi_source)
+    set(abi_start "R\"ppu-template(")
+    string(FIND "${abi_source}" "${abi_start}" abi_begin)
+    string(FIND "${abi_source}" ")ppu-template\";" abi_end)
+    if(abi_begin LESS 0 OR abi_end LESS abi_begin)
+        message(FATAL_ERROR "Could not read the BuzzPrepare PPU ABI template")
+    endif()
+    string(LENGTH "${abi_start}" abi_start_size)
+    math(EXPR abi_begin "${abi_begin} + ${abi_start_size}")
+    math(EXPR abi_size "${abi_end} - ${abi_begin}")
+    string(SUBSTRING "${abi_source}" ${abi_begin} ${abi_size} abi_header)
+    file(CONFIGURE OUTPUT "${RECOMP_DIR}/ppu_recomp.h" CONTENT "${abi_header}" @ONLY)
+endif()
 get_filename_component(RECOMP_DIR "${RECOMP_DIR}" ABSOLUTE)
 
 message(STATUS "ps3recomp SDK:   ${PS3RECOMP_DIR}")
@@ -65,7 +111,7 @@ file(GLOB RECOMP_SOURCES CONFIGURE_DEPENDS
     "${RECOMP_DIR}/*.c"
     "${RECOMP_DIR}/*.cpp"
 )
-if(NOT RECOMP_SOURCES)
+if(NOT RECOMP_SOURCES AND NOT BUZZ_ANDROID_SHELL_ONLY)
     message(FATAL_ERROR
         "${RECOMP_DIR} has a ppu_recomp.h but no .c or .cpp beside it. The "
         "lifted functions and the function table live in those; without them "
@@ -75,8 +121,21 @@ list(LENGTH RECOMP_SOURCES RECOMP_SOURCE_COUNT)
 set(PORT_COMPLETION_SOURCE "" CACHE FILEPATH "Experimental native completion adapter TU")
 if(PORT_COMPLETION_SOURCE)
     get_filename_component(completion_original "${PORT_COMPLETION_SOURCE}" NAME)
-    if(NOT completion_original MATCHES "^ppu_recomp_(013|014|015)\\.cpp$")
+    if(NOT completion_original MATCHES "^ppu_recomp_[0-9]+\\.cpp$")
         message(FATAL_ERROR "Unknown completion adapter source name")
+    endif()
+    # The adapter's profile marker names the executable: the reference lift
+    # places the completion in chunk 013 (EU 1.00), 014 (US 1.00) or 015
+    # (1.02), while BuzzPrepare's native lift chunks it differently.
+    file(STRINGS "${PORT_COMPLETION_SOURCE}" completion_markers REGEX "^#define BUZZ_COMPLETION_(DISC100|US100|UPDATE102) 1$")
+    if(completion_markers MATCHES "US100")
+        set(completion_version us100)
+    elseif(completion_markers MATCHES "DISC100")
+        set(completion_version eu100)
+    elseif(completion_markers MATCHES "UPDATE102" OR completion_original STREQUAL "ppu_recomp_015.cpp")
+        set(completion_version 102)
+    else()
+        message(FATAL_ERROR "Unknown completion adapter profile")
     endif()
     list(REMOVE_ITEM RECOMP_SOURCES "${RECOMP_DIR}/${completion_original}")
     list(APPEND RECOMP_SOURCES "${PORT_COMPLETION_SOURCE}")
@@ -109,7 +168,9 @@ if(PORT_PPU_KERNEL_DIR)
             set(kernel_source "${PORT_PPU_KERNEL_DIR}/${kernel_name}")
             list(APPEND RECOMP_SOURCES "${kernel_source}")
             # The supported x86 disc build already requires AVX2/FMA for SPU jobs.
-            if(MSVC)
+            if(ANDROID)
+                set_property(SOURCE "${kernel_source}" APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=off)
+            elseif(MSVC)
                 set_property(SOURCE "${kernel_source}" APPEND PROPERTY COMPILE_OPTIONS /arch:AVX2 /clang:-ffp-contract=off)
             else()
                 set_property(SOURCE "${kernel_source}" APPEND PROPERTY COMPILE_OPTIONS -mavx2 -mfma -ffp-contract=off)
@@ -150,7 +211,7 @@ if(PORT_VIDEO_SOURCE)
         list(APPEND RECOMP_SOURCES "${video_codec_source}")
     endforeach()
 endif()
-if(PORT_REGIONAL_PPU_SOURCES)
+if(BUZZ_ANDROID_SHELL_ONLY OR PORT_REGIONAL_PPU_SOURCES)
     list(APPEND RECOMP_SOURCES native_ppu_scene.cpp)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         set_property(SOURCE native_ppu_scene.cpp APPEND PROPERTY COMPILE_DEFINITIONS PPU_INLINE_STORES=1)
@@ -166,7 +227,9 @@ if(PORT_REGIONAL_PPU_SOURCES)
         endif()
         list(REMOVE_ITEM RECOMP_SOURCES "${original}")
         list(APPEND RECOMP_SOURCES "${source}")
-        if(MSVC)
+        if(ANDROID)
+            set_property(SOURCE "${source}" APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=off)
+        elseif(MSVC)
             set_property(SOURCE "${source}" APPEND PROPERTY COMPILE_OPTIONS /arch:AVX2 /clang:-ffp-contract=off)
         else()
             set_property(SOURCE "${source}" APPEND PROPERTY COMPILE_OPTIONS -mavx2 -mfma -ffp-contract=off)
@@ -191,7 +254,12 @@ if(ANDROID)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzAndroidSDL.cmake")
     set(BUZZ_EXPERIMENTAL_VULKAN ON CACHE BOOL "" FORCE)
     set(BUZZ_STANDALONE ON CACHE BOOL "" FORCE)
-    set(BUZZ_DISC_COMPLETION ON CACHE BOOL "" FORCE)
+    # Original-disc completion: EU 1.00 and US 1.00.
+    if(completion_version MATCHES "^(eu100|us100)$")
+        set(BUZZ_DISC_COMPLETION ON)
+    else()
+        set(BUZZ_DISC_COMPLETION OFF)
+    endif()
     # These are SPIRV-Tools developer IR-consistency checks after optimizer
     # passes, not shader legalization or Vulkan validation. They can spend
     # seconds rebuilding/comparing def-use maps on the render thread in a
@@ -200,7 +268,11 @@ if(ANDROID)
     set(SPIRV_CHECK_CONTEXT ${BUZZ_ANDROID_SHADER_CONTEXT_CHECKS} CACHE BOOL "" FORCE)
 endif()
 option(BUZZ_EXPERIMENTAL_VULKAN "Developer-only Vulkan game build; keep outside build-windows" OFF)
+option(BUZZ_USE_INSTALLED_VULKAN_DEPS "Use installed Vulkan headers and shader libraries" OFF)
 if(BUZZ_EXPERIMENTAL_VULKAN)
+    if(BUZZ_NATIVE_GENERATION_DIR AND NOT BUZZ_USE_INSTALLED_VULKAN_DEPS)
+        message(FATAL_ERROR "Native game builds require BUZZ_USE_INSTALLED_VULKAN_DEPS=ON and the installed shader libraries")
+    endif()
     if(NOT WIN32 AND NOT ANDROID AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "Buzz Vulkan requires Windows, Linux or Android")
     endif()
@@ -208,7 +280,17 @@ if(BUZZ_EXPERIMENTAL_VULKAN)
         message(FATAL_ERROR "Use build-vulkan-windows: do not replace the tested D3D12 build")
     endif()
     set(PS3RECOMP_RSX_VULKAN ON CACHE BOOL "" FORCE)
-    set(PS3RECOMP_FETCH_VULKAN_DEPS ON CACHE BOOL "" FORCE)
+    if(BUZZ_USE_INSTALLED_VULKAN_DEPS)
+        set(PS3RECOMP_FETCH_VULKAN_DEPS OFF CACHE BOOL "" FORCE)
+        # A release toolchain can supply these once, including SPIRV-Tools'
+        # generated tables. CMake on the player's machine only links them.
+        find_package(glslang 15.1.0 EXACT CONFIG REQUIRED)
+        if(NOT TARGET glslang::glslang OR NOT TARGET glslang::SPIRV OR NOT TARGET SPIRV-Tools-opt)
+            message(FATAL_ERROR "The installed glslang package needs SPIRV-Tools with optimizer support")
+        endif()
+    else()
+        set(PS3RECOMP_FETCH_VULKAN_DEPS ON CACHE BOOL "" FORCE)
+    endif()
 endif()
 add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk"
                  EXCLUDE_FROM_ALL)
@@ -241,7 +323,20 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPpuWordWait.cmake")
 # the canonical every-module table, which is what the toolkit's own boot
 # harness uses.
 set(PORT_PREPARATION_EXECUTABLE "" CACHE FILEPATH "BuzzPrepare host executable for HLE generation")
-if(EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
+# Android builds take the table BuzzPrepare --optimize-game --target
+# android-arm64 wrote into the workspace; the NDK host has no BuzzPrepare.
+set(PORT_HLE_NID_TABLE "" CACHE FILEPATH "Pre-generated HLE NID table (BuzzPrepare --generate-hle-nids)")
+if(BUZZ_NATIVE_GENERATION_DIR AND NOT PORT_PREPARATION_EXECUTABLE AND NOT PORT_HLE_NID_TABLE AND
+   NOT EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
+    message(FATAL_ERROR "Set PORT_PREPARATION_EXECUTABLE to BuzzPrepare for native HLE generation")
+endif()
+if(PORT_HLE_NID_TABLE)
+    if(NOT EXISTS "${PORT_HLE_NID_TABLE}")
+        message(FATAL_ERROR "HLE NID table missing: ${PORT_HLE_NID_TABLE}")
+    endif()
+    set(HLE_NID_TABLE "${PORT_HLE_NID_TABLE}")
+    message(STATUS "HLE NID table:   ${HLE_NID_TABLE}")
+elseif(EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
     set(HLE_NID_TABLE "${RECOMP_DIR}/ppu_hle_nids.cpp")
     message(STATUS "HLE NID table:   ${HLE_NID_TABLE}")
 else()
@@ -303,6 +398,9 @@ set(PS3RECOMP_SCAFFOLD
 # that has not lifted its SPU images yet configures and links without them.
 set(SPU_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spu" CACHE PATH
     "Directory holding the lifted SPU images (<SPU_DIR>/<image>/spu_recomp.c)")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    set(SPU_DIR "${BUZZ_NATIVE_GENERATION_DIR}/port/spu")
+endif()
 option(PORT_ENABLE_SPU "Compile and register the title's lifted SPU images" ON)
 set(PORT_SPU_ISA "sse2" CACHE STRING "Lifted x86 SPU helpers: sse2, sse41, avx2 or experimental avx512")
 set_property(CACHE PORT_SPU_ISA PROPERTY STRINGS sse2 sse41 avx2 avx512)
@@ -312,6 +410,9 @@ endif()
 
 set(PORT_SPU_INPUTS "" CACHE STRING
     "Input files to scan for all embedded SPU ELF programs (semicolon-separated decrypted ELF/PRX/data paths)")
+if(BUZZ_NATIVE_GENERATION_DIR AND PORT_SPU_INPUTS)
+    message(FATAL_ERROR "PORT_SPU_INPUTS conflicts with the generated native SPU sources")
+endif()
 set(SPU_SOURCES "")
 set(PORT_IMAGE39_SOURCE "" CACHE FILEPATH "Experimental checked arithmetic for image 39; empty uses reference")
 set(PORT_IMAGE40_SOURCE "" CACHE FILEPATH "Experimental checked arithmetic for image 40; empty uses reference")
@@ -320,6 +421,9 @@ set(PORT_VIDEO_IDCT_SOURCE "" CACHE FILEPATH "EU 1.00 Sofdec native transform ad
 option(PORT_IMAGE7_COMPARE "Compare Image 7 against its exact oracle on Android" OFF)
 set(PORT_IMAGE36_SOURCE "" CACHE FILEPATH "Image36 lift with scoped native 0x06D8 SIMD (tools/codegen/generate-image36-native.py)")
 set(PORT_MSTREAM_DIR "" CACHE PATH "Lifted runtime-loaded MultiStream modules (tools/codegen/generate-mstream-modules.py); empty interprets them")
+if(BUZZ_NATIVE_GENERATION_DIR)
+    set(PORT_MSTREAM_DIR "${BUZZ_NATIVE_GENERATION_DIR}/analysis/mstream-modules")
+endif()
 set(PORT_AUDIO_ATRAC_SOURCE "" CACHE FILEPATH "Optional hash-checked ATRAC two-block audio adapter; empty retains original")
 set(PORT_AUDIO_COMPRESSOR_SOURCE "" CACHE FILEPATH "Optional hash-pinned local-register compressor lift")
 set(PORT_AUDIO_MIXER_SOURCE "" CACHE FILEPATH "Optional hash-pinned local-register audio mixer lift")
@@ -336,7 +440,11 @@ set(geometry_job_audit_available 0)
 set(geometry_job_native_setup_available 0)
 set(animation_job_available 0)
 set(native_geometry "${SPU_DIR}/buzz_job_6eba/spu_recomp.c")
-if(PORT_ENABLE_SPU AND PORT_SPU_INPUTS)
+if(BUZZ_ANDROID_SHELL_ONLY)
+    list(APPEND SPU_SOURCES "${PS3RECOMP_DIR}/runtime/spu/spu_dispatch_mt.c"
+                           "${CMAKE_CURRENT_SOURCE_DIR}/native_audio_compressor.cpp")
+    set(animation_job_available 1)
+elseif(PORT_ENABLE_SPU AND PORT_SPU_INPUTS)
     include("${PS3RECOMP_DIR}/cmake/PS3RecompSPU.cmake")
     ps3recomp_generate_spu("${CMAKE_CURRENT_BINARY_DIR}/generated_spu" ${PORT_SPU_INPUTS})
     list(APPEND SPU_SOURCES ${SPU_GENERATED_SOURCES}
@@ -465,13 +573,18 @@ elseif(PORT_ENABLE_SPU)
         list(REMOVE_ITEM SPU_LIFTED "${native_geometry}")
         set(native_geometry "${PORT_GEOMETRY_SOURCE}")
         file(READ "${native_geometry}" geometry_adapter_source)
+        if(arm64_spu_adapters AND completion_version STREQUAL "102" AND
+           NOT geometry_adapter_source MATCHES "#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1")
+            message(FATAL_ERROR "The 1.02 completion and geometry adapters must use the same executable layout")
+        endif()
         if(geometry_adapter_source MATCHES "#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1")
-            if(NOT completion_original STREQUAL "ppu_recomp_015.cpp")
-                message(FATAL_ERROR "The 1.02 geometry adapter requires the matching 1.02 completion adapter")
-            endif()
-            if(NOT arm64_spu_adapters OR NOT PORT_GEOMETRY_HOST_NEON OR
-               NOT geometry_adapter_source MATCHES "#define BUZZ_GEOMETRY_HOST_NEON 1")
-                message(FATAL_ERROR "Generate the 1.02 ARM64 adapter with --arm64 --update-host")
+            if(arm64_spu_adapters)
+                if(NOT completion_version STREQUAL "102" OR
+                   NOT geometry_adapter_source MATCHES "#define BUZZ_GEOMETRY_HOST_NEON 1" OR NOT PORT_GEOMETRY_HOST_NEON)
+                    message(FATAL_ERROR "Generate the 1.02 ARM64 adapter with --arm64 --update-host")
+                endif()
+            elseif(NOT PORT_SPU_ISA STREQUAL "avx2" OR NOT PORT_NATIVE_SPU_FLOAT OR NOT PORT_RTZ_RESULT_GUARD)
+                message(FATAL_ERROR "The 1.02 host geometry adapter requires desktop AVX2/FMA and checked RTZ")
             endif()
             set(geometry_update_host ON)
         endif()
@@ -533,6 +646,9 @@ elseif(PORT_ENABLE_SPU)
 endif()
 
 set(PORT_HOST_PROFILE_DIR "" CACHE PATH "Generated, hash-bound host adapters for a reviewed executable family")
+if(BUZZ_NATIVE_GENERATION_DIR AND native_family MATCHES "^quizworld-(eu100|us100)$")
+    set(PORT_HOST_PROFILE_DIR "${BUZZ_NATIVE_GENERATION_DIR}/analysis/host-disc100/port")
+endif()
 foreach(host_name stubs boot_trace frontend_policy video_queue edge_decompress)
     set(host_${host_name} "${CMAKE_CURRENT_SOURCE_DIR}/${host_name}.cpp")
     if(PORT_HOST_PROFILE_DIR)
@@ -572,10 +688,11 @@ if(ANDROID)
     set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME main)
     target_link_libraries(${PROJECT_NAME} PRIVATE log)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzAndroidGpu.cmake")
-    target_sources(${PROJECT_NAME} PRIVATE android_controls.cpp android_diagnostics.cpp)
+    target_sources(${PROJECT_NAME} PRIVATE android_controls.cpp android_diagnostics.cpp android_ui.cpp)
     target_link_libraries(${PROJECT_NAME} PRIVATE buzz_vulkan)
     option(BUZZ_ANDROID_LIMIT_EXPORTS "Expose only the Android JNI/SDL entry points, not lifted code or static dependency internals" ON)
-    if(BUZZ_ANDROID_LIMIT_EXPORTS)
+    option(BUZZ_ANDROID_GAME_MODULE "Build libmain as the APK shell; the lifted game becomes libbuzzgame.so, built on the device" OFF)
+    if(BUZZ_ANDROID_LIMIT_EXPORTS AND NOT BUZZ_ANDROID_GAME_MODULE)
         # SDL dynamically resolves SDL_main; Android resolves our JNI names.
         # Everything else is internal to this DSO, including the SDK's weak
         # fallbacks and their game-owned strong replacements. GPU driver hooks
@@ -586,6 +703,15 @@ if(ANDROID)
     endif()
 else()
     add_executable(${PROJECT_NAME} ${game_sources})
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include(trophy_ids.cmake)
+        target_sources(${PROJECT_NAME} PRIVATE trophy_bridge.cpp)
+        target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_PC_TROPHIES=1)
+        target_include_directories(${PROJECT_NAME} PRIVATE
+            "${CMAKE_CURRENT_BINARY_DIR}"
+            "${PS3RECOMP_DIR}/libs/network"
+            "${PS3RECOMP_DIR}/libs/system")
+    endif()
 endif()
 if(WIN32)
     enable_language(RC)
@@ -594,6 +720,9 @@ if(WIN32)
     configure_file(game_icon.rc.in "${game_icon_rc}" @ONLY)
     set_source_files_properties("${game_icon_rc}" PROPERTIES OBJECT_DEPENDS "${game_icon}")
     target_sources(${PROJECT_NAME} PRIVATE "${game_icon_rc}")
+endif()
+if(geometry_update_host)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_GEOMETRY_UPDATE_102=1)
 endif()
 if(BUZZ_EXPERIMENTAL_VULKAN)
     target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_EXPERIMENTAL_VULKAN=1)
@@ -634,6 +763,20 @@ if(SPU_SOURCES)
         set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "${spu_flags}")
     endif()
 endif()
+# The audio adapter block above APPENDs its NEON definition and -frounding-math
+# to the three kernel.c files, but the two set_source_files_properties calls
+# just above REPLACE every SPU source's definitions and options, so on Android
+# the checked NEON kernels were compiled out and ran the generic helpers.
+# Re-apply them after the replacement.
+if(PORT_AUDIO_COMPRESSOR_NEON)
+    foreach(audio_adapter_source IN ITEMS "${PORT_AUDIO_COMPRESSOR_SOURCE}" "${PORT_AUDIO_ATRAC_SOURCE}" "${PORT_AUDIO_MIXER_SOURCE}")
+        if(audio_adapter_source)
+            get_filename_component(audio_adapter_dir "${audio_adapter_source}" DIRECTORY)
+            set_property(SOURCE "${audio_adapter_dir}/kernel.c" APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_AUDIO_COMPRESSOR_NEON=1)
+            set_property(SOURCE "${audio_adapter_dir}/kernel.c" APPEND PROPERTY COMPILE_OPTIONS -frounding-math)
+        endif()
+    endforeach()
+endif()
 
 # Lifted images re-read the env-armed LS probe globals on every LS access
 # (see SPU_LS_DEBUG_HOOKS in spu_context.h). OFF drops those probes from the
@@ -673,7 +816,14 @@ if(PORT_RTZ_RESULT_GUARD)
 endif()
 set(spurs_job_source "${PS3RECOMP_DIR}/runtime/spu/spurs_job.c")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpursInputClear.cmake")
-if(arm64_spu_adapters AND (PORT_IMAGE39_SOURCE OR PORT_IMAGE40_SOURCE OR geometry_arm_neon))
+set(native_x86_geometry_default OFF)
+if(NOT ANDROID AND (geometry_job_native_setup_available OR geometry_update_host) AND PORT_NATIVE_SPU_FLOAT AND
+   PORT_SPU_ISA MATCHES "^(avx2|avx512)$" AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+    set(native_x86_geometry_default ON)
+endif()
+option(BUZZ_SPURS_DIRECT_INPUTS "Specialize staging for the image-41 geometry job" ${native_x86_geometry_default})
+if(BUZZ_ANDROID_SHELL_ONLY OR (arm64_spu_adapters AND (PORT_IMAGE39_SOURCE OR PORT_IMAGE40_SOURCE OR geometry_arm_neon)) OR
+   (native_x86_geometry_default AND BUZZ_SPURS_DIRECT_INPUTS))
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzArm64JobRtz.cmake")
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpursExecutionTrace.cmake")
@@ -684,7 +834,17 @@ if(geometry_arm_neon)
                  APPEND PROPERTY COMPILE_DEFINITIONS SPU_NATIVE_RTZ_IMAGE=41)
     set_property(SOURCE native_geometry.cpp runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_GEOMETRY_ARM_NEON=1)
 endif()
-option(BUZZ_IMAGE39_NATIVE_REQUEST "Use the admitted EU100 native descriptor-cache request driver" OFF)
+if(BUZZ_ANDROID_SHELL_ONLY)
+    set_property(SOURCE "${spurs_job_source}" TARGET_DIRECTORY ps3recomp_runtime
+                 APPEND PROPERTY COMPILE_DEFINITIONS
+                 SPU_NATIVE_RTZ_IMAGE=41 SPU_NATIVE_RTZ_IMAGE39=39 SPU_NATIVE_RTZ_EXTRA_IMAGE=40)
+    set_property(SOURCE runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+                 BUZZ_GEOMETRY_ARM_NEON=1 BUZZ_GEOMETRY_LS_DRIVER=1 BUZZ_ANDROID_IMAGE39_NEON=1)
+endif()
+option(BUZZ_IMAGE39_NATIVE_REQUEST "Use the hash-bound native descriptor-cache request driver" OFF)
+if(PORT_COMPLETION_SOURCE AND completion_version STREQUAL "102" AND NOT PORT_PRODUCER_PROBE_DIR)
+    set_property(SOURCE runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_UPDATE_COMPLETION=1)
+endif()
 if(BUZZ_IMAGE39_NATIVE_REQUEST AND NOT ANDROID)
     # The desktop image 39 native profile also defaults its checked FP adapter on.
     set_property(SOURCE runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_DESKTOP_IMAGE39_NATIVE=1)
@@ -693,13 +853,13 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzImage39Bounds.cmake")
 if(APPLE AND BUZZ_IMAGE39_NATIVE_BOUNDS)
     set_property(SOURCE runtime_defaults.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE39_NATIVE_BOUNDS=1)
 endif()
-if(BUZZ_IMAGE39_NATIVE_REQUEST)
+if(BUZZ_IMAGE39_NATIVE_REQUEST AND NOT BUZZ_ANDROID_SHELL_ONLY)
     if(NOT PORT_IMAGE39_SOURCE)
-        message(FATAL_ERROR "Native image39 requests require the generated EU100 image39 adapter")
+        message(FATAL_ERROR "Native image39 requests require the generated image39 adapter")
     endif()
     file(READ "${PORT_IMAGE39_SOURCE}" image39_request_source)
-    if(NOT image39_request_source MATCHES "#define BUZZ_IMAGE39_REQUEST_PROFILE 100")
-        message(FATAL_ERROR "Regenerate the pinned EU100 image39 adapter before enabling native requests")
+    if(NOT image39_request_source MATCHES "#define BUZZ_IMAGE39_REQUEST_PROFILE (100|102)")
+        message(FATAL_ERROR "Regenerate the pinned image39 adapter before enabling native requests")
     endif()
 endif()
 if(PORT_IMAGE39_SOURCE)
@@ -809,7 +969,17 @@ set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib"
                  "${CMAKE_BINARY_DIR}/zlib" EXCLUDE_FROM_ALL)
 option(BUZZ_STANDALONE "Build for the prepared distribution layout" OFF)
-option(BUZZ_DISC_COMPLETION "Enable the validated original disc completion mode" OFF)
+if(BUZZ_STANDALONE AND WIN32 AND MSVC)
+    # A portable desktop game should not allocate a console on double-click.
+    # Keep main() and redirected stdout/stderr for builds and diagnostic tools.
+    set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_options(${PROJECT_NAME} PRIVATE /ENTRY:mainCRTStartup)
+endif()
+set(disc_completion_default OFF)
+if(BUZZ_NATIVE_GENERATION_DIR AND native_family MATCHES "^quizworld-(eu100|us100)$")
+    set(disc_completion_default ON)
+endif()
+option(BUZZ_DISC_COMPLETION "Enable the validated original disc completion mode" ${disc_completion_default})
 if(BUZZ_STANDALONE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_STANDALONE=1
         BUZZ_DISC_COMPLETION=$<BOOL:${BUZZ_DISC_COMPLETION}>)
@@ -833,6 +1003,11 @@ if(geometry_arm_driver)
     set_property(SOURCE native_geometry_job.cpp native_geometry_job_flow.cpp runtime_defaults.cpp
                  APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_GEOMETRY_LS_DRIVER=1)
     if(PORT_GEOMETRY_HOST_NEON)
+        option(BUZZ_NEON_SKIN_BLOCKS "Unpack eight skin records with NEON and reuse repeated matrix blends" OFF)
+        if(BUZZ_NEON_SKIN_BLOCKS)
+            set_property(SOURCE native_geometry_job.cpp native_geometry_job_flow.cpp
+                         APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_NEON_SKIN_BLOCKS=1)
+        endif()
         if(NOT geometry_adapter_source MATCHES "#define BUZZ_GEOMETRY_HOST_NEON 1")
             message(FATAL_ERROR "Generate the full ARM64 host adapter with --arm64-host")
         endif()
@@ -907,7 +1082,7 @@ set_property(SOURCE native_geometry_job.cpp APPEND PROPERTY COMPILE_DEFINITIONS 
 option(BUZZ_GEOMETRY_INDEX_SEQUENTIAL "Bulk-validated sequential geometry index decoding" OFF)
 option(BUZZ_GEOMETRY_DEFERRED_CLIP "Defer exceptional geometry projection repair to one block check" OFF)
 option(BUZZ_GEOMETRY_NATIVE_RECIPROCAL "Use native SIMD reciprocal division for ordinary geometry projection (relaxed intermediate values)" OFF)
-option(BUZZ_GEOMETRY_BOUNDED_SKIN "Use native bounded palette blending and weighted transforms" OFF)
+option(BUZZ_GEOMETRY_BOUNDED_SKIN "Use native bounded palette blending and weighted transforms" ${native_x86_geometry_default})
 option(BUZZ_GEOMETRY_COARSE_CLIP "Reject offscreen geometry jobs and admit bounded native projection" OFF)
 option(BUZZ_GEOMETRY_LAZY_ATTRIBUTES "Defer rigid geometry attributes until triangles survive culling" OFF)
 option(BUZZ_GEOMETRY_INDEX_BATCHED "Eight-lane packed geometry delta decoding" OFF)
@@ -915,6 +1090,10 @@ option(BUZZ_GEOMETRY_SCALAR_GATHER "Use ordinary indexed loads for geometry cull
 option(BUZZ_GEOMETRY_INDEX_CACHE "Content-verified cache of decoded geometry indices" OFF)
 option(BUZZ_GEOMETRY_HOST_COMMANDS "Build and publish geometry command packets with host integer control" OFF)
 option(BUZZ_GEOMETRY_ZERO_VERTEX_PADDING "Zero unindexed vertex alignment bytes instead of evaluating a padding vertex" OFF)
+option(BUZZ_NEON_INDEX_OUTPUT "Store eight big-endian triangles per interleaved ARM64 write" OFF)
+option(BUZZ_NEON_CLIP_KERNELS "Use exact ARM64 clip quantization and per-job clip flags" OFF)
+option(BUZZ_GEOMETRY_MOBILE_KERNELS "Use measured mobile geometry input, clip and index kernels" OFF)
+option(BUZZ_NEON_CULL_AREA "Use a proven finite range for triangle area on ARM64" OFF)
 # Explicitly reproduce the compaction path present in the qualified Windows
 # executable. Other platforms keep their existing source default.
 option(BUZZ_GEOMETRY_CULL_COMPACT "Eight-lane geometry output compaction" ${WIN32})
@@ -930,6 +1109,10 @@ set_property(SOURCE native_geometry_job_flow.cpp APPEND PROPERTY COMPILE_DEFINIT
     "BUZZ_GEOMETRY_SCALAR_GATHER=$<BOOL:${BUZZ_GEOMETRY_SCALAR_GATHER}>"
     "BUZZ_GEOMETRY_HOST_COMMANDS=$<BOOL:${BUZZ_GEOMETRY_HOST_COMMANDS}>"
     "BUZZ_GEOMETRY_ZERO_VERTEX_PADDING=$<BOOL:${BUZZ_GEOMETRY_ZERO_VERTEX_PADDING}>"
+    "BUZZ_NEON_INDEX_OUTPUT=$<BOOL:${BUZZ_NEON_INDEX_OUTPUT}>"
+    "BUZZ_NEON_CLIP_KERNELS=$<BOOL:${BUZZ_NEON_CLIP_KERNELS}>"
+    "BUZZ_GEOMETRY_MOBILE_KERNELS=$<BOOL:${BUZZ_GEOMETRY_MOBILE_KERNELS}>"
+    "BUZZ_NEON_CULL_AREA=$<BOOL:${BUZZ_NEON_CULL_AREA}>"
     "BUZZ_GEOMETRY_CULL_COMPACT=$<BOOL:${BUZZ_GEOMETRY_CULL_COMPACT}>")
 # The desktop flow TU includes the AVX2/SSSE3
 # geometry helpers whatever geometry adapter is selected (a Stage F or
@@ -953,6 +1136,9 @@ if(geometry_job_native_setup_available OR
         set_property(SOURCE native_geometry_job_flow.cpp APPEND PROPERTY COMPILE_DEFINITIONS SPU_RTZ_RESULT_GUARD=1)
     endif()
 endif()
+if(BUZZ_ANDROID_SHELL_ONLY)
+    target_sources(${PROJECT_NAME} PRIVATE native_image36.cpp)
+endif()
 if(PORT_IMAGE36_SOURCE)
     target_sources(${PROJECT_NAME} PRIVATE native_image36.cpp)
     if(arm64_spu_adapters)
@@ -970,15 +1156,18 @@ if(PORT_IMAGE36_SOURCE)
         set_property(SOURCE "${image36_kernel}" APPEND PROPERTY COMPILE_OPTIONS -frounding-math -ffp-contract=off)
     endif()
 endif()
-if(PORT_VIDEO_IDCT_SOURCE)
+if(PORT_VIDEO_IDCT_SOURCE OR BUZZ_ANDROID_SHELL_ONLY)
     target_sources(${PROJECT_NAME} PRIVATE native_video_idct.cpp)
+    # Native MPEG-1 picture decode behind the generated 0x36D0 wrapper.
     set(BUZZ_CRI_MPV "0" CACHE STRING "Default CRI MPEG picture decode: 0 original, 1 native, 2 compare")
     if(NOT BUZZ_CRI_MPV MATCHES "^[012]$")
         message(FATAL_ERROR "BUZZ_CRI_MPV must be 0, 1 or 2")
     endif()
     target_sources(${PROJECT_NAME} PRIVATE native_cri_mpv.cpp)
     set_property(SOURCE native_cri_mpv.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_CRI_MPV_DEFAULT=${BUZZ_CRI_MPV})
-    set_property(SOURCE "${video_idct_kernel}" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}")
+    if(PORT_VIDEO_IDCT_SOURCE)
+        set_property(SOURCE "${video_idct_kernel}" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
     if(NOT arm64_spu_adapters)
         set_property(SOURCE "${video_idct_kernel}" APPEND PROPERTY COMPILE_DEFINITIONS SPU_NATIVE_RTZ=1 SPU_RTZ_RESULT_GUARD=1)
         set_property(SOURCE "${video_idct_kernel}" APPEND PROPERTY COMPILE_OPTIONS -mfma)
@@ -989,7 +1178,7 @@ if(PORT_VIDEO_IDCT_SOURCE)
         set_property(SOURCE "${video_idct_kernel}" APPEND PROPERTY COMPILE_OPTIONS -frounding-math -ffp-contract=off)
     endif()
 endif()
-if(PORT_IMAGE7_SOURCE)
+if(PORT_IMAGE7_SOURCE OR BUZZ_ANDROID_SHELL_ONLY)
     target_sources(${PROJECT_NAME} PRIVATE native_image7.cpp)
     # This SIMD leaf is qualified only for the pinned 0x86B8 layout. Keep it
     # separate from the wrapper's O1 flags and from generated-kernel PGO.
@@ -1006,21 +1195,29 @@ if(PORT_IMAGE7_SOURCE)
             set_property(SOURCE native_image7_simd.cpp APPEND PROPERTY COMPILE_OPTIONS -frounding-math -ffp-contract=off)
         endif()
     endif()
+    # The same exact bulk conversion on ARM64 (NEON color4, shared admission).
+    if(ANDROID AND NOT PORT_SPU_LS_DEBUG_HOOKS)
+        target_sources(${PROJECT_NAME} PRIVATE native_image7_simd.cpp)
+        set_property(SOURCE native_image7.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE7_SIMD_NEON=1)
+        set_source_files_properties(native_image7_simd.cpp PROPERTIES
+            COMPILE_DEFINITIONS SPU_LS_DEBUG_HOOKS=0
+            COMPILE_OPTIONS "${spu_flags};-O3;-frounding-math;-ffp-contract=off")
+    endif()
     if(ANDROID AND PORT_IMAGE7_COMPARE)
         set_property(SOURCE native_image7.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE7_COMPARE_DEFAULT=1)
     endif()
     # Only the kernel TU: native RTZ helpers + result guard, built for the
     # environment buzz_image7_run sets around each call.
-    if(arm64_spu_adapters)
+    if(arm64_spu_adapters AND PORT_IMAGE7_SOURCE)
         set_property(SOURCE "${image7_kernel}" APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE7_NEON=1)
         set_property(SOURCE "${image7_kernel}" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}")
-    else()
+    elseif(NOT ANDROID)
         set_property(SOURCE "${image7_kernel}" APPEND PROPERTY COMPILE_DEFINITIONS SPU_NATIVE_RTZ=1 SPU_RTZ_RESULT_GUARD=1)
         set_property(SOURCE "${image7_kernel}" APPEND PROPERTY COMPILE_OPTIONS -mfma)
     endif()
     if(MSVC)
         set_property(SOURCE "${image7_kernel}" APPEND PROPERTY COMPILE_OPTIONS /clang:-frounding-math /clang:-ffp-contract=off)
-    else()
+    elseif(PORT_IMAGE7_SOURCE)
         set_property(SOURCE "${image7_kernel}" APPEND PROPERTY COMPILE_OPTIONS -frounding-math -ffp-contract=off)
     endif()
 endif()
@@ -1034,9 +1231,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
 
 # Windows system import libraries. dbghelp symbolizes crash-handler addresses
 # against the PDB, user32 and gdi32 are what the backend's window and its GDI
-# present are made of, and winmm is timeBeginPeriod. None of the four names
-# anything a POSIX linker can find; the D3D12 backend's own imports come in
-# through the #pragma comment(lib) in libs/video/rsx_d3d12_backend.c.
+# present are made of, and winmm is timeBeginPeriod. The controller providers
+# use HID, WinUSB and the Windows device enumeration APIs. The D3D12 backend's
+# own imports come from libs/video/rsx_d3d12_backend.c.
 if(WIN32 OR APPLE OR BUZZ_EXPERIMENTAL_VULKAN)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzImGui.cmake")
     target_link_libraries(${PROJECT_NAME} PRIVATE buzz_game_imgui)
@@ -1045,10 +1242,15 @@ if(WIN32)
     # Keep native symbol addresses for resolving sampler RVAs. This changes
     # only the link, not the very large generated translation units.
     target_link_options(${PROJECT_NAME} PRIVATE /MAP)
+    target_sources(${PROJECT_NAME} PRIVATE buzzer_winusb.cpp)
     target_link_libraries(${PROJECT_NAME} PRIVATE
         dbghelp
         user32
         hid
+        winusb
+        cfgmgr32
+        advapi32
+        ole32
         gdi32
         winmm
     )
@@ -1148,3 +1350,11 @@ install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPgo.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuDirectHops.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzNativeImage38.cmake")
+# Last: patches whichever spu_channels copy the modules above selected.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuAtomicLock.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuListPutLean.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpursPublishSettle.cmake")
+# Last: partitions the final source list of the Android target.
+if(ANDROID AND BUZZ_ANDROID_GAME_MODULE)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzAndroidGameModule.cmake")
+endif()

@@ -22,6 +22,14 @@ class Package:
 # PS3-specific SHA-1 over all but the PKG trailer. Pin the entire file here
 # instead, including the trailer, and never trust URLs supplied at runtime.
 PACKAGES = {
+    "BCES00440": Package(
+        "BCES00440_T3/29912baedef000c0/EP9000-BCES00440_00-BQWGBRAUSPATCH02-A0102-V0100-PE.pkg",
+        22396048, "320923b6bd8324b83c8c8cefa4a58c2113655f95bb95b272f6e0096aedc4258b",
+        ("AUS", "GBR", "INE")),
+    "BCES00646": Package(
+        "BCES00646_T1/f6c4a3a56fb0bbe6/EP9000-BCES00646_00-BQWESCANDPATCH02-A0102-V0100-PE.pkg",
+        23205936, "918c54de2ee0c11d31a6f4ecb3f8d92134d444f5c94fd2ad1daa8ce7f2b25255",
+        ("DNK", "FIN", "INE", "NOR", "SWE")),
     "BCES00647": Package(
         "BCES00647_T1/d9b1f343162dd046/EP9000-BCES00647_00-BQWINTERNPATCH02-A0102-V0100-PE.pkg",
         23197936, "ea6951f9bc075ef45608d3f6c3db21d81e7370c311398e79910028bee6fb4241",

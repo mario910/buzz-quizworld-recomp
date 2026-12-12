@@ -1,5 +1,5 @@
 #pragma once
-// HID button-usage contract only. No OS handles, guest memory, copied report
+// USB receiver IDs and HID button usages. No OS handles, guest memory, copied report
 // descriptors or device-driver code. Buttons 1..20 are four five-button sets:
 // red, yellow, green, orange, blue. References: docs/physical-buzzers.md.
 #include <array>
@@ -10,8 +10,18 @@
 namespace buzz_hid {
 constexpr uint32_t button_mask=0xfffff;
 constexpr size_t max_report_bytes=1024,max_usages=256,max_reports=8;
-constexpr bool supported(uint32_t vendor,uint32_t product) {
-    return vendor==0x054c&&(product==0x0002||product==0x1000);
+struct ReceiverId {
+    uint16_t vendor, product;
+};
+inline constexpr std::array<ReceiverId,3> receiver_ids{{
+    {0x054c,0x0002}, {0x054c,0x1000}, {0x046d,0xc220}
+}};
+
+constexpr bool supported(uint32_t vendor, uint32_t product) {
+    for (const auto& id : receiver_ids) {
+        if (id.vendor == vendor && id.product == product) return true;
+    }
+    return false;
 }
 // Original unnumbered USB input: two axes, twenty buttons, four padding
 // bits. Some HID bridges prepend a zero report ID. Never accept a prefix

@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Gamebestanden tonen</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Activiteitenlogboek tonen</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (onvolledig)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>ontbreekt</translation>
         </message>
@@ -229,9 +237,9 @@ Installeer de Vulkan-loader en een compatibel stuurprogramma voor je GPU.</trans
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Verplaats de bestaande map dist om een andere kopie voor te bereiden.</translation>
+Verplaats de bestaande gamemap om een andere kopie voor te bereiden.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Verplaats de bestaande map dist om een andere kopie voor te bereiden.</translati
             <translation>Kies je checkout en initialiseer de submodules bij Geavanceerde opties.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Verplaats de onvolledige map dist voordat je een andere kopie voorbereidt.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Verplaats de onvolledige gamemap voordat je een andere kopie voorbereidt.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Bouwbronnen %5 | lokale Python-omgeving %6 | Vulkan-loader %7</translation>
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Installeer het Vulkan-compatibele stuurprogramma van je GPU-fabrikant en controleer daarna opnieuw.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-Selecteer in Visual Studio Installer Desktopontwikkeling met C++ en een Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Pak de volledige BuzzPrepare-ZIP uit voordat je het uitvoert.</translation>
             <translation>Pak de volledige BuzzPrepare-ZIP uit naar een beschrijfbare map en open BuzzSetup opnieuw.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>C++ Build Tools of de Windows SDK ontbreken. Selecteer in Visual Studio Installer Desktopontwikkeling met C++ en neem een Windows SDK op.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Open in het installatieprogramma van Visual Studio 2022 het tabblad ‘Afzonderlijke onderdelen’ en selecteer de MSVC v143-buildtools voor x64/x86 en één SDK voor Windows 10 of 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Pak de volledige BuzzPrepare-ZIP uit voordat je het uitvoert.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Schrijf je eigen vragen en installeer ze als quizpakket voor dit spel.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Logmap openen</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>De logmap kon niet worden geopend.</translation>
         </message>
         <message>
             <source>Open game folder</source>

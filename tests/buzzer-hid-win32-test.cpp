@@ -125,6 +125,12 @@ std::vector<uint8_t> sony_report(uint8_t id,size_t size,size_t offset,uint8_t fa
 #undef CreateFileW
 #undef WriteFile
 #undef CloseHandle
+namespace buzz_winusb {
+ClaimSlot fake_claim = nullptr;
+ReleaseSlot fake_release = nullptr;
+void start(ClaimSlot claim, ReleaseSlot release){fake_claim=claim;fake_release=release;}
+void stop(){fake_claim=nullptr;fake_release=nullptr;}
+}
 #undef RegisterRawInputDevices
 #undef GetRawInputDeviceList
 #undef GetRawInputDeviceInfoW
@@ -176,6 +182,41 @@ int main(){try {
     send(a,{4});check(fake_buttons[0]==4,"Read-only input survives denied output access");
     buzz_hid_host_shutdown();
     fake_bad_caps=true;buzz_hid_host_message(window,WM_CREATE,0,0);check(!fake_online[0]&&!fake_online[1],"Incomplete descriptors are rejected");buzz_hid_host_shutdown();fake_bad_caps=false;
+    // This exercises receiver discovery and routing with the standard HID
+    // layout; it is not a capture of the Logitech hardware's descriptor.
+    const auto logitech=device_handle(6);
+    fake_device(a)->online=false;
+    fake_device(b)->online=false;
+    fake_devices.push_back({logitech,0x046d,0xc220,L"receiver-C"});
+    buzz_hid_host_message(window,WM_CREATE,0,0);
+    send(logitech,{2});check(fake_online[0]&&!fake_online[1]&&fake_buttons[0]==2,"Logitech alone uses the first available slot");
+    buzz_hid_host_shutdown();
+    fake_devices[2].online=true;
+    buzz_hid_host_message(window,WM_CREATE,0,0);
+    send(a,{1});send(logitech,{1u<<19});
+    check(fake_online[0]&&fake_online[1]&&fake_buttons[0]==1&&fake_buttons[1]==(1u<<19),"Sony and Logitech route independently");
+    buzz_hid_host_shutdown();
+    fake_devices.pop_back();
+    fake_devices[0].online=true;
+    // WinUSB reserves the same slots as RawInput, including the last slot of a
+    // mixed pair. Removing one transport must leave the other receiver connected.
+    fake_devices[0].online=false;
+    buzz_hid_host_message(window,WM_CREATE,0,0);
+    check(fake_online[0]&&buzz_winusb::fake_claim,"WinUSB starts alongside RawInput");
+    const int usb_slot=buzz_winusb::fake_claim(L"logitech-winusb");
+    check(usb_slot==1&&buzz_winusb::fake_claim(L"another-winusb")==-1,"WinUSB shares the two receiver slots");
+    buzz_input_physical_state(unsigned(usb_slot),1u<<19,true);
+    fake_devices[2].online=false;
+    buzz_hid_host_message(window,WM_INPUT_DEVICE_CHANGE,GIDC_REMOVAL,reinterpret_cast<intptr_t>(a));
+    check(!fake_online[0]&&fake_online[1]&&fake_buttons[1]==(1u<<19),"RawInput removal preserves WinUSB state");
+    buzz_winusb::fake_release(unsigned(usb_slot));
+    check(!fake_online[1]&&fake_buttons[1]==0&&buzz_winusb::fake_claim(L"logitech-winusb")==usb_slot,
+          "WinUSB disconnect releases held input and reuses its previous slot");
+    buzz_winusb::fake_release(unsigned(usb_slot));
+    buzz_hid_host_shutdown();
+    check(!buzz_winusb::fake_claim,"WinUSB stops with the input host");
+    fake_devices[0].online=true;
+    fake_devices[2].online=true;
     // DualShock 4 (USB) and DualSense (Bluetooth): read through the same
     // registration, published as XInput-style buttons, never as receivers.
     const auto ds4=device_handle(4),ds5=device_handle(5);

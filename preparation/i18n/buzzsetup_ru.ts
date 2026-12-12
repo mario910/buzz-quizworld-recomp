@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Показать файлы игры</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Показать журнал действий</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (неполный)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>отсутствует</translation>
         </message>
@@ -229,9 +237,9 @@ Install the Vulkan loader and a compatible driver for your GPU.</source>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Переместите существующую папку dist, чтобы подготовить ещё одну копию.</translation>
+Переместите существующую папку игры, чтобы подготовить другую копию.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Move the existing dist folder to prepare another copy.</source>
             <translation>Выберите рабочую копию исходников и инициализируйте её субмодули в дополнительных параметрах.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Переместите незавершённую папку dist, прежде чем готовить ещё одну копию.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Переместите неполную папку игры перед подготовкой другой копии.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Build sources %5 | local Python environment %6 | Vulkan loader %7</source>
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Установите драйвер производителя видеокарты с поддержкой Vulkan, затем повторите проверку.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-В Visual Studio Installer выберите «Разработка классических приложений на C++» и Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
             <translation>Распакуйте весь ZIP BuzzPrepare в папку с правом записи и снова откройте BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Отсутствуют C++ Build Tools или Windows SDK. В Visual Studio Installer выберите «Разработка классических приложений на C++» и добавьте Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>В установщике Visual Studio 2022 откройте вкладку «Отдельные компоненты» и выберите средства сборки MSVC v143 для x64/x86 и один пакет SDK для Windows 10 или 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Пишите собственные вопросы и устанавливайте их в эту игру как пакет вопросов.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Открыть папку журналов</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Не удалось открыть папку журналов.</translation>
         </message>
         <message>
             <source>Open game folder</source>

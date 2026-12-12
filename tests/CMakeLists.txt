@@ -50,11 +50,14 @@ if(BUZZ_TEST_SDL_VIRTUAL AND NOT WIN32 AND NOT ANDROID)
     buzz_test(buzzer-sdl-virtual SOURCES buzzer-sdl-virtual-test.cpp
               ${root}/port/buzzer_input_win32.cpp LIBRARIES buzz_port_settings SDL2::SDL2)
 endif()
+buzz_test(buzzer-protocol SOURCES buzzer-protocol-test.cpp)
 buzz_test(sony-pad SOURCES sony-pad-test.cpp ${root}/port/buzzer_input_config.cpp)
 buzz_test(answer-hints SOURCES answer-hints-test.cpp)
 buzz_test(pc-settings SOURCES pc-settings-test.cpp LIBRARIES buzz_port_settings)
+buzz_test(bc-decode SOURCES bc-decode-test.c)
 if(WIN32)
     buzz_test(buzzer-hid-win32 SOURCES buzzer-hid-win32-test.cpp)
+    buzz_test(buzzer-winusb SOURCES buzzer-winusb-test.cpp LIBRARIES cfgmgr32 advapi32 ole32)
     buzz_test(buzzer-host-menu SOURCES buzzer-host-menu-test.cpp LIBRARIES buzz_port_settings)
 endif()
 
@@ -73,6 +76,15 @@ if(EXISTS "${root}/ps3recomp/libs/system/host_controls.c")
             ENVIRONMENT "SPURS_POOL_SPIN_US=0;SPURS_POOL_CALLER_HELP=0;SPURS_POOL_HELPERS=0")
         set_tests_properties(spurs-job-pool-caller PROPERTIES
             ENVIRONMENT "SPURS_POOL_SPIN_US=0;SPURS_POOL_CALLER_HELP=1;SPURS_POOL_HELPERS=0")
+    endif()
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include("${root}/port/trophy_ids.cmake")
+        buzz_test(trophy-bridge SOURCES trophy-bridge-test.cpp ${root}/port/trophy_bridge.cpp
+            INCLUDES "${CMAKE_CURRENT_BINARY_DIR}" ${root}/port ${root}/ps3recomp/include
+                ${root}/ps3recomp/runtime/ppu ${root}/ps3recomp/libs/network
+                ${root}/ps3recomp/libs/system)
+        add_test(NAME trophy-bridge-standalone COMMAND trophy_bridge_test standalone)
+        set_tests_properties(trophy-bridge trophy-bridge-standalone PROPERTIES TIMEOUT 10)
     endif()
     buzz_test(game-host-paths SOURCES game-host-paths-test.cpp ${root}/ps3recomp/libs/system/cellGame.c
               INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/libs/system)

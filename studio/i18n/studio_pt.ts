@@ -4,6 +4,16 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <location filename="../src/buzz_import.cpp" />
+            <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
+            <translation>Perguntas omitidas (%1). Respostas com imagens: %2. Sem resposta correta: %3. Número de respostas fora do intervalo 2–4: %4. Não foi possível obter quatro respostas distintas: %5.</translation>
+        </message>
+        <message>
+            <location filename="../src/buzz_import.cpp" />
+            <source>Połączono wystąpienia pytań w rundach: %1. Każde pytanie jest zapisane raz, z listą rund źródłowych.</source>
+            <translation>Ocorrências de perguntas unidas entre rondas: %1. Cada pergunta é guardada uma vez com a lista das suas rondas de origem.</translation>
+        </message>
+        <message>
             <source>Uszkodzony plik: odczyt poza zakresem.</source>
             <translation>Ficheiro danificado: leitura fora dos limites.</translation>
         </message>
@@ -178,16 +188,40 @@
             <source>Pominięto %1 powtórzeń identyfikatorów między rundami.</source>
             <translation>Foram ignorados %1 IDs de perguntas duplicados entre rondas.</translation>
         </message>
+        <message>
+            <source>Nieprawidłowy klip muzyczny w archiwum gry.</source>
+            <translation>Excerto musical inválido no ficheiro do jogo.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odzyskać klipu muzycznego.</source>
+            <translation>Não foi possível recuperar o excerto musical.</translation>
+        </message>
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
+            <translation>Perguntas sem categoria do jogo: %1. Falta o nome original ou não há espaço para mais categorias.</translation>
+        </message>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Pytania przekształcone na jednokrotny wybór: %1.</source>
+            <translation>Perguntas convertidas em perguntas de resposta única: %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Pytania pominięte z powodu formatu odpowiedzi: %1.</source>
+            <translation>Perguntas ignoradas devido ao formato das respostas: %1.</translation>
+        </message>
         <message>
             <source>Nie znaleziono filmu.</source>
             <translation>Vídeo não encontrado.</translation>
         </message>
         <message>
-            <source>Pytanie korzysta z obrazka, filmu lub nagrania z gry. Przypisz własny obrazek.</source>
-            <translation>A pergunta usa uma imagem, vídeo ou gravação do jogo. Atribua a sua própria imagem.</translation>
+            <location filename="../src/document.cpp" />
+            <source>Pytanie korzysta z nierozwiązanych mediów z gry. Przypisz obrazek lub film.</source>
+            <translation>Esta pergunta usa conteúdos multimédia do jogo original. Anexe uma imagem ou um vídeo.</translation>
         </message>
         <message>
             <source>Wpisz treść pytania.</source>
@@ -321,6 +355,19 @@
             <source>Eksport do buzzpack nie obsługuje kategorii własnych. Zbuduj paczkę .edat w Studiu.</source>
             <translation>A exportação para o buzzpack não suporta categorias personalizadas. Crie um pacote .edat no Studio.</translation>
         </message>
+        <message>
+            <source>Brakuje klipu muzycznego do pytania.</source>
+            <translation>Falta o excerto musical da pergunta.</translation>
+        </message>
+        <message>
+            <source>Eksport JSON pomija klipy muzyczne. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>A exportação para JSON omite os excertos musicais. Crie um pacote .edat no Studio.</translation>
+        </message>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
+            <translation>Um plano de rondas personalizado requer um pacote .edat. Cria-o no Studio.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -335,6 +382,11 @@
     </context>
     <context>
         <name>LegacyImport</name>
+        <message>
+            <location filename="../src/legacy_import.cpp" />
+            <source>Pytania oczekujące na media: %1.</source>
+            <translation>Perguntas a aguardar conteúdos multimédia: %1.</translation>
+        </message>
         <message>
             <location filename="../src/legacy_import.cpp" />
             <source>Zaimportowano obrazki RSV do %1 pytań.</source>
@@ -650,6 +702,170 @@
         <name>Main</name>
         <message>
             <location filename="../src/main_window.cpp" />
+            <source>WIDEO</source>
+            <translation>VÍDEO</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Lektor</source>
+            <translation>Locução</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Z lektorem</source>
+            <translation>Com locução</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Dodaj nagranie</source>
+            <translation>Adicionar gravação</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak obrazu</source>
+            <translation>Sem imagem</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisz kategorie po imporcie…</source>
+            <translation>Atribuir categorias após a importação…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisz kategorie działom gry</source>
+            <translation>Atribuir categorias a secções do jogo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zakres: ostatni import</source>
+            <translation>Âmbito: última importação</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zakres: cały projekt</source>
+            <translation>Âmbito: projeto inteiro</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz dział gry i kategorię docelową. Wybór działu obejmuje także jego poddziały.</source>
+            <translation>Escolha uma secção do jogo e uma categoria de destino. A seleção inclui também as subsecções.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Dział źródłowy</source>
+            <translation>Secção de origem</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Bez działu źródłowego</source>
+            <translation>Sem secção de origem</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kategoria docelowa</source>
+            <translation>Categoria de destino</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz podkategorię</source>
+            <translation>Escolha uma subcategoria</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Podkategoria docelowa</source>
+            <translation>Subcategoria de destino</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisanie zastąpi kategorię pytań z tego działu. Zmianę można cofnąć.</source>
+            <translation>Esta ação substitui a categoria das perguntas desta secção. Pode anular a alteração.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisz kategorię (%1)</source>
+            <translation>Atribuir categoria (%1)</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania ze zmienioną kategorią: %1</source>
+            <translation>Perguntas com categoria alterada: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Te pytania mają już wybraną kategorię.</source>
+            <translation>Estas perguntas já têm a categoria selecionada.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do przetwarzania mediów potrzebny jest FFmpeg.</source>
+            <translation>É necessário o FFmpeg para processar conteúdos multimédia.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Strona pobierania FFmpeg</source>
+            <translation>Página de transferência do FFmpeg</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstaluj przez %1</source>
+            <translation>Instalar com %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kopiuj polecenie instalacji</source>
+            <translation>Copiar comando de instalação</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Uruchom skopiowane polecenie w terminalu, a potem wróć do Studio.
+
+%1</source>
+            <translation>Execute o comando copiado num terminal e volte ao Studio.
+
+%1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Instalowanie FFmpeg przez %1…</source>
+            <translation>A instalar o FFmpeg com %1…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Instalacja FFmpeg nie powiodła się.</source>
+            <translation>A instalação do FFmpeg falhou.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Instalacja zakończona. Wybierz plik wykonywalny FFmpeg.</source>
+            <translation>Instalação concluída. Selecione o executável do FFmpeg.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odzyskaj media z gry</source>
+            <translation>Recuperar multimédia do jogo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania wymagają mediów.</source>
+            <translation>Faltam conteúdos multimédia em algumas perguntas.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz działający plik wykonywalny FFmpeg.</source>
+            <translation>Selecione um executável FFmpeg que funcione.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania wymagające mediów</source>
+            <translation>Perguntas sem conteúdos multimédia</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz pytanie z listy, aby dodać brakujący obraz lub film (%1).</source>
+            <translation>Selecione uma pergunta para adicionar a imagem ou o vídeo em falta (%1).</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
             <source>Zdekoduj media źródłowe</source>
             <translation>Descodificar ficheiros multimédia de origem</translation>
         </message>
@@ -681,6 +897,10 @@
         <message>
             <source>Wideo (*.mp4 *.mkv *.webm *.avi *.mov *.m4v *.mpg)</source>
             <translation>Vídeo (*.mp4 *.mkv *.webm *.avi *.mov *.m4v *.mpg)</translation>
+        </message>
+        <message>
+            <source>Kliknij Odtwórz przy wideo, aby odzyskać je z gry.</source>
+            <translation>Clique em Reproduzir junto ao vídeo para o recuperar do jogo.</translation>
         </message>
         <message>
             <source>Brak filmu</source>
@@ -1420,9 +1640,190 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
             <translation>Um pacote pode ter no máximo 99 categorias personalizadas.</translation>
         </message>
+        <message>
+            <source>Odzyskano klip muzyczny z gry.</source>
+            <translation>Excerto musical recuperado do jogo.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie, aby sprawdzić, których mediów brakuje (%1).</source>
+            <translation>Selecione uma pergunta para ver que conteúdos multimédia estão em falta (%1).</translation>
+        </message>
+        <message>
+            <source>Brak muzyki: %1</source>
+            <translation>Música em falta: %1</translation>
+        </message>
+        <message>
+            <source>Z muzyką</source>
+            <translation>Com música</translation>
+        </message>
+        <message>
+            <source>Odtwórz</source>
+            <translation>Reproduzir</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Plan rund…</source>
+            <translation>Planos de rondas…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Plan rund</source>
+            <translation>Planos de rondas</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Tryb gry</source>
+            <translation>Modo de jogo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Solo</source>
+            <translation>Solo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do 4 graczy</source>
+            <translation>Até 4 jogadores</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do 8 graczy</source>
+            <translation>Até 8 jogadores</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Typ rundy</source>
+            <translation>Tipo de ronda</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Liczba pytań</source>
+            <translation>Número de perguntas</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Domyślna</source>
+            <translation>Predefinição</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Dodaj rundę</source>
+            <translation>Adicionar ronda</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń rundę</source>
+            <translation>Remover ronda</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>W górę</source>
+            <translation>Mover para cima</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>W dół</source>
+            <translation>Mover para baixo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć domyślne</source>
+            <translation>Repor predefinições</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Szybki palec</source>
+            <translation>Dedo no gatilho</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zatrzymaj zegar</source>
+            <translation>Para o relógio</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Na krawędzi</source>
+            <translation>À beira do abismo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zdobywanie punktów</source>
+            <translation>Acumular pontos</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Podaj bombę</source>
+            <translation>Passa a bomba</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kto pierwszy</source>
+            <translation>O dedo mais rápido</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Bitwa na torty</source>
+            <translation>Guerra de tartes</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kradzież punktów</source>
+            <translation>Roubar pontos</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Obstawianie</source>
+            <translation>Apostas</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odliczanie finałowe</source>
+            <translation>Contagem decrescente final</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
+            <translation>Escolha uma categoria e uma subcategoria para esta pergunta.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Żadne pytanie nie jest gotowe do zbudowania paczki.</source>
+            <translation>Nenhuma pergunta está pronta para criar o pacote.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Kodowanie filmu do pytania %1 z %2…</source>
+            <translation>A codificar o vídeo da pergunta %1 de %2…</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Um pacote pode conter no máximo %1 vídeos distintos para as perguntas.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <location filename="../src/pack_media.cpp" />
+            <source>Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI.</source>
+            <translation>O modelo do Quiz World selecionado não contém um cabeçalho de vídeo SDI compatível.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Filmy do pytań przekraczają limit 256 MiB na paczkę.</source>
+            <translation>Os vídeos das perguntas excedem o limite de 256 MiB por pacote.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_media.cpp" />
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>O vídeo de uma pergunta tem de conter uma faixa de vídeo e durar no máximo %1 segundos.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_media.cpp" />
+            <source>FFmpeg nie utworzył oczekiwanego strumienia stereo ADX 48 kHz.</source>
+            <translation>O FFmpeg não gerou o fluxo ADX estéreo de 48 kHz esperado.</translation>
+        </message>
         <message>
             <source>Przekroczony budżet ramki ATRAC3.</source>
             <translation>Orçamento de fotogramas ATRAC3 excedido.</translation>
@@ -1430,10 +1831,6 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
         <message>
             <source>Niepoprawna długość nagrania (limit 10 minut).</source>
             <translation>Duração de áudio inválida (limite de 10 minutos).</translation>
-        </message>
-        <message>
-            <source>Szablon nie zawiera aktywnego języka projektu. Wybierz paczkę PACK0100 w tym języku.</source>
-            <translation>O modelo não contém o idioma ativo do projeto. Escolha um arquivo PACK0100 nesse idioma.</translation>
         </message>
         <message>
             <source>Plik paczki zmienił się podczas kopiowania.</source>
@@ -1536,8 +1933,8 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>A base de categorias entra em conflito com o modelo do jogo.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Um pacote pode conter no máximo 427 imagens distintas.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Um pacote pode conter no máximo %1 imagens distintas.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>
@@ -1776,6 +2173,11 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>A fala RSF tem de ser ATRAC3 mono a 48 kHz com fotogramas de 152 bytes.</translation>
         </message>
         <message>
+            <location filename="../src/pack_media.cpp" />
+            <source>Nieprawidłowy plik nagrania RSF.</source>
+            <translation>Ficheiro de narração RSF inválido.</translation>
+        </message>
+        <message>
             <source>Niepoprawny szablon planszy obrazków SDI.</source>
             <translation>Modelo de folha de imagens SDI inválido.</translation>
         </message>
@@ -1823,9 +2225,136 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <source>Kategoria własna nie ma nazwy w języku %1. Uzupełnij ją w oknie Kategorie paczki.</source>
             <translation>Uma categoria personalizada não tem nome em %1. Adicione-o na janela Categorias do pacote.</translation>
         </message>
+        <message>
+            <source>Plik klipu muzycznego RSF jest uszkodzony.</source>
+            <translation>O ficheiro RSF do excerto musical está danificado.</translation>
+        </message>
+        <message>
+            <source>W zapisanym pytaniu brakuje odwołania do klipu muzycznego.</source>
+            <translation>A pergunta guardada não tem uma referência ao excerto musical.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
+            <translation>O pacote contém demasiados excertos musicais diferentes.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Não há identificadores de categoria livres para este pacote.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Está a ser guardado outro pacote nesta pasta.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>O número de pacote escolhido já está em uso. Volta a abrir a janela de compilação para escolher um número livre.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Este pacote já está instalado. Escolhe outro número ou confirma a substituição.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Não foi possível determinar o idioma e o número do pacote.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>O arquivo usa o número de pacote %1 e deve estar no caminho %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>O registo do pacote não corresponde ao número %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Mais de um pacote neste idioma usa o número %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Escolhe se queres guardar uma cópia ou instalar o pacote.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzanie pytań…</source>
+            <translation>A verificar perguntas…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Gotowe: %1</source>
+            <translation>Prontas: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do poprawy: %1</source>
+            <translation>A corrigir: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania do poprawy</source>
+            <translation>Perguntas a corrigir</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Otwórz w edytorze</source>
+            <translation>Abrir no editor</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wróć do budowania</source>
+            <translation>Voltar à criação do pacote</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Poprzednie pytanie</source>
+            <translation>Pergunta anterior</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Następne pytanie</source>
+            <translation>Pergunta seguinte</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>%1 z %2</source>
+            <translation>%1 de %2</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Poprawione</source>
+            <translation>Corrigida</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Puste w tym języku: %1</source>
+            <translation>Vazias neste idioma: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>To wstępna kontrola. Studio sprawdzi szablon i media podczas budowania, a pominięte pytania pokaże w raporcie.</source>
+            <translation>Esta é uma verificação preliminar. O Studio verifica o modelo e a multimédia durante a criação e mostra as perguntas omitidas no relatório.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka nie została zbudowana</source>
+            <translation>O pacote não foi criado</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pominięte pytania (%1). Wybierz pytanie, aby otworzyć je w edytorze.</source>
+            <translation>Perguntas omitidas (%1). Selecione uma pergunta para a abrir no editor.</translation>
+        </message>
         <message>
             <source>Wybierz…</source>
             <translation>Escolher…</translation>
@@ -1843,8 +2372,8 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>Crie um pacote para o idioma ativo. As perguntas sem essa versão serão ignoradas; as perguntas incompletas têm de ser concluídas antes da criação.</translation>
         </message>
         <message>
-            <source>Szablon Quiz World — PACK0100 w wybranym języku</source>
-            <translation>Modelo do Quiz World — PACK0100 no idioma selecionado</translation>
+            <source>Aby zagrać, wybierz w Quiz World język %1. Język pytań i nagrań: %2.</source>
+            <translation>Para jogar, selecione %1 no Quiz World. Idioma das perguntas e das gravações: %2.</translation>
         </message>
         <message>
             <source>Numer paczki</source>
@@ -1855,16 +2384,12 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>Versão do jogo</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Diretório de saída</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Pasta dos pacotes guardados</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Runtime do jogo — para a instalação</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>A instalação guarda o pacote no runtime e faz cópia de segurança da versão anterior.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Guardar uma cópia .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -1887,12 +2412,12 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>Cancelar</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Criar .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Compilar</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Criar e instalar</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Instalar no jogo</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -1927,8 +2452,8 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>Foram ignoradas %1 perguntas sem o idioma selecionado.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Instalação:</translation>
+            <source>Paczka w grze</source>
+            <translation>Cópia no jogo</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -1969,6 +2494,116 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Escolha um pacote para instalar</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Cópia guardada</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Usa um número diferente para cada pacote que queiras manter no jogo no mesmo idioma.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>O pacote %1 já está instalado. A instalação vai substituí-lo e guardar uma cópia de segurança.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automático</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>O Studio escolhe o primeiro número de pacote disponível.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Não há números de pacote livres nas pastas selecionadas.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Substituir o pacote instalado?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Substituir pacote</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Gerir pacotes instalados…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Pacotes instalados</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Atualizar</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Idioma do jogo</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Restaurar pacote removido…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Remover pacote</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>A ler os pacotes instalados…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Não há pacotes personalizados instalados.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Remover o pacote instalado?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>O pacote %1 será movido para as cópias de segurança. Reinicia o jogo para aplicar a alteração.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Pacote movido para as cópias de segurança.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Verificação do número</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Corresponde</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Problema detetado</translation>
         </message>
     </context>
     <context>
@@ -2012,6 +2647,36 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Zbiorcze przypisanie kategorii</source>
+            <translation>Atribuição de categorias em lote</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Uzupełnione nagrania lektora: %1.</source>
+            <translation>Gravações de voz originais adicionadas: %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Odzyskaj media z gry</source>
+            <translation>Recuperar multimédia do jogo</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Nie znaleziono mediów do odzyskania.</source>
+            <translation>Não foram encontrados conteúdos multimédia recuperáveis.</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Odzyskiwanie mediów z gry…</source>
+            <translation>A recuperar multimédia do jogo…</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Uzupełniono media (%1).</source>
+            <translation>Conteúdos recuperados para %1 versões de perguntas.</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Dekodowanie mediów źródłowych…</source>
@@ -2242,6 +2907,16 @@ Ficheiro criado: </translation>
     <context>
         <name>Ps3Source</name>
         <message>
+            <location filename="../src/ps3_source.cpp" />
+            <source>Nie znaleziono oryginalnego archiwum pytań PS3.</source>
+            <translation>O arquivo original de perguntas da PS3 não foi encontrado.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps3_source.cpp" />
+            <source>Wskazanego klipu SDI brakuje lub jest za duży.</source>
+            <translation>O clipe SDI indicado está em falta ou é demasiado grande.</translation>
+        </message>
+        <message>
             <source>Plik jest ucięty.</source>
             <translation>O ficheiro está truncado.</translation>
         </message>
@@ -2373,8 +3048,894 @@ Ficheiro criado: </translation>
         <name>MediaTools</name>
         <message>
             <location filename="../src/media_tools.h" />
+            <source>Nie znaleziono FFmpeg. Skonfiguruj go w menu Question Studio.</source>
+            <translation>Não foi encontrado o FFmpeg. Configure-o no menu do Question Studio.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Płyta źródłowa nie zawiera wskazanego archiwum filmów.</source>
+            <translation>O disco de origem não contém o arquivo de vídeo indicado.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Otwórz obraz płyty PS2 lub plik PAK z rundami z rozpakowanej płyty PS2.</source>
+            <translation>Abra a imagem do disco PS2 ou um ficheiro PAK de rondas extraído do disco PS2.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Wskazanego pliku RSV brakuje lub jest za duży.</source>
+            <translation>O ficheiro RSV indicado está em falta ou é demasiado grande.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nieobsługiwany nagłówek bloku audio PS2 RSV.</source>
+            <translation>Cabeçalho de bloco de áudio PS2 RSV não suportado.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nieobsługiwana struktura PS2 RSV.</source>
+            <translation>Estrutura PS2 RSV não suportada.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Wskazana klatka obrazu PS2 jest poza arkuszem.</source>
+            <translation>O fotograma de imagem PS2 indicado está fora da folha.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Niepoprawne przesunięcia klatek PS2 RSV.</source>
+            <translation>Deslocamentos de fotogramas PS2 RSV inválidos.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nieobsługiwana struktura bloku audio PS2 RSV.</source>
+            <translation>Estrutura de bloco de áudio PS2 RSV não suportada.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Brak znacznika końca klatki PS2 IPU.</source>
+            <translation>Falta o marcador de fim de fotograma PS2 IPU.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>FFmpeg nie utworzył zdekodowanych mediów PS2.</source>
+            <translation>O FFmpeg não gerou os conteúdos PS2 descodificados.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nie udało się zapisać zdekodowanych mediów PS2.</source>
+            <translation>Não foi possível guardar os conteúdos PS2 descodificados.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nie udało się utworzyć katalogu pamięci podręcznej mediów PS2.</source>
+            <translation>Não foi possível criar a pasta de cache multimédia da PS2.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Liczba zdekodowanych obrazków PS2 nie zgadza się z indeksem arkusza.</source>
+            <translation>O número de imagens PS2 descodificadas não corresponde ao índice da folha.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Pytanie nie ma obsługiwanego odwołania do mediów PS2. Zaimportuj ponownie starsze wpisy z filmami.</source>
+            <translation>Esta pergunta não contém uma referência multimédia PS2 suportada. Importe novamente as entradas de vídeo antigas.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nie udało się utworzyć tymczasowego katalogu mediów.</source>
+            <translation>Não foi possível criar a pasta multimédia temporária.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Otwórz oryginalny obraz płyty PSP lub plik MERGED.QDB.</source>
+            <translation>Abra a imagem original do disco PSP ou o ficheiro MERGED.QDB.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Archiwum pytań PSP nie zawiera katalogu mediów.</source>
+            <translation>O arquivo de perguntas da PSP não contém uma pasta multimédia.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Nie znaleziono klipu PSP do pytania w katalogu rozpakowanych danych.</source>
+            <translation>O clipe da pergunta da PSP não foi encontrado na pasta de dados extraídos.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawna granica pakietu PSP PSMF.</source>
+            <translation>Limite de pacote PSP PSMF inválido.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawny nagłówek pakietu zbiorczego PSP PSMF.</source>
+            <translation>Cabeçalho de bloco PSP PSMF inválido.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Ucięty pakiet PSP PSMF.</source>
+            <translation>Pacote PSP PSMF truncado.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawny nagłówek PES w PSP PSMF.</source>
+            <translation>Cabeçalho PES PSP PSMF inválido.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawne dane PES w PSP PSMF.</source>
+            <translation>Dados PES PSP PSMF inválidos.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Klip PSP nie zawiera rozpoznanej ścieżki ATRAC3+.</source>
+            <translation>O clipe da PSP não contém nenhuma faixa ATRAC3+ reconhecida.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Ucięta ścieżka PSP ATRAC3+.</source>
+            <translation>Faixa PSP ATRAC3+ truncada.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawne wyrównanie ramek PSP ATRAC3+.</source>
+            <translation>Alinhamento de quadros PSP ATRAC3+ inválido.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Nieobsługiwany nagłówek filmu do pytania.</source>
+            <translation>Cabeçalho de vídeo da pergunta não suportado.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Nie udało się utworzyć katalogu pamięci podręcznej mediów.</source>
+            <translation>Não foi possível criar a pasta de cache multimédia.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>FFmpeg nie utworzył zdekodowanych mediów.</source>
+            <translation>O FFmpeg não gerou os conteúdos multimédia descodificados.</translation>
+        </message>
+        <message>
+            <location filename="../src/media_tools.h" />
             <source>Do dekodowania mediów wymagany jest FFmpeg. Zainstaluj go i dodaj do PATH lub wskaż plik wykonywalny w ustawieniach budowania: Silnik mediów (FFmpeg).</source>
             <translation>É necessário o FFmpeg para descodificar ficheiros multimédia. Instale-o e adicione-o ao PATH ou selecione o executável nas definições de compilação: Motor multimédia (FFmpeg).</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImportWizard</name>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pomiń i przejdź do edytora</source>
+            <translation>Ignorar e ir para o editor</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Obrazy lub filmy nadal brakujące po odzyskiwaniu: %1</source>
+            <translation>Imagens ou vídeos ainda em falta após a recuperação: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z obrazem lub filmem do automatycznego odzyskania: %1</source>
+            <translation>Perguntas com imagem ou vídeo recuperável automaticamente: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z samą ścieżką muzyczną, której Studio jeszcze nie obsługuje: %1</source>
+            <translation>Perguntas com apenas uma faixa de música ainda incompatível com o Studio: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z brakującym lub nieobsługiwanym obrazem albo filmem: %1</source>
+            <translation>Perguntas com imagem ou vídeo em falta ou incompatível: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania uzupełnione automatycznie: %1</source>
+            <translation>Perguntas completadas automaticamente: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Zmień przypisanie kategorii…</source>
+            <translation>Alterar a atribuição de categorias…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z zachowaną kategorią gry: %1</source>
+            <translation>Perguntas que mantêm a categoria original do jogo: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania i gry</source>
+            <translation>Perguntas e jogos</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Importuj pytania</source>
+            <translation>Importar perguntas</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz obraz płyty, plik pytań lub rozpakowany folder gry.</source>
+            <translation>Escolhe uma imagem de disco, um ficheiro de perguntas ou uma pasta de jogo extraída.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wklej ścieżkę lub przeciągnij plik albo folder</source>
+            <translation>Cole um caminho ou arraste um ficheiro ou uma pasta para aqui</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Źródło pytań</source>
+            <translation>Origem das perguntas</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz plik…</source>
+            <translation>Escolher ficheiro…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz folder…</source>
+            <translation>Escolher pasta…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Z rozpakowanej gry PSP wybierz plik MERGED.QDB.</source>
+            <translation>Para um jogo PSP extraído, escolhe o ficheiro MERGED.QDB.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Kopiuj raport importu</source>
+            <translation>Copiar relatório de importação</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Dodaj do bieżącego projektu</source>
+            <translation>Adicionar ao projeto atual</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Otwórz jako nowy projekt</source>
+            <translation>Abrir como novo projeto</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Miejsce importu</source>
+            <translation>Importar para</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wstecz</source>
+            <translation>Voltar</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Krok %1 z 3</source>
+            <translation>Passo %1 de 3</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Sprawdzanie źródła…</source>
+            <translation>A verificar a origem…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Ustawienia importu</source>
+            <translation>Definições de importação</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Importowanie pytań…</source>
+            <translation>A importar perguntas…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Import zakończony</source>
+            <translation>Importação concluída</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Przejdź do edytora</source>
+            <translation>Ir para o editor</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Dalej</source>
+            <translation>Seguinte</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz istniejący plik lub folder z obsługiwaną grą.</source>
+            <translation>Escolha um ficheiro de perguntas existente ou uma pasta de jogo compatível.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Projekt zachowa wszystkie wersje językowe.</source>
+            <translation>O projeto conserva todas as versões de idioma.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Dodane pytania: %1</source>
+            <translation>Perguntas adicionadas: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Zaktualizowane pytania: %1</source>
+            <translation>Perguntas atualizadas: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Istniejące pytania zachowane bez zmian: %1</source>
+            <translation>Perguntas existentes mantidas sem alterações: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania w bieżącej wersji wymagające mediów: %1</source>
+            <translation>Perguntas que precisam de multimédia no idioma atual: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Projekty Question Studio</source>
+            <translation>Projetos do Question Studio</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Aby zobaczyć tę wersję pytań, ustaw język pytań w projekcie na %1.</source>
+            <translation>Para ver esta versão das perguntas, escolha %1 como idioma das perguntas do projeto.</translation>
+        </message>
+        <message>
+            <source>Pytania z klipem muzycznym do odzyskania: %1</source>
+            <translation>Perguntas com um excerto musical por recuperar: %1</translation>
+        </message>
+        <message>
+            <source>Pytania z brakującym klipem muzycznym: %1</source>
+            <translation>Perguntas com um excerto musical em falta: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaPreviewDialog</name>
+        <message>
+            <source>Odtwórz</source>
+            <translation>Reproduzir</translation>
+        </message>
+        <message>
+            <source>Pozycja odtwarzania</source>
+            <translation>Posição de reprodução</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Fechar</translation>
+        </message>
+        <message>
+            <source>Pauza</source>
+            <translation>Pausa</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie podglądu…</source>
+            <translation>A preparar a pré-visualização…</translation>
+        </message>
+        <message>
+            <source>Nie udało się odtworzyć tego pliku.</source>
+            <translation>Não foi possível reproduzir este ficheiro.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Clona apenas as vozes para as quais tens autorização.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>Os pesos do OmniVoice destinam-se a uso não comercial. O tokenizador Higgs Audio 2 tem uma licença própria.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Tenho autorização para clonar esta voz.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Consoante a placa gráfica, o instalador também pode transferir pacotes CUDA ou ROCm.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Reconfigurar o OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>O OmniVoice está pronto (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>O instalador vai transferir vários GB de dados. Também precisas de vários GB de espaço livre no disco.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>O Studio vai criar o seu próprio ambiente Python, instalar o OmniVoice, o PyTorch e o FFmpeg e transferir os ficheiros do modelo. Bastam as permissões de um utilizador normal. Após a instalação, a geração de voz funciona sem Internet.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Instalar o OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>A primeira instalação transfere vários GB. Depois, a geração de voz funciona sem Internet.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>A preparar o ambiente do OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>A instalar os pacotes do OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>A transferir e verificar o modelo do OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>O OmniVoice está pronto.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>A instalação do OmniVoice foi cancelada.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>Não foi possível instalar o OmniVoice. Podes tentar novamente.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>A cancelar a instalação…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>A instalação do OmniVoice já está em curso noutra janela.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — narração local</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Escolher Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Escolha o interpretador Python com o OmniVoice instalado.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>O OmniVoice requer um ambiente Python separado. Os pesos do modelo são descarregados na primeira utilização.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Usar narração importada</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Foi selecionada uma amostra do jogo instalado. Verifique a transcrição.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>O jogo preparado não tem uma amostra neste idioma.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Escolher gravação…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Gravação de referência</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Transcrição da gravação</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Texto a ler</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Guardar perfil</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Ouvir amostra</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Gerar para a pergunta</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Gerar narração em falta (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>A geração em lote abrange todo o projeto no idioma selecionado.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Ficheiros de áudio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Importe uma pergunta com narração no idioma selecionado.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Verifique se a transcrição corresponde à gravação.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Não foi possível ler a narração do jogo.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Perfil guardado para este idioma.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Cancelado. Foram guardadas %1 de %2 gravações.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Foram guardadas %1 de %2 gravações.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Adicione uma gravação de referência e introduza a transcrição.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Não foi possível ler a gravação de referência.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Não foi possível guardar o perfil de voz local.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Não foi encontrada narração para a pergunta selecionada.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Não foi possível preparar a tarefa local do OmniVoice.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>Não foi possível iniciar o OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>O OmniVoice não conseguiu gerar todas as gravações. Verifique a instalação e a gravação de referência.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Completar narração (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Ampliação de imagens e vídeos</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Melhorar a qualidade dos conteúdos</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Melhorar a qualidade dos conteúdos…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Amplie imagens e vídeos com IA neste computador. O Studio substitui os ficheiros das perguntas quando o processamento terminar. Pode anular as alterações.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Esta pergunta</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Última importação</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Projeto inteiro</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Âmbito</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Imagens · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Vídeos</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Modelo de vídeo</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Apenas baixa resolução (lado maior inferior a 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Detalhes do processamento</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Fechar</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Processar conteúdos</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Adicionar ou recuperar uma imagem ou vídeo para melhorar a sua qualidade.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Imagens: %1  ·  Vídeos: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Processamento de vídeo requer FFmpeg e FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN e modelo · cerca de 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>Modelo RealBasicVSR · cerca de 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>O Studio vai descarregar e armazenar os seguintes componentes localmente.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Descarregar e processar</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Cancelar</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>A cancelar…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>A preparar e a processar os ficheiros…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Ficheiro %1 de %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Cancelado. As perguntas mantêm os ficheiros originais.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Melhorados: %1  ·  Ignorados: %2  ·  Falhas: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Resolução baixa · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Não foi possível iniciar %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Foi excedido o tempo de processamento dos ficheiros.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 não conseguiu processar o ficheiro.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Não foi possível criar a pasta do modelo.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Não foi possível descarregar ou verificar o ficheiro do modelo %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Não foi possível criar a pasta temporária.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR precisa que o seu modelo seja descarregado.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Não foi possível ler a imagem.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>O modelo não guardou uma imagem válida.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>O vídeo excede 120 segundos.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>O vídeo não tem quadros para processar.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Não foi possível iniciar RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>O modelo não guardou todos os quadros do vídeo.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>O modelo não guardou um vídeo válido.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Não foi possível criar a pasta para o media aumentado.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Não foi possível ler a resolução do ficheiro.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Escolha Python com PyTorch, NumPy e Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Instale Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Não foi possível guardar o media aumentado.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Melhorando qualidade do media…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Aumento de media cancelado.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Ficheiros melhorados: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Utiliza frames vizinhos para reduzir o flicker. O processamento de vídeo geralmente demora mais.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Configuração automática disponível no Windows e Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Outra janela do Studio já está a configurar o RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Instalação de bibliotecas de processamento de vídeo…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>Cartão gráfico AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>Cartão gráfico NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Não foi possível configurar o ambiente do RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR não pode executar no dispositivo seleccionado.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Transferência: cerca de %1 · Tamanho instalado: cerca de %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Processador (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Processador (CPU) · instalação mais pequena</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Configuração local do Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Preparação de modelos…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Movimento mais suave · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Verificando ambientes existentes e a sua placa gráfica…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Ambiente RealBasicVSR (Python, PyTorch, NumPy e Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Ambiente Studio pronto. Dispositivo: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Padrão · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>O Studio pode instalar um ambiente privado RealBasicVSR em apenas um passo.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Dispositivo</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Utilizar o meu próprio Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Utilizando o ambiente OmniVoice. Dispositivo: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Espaço livre necessário durante a instalação: cerca de %1 (%2 disponível).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Espaço livre necessário durante a instalação: cerca de %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>O Python seleccionado não pode executar PyTorch, NumPy e Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Ambiente existente detetado. Dispositivo: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Acentua cada frame individualmente. Um bom ponto de partida.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Não há espaço livre suficiente no disco para a instalação.</translation>
         </message>
     </context>
 </TS>

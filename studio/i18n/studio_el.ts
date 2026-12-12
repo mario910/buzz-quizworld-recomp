@@ -4,6 +4,16 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <location filename="../src/buzz_import.cpp" />
+            <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
+            <translation>Ερωτήσεις που παραλείφθηκαν (%1). Απαντήσεις με εικόνες: %2. Χωρίς σωστή απάντηση: %3. Πλήθος απαντήσεων εκτός 2–4: %4. Δεν ήταν δυνατό να σχηματιστούν τέσσερις διαφορετικές απαντήσεις: %5.</translation>
+        </message>
+        <message>
+            <location filename="../src/buzz_import.cpp" />
+            <source>Połączono wystąpienia pytań w rundach: %1. Każde pytanie jest zapisane raz, z listą rund źródłowych.</source>
+            <translation>Συγχωνεύθηκαν εμφανίσεις ερωτήσεων σε διαφορετικούς γύρους: %1. Κάθε ερώτηση αποθηκεύεται μία φορά με τη λίστα των αρχικών γύρων.</translation>
+        </message>
+        <message>
             <source>Uszkodzony plik: odczyt poza zakresem.</source>
             <translation>Κατεστραμμένο αρχείο: ανάγνωση εκτός ορίων.</translation>
         </message>
@@ -178,16 +188,40 @@
             <source>Pominięto %1 powtórzeń identyfikatorów między rundami.</source>
             <translation>Παραλείφθηκαν %1 διπλότυπα αναγνωριστικά ερωτήσεων σε διάφορους γύρους.</translation>
         </message>
+        <message>
+            <source>Nieprawidłowy klip muzyczny w archiwum gry.</source>
+            <translation>Μη έγκυρο μουσικό απόσπασμα στο αρχείο του παιχνιδιού.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odzyskać klipu muzycznego.</source>
+            <translation>Δεν ήταν δυνατή η ανάκτηση του μουσικού αποσπάσματος.</translation>
+        </message>
     </context>
     <context>
         <name>Document</name>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
+            <translation>Ερωτήσεις χωρίς κατηγορία παιχνιδιού: %1. Λείπει το αρχικό όνομα ή δεν υπάρχει χώρος για άλλες κατηγορίες.</translation>
+        </message>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Pytania przekształcone na jednokrotny wybór: %1.</source>
+            <translation>Ερωτήσεις που μετατράπηκαν σε μονής επιλογής: %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Pytania pominięte z powodu formatu odpowiedzi: %1.</source>
+            <translation>Ερωτήσεις που παραλείφθηκαν λόγω της μορφής των απαντήσεων: %1.</translation>
+        </message>
         <message>
             <source>Nie znaleziono filmu.</source>
             <translation>Το βίντεο δεν βρέθηκε.</translation>
         </message>
         <message>
-            <source>Pytanie korzysta z obrazka, filmu lub nagrania z gry. Przypisz własny obrazek.</source>
-            <translation>Η ερώτηση χρησιμοποιεί εικόνα, βίντεο ή ηχογράφηση από το παιχνίδι. Ορίστε δική σας εικόνα.</translation>
+            <location filename="../src/document.cpp" />
+            <source>Pytanie korzysta z nierozwiązanych mediów z gry. Przypisz obrazek lub film.</source>
+            <translation>Αυτή η ερώτηση χρησιμοποιεί πολυμέσα από το αρχικό παιχνίδι. Επισυνάψτε μια εικόνα ή ένα βίντεο.</translation>
         </message>
         <message>
             <source>Wpisz treść pytania.</source>
@@ -321,6 +355,19 @@
             <source>Eksport do buzzpack nie obsługuje kategorii własnych. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Η εξαγωγή buzzpack δεν υποστηρίζει προσαρμοσμένες κατηγορίες. Δημιουργήστε πακέτο .edat στο Studio.</translation>
         </message>
+        <message>
+            <source>Brakuje klipu muzycznego do pytania.</source>
+            <translation>Λείπει το μουσικό απόσπασμα της ερώτησης.</translation>
+        </message>
+        <message>
+            <source>Eksport JSON pomija klipy muzyczne. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Η εξαγωγή JSON παραλείπει τα μουσικά αποσπάσματα. Δημιουργήστε ένα πακέτο .edat στο Studio.</translation>
+        </message>
+        <message>
+            <location filename="../src/document.cpp" />
+            <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
+            <translation>Για τροποποιημένο πρόγραμμα γύρων απαιτείται πακέτο .edat. Δημιουργήστε το στο Studio.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -335,6 +382,11 @@
     </context>
     <context>
         <name>LegacyImport</name>
+        <message>
+            <location filename="../src/legacy_import.cpp" />
+            <source>Pytania oczekujące na media: %1.</source>
+            <translation>Ερωτήσεις που αναμένουν πολυμέσα: %1.</translation>
+        </message>
         <message>
             <location filename="../src/legacy_import.cpp" />
             <source>Zaimportowano obrazki RSV do %1 pytań.</source>
@@ -650,6 +702,170 @@
         <name>Main</name>
         <message>
             <location filename="../src/main_window.cpp" />
+            <source>WIDEO</source>
+            <translation>ΒΙΝΤΕΟ</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Lektor</source>
+            <translation>Αφήγηση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Z lektorem</source>
+            <translation>Με αφήγηση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Dodaj nagranie</source>
+            <translation>Προσθήκη ηχογράφησης</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak obrazu</source>
+            <translation>Χωρίς εικόνα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisz kategorie po imporcie…</source>
+            <translation>Αντιστοίχιση κατηγοριών μετά την εισαγωγή…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisz kategorie działom gry</source>
+            <translation>Αντιστοίχιση κατηγοριών στις ενότητες του παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zakres: ostatni import</source>
+            <translation>Εύρος: τελευταία εισαγωγή</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zakres: cały projekt</source>
+            <translation>Εύρος: ολόκληρο το έργο</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz dział gry i kategorię docelową. Wybór działu obejmuje także jego poddziały.</source>
+            <translation>Επιλέξτε ενότητα παιχνιδιού και κατηγορία προορισμού. Η επιλογή μιας ενότητας περιλαμβάνει και τις υποενότητές της.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Dział źródłowy</source>
+            <translation>Ενότητα προέλευσης</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Bez działu źródłowego</source>
+            <translation>Χωρίς ενότητα προέλευσης</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kategoria docelowa</source>
+            <translation>Κατηγορία προορισμού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz podkategorię</source>
+            <translation>Επιλέξτε υποκατηγορία</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Podkategoria docelowa</source>
+            <translation>Υποκατηγορία προορισμού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisanie zastąpi kategorię pytań z tego działu. Zmianę można cofnąć.</source>
+            <translation>Αντικαθίσταται η κατηγορία των ερωτήσεων της ενότητας. Μπορείτε να αναιρέσετε την αλλαγή.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przypisz kategorię (%1)</source>
+            <translation>Αντιστοίχιση κατηγορίας (%1)</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania ze zmienioną kategorią: %1</source>
+            <translation>Ερωτήσεις με αλλαγμένη κατηγορία: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Te pytania mają już wybraną kategorię.</source>
+            <translation>Αυτές οι ερωτήσεις έχουν ήδη την επιλεγμένη κατηγορία.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do przetwarzania mediów potrzebny jest FFmpeg.</source>
+            <translation>Για την επεξεργασία πολυμέσων απαιτείται το FFmpeg.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Strona pobierania FFmpeg</source>
+            <translation>Σελίδα λήψης FFmpeg</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstaluj przez %1</source>
+            <translation>Εγκατάσταση μέσω %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kopiuj polecenie instalacji</source>
+            <translation>Αντιγραφή εντολής εγκατάστασης</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Uruchom skopiowane polecenie w terminalu, a potem wróć do Studio.
+
+%1</source>
+            <translation>Εκτελέστε την αντιγραμμένη εντολή σε τερματικό και επιστρέψτε στο Studio.
+
+%1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Instalowanie FFmpeg przez %1…</source>
+            <translation>Εγκατάσταση του FFmpeg μέσω %1…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Instalacja FFmpeg nie powiodła się.</source>
+            <translation>Η εγκατάσταση του FFmpeg απέτυχε.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Instalacja zakończona. Wybierz plik wykonywalny FFmpeg.</source>
+            <translation>Η εγκατάσταση ολοκληρώθηκε. Επιλέξτε το εκτελέσιμο αρχείο του FFmpeg.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odzyskaj media z gry</source>
+            <translation>Ανάκτηση πολυμέσων παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania wymagają mediów.</source>
+            <translation>Ορισμένες ερωτήσεις χρειάζονται πολυμέσα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz działający plik wykonywalny FFmpeg.</source>
+            <translation>Επιλέξτε ένα λειτουργικό εκτελέσιμο αρχείο FFmpeg.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania wymagające mediów</source>
+            <translation>Ερωτήσεις που χρειάζονται πολυμέσα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz pytanie z listy, aby dodać brakujący obraz lub film (%1).</source>
+            <translation>Επιλέξτε μια ερώτηση για να προσθέσετε την εικόνα ή το βίντεο που λείπει (%1).</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
             <source>Zdekoduj media źródłowe</source>
             <translation>Αποκωδικοποίηση πολυμέσων πηγής</translation>
         </message>
@@ -681,6 +897,10 @@
         <message>
             <source>Wideo (*.mp4 *.mkv *.webm *.avi *.mov *.m4v *.mpg)</source>
             <translation>Βίντεο (*.mp4 *.mkv *.webm *.avi *.mov *.m4v *.mpg)</translation>
+        </message>
+        <message>
+            <source>Kliknij Odtwórz przy wideo, aby odzyskać je z gry.</source>
+            <translation>Πάτησε Αναπαραγωγή δίπλα στο βίντεο για να το ανακτήσεις από το παιχνίδι.</translation>
         </message>
         <message>
             <source>Brak filmu</source>
@@ -1420,9 +1640,190 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
             <translation>Ένα πακέτο μπορεί να έχει έως 99 προσαρμοσμένες κατηγορίες.</translation>
         </message>
+        <message>
+            <source>Odzyskano klip muzyczny z gry.</source>
+            <translation>Το μουσικό απόσπασμα ανακτήθηκε από το παιχνίδι.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie, aby sprawdzić, których mediów brakuje (%1).</source>
+            <translation>Επιλέξτε μια ερώτηση για να δείτε ποια πολυμέσα λείπουν (%1).</translation>
+        </message>
+        <message>
+            <source>Brak muzyki: %1</source>
+            <translation>Λείπει η μουσική: %1</translation>
+        </message>
+        <message>
+            <source>Z muzyką</source>
+            <translation>Με μουσική</translation>
+        </message>
+        <message>
+            <source>Odtwórz</source>
+            <translation>Αναπαραγωγή</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Plan rund…</source>
+            <translation>Προγράμματα γύρων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Plan rund</source>
+            <translation>Προγράμματα γύρων</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Tryb gry</source>
+            <translation>Τρόπος παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Solo</source>
+            <translation>Μόνος</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do 4 graczy</source>
+            <translation>Έως 4 παίκτες</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do 8 graczy</source>
+            <translation>Έως 8 παίκτες</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Typ rundy</source>
+            <translation>Τύπος γύρου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Liczba pytań</source>
+            <translation>Αριθμός ερωτήσεων</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Domyślna</source>
+            <translation>Προεπιλογή</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Dodaj rundę</source>
+            <translation>Προσθήκη γύρου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń rundę</source>
+            <translation>Αφαίρεση γύρου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>W górę</source>
+            <translation>Πάνω</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>W dół</source>
+            <translation>Κάτω</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć domyślne</source>
+            <translation>Επαναφορά προεπιλογών</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Szybki palec</source>
+            <translation>Γρήγορο δάχτυλο</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zatrzymaj zegar</source>
+            <translation>Σταμάτα το ρολόι</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Na krawędzi</source>
+            <translation>Στο χείλος</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zdobywanie punktów</source>
+            <translation>Συλλογή βαθμών</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Podaj bombę</source>
+            <translation>Πάσα της βόμβας</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kto pierwszy</source>
+            <translation>Το πιο γρήγορο δάχτυλο</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Bitwa na torty</source>
+            <translation>Μάχη με τούρτες</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Kradzież punktów</source>
+            <translation>Κλοπή βαθμών</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Obstawianie</source>
+            <translation>Στοίχημα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odliczanie finałowe</source>
+            <translation>Τελική αντίστροφη μέτρηση</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
+            <translation>Επιλέξτε κατηγορία και υποκατηγορία για αυτή την ερώτηση.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Żadne pytanie nie jest gotowe do zbudowania paczki.</source>
+            <translation>Καμία ερώτηση δεν είναι έτοιμη για τη δημιουργία του πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Kodowanie filmu do pytania %1 z %2…</source>
+            <translation>Κωδικοποίηση βίντεο ερώτησης %1 από %2…</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Ένα πακέτο μπορεί να περιέχει έως %1 διαφορετικά βίντεο ερωτήσεων.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <location filename="../src/pack_media.cpp" />
+            <source>Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI.</source>
+            <translation>Το επιλεγμένο πρότυπο Quiz World δεν περιέχει συμβατή κεφαλίδα βίντεο SDI.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Filmy do pytań przekraczają limit 256 MiB na paczkę.</source>
+            <translation>Τα βίντεο ερωτήσεων υπερβαίνουν το όριο των 256 MiB ανά πακέτο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_media.cpp" />
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Το βίντεο μιας ερώτησης πρέπει να περιέχει ροή βίντεο και να διαρκεί έως %1 δευτερόλεπτα.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_media.cpp" />
+            <source>FFmpeg nie utworzył oczekiwanego strumienia stereo ADX 48 kHz.</source>
+            <translation>Το FFmpeg δεν δημιούργησε την αναμενόμενη στερεοφωνική ροή ADX στα 48 kHz.</translation>
+        </message>
         <message>
             <source>Przekroczony budżet ramki ATRAC3.</source>
             <translation>Υπέρβαση του ορίου καρέ ATRAC3.</translation>
@@ -1430,10 +1831,6 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         <message>
             <source>Niepoprawna długość nagrania (limit 10 minut).</source>
             <translation>Μη έγκυρη διάρκεια ήχου (όριο 10 λεπτών).</translation>
-        </message>
-        <message>
-            <source>Szablon nie zawiera aktywnego języka projektu. Wybierz paczkę PACK0100 w tym języku.</source>
-            <translation>Το πρότυπο δεν περιέχει την ενεργή γλώσσα του έργου. Επιλέξτε ένα αρχείο PACK0100 σε αυτήν τη γλώσσα.</translation>
         </message>
         <message>
             <source>Plik paczki zmienił się podczas kopiowania.</source>
@@ -1536,8 +1933,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Η βάση κατηγοριών συγκρούεται με το πρότυπο του παιχνιδιού.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Ένα πακέτο μπορεί να περιέχει έως 427 διαφορετικές εικόνες.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Ένα πακέτο μπορεί να περιέχει έως %1 διαφορετικές εικόνες.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>
@@ -1776,6 +2173,11 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Η ομιλία RSF πρέπει να είναι μονοφωνική ATRAC3 στα 48 kHz με καρέ 152 byte.</translation>
         </message>
         <message>
+            <location filename="../src/pack_media.cpp" />
+            <source>Nieprawidłowy plik nagrania RSF.</source>
+            <translation>Μη έγκυρο αρχείο ηχογράφησης RSF.</translation>
+        </message>
+        <message>
             <source>Niepoprawny szablon planszy obrazków SDI.</source>
             <translation>Μη έγκυρο πρότυπο φύλλου εικόνων SDI.</translation>
         </message>
@@ -1823,9 +2225,136 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Kategoria własna nie ma nazwy w języku %1. Uzupełnij ją w oknie Kategorie paczki.</source>
             <translation>Μια προσαρμοσμένη κατηγορία δεν έχει όνομα στη γλώσσα %1. Προσθέστε το στο παράθυρο «Κατηγορίες πακέτου».</translation>
         </message>
+        <message>
+            <source>Plik klipu muzycznego RSF jest uszkodzony.</source>
+            <translation>Το αρχείο RSF του μουσικού αποσπάσματος είναι κατεστραμμένο.</translation>
+        </message>
+        <message>
+            <source>W zapisanym pytaniu brakuje odwołania do klipu muzycznego.</source>
+            <translation>Στην αποθηκευμένη ερώτηση λείπει η αναφορά στο μουσικό απόσπασμα.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
+            <translation>Το πακέτο περιέχει υπερβολικά πολλά διαφορετικά μουσικά αποσπάσματα.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Δεν υπάρχουν διαθέσιμα αναγνωριστικά κατηγοριών για αυτό το πακέτο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Ένα άλλο πακέτο αποθηκεύεται σε αυτόν τον φάκελο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Ο επιλεγμένος αριθμός πακέτου χρησιμοποιείται πλέον. Άνοιξε ξανά το παράθυρο δημιουργίας για να επιλέξεις έναν ελεύθερο αριθμό.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Αυτό το πακέτο είναι ήδη εγκατεστημένο. Επίλεξε άλλον αριθμό ή επιβεβαίωσε την αντικατάσταση.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Δεν ήταν δυνατό να προσδιοριστούν η γλώσσα και ο αριθμός του πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Το αρχείο χρησιμοποιεί τον αριθμό πακέτου %1 και πρέπει να βρίσκεται στη διαδρομή %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Η καταχώριση του πακέτου δεν συμφωνεί με τον αριθμό %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Περισσότερα από ένα πακέτα σε αυτή τη γλώσσα χρησιμοποιούν τον αριθμό %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Επίλεξε να αποθηκεύσεις ένα αντίγραφο ή να εγκαταστήσεις το πακέτο.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzanie pytań…</source>
+            <translation>Έλεγχος ερωτήσεων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Gotowe: %1</source>
+            <translation>Έτοιμες: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Do poprawy: %1</source>
+            <translation>Προς διόρθωση: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pytania do poprawy</source>
+            <translation>Ερωτήσεις προς διόρθωση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Otwórz w edytorze</source>
+            <translation>Άνοιγμα στον επεξεργαστή</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wróć do budowania</source>
+            <translation>Επιστροφή στη δημιουργία</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Poprzednie pytanie</source>
+            <translation>Προηγούμενη ερώτηση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Następne pytanie</source>
+            <translation>Επόμενη ερώτηση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>%1 z %2</source>
+            <translation>%1 από %2</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Poprawione</source>
+            <translation>Διορθώθηκε</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Puste w tym języku: %1</source>
+            <translation>Κενές σε αυτή τη γλώσσα: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>To wstępna kontrola. Studio sprawdzi szablon i media podczas budowania, a pominięte pytania pokaże w raporcie.</source>
+            <translation>Αυτός είναι ένας προκαταρκτικός έλεγχος. Το Studio θα ελέγξει το πρότυπο και τα πολυμέσα κατά τη δημιουργία και θα εμφανίσει τις ερωτήσεις που παραλείφθηκαν στην αναφορά.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka nie została zbudowana</source>
+            <translation>Το πακέτο δεν δημιουργήθηκε</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Pominięte pytania (%1). Wybierz pytanie, aby otworzyć je w edytorze.</source>
+            <translation>Ερωτήσεις που παραλείφθηκαν (%1). Επιλέξτε μια ερώτηση για να την ανοίξετε στον επεξεργαστή.</translation>
+        </message>
         <message>
             <source>Wybierz…</source>
             <translation>Επιλογή…</translation>
@@ -1843,8 +2372,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Δημιουργήστε πακέτο για την ενεργή γλώσσα. Οι ερωτήσεις χωρίς αυτήν την έκδοση θα παραλειφθούν· οι ημιτελείς ερωτήσεις πρέπει να ολοκληρωθούν πριν από τη δημιουργία.</translation>
         </message>
         <message>
-            <source>Szablon Quiz World — PACK0100 w wybranym języku</source>
-            <translation>Πρότυπο Quiz World — PACK0100 στην επιλεγμένη γλώσσα</translation>
+            <source>Aby zagrać, wybierz w Quiz World język %1. Język pytań i nagrań: %2.</source>
+            <translation>Για να παίξετε, επιλέξτε %1 στο Quiz World. Γλώσσα ερωτήσεων και ηχογραφήσεων: %2.</translation>
         </message>
         <message>
             <source>Numer paczki</source>
@@ -1855,16 +2384,12 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Έκδοση παιχνιδιού</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Κατάλογος εξόδου</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Φάκελος αποθηκευμένων πακέτων</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Κατάλογος εκτέλεσης παιχνιδιού — για εγκατάσταση</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Η εγκατάσταση αποθηκεύει το πακέτο στον κατάλογο εκτέλεσης και δημιουργεί αντίγραφο ασφαλείας της προηγούμενης έκδοσης.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Αποθήκευση αντιγράφου .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -1887,12 +2412,12 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Άκυρο</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Δημιουργία .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Δημιουργία</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Δημιουργία και εγκατάσταση</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Εγκατάσταση στο παιχνίδι</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -1927,8 +2452,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Παραλείφθηκαν %1 ερωτήσεις χωρίς την επιλεγμένη γλώσσα.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Εγκατάσταση:</translation>
+            <source>Paczka w grze</source>
+            <translation>Αντίγραφο στο παιχνίδι</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -1969,6 +2494,116 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Επιλέξτε πακέτο για εγκατάσταση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Αποθηκευμένο αντίγραφο</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Χρησιμοποίησε διαφορετικό αριθμό για κάθε πακέτο που θέλεις να διατηρήσεις στο παιχνίδι στην ίδια γλώσσα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Το πακέτο %1 είναι ήδη εγκατεστημένο. Η εγκατάσταση θα το αντικαταστήσει και θα κρατήσει αντίγραφο ασφαλείας.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Αυτόματα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Το Studio επιλέγει τον πρώτο διαθέσιμο αριθμό πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Δεν υπάρχει ελεύθερος αριθμός πακέτου στους επιλεγμένους φακέλους.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Αντικατάσταση εγκατεστημένου πακέτου;</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Αντικατάσταση πακέτου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Διαχείριση εγκατεστημένων πακέτων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Εγκατεστημένα πακέτα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Ανανέωση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Γλώσσα παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Επαναφορά αφαιρεμένου πακέτου…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Αφαίρεση πακέτου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Ανάγνωση εγκατεστημένων πακέτων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Δεν έχουν εγκατασταθεί προσαρμοσμένα πακέτα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Αφαίρεση του εγκατεστημένου πακέτου;</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Το πακέτο %1 θα μετακινηθεί στα αντίγραφα ασφαλείας. Επανεκκίνησε το παιχνίδι για να εφαρμοστεί η αλλαγή.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Το πακέτο μετακινήθηκε στα αντίγραφα ασφαλείας.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Έλεγχος αριθμού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Συμφωνεί</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Βρέθηκε πρόβλημα</translation>
         </message>
     </context>
     <context>
@@ -2012,6 +2647,36 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Zbiorcze przypisanie kategorii</source>
+            <translation>Μαζική αντιστοίχιση κατηγοριών</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Uzupełnione nagrania lektora: %1.</source>
+            <translation>Προστέθηκαν αρχικές εκφωνήσεις: %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Odzyskaj media z gry</source>
+            <translation>Ανάκτηση πολυμέσων παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Nie znaleziono mediów do odzyskania.</source>
+            <translation>Δεν βρέθηκαν πολυμέσα για ανάκτηση.</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Odzyskiwanie mediów z gry…</source>
+            <translation>Ανάκτηση πολυμέσων παιχνιδιού…</translation>
+        </message>
+        <message>
+            <location filename="../src/controller.cpp" />
+            <source>Uzupełniono media (%1).</source>
+            <translation>Ανακτήθηκαν πολυμέσα για %1 εκδόσεις ερωτήσεων.</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Dekodowanie mediów źródłowych…</source>
@@ -2242,6 +2907,16 @@ Zbudowany plik: </source>
     <context>
         <name>Ps3Source</name>
         <message>
+            <location filename="../src/ps3_source.cpp" />
+            <source>Nie znaleziono oryginalnego archiwum pytań PS3.</source>
+            <translation>Δεν βρέθηκε το αρχικό αρχείο ερωτήσεων του PS3.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps3_source.cpp" />
+            <source>Wskazanego klipu SDI brakuje lub jest za duży.</source>
+            <translation>Το αναφερόμενο κλιπ SDI λείπει ή είναι υπερβολικά μεγάλο.</translation>
+        </message>
+        <message>
             <source>Plik jest ucięty.</source>
             <translation>Το αρχείο είναι περικομμένο.</translation>
         </message>
@@ -2373,8 +3048,894 @@ Zbudowany plik: </source>
         <name>MediaTools</name>
         <message>
             <location filename="../src/media_tools.h" />
+            <source>Nie znaleziono FFmpeg. Skonfiguruj go w menu Question Studio.</source>
+            <translation>Δεν βρέθηκε το FFmpeg. Ρυθμίστε το από το μενού του Question Studio.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Płyta źródłowa nie zawiera wskazanego archiwum filmów.</source>
+            <translation>Ο δίσκος προέλευσης δεν περιέχει το αναφερόμενο αρχείο βίντεο.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Otwórz obraz płyty PS2 lub plik PAK z rundami z rozpakowanej płyty PS2.</source>
+            <translation>Ανοίξτε την εικόνα δίσκου PS2 ή ένα αρχείο PAK γύρων από εξαγμένα δεδομένα δίσκου PS2.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Wskazanego pliku RSV brakuje lub jest za duży.</source>
+            <translation>Το αναφερόμενο αρχείο RSV λείπει ή είναι υπερβολικά μεγάλο.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nieobsługiwany nagłówek bloku audio PS2 RSV.</source>
+            <translation>Μη υποστηριζόμενη κεφαλίδα μπλοκ ήχου PS2 RSV.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nieobsługiwana struktura PS2 RSV.</source>
+            <translation>Μη υποστηριζόμενη δομή PS2 RSV.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Wskazana klatka obrazu PS2 jest poza arkuszem.</source>
+            <translation>Το αναφερόμενο καρέ εικόνας PS2 βρίσκεται εκτός του φύλλου εικόνων.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Niepoprawne przesunięcia klatek PS2 RSV.</source>
+            <translation>Μη έγκυρες μετατοπίσεις καρέ PS2 RSV.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nieobsługiwana struktura bloku audio PS2 RSV.</source>
+            <translation>Μη υποστηριζόμενη δομή μπλοκ ήχου PS2 RSV.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Brak znacznika końca klatki PS2 IPU.</source>
+            <translation>Λείπει ο δείκτης τέλους καρέ στο PS2 IPU.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>FFmpeg nie utworzył zdekodowanych mediów PS2.</source>
+            <translation>Το FFmpeg δεν δημιούργησε τα αποκωδικοποιημένα πολυμέσα PS2.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nie udało się zapisać zdekodowanych mediów PS2.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση των αποκωδικοποιημένων πολυμέσων PS2.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nie udało się utworzyć katalogu pamięci podręcznej mediów PS2.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του φακέλου προσωρινής αποθήκευσης πολυμέσων PS2.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Liczba zdekodowanych obrazków PS2 nie zgadza się z indeksem arkusza.</source>
+            <translation>Ο αριθμός αποκωδικοποιημένων εικόνων PS2 δεν συμφωνεί με το ευρετήριο του φύλλου εικόνων.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Pytanie nie ma obsługiwanego odwołania do mediów PS2. Zaimportuj ponownie starsze wpisy z filmami.</source>
+            <translation>Αυτή η ερώτηση δεν έχει υποστηριζόμενη αναφορά σε πολυμέσα PS2. Εισαγάγετε ξανά τις παλαιότερες καταχωρίσεις βίντεο.</translation>
+        </message>
+        <message>
+            <location filename="../src/ps2_media.cpp" />
+            <source>Nie udało się utworzyć tymczasowego katalogu mediów.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του προσωρινού φακέλου πολυμέσων.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Otwórz oryginalny obraz płyty PSP lub plik MERGED.QDB.</source>
+            <translation>Ανοίξτε την αρχική εικόνα δίσκου PSP ή το αρχείο MERGED.QDB.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Archiwum pytań PSP nie zawiera katalogu mediów.</source>
+            <translation>Το αρχείο ερωτήσεων του PSP δεν περιέχει φάκελο πολυμέσων.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Nie znaleziono klipu PSP do pytania w katalogu rozpakowanych danych.</source>
+            <translation>Το κλιπ της ερώτησης PSP δεν βρέθηκε στον φάκελο των εξαγμένων δεδομένων.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawna granica pakietu PSP PSMF.</source>
+            <translation>Μη έγκυρο όριο πακέτου PSP PSMF.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawny nagłówek pakietu zbiorczego PSP PSMF.</source>
+            <translation>Μη έγκυρη κεφαλίδα μπλοκ PSP PSMF.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Ucięty pakiet PSP PSMF.</source>
+            <translation>Ελλιπές πακέτο PSP PSMF.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawny nagłówek PES w PSP PSMF.</source>
+            <translation>Μη έγκυρη κεφαλίδα PES σε PSP PSMF.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawne dane PES w PSP PSMF.</source>
+            <translation>Μη έγκυρα δεδομένα PES σε PSP PSMF.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Klip PSP nie zawiera rozpoznanej ścieżki ATRAC3+.</source>
+            <translation>Το κλιπ PSP δεν περιέχει αναγνωρισμένο κομμάτι ήχου ATRAC3+.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Ucięta ścieżka PSP ATRAC3+.</source>
+            <translation>Ελλιπές κομμάτι ήχου PSP ATRAC3+.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Niepoprawne wyrównanie ramek PSP ATRAC3+.</source>
+            <translation>Μη έγκυρη στοίχιση πλαισίων PSP ATRAC3+.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Nieobsługiwany nagłówek filmu do pytania.</source>
+            <translation>Μη υποστηριζόμενη κεφαλίδα βίντεο ερώτησης.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>Nie udało się utworzyć katalogu pamięci podręcznej mediów.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία φακέλου προσωρινής αποθήκευσης πολυμέσων.</translation>
+        </message>
+        <message>
+            <location filename="../src/source_movie.cpp" />
+            <source>FFmpeg nie utworzył zdekodowanych mediów.</source>
+            <translation>Το FFmpeg δεν δημιούργησε τα αποκωδικοποιημένα πολυμέσα.</translation>
+        </message>
+        <message>
+            <location filename="../src/media_tools.h" />
             <source>Do dekodowania mediów wymagany jest FFmpeg. Zainstaluj go i dodaj do PATH lub wskaż plik wykonywalny w ustawieniach budowania: Silnik mediów (FFmpeg).</source>
             <translation>Η αποκωδικοποίηση πολυμέσων απαιτεί το FFmpeg. Εγκαταστήστε το και προσθέστε το στο PATH ή επιλέξτε το εκτελέσιμο αρχείο στις ρυθμίσεις δημιουργίας: Μηχανή πολυμέσων (FFmpeg).</translation>
+        </message>
+    </context>
+    <context>
+        <name>ImportWizard</name>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pomiń i przejdź do edytora</source>
+            <translation>Παράλειψη και μετάβαση στον επεξεργαστή</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Obrazy lub filmy nadal brakujące po odzyskiwaniu: %1</source>
+            <translation>Εικόνες ή βίντεο που εξακολουθούν να λείπουν μετά την ανάκτηση: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z obrazem lub filmem do automatycznego odzyskania: %1</source>
+            <translation>Ερωτήσεις με εικόνα ή βίντεο για αυτόματη ανάκτηση: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z samą ścieżką muzyczną, której Studio jeszcze nie obsługuje: %1</source>
+            <translation>Ερωτήσεις με αυτόνομο μουσικό κομμάτι που το Studio δεν υποστηρίζει ακόμη: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z brakującym lub nieobsługiwanym obrazem albo filmem: %1</source>
+            <translation>Ερωτήσεις με εικόνα ή βίντεο που λείπει ή δεν υποστηρίζεται: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania uzupełnione automatycznie: %1</source>
+            <translation>Ερωτήσεις που συμπληρώθηκαν αυτόματα: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Zmień przypisanie kategorii…</source>
+            <translation>Αλλαγή αντιστοίχισης κατηγοριών…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania z zachowaną kategorią gry: %1</source>
+            <translation>Ερωτήσεις που διατήρησαν την αρχική κατηγορία παιχνιδιού: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania i gry</source>
+            <translation>Ερωτήσεις και παιχνίδια</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Importuj pytania</source>
+            <translation>Εισαγωγή ερωτήσεων</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz obraz płyty, plik pytań lub rozpakowany folder gry.</source>
+            <translation>Επιλέξτε εικόνα δίσκου, αρχείο ερωτήσεων ή φάκελο αποσυμπιεσμένου παιχνιδιού.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wklej ścieżkę lub przeciągnij plik albo folder</source>
+            <translation>Επικολλήστε μια διαδρομή ή σύρετε εδώ ένα αρχείο ή φάκελο</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Źródło pytań</source>
+            <translation>Πηγή ερωτήσεων</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz plik…</source>
+            <translation>Επιλογή αρχείου…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz folder…</source>
+            <translation>Επιλογή φακέλου…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Z rozpakowanej gry PSP wybierz plik MERGED.QDB.</source>
+            <translation>Για αποσυμπιεσμένο παιχνίδι PSP, επιλέξτε το αρχείο MERGED.QDB.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Kopiuj raport importu</source>
+            <translation>Αντιγραφή αναφοράς εισαγωγής</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Dodaj do bieżącego projektu</source>
+            <translation>Προσθήκη στο τρέχον έργο</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Otwórz jako nowy projekt</source>
+            <translation>Άνοιγμα ως νέο έργο</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Miejsce importu</source>
+            <translation>Προορισμός εισαγωγής</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wstecz</source>
+            <translation>Πίσω</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Krok %1 z 3</source>
+            <translation>Βήμα %1 από 3</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Sprawdzanie źródła…</source>
+            <translation>Έλεγχος πηγής…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Ustawienia importu</source>
+            <translation>Ρυθμίσεις εισαγωγής</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Importowanie pytań…</source>
+            <translation>Εισαγωγή ερωτήσεων…</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Import zakończony</source>
+            <translation>Η εισαγωγή ολοκληρώθηκε</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Przejdź do edytora</source>
+            <translation>Μετάβαση στον επεξεργαστή</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Dalej</source>
+            <translation>Επόμενο</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Wybierz istniejący plik lub folder z obsługiwaną grą.</source>
+            <translation>Επιλέξτε ένα υπάρχον αρχείο ερωτήσεων ή φάκελο υποστηριζόμενου παιχνιδιού.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Projekt zachowa wszystkie wersje językowe.</source>
+            <translation>Το έργο διατηρεί όλες τις γλωσσικές εκδόσεις.</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Dodane pytania: %1</source>
+            <translation>Ερωτήσεις που προστέθηκαν: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Zaktualizowane pytania: %1</source>
+            <translation>Ερωτήσεις που ενημερώθηκαν: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Istniejące pytania zachowane bez zmian: %1</source>
+            <translation>Υπάρχουσες ερωτήσεις που διατηρήθηκαν χωρίς αλλαγές: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Pytania w bieżącej wersji wymagające mediów: %1</source>
+            <translation>Ερωτήσεις με πολυμέσα που λείπουν στην τρέχουσα γλώσσα: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Projekty Question Studio</source>
+            <translation>Έργα Question Studio</translation>
+        </message>
+        <message>
+            <location filename="../src/import_wizard.cpp" />
+            <source>Aby zobaczyć tę wersję pytań, ustaw język pytań w projekcie na %1.</source>
+            <translation>Για να δείτε αυτή την έκδοση των ερωτήσεων, ορίστε τη γλώσσα ερωτήσεων του έργου σε %1.</translation>
+        </message>
+        <message>
+            <source>Pytania z klipem muzycznym do odzyskania: %1</source>
+            <translation>Ερωτήσεις με μουσικό απόσπασμα προς ανάκτηση: %1</translation>
+        </message>
+        <message>
+            <source>Pytania z brakującym klipem muzycznym: %1</source>
+            <translation>Ερωτήσεις χωρίς το απαραίτητο μουσικό απόσπασμα: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaPreviewDialog</name>
+        <message>
+            <source>Odtwórz</source>
+            <translation>Αναπαραγωγή</translation>
+        </message>
+        <message>
+            <source>Pozycja odtwarzania</source>
+            <translation>Θέση αναπαραγωγής</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Κλείσιμο</translation>
+        </message>
+        <message>
+            <source>Pauza</source>
+            <translation>Παύση</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie podglądu…</source>
+            <translation>Προετοιμασία προεπισκόπησης…</translation>
+        </message>
+        <message>
+            <source>Nie udało się odtworzyć tego pliku.</source>
+            <translation>Δεν ήταν δυνατή η αναπαραγωγή του αρχείου.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Κλωνοποιήστε μόνο φωνές για τις οποίες έχετε άδεια.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>Τα βάρη του OmniVoice προορίζονται για μη εμπορική χρήση. Ο tokenizer Higgs Audio 2 έχει ξεχωριστή άδεια.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Έχω άδεια να κλωνοποιήσω αυτή τη φωνή.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Ανάλογα με την κάρτα γραφικών, το πρόγραμμα εγκατάστασης μπορεί να κατεβάσει και πακέτα CUDA ή ROCm.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Επαναρύθμιση OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>Το OmniVoice είναι έτοιμο (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Το πρόγραμμα εγκατάστασης θα κατεβάσει αρκετά GB δεδομένων. Χρειάζεστε επίσης αρκετά GB ελεύθερου χώρου στον δίσκο.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Το Studio θα δημιουργήσει δικό του περιβάλλον Python, θα εγκαταστήσει τα OmniVoice, PyTorch και FFmpeg και θα κατεβάσει τα αρχεία του μοντέλου. Αρκούν τα συνήθη δικαιώματα χρήστη. Μετά την εγκατάσταση, η δημιουργία φωνής λειτουργεί εκτός σύνδεσης.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Εγκατάσταση OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>Η πρώτη εγκατάσταση κατεβάζει αρκετά GB. Στη συνέχεια η δημιουργία φωνής λειτουργεί εκτός σύνδεσης.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>Προετοιμασία του περιβάλλοντος OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>Εγκατάσταση πακέτων OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>Λήψη και έλεγχος του μοντέλου OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>Το OmniVoice είναι έτοιμο.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>Η εγκατάσταση του OmniVoice ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>Δεν ήταν δυνατή η εγκατάσταση του OmniVoice. Μπορείτε να δοκιμάσετε ξανά.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Ακύρωση εγκατάστασης…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>Η εγκατάσταση του OmniVoice εκτελείται ήδη σε άλλο παράθυρο.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — τοπική αφήγηση</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Επιλογή Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Επιλέξτε τον διερμηνευτή Python στον οποίο είναι εγκατεστημένο το OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>Το OmniVoice χρησιμοποιεί ξεχωριστό περιβάλλον Python. Τα βάρη του μοντέλου λαμβάνονται κατά την πρώτη χρήση.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Χρήση εισαγόμενης αφήγησης</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Επιλέχθηκε δείγμα από το εγκατεστημένο παιχνίδι. Ελέγξτε τη μεταγραφή.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Δεν υπάρχει δείγμα για αυτή τη γλώσσα στο προετοιμασμένο παιχνίδι.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Επιλογή ηχογράφησης…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Ηχογράφηση αναφοράς</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Μεταγραφή της ηχογράφησης</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Κείμενο προς εκφώνηση</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Αποθήκευση προφίλ</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Ακρόαση δείγματος</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Δημιουργία για την ερώτηση</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Συμπλήρωση αφήγησης που λείπει (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Η μαζική δημιουργία καλύπτει όλο το έργο στην επιλεγμένη γλώσσα.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Αρχεία ήχου (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Εισαγάγετε μια ερώτηση με αφήγηση στην επιλεγμένη γλώσσα.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Ελέγξτε ότι η μεταγραφή αντιστοιχεί στην ηχογράφηση.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της αφήγησης του παιχνιδιού.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Το προφίλ αποθηκεύτηκε για αυτή τη γλώσσα.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Ακυρώθηκε. Αποθηκεύτηκαν %1 από %2 ηχογραφήσεις.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Αποθηκεύτηκαν %1 από %2 ηχογραφήσεις.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Προσθέστε μια ηχογράφηση αναφοράς και εισαγάγετε τη μεταγραφή της.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της ηχογράφησης αναφοράς.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση του τοπικού προφίλ φωνής.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Δεν βρέθηκε αφήγηση για την επιλεγμένη ερώτηση.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία της τοπικής εργασίας OmniVoice.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>Το OmniVoice δεν μπόρεσε να δημιουργήσει όλες τις ηχογραφήσεις. Ελέγξτε την εγκατάσταση και την ηχογράφηση αναφοράς.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Συμπλήρωση αφήγησης (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Μεγέθυνση μέσων</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Βελτίωση ποιότητας μέσων</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Βελτίωση ποιότητας μέσων…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Μεγεθύνετε εικόνες και βίντεο με τεχνητή νοημοσύνη σε αυτόν τον υπολογιστή. Το Studio αντικαθιστά τα πολυμέσα στις ερωτήσεις σας μετά την επεξεργασία. Μπορείτε να αναιρέσετε τις αλλαγές.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Αυτή η ερώτηση</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Τελευταία εισαγωγή</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Το σύνολο του έργου</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Εύρος</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Εικόνες · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Βίντεο</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Μοντέλο βίντεο</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Μόνο χαμηλή ανάλυση (μεγαλύτερη πλευρά κάτω από 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Λεπτομέρειες επεξεργασίας</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Κλείσιμο</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Επεξεργασία μέσων</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Προσθέστε ή ανακτήστε μια εικόνα ή βίντεο για να βελτιωθεί η ποιότητά τους.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Εικόνες: %1  ·  Βίντεο: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Η επεξεργασία βίντεο απαιτεί FFmpeg και FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN και μοντέλο · περίπου 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>Μοντέλο RealBasicVSR · περίπου 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Το Studio θα κατεβάσει και θα αποθηκεύσει τοπικά τα ακόλουθα στοιχεία.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Κατεβάστε και επεξεργαστείτε</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Ακύρωση</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Ακύρωση…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Επεξεργασία και προετοιμασία μέσων…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Αρχείο %1 από %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Ακυρώθηκε. Οι ερωτήσεις διατήρησαν τα αρχικά μέσα.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Βελτιώθηκαν: %1  ·  Παραλείφθηκαν: %2  ·  Απέτυχαν: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Χαμηλής ανάλυσης · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Έληξε το χρονικό όριο επεξεργασίας των πολυμέσων.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 δεν μπόρεσε να επεξεργαστεί το αρχείο.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του φακέλου του μοντέλου.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Δεν ήταν δυνατή η λήψη ή η επαλήθευση του αρχείου μοντέλου %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του προσωρινού φακέλου.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>Το RealBasicVSR χρειάζεται να κατεβάσει το μοντέλο του.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της εικόνας.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε μια έγκυρη εικόνα.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Το βίντεο ξεπερνά τα 120 δευτερόλεπτα.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Το βίντεο δεν έχει καρέ για επεξεργασία.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε όλα τα καρέ του βίντεο.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε έγκυρο βίντεο.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία φακέλου για τα μεγεθυμένα αρχεία.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της ανάλυσης του αρχείου.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Επιλέξτε Python με PyTorch, NumPy και Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Εγκατάσταση Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση των μεγεθυμένων αρχείων.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Βελτίωση ποιότητας μέσων…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Η μεγέθυνση ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Βελτιωμένα αρχεία: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Χρησιμοποιεί γειτονικά καρέ για να μειώσει το τρεμόπαιγμα. Η επεξεργασία βίντεο συνήθως διαρκεί περισσότερο.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Η αυτόματη ρύθμιση διαθέτεται στο Windows και στο Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Ένας άλλος παράθυρος Studio ρυθμίζει ήδη το RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Εγκατάσταση βιβλιοθηκών επεξεργασίας βίντεο…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>Κάρτα γραφικών AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>Κάρτα γραφικών NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Δεν μπόρεσε να ρυθμιστεί το περιβάλλον του RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>Το RealBasicVSR δεν μπόρεσε να τρέξει στο επιλεγμένο συσκευή.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Λήψη: περίπου %1 · Μέγεθος μετά την εγκατάσταση: περίπου %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Επεξεργαστής (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Επεξεργαστής (CPU) · μικρότερη εγκατάσταση</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Ρύθμιση τοπικού Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Προετοιμασία μοντέλων…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Ομαλότερη κίνηση · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Ελέγχω τις υπάρχουσες υποδομές και την κάρτα γραφικών σας…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Υποδομή RealBasicVSR (Python, PyTorch, NumPy και Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Υποδομή Studio έτοιμη. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Τυπική επιλογή · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Η Studio μπορεί να εγκαταστήσει μια ιδιωτική υποδομή RealBasicVSR σε ένα βήμα.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Συσκευή</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Χρησιμοποιώ την προσωπική μου Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Χρησιμοποιώ την υποδομή OmniVoice. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Διαθέσιμο χώρος απαιτείται κατά την εγκατάσταση: περίπου %1 (%2 διαθέσιμος).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Διαθέσιμο χώρος απαιτείται κατά την εγκατάσταση: περίπου %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Η επιλεγμένη Python δεν μπορεί να τρέξει PyTorch, NumPy και Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Εντοπίστηκε υπάρχουση υποδομή. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Σαφτίζει κάθε πλαίσιο ανεξάρτητα. Μια καλή αρχική σημείωση.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Δεν υπάρχει αρκετός διαθέσιμος χώρος στο δίσκο για εγκατάσταση.</translation>
         </message>
     </context>
 </TS>

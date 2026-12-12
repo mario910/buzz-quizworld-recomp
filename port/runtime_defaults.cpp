@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include "runtime_defaults.h"
+#include <cstring>
 
 #ifndef BUZZ_RUNTIME_DEFAULTS
 #define BUZZ_RUNTIME_DEFAULTS 0
@@ -11,9 +12,11 @@
 #endif
 
 namespace {
-struct Default { const char* name; const char* value; };
+// disc_only: skipped when the Android split shell runs a 1.02 module.
+struct Default { const char* name; const char* value; bool disc_only = false; };
 constexpr Default defaults[] = {
 #define X(name, value) {#name, value},
+#define DISC_ONLY(name, value) {#name, value, true},
 // Buzz offers a souvenir photo whenever the SDK exposes its virtual camera.
 X(PS3_CAMERA, "0")
 X(BUZZ_PRESENT_HOLD_MS, "0")
@@ -49,18 +52,30 @@ X(BUZZ_METAL_DRAW_STATE_CACHE, "1")
 #if defined(BUZZ_ARM64_IMAGE39_NEON) && !defined(BUZZ_DESKTOP_IMAGE39_NATIVE)
 X(SPURS_NATIVE_IMAGE39_FP, "1")
 #endif
-#if defined(__APPLE__) && defined(BUZZ_ARM64_IMAGE39_NEON)
+#if defined(__APPLE__)
+#ifdef BUZZ_ARM64_IMAGE39_NEON
 X(BUZZ_IMAGE7, "1")
 X(BUZZ_IMAGE36, "1")
 X(SPURS_NATIVE_EXTRA_FP, "1")
 #endif
 #ifdef BUZZ_GEOMETRY_ARM_NEON
 X(BUZZ_STAGEF, "1")
-#if defined(__APPLE__) && defined(BUZZ_IMAGE39_NATIVE_BOUNDS)
+#ifdef BUZZ_IMAGE39_NATIVE_BOUNDS
 // Add image 39 bounds (bit 3) to transform and normalize (bits 1 and 2).
 X(BUZZ_STAGEF_KERNELS, "14")
 #else
 X(BUZZ_STAGEF_KERNELS, "6")
+#endif
+#endif
+#else
+#if defined(BUZZ_GEOMETRY_ARM_NEON) && (defined(BUZZ_ANDROID_GAME_MODULE) || !defined(BUZZ_GEOMETRY_UPDATE_102))
+DISC_ONLY(BUZZ_STAGEF, "1")
+#ifdef BUZZ_ANDROID_IMAGE39_BOUNDS
+// Also run the image 39 0x05D0 kernel (bit 3) that the bounds driver needs.
+DISC_ONLY(BUZZ_STAGEF_KERNELS, "14")
+#else
+DISC_ONLY(BUZZ_STAGEF_KERNELS, "6")
+#endif
 #endif
 #endif
 #ifdef BUZZ_GEOMETRY_LS_DRIVER
@@ -73,16 +88,27 @@ X(BUZZ_GEOMETRY_JOB_LAYOUT, "1")
 X(BUZZ_GEOMETRY_JOB_PUBLISH, "1")
 X(BUZZ_GEOMETRY_JOB_VERTEX, "1")
 #endif
-#if BUZZ_DISC_COMPLETION && !BUZZ_RUNTIME_DEFAULTS
+#if (BUZZ_DISC_COMPLETION || defined(BUZZ_UPDATE_COMPLETION) || defined(BUZZ_ANDROID_GAME_MODULE)) && !BUZZ_RUNTIME_DEFAULTS
+// Every split module carries the generated completion adapter (disc or 1.02).
 X(BUZZ_NATIVE_COMPLETION, "2")
 #endif
 #endif
 #endif
+#if defined(BUZZ_UPDATE_COMPLETION) && !BUZZ_RUNTIME_DEFAULTS && !defined(BUZZ_STANDALONE)
+// 1.02 developer builds carry no runtime_defaults.inc; match the shipped
+// completion mode. The lifted mode 0 hung 3 times in 52 boots.
+X(BUZZ_NATIVE_COMPLETION, "2")
+#endif
+#undef DISC_ONLY
 #undef X
 };
 
 int install_defaults() {
+    // The split shell serves every version; the activity names the module's.
+    const char* family = std::getenv("BUZZ_GAME_FAMILY");
+    const bool update = family && std::strcmp(family, "quizworld-102-verified") == 0;
     for (const auto& option : defaults) {
+        if (option.disc_only && update) continue;
         if (std::getenv(option.name)) continue;
 #ifdef _WIN32
         if (_putenv_s(option.name, option.value)) return 1;
@@ -131,4 +157,5 @@ extern "C" void buzz_print_runtime_defaults() {
         const char* value = std::getenv(option.name);
         std::printf("%s=%s\n", option.name, value ? value : "<unset>");
     }
+    std::fflush(stdout);
 }

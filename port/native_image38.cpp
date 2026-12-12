@@ -93,7 +93,11 @@ bool run_native(spu_context* ctx)
     const uint32_t rot10 = (desc + 24) & 15;
     const uint32_t n_dma = ((uint32_t(q10[(rot10 + 2) & 15]) << 8 | q10[(rot10 + 3) & 15]) >> 3) & 0x1FFF;
     if (!n_dma) return false;   // the job skips its table; keep the lifted path
+#ifdef BUZZ_IMAGE38_UPDATE_102
+    const uint32_t size_mask = L.w(0x9B4);
+#else
     const uint32_t size_mask = L.w(0x9C4);
+#endif
     uint32_t table[8];
     for (unsigned i = 0; i < 8; ++i) table[i] = L.w(sp + 80 + 4 * i);   // stale stack beyond n_dma
     uint32_t entries[8];

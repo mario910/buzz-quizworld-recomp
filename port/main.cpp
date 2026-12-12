@@ -30,21 +30,30 @@
 
 /* The lifter's generated header, which declares ppu_context and the function
  * table. It comes first: everything below is written against that struct. */
+#include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <cstdlib>
 #include "vblank_clock.h"
 #include "buzzer_led.h"
 #include <filesystem>
+#include <fstream>
 #include <thread>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
-#include <vector>
 #endif
+#include <atomic>
+#include <cmath>
+#include <algorithm>
+#include <string>
+#include <vector>
 #if defined(__linux__)
 #include <time.h>
 #endif
 #ifdef __ANDROID__
 #include <SDL_system.h>
+#include <SDL_messagebox.h>
+#include <string>
 #include <android/log.h>
 #endif
 #include <stdexcept>
@@ -146,6 +155,7 @@ static LONG WINAPI buzz_crash_report(EXCEPTION_POINTERS* exception)
  * there is nothing to shim: the 15.6 ms default timer granularity this works
  * around is a Windows problem. */
 #include <timeapi.h>
+#include <io.h>
 #include "windows_process_qos.h"
 #endif
 
@@ -166,6 +176,9 @@ int      ppu_run(uint32_t entry_opd, uint32_t stack_top);
  * a game with no lifted PRX wants. */
 void     ps3_load_prx_modules(void);
 void     buzz_register_overrides(void);
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+void     buzz_register_trophy_bridge();
+#endif
 void     buzz_register_frame_limit(void);
 void     buzz_edge_stats(unsigned*, unsigned long long*);
 int      buzz_job_corpus_replay(const char* where);
@@ -455,10 +468,15 @@ static void present_guest_frame(void)
 }
 
 #ifdef _WIN32
-static BOOL CALLBACK set_game_window_icon(HWND window, LPARAM icon)
+static BOOL CALLBACK finish_game_window_startup(HWND window, LPARAM icon)
 {
-    SendMessageW(window, WM_SETICON, ICON_BIG, icon);
-    SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    if (icon) {
+        SendMessageW(window, WM_SETICON, ICON_BIG, icon);
+        SendMessageW(window, WM_SETICON, ICON_SMALL, icon);
+    }
+    const char* background = getenv("RSX_WINDOW_BACKGROUND");
+    if (IsIconic(window) && (!background || strcmp(background, "1") != 0))
+        ShowWindow(window, SW_RESTORE);
     return TRUE;
 }
 #endif
@@ -512,10 +530,12 @@ static DWORD WINAPI frame_clock(LPVOID)
 #endif
 
 #ifdef __ANDROID__
-    if (std::filesystem::exists("profile-frames")) {
+    // Frame timing alone is cheap. The Vulkan breakdown reads the clock around
+    // every draw (~5% of the render thread), so it needs its own marker.
+    if (std::filesystem::exists("profile-frames"))
         setenv("BUZZ_RENDER_PERF", "frame-times.csv", 0);
+    if (std::filesystem::exists("profile-vulkan"))
         setenv("PS3RECOMP_VK_PROFILE", "1", 0);
-    }
 #endif
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
 #ifdef __APPLE__
@@ -524,8 +544,8 @@ static DWORD WINAPI frame_clock(LPVOID)
 #endif
 #ifdef _WIN32
     if (rsx_ok) {
-        if (const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)))
-            EnumThreadWindows(GetCurrentThreadId(), set_game_window_icon, reinterpret_cast<LPARAM>(icon));
+        const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+        EnumThreadWindows(GetCurrentThreadId(), finish_game_window_startup, reinterpret_cast<LPARAM>(icon));
     }
 #endif
     fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME,
@@ -738,6 +758,273 @@ static DWORD WINAPI frame_clock(LPVOID)
 }
 
 /* ---------------------------------------------------------------------------
+ * Ultrawide (Hor+) camera: the aspect_ratio preference (21:9, 32:9)
+ * -----------------------------------------------------------------------*/
+/* The 3D cameras receive a fixed 16:9 aspect from two TOC float constants,
+ * read by `lfs f1,d(r2)` before the Edge camera SetAspect calls. The lifted
+ * code reads them from guest memory, so rewriting the constants widens the
+ * view; the frame is still 1280x720 and the presenter shows it at the chosen
+ * aspect (letterboxed in a window of another shape), only once both constants
+ * are patched. The loads are found by their surrounding code (branch targets
+ * and TOC displacements masked), which is the same in EU 1.00, US 1.00 and
+ * 1.02. */
+
+/* Ultrawide: before and between questions the game parks the answer bars
+ * just past the 16:9 edge, which a wider view shows. Their slide clips live in
+ * GLOBAL.PAK Global/GRAPHICS/BZ3_GUI/InGame.ean (stored, EA03, raw BE float3
+ * translation keys). Stretch every translation key away from the resting
+ * point so the parked end is past the real screen edge; clip length, and
+ * so the arrival time, are unchanged. Applied as 4-byte patches on reads,
+ * each only if the original bytes match. */
+struct ReadWordPatch {uint64_t offset;uint32_t from,to;};
+static std::vector<ReadWordPatch> s_read_patches;
+static uint64_t s_read_patch_lo=~0ull,s_read_patch_hi=0;
+static std::atomic<unsigned> s_read_patch_applied{0};
+
+static void apply_read_patches(uint64_t offset,uint8_t* data,size_t bytes)
+{
+    if(offset>=s_read_patch_hi||offset+bytes<=s_read_patch_lo)return;
+    unsigned applied=0;
+    for(const auto& p:s_read_patches) {
+        if(p.offset<offset||p.offset+4>offset+bytes)continue;
+        uint8_t* q=data+(p.offset-offset);uint32_t word;memcpy(&word,q,4);
+        if(word==p.from){memcpy(q,&p.to,4);++applied;}
+    }
+    if(applied) {
+        const unsigned total=s_read_patch_applied.fetch_add(applied)+applied;
+        fprintf(stderr,"[aspect] answer bar slides stretched: %u words at file offset 0x%llX guest 0x%08X (total %u)\n",
+                applied,(unsigned long long)offset,(unsigned)(data-vm_base),total);
+    }
+}
+
+static void build_answer_bar_patches(const char* root,float aspect)
+{
+    // 1 at 16:9; tuned in game so the parked bars clear the edge at 21:9 and 32:9.
+    const float stretch=(std::max)(1.0f,1.0f+(aspect-16.0f/9.0f)*1.4f);
+    const std::string pak=std::string(root)+"/PS3_GAME/USRDIR/GAME/GLOBAL.PAK";
+    FILE* f=fopen(pak.c_str(),"rb");
+    if(!f){fprintf(stderr,"[aspect] %s not found; answer bars not patched\n",pak.c_str());return;}
+    auto read_at=[&](uint64_t at,size_t n){std::vector<uint8_t> v(n);
+        if(fseek(f,(long)at,SEEK_SET)||fread(v.data(),1,n,f)!=n)v.clear();return v;};
+    auto le16=[](const uint8_t* p){return unsigned(p[0])|unsigned(p[1])<<8;};
+    auto le32=[](const uint8_t* p){return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;};
+    fseek(f,0,SEEK_END);const long size=ftell(f);
+    const size_t tail_bytes=size<0x10100?(size_t)size:0x10100;
+    const auto tail=read_at((uint64_t)size-tail_bytes,tail_bytes);
+    uint64_t data_at=0;size_t data_bytes=0;
+    for(size_t i=tail.size()>=22?tail.size()-22:0;i!=size_t(-1)&&!tail.empty();--i) {
+        if(le32(&tail[i])!=0x06054B50u)continue;
+        const auto dir=read_at(le32(&tail[i+16]),le32(&tail[i+12]));
+        const char* want="Global/GRAPHICS/BZ3_GUI/InGame.ean";
+        for(size_t p=0;p+46<=dir.size()&&le32(&dir[p])==0x02014B50u;) {
+            const unsigned name=le16(&dir[p+28]),extra=le16(&dir[p+30]),comment=le16(&dir[p+32]);
+            if(p+46+name<=dir.size()&&name==strlen(want)&&!memcmp(&dir[p+46],want,name)&&!le16(&dir[p+10])) {
+                const auto local=read_at(le32(&dir[p+42]),30);
+                if(local.size()==30&&le32(local.data())==0x04034B50u) {
+                    data_at=le32(&dir[p+42])+30+le16(&local[26])+le16(&local[28]);
+                    data_bytes=le32(&dir[p+24]);
+                }
+                break;
+            }
+            p+=46+name+extra+comment;
+        }
+        break;
+    }
+    const auto d=data_bytes?read_at(data_at,data_bytes):std::vector<uint8_t>();
+    fclose(f);
+    if(d.empty()){fprintf(stderr,"[aspect] InGame.ean not found in GLOBAL.PAK; answer bars not patched\n");return;}
+    auto be16=[&](size_t p){return unsigned(d[p])<<8|d[p+1];};
+    auto be32=[&](size_t p){return uint32_t(d[p])<<24|uint32_t(d[p+1])<<16|uint32_t(d[p+2])<<8|d[p+3];};
+    auto f32=[&](size_t p){const uint32_t w=be32(p);float v;memcpy(&v,&w,4);return v;};
+    unsigned clips=0;
+    struct Slide {float rest[3],parked[3];};
+    std::vector<Slide> slides;
+    // Move one BE float3 key away from a resting point by the stretch.
+    auto stretch_key=[&](size_t p,const float* rest) {
+        for(unsigned q=0;q<3;++q) {
+            const float v=f32(p+q*4),nv=rest[q]+(v-rest[q])*stretch;
+            uint32_t bits;memcpy(&bits,&nv,4);
+            if(bits==be32(p+q*4))continue;
+            ReadWordPatch patch{data_at+p+q*4,0,__builtin_bswap32(bits)};
+            memcpy(&patch.from,&d[p+q*4],4);
+            s_read_patches.push_back(patch);
+            s_read_patch_lo=(std::min)(s_read_patch_lo,patch.offset);
+            s_read_patch_hi=(std::max)(s_read_patch_hi,patch.offset+4);
+        }
+    };
+    auto close_to=[&](size_t p,const float* v){
+        for(unsigned q=0;q<3;++q)if(std::fabs(f32(p+q*4)-v[q])>0.01f)return false;return true;};
+    for(size_t c=0;c+96<=d.size();c+=16) {
+        if(be32(c)!=0x45413033u)continue;
+        // One joint, one key block, only an animated translation among T/S, no static T.
+        if(be16(c+14)!=1||be16(c+18)!=2||be16(c+38)||be16(c+24)||be16(c+32)!=1)continue;
+        unsigned animated[4],total=0;
+        for(unsigned k=0;k<4;++k){animated[k]=be16(c+30+k*2);total+=animated[k];}
+        const size_t dt=c+52+be32(c+52),tt=c+56+be32(c+56);
+        if(dt+8>d.size()||tt+4>d.size())continue;
+        const size_t blk=c+be32(dt+4);const unsigned width=be16(tt+2);
+        if(blk+16>d.size())continue;
+        size_t cur=blk+16,first[4],interior[4],last[4],interior_bytes[4];
+        for(unsigned k=0;k<4;++k){first[k]=cur;cur+=be16(blk+k*2);}
+        cur+=(size_t(total)*width+7)/8;
+        for(unsigned k=0;k<4;++k){if(k==3)cur=(cur+3)&~size_t(3);interior[k]=cur;interior_bytes[k]=be16(blk+8+k*2);cur+=interior_bytes[k];}
+        cur=blk+((cur-blk+15)&~size_t(15));
+        if(cur+16>d.size())continue;
+        const size_t end=cur;cur+=16;
+        for(unsigned k=0;k<4;++k){last[k]=cur;cur+=be16(end+k*2);}
+        if(cur>d.size()||interior_bytes[1]%12)continue;
+        // Bars rest at (5.374,0,0) and park ~20 units to the right; the bar
+        // group rests at the origin and parks ~30 units to the upper left.
+        static const float rests[2][3]={{5.374f,0,0},{0,0,0}};
+        const float* rest_pose=nullptr;size_t rest=0,parked=0;
+        for(const auto& r:rests) {
+            if(close_to(first[1],r)){rest_pose=r;rest=first[1];parked=last[1];break;}
+            if(close_to(last[1],r)){rest_pose=r;rest=last[1];parked=first[1];break;}
+        }
+        if(!rest_pose||std::fabs(f32(parked)-f32(rest))<10.0f||std::fabs(f32(parked+8))>0.01f)continue;
+        Slide slide;
+        for(unsigned q=0;q<3;++q){slide.rest[q]=rest_pose[q];slide.parked[q]=f32(parked+q*4);}
+        slides.push_back(slide);
+        std::vector<size_t> keys={first[1],last[1]};
+        for(size_t p=interior[1];p<interior[1]+interior_bytes[1];p+=12)keys.push_back(p);
+        for(size_t p:keys)stretch_key(p,rest_pose);
+        ++clips;
+    }
+    // Before the first slide the bars wait in their skeleton's default pose
+    // (ES01, 48 bytes Q/T/S per joint), which is a clip's parked end.
+    unsigned defaults=0;
+    for(size_t c=0;c+24<=d.size();c+=16) {
+        if(be32(c)!=0x45533031u||be16(c+12)!=1)continue;
+        const size_t t=c+20+be32(c+20)+16;
+        if(t+12>d.size())continue;
+        for(const auto& s:slides)if(close_to(t,s.parked)){stretch_key(t,s.rest);++defaults;break;}
+    }
+    printf("[aspect] answer bar slide clips: %u, parked defaults: %u, stretch %.2f, %zu key words\n",
+           clips,defaults,stretch,s_read_patches.size());
+    if(!s_read_patches.empty())ps3_host_set_read_patch(apply_read_patches);
+}
+
+// Keep branch opcodes and the displacement of TOC-relative loads out of the match.
+static uint32_t aspect_site_mask(uint32_t w)
+{
+    const uint32_t op=w>>26,ra=(w>>16)&31;
+    if(op==18)return w&0xFC000003u;
+    if(op==16)return w&0xFFFF0003u;
+    if(ra==2&&((op>=32&&op<=55)||op==14))return w&0xFFFF0000u;
+    if(ra==2&&op==58)return w&0xFFFF0003u;
+    return w;
+}
+
+/* Full-screen movies (the intro FMV): Video.SetScreensToFmv builds the movie
+ * quad as 640 x the UI canvas constant, so a widened canvas stretched the film
+ * to the whole screen. While the game builds that quad, the constant goes
+ * back to 4/3; the quad stays 16:9 and centred, pillarboxed. The Lua binding
+ * is called through the function table, so it is found by name. */
+extern "C" void ppu_register_function(uint64_t,void(*)(ppu_context*));
+extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
+static uint32_t s_fmv_ui_const=0,s_fmv_ui_wide=0;
+static void (*s_fmv_original)(ppu_context*)=nullptr;
+
+static void fmv_screens_16x9(ppu_context* c)
+{
+    const uint32_t narrow=__builtin_bswap32(0x3FAAAAABu);
+    memcpy(vm_base+s_fmv_ui_const,&narrow,4);
+    s_fmv_original(c);
+    while(g_trampoline_fn){auto fn=g_trampoline_fn;g_trampoline_fn=nullptr;fn(c);}
+    memcpy(vm_base+s_fmv_ui_const,&s_fmv_ui_wide,4);
+}
+
+static void keep_fmv_16x9(uint32_t toc,uint32_t ui_const)
+{
+    const auto rd=[](uint32_t ea){uint32_t v;memcpy(&v,vm_base+ea,4);return __builtin_bswap32(v);};
+    static const char name[]="SetScreensToFmv";
+    const uint32_t end=toc+0x10000u;
+    uint32_t code=0;unsigned hits=0;
+    for(uint32_t at=0x10000;at+sizeof name<=end;++at) {
+        if(memcmp(vm_base+at,name,sizeof name))continue;
+        for(uint32_t ref=0x10000;ref+8<=end;ref+=4) {
+            if(rd(ref)!=at)continue;
+            const uint32_t opd=rd(ref+4);
+            if(opd<0x10000||opd+8>end||rd(opd+4)!=toc)continue;
+            code=rd(opd);++hits;
+        }
+    }
+    void (*original)(ppu_context*)=nullptr;
+    for(uint64_t k=0;hits==1&&k<function_table_count;++k)
+        if(function_table[k].addr==code){original=function_table[k].func;break;}
+    if(!original) {
+        fprintf(stderr,"[aspect] Video.SetScreensToFmv not found (%u bindings); movies stay stretched\n",hits);
+        return;
+    }
+    s_fmv_ui_const=ui_const;
+    memcpy(&s_fmv_ui_wide,vm_base+ui_const,4);
+    s_fmv_original=original;
+    ppu_register_function(code,fmv_screens_16x9);
+    printf("[aspect] full-screen movies kept at 16:9 (Video.SetScreensToFmv 0x%08X)\n",code);
+}
+
+/* True when the camera now renders num:den. Then the presenter fits that
+ * aspect and the answer bars park past the wider edges. */
+static bool apply_aspect_ratio(uint32_t entry,unsigned num,unsigned den)
+{
+    if(num*9==den*16)return false; // the game's own 16:9
+    const float aspect=(float)num/(float)den;
+    const auto rd=[](uint32_t ea){uint32_t v;memcpy(&v,vm_base+ea,4);return __builtin_bswap32(v);};
+    // Masked code around each `lfs f1,d(r2)` (index 4): the virtual camera
+    // setup and the Edge camera constructor.
+    static const uint32_t patterns[2][9]={
+        {0x2F800000u,0x40DE0000u,0x813F0000u,0x787C0020u,0xC0220000u,0x7F83E378u,0x81690008u,0x800B0000u,0xF8410028u},
+        {0x78630020u,0x48000001u,0x60000000u,0x7FC3F378u,0xC0220000u,0x93BF0020u,0x48000001u,0x7E639B78u,0x7FC4F378u},
+    };
+    const uint32_t toc=rd(entry+4),code_end=entry&~3u;
+    uint32_t data[2]{};
+    for(unsigned k=0;k<2;++k) {
+        unsigned hits=0;
+        for(uint32_t at=0x10000;at+36<=code_end;at+=4) {
+            unsigned i=0;
+            while(i<9&&aspect_site_mask(rd(at+4*i))==patterns[k][i])++i;
+            if(i<9)continue;
+            data[k]=toc+(uint32_t)(int32_t)(int16_t)(rd(at+16)&0xFFFF);
+            ++hits;
+        }
+        if(hits!=1||rd(data[k])!=0x3FE38E39u) {
+            fprintf(stderr,"[aspect] camera site %u not found in this EBOOT (%u matches); staying at 16:9\n",k,hits);
+            return false;
+        }
+    }
+    uint32_t bits;memcpy(&bits,&aspect,4);bits=__builtin_bswap32(bits);
+    for(uint32_t ea:data)memcpy(vm_base+ea,&bits,4);
+    // 2D screens (menus, question text, scores): the UI camera is built from a
+    // 640x480 canvas and a 4/3 constant, which stretched with the wider view.
+    // Its `lfs f3,d(r2)` (index 6) before the tail call to the ortho builder;
+    // widening the constant by the same factor keeps the UI centred, at its
+    // own proportions, inside the 16:9 middle of the screen.
+    static const uint32_t ui_pattern[10]={0x7F63DB78u,0xEB810080u,0xEB610078u,0x7C0803A6u,0xEBA10088u,
+                                          0x382100A0u,0xC0620000u,0xC0220000u,0xC0420000u,0x48000000u};
+    uint32_t ui_const=0;unsigned ui_hits=0;
+    for(uint32_t at=0x10000;at+40<=code_end;at+=4) {
+        unsigned i=0;
+        while(i<10&&aspect_site_mask(rd(at+4*i))==ui_pattern[i])++i;
+        if(i<10)continue;
+        ui_const=toc+(uint32_t)(int32_t)(int16_t)(rd(at+24)&0xFFFF);
+        ++ui_hits;
+    }
+    if(ui_hits==1&&rd(ui_const)==0x3FAAAAABu) {
+        const float ui_aspect=4.0f/3.0f*(aspect/(16.0f/9.0f));
+        uint32_t ui_bits;memcpy(&ui_bits,&ui_aspect,4);ui_bits=__builtin_bswap32(ui_bits);
+        memcpy(vm_base+ui_const,&ui_bits,4);
+        printf("[aspect] UI canvas aspect %.4f (4:3 constant at 0x%08X)\n",ui_aspect,ui_const);
+        if(aspect>16.0f/9.0f)keep_fmv_16x9(toc,ui_const);
+    } else {
+        fprintf(stderr,"[aspect] UI camera site not found (%u matches); 2D screens stay stretched\n",ui_hits);
+    }
+    ps3_host_set_present_aspect(num,den);
+    build_answer_bar_patches(ppu_vfs_root,aspect);
+    printf("[aspect] camera aspect %u:%u = %.4f (16:9 constants at 0x%08X 0x%08X)\n",num,den,aspect,data[0],data[1]);
+    return true;
+}
+
+/* ---------------------------------------------------------------------------
  * VFS root
  * -----------------------------------------------------------------------*/
 /* Derive the directory holding PS3_GAME from the EBOOT path
@@ -852,11 +1139,108 @@ static DWORD WINAPI run_macos_guest(LPVOID argument)
 extern "C" int buzz_android_apply_diagnostic_affinity();
 extern "C" void buzz_android_apply_cpu_policy();
 extern "C" const char* buzz_android_cpu_policy_summary();
+#ifdef BUZZ_ANDROID_GAME_MODULE
+std::string buzz_game_module_load();
+#endif
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv)
 #else
+#ifdef BUZZ_STANDALONE
+static bool is_elf_argument(const char* arg) {
+    if (!*arg || *arg == '-') return false;
+
+    const std::filesystem::path path(arg);
+    auto ext = path.extension().string();
+    for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (ext == ".elf") return true; // Let the loader report a missing or invalid explicit ELF.
+
+    // A caller can also supply an ELF under a different name. Other launcher
+    // arguments, including paths to unrelated files, leave the prepared game selected.
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error)) return false;
+    char magic[4];
+    std::ifstream file(path, std::ios::binary);
+    return file.read(magic, sizeof(magic)) && memcmp(magic, "\x7f" "ELF", sizeof(magic)) == 0;
+}
+
+static std::filesystem::path launcher_data_path() {
+#ifdef _WIN32
+    const auto* data = _wgetenv(L"RECOMPLAUNCHER_DATA");
+#else
+    const auto* data = getenv("RECOMPLAUNCHER_DATA");
+#endif
+    if (data && *data && std::filesystem::path(data).is_absolute())
+        return std::filesystem::path(data);
+    return {};
+}
+
+static bool has_managed_saves(const std::filesystem::path& base) {
+    namespace fs = std::filesystem;
+    if (base.filename() != "game")
+        return false;
+    const auto parent = base.parent_path();
+    const auto data = launcher_data_path();
+    std::error_code error;
+    if (!data.empty())
+        return fs::equivalent(parent, data, error);
+    return parent.filename() == "recompdata" &&
+           fs::is_regular_file(parent.parent_path() / "build-files/release-sources.json", error);
+}
+
+static bool redirect_game_log(const std::filesystem::path& base) {
+    namespace fs = std::filesystem;
+    const auto data = launcher_data_path();
+    auto install = base.parent_path();
+    if (base.filename() == "dist" && install.filename() == "build-files")
+        install = install.parent_path();
+    if (!data.empty())
+        install = data;
+    else {
+#ifdef _WIN32
+        DWORD console_processes[2];
+        if (GetConsoleProcessList(console_processes, 2) > 1)
+            return false;
+#else
+        if (isatty(STDERR_FILENO))
+            return false;
+#endif
+    }
+    const auto logs = install / "logs";
+    std::error_code error;
+    fs::create_directories(logs, error);
+    if (error)
+        return false;
+
+    const auto path = logs / "buzz-game.log";
+#ifdef _WIN32
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, path.c_str(), L"wb") != 0)
+        return false;
+    // Detached Windows processes can have FILE streams without CRT descriptors.
+    FILE* unused = nullptr;
+    if (_fileno(stderr) < 0)
+        _wfreopen_s(&unused, L"NUL", L"wb", stderr);
+    if (_fileno(stdout) < 0)
+        _wfreopen_s(&unused, L"NUL", L"wb", stdout);
+    const bool redirected = _fileno(stderr) >= 0 && _dup2(_fileno(file), _fileno(stderr)) == 0;
+    if (redirected && _fileno(stdout) >= 0)
+        (void)_dup2(_fileno(file), _fileno(stdout));
+#else
+    FILE* file = fopen(path.c_str(), "w");
+    if (!file)
+        return false;
+    const bool redirected = dup2(fileno(file), STDERR_FILENO) >= 0;
+    if (redirected)
+        (void)dup2(fileno(file), STDOUT_FILENO);
+#endif
+    fclose(file);
+    return redirected;
+}
+#endif
+
 int main(int argc, char** argv)
 #endif
 {
+    buzz_pc_wait_for_restart(); // a copy started by SAVE AND RESTART
 #ifdef __ANDROID__
     if(!buzz_android_apply_diagnostic_affinity()) {
         // No Vulkan driver has run: a rejected diagnostic CPU constraint is
@@ -867,13 +1251,40 @@ int main(int argc, char** argv)
     }
     // Ordinary launches: keep the heavy threads off the efficiency cores.
     buzz_android_apply_cpu_policy();
+#ifdef BUZZ_ANDROID_GAME_MODULE
+    // Split build: the lifted game is a device-built module; nothing below
+    // may touch the function table or game hooks before it is loaded.
+    if (const std::string error = buzz_game_module_load(); !error.empty()) {
+        std::fprintf(stderr, "[boot] %s\n", error.c_str());
+        // No Vulkan driver has run: a missing or mismatched game module is
+        // not evidence that the selected app-private driver crashed.
+        if (const char* pending = std::getenv("BUZZ_ANDROID_GPU_PENDING")) std::remove(pending);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Buzz!", error.c_str(), nullptr);
+        return 4;
+    }
 #endif
-    if (argc == 2 && strcmp(argv[1], "--runtime-defaults") == 0) {
+#endif
+#if defined(BUZZ_STANDALONE) && !defined(__ANDROID__)
+    const bool show_defaults = argc > 1 && std::any_of(argv + 1, argv + argc, [](const char* arg) {
+        return strcmp(arg, "--runtime-defaults") == 0;
+    });
+#else
+    const bool show_defaults = argc == 2 && strcmp(argv[1], "--runtime-defaults") == 0;
+#endif
+    if (show_defaults) {
         buzz_print_runtime_defaults();
         return 0;
     }
 #ifdef __ANDROID__
     const char* elf = nullptr;
+#elif defined(BUZZ_STANDALONE)
+    const char* elf = nullptr;
+    for (int i = 1; i < argc; ++i) {
+        if (is_elf_argument(argv[i])) {
+            elf = argv[i];
+            break;
+        }
+    }
 #else
     const char* elf = argc > 1 ? argv[1] : nullptr;
 #endif
@@ -931,23 +1342,21 @@ int main(int argc, char** argv)
                 set_path("PS3_DEV_FLASH", "dev_flash") || set_path("PS3_HDD0_ROOT", "dev_hdd0") ||
                 set_path("PS3_HDD1_ROOT", "dev_hdd1"))
                 throw std::runtime_error("Cannot configure the local game folders.");
+#ifndef __ANDROID__
+            // Keep launcher restores independent of the directory published by setup.
+            if (has_managed_saves(base) && set_path("PS3_GAMEDATA_ROOT", "../../saves"))
+                throw std::runtime_error("Cannot configure the RecompLauncher saves folder.");
+#endif
             elf = "EBOOT.elf";
-#ifdef _WIN32
-            DWORD consoleProcesses[2];
-            if (GetConsoleProcessList(consoleProcesses, 2) <= 1) {
-                FILE* output = nullptr;
-                if (!freopen_s(&output, "game.log", "w", stdout) &&
-                    !freopen_s(&output, "game-error.log", "w", stderr))
-                    ShowWindow(GetConsoleWindow(), SW_HIDE);
-            }
-#elif defined(__ANDROID__)
+#if defined(__ANDROID__)
             (void)freopen("game.log", "w", stdout);
             (void)freopen("game-error.log", "w", stderr);
+#elif defined(_WIN32)
+            DWORD console_processes[2];
+            if (redirect_game_log(base) && GetConsoleProcessList(console_processes, 2) <= 1)
+                ShowWindow(GetConsoleWindow(), SW_HIDE);
 #else
-            if (!isatty(STDERR_FILENO)) {
-                (void)freopen("game.log", "w", stdout);
-                (void)freopen("game-error.log", "w", stderr);
-            }
+            (void)redirect_game_log(base);
 #endif
         } catch (const std::exception& error) {
             fprintf(stderr, "%s\n", error.what());
@@ -1076,10 +1485,19 @@ int main(int argc, char** argv)
     ppu_recomp_register();   /* lifted function table -> address map */
     ps3_load_prx_modules();  /* this game's lifted system PRX, if it has any */
     ppu_hle_init();          /* firmware import NID -> HLE handlers */
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    buzz_register_trophy_bridge();
+#endif
     ppu_sysprx_register();   /* boot-critical CRT */
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */
     if(!buzz_pc_runtime_init())return 1;
+    {
+        // Before any guest code runs: the camera constants and the read
+        // patches for the answer bars' slides.
+        const auto ratio=buzz_pc::aspect_ratio_size(buzz_pc_active_aspect_ratio());
+        apply_aspect_ratio(entry,ratio.num,ratio.den);
+    }
     buzz_register_overrides();
     // Phones, gamepads and keyboard key sets share automatic player slots
     // (lock-free masks). Phones join only on the game's player-join screen and

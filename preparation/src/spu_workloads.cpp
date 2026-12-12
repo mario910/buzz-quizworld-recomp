@@ -79,14 +79,14 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel) {
         for (int size = span; size >= span - 224 && size > lastReturn; size -= 16)
             job.probeSizes.append(size);
         registrations += job.probeSizes.size();
-        if (!us) {
-            for (const auto &extra : euEntries) {
-                if (extra.offset != offset)
-                    continue;
-                require(extra.address < job.codeEnd && be32(job.bytes, extra.address) == extra.word,
-                        "Reviewed raw job entry changed in " + job.name);
-                job.extra.insert(extra.address);
-            }
+        // The entries belong to the SPU program, which is byte-identical on
+        // both discs; only its container offset differs.
+        for (const auto &extra : euEntries) {
+            if (extra.offset != role.euOffset)
+                continue;
+            require(extra.address < job.codeEnd && be32(job.bytes, extra.address) == extra.word,
+                    "Reviewed raw job entry changed in " + job.name);
+            job.extra.insert(extra.address);
         }
         jobs.append(std::move(job));
     }
@@ -207,6 +207,8 @@ QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const Q
         const auto bounds = findRawSpuBounds(instructions.first(job.codeEnd / 4), 0x10, job.extra, cancel);
         SpuLiftOptions options;
         options.prefix = job.name + "_";
+        if (profile == "quizworld-102-verified" && job.id == 34)
+            options.interpreterResumes = job.extra;
         const auto generated = liftSpu(instructions, bounds, options, cancel);
         atomicWrite(output, destination.filePath(job.name + "/spu_recomp.h"),
                     localIncludes(generated.header).toUtf8(), cancel);

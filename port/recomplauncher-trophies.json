@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "game": "buzz-quizworld-recomp",
+  "source": "native",
+  "console": "ps3",
+  "achievements": [
+    {"id": 8, "title": "Quick on the Buzzer", "description": "Buzz in first and answer correctly on every question in a Fastest Finger round.", "points": 10},
+    {"id": 9, "title": "Beat the Timer", "description": "Earn more than 3,200 points in a single multiplayer Stop the Clock round.", "points": 10},
+    {"id": 10, "title": "Everybody Pays", "description": "Take points from each opponent during a single Point Stealer round.", "points": 10},
+    {"id": 11, "title": "Pie for Everyone", "description": "Hit each opponent with a pie during a single Pie Fight round.", "points": 10},
+    {"id": 12, "title": "Quick Boil", "description": "Reach Boiling Point quickly in solo play.", "points": 5},
+    {"id": 13, "title": "Flash Boil", "description": "Reach Boiling Point in the fastest time tier in solo play.", "points": 10},
+    {"id": 14, "title": "Survive the Show", "description": "Win Pie Fight, Over the Edge, and Final Countdown in the same game.", "points": 25},
+    {"id": 15, "title": "Prove Them Wrong", "description": "Get the On the Spot question right after every opponent bets against you.", "points": 5},
+    {"id": 17, "title": "Untouchable in Crazy Mode", "description": "Finish a Crazy game without taking a pie, a bomb, a dunk, or a point theft.", "points": 10},
+    {"id": 18, "title": "Dry Landing", "description": "Dunk every opponent in Over the Edge without getting dunked.", "points": 10},
+    {"id": 29, "title": "Empty Pockets", "description": "Try to take points from a player whose score is zero.", "points": 5},
+    {"id": 30, "title": "Pie Backfire", "description": "Knock yourself out of Pie Fight with your own pie.", "points": 5},
+    {"id": 31, "title": "Laughing from Last", "description": "Taunt at three round summaries in one game while in last place each time.", "points": 5},
+    {"id": 32, "title": "The Full Treatment", "description": "Take a pie, a dunk, a bomb, and a point theft in the same game.", "points": 5},
+    {"id": 37, "title": "Gran's Party Trick", "description": "Make Gran take her dentures out during a round summary.", "points": 5}
+  ]
+}

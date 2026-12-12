@@ -1,10 +1,16 @@
 #include "controller.h"
 #include "pack_codec.h"
 #include "media_tools.h"
+#include "omnivoice.h"
+#include "omnivoice_runtime.h"
+#include "pack_builder.h"
+#include "pack_media.h"
 #include "tts.h"
 #include <QAbstractItemModelTester>
 #include <QFile>
+#include <QImage>
 #include <QJsonArray>
+#include <QScopeGuard>
 #include <QSemaphore>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -20,6 +26,171 @@ class ControllerTest final : public QObject {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
         QCoreApplication::setApplicationName("ControllerTests");
         QStandardPaths::setTestModeEnabled(true);
+    }
+    void bulkAssignmentCanTargetOnlyTheLatestImportAndKeepsSourceSections() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto document = studio::exampleDocument();
+        document.questions.resize(1);
+        auto &question = document.questions.first();
+        question.id = "earlier";
+        question.source = "Imported game";
+        question.category = "Original section";
+        const auto firstPath = temp.filePath("first.buzz.json");
+        QString error;
+        QVERIFY2(studio::saveDocument(document, firstPath, &error), qPrintable(error));
+        question.id = "latest";
+        const auto secondPath = temp.filePath("second.buzz.json");
+        QVERIFY2(studio::saveDocument(document, secondPath, &error), qPrintable(error));
+
+        StudioController c;
+        c.openFile(QUrl::fromLocalFile(firstPath));
+        QTRY_VERIFY(!c.busy());
+        c.updateCurrent({{"subject", 199}, {"category", 208}, {"category_name", "Film"}});
+        c.openFile(QUrl::fromLocalFile(secondPath), true);
+        QTRY_VERIFY(!c.busy());
+        QCOMPARE(c.importedSections(false).size(), 1);
+        QCOMPARE(c.importedSections(false).first().questions, 2);
+        QCOMPARE(c.importedSections(true).first().questions, 1);
+
+        const int subject = c.addPackSubject({{"pl", "Własny temat"}, {"en", "Custom topic"}});
+        QVERIFY(subject > 0);
+        const int child = c.packCategories().last().toMap()["id"].toInt();
+        QCOMPARE(c.assignImportedSection("Imported game", {"Original section"}, subject, child, {}, true), 1);
+        c.select("earlier");
+        QCOMPARE(c.current()["category"].toInt(), 208);
+        c.select("latest");
+        QCOMPARE(c.current()["category"].toInt(), child);
+        QCOMPARE(c.importedSections(false).first().path, QStringList{"Original section"});
+        QCOMPARE(c.assignImportedSection("Imported game", {"Original section"}, subject, child, {}, true), 0);
+        c.undo();
+        QCOMPARE(c.current()["category"].toInt(), 237);
+        c.redo();
+        QCOMPARE(c.current()["category"].toInt(), child);
+        const auto saved = temp.filePath("saved.buzz.json");
+        QVERIFY(c.saveFile(QUrl::fromLocalFile(saved)));
+        c.openFile(QUrl::fromLocalFile(saved));
+        QTRY_VERIFY(!c.busy());
+        QCOMPARE(c.importedSections(false).first().path, QStringList{"Original section"});
+        QCOMPARE(c.importedSections(false).first().questions, 2);
+    }
+    void narrationDoesNotChangeTheQuestionContentType() {
+        StudioController controller;
+        controller.newProject(true);
+        controller.updateCurrent({{"speech", "voice.wav"}});
+        controller.setFilter({}, {}, "audio");
+        auto *questions = controller.questions();
+        QCOMPARE(questions->rowCount(), 1);
+        const auto row = questions->index(0, 0);
+        QVERIFY(row.data(QuestionModel::Audio).toBool());
+        QCOMPARE(row.data(QuestionModel::ContentType).toInt(), int(studio::QuestionContentType::Text));
+        controller.updateCurrent({{"image", "picture.png"}});
+        QCOMPARE(questions->index(0, 0).data(QuestionModel::ContentType).toInt(), int(studio::QuestionContentType::Picture));
+        controller.updateCurrent({{"video", "clip.mp4"}});
+        QCOMPARE(questions->index(0, 0).data(QuestionModel::ContentType).toInt(), int(studio::QuestionContentType::Video));
+        QVERIFY(questions->index(0, 0).data(QuestionModel::Audio).toBool());
+
+        auto imported = studio::newQuestion();
+        imported.speech = "voice.rsf";
+        imported.extra["source_media"] = QJsonArray{QJsonObject{{"type", 1}}};
+        QCOMPARE(imported.contentType(), studio::QuestionContentType::Text);
+        imported.extra["source_media"] = QJsonArray{QJsonObject{{"type", "ps2-picture"}}};
+        QCOMPARE(imported.contentType(), studio::QuestionContentType::Picture);
+        imported.extra["source_media"] = QJsonArray{QJsonObject{{"type", 2}}};
+        QCOMPARE(imported.contentType(), studio::QuestionContentType::Video);
+    }
+    void reimportRecoversMissingPictureWithoutReplacingEdits() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto makePack = [&](const QString &file, int picture) {
+            using namespace studio::pack;
+            QVector<RoundQuestion> questions;
+            for (int i = 1; i <= 3; ++i)
+                questions << RoundQuestion{quint32(i), 0, QString("Question %1?").arg(i), {},
+                                           {"A", "B", "C", "D"}, 2, 235, 237, picture};
+            const auto round = writeRound("original", "ENG", 100, 1, 1, questions);
+            writeArchive(file, {{"ENG/ROUNDS/original.qak", round.little}, {"ENG/ROUNDS/original.hdr", round.header},
+                                {"ENG/ROUNDS/original.hst", round.stream}});
+        };
+        const auto original = temp.filePath("original.pak"), refreshed = temp.filePath("refreshed.pak");
+        makePack(original, 0);
+        makePack(refreshed, 1);
+        const auto custom = temp.filePath("custom.png");
+        QImage image(4, 4, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QVERIFY(image.save(custom));
+
+        StudioController c;
+        c.openFile(QUrl::fromLocalFile(original), false, "en");
+        QTRY_COMPARE(c.totalCount(), 3);
+        c.select("buzz:1003:100:2");
+        c.updateCurrent({{"image", custom}});
+        c.select("buzz:1003:100:3");
+        c.updateCurrent({{"question", "Edited question?"}});
+        QSignalSpy imported(&c, &StudioController::importFinished);
+        c.openFile(QUrl::fromLocalFile(refreshed), true, "en");
+        QTRY_COMPARE(imported.size(), 1);
+        QCOMPARE(c.totalCount(), 3);
+        QCOMPARE(c.sourceMediaStatus("en", true).visualRecoverable, 1);
+        c.select("buzz:1003:100:1");
+        QCOMPARE(c.current()["question"].toString(), QString("Question 1?"));
+        c.select("buzz:1003:100:2");
+        QCOMPARE(c.current()["image"].toString(), custom);
+        c.select("buzz:1003:100:3");
+        QCOMPARE(c.current()["question"].toString(), QString("Edited question?"));
+        c.undo();
+        QCOMPARE(c.sourceMediaStatus("en", true).visualRecoverable, 0);
+    }
+    void musicFilterAndRecoveryForOneQuestion() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto document = studio::exampleDocument("en");
+        auto &question = document.questions.first();
+        const auto source = temp.filePath("music.pak");
+        const auto clip = QByteArray::fromHex("06000200bb800006000001800000018000000180000001800000000000000000") +
+                          QByteArray(384, 'm');
+        studio::pack::writeArchive(source, {{studio::pack::musicEntry("ENG", 42), clip}});
+        for (int i : {0, 2}) {
+            auto &q = document.questions[i];
+            auto localized = q.localized();
+            localized["source_archive"] = source;
+            localized["source_round"] = "ENG/ROUNDS/q_music";
+            localized["source_media"] = QJsonArray{QJsonObject{{"type", 1}, {"asset", 42}}};
+            q.translations["en"] = localized;
+        }
+        document.questions[1].speech = "narration.wav";
+        QFile file(temp.filePath("music.buzz.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QVERIFY(file.write(studio::serialize(document, temp.path())) > 0);
+        file.close();
+
+        StudioController controller;
+        controller.openFile(QUrl::fromLocalFile(file.fileName()));
+        QTRY_COMPARE(controller.totalCount(), document.questions.size());
+        QCOMPARE(controller.musicCount(), 2);
+        QCOMPARE(controller.audioCount(), 1);
+        controller.setFilter({}, {}, "music");
+        auto *questions = controller.questions();
+        QCOMPARE(questions->rowCount(), 2);
+        const auto row = questions->index(0, 0);
+        QCOMPARE(row.data(QuestionModel::Uid).toString(), question.id);
+        QCOMPARE(row.data(QuestionModel::ContentType).toInt(), int(studio::QuestionContentType::Text));
+        QVERIFY(row.data(QuestionModel::Music).toBool());
+        QVERIFY(!row.data(QuestionModel::Audio).toBool());
+        QSignalSpy recovered(&controller, &StudioController::currentMusicRecovered);
+        controller.select(question.id);
+        QVERIFY(controller.current()["canRecoverMusic"].toBool());
+        controller.recoverCurrentMusic();
+        QTRY_COMPARE(recovered.size(), 1);
+        QFile recoveredClip(recovered.first().first().toString());
+        QVERIFY(recoveredClip.open(QIODevice::ReadOnly));
+        QCOMPARE(recoveredClip.readAll(), clip);
+        QVERIFY(controller.current()["hasMusicClip"].toBool());
+        controller.select(document.questions[2].id);
+        QVERIFY(controller.current()["music"].toString().isEmpty());
+        controller.undo();
+        QCOMPARE(controller.current()["id"].toString(), question.id);
+        QVERIFY(!controller.current()["hasMusicClip"].toBool());
     }
     void editsUndoDeleteAndSave() {
         StudioController c;
@@ -52,6 +223,31 @@ class ControllerTest final : public QObject {
         QCOMPARE(result.document.questions.size(), 6);
         QCOMPARE(result.document.questions[1].correct, 2);
     }
+#ifdef Q_OS_WIN
+    void findsWingetAndFfmpegWithAnUnrefreshedPath() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto restore = qScopeGuard([path = qgetenv("PATH"), localAppData = qgetenv("LOCALAPPDATA")] {
+            qputenv("PATH", path);
+            qputenv("LOCALAPPDATA", localAppData);
+        });
+        // The executable names are discoverable, but this test runs neither program.
+        const auto winget = temp.filePath("winget.exe");
+        QVERIFY(QFile::copy(QCoreApplication::applicationFilePath(), winget));
+        const auto links = temp.filePath("Microsoft/WinGet/Links");
+        QVERIFY(QDir().mkpath(links));
+        const auto ffmpeg = QDir(links).filePath("ffmpeg.exe");
+        QVERIFY(QFile::copy(QCoreApplication::applicationFilePath(), ffmpeg));
+        qputenv("PATH", QDir::toNativeSeparators(temp.path()).toLocal8Bit());
+        qputenv("LOCALAPPDATA", QDir::toNativeSeparators(temp.path()).toLocal8Bit());
+        const auto installer = studio::ffmpegInstallation();
+        QCOMPARE(installer.program, winget);
+        QVERIFY(installer.arguments.contains("Gyan.FFmpeg"));
+        QVERIFY(installer.arguments.contains("user"));
+        if (!QFileInfo::exists(QDir(QCoreApplication::applicationDirPath()).filePath("ffmpeg.exe")))
+            QCOMPARE(studio::findMediaFfmpeg(), ffmpeg);
+    }
+#endif
     void decodesAllClipsOnceAndUndoesAttachments() {
         const auto ffmpeg = studio::configuredMediaFfmpeg();
         if (ffmpeg.isEmpty())
@@ -94,9 +290,9 @@ class ControllerTest final : public QObject {
         StudioController c;
         c.openFile(QUrl::fromLocalFile(file));
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 5000);
-        QSignalSpy progress(&c, &StudioController::clipProgress);
+        QSignalSpy progress(&c, &StudioController::sourceMediaProgress);
         QSignalSpy failures(&c, &StudioController::errorOccurred);
-        QVERIFY(c.decodeAllSourceClips());
+        QVERIFY(c.recoverSourceMedia());
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 20000);
         QCOMPARE(failures.size(), 0);
         QCOMPARE(progress.size(), 1);
@@ -107,7 +303,7 @@ class ControllerTest final : public QObject {
         QCOMPARE(c.current()["video"].toString(), decoded);
         c.select("2");
         QCOMPARE(c.current()["video"].toString(), mpeg);
-        QVERIFY(!c.decodeAllSourceClips());
+        QVERIFY(!c.recoverSourceMedia());
         c.undo();
         c.select("0");
         QVERIFY(c.current()["video"].toString().isEmpty());
@@ -115,15 +311,106 @@ class ControllerTest final : public QObject {
         QCOMPARE(c.current()["video"].toString(), mpeg);
         // Cancel at the start signal, before the worker is scheduled.
         connect(&c, &StudioController::busyChanged, &c, [&c] {
-            if (c.clipActive())
-                c.cancelSourceClips();
+            if (c.sourceMediaRecoveryActive())
+                c.cancelSourceMediaRecovery();
         });
-        QVERIFY(c.decodeAllSourceClips());
+        QVERIFY(c.recoverSourceMedia());
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 5000);
         QCOMPARE(failures.size(), 0);
         QCOMPARE(progress.size(), 1);
         c.select("0");
         QVERIFY(c.current()["video"].toString().isEmpty());
+    }
+    void recoversStillsInAnEditedProject() {
+        const auto ffmpeg = studio::configuredMediaFfmpeg();
+        if (ffmpeg.isEmpty())
+            QSKIP("FFmpeg not installed.");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto image = temp.filePath("picture.png");
+        QImage picture(64, 64, QImage::Format_RGB32);
+        picture.fill(Qt::green);
+        QVERIFY(picture.save(image));
+        QFile pictureTemplate(QFINDTESTDATA("fixtures/build-sheet-template.sdi"));
+        QVERIFY(pictureTemplate.open(QIODevice::ReadOnly));
+        const auto sheet = studio::pack::pictureSheet(pictureTemplate.readAll(), {image}, ffmpeg, nullptr);
+        const auto pak = temp.filePath("test.pak");
+        studio::pack::writeArchive(pak, {{"ENG/QUESTIONASSETS/VIDEO/PICS001.SDI", sheet}});
+
+        studio::Document doc;
+        doc.language = "en";
+        for (int id = 0; id < 3; ++id) {
+            auto q = studio::newQuestion();
+            q.id = QString::number(id);
+            q.language = "en";
+            q.text = "Question as edited";
+            q.answers = QStringList{"A", "B", "C", "D"};
+            if (id == 1)
+                q.image = image;
+            auto variant = q.localized();
+            variant["source_archive"] = pak;
+            variant["source_round"] = "ENG/ROUNDS/round";
+            variant["source_media"] = QJsonArray{QJsonObject{{"type", 3}, {"slot", id == 2 ? 0 : 1}}};
+            q.translations["en"] = variant;
+            doc.questions << q;
+        }
+        const auto path = temp.filePath("test.buzz.json");
+        QString error;
+        QVERIFY2(studio::saveDocument(doc, path, &error), qPrintable(error));
+        StudioController c;
+        c.openFile(QUrl::fromLocalFile(path));
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 5000);
+        QCOMPARE(c.unresolvedMediaQuestions().size(), 2);
+        QSignalSpy finished(&c, &StudioController::sourceMediaRecoveryFinished);
+        QVERIFY(c.recoverSourceMedia());
+        QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 20000);
+        QVERIFY2(finished.first().first().toStringList().isEmpty(),
+                 qPrintable(finished.first().first().toStringList().join('\n')));
+        QCOMPARE(c.unresolvedMediaQuestions().size(), 1);
+        QCOMPARE(c.unresolvedMediaQuestions().first().toMap()["id"].toString(), QString("2"));
+        c.select("0");
+        QCOMPARE(c.current()["question"].toString(), QString("Question as edited"));
+        QVERIFY(QFileInfo::exists(c.current()["image"].toString()));
+        c.select("1");
+        QCOMPARE(c.current()["image"].toString(), image);
+        c.undo();
+        QCOMPARE(c.unresolvedMediaQuestions().size(), 2);
+    }
+    void importsNarrationOnlyForMatchingPromptsWithoutAudio() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto voice = temp.filePath("source.rsf"), replacement = temp.filePath("replacement.rsf");
+        for (const auto &path : {voice, replacement}) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QVERIFY(file.write("audio") > 0);
+        }
+        auto original = studio::exampleDocument();
+        original.questions.resize(3);
+        auto edited = original;
+        edited.questions[1].text += " Edited.";
+        edited.questions[2].speech = replacement;
+        for (auto &q : original.questions)
+            q.speech = voice;
+        const auto project = temp.filePath("project.buzz.json"), source = temp.filePath("source.buzz.json");
+        QString error;
+        QVERIFY2(studio::saveDocument(edited, project, &error), qPrintable(error));
+        QVERIFY2(studio::saveDocument(original, source, &error), qPrintable(error));
+        StudioController c;
+        c.openFile(QUrl::fromLocalFile(project));
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 5000);
+        c.openFile(QUrl::fromLocalFile(source), true);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 5000);
+        c.select(edited.questions[0].id);
+        QCOMPARE(c.current()["speech"].toString(), voice);
+        c.select(edited.questions[1].id);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        QCOMPARE(c.current()["question"].toString(), edited.questions[1].text);
+        c.select(edited.questions[2].id);
+        QCOMPARE(c.current()["speech"].toString(), replacement);
+        c.undo();
+        c.select(edited.questions[0].id);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
     }
     void customCategoriesAreEditedRemovedAndUndone() {
         StudioController c;
@@ -203,6 +490,166 @@ class ControllerTest final : public QObject {
         QVERIFY(output.open(QIODevice::ReadOnly));
         QCOMPARE(output.readAll(), QByteArray("keep existing audio"));
     }
+    void omniVoiceProfilesAndMissingCountsFollowQuestionLanguage() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto cleanup = qScopeGuard([] { QSettings().remove("omnivoice"); });
+        const auto wav = temp.filePath("game-narration.wav");
+        QFile recording(wav);
+        QVERIFY(recording.open(QIODevice::WriteOnly));
+        QVERIFY(recording.write("reference sample") > 0);
+        recording.close();
+
+        auto document = studio::exampleDocument();
+        auto &question = document.questions.first();
+        question.source = "Buzz! Quiz World";
+        question.speech = wav;
+        const auto id = question.id;
+        const auto project = temp.filePath("source.buzz.json");
+        QString saveError;
+        QVERIFY2(studio::saveDocument(document, project, &saveError), qPrintable(saveError));
+        StudioController c;
+        c.openFile(QUrl::fromLocalFile(project));
+        QTRY_VERIFY(!c.busy());
+        const int missingInPolish = c.missingNarrationCount("pl");
+        c.setPackLanguage("en");
+        c.select(id);
+        c.updateCurrent({{"question", "Which city is the capital?"}});
+        QCOMPARE(c.missingNarrationCount("en"), 1);
+        QCOMPARE(c.missingNarrationCount("pl"), missingInPolish);
+        QCOMPARE(c.missingNarrationCount("hr"), 0);
+        QVERIFY(c.omniVoiceQuestion("pl"));
+        QCOMPARE(c.omniVoiceQuestion("pl")->speech, wav);
+        const auto gameNarrator = c.omniVoiceSourceQuestion("pl");
+        QVERIFY(gameNarrator);
+        QCOMPARE(studio::omniVoiceReference(*gameNarrator).path, wav);
+        QVERIFY(!c.omniVoiceSourceQuestion("en"));
+
+        const auto polish = studio::saveOmniVoiceProfile("pl", {wav, "Pytanie po polsku."});
+        const auto english = studio::saveOmniVoiceProfile("en", {wav, "Question in English."});
+        QVERIFY(polish.ok() && english.ok());
+        QCOMPARE(polish.path, english.path);
+        QVERIFY(polish.path != wav && QFileInfo(polish.path).isFile());
+        QCOMPARE(studio::omniVoiceProfile("pl").transcript, QString("Pytanie po polsku."));
+        QCOMPARE(studio::omniVoiceProfile("en").transcript, QString("Question in English."));
+        QVERIFY(!studio::omniVoiceProfile("hr").ready());
+        QVERIFY(!c.startOmniVoice("hr", studio::omniVoiceProfile("hr"), StudioController::NarrationScope::Missing));
+    }
+    void omniVoiceBatchAttachesOnlyMissingTargetLanguage() {
+        const auto python = qEnvironmentVariable("BUZZ_TEST_OMNIVOICE_PYTHON");
+        const auto reference = QDir::fromNativeSeparators(qEnvironmentVariable("BUZZ_TEST_OMNIVOICE_REFERENCE"));
+        if (python.isEmpty() || reference.isEmpty())
+            QSKIP("Set OmniVoice Python and reference WAV to exercise the local model.");
+        const auto cleanup = qScopeGuard([] { QSettings().remove("omnivoice"); });
+        const auto profile = studio::saveOmniVoiceProfile(
+            "pl", {reference, "This is a clear sample for testing the quiz narrator. Listen carefully to the next question."});
+        QVERIFY2(profile.ok(), qPrintable(profile.error));
+        studio::setOmniVoicePython(python);
+
+        StudioController c;
+        c.newProject(true);
+        const auto id = c.current()["id"].toString();
+        c.addQuestion();
+        const auto missingId = c.current()["id"].toString();
+        c.updateCurrent({{"question", "Ile boków ma sześciokąt?"}, {"tts_text", "Ile boków ma sześciokąt?"}});
+        auto *questions = c.questions();
+        for (int i = 0; i < questions->rowCount(); ++i) {
+            const auto rowId = questions->index(i, 0).data(QuestionModel::Uid).toString();
+            if (rowId != missingId) {
+                c.select(rowId);
+                c.updateCurrent({{"speech", reference}});
+            }
+        }
+        c.setPackLanguage("en");
+        c.select(missingId);
+        c.updateCurrent({{"question", "How many sides has a hexagon?"}});
+        QCOMPARE(c.missingNarrationCount("en"), 1);
+        QCOMPARE(c.missingNarrationCount("pl"), 1);
+
+        QSignalSpy done(&c, &StudioController::omniVoiceFinished);
+        const auto polishProfile = studio::omniVoiceProfile("pl");
+        QVERIFY(c.startOmniVoice("pl", polishProfile, StudioController::NarrationScope::Missing));
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 180000);
+        const auto result = done.first();
+        QVERIFY2(result[4].toStringList().isEmpty(), qPrintable(result[4].toStringList().join('\n')));
+        QCOMPARE(result[1].toInt(), 1);
+        QCOMPARE(result[2].toInt(), 1);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        QVERIFY(QFileInfo(c.omniVoiceQuestion("pl")->speech).size() > 44);
+        QCOMPARE(c.missingNarrationCount("pl"), 0);
+        c.undo();
+        QCOMPARE(c.missingNarrationCount("pl"), 1);
+        c.redo();
+        QCOMPARE(c.missingNarrationCount("pl"), 0);
+        c.select(id);
+        QCOMPARE(c.omniVoiceQuestion("pl")->speech, reference);
+
+        QVERIFY(c.startOmniVoice("pl", polishProfile, StudioController::NarrationScope::Preview, "To jest próbka głosu."));
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 2, 180000);
+        const auto preview = done.last();
+        QVERIFY2(preview[4].toStringList().isEmpty(), qPrintable(preview[4].toStringList().join('\n')));
+        QVERIFY(QFileInfo(preview[0].toString()).size() > 44);
+        QVERIFY(QFile::remove(preview[0].toString()));
+        QCOMPARE(c.omniVoiceQuestion("pl")->speech, reference);
+    }
+    void omniVoiceRocmHardwareDetection() {
+        using namespace studio::omnivoice;
+        QVERIFY(supportsWindowsRadeon("AMD Radeon RX 9070 XT", {}));
+        QVERIFY(supportsWindowsRadeon("AMD Radeon PRO W7900 Dual Slot", {}));
+        QVERIFY(supportsWindowsRadeon("AMD Radeon(TM) 890M Graphics", "AMD Ryzen AI 9 HX 370"));
+        QVERIFY(!supportsWindowsRadeon("AMD Radeon RX 6600 XT", {}));
+        QVERIFY(!supportsWindowsRadeon("AMD Radeon RX 7700 XT", "AMD Ryzen 7 7700X"));
+        QVERIFY(!supportsWindowsRadeon("AMD Radeon(TM) Graphics", "AMD Ryzen 7 7700X"));
+        QVERIFY(supportsLinuxRadeon("vendor_id 4098\ngfx_target_version 120001\n"));
+        QVERIFY(supportsLinuxRadeon("gfx_target_version 110000\nvendor_id 4098\n"));
+        QVERIFY(!supportsLinuxRadeon("gfx_target_version 103003\nvendor_id 4098\n"));
+        QVERIFY(!supportsLinuxRadeon("gfx_target_version 120001\nvendor_id 4318\n"));
+        QVERIFY(!supportsLinuxRadeon("vendor_id 4098\ngfx_target_version 0\n"));
+    }
+    void omniVoiceSetupAndPreparedGame() {
+        const auto game = qEnvironmentVariable("BUZZ_TEST_OMNIVOICE_GAME_DIR");
+        const auto language = qEnvironmentVariable("BUZZ_TEST_OMNIVOICE_GAME_LANGUAGE");
+        if (game.isEmpty() || language.isEmpty())
+            QSKIP("Set the prepared game directory and language to exercise OmniVoice setup and game audio.");
+        if (qEnvironmentVariableIsSet("BUZZ_TEST_OMNIVOICE_INSTALL_FOR_STUDIO")) {
+            QStandardPaths::setTestModeEnabled(false);
+            QCoreApplication::setOrganizationName("BuzzRecomp");
+            QCoreApplication::setApplicationName("QuestionStudio");
+        }
+        studio::setGameDirectory(game);
+        const auto reset = qScopeGuard([] {
+            studio::setGameDirectory({});
+            QCoreApplication::setOrganizationName("BuzzStudioTests");
+            QCoreApplication::setApplicationName("ControllerTests");
+            QStandardPaths::setTestModeEnabled(true);
+        });
+        const auto profile = studio::omniVoiceInstalledProfile(language);
+        QVERIFY(profile.ready());
+        qInfo() << "Found prepared game narration:" << QFileInfo(profile.recording).suffix();
+        const std::atomic_bool cancel(false);
+        const auto progress = [](int stage) { qInfo() << "Setup stage:" << stage; };
+        const bool expectFallback = qEnvironmentVariableIsSet("BUZZ_TEST_OMNIVOICE_EXPECT_ROCM_FALLBACK");
+        const auto engine = expectFallback
+            ? studio::omnivoice::installRuntime(cancel, progress, studio::omnivoice::Backend::Rocm)
+            : studio::installOmniVoice(cancel, progress);
+        QVERIFY2(engine.ok() && !engine.path.isEmpty(), qPrintable(engine.error));
+        QCOMPARE(studio::managedOmniVoicePython(), engine.path);
+        qInfo() << "Selected OmniVoice backend:" << studio::managedOmniVoiceBackend();
+        if (expectFallback)
+            QCOMPARE(studio::managedOmniVoiceBackend(), QString("cpu"));
+        const QTemporaryDir output;
+        QVERIFY(output.isValid());
+        const auto wave = output.filePath("voice.wav");
+        const auto ffmpeg = studio::managedMediaFfmpeg();
+        QVERIFY(studio::verifyMediaFfmpeg(ffmpeg));
+        const auto question = studio::exampleDocument(language).questions.first().text;
+        const auto result = studio::generateOmniVoice(engine.path, ffmpeg, language, profile,
+                                                       {{question, wave}}, &cancel, {});
+        QVERIFY2(result.errors.isEmpty(), qPrintable(result.errors.join('\n')));
+        QCOMPARE(result.written.size(), 1);
+        QVERIFY(QFileInfo(wave).size() > 44);
+        QVERIFY(!studio::pack::encodeSpeech(wave, ffmpeg, 0, &cancel).isEmpty());
+    }
     void generatesWaveWithInstalledLocalVoiceAndSupportsUndo() {
         const auto voices = studio::speechVoices();
         if (voices.isEmpty())
@@ -281,8 +728,8 @@ class ControllerTest final : public QObject {
         c.openFile(QUrl::fromLocalFile(path), true, "en");
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 5000);
         QCOMPARE(c.current()["question"].toString(), QString("My correction"));
-        c.undo(); // Import is one undoable command even if every ID was skipped.
-        QCOMPARE(c.current()["question"].toString(), QString("My correction"));
+        c.undo(); // A duplicate import leaves the last actual edit at the top of the undo stack.
+        QCOMPARE(c.current()["question"].toString(), QString("Which letter comes first?"));
         c.setPackLanguage("pl");
         QCOMPARE(c.current()["question"].toString(), QString("Moja polska poprawka"));
     }

@@ -76,6 +76,11 @@ extern "C"
 }
 namespace
 {
+#if defined(BUZZ_IMAGE39_LAYOUT_102) && BUZZ_IMAGE39_LAYOUT_102
+constexpr unsigned table_relocation = 0x80, caller_return = 0x2150;
+#else
+constexpr unsigned table_relocation = 0, caller_return = 0x2178;
+#endif
 struct BoundsInit
 {
     BoundsInit()
@@ -89,7 +94,7 @@ struct BoundsInit
             }
             buzz_image39_bounds_mode = value[0] - '0';
         }
-        fprintf(stderr, "[image39-bounds] enabled=%d profile=eu100 planes=4+1 max-items=4096\n",
+        fprintf(stderr, "[image39-bounds] enabled=%d planes=4+1 max-items=4096\n",
                 buzz_image39_bounds_mode);
     }
 } bounds_init;
@@ -145,7 +150,7 @@ static bool bounds_constants(const spu_context *ctx)
         {0, 1, 2, 3, 16, 17, 18, 19, 4, 5, 6, 7, 20, 21, 22, 23},
         {0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 128, 128, 128, 128}};
     for (unsigned i = 0; i < 8; ++i)
-        if (memcmp(ctx->ls + addresses[i], expected[i], 16))
+        if (memcmp(ctx->ls + addresses[i] - table_relocation, expected[i], 16))
             return false;
     return true;
 }
@@ -158,7 +163,7 @@ extern "C" int buzz_image39_bounds(spu_context *ctx)
     if (!buzz_image39_bounds_mode || !ctx || ctx->image_id != 39 || ctx->ls != ctx->ls_store ||
         !ctx->host_depth || ctx->policy_mode || ctx->resident_ovl || ctx->irq_saved ||
         ctx->irq_frame || ctx->event_mask || ctx->list_stall_mask || ctx->int_enable ||
-        ctx->gpr[0]._u32[0] != 0x2178 || !buzz_spu_native_request_allowed(ctx))
+        ctx->gpr[0]._u32[0] != caller_return || !buzz_spu_native_request_allowed(ctx))
         return 0;
     const unsigned count = ctx->gpr[3]._u32[0], table_bounds = ctx->gpr[5]._u32[0],
                    table_matrix = ctx->gpr[6]._u32[0];
@@ -170,7 +175,7 @@ extern "C" int buzz_image39_bounds(spu_context *ctx)
     const unsigned output_bytes = ((output + count * 4 + 15) & ~15u) - output_begin;
     if (bounds_overlap(output_begin, output_bytes, table_bounds, count * 16) ||
         bounds_overlap(output_begin, output_bytes, table_matrix, count * 16) ||
-        bounds_overlap(output_begin, output_bytes, 0x5c30, 0x130))
+        bounds_overlap(output_begin, output_bytes, 0x5c30 - table_relocation, 0x130))
         return 0;
     // Preflight before mutation: omitted prefetches and reordered pure arithmetic
     // are valid only while output cannot change any input or shuffle constant.

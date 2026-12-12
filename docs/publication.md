@@ -13,6 +13,9 @@
   support libraries, matching Qt source, and the port and pinned submodule
   source files used to build the game locally. See the
   [Windows packaging workflow](../preparation/README.md#windows-release-package).
+- The Android release APK contains the launcher, preparation engine and
+  on-device compiler. Build it from a clean checkout using the
+  [Android release workflow](../android/README.md#build-the-public-apk).
 
 The port has private local branches and ignored research output. A normal
 explicit-ref push does not publish them. **Do not use `git push --all`,

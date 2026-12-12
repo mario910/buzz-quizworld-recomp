@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Näytä pelitiedostot</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Näytä toimintoloki</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (puutteellinen)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>puuttuu</translation>
         </message>
@@ -229,9 +237,9 @@ Asenna Vulkan-lataaja ja näytönohjaimellesi yhteensopiva ajuri.</translation>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Siirrä olemassa oleva dist-kansio valmistellaksesi toisen kopion.</translation>
+Siirrä nykyinen pelikansio, jotta voit valmistella toisen kopion.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Siirrä olemassa oleva dist-kansio valmistellaksesi toisen kopion.</translation>
             <translation>Valitse lähdekoodikopiosi ja alusta sen alimoduulit Lisäasetuksissa.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Siirrä keskeneräinen dist-kansio pois ennen toisen kopion valmistelua.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Siirrä keskeneräinen pelikansio ennen toisen kopion valmistelua.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Rakennuslähteet %5 | paikallinen Python-ympäristö %6 | Vulkan-lataaja %7</tra
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Asenna näytönohjaimesi valmistajan Vulkania tukeva ajuri ja tarkista uudelleen.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-Valitse Visual Studio Installerissa Desktop development with C++ ja Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Pura koko BuzzPrepare-ZIP ennen sen suorittamista.</translation>
             <translation>Pura koko BuzzPrepare-ZIP kirjoitettavaan kansioon ja avaa BuzzSetup uudelleen.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>C++ Build Tools tai Windows SDK puuttuu. Valitse Visual Studio Installerissa Desktop development with C++ ja sisällytä Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Avaa Visual Studio 2022:n asennusohjelmassa Yksittäiset osat -välilehti ja valitse MSVC v143 -koontityökalut x64/x86:lle sekä yksi Windows 10- tai Windows 11 -SDK.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Pura koko BuzzPrepare-ZIP ennen sen suorittamista.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Kirjoita omia kysymyksiä ja asenna ne tämän pelin tietovisapaketiksi.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Avaa lokikansio</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Lokikansiota ei voitu avata.</translation>
         </message>
         <message>
             <source>Open game folder</source>

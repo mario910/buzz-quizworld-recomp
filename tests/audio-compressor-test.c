@@ -42,7 +42,7 @@ void spu_0001_at_0071D300_spu_func_00004DC8(spu_context* ctx) { (void)ctx; }
 void spu_0001_at_0071D300_spu_func_00004EEC(spu_context* ctx) { (void)ctx; }
 void spu_0001_at_0071D300_spu_func_00004FF0(spu_context* ctx) { (void)ctx; }
 void spu_0001_at_0071D300_spu_func_00004DA8(spu_context* ctx) { (void)ctx; }
-#ifdef BUZZ_AUDIO_TEST_X86_RTZ
+#if defined(BUZZ_AUDIO_TEST_X86_RTZ) || defined(BUZZ_AUDIO_TEST_ARM_LOCAL)
 MIXER_LEAF(000055DC)
 MIXER_LEAF(000057EC)
 void spu_0001_at_0071D300_spu_func_00005890(spu_context* ctx) { (void)ctx; }
@@ -78,7 +78,7 @@ typedef void (*audio_fn)(spu_context*);
 static audio_fn originals[] = {buzz_audio_0002FF18_oracle, buzz_audio_000301D8_oracle,
     buzz_audio_0000B078_oracle, buzz_audio_0000C758_oracle, buzz_audio_0000C8D4_oracle,
     buzz_audio_00004E00_oracle, buzz_audio_00004F24_oracle, buzz_audio_0000513C_oracle, buzz_audio_000051F8_oracle,
-#ifdef BUZZ_AUDIO_TEST_X86_RTZ
+#if defined(BUZZ_AUDIO_TEST_X86_RTZ) || defined(BUZZ_AUDIO_TEST_ARM_LOCAL)
     buzz_audio_00004A4C_oracle, buzz_audio_000047B4_oracle, buzz_audio_0000AC1C_oracle,
     buzz_audio_00008400_oracle, buzz_audio_00005524_oracle,
     buzz_audio_000053DC_oracle, buzz_audio_0000A290_oracle, buzz_audio_0000A214_oracle, buzz_audio_00005048_oracle,
@@ -89,7 +89,7 @@ static audio_fn originals[] = {buzz_audio_0002FF18_oracle, buzz_audio_000301D8_o
 static audio_fn locals[] = {buzz_audio_0002FF18_local, buzz_audio_000301D8_local,
     buzz_audio_0000B078_local, buzz_audio_0000C758_local, buzz_audio_0000C8D4_local,
     buzz_audio_00004E00_local, buzz_audio_00004F24_local, buzz_audio_0000513C_local, buzz_audio_000051F8_local,
-#ifdef BUZZ_AUDIO_TEST_X86_RTZ
+#if defined(BUZZ_AUDIO_TEST_X86_RTZ) || defined(BUZZ_AUDIO_TEST_ARM_LOCAL)
     buzz_audio_00004A4C_local, buzz_audio_000047B4_local, buzz_audio_0000AC1C_local,
     buzz_audio_00008400_local, buzz_audio_00005524_local,
     buzz_audio_000053DC_local, buzz_audio_0000A290_local, buzz_audio_0000A214_local, buzz_audio_00005048_local,
@@ -100,7 +100,7 @@ static audio_fn locals[] = {buzz_audio_0002FF18_local, buzz_audio_000301D8_local
 static audio_fn baselines[] = {buzz_audio_0002FF18_baseline, buzz_audio_000301D8_baseline,
     buzz_audio_0000B078_baseline, buzz_audio_0000C758_baseline, buzz_audio_0000C8D4_baseline,
     buzz_audio_00004E00_baseline, buzz_audio_00004F24_baseline, buzz_audio_0000513C_baseline, buzz_audio_000051F8_baseline,
-#ifdef BUZZ_AUDIO_TEST_X86_RTZ
+#if defined(BUZZ_AUDIO_TEST_X86_RTZ) || defined(BUZZ_AUDIO_TEST_ARM_LOCAL)
     buzz_audio_00004A4C_baseline, buzz_audio_000047B4_baseline, buzz_audio_0000AC1C_baseline,
     buzz_audio_00008400_baseline, buzz_audio_00005524_baseline,
     buzz_audio_000053DC_baseline, buzz_audio_0000A290_baseline, buzz_audio_0000A214_baseline, buzz_audio_00005048_baseline,
@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
                 }
                 seed.gpr[34]._u32[0] = n % 3 ? 0x4000 : SPU_LS_SIZE - 4;
                 seed.gpr[35]._u32[0] = seed.gpr[34]._u32[0] + 8 * (1 + n % 8);
-#ifdef BUZZ_AUDIO_TEST_X86_RTZ
+#if defined(BUZZ_AUDIO_TEST_X86_RTZ) || defined(BUZZ_AUDIO_TEST_ARM_LOCAL)
             } else if (local == buzz_audio_000055DC_local) {
                 seed.gpr[19]._u32[0] = seed.gpr[14]._u32[0] + 64 * (1 + n % 8);
             } else if (local == buzz_audio_000057EC_local) {

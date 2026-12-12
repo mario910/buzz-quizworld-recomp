@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Εμφάνιση αρχείων παιχνιδιού</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Εμφάνιση αρχείου καταγραφής δραστηριότητας</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (ημιτελής)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>λείπει</translation>
         </message>
@@ -229,9 +237,9 @@ Install the Vulkan loader and a compatible driver for your GPU.</source>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Μετακινήστε τον υπάρχοντα φάκελο dist για να προετοιμάσετε άλλο αντίγραφο.</translation>
+Μετακινήστε τον υπάρχοντα φάκελο παιχνιδιού για να ετοιμάσετε άλλο αντίγραφο.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Move the existing dist folder to prepare another copy.</source>
             <translation>Επιλέξτε το τοπικό αντίγραφο του πηγαίου κώδικα και αρχικοποιήστε τις υπομονάδες του στις Προηγμένες επιλογές.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Μετακινήστε αλλού τον ημιτελή φάκελο dist πριν προετοιμάσετε άλλο αντίγραφο.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Μετακινήστε τον ημιτελή φάκελο παιχνιδιού πριν ετοιμάσετε άλλο αντίγραφο.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Build sources %5 | local Python environment %6 | Vulkan loader %7</source>
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Εγκαταστήστε το πρόγραμμα οδήγησης με υποστήριξη Vulkan του κατασκευαστή της GPU σας και, στη συνέχεια, ελέγξτε ξανά.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-Στο Visual Studio Installer, επιλέξτε Desktop development with C++ και ένα Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
             <translation>Εξαγάγετε ολόκληρο το ZIP του BuzzPrepare σε εγγράψιμο φάκελο και ανοίξτε ξανά το BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Λείπουν τα C++ Build Tools ή το Windows SDK. Στο Visual Studio Installer, επιλέξτε Desktop development with C++ και συμπεριλάβετε ένα Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Στο πρόγραμμα εγκατάστασης του Visual Studio 2022, ανοίξτε την καρτέλα «Μεμονωμένα στοιχεία» και επιλέξτε τα εργαλεία δόμησης MSVC v143 για x64/x86 και ένα SDK για Windows 10 ή 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Γράψτε τις δικές σας ερωτήσεις και εγκαταστήστε τις ως πακέτο κουίζ για αυτό το παιχνίδι.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Άνοιγμα φακέλου καταγραφών</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Δεν ήταν δυνατό το άνοιγμα του φακέλου καταγραφών.</translation>
         </message>
         <message>
             <source>Open game folder</source>

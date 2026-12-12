@@ -77,9 +77,14 @@ It validates the inputs and produces a portable distribution in `dist/`.
 
 ### Manual Windows build
 
-Install Python 3.11+, Visual Studio 2022 C++ tools and a Windows SDK. Create the
-tool environment and configuration by running `.\scripts\Setup-Buzz.ps1` in
-PowerShell. Set the paths to your own matching inputs in `buzz-paths.json`.
+Install 64-bit Python 3.11+ and Visual Studio 2022 Build Tools. Under **Individual
+components**, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (Latest)** and
+one **Windows 10 or 11 SDK**. The Python tool environment supplies Clang, CMake and Ninja.
+BuzzSetup's automatic Build Tools install discards the installer package cache to
+save space. A later repair may need to download those packages again.
+
+Run `.\scripts\Setup-Buzz.ps1` in PowerShell to create the tool environment and
+configuration. Set the paths to your own matching inputs in `buzz-paths.json`.
 
 ```json
 {

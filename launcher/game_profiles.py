@@ -1,5 +1,5 @@
 """Exact executable identities; detection is NOT the same as build compatibility."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from launcher.paths import EXPECTED_ELF_SHA256
 
@@ -21,15 +21,25 @@ class Profile:
         return {"NativeSpuFloat": self.native_spu_float, **{name: True for name in self.build_switches}}
 
 
-UPDATE_102 = Profile("bces00647-102", "BCES00647", "1.02", EXPECTED_ELF_SHA256, True,
+# Language banks shipped by each verified 1.02 PKG. All use the same ELF.
+UPDATE_102_LANGUAGES = {
+    "BCES00647": ("CRO", "CZE", "GRC", "POL", "RUS"),
+    "BCES00644": ("DEU", "FRA", "INE", "ITA", "NLD"),
+    "BCES00645": ("ESP", "INE", "PRT"),
+    "BCES00440": ("AUS", "GBR", "INE"),
+    "BCES00646": ("DNK", "FIN", "INE", "NOR", "SWE"),
+    "BCUS98209": ("USA",),
+}
+
+
+PROFILES = (
+    *(Profile(f"{title.lower()}-102", title, "1.02", EXPECTED_ELF_SHA256, True,
             "Verified generation/native-adapter profile; see README for gameplay limitations.",
             adapter_family="quizworld-102-verified",
             native_spu_float=True,
             build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
                             "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules"))
-
-PROFILES = (
-    UPDATE_102,
+      for title in UPDATE_102_LANGUAGES),
     *(Profile(f"{title.lower()}-disc", title, "1.00 / original disc",
               "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8", True,
               "EU 1.00 experimental profile. Menus and native job replay tested on Polish assets; "
@@ -38,7 +48,7 @@ PROFILES = (
               runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
               build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
                               "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules"))
-      for title in ("BCES00647", "BCES00644", "BCES00645")),
+      for title in ("BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646")),
     Profile("bcus98209-disc", "BCUS98209", "1.00 / original disc",
             "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d", True,
             "US original-disc profile: menus, fresh profiles and standard two-player questions/scoring tested. See README for remaining limitations.",
@@ -46,10 +56,6 @@ PROFILES = (
             runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
             build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
                             "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules")),
-    # All four official updates share the exact executable, but each title
-    # requires its own regional scripts and language assets.
-    *(replace(UPDATE_102, key=f"{title.lower()}-102", title_id=title)
-      for title in ("BCES00644", "BCES00645", "BCUS98209")),
 )
 
 KNOWN_TITLE_IDS = frozenset(profile.title_id for profile in PROFILES)

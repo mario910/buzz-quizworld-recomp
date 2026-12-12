@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Pokaż pliki gry</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Pokaż dziennik aktywności</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (niekompletny)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>brak</translation>
         </message>
@@ -229,9 +237,9 @@ Zainstaluj moduł ładujący Vulkan i zgodny sterownik karty graficznej.</transl
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Przenieś istniejący folder dist, aby przygotować kolejną kopię.</translation>
+Przenieś istniejący folder gry, aby przygotować kolejną kopię.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Przenieś istniejący folder dist, aby przygotować kolejną kopię.</translatio
             <translation>Wybierz kopię źródeł i zainicjuj jej submoduły w opcjach zaawansowanych.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Przenieś niekompletny folder dist w inne miejsce przed przygotowaniem kolejnej kopii.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Przenieś niekompletny folder gry przed przygotowaniem kolejnej kopii.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Build sources %5 | local Python environment %6 | Vulkan loader %7</source>
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Zainstaluj sterownik producenta karty graficznej z obsługą Vulkan, a następnie sprawdź ponownie.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-W programie Visual Studio Installer wybierz Programowanie aplikacji klasycznych w języku C++ oraz Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Przed uruchomieniem rozpakuj całe archiwum ZIP BuzzPrepare.</translation>
             <translation>Rozpakuj całe archiwum ZIP BuzzPrepare do folderu z prawem zapisu i otwórz ponownie BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Brakuje C++ Build Tools lub Windows SDK. W programie Visual Studio Installer wybierz Programowanie aplikacji klasycznych w języku C++ i dołącz Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>W instalatorze Visual Studio 2022 otwórz kartę „Pojedyncze składniki” i wybierz narzędzia kompilacji MSVC v143 dla x64/x86 oraz jeden zestaw SDK dla Windows 10 lub 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Przed uruchomieniem rozpakuj całe archiwum ZIP BuzzPrepare.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Pisz własne pytania i instaluj je jako paczkę pytań do tej gry.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Otwórz folder logów</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Nie można otworzyć folderu logów.</translation>
         </message>
         <message>
             <source>Open game folder</source>

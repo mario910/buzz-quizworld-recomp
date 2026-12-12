@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Vis spillfiler</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Vis aktivitetslogg</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (ufullstendig)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>mangler</translation>
         </message>
@@ -229,9 +237,9 @@ Installer Vulkan-lasteren og en kompatibel driver for skjermkortet ditt.</transl
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Flytt den eksisterende dist-mappen for å klargjøre en ny kopi.</translation>
+Flytt den eksisterende spillmappen for å klargjøre en ny kopi.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Flytt den eksisterende dist-mappen for å klargjøre en ny kopi.</translation>
             <translation>Velg kildekopien din og initialiser undermodulene under Avanserte alternativer.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Flytt den ufullstendige dist-mappen til side før du klargjør en ny kopi.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Flytt den ufullstendige spillmappen før du klargjør en ny kopi.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Byggekilder %5 | lokalt Python-miljø %6 | Vulkan-laster %7</translation>
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Installer en Vulkan-kompatibel driver fra produsenten av skjermkortet, og kontroller på nytt.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-I Visual Studio Installer velger du Desktop development with C++ og en Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Pakk ut hele BuzzPrepare-ZIP-filen før du kjører den.</translation>
             <translation>Pakk ut hele BuzzPrepare-ZIP-filen til en skrivbar mappe og åpne BuzzSetup på nytt.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>C++ Build Tools eller Windows SDK mangler. I Visual Studio Installer velger du Desktop development with C++ og tar med en Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Åpne «Enkeltkomponenter» i installasjonsprogrammet for Visual Studio 2022, og velg MSVC v143-byggverktøyene for x64/x86 og ett SDK for Windows 10 eller 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Pakk ut hele BuzzPrepare-ZIP-filen før du kjører den.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Skriv dine egne spørsmål og installer dem som en quizpakke for dette spillet.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Åpne loggmappen</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Kunne ikke åpne loggmappen.</translation>
         </message>
         <message>
             <source>Open game folder</source>

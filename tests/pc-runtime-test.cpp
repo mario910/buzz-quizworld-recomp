@@ -26,10 +26,10 @@ int main(){try {
     check(!fs::exists(file));
     check(buzz_pc_runtime_init()&&buzz_pc_requested_preferences().fps_limit==30&&ps3_host_get_frame_limit()==30);
     check(!buzz_pc_requested_preferences().phone_buzzers);
-#ifdef __APPLE__
-    check(buzz_pc_requested_preferences().fullscreen && ps3_host_get_fullscreen()==1);
-#endif
+    check(buzz_pc_requested_preferences().fullscreen&&ps3_host_get_fullscreen()==1);
     check(!fs::exists(file));
+    {std::ofstream out(file,std::ios::binary);out<<"version=2\n";}
+    check(buzz_pc_runtime_init()&&buzz_pc_requested_preferences().fullscreen&&ps3_host_get_fullscreen()==1);
     {std::ofstream out(file,std::ios::binary);out<<buzz_pc::serialize(p);}
     check(buzz_pc_runtime_init());
     check(ps3_host_get_volume()==37&&ps3_host_get_frame_limit()==30&&ps3_host_get_fullscreen()==1);
@@ -49,6 +49,7 @@ int main(){try {
     check(read(file)==buzz_pc::serialize(p));
     check(buzz_pc_performance_overlay_enabled());
     check(buzz_pc_runtime_init()&&buzz_pc_requested_preferences().fps_limit==0&&ps3_host_get_frame_limit()==0);
+    check(!buzz_pc_requested_preferences().fullscreen&&ps3_host_get_fullscreen()==0);
     check(std::string(getenv("BUZZ_OFFLINE"))=="1"&&buzz_pc_performance_overlay_enabled());
     p.performance_overlay=false;check(buzz_pc_apply_preferences(p,false).accepted&&!buzz_pc_performance_overlay_enabled());
     buzz_pc_phone_initialize(4,[](unsigned,uint8_t,uint8_t,bool){});

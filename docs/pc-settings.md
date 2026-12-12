@@ -80,7 +80,8 @@ The runtime now connects volume to the shared audio mixer and borderless/fullscr
 and the 0/30/60 FPS cap to D3D12 host controls. To seed preferences without the menu,
 copy `config/pc-settings.example.ini` to the selected build's `runtime/pc-settings.ini`
 or pass an explicit `BUZZ_PC_SETTINGS` path. It is loaded once, never polled.
-The desktop game defaults to 30 FPS and applies a saved cap at startup.
+The desktop game starts in borderless fullscreen at 30 FPS by default.
+Saved display mode and frame cap settings apply at startup.
 Save settings writes `runtime/pc-settings.ini` and `runtime/input-settings.ini`
 for the selected build. Volume/cap/display mode/window size and controller
 mappings apply live; network policy and internal resolution remain restart-only.
@@ -93,14 +94,30 @@ in the menu:
 
 - **Display mode / window size** is the window client area and swapchain.
   Windowed sizes are Default (1280x720), 1280x720, 1920x1080, 2560x1440,
-  3840x2160 or a custom 640x360-7680x7680, in physical pixels (the window is
+  3840x2160, the ultrawide sizes below or a custom 640x360-7680x7680, in physical pixels (the window is
   per-monitor DPI aware; `RSX_PIXEL_WINDOW=0` restores the old DPI-unaware
   window). A size larger than the monitor's work area is shrunk to fit,
   keeping its proportions. Borderless fullscreen covers the monitor at the
   desktop resolution. Both apply live. The frame is scaled into the window
-  with its 16:9 aspect ratio kept, black bars filling the rest; resizing,
+  with its aspect ratio (16:9 unless set below) kept, black bars filling the rest; resizing,
   DPI changes, minimizing and restoring recreate or keep the swapchain as
   needed, and a minimized window simply presents nothing.
+- **Aspect ratio** is 16:9 (the game's own), 21:9 or 32:9 (`aspect_ratio`).
+  The wider ones are Hor+: at startup the port rewrites the two 16:9 camera
+  constants the game passes to its cameras (found by their surrounding code,
+  so EU 1.00, US 1.00 and 1.02 all work), and the presenter then fits the
+  frame at that aspect instead of 16:9. The game still renders 1280x720
+  surfaces (times the internal resolution), so the extra width costs no GPU
+  work but spreads the same pixels wider; raise the internal resolution for a
+  sharper picture. The answer bars normally wait just past the 16:9 edge;
+  their slide-in clips (InGame.ean in GLOBAL.PAK) are stretched as the file is
+  read, so they wait past the wider edge and still arrive on time. Restart-only.
+  In the menu the window size list follows the aspect ratio: 21:9 offers
+  2560x1080, 3440x1440 and 5120x2160, 32:9 offers 3840x1080, 5120x1440 and
+  7680x2160, and changing the aspect ratio moves a preset window size to the
+  new shape at the same height. **QUIT / RESTART... > SAVE AND RESTART** saves
+  the settings and starts the game again (desktop: a new copy that waits for
+  this one to exit, same command line and folder).
 - **Internal resolution** is the size the game renders at: 100% (1280x720),
   150% (1920x1080), 200% (2560x1440) or 300% (3840x2160). Every guest colour
   and depth surface is created that much larger; viewports, scissors, clear
@@ -150,17 +167,17 @@ in the menu:
   `textures/replace/auto/`. The renderer rescans `replace/` as files arrive,
   so an upscale applies the next time the game loads that texture (usually
   the next screen or round); upscales are kept, so later runs start with
-  them. Install the upscaler (Real-ESRGAN's `realesrgan-ncnn-vulkan`) one
-  of three ways: tick **Download the optional Real-ESRGAN texture upscaler**
-  in BuzzSetup (an extra, resumable preparation stage for that build), run
-  `scripts\Install-Upscaler.ps1` for a developer checkout (`-Runtime` picks
-  another game folder, `-Archive` installs offline from a local copy), or
-  unpack the release yourself into `runtime/textures/upscaler/`. The first
-  two download one pinned release (v0.2.5.0, 45 MB from GitHub) only when
-  asked, check its size and SHA-256 before extracting, keep it in
-  `runtime/setup/downloads/` for later preparations, and install only the
-  executable, its OpenMP DLLs and the models, replacing an older install
-  whole. It runs at below-normal priority on the GPU, in
+  them. In BuzzSetup, tick **Download the optional Real-ESRGAN texture
+  upscaler** before preparing the game, or choose **Install texture upscaler**
+  in Advanced options after preparation. On Windows and Linux, BuzzSetup
+  verifies the size and SHA-256 of the pinned v0.2.5.0 ZIP, caches it under the
+  build sources' `runtime/setup/downloads/`, and installs the executable and
+  models into the game's `runtime/textures/upscaler/`. Windows also gets the
+  shipped OpenMP DLLs. This works without Python. For a command-line install,
+  run `BuzzPrepare --install-upscaler <game-runtime>` or add
+  `--upscaler-archive <zip>` to verify and install a local copy without a network
+  connection. You can also unpack the release into that game folder yourself.
+  The upscaler runs at below-normal priority on the GPU, in
   batches of up to 32 textures (smallest first, at most 4 megapixels of
   input), so the model loads once per batch rather than once per texture
   (one 128x128 texture 2.1 s, ten 3.5 s). It skips textures whose upscale would exceed 2048

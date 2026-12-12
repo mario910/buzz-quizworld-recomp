@@ -41,9 +41,11 @@ class DiscProfileTests(unittest.TestCase):
                 defaults = build["linux_build_defaults"](profile)
                 for option in ("native_jobs", "renderer_cpu", "renderer_bundle", "dma_diagnostics_optin"):
                     self.assertTrue(defaults[option])
+                self.assertTrue(defaults["media_cpu"])
+                self.assertTrue(defaults["audio_x86_rtz"])
+                for option in ("geometry_cpu", "image39_native"):
+                    self.assertTrue(defaults[option])
                 disc = profile.adapter_family in ("quizworld-eu100", "quizworld-us100")
-                for option in ("media_cpu", "geometry_cpu", "image39_native"):
-                    self.assertEqual(defaults[option], disc)
                 mac = build["macos_build_defaults"](profile)
                 self.assertTrue(mac["arm64_native"] and mac["renderer_cpu"])
                 self.assertTrue(mac["renderer_bundle"])

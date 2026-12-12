@@ -1,11 +1,16 @@
 #include "disc.h"
+#include "disc_catalog.h"
 #include "elf.h"
+#include "game_build.h"
 #include "import.h"
 #include "ppu_scalar.h"
+#include "ppu_emit.h"
+#include "ppu_vector.h"
 #include "session.h"
 #include "spu_decode.h"
 #include "spu_images.h"
 #include "spu_lift.h"
+#include "upscaler.h"
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -27,6 +32,56 @@ class ImportTest final : public QObject {
         QCOMPARE(file.write(bytes), bytes.size());
     }
   private slots:
+    void upscalerRejectsUnverifiedArchiveAndKeepsPreviousInstall() {
+        QTemporaryDir runtime;
+        QVERIFY(runtime.isValid());
+        const QDir textures(runtime.filePath("textures"));
+        QVERIFY(textures.mkpath(".upscaler-previous"));
+        write(textures.filePath(".upscaler-previous/installed"), "previous install");
+        const auto archive = runtime.filePath("unverified.zip");
+        {
+            QFile file(archive);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+#ifdef Q_OS_WIN
+            QVERIFY(file.resize(45474481));
+#else
+            QVERIFY(file.resize(46931474));
+#endif
+        }
+        QVERIFY_EXCEPTION_THROWN(installUpscaler(runtime.path(), {}, archive), std::runtime_error);
+        QCOMPARE(readFile(textures.filePath("upscaler/installed")), "previous install");
+        QCOMPARE(textures.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{"upscaler"});
+    }
+    void restoresInterruptedGameUpdateBeforeReadingTheInstalledBuild() {
+        QTemporaryDir project;
+        const QDir game(project.filePath("dist"));
+        QVERIFY(game.mkpath("runtime"));
+        QVERIFY(game.mkdir(".buzz-update-previous"));
+#ifdef Q_OS_WIN
+        const QString executable = "BuzzQuizWorldRecomp.exe";
+#else
+        const QString executable = "BuzzQuizWorldRecomp";
+#endif
+        const QDir previous(game.filePath(".buzz-update-previous"));
+        write(previous.filePath("files.json"),
+              QJsonDocument(QJsonArray{executable, "runtime-test.dll"}).toJson());
+        write(previous.filePath(executable), "previous executable");
+        write(game.filePath(executable), "interrupted executable");
+        write(game.filePath("runtime-test.dll"), "added by interrupted update");
+        write(game.filePath("runtime/pc-settings.ini"), "volume=42\n");
+        // The fixture omits EBOOT.elf. Recovery happens before that validation.
+        QVERIFY_EXCEPTION_THROWN(rebuildGame(project.path(), {}, {}, 1), std::runtime_error);
+        QCOMPARE(readFile(game.filePath(executable)), QByteArray("previous executable"));
+        QCOMPARE(readFile(game.filePath("runtime/pc-settings.ini")), QByteArray("volume=42\n"));
+        QVERIFY(!game.exists("runtime-test.dll"));
+        QVERIFY(!previous.exists());
+    }
+    void regionalUpdateProfiles() {
+        const QString update = "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241";
+        for (const auto &title : {"BCES00440", "BCES00644", "BCES00645", "BCES00646", "BCES00647", "BCUS98209"})
+            QCOMPARE(identify(title, update), QString("quizworld-102-verified"));
+        QVERIFY_EXCEPTION_THROWN(identify("BCES00440", QString(64, '0')), std::runtime_error);
+    }
     void ppuScalarPreservesTocAndRecordForms() {
         QCOMPARE(lowerPpuScalar(decodePpu(0xe8410028), 0x8759d8),
                  "ctx->gpr[2] = 0x008759D8ULL; /*TOCFIX ld r2,N(r1)*/");
@@ -39,6 +94,24 @@ class ImportTest final : public QObject {
                  "ctx->fpr[1] = ppu_fadd(ctx->fpr[2], ctx->fpr[3]); "
                  "ctx->cr = (ctx->cr & ~0x0F000000u) | ((ctx->fpscr >> 4) & 0x0F000000u);");
         QVERIFY(lowerPpuScalar(decodePpu(0x4e800020)).isEmpty());
+    }
+    void ppuVectorUsesEncodedRegisterOrderAndStatus() {
+        const auto opcode = [](quint32 xo) { return decodePpu(0x10642800u | xo); };
+        QCOMPARE(lowerPpuVector(opcode(0x1AE)),
+                 "vmx_vmaddfp(&ctx->vr[3], &ctx->vr[4], &ctx->vr[5], &ctx->vr[6], ctx->vscr);");
+        QCOMPARE(lowerPpuVector(opcode(0x406)),
+                 "{ uint32_t _c6 = vmx_vcmpequb(&ctx->vr[3], &ctx->vr[4], &ctx->vr[5]); "
+                 "ctx->cr = (ctx->cr & ~0xF0u) | (_c6 << 4); }");
+        QCOMPARE(lowerPpuVector(opcode(0x30E)),
+                 "vmx_vpkpx(&ctx->vr[3], &ctx->vr[4], &ctx->vr[5], &ctx->vscr);");
+        QCOMPARE(lowerPpuVector(opcode(0x3CE)),
+                 "vmx_vupkpx(&ctx->vr[3], &ctx->vr[5], 1);");
+        QCOMPARE(lowerPpuVector(opcode(0x3CA)),
+                 "vmx_vctsxs(&ctx->vr[3], &ctx->vr[5], 4, &ctx->vscr);");
+        QCOMPARE(lowerPpuVector(decodePpu(0x7c6028ceu)),
+                 "{ uint64_t ea = (ctx->gpr[5]) & ~0xFULL; vm_raw_ld16(&ctx->vr[3], ea); }");
+        QVERIFY(lowerPpuVector(decodePpu(0x4e800020)).isEmpty());
+        QVERIFY(lowerPpuVector(opcode(0x7FF)).isEmpty());
     }
 
     void spuLiftPreservesCallReturnAndStopSemantics() {
@@ -57,6 +130,11 @@ class ImportTest final : public QObject {
         QVERIFY(lifted.source.contains("if (ctx->status != SPU_STATUS_RUNNING) return;"));
         QVERIFY(lifted.source.contains("SPU_RET_REG(ctx, 4);"));
         QVERIFY(lifted.source.contains("SPU_RET(ctx);"));
+        options.interpreterResumes.insert(12);
+        const auto resumed = liftSpu(instructions, {{0, 12}, {12, 16}}, options);
+        QVERIFY(resumed.source.contains("{ 0x0000000Cu, probe_spu_func_0000000C_resume,"));
+        QVERIFY(resumed.source.contains("_resume(spu_context* ctx) {\n    ctx->status = SPU_STATUS_RUNNING;"));
+        QVERIFY(resumed.source.contains("ctx->host_depth++; probe_spu_func_0000000C(ctx);"));
         options.forceIndirect.insert(12);
         const auto forced = liftSpu(instructions, {{0, 12}, {12, 16}}, options);
         QVERIFY(forced.source.contains("ctx->pc = ctx->gpr[4]._u32[0];"));
@@ -113,6 +191,124 @@ class ImportTest final : public QObject {
         auto invalid = input;
         qToBigEndian<quint64>(0xffffffffffffffffull, invalid.data() + 32);
         QVERIFY_EXCEPTION_THROWN(ElfImage{invalid}, std::runtime_error);
+    }
+    void nativePpuEmitsReachableBranchesFunctionsAndImports() {
+        auto image = readFile(fixture("ppu-image.fixture"));
+        qToBigEndian<quint16>(1, image.data() + 0x386);
+        qToBigEndian<quint32>(0x10040, image.data() + 0x430);
+        const quint32 instructions[]{
+            0x7C0802A6, // mflr r0
+            0x38600000, // li r3, 0
+            0x38630001, // addi r3, r3, 1
+            0x4200FFFC, // bdnz back to addi
+            0x48000011, // bl 0x10020
+            0x7C0803A6, // mtlr r0
+            0x48000028, // b 0x10040, an HLE import
+            0x00000000, // Unreachable padding
+            0x48000005, // bl to the next instruction, to read the PC via LR
+            0x41820008, // beq 0x1002c
+            0x38630002, // addi r3, r3, 2
+            0x4E800020, // blr
+        };
+        for (size_t i = 0; i < std::size(instructions); ++i)
+            qToBigEndian(instructions[i], image.data() + 0x200 + i * 4);
+
+        QTemporaryDir temp;
+        const auto output = temp.filePath("lift");
+        const auto report = emitPpuProgram(ElfImage(image), output);
+        QCOMPARE(report["functions"].toInt(), 4);
+        QCOMPARE(report["instructions"].toInt(), 11);
+        QCOMPARE(report["unsupported"].toInt(), 0);
+        QCOMPARE(report["unresolved"].toInt(), 0);
+        const auto source = readFile(output + "/ppu_recomp_000.cpp");
+        QVERIFY(source.contains("if ((--ctx->ctr != 0)) { goto loc_00010008; }"));
+        QVERIFY(source.contains("ctx->lr = 0x00010014u; func_00010020(ctx); DRAIN_TRAMPOLINE(ctx);"));
+        QVERIFY(source.contains("func_00010040(static_cast<ppu_context*>(p));"));
+        QVERIFY(source.contains("ctx->lr = 0x00010024u;\n"));
+        QVERIFY(source.contains("ps3_hle_call(0x12345678u, ctx);"));
+        const auto table = readFile(output + "/ppu_function_table.cpp");
+        QVERIFY(table.contains("function_table_count = 4;"));
+        QVERIFY_EXCEPTION_THROWN(emitPpuProgram(ElfImage(image), output), std::runtime_error);
+
+        const auto incomplete = temp.filePath("incomplete");
+        qToBigEndian<quint32>(0, image.data() + 0x228); // Reachable invalid instruction
+        QVERIFY_EXCEPTION_THROWN(emitPpuProgram(ElfImage(image), incomplete), std::runtime_error);
+        QVERIFY(!QFileInfo::exists(incomplete));
+        QVERIFY(emitPpuProgram(ElfImage(image), incomplete, true)["unsupported"].toInt() > 0);
+
+        const quint32 computed[]{
+            0x3CC00001, // lis r6, 1
+            0x38C60014, // addi r6, r6, 0x14
+            0x7CC63A14, // add r6, r6, r7
+            0x7CC903A6, // mtctr r6
+            0x4E800420, // bctr
+            0x38630001, // addi r3, r3, 1
+            0x38630001, // addi r3, r3, 1
+            0x4E800020, // blr
+            0x4E800020, // Second function
+        };
+        for (size_t i = 0; i < std::size(computed); ++i)
+            qToBigEndian(computed[i], image.data() + 0x200 + i * 4);
+        const auto computedOutput = temp.filePath("computed");
+        QCOMPARE(emitPpuProgram(ElfImage(image), computedOutput)["unsupported"].toInt(), 0);
+        const auto computedSource = readFile(computedOutput + "/ppu_recomp_000.cpp");
+        QVERIFY(computedSource.contains("case 0x00010014u: goto loc_00010014;"));
+        QVERIFY(computedSource.contains("case 0x0001001Cu: goto loc_0001001C;"));
+    }
+    void nativePpuUsesAbsoluteAndRelativeMemoryTables() {
+        QTemporaryDir temp;
+        for (int layout = 0; layout < 3; ++layout) {
+            const bool relative = layout != 0;
+            auto image = readFile(fixture("ppu-image.fixture"));
+            qToBigEndian<quint16>(2, image.data() + 56); // Skip firmware import metadata.
+            QVector<quint32> dispatch{0x8162FFC0, 0x78891788, 0x7C09582E}; // TOC, index * 4, lwzx
+            if (relative)
+                dispatch << 0x7C0007B4 << 0x7C005A14; // extsw, add table base
+            if (layout == 2) {
+                dispatch = {0x78891788, 0x8002FFC0, 0x7D290214, 0x80090000,
+                            0x8122FFC0, 0x7C0007B4, 0x7C004A14}; // Reload the base into a different register.
+            }
+            dispatch << 0x7C0903A6 << 0x4E800420; // mtctr, bctr
+            const auto base = quint32(0x10000 + dispatch.size() * 4);
+            for (const auto target : {0x10040u, 0x10048u, 0x10040u, 0x10048u})
+                dispatch.append(relative ? target - base : target);
+            for (qsizetype i = 0; i < dispatch.size(); ++i)
+                qToBigEndian(dispatch[i], image.data() + 0x200 + i * 4);
+            qToBigEndian(base, image.data() + 0x440);
+            qToBigEndian<quint32>(base + 4, image.data() + 0x308);
+            qToBigEndian<quint32>(0x38600007, image.data() + 0x240);
+            qToBigEndian<quint32>(0x4E800020, image.data() + 0x244);
+            qToBigEndian<quint32>(0x38600008, image.data() + 0x248);
+            qToBigEndian<quint32>(0x4E800020, image.data() + 0x24C);
+            const auto output = temp.filePath(QString::number(layout));
+            const auto report = emitPpuProgram(ElfImage(image), output);
+            QCOMPARE(report["memory_jump_tables"].toInt(), 1);
+            QCOMPARE(report["unsupported"].toInt(), 0);
+            const auto source = readFile(output + "/ppu_recomp_000.cpp");
+            QVERIFY(source.contains("case 0x00010040u:"));
+            QVERIFY(source.contains("case 0x00010048u:"));
+            const auto tableFunction = QByteArray::number(base + 4, 16).rightJustified(8, '0').toUpper();
+            QVERIFY(!source.contains("void func_" + tableFunction + "(")); // Stray OPD seed inside table.
+        }
+    }
+    void nativePpuResolvesDescriptorAndCodeCallsPastInitialBoundary() {
+        auto image = readFile(fixture("ppu-image.fixture"));
+        qToBigEndian<quint16>(2, image.data() + 56);
+        qToBigEndian<quint32>(0x10040, image.data() + 0x308);
+        qToBigEndian<quint32>(0x11188, image.data() + 0x30C);
+        qToBigEndian<quint32>(0x48001009, image.data() + 0x200); // bl to OPD at 0x11008
+        qToBigEndian<quint32>(0x4800004D, image.data() + 0x204); // bl to code at 0x10050
+        qToBigEndian<quint32>(0x4E800020, image.data() + 0x208);
+        qToBigEndian<quint32>(0x4E800020, image.data() + 0x240);
+        qToBigEndian<quint32>(0x4E800020, image.data() + 0x250);
+        QTemporaryDir temp;
+        const auto output = temp.filePath("calls");
+        const auto report = emitPpuProgram(ElfImage(image), output, false, {}, 0x10030);
+        QCOMPARE(report["unresolved"].toInt(), 0);
+        const auto source = readFile(output + "/ppu_recomp_000.cpp");
+        QVERIFY(source.contains("ctx->gpr[2] = 0x00011188u; func_00010040(ctx);"));
+        QVERIFY(source.contains("ctx->gpr[2] = savedToc;"));
+        QVERIFY(source.contains("func_00010050(ctx);"));
     }
     void completeNativeEncryptedImportAndResumeAfterPublication() {
         QTemporaryDir temp;
@@ -244,6 +440,118 @@ class ImportTest final : public QObject {
         QVERIFY_EXCEPTION_THROWN(image.extract(plan, cancelledOutput, {}, [] { fail("cancelled"); }),
                                  std::runtime_error);
         QVERIFY(!QFileInfo::exists(cancelledOutput));
+
+        // Dumps that write the descriptor set terminator with version 0 (BCES00647 retail rip).
+        auto bytes = readFile(fixture("iso-0-1.fixture"));
+        qsizetype terminator = -1;
+        for (qsizetype sector = 16; terminator < 0 && (sector + 1) * 2048 <= bytes.size(); ++sector)
+            if (quint8(bytes[sector * 2048]) == 255)
+                terminator = sector * 2048;
+        QVERIFY(terminator > 0);
+        bytes[terminator + 6] = 0;
+        const auto versionZero = temp.filePath("terminator-version-0.iso");
+        QFile out(versionZero);
+        QVERIFY(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size());
+        out.close();
+        QCOMPARE(DiscImage(versionZero).inspect().format, QString("Joliet"));
+        bytes[terminator + 6] = 2;
+        QVERIFY(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size());
+        out.close();
+        QCOMPARE(DiscImage(versionZero).inspect().format, QString("Joliet"));
+        bytes[16 * 2048 + 6] = 0;
+        QVERIFY(out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size());
+        out.close();
+        QVERIFY_EXCEPTION_THROWN(DiscImage(versionZero).inspect(), std::runtime_error);
+    }
+    void catalogAcceptsOnlyThePinnedDiscKey() {
+        const auto key = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+        const auto digest = QCryptographicHash::hash(key, QCryptographicHash::Sha256).toHex();
+        const DiscCatalogEntry disc{1, "", "BCES00647", digest.constData()};
+        const auto hex = key.toHex().toUpper();
+        const auto wrong = QByteArray("BCES00644\t") + hex + "\r\n";
+        const auto bad = QByteArray("BCES00647\t") + QByteArray(32, '0') + "\r\n";
+        const auto valid = QByteArray("BCES00647\t") + hex + "\r\n";
+        QCOMPARE(verifiedCatalogKey(wrong + bad + valid, disc), key);
+        QVERIFY_EXCEPTION_THROWN(verifiedCatalogKey(wrong + bad, disc), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(verifiedCatalogKey(QByteArray(256 * 1024 + 1, ' '), disc), std::runtime_error);
+        QVERIFY(discCatalogEntry(32) == nullptr);
+        QVERIFY(discCatalogEntry(8191868928) != nullptr);
+        QCOMPARE(QByteArray(discCatalogEntry(8191868928)->title), QByteArray("BCES00647"));
+    }
+    void readsEncryptedIsoSectorsAndValidatesBoundaries() {
+        QTemporaryDir temp;
+        const auto key = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+        const auto keyFile = temp.filePath("disc-key.txt");
+        write(keyFile, key.toHex().toUpper() + "\r\n");
+        QCOMPARE(readDiscKey(keyFile), key);
+        write(keyFile, key);
+        QCOMPARE(readDiscKey(keyFile), key);
+        write(keyFile, QByteArray(32, 'g'));
+        QVERIFY_EXCEPTION_THROWN(readDiscKey(keyFile), std::runtime_error);
+
+        constexpr qsizetype block = 2048;
+        const auto original = readFile(fixture("iso-0-0.fixture"));
+        auto encrypted = original;
+        const auto sectors = quint32(encrypted.size() / block);
+        qToBigEndian<quint32>(3, encrypted.data());
+        qToBigEndian<quint32>(15, encrypted.data() + 12);
+        qToBigEndian<quint32>(20, encrypted.data() + 16);
+        qToBigEndian<quint32>(20, encrypted.data() + 20);
+        qToBigEndian<quint32>(sectors - 1, encrypted.data() + 24);
+        qToBigEndian<quint32>(sectors - 1, encrypted.data() + 28);
+        for (quint32 lba = 16; lba < sectors - 1; ++lba) {
+            if (lba == 20)
+                continue;
+            QByteArray iv(16, 0);
+            qToBigEndian(lba, iv.data() + 12);
+            const auto offset = qsizetype(lba) * block;
+            encrypted.replace(offset, block, aesBlock(original.mid(offset, block), key, iv, true, true));
+        }
+        const auto file = temp.filePath("encrypted.iso");
+        write(file, encrypted);
+        QVERIFY_EXCEPTION_THROWN(DiscImage(file).inspect(), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(DiscImage(file, QByteArray(16, 0)).inspect(), std::runtime_error);
+        DiscImage image(file, key);
+        const quint64 start = 16 * block - 3;
+        const quint64 size = quint64(original.size()) - start - 9;
+        QCOMPARE(image.read({{}, {{start, size}}, size}), original.mid(qsizetype(start), qsizetype(size)));
+        const auto plan = image.inspect();
+        QCOMPARE(plan.title, QString("BCES00647"));
+        const auto output = temp.filePath("game");
+        image.extract(plan, output);
+        image.verifyExtraction(plan, output);
+        QCOMPARE(readFile(output + "/PS3_GAME/PARAM.SFO"), readFile(fixture("sfo.fixture")));
+        QCOMPARE(readFile(output + "/PS3_GAME/USRDIR/EBOOT.BIN"), QByteArray("SCE\0synthetic", 13));
+
+        const auto firmware = temp.filePath("dev_flash");
+        QVERIFY(QDir().mkpath(firmware + "/sys/external"));
+        write(firmware + "/sys/external/flashATRAC.pic", "synthetic firmware");
+        const auto update = temp.filePath("update.elf");
+        write(update, readFile(fixture("npdrm-expected.fixture")));
+        write(keyFile, key);
+        Inputs inputs;
+        inputs.game = file;
+        inputs.firmware = firmware;
+        inputs.update = update;
+        inputs.discKeyFile = keyFile;
+        ImportHooks hooks;
+        hooks.firmware = [](const QString &) {};
+        hooks.profile = [](const QString &, const QString &) { return QString("synthetic disc"); };
+        const auto session = temp.filePath("session");
+        const auto imported = importSession(inputs, session, false, {}, {}, hooks);
+        QVERIFY(imported["import_complete"].toBool());
+        const auto ledger = QJsonDocument(imported).toJson();
+        QVERIFY(!ledger.contains(keyFile.toUtf8()));
+        QVERIFY(!ledger.contains(key.toHex()));
+        write(keyFile, key.toHex());
+        QCOMPARE(importSession(inputs, session, true, {}, {}, hooks), imported);
+        write(keyFile, QByteArray(16, 0));
+        QVERIFY_EXCEPTION_THROWN(importSession(inputs, session, true, {}, {}, hooks), std::runtime_error);
+
+        qToBigEndian(sectors, encrypted.data() + 16);
+        const auto bad = temp.filePath("bad.iso");
+        write(bad, encrypted);
+        QVERIFY_EXCEPTION_THROWN(DiscImage(bad, key), std::runtime_error);
     }
     void certifiedFilesMatchFrozenReference() {
         for (bool compressed : {false, true})

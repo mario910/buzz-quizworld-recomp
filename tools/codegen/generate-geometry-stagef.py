@@ -31,8 +31,6 @@ parser.add_argument("--arm64", action="store_true")
 parser.add_argument("--update-host", action="store_true", help="Bind the reviewed 1.02 geometry data path")
 args = parser.parse_args()
 arm64 = args.arm64
-if args.update_host and not arm64:
-    parser.error("--update-host requires --arm64")
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "port/spu/buzz_job_6eba"
@@ -119,7 +117,7 @@ if disc100:
                ("C518", "buzz_stagef_native_xform", 1),
                ("2C00", "buzz_stagef_native_normalize", 2))
 if arm64:
-    KERNELS = tuple(kernel for kernel in KERNELS if kernel[2] in (1, 2))
+    KERNELS = tuple(kernel for kernel in KERNELS if disc100 and kernel[2] in (1, 2))
 header = "native_stagef_neon.h" if arm64 else "native_stagef_loop.h"
 included = False
 for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
@@ -194,7 +192,8 @@ if args.update_host:
     source = source.replace('#include "spu_recomp.h"',
                             '#include "spu_recomp.h"\n#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1\n'
                             '#include "native_geometry_update.h"')
-    source = "#define BUZZ_GEOMETRY_HOST_NEON 1\n#define BUZZ_GEOMETRY_LS_DRIVER 1\n" + source
+    if arm64:
+        source = "#define BUZZ_GEOMETRY_HOST_NEON 1\n#define BUZZ_GEOMETRY_LS_DRIVER 1\n" + source
     source = bind_update_kernels(source, PREFIX)
     source = bind_update_ring(source, PREFIX)
     entries = ("AB18", "0C18", "02B0", "AD50", "6558", "2B90", "3770",

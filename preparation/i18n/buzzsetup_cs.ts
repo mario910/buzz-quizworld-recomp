@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Zobrazit soubory hry</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Zobrazit protokol činnosti</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (neúplná)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>chybí</translation>
         </message>
@@ -229,9 +237,9 @@ Nainstalujte Vulkan loader a kompatibilní ovladač pro svou grafickou kartu.</t
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Chcete-li připravit další kopii, přesuňte stávající složku dist.</translation>
+Přesuňte existující složku hry, abyste mohli připravit další kopii.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Chcete-li připravit další kopii, přesuňte stávající složku dist.</trans
             <translation>Vyberte svůj checkout a inicializujte jeho submoduly v Pokročilých možnostech.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Před přípravou další kopie přesuňte nedokončenou složku dist jinam.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Před přípravou další kopie přesuňte neúplnou složku hry jinam.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Zdroje sestavení %5 | místní prostředí Python %6 | Vulkan loader %7</transl
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Nainstalujte ovladač s podporou Vulkan od výrobce své grafické karty a poté znovu zkontrolujte.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-V aplikaci Visual Studio Installer vyberte Vývoj desktopových aplikací pomocí C++ a sadu Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
             <translation>Rozbalte celý ZIP BuzzPrepare do složky s právem zápisu a znovu otevřete BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Chybí C++ Build Tools nebo Windows SDK. V aplikaci Visual Studio Installer vyberte Vývoj desktopových aplikací pomocí C++ a zahrňte Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>V instalačním programu Visual Studia 2022 otevřete kartu Jednotlivé komponenty a vyberte nástroje sestavení MSVC v143 pro x64/x86 a jednu sadu SDK pro Windows 10 nebo 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Napište vlastní otázky a nainstalujte je jako kvízovou sadu pro tuto hru.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Otevřít složku protokolů</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Složku protokolů se nepodařilo otevřít.</translation>
         </message>
         <message>
             <source>Open game folder</source>

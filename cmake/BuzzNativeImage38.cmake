@@ -14,7 +14,12 @@ if(buzz_image38_index LESS 0)
     return()
 endif()
 file(SHA256 "${buzz_image38_source}" buzz_image38_sha)
-if(NOT buzz_image38_sha STREQUAL "00fe5f4f232b2824c477a43c478d2c24c32cbfd502fa3421969f056874213474")
+# The native preparation and Python lifters emit the same update program
+# with different generator comments on the first line.
+if(buzz_image38_sha STREQUAL "42e5d830156b491397d29535c1a9d13c9a31a12abeeb1bbdbb99ee63b9781adb" OR
+   buzz_image38_sha STREQUAL "814be6e374292607597f6ba05161816fe8594f8ae95fe3b204f9312c9c36d2ff")
+    set_property(SOURCE native_image38.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_IMAGE38_UPDATE_102=1)
+elseif(NOT buzz_image38_sha STREQUAL "00fe5f4f232b2824c477a43c478d2c24c32cbfd502fa3421969f056874213474")
     message(WARNING "Native image 38: lifted buzz_job_39d9 changed (${buzz_image38_sha}); native job disabled")
     return()
 endif()

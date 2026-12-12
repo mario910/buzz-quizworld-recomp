@@ -87,6 +87,17 @@ int main(int argc,char** argv){try {
     for(auto& phone:phones)phone.join();check(completed==8&&failed==0);
     for(const auto& seat:server.status().seats)check(seat.reserved&&seat.online);
     client.stop();server.stop();check(!server.status().running&&releases>0);
+    // No HTTP request or sleep before stop: exercising only a server that
+    // already handled a request misses the startup/shutdown race.
+    for(int i=0;i<24;++i) {
+        check(server.start(port,4,[](unsigned,uint8_t,uint8_t,bool){},error));
+        check(server.status().running);
+        server.stop();
+        check(!server.status().running);
+    }
+    check(server.start(port,4,[](unsigned,uint8_t,uint8_t,bool){},error));
+    auto restarted=client.Get("/");check(restarted&&restarted->status==200);
+    server.stop();
     check(!server.start(80,4,[](unsigned,uint8_t,uint8_t,bool){},error)&&!error.empty());
     std::cout<<"PASS embedded HTTP: assets, open joining without a key, input, auth/origin/size limits, sequence protection, resume, expiry, host kick/reset/stop\n";
     return 0;

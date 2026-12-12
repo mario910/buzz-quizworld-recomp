@@ -14,7 +14,7 @@ def python(tool, *args):
 
 
 def desktop_options(*, native_ppu=False, studio=False, completion=None, native_records=False, ppu_columns="none", media_cpu=False, update_audio=False, video_cpu=False, audio_x86_rtz=False,
-                    renderer_cpu=False, renderer_bundle=False, geometry_cpu=False, geometry_index_cache=False):
+                    renderer_cpu=False, renderer_bundle=False, geometry_cpu=False, geometry_index_cache=False, update_geometry=False):
     analysis = ROOT / "analysis"
     options = {"PORT_PPU_KERNEL_DIR": ""}
     options["PORT_SPU_RECORDS_DIR"] = ""
@@ -70,12 +70,39 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
                    "BUZZ_RENDERER_WAIT_TRACE", "BUZZ_SPURS_EXECUTION_TRACE",
                    "BUZZ_PRODUCER_DEPENDENCY_TRACE", "BUZZ_PPU_WORD_WAIT_TRACE"):
         options[option] = "OFF"
+    if update_geometry:
+        options["BUZZ_SPURS_DIRECT_INPUTS"] = "ON"
+        for option in ("BUZZ_GEOMETRY_INDEX_SEQUENTIAL", "BUZZ_GEOMETRY_INDEX_BATCHED",
+                       "BUZZ_GEOMETRY_DEFERRED_CLIP", "BUZZ_GEOMETRY_LAZY_ATTRIBUTES"):
+            options[option] = "ON"
+    options["BUZZ_GEOMETRY_MOBILE_KERNELS"] = "ON" if update_geometry else "OFF"
     # Deck ABBA (2026-11-13): menu +0.9%, question rounds +1.7%, identical captures.
     if renderer_bundle:
         for option in ("BUZZ_RSX_METHOD_FASTPATH", "BUZZ_RENDERER_STATE_PACKETS",
                        "BUZZ_RENDERER_PIPELINE_LOOKUP", "BUZZ_RENDERER_INDEX_PREPARE",
                        "BUZZ_VK_DESCRIPTOR_WRITES", "BUZZ_VK_DRAW_STATE"):
             options[option] = "ON"
+    # Runtime changes qualified on ARM64 for EU 1.00 (docs/thor-diagnostics.md),
+    # portable C/C++ with no ISA-specific code. Every native desktop build
+    # (EU 1.00 scene adapter, or the US 1.00 / 1.02 studio adapter) uses them;
+    # all three executables run the signal job as image 32.
+    #   - signal-job publish settle: closes the job-list boot race (the
+    #     desktop also polls guest memory and can be preempted between the
+    #     two atomics); the ordered slot join is in the completion adapter;
+    #   - native CRI MPEG-1 picture decode for the studio monitors (Thor:
+    #     1.25 ms against 8.5 ms per picture; 9800X3D: 0.62 against ~5 ms).
+    #     EU and US 1.00 share the task image; 1.02 relinks it (layout 1 in
+    #     port/native_cri_mpv.cpp). 1.02 compare mode on the Thor menu:
+    #     1,200 pictures, 0 slice errors, worst 72.5 dB, max diff 1;
+    #   - GETLLAR lock trim and lean DMA list PUT. On Windows the same
+    #     option also turns on the SDK's lean GET/PUT path, with the usleep
+    #     wait-site wake the full path does there (cmake/BuzzSpuListPutLean.cmake;
+    #     EU 1.00 menu on a 9800X3D: neutral, SPU_DMA_FULL=1 restores the full path).
+    native_runtime = native_ppu or studio
+    options["BUZZ_SPURS_PUBLISH_SETTLE"] = "ON" if native_runtime else "OFF"
+    options["BUZZ_SPU_ATOMIC_LOCK_TRIM"] = "ON" if native_runtime else "OFF"
+    options["BUZZ_SPU_LIST_PUT_LEAN"] = "ON" if native_runtime else "OFF"
+    options["BUZZ_CRI_MPV"] = "1" if native_runtime and options["PORT_VIDEO_IDCT_SOURCE"] else "0"
     return options
 
 
@@ -83,6 +110,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scene", action="store_true")
     parser.add_argument("--native-video", action="store_true")
+    parser.add_argument("--update-geometry", action="store_true")
+    parser.add_argument("--update-audio", action="store_true")
     parser.add_argument("--studio", action="store_true")
     parser.add_argument("--completion", type=Path)
     parser.add_argument("--renderer", action="store_true")
@@ -92,8 +121,9 @@ if __name__ == "__main__":
     optimized = args.optimized_vulkan
     renderer = args.renderer or optimized
     options = desktop_options(native_ppu=args.scene, studio=args.studio, completion=args.completion,
-                              native_records=optimized or args.native_video, media_cpu=optimized, video_cpu=args.native_video,
-                              audio_x86_rtz=optimized,
+                              native_records=optimized or args.native_video, media_cpu=optimized or args.update_audio,
+                              update_audio=args.update_audio, video_cpu=args.native_video,
+                              audio_x86_rtz=optimized or args.update_audio,
                               renderer_cpu=renderer, renderer_bundle=renderer,
-                              geometry_cpu=optimized)
+                              geometry_cpu=optimized or args.update_geometry, update_geometry=args.update_geometry)
     args.output.write_text("".join(f"-D{key}={value}\n" for key, value in options.items()), encoding="utf-8")

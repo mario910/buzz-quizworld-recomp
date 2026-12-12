@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.20)
+project(BuzzNativeToolBundleSmoke LANGUAGES CXX)
+include(CTest)
+find_package(Threads REQUIRED)
+find_package(glslang 15.1.0 EXACT CONFIG REQUIRED)
+add_executable(native_tool_bundle_smoke probe.cpp)
+target_link_libraries(native_tool_bundle_smoke PRIVATE glslang::glslang glslang::SPIRV SPIRV-Tools-opt)
+add_test(NAME shader_bundle COMMAND native_tool_bundle_smoke)

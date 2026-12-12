@@ -9,6 +9,8 @@ the player's PC from the bundled sources and the player's own disc/firmware.
 """
 import argparse
 import hashlib
+import io
+import json
 import os
 from pathlib import Path
 import re
@@ -17,7 +19,8 @@ import subprocess
 import tarfile
 import tempfile
 
-from prepare_sources import prepare_sources
+from preparation_version import source_inventory
+from preparation_tool_bundle import validate_tool_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "BuzzPrepare"
@@ -29,16 +32,21 @@ APPIMAGE = "BuzzSetup-x86_64.AppImage"
 # prepared game, saves, keys and the local Python environment.
 APP_RUN = r"""#!/bin/sh
 here=$(dirname "$(readlink -f "$0")")
-data="${BUZZ_HOME:-$HOME/BuzzQuizWorld}"
+portable="${BUZZ_HOME:-$HOME/BuzzQuizWorld}"
+data=$portable
+case "${RECOMPLAUNCHER_DATA:-}" in /*) data=$RECOMPLAUNCHER_DATA ;; esac
 src="$here/usr/share/buzz/build-files"
 dst="$data/build-files"
 revision() { sed -n 's/^  "revision": "\([0-9a-f]*\)".*/\1/p' "$1/release-sources.json" 2>/dev/null; }
 mkdir -p "$dst" || exit 1
 (
     flock -x 9 || exit 1
-    if [ "$(revision "$src")" != "$(revision "$dst")" ]; then
+    src_tools=no; dst_tools=no
+    [ ! -d "$src/native-tools" ] || src_tools=yes
+    [ ! -d "$dst/native-tools" ] || dst_tools=yes
+    if [ "$(revision "$src")" != "$(revision "$dst")" ] || [ "$src_tools" != "$dst_tools" ]; then
         rm -f "$dst/release-sources.json" || exit 1
-        for tree in cmake config docs launcher port preparation scripts third_party tools ps3recomp; do
+        for tree in cmake config docs launcher native-tools port preparation scripts third_party tools ps3recomp; do
             rm -rf "${dst:?}/$tree" || exit 1
         done
         for item in "$src"/*; do
@@ -50,15 +58,30 @@ mkdir -p "$dst" || exit 1
             mv -f "$dst/.release-sources.tmp" "$dst/release-sources.json" || exit 1
     fi
 ) 9>"$data/.buzz-sources.lock" || exit 1
+game="$data/game"
+if [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$dst/dist/BuzzQuizWorldRecomp" ]; then
+    game="$dst/dist"
+fi
+if [ "$#" -eq 0 ] && [ "${RECOMPLAUNCHER:-}" = 1 ]; then set -- --play; fi
 case "$1" in
     --play)
         shift
-        if [ -x "$dst/dist/BuzzQuizWorldRecomp" ]; then exec "$dst/Launch-Buzz.sh" "$@"; fi
+        if [ -x "$game/BuzzQuizWorldRecomp" ]; then exec "$dst/Launch-Buzz.sh" "$@"; fi
+        # Older AppImage builds used BUZZ_HOME even when started through RecompLauncher.
+        if [ "$data" != "$portable" ]; then
+            for previous in "$portable/game" "$portable/build-files/dist"; do
+                if [ -x "$previous/BuzzQuizWorldRecomp" ]; then
+                    if [ "${1:-}" = "--steam-deck" ]; then shift; fi
+                    cd "$previous" && exec ./BuzzQuizWorldRecomp "$@"
+                    exit 1
+                fi
+            done
+        fi
         if [ "${1:-}" = "--steam-deck" ]; then shift; fi ;;
     --studio)
         shift
         export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
-        exec "$here/usr/bin/BuzzQuestionStudio" --game-dir "$dst/dist" "$@" ;;
+        exec "$here/usr/bin/BuzzQuestionStudio" --game-dir "$game" "$@" ;;
 esac
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 cd "$dst" && exec "$here/usr/bin/BuzzPrepare" "$@"
@@ -75,13 +98,20 @@ Terminal=false
 APPIMAGE_README = """
 AppImage: run BuzzSetup-x86_64.AppImage (make it executable first, or on the
 Steam Deck right-click > Properties > Permissions > Is executable). The game is
-prepared in ~/BuzzQuizWorld/build-files (set BUZZ_HOME to choose another
+prepared in ~/BuzzQuizWorld/game (set BUZZ_HOME to choose another
 folder on a regular drive; about 25 GB). Start the prepared game with
   BuzzSetup-x86_64.AppImage --play
 which is also the launch option to use when adding it to Steam as a non-Steam
 game. Balanced studio settings are automatic on supported game builds.
 --studio opens Buzz! Question Studio for your own question packs.
 """
+PORT_PATHS = (
+    "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
+    "Launch-Buzz.sh", "requirements.txt", "cmake", "config", "docs", "launcher", "port", "scripts",
+    "preparation/CMakeLists.txt", "preparation/README.md", "preparation/src", "tools",
+    "third_party/cpp-httplib", "third_party/qrcodegen",
+)
+SUBMODULES = ("ps3recomp", "third_party/zlib")
 QT_PLUGINS = ("platforms/libqxcb.so", "imageformats/libqico.so", "tls/libqopensslbackend.so",
               # Question Studio: pictures and compose/dead keys for accented text.
               "imageformats/libqjpeg.so", "imageformats/libqgif.so",
@@ -106,19 +136,43 @@ here=$(dirname "$(readlink -f "$0")")
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 exec "$here/bin/BuzzPrepare" "$@"
 """
-LAUNCH_GAME = """#!/bin/sh
+LAUNCH_GAME = r"""#!/bin/sh
 # Play the copy prepared with BuzzSetup, or open BuzzSetup if there is none yet.
 here=$(dirname "$(readlink -f "$0")")
-if [ -x "$here/build-files/dist/BuzzQuizWorldRecomp" ]; then
-    exec "$here/build-files/Launch-Buzz.sh" "$@"
+install=$here
+sources="$here/build-files"
+case "${RECOMPLAUNCHER_DATA:-}" in
+    /*) managed=$RECOMPLAUNCHER_DATA ;;
+    *) managed="$install/recompdata" ;;
+esac
+game="$install/game"
+if [ -x "$managed/game/BuzzQuizWorldRecomp" ]; then
+    game="$managed/game"
+elif [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$sources/dist/BuzzQuizWorldRecomp" ]; then
+    game="$sources/dist"
+fi
+if [ -x "$game/BuzzQuizWorldRecomp" ]; then
+    exec "$sources/Launch-Buzz.sh" "$@"
 fi
 exec "$here/BuzzSetup"
 """
-LAUNCH_STUDIO = """#!/bin/sh
+LAUNCH_STUDIO = r"""#!/bin/sh
 # Buzz! Question Studio: write questions and install them as a quiz pack.
 here=$(dirname "$(readlink -f "$0")")
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
-exec "$here/bin/BuzzQuestionStudio" --game-dir "$here/build-files/dist" "$@"
+install=$here
+sources="$here/build-files"
+case "${RECOMPLAUNCHER_DATA:-}" in
+    /*) managed=$RECOMPLAUNCHER_DATA ;;
+    *) managed="$install/recompdata" ;;
+esac
+game="$install/game"
+if [ -x "$managed/game/BuzzQuizWorldRecomp" ]; then
+    game="$managed/game"
+elif [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$sources/dist/BuzzQuizWorldRecomp" ]; then
+    game="$sources/dist"
+fi
+exec "$here/bin/BuzzQuestionStudio" --game-dir "$game" "$@"
 """
 README = """Buzz! Quiz World - BuzzSetup for Linux x86-64
 ================================================
@@ -153,6 +207,10 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, capture_output=True, text=True, **kwargs).stdout
 
 
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args])
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -183,6 +241,25 @@ def owner_package(path):
         return run("dpkg", "-S", str(path)).split(":", 1)[0]
 
 
+def add_sources(staging, repo, ref, prefix="", paths=()):
+    data = git(repo, "archive", "--format=tar", ref, "--", *paths)
+    names = []
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as sources:
+        for member in sources:
+            if member.isdir():
+                continue
+            if not member.isfile():
+                raise ValueError(f"Unexpected source archive entry: {prefix}{member.name}")
+            name = prefix + member.name
+            target = staging / "build-files" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with sources.extractfile(member) as stream:
+                target.write_bytes(stream.read())
+            target.chmod(0o755 if member.mode & 0o111 else 0o644)
+            names.append(name)
+    return names
+
+
 def icon_png(path):
     """The largest PNG image embedded in the wizard's Windows icon."""
     import struct
@@ -209,6 +286,9 @@ def build_appimage(staging, scratch, tool, runtime, output):
     shutil.copytree(staging / "build-files", share / "build-files", symlinks=True)
     shutil.copytree(staging / "licenses", share / "licenses", symlinks=True)
     (share / "README.txt").write_text(README + APPIMAGE_README)
+    profile = json.loads((staging / "recomplauncher.json").read_text(encoding="utf-8"))
+    profile["start"] = {"program": [APPIMAGE], "args": ["--play"]}
+    (appdir / "recomplauncher.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
     (appdir / "AppRun").write_text(APP_RUN)
     (appdir / "AppRun").chmod(0o755)
     (appdir / "buzzsetup.desktop").write_text(DESKTOP)
@@ -223,8 +303,15 @@ def build_appimage(staging, scratch, tool, runtime, output):
     return checksum
 
 
-def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
+def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *, native_tools):
+    validate_tool_bundle(native_tools, windows=False)
+    revision = git(ROOT, "rev-parse", "HEAD").decode().strip()
+    if git(ROOT, "status", "--porcelain", "--untracked-files=no", "--", *PORT_PATHS):
+        raise ValueError("Commit the source changes before packaging: the package holds HEAD.")
+    pins = {module: git(ROOT, "rev-parse", f"{revision}:{module}").decode().strip() for module in SUBMODULES}
     qt_plugins = Path(run("qtpaths6", "--query", "QT_INSTALL_PLUGINS").strip())
+    media_plugins = tuple(p.relative_to(qt_plugins) for p in sorted((qt_plugins / "multimedia").glob("*.so")))
+    plugins = QT_PLUGINS + media_plugins
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         staging = Path(scratch) / NAME
@@ -234,7 +321,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
         shutil.copy2(studio, staging / "bin/BuzzQuestionStudio")
         (staging / "bin/qt.conf").write_text("[Paths]\nPrefix = ..\nPlugins = plugins\n")
         elves = [staging / "bin/BuzzPrepare", staging / "bin/BuzzQuestionStudio"]
-        for plugin in QT_PLUGINS:
+        for plugin in plugins:
             target = staging / "plugins" / plugin
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(qt_plugins / plugin, target)
@@ -252,7 +339,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/../lib", staging / "bin" / program], check=True)
         for name in libraries:
             subprocess.run(["patchelf", "--set-rpath", "$ORIGIN", staging / "lib" / name], check=True)
-        for plugin in QT_PLUGINS:
+        for plugin in plugins:
             subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/../../lib", staging / "plugins" / plugin], check=True)
         for elf in [*elves, *(staging / "lib" / name for name in libraries)]:
             env = dict(os.environ, LD_LIBRARY_PATH="")
@@ -261,8 +348,14 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
         packages = {}
         for name, path in sorted(libraries.items()):
             packages.setdefault(owner_package(path), []).append(name)
+        for plugin in media_plugins:
+            packages.setdefault(owner_package(qt_plugins / plugin), []).append(str(plugin))
         licenses = staging / "licenses"
         licenses.mkdir()
+        zlib_licenses = licenses / "zlib"
+        zlib_licenses.mkdir()
+        for name in ("LICENSE", "contrib/minizip/LICENSE.Info-Zip"):
+            shutil.copy2(ROOT / "third_party/zlib" / name, zlib_licenses)
         inventory = []
         for package_name, names in sorted(packages.items()):
             base = package_name.split(":")[0]
@@ -283,7 +376,20 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None):
             (staging / name).write_text(text)
             (staging / name).chmod(0o755)
         (staging / "README.txt").write_text(README)
-        prepare_sources(staging / "build-files")
+        launcher_profile = json.loads(git(ROOT, "show", f"{revision}:recomplauncher.json"))
+        for key in ("prepare", "inputs"):
+            launcher_profile.pop(key, None)
+        launcher_profile["start"] = {"program": ["Play-Buzz.sh"]}
+        (staging / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
+        files = add_sources(staging, ROOT, revision, paths=PORT_PATHS)
+        for module, pin in pins.items():
+            module_root = ROOT / module
+            if git(module_root, "rev-parse", "HEAD").decode().strip() != pin:
+                raise ValueError(f"Initialize {module} at the pinned revision before packaging.")
+            files.extend(add_sources(staging, module_root, pin, prefix=module + "/"))
+        (staging / "build-files/release-sources.json").write_text(json.dumps(
+            source_inventory(ROOT, revision, pins, files), indent=2) + "\n")
+        shutil.copytree(native_tools, staging / "build-files/native-tools")
         archive = Path(scratch) / PACKAGE
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(staging, arcname=NAME)
@@ -305,7 +411,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--appimage-tool", type=Path, help="appimagetool; also builds BuzzSetup-x86_64.AppImage")
     parser.add_argument("--appimage-runtime", type=Path, help="Pinned AppImage type2 runtime for --appimage-tool")
+    parser.add_argument("--native-tools", type=Path, required=True, help="Prebuilt native build prerequisites to bundle")
     args = parser.parse_args()
     if bool(args.appimage_tool) != bool(args.appimage_runtime):
         parser.error("--appimage-tool and --appimage-runtime go together")
-    package(args.wizard, args.studio, args.output, args.appimage_tool, args.appimage_runtime)
+    package(args.wizard, args.studio, args.output, args.appimage_tool, args.appimage_runtime,
+            native_tools=args.native_tools)

@@ -2,11 +2,15 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #ifdef Q_OS_WIN
 #define NOMINMAX
 #include <windows.h>
+#endif
+#ifdef Q_OS_ANDROID
+#include <unistd.h>
 #endif
 
 namespace prepare {
@@ -29,10 +33,38 @@ QByteArray readFile(const QString &path, quint64 limit) {
             "Input file changed or could not be read.");
     return data;
 }
-QString fileHash(const QString &path, const Cancel &cancel) {
+bool isInputDescriptor(const QString &path) {
+#ifdef Q_OS_ANDROID
+    static const QRegularExpression pattern("^/proc/self/fd/[0-9]+$");
+    return pattern.match(path).hasMatch();
+#else
+    Q_UNUSED(path);
+    return false;
+#endif
+}
+bool openInput(QFile &file) {
+    if (file.open(QIODevice::ReadOnly))
+        return true;
+#ifdef Q_OS_ANDROID
+    // Shared storage refuses to reopen a picked document by its /proc path.
+    // Read through the granted descriptor; its duplicates share one offset, so
+    // only one of them may be in use at a time.
+    if (isInputDescriptor(file.fileName())) {
+        const int copy = ::dup(file.fileName().section('/', -1).toInt());
+        if (copy < 0)
+            return false;
+        ::lseek64(copy, 0, SEEK_SET);
+        if (file.open(copy, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle))
+            return true;
+        ::close(copy);
+    }
+#endif
+    return false;
+}
+QString fileHash(const QString &path, const Cancel &cancel, QCryptographicHash *additional) {
     require(QFileInfo(path).isFile(), "Expected a regular input file: " + path);
     QFile file(path);
-    require(file.open(QIODevice::ReadOnly), "Cannot open input file: " + path);
+    require(openInput(file), "Cannot open input file: " + path);
     const auto initial = file.size();
     QCryptographicHash hash(QCryptographicHash::Sha256);
     qint64 read = 0;
@@ -42,6 +74,8 @@ QString fileHash(const QString &path, const Cancel &cancel) {
         require(file.error() == QFileDevice::NoError, "Input file could not be read.");
         read += bytes.size();
         hash.addData(bytes);
+        if (additional)
+            additional->addData(bytes);
     }
     require(read == initial && file.size() == initial, "Input changed during hashing.");
     cancelled(cancel);
@@ -147,12 +181,12 @@ QString titleId(const QByteArray &sfo) {
     fail("PARAM.SFO has no TITLE_ID.");
 }
 QString identify(const QString &title, const QString &digest) {
-    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645"}.contains(title) &&
+    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646"}.contains(title) &&
         digest == "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8")
         return "quizworld-eu100";
     if (title == "BCUS98209" && digest == "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d")
         return "quizworld-us100";
-    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCUS98209"}.contains(title) &&
+    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(title) &&
         digest == "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241")
         return "quizworld-102-verified";
     fail("Unsupported title/executable SHA-256. Hash guards cannot be bypassed.");

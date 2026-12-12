@@ -2252,6 +2252,7 @@ namespace {
 thread_local const spu_context* update_owner = nullptr;
 thread_local buzz::GeometryJobSetup update_setup;
 }
+extern "C" void spurs_job_binary_clean_below(uint32_t offset);
 
 extern "C" void buzz_geometry_update_run(spu_context* ctx, buzz_geometry_job_fn driver,
                                          const buzz_geometry_job_functions* functions)
@@ -2286,6 +2287,14 @@ extern "C" void buzz_geometry_update_run(spu_context* ctx, buzz_geometry_job_fn 
         pipeline.run();
         update_owner = nullptr;
         buzz_geometry_job_host_pipeline_result();
+        // Same contract as buzz_geometry_job_run for 1.00: the native job
+        // writes only its globals at the top of the binary. The 1.02 binary
+        // ends 0x180 lower (0xE500 against 0xE680), and so do its globals
+        // (constant stores 0xE3F0-0xE420 against 0xE570-0xE5A0), so the
+        // prefix below 0xE280 stays intact for the next job on this lane.
+        // The metadata/STOP path below runs lifted driver code and keeps the
+        // full copy.
+        spurs_job_binary_clean_below(0xe280);
         SPU_RET(ctx);
     }
     // Optional metadata and STOP descriptors retain their own setup and exits.

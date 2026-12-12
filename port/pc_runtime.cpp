@@ -12,9 +12,16 @@
 #include <memory>
 #include <random>
 #include <stdexcept>
+#include <algorithm>
+#include <vector>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#elif !defined(__ANDROID__)
+#include <signal.h>
+#include <spawn.h>
+#include <unistd.h>
+extern char** environ;
 #endif
 
 namespace {
@@ -132,6 +139,7 @@ bool buzz_pc_runtime_init() {
 #else
             buzz::active_studio_effects().store(buzz::default_studio_effects(),std::memory_order_relaxed);
             ps3_host_set_frame_limit(p.fps_limit);
+            ps3_host_set_fullscreen(p.fullscreen);
 #endif
         }
         // Read once by the renderer's first texture upload. Defaults apply
@@ -164,6 +172,10 @@ bool buzz_pc_performance_overlay_enabled() {
 unsigned buzz_pc_active_render_scale() {
     std::lock_guard lock(apply_mutex);
     return state?state->active().render_scale:100;
+}
+buzz_pc::AspectRatio buzz_pc_active_aspect_ratio() {
+    std::lock_guard lock(apply_mutex);
+    return state?state->active().aspect_ratio:buzz_pc::AspectRatio::wide16x9;
 }
 void buzz_pc_phone_initialize(unsigned players,buzz_phone::Server::Input input) {
     std::lock_guard lock(apply_mutex);phone_players=players;phone_input=std::move(input);
@@ -200,3 +212,90 @@ bool buzz_pc_save_input_preferences(const buzz_input::Config& input,std::string&
     try {buzz_pc_write_file_atomic(fs::current_path()/"input-settings.ini",text);return true;}
     catch(const std::exception& e){error=e.what();return false;}
 }
+
+// Restart (desktop). The new copy gets BUZZ_RESTART_AFTER_PID and waits for
+// this process to end first, so buzzers, the phone port and save data are
+// free when it boots.
+#if defined(_WIN32)
+bool buzz_pc_spawn_restart() {
+    std::wstring exe(32768,L'\0');
+    const DWORD length=GetModuleFileNameW(nullptr,exe.data(),DWORD(exe.size()));
+    if(!length||length>=exe.size())return false;
+    exe.resize(length);
+    std::wstring command=GetCommandLineW();
+    // Pass on only the standard handles (log redirection), never sockets or
+    // device handles this copy still holds.
+    HANDLE handles[3];DWORD count=0;
+    for(DWORD which:{STD_INPUT_HANDLE,STD_OUTPUT_HANDLE,STD_ERROR_HANDLE}) {
+        HANDLE h=GetStdHandle(which);DWORD flags=0;
+        if(!h||h==INVALID_HANDLE_VALUE||!GetHandleInformation(h,&flags))continue;
+        if(std::find(handles,handles+count,h)!=handles+count)continue;
+        if(SetHandleInformation(h,HANDLE_FLAG_INHERIT,HANDLE_FLAG_INHERIT))handles[count++]=h;
+    }
+    SIZE_T bytes=0;InitializeProcThreadAttributeList(nullptr,1,0,&bytes);
+    std::vector<char> storage(bytes);
+    auto* attributes=reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+    if(!InitializeProcThreadAttributeList(attributes,1,0,&bytes))return false;
+    if(count&&!UpdateProcThreadAttribute(attributes,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,handles,count*sizeof(HANDLE),nullptr,nullptr)) {
+        DeleteProcThreadAttributeList(attributes);return false;
+    }
+    STARTUPINFOEXW info{};info.StartupInfo.cb=sizeof(info);info.lpAttributeList=attributes;
+    if(count) {
+        info.StartupInfo.dwFlags=STARTF_USESTDHANDLES;
+        info.StartupInfo.hStdInput=GetStdHandle(STD_INPUT_HANDLE);
+        info.StartupInfo.hStdOutput=GetStdHandle(STD_OUTPUT_HANDLE);
+        info.StartupInfo.hStdError=GetStdHandle(STD_ERROR_HANDLE);
+    }
+    SetEnvironmentVariableW(L"BUZZ_RESTART_AFTER_PID",std::to_wstring(GetCurrentProcessId()).c_str());
+    PROCESS_INFORMATION process{};
+    const BOOL started=CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,count?TRUE:FALSE,
+                                      EXTENDED_STARTUPINFO_PRESENT|CREATE_UNICODE_ENVIRONMENT,nullptr,nullptr,&info.StartupInfo,&process);
+    SetEnvironmentVariableW(L"BUZZ_RESTART_AFTER_PID",nullptr);
+    DeleteProcThreadAttributeList(attributes);
+    if(!started){std::fprintf(stderr,"[pc-menu] restart failed: CreateProcess error %lu\n",GetLastError());return false;}
+    CloseHandle(process.hThread);CloseHandle(process.hProcess);
+    return true;
+}
+void buzz_pc_wait_for_restart() {
+    const wchar_t* text=_wgetenv(L"BUZZ_RESTART_AFTER_PID");
+    if(!text)return;
+    const DWORD pid=DWORD(wcstoul(text,nullptr,10));
+    SetEnvironmentVariableW(L"BUZZ_RESTART_AFTER_PID",nullptr);
+    if(HANDLE previous=OpenProcess(SYNCHRONIZE,FALSE,pid)) {
+        std::fprintf(stderr,"[boot] restart: waiting for the previous game (PID %lu) to exit\n",pid);
+        if(WaitForSingleObject(previous,30000)==WAIT_TIMEOUT)std::fprintf(stderr,"[boot] restart: still running after 30 s; starting anyway\n");
+        CloseHandle(previous);
+    }
+}
+#elif defined(__ANDROID__)
+bool buzz_pc_spawn_restart() {return false;} // the activity restarts the process
+void buzz_pc_wait_for_restart() {}
+#else
+bool buzz_pc_spawn_restart() {
+    std::error_code error;
+    const auto exe=fs::read_symlink("/proc/self/exe",error);
+    if(error)return false;
+    std::ifstream in("/proc/self/cmdline",std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(in),{}};
+    std::vector<std::string> args;
+    for(size_t at=0;at<text.size();){const size_t end=text.find('\0',at);args.push_back(text.substr(at,end-at));if(end==std::string::npos)break;at=end+1;}
+    if(args.empty())args.push_back(exe.string());
+    std::vector<char*> argv;for(auto& a:args)argv.push_back(a.data());argv.push_back(nullptr);
+    setenv("BUZZ_RESTART_AFTER_PID",std::to_string(getpid()).c_str(),1);
+    pid_t child=0;
+    const int result=posix_spawn(&child,exe.c_str(),nullptr,nullptr,argv.data(),environ);
+    unsetenv("BUZZ_RESTART_AFTER_PID");
+    if(result){std::fprintf(stderr,"[pc-menu] restart failed: posix_spawn error %d\n",result);return false;}
+    return true;
+}
+void buzz_pc_wait_for_restart() {
+    const char* text=getenv("BUZZ_RESTART_AFTER_PID");
+    if(!text)return;
+    const pid_t pid=pid_t(strtol(text,nullptr,10));
+    unsetenv("BUZZ_RESTART_AFTER_PID");
+    // Inherited descriptors (sockets, devices) belong to the previous copy.
+    for(int fd=3;fd<1024;++fd)close(fd);
+    std::fprintf(stderr,"[boot] restart: waiting for the previous game (PID %d) to exit\n",int(pid));
+    for(int i=0;i<300&&pid>0&&kill(pid,0)==0;++i)usleep(100000);
+}
+#endif

@@ -15,6 +15,8 @@
 #include <windows.h>
 
 #include <bcrypt.h>
+#elif defined(BUZZ_PREPARE_BUILTIN_AES)
+#include "aes_builtin.h"
 #else
 #include <openssl/evp.h>
 #endif
@@ -57,6 +59,12 @@ QByteArray aesBlock(const QByteArray &data, const QByteArray &key, const QByteAr
                ULONG(data.size()), nullptr, cbc ? reinterpret_cast<PUCHAR>(vector.data()) : nullptr,
                cbc ? 16 : 0, reinterpret_cast<PUCHAR>(output.data()), ULONG(output.size()), &written, 0);
     require(status >= 0 && written == ULONG(data.size()), "Native AES operation failed.");
+    return output;
+#elif defined(BUZZ_PREPARE_BUILTIN_AES)
+    QByteArray output(data.size(), Qt::Uninitialized);
+    aesBuiltin(reinterpret_cast<const std::uint8_t *>(data.constData()), reinterpret_cast<std::uint8_t *>(output.data()),
+               std::size_t(data.size()), reinterpret_cast<const std::uint8_t *>(key.constData()), int(key.size()),
+               cbc ? reinterpret_cast<const std::uint8_t *>(iv.constData()) : nullptr, encrypt);
     return output;
 #else
     const EVP_CIPHER *cipher = key.size() == 16 ? (cbc ? EVP_aes_128_cbc() : EVP_aes_128_ecb())

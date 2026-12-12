@@ -4,6 +4,7 @@
 #include "buzzer_led.h"
 #include "sony_pad.h"
 #ifdef _WIN32
+#include "buzzer_winusb.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -26,7 +27,7 @@ struct Device {
     HANDLE output=INVALID_HANDLE_VALUE;
     bool led_capable=false;
     std::wstring key;
-    unsigned product=0,report_bytes=0,max_buttons=0;
+    unsigned vendor=0,product=0,report_bytes=0,max_buttons=0;
     std::vector<DWORD> preparsed;
     buzz_hid::Layout layout;
     bool active=false,faulted=false;
@@ -52,6 +53,41 @@ std::atomic<bool> registered{false};
 std::mutex hid_mutex;
 void shutdown_locked();
 
+// The WinUSB worker and window thread allocate from the same receiver slots.
+struct ReceiverSlot {
+    std::wstring key;
+    bool occupied = false;
+};
+std::array<ReceiverSlot,devices.size()> receiver_slots;
+std::mutex receiver_mutex;
+
+int claim_slot(const std::wstring& key) {
+    std::lock_guard lock(receiver_mutex);
+    int available = -1;
+    for (unsigned i = 0; i < receiver_slots.size(); ++i) {
+        const auto& slot = receiver_slots[i];
+        if (slot.occupied && slot.key == key) return -1;
+        if (!slot.occupied && (available < 0 || slot.key == key)) available = int(i);
+    }
+    if (available < 0) return -1;
+    auto& slot = receiver_slots[unsigned(available)];
+    slot.key = key;
+    slot.occupied = true;
+    return available;
+}
+
+bool receiver_slot_available() {
+    std::lock_guard lock(receiver_mutex);
+    return std::any_of(receiver_slots.begin(),receiver_slots.end(),
+        [](const ReceiverSlot& slot){return !slot.occupied;});
+}
+
+void release_slot(unsigned index) {
+    std::lock_guard lock(receiver_mutex);
+    buzz_input_physical_state(index,0,false);
+    receiver_slots[index].occupied = false;
+}
+
 void suspend(unsigned slot) {
     auto& d=devices[slot];
     if(!d.faulted)fprintf(stderr,"[buzz-hid] receiver %u: invalid input; release all buttons to recover\n",slot+1);
@@ -64,7 +100,7 @@ void remove(unsigned slot) {
         CloseHandle(d.output);
         d.output=INVALID_HANDLE_VALUE;
     }
-    buzz_input_physical_state(slot,0,false);d.active=false;d.handle=nullptr;d.preparsed.clear();
+    release_slot(slot);d.active=false;d.handle=nullptr;d.preparsed.clear();
     fprintf(stderr,"[buzz-hid] receiver %u disconnected\n",slot+1);
 }
 int find(HANDLE handle){for(unsigned i=0;i<devices.size();++i)if(devices[i].active&&devices[i].handle==handle)return int(i);return -1;}
@@ -85,7 +121,7 @@ bool device_key(HANDLE handle,std::wstring& key) {
 bool identify(HANDLE handle,Device& candidate) {
     RID_DEVICE_INFO info{};
     if(!buzzers_enabled||!device_info(handle,info)||!buzz_hid::supported(info.hid.dwVendorId,info.hid.dwProductId))return false;
-    candidate.handle=handle;candidate.product=info.hid.dwProductId;
+    candidate.handle=handle;candidate.vendor=info.hid.dwVendorId;candidate.product=info.hid.dwProductId;
     return device_key(handle,candidate.key);
 }
 bool identify_pad(HANDLE handle,Pad& candidate) {
@@ -144,13 +180,13 @@ bool capabilities(Device& d) {
 void add(Device candidate) {
     if(find(candidate.handle)>=0)return;
     for(const auto& d:devices)if(d.active&&d.key==candidate.key)return;
-    int slot=-1;
-    for(unsigned i=0;i<devices.size();++i)if(!devices[i].active&&devices[i].key==candidate.key){slot=int(i);break;}
-    if(slot<0)for(unsigned i=0;i<devices.size();++i)if(!devices[i].active){slot=int(i);break;}
-    if(slot<0||!capabilities(candidate)) {
+    if(!receiver_slot_available())return;
+    if(!capabilities(candidate)) {
         if(ignored.size()<256)ignored.insert(candidate.handle);
-        fprintf(stderr,"[buzz-hid] ignored supported VID/PID: %s\n",slot<0?"two receiver slots already occupied":"unsupported/invalid HID capabilities");return;
+        fprintf(stderr,"[buzz-hid] ignored receiver %04x:%04x: unsupported/invalid HID capabilities\n",candidate.vendor,candidate.product);return;
     }
+    const int slot=claim_slot(candidate.key);
+    if(slot<0)return;
     candidate.active=true;devices[unsigned(slot)]=std::move(candidate);
     auto& d=devices[unsigned(slot)];
     // RawInput's hDevice is not a writable file handle. Open only the
@@ -166,7 +202,8 @@ void add(Device candidate) {
         }else fprintf(stderr,"[buzz-hid] receiver %d: LED output unavailable (%lu)\n",slot+1,GetLastError());
     }
     buzz_input_physical_state(unsigned(slot),0,true);
-    fprintf(stderr,"[buzz-hid] receiver %d connected: 054c:%04x -> P%d-P%d (hardware-unverified)\n",slot+1,devices[unsigned(slot)].product,slot*4+1,slot*4+4);
+    const auto& d=devices[unsigned(slot)];
+    fprintf(stderr,"[buzz-hid] receiver %d connected: %04x:%04x -> P%d-P%d (hardware-unverified)\n",slot+1,d.vendor,d.product,slot*4+1,slot*4+4);
 }
 void rescan() {
     UINT count=0;if(GetRawInputDeviceList(nullptr,&count,sizeof(RAWINPUTDEVICELIST))==UINT(-1)||count>4096)return;
@@ -198,9 +235,13 @@ void attach(HWND window) {
     // observes releases in the background; the input router never sends them
     // to gameplay while unfocused. No NOLEGACY/capture/exclusive flags.
     RAWINPUTDEVICE registrations[]={{1,4,RIDEV_DEVNOTIFY|RIDEV_INPUTSINK,window},{1,5,RIDEV_DEVNOTIFY|RIDEV_INPUTSINK,window}};
-    if(!RegisterRawInputDevices(registrations,2,sizeof(RAWINPUTDEVICE))){fprintf(stderr,"[buzz-hid] RawInput registration failed (%lu)\n",GetLastError());return;}
-    registered=true;fprintf(stderr,"[buzz-hid] RawInput ready; original receivers %s (hardware-unverified), DualShock 4/DualSense %s\n",
-        buzzers_enabled?"enabled":"disabled",sony_enabled?"enabled":"disabled");rescan();
+    if(RegisterRawInputDevices(registrations,2,sizeof(RAWINPUTDEVICE))) {
+        registered=true;fprintf(stderr,"[buzz-hid] RawInput ready; original receivers %s (hardware-unverified), DualShock 4/DualSense %s\n",
+            buzzers_enabled?"enabled":"disabled",sony_enabled?"enabled":"disabled");rescan();
+    } else {
+        fprintf(stderr,"[buzz-hid] RawInput registration failed (%lu)\n",GetLastError());
+    }
+    if(buzzers_enabled)buzz_winusb::start(claim_slot,release_slot);
 }
 void report(unsigned slot,const uint8_t* bytes,size_t count) {
     auto& d=devices[slot];std::array<uint8_t,buzz_hid::max_report_bytes> prepared{};uint8_t id=0;
@@ -250,6 +291,7 @@ void input(HRAWINPUT handle) {
     }
 }
 void shutdown_locked() {
+    buzz_winusb::stop();
     if(registered.exchange(false)) {
         RAWINPUTDEVICE registrations[]={{1,4,RIDEV_REMOVE,nullptr},{1,5,RIDEV_REMOVE,nullptr}};
         RegisterRawInputDevices(registrations,2,sizeof(RAWINPUTDEVICE));
@@ -263,7 +305,9 @@ void buzz_hid_host_message(void* window,unsigned message,uintptr_t wparam,intptr
     std::lock_guard lock(hid_mutex);
     try {
         if(message==WM_CREATE)attach(static_cast<HWND>(window));
-        if(window!=owner||!registered)return;
+        if(window!=owner)return;
+        if(message==WM_DESTROY) {shutdown_locked();return;}
+        if(!registered)return;
         if(message==WM_INPUT)input(reinterpret_cast<HRAWINPUT>(lparam));
         else if(message==WM_INPUT_DEVICE_CHANGE) {
             ignored.erase(reinterpret_cast<HANDLE>(lparam));
@@ -274,7 +318,7 @@ void buzz_hid_host_message(void* window,unsigned message,uintptr_t wparam,intptr
                 if(pad>=0)remove_pad(unsigned(pad));
             }
             rescan();
-        }else if(message==WM_DESTROY)shutdown_locked();
+        }
     }catch(const std::exception& e){fprintf(stderr,"[buzz-hid] input stopped: %s\n",e.what());shutdown_locked();}
 }
 void buzz_hid_host_shutdown() {

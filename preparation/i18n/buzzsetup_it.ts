@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Mostra i file di gioco</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Mostra registro attività</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (incompleto)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>mancante</translation>
         </message>
@@ -229,9 +237,9 @@ Installa il loader Vulkan e un driver compatibile per la tua GPU.</translation>
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Sposta la cartella dist esistente per preparare un'altra copia.</translation>
+Sposta la cartella di gioco esistente per preparare un’altra copia.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Sposta la cartella dist esistente per preparare un'altra copia.</translation>
             <translation>Scegli il checkout e inizializza i suoi sottomoduli nelle Opzioni avanzate.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Sposta altrove la cartella dist incompleta prima di preparare un'altra copia.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Sposta la cartella di gioco incompleta prima di preparare un’altra copia.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Sorgenti di compilazione %5 | ambiente Python locale %6 | Loader Vulkan %7</tran
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Installa il driver con supporto Vulkan del produttore della tua GPU, poi ricontrolla.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-In Visual Studio Installer seleziona Sviluppo di applicazioni desktop con C++ e un Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Estrai l'intero ZIP di BuzzPrepare prima di avviarlo.</translation>
             <translation>Estrai l'intero ZIP di BuzzPrepare in una cartella scrivibile e riapri BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Mancano C++ Build Tools o Windows SDK. In Visual Studio Installer seleziona Sviluppo di applicazioni desktop con C++ e includi un Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Nel programma di installazione di Visual Studio 2022, apri «Singoli componenti» e seleziona gli strumenti di compilazione MSVC v143 per x64/x86 e un SDK per Windows 10 o 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -674,6 +676,14 @@ Estrai l'intero ZIP di BuzzPrepare prima di avviarlo.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Scrivi le tue domande e installale come pacchetto quiz per questo gioco.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Apri la cartella dei registri</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Impossibile aprire la cartella dei registri.</translation>
         </message>
         <message>
             <source>Open game folder</source>

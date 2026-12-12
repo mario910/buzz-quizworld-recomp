@@ -67,7 +67,7 @@ QPushButton:hover {
 QPushButton:focus {
     border-color: #dfcaff;
 }
-QPushButton#primary {
+QPushButton#primary, QPushButton#playGame {
     background: #ffcf63;
     color: #271b23;
     border: 2px solid #ffcf63;
@@ -75,13 +75,18 @@ QPushButton#primary {
     min-height: 32px;
     padding: 4px 22px;
 }
-QPushButton#primary:hover {
+QPushButton#playGame {
+    font-size: 19px;
+    min-height: 42px;
+    padding: 5px 22px;
+}
+QPushButton#primary:hover, QPushButton#playGame:hover {
     background: #ffe298;
 }
-QPushButton#primary:focus {
+QPushButton#primary:focus, QPushButton#playGame:focus {
     border-color: #fff1c9;
 }
-QPushButton:disabled, QPushButton#primary:disabled {
+QPushButton:disabled, QPushButton#primary:disabled, QPushButton#playGame:disabled {
     background: #2c2b42;
     color: #a09ab3;
     border-color: #46445e;

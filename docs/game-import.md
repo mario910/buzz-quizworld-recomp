@@ -3,18 +3,19 @@
 Open BuzzSetup on Windows or BuzzPrepare on Linux to prepare your own game and firmware. The importer
 reads the files directly; it does not start RPCS3, scetool, or another
 decryption executable. Building still requires the development tools listed
-in README. Open the game directly from `dist/BuzzQuizWorldRecomp.exe` on Windows or
-`dist/BuzzQuizWorldRecomp` on Linux.
+in README. Open the game directly from `game/BuzzQuizWorldRecomp.exe` on Windows or
+`game/BuzzQuizWorldRecomp` on Linux. A developer checkout uses `dist/`.
 
 Use **Download PS3 firmware** in BuzzSetup to open PlayStation's download page.
-Select the downloaded `PS3UPDAT.PUP` with **PUP…**. Click **Download key file**
-to obtain and select the shared PS3 system keys. The wizard checks the SHA-256
+Select the downloaded `PS3UPDAT.PUP` with **PUP…**. BuzzSetup retrieves the
+shared PS3 system keys when needed. You can also click **Download key file**
+to fetch and select them in advance. The wizard checks the SHA-256
 of both pinned source files, keeps the entries used by the importer, and
 adds the firmware HMAC. It saves the result under
 `runtime/keys/downloaded/ps3.keys` in the build sources folder.
 
-Choose your game ISO/dump, firmware PUP or installed `dev_flash`, an optional
-update PKG/EBOOT, and a private local key file for encrypted EBOOT or firmware. A key
+Choose your game ISO/dump, firmware PUP or installed `dev_flash`, and an optional
+update PKG/EBOOT or local system key file. A key
 file at `runtime/keys/ps3.keys` is selected automatically when the wizard
 opens, followed by the downloaded file if the manual file is absent. Key values are
 not put in logs, preparation ledgers or source snapshots. The ledger stores
@@ -23,16 +24,49 @@ the key file's path and SHA-256 to detect changes on resume.
 You can also prepare files without opening a window:
 
 ```powershell
-.\toolenv\Scripts\python.exe tools/prepare-game.py `
-  --game 'D:\MyGame' --firmware 'D:\MyFirmware\PS3UPDAT.PUP' `
-  --keys 'D:\Private\ps3.keys' --update 'D:\MyUpdate.pkg' --import-only
+.\BuzzPrepare.exe --build-game 'D:\MyGame' --firmware 'D:\MyFirmware\PS3UPDAT.PUP' `
+  --project '.\build-files' --native-tools '.\build-files\native-tools' --update 'D:\MyUpdate.pkg'
 ```
 
-Use `--dist` instead of `--import-only` to build and publish the standalone distribution. Omit `--update` to use
-the disc executable. Use `--resume <session-directory>` with the same inputs
-to resume. Old sessions prepared with the RPCS3 helper are retained, but must
-be imported into a new session with the built-in importer. Existing prepared
-builds can still be played.
+Omit `--update` to use the disc executable. Add `--resume --out <session-directory>`
+with the same inputs to resume a native session. Use the Linux `BuzzPrepare`
+binary with the same options. Sessions from the RPCS3 helper or the legacy
+Python preparation pipeline require a new native import. Existing portable
+games can still be played.
+
+Native preparation keeps the session's imported files, generated sources and
+compiler output under `build-files/runtime/setup/sessions/`. A published
+portable game keeps its own runtime files. Once the game launches, you can
+remove that session to reclaim space.
+
+For an older standalone install, launch the game from `dist` to confirm that
+copy works. If you no longer need that build's generated sources or compiler
+output, you can then remove its `runtime/setup/sessions/<session>/workspace`.
+Check the session's `state.json` to match its `built_exe.sha256` to
+`exe_sha256` in `dist/game-build.json`. Keep the whole `dist` folder for play.
+BuzzSetup uses the shared build tools again for updates.
+
+### Regional 1.02 updates
+
+Select the package for the title ID in the disc's `PS3_GAME/PARAM.SFO`. BuzzSetup
+checks the package title before extraction. BCES00440 (Australia), BCES00644
+(Western Europe), BCES00645 (Iberia), BCES00646 (Scandinavia), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
+1.02 executable and compiler profile. Each package supplies its own language
+banks under `dev_hdd0/game/<title-id>/USRDIR/Patched`. A loose update EBOOT
+also needs the matching sibling `Patched` directory.
+
+| Region | Title ID | Language banks in the update |
+|---|---|---|
+| Australia | BCES00440 | AUS, GBR, INE |
+| Western Europe | BCES00644 | DEU, FRA, INE, ITA, NLD |
+| Iberia | BCES00645 | ESP, INE, PRT |
+| Scandinavia | BCES00646 | DNK, FIN, INE, NOR, SWE |
+| Eastern Europe | BCES00647 | CRO, CZE, GRC, POL, RUS |
+| USA | BCUS98209 | USA |
+
+All five packages decrypt to the same EBOOT.elf SHA-256
+`9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241`.
+Each installation uses the assets and saves for the disc's actual title ID.
 
 ## Optional game update 1.02
 
@@ -44,7 +78,7 @@ was previously selected. This option applies when preparing a copy.
 
 The download helper reads the title ID locally. Encrypted images need an
 exact disc catalog match. Folder dumps and other readable images use
-`PS3_GAME/PARAM.SFO`. Supported IDs are BCES00644, BCES00645, BCES00647
+`PS3_GAME/PARAM.SFO`. Supported IDs are BCES00440, BCES00644, BCES00645, BCES00646, BCES00647
 and BCUS98209. Their 1.02 executables share a SHA-256, but their languages
 and scripts differ. Keep the matching PKG for each disc.
 
@@ -58,8 +92,8 @@ The importer checks the PKG title and decrypted executable before building.
 ## Encrypted disc images
 
 BuzzSetup and `tools/prepare-game.py` automatically match encrypted ISO dumps
-against four Redump records for Buzz! Quiz World (BCES00644, BCES00645, BCES00647
-and BCUS98209). They check the ISO size and SHA-1 locally, then download a
+against six Redump records for Buzz! Quiz World (BCES00440, BCES00644, BCES00645,
+BCES00646, BCES00647 and BCUS98209). They check the ISO size and SHA-1 locally, then download a
 pinned public disc key catalog. The request uses the same URL for all editions
 and sends no file name, hash or game data. The importer verifies the key's
 SHA-256, the recovered game files' headers and title ID, and decrypts sectors
@@ -148,6 +182,13 @@ inputs do not require keys (pass the ELF through `--update` if necessary).
 
 ## Supported inputs and checks
 
+For a fresh ISO install, BuzzSetup and `--dist` extract `PARAM.SFO` and
+`EBOOT.BIN` for compilation, then read the full disc directly into the
+portable game's staging folder. Keep the ISO available until setup finishes.
+If publication is interrupted, resume the session to reuse the completed
+build. Resuming an encrypted ISO installation fetches the verified disc key
+again. Import-only sessions keep a full extraction for later use.
+
 - PS3 big-endian ELF64 and SELF EBOOTs, including free-license NPDRM disc
   updates. AES-256-CBC root metadata, AES-128-CTR sections, and bounded zlib
   decompression run in-process. Extracted program sections are checked against
@@ -162,7 +203,8 @@ inputs do not require keys (pass the ELF through `--update` if necessary).
   extraction. Package signatures are not verified; executable hashes and
   runtime content checks remain the compatibility guards.
 
-Source files are read-only. Outputs stay in `runtime/setup/sessions/`.
+Setup reads the source files and keeps resumable work in `runtime/setup/sessions/`.
+The portable game appears in `dist/` once all its files are ready.
 Imports reject archive traversal, links/reparse points in output paths,
 Windows filename aliases, colliding file names and invalid/oversized ranges.
 Cancellation is checked during hashing, archive iteration, section decoding

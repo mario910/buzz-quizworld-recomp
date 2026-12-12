@@ -83,7 +83,10 @@ class UpdateTests(unittest.TestCase):
 
     def test_automatic_update_of_legacy_install_is_offline_and_runs_once(self):
         old, new = "1" * 40, "2" * 40
-        runtime = self.dist / "runtime"
+        project = self.root / "build-files"
+        project.mkdir()
+        legacy = self.dist.rename(project / "dist")
+        runtime = legacy / "runtime"
         (runtime / "EBOOT.elf").write_bytes(b"elf")
         elf_hash = hashlib.sha256(b"elf").hexdigest()
         (runtime / "dev_flash").mkdir()
@@ -92,13 +95,25 @@ class UpdateTests(unittest.TestCase):
         (disc / "PARAM.SFO").touch()
         inventory = {"revision": new, "releases": {old: "v0.3.9", new: "v0.3.10"},
                                "files": ["source.txt"]}
-        (self.root / "release-sources.json").write_text(json.dumps(inventory))
-        (self.root / "source.txt").write_text("new bundled sources")
-        for path in (self.dist, self.build):
+        (project / "release-sources.json").write_text(json.dumps(inventory))
+        (project / "source.txt").write_text("new bundled sources")
+        saves = runtime / "gamedata/dev_hdd0/home/00000001/savedata"
+        saves.mkdir(parents=True)
+        (saves / "profile").write_bytes(b"2026 quiz progress")
+        (runtime / "pc-settings.ini").write_bytes(b"version=2\nfullscreen=0\n")
+        (runtime / "game.log").write_bytes(b"legacy game output")
+        (runtime / "game-error.log").write_bytes(b"legacy error output")
+        logs = self.root / "logs"
+        logs.mkdir()
+        (logs / "buzz-game.log").write_bytes(b"latest game log")
+        build_logs = project / "runtime/setup/build-logs"
+        build_logs.mkdir(parents=True)
+        (build_logs / "build.log").write_bytes(b"legacy compiler output")
+        for path in (legacy, self.build):
             manifest = path / "game-build.json"
             data = json.loads(manifest.read_text())
             data["elf_sha256"] = elf_hash
-            if path == self.dist:
+            if path == legacy:
                 data["source_revision"] = old
             manifest.write_text(json.dumps(data))
 
@@ -106,16 +121,109 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual((workspace / "source.txt").read_text(), "new bundled sources")
             return self.exe
 
-        with patch.object(game_update.model, "title_id"), patch.object(game_update, "identify"), \
+        destination = self.root / "game"
+        def update():
+            return game_update.update_standalone_game(project, 4, lambda line: None,
+                                                      threading.Event(), bundled_only=True)
+
+        with patch.object(game_update, "launcher_data", return_value=None), \
+                patch("launcher.setup_pipeline.launcher_data", return_value=None), \
+                patch.object(game_update.model, "title_id"), patch.object(game_update, "identify"), \
                 patch.object(game_update, "build_workspace", side_effect=build) as compiler, \
                 patch.object(update_sources, "release_url", side_effect=AssertionError):
-            for _ in range(2):
-                game_update.update_game(self.root, self.dist, 4, lambda line: None,
-                                        threading.Event(), bundled_only=True)
+            compiler.side_effect = RuntimeError("build failed")
+            with self.assertRaisesRegex(RuntimeError, "build failed"):
+                update()
+            self.assertTrue(saves.is_dir())
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(logs.glob("legacy-*")), [])
+
+            compiler.side_effect = build
+            compiler.reset_mock()
+            with patch.object(game_update, "move_game_directory", side_effect=PermissionError("folder busy")):
+                with self.assertRaisesRegex(PermissionError, "folder busy"):
+                    update()
+            self.assertTrue(legacy.is_dir())
+            self.assertEqual(game_update.manifest_for(legacy / self.name, elf_hash)["source_revision"], new)
+            self.assertFalse(update())
+            self.assertFalse(update())
             compiler.assert_called_once()
-        manifest = game_update.manifest_for(self.dist / self.name, elf_hash)
+
+        self.assertFalse(legacy.exists())
+        manifest = game_update.manifest_for(destination / self.name, elf_hash)
         self.assertEqual((manifest["source_revision"], manifest["source_release"]), (new, "v0.3.10"))
-        self.assertEqual(self.profile.read_bytes(), b"custom")
+        self.assertEqual((destination / "runtime/profile").read_bytes(), b"custom")
+        self.assertEqual((destination / saves.relative_to(legacy) / "profile").read_bytes(), b"2026 quiz progress")
+        self.assertEqual((destination / "runtime/pc-settings.ini").read_bytes(), b"version=2\nfullscreen=0\n")
+        self.assertEqual((logs / "buzz-game.log").read_bytes(), b"latest game log")
+        archive, = logs.glob("legacy-*")
+        self.assertEqual((archive / "game.log").read_bytes(), b"legacy game output")
+        self.assertEqual((archive / "game-error.log").read_bytes(), b"legacy error output")
+        self.assertEqual((archive / "build/build.log").read_bytes(), b"legacy compiler output")
+        self.assertFalse(build_logs.exists())
+
+    def test_only_changes_to_game_build_inputs_invalidate_a_prepared_copy(self):
+        import subprocess
+        from tools.preparation_version import source_inventory
+
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(self.build), *args], text=True).strip()
+
+        def commit(message, tag=None):
+            git("add", "--all")
+            git("-c", "user.name=Test", "-c", "user.email=test@invalid", "commit", "-m", message)
+            if tag:
+                git("tag", tag)
+            return git("rev-parse", "HEAD")
+
+        git("init", "-b", "main")
+        for relative in ("port/main.cpp", "studio/main.cpp", "scripts/prepare-recomplauncher.ps1",
+                         "third_party/zlib/zlib.h"):
+            file = self.build / relative
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("original")
+        installed = commit("Original build", "v1.0.0")
+        (self.build / "studio/main.cpp").write_text("new studio")
+        (self.build / "scripts/prepare-recomplauncher.ps1").write_text("new setup")
+        same = commit("Studio and setup changes", "v1.0.1")
+        matching = source_inventory(self.build, same, {}, [])
+        self.assertTrue(update_sources.same_game_build(matching, installed))
+
+        for relative in ("port/main.cpp", "third_party/zlib/zlib.h"):
+            (self.build / relative).write_text("game build change")
+            changed = commit(f"Change {relative}")
+            self.assertFalse(update_sources.same_game_build(
+                source_inventory(self.build, changed, {}, []), same))
+            same = changed
+
+    def test_bundled_and_downloaded_tool_only_updates_keep_the_existing_build(self):
+        import io
+        import zipfile
+        installed, release = "a" * 40, "b" * 40
+        inventory = {
+            "revision": release, "base_release": "v1.0.1",
+            "releases": {installed: "v1.0.0", release: "v1.0.1"},
+            "game_build_fingerprints": {installed: "d" * 64, release: "d" * 64},
+        }
+        (self.root / "release-sources.json").write_text(json.dumps(inventory))
+        current = {"source_revision": installed, "source_release": "v1.0.0"}
+        with patch.object(update_sources, "copy_sources", side_effect=AssertionError("Nothing to copy")):
+            self.assertEqual(update_sources.bundled_upgrade(self.root, self.build, current),
+                             (installed, "v1.0.0"))
+            unused_latest = {"tag_name": "v1.0.1"}
+            with patch.object(update_sources, "release_url", return_value=io.BytesIO(json.dumps(unused_latest).encode())):
+                self.assertEqual(update_sources.latest_sources(self.build, installed, print, self.root),
+                                 (installed, "v1.0.0"))
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as package:
+            package.writestr("BuzzPrepare/build-files/release-sources.json", json.dumps(inventory))
+        payload = archive.getvalue()
+        latest = {"tag_name": "v1.0.1", "assets": [{"name": update_sources.ASSET, "size": len(payload),
+                  "digest": "sha256:" + hashlib.sha256(payload).hexdigest()}]}
+        with patch.object(update_sources, "release_url", side_effect=[io.BytesIO(json.dumps(latest).encode()),
+                                                                    io.BytesIO(payload)]):
+            self.assertEqual(update_sources.latest_sources(self.build, installed, print), (installed, "v1.0.0"))
 
     def test_bundled_update_skips_unknown_builds_and_downgrades(self):
         revision = "a" * 40

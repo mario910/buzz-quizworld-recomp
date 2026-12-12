@@ -427,8 +427,25 @@ const QRegularExpression packName("^([A-Za-z]{3})PACK(\\d{4})\\.(PAK|EDAT|SDAT)$
                                   QRegularExpression::CaseInsensitiveOption);
 
 struct Source {
-    QString title;
+    QString title, titleId;
     QVector<BuzzPack> packs;
+};
+
+class DiscFileRange final : public RangeDevice {
+  public:
+    DiscFileRange(std::shared_ptr<DiscImage> disc, DiscImage::File file)
+        : RangeDevice(file.size), disc_(std::move(disc)), file_(std::move(file)) {
+        open(QIODevice::ReadOnly);
+    }
+
+  protected:
+    QByteArray readRange(qint64 offset, qint64 length) override {
+        return disc_->readFile(file_, offset, length);
+    }
+
+  private:
+    std::shared_ptr<DiscImage> disc_;
+    DiscImage::File file_;
 };
 
 BuzzPack makePack(const QString &label, const QString &fileName, const QString &identity,
@@ -438,8 +455,12 @@ BuzzPack makePack(const QString &label, const QString &fileName, const QString &
     pack.label = label;
     pack.identity = identity;
     const auto match = packName.match(fileName);
-    if (match.hasMatch())
-        pack.language = languageCode(match.captured(1));
+    if (match.hasMatch()) {
+        pack.mediaGroup = label.chopped(fileName.size()) + match.captured(2);
+        pack.mediaLocale = match.captured(1).toUpper();
+        if (!discImage)
+            pack.language = languageCode(pack.mediaLocale);
+    }
     pack.open = [device, licenseFolders, discImage]() {
         auto raw = device();
         if (isNpd(*raw))
@@ -487,21 +508,23 @@ Source fromPackage(const QString &path) {
 }
 
 Source fromDisc(const QString &path) {
-    DiscImage disc(path);
+    auto disc = std::make_shared<DiscImage>(path);
     Source source;
-    if (disc.contains("PS3_GAME/PARAM.SFO"))
-        source.title = paramSfo(disc.read("PS3_GAME/PARAM.SFO", 64 * 1024)).value("TITLE");
-    auto file = std::make_shared<QFile>(path);
+    if (disc->contains("PS3_GAME/PARAM.SFO")) {
+        const auto metadata = paramSfo(disc->read("PS3_GAME/PARAM.SFO", 64 * 1024));
+        source.title = metadata.value("TITLE");
+        source.titleId = metadata.value("TITLE_ID");
+    }
     static const QRegularExpression inPack("^PS3_GAME/USRDIR/PACK\\d{4}/([^/]+)$");
-    for (auto it = disc.files().cbegin(); it != disc.files().cend(); ++it) {
+    for (auto it = disc->files().cbegin(); it != disc->files().cend(); ++it) {
         const auto match = inPack.match(it.key());
         if (!match.hasMatch() || !packName.match(match.captured(1)).hasMatch())
             continue;
         const auto entry = it.value();
         source.packs << makePack(
             QFileInfo(path).absoluteFilePath() + ":" + it.key(), match.captured(1), fileIdentity(path) + it.key(),
-            [path, entry] {
-                return std::make_unique<FileRange>(openFile(path), entry.offset, entry.size);
+            [disc, entry] {
+                return std::make_unique<DiscFileRange>(disc, entry);
             },
             {QFileInfo(path).absolutePath()}, true);
     }
@@ -518,8 +541,11 @@ Source fromFolder(const QString &path) {
     QStringList files;
     if (info.fileName().compare("PARAM.SFO", Qt::CaseInsensitive) == 0) {
         QFile sfo(path);
-        if (sfo.open(QIODevice::ReadOnly))
-            source.title = paramSfo(sfo.read(64 * 1024)).value("TITLE");
+        if (sfo.open(QIODevice::ReadOnly)) {
+            const auto metadata = paramSfo(sfo.read(64 * 1024));
+            source.title = metadata.value("TITLE");
+            source.titleId = metadata.value("TITLE_ID");
+        }
         QDirIterator packs(info.absoluteDir().filePath("USRDIR"), QDir::Dirs | QDir::NoDotAndDotDot);
         while (packs.hasNext()) {
             const QDir dir(packs.next());
@@ -695,7 +721,8 @@ SourceLanguages ps3Languages(const QString &path) {
                 codes.insert(code);
         }
         // Ask for a missing license now, before the language is chosen.
-        source.packs.first().open();
+        if (!source.packs.first().language.isEmpty())
+            source.packs.first().open();
         result.codes = codes.values();
         result.codes.sort();
         result.preferred = preferredLanguage(result.codes);
@@ -710,7 +737,7 @@ SourceLanguages ps3Languages(const QString &path) {
     return result;
 }
 
-LoadResult importPs3(const QString &path, const QString &language, bool extractSpeech) {
+LoadResult importPs3(const QString &path, const QString &language, bool extractSpeech, bool narrationSample) {
     try {
         auto source = openSource(path);
         // The Buzz importer reports errors as text; keep the content ID of a
@@ -728,14 +755,15 @@ LoadResult importPs3(const QString &path, const QString &language, bool extractS
             };
         }
         auto result = importBuzzPacks(source.packs, language, extractSpeech,
-                                      source.title.isEmpty() ? QFileInfo(path).completeBaseName() : source.title);
-        result.license = *license;
-        int used = 0;
-        for (const auto &pack : source.packs)
-            used += pack.language.isEmpty() || pack.language == result.document.language;
-        if (result.ok() && used > 1)
+                                      source.title.isEmpty() ? QFileInfo(path).completeBaseName() : source.title,
+                                      narrationSample);
+        if (!result.ok())
+            result.license = *license;
+        if (!result.ok() && result.license.isEmpty() && !source.titleId.isEmpty())
+            result.error.prepend(source.titleId + '\n');
+        if (result.ok() && result.sourcePacks > 1)
             result.warnings.prepend(
-                tr("Zaimportowano pytania ze wszystkich paczek w wybranym języku (%1 plików).").arg(used));
+                tr("Zaimportowano pytania ze wszystkich paczek w wybranym języku (%1 plików).").arg(result.sourcePacks));
         return result;
     } catch (const LicenseRequired &e) {
         LoadResult out;
@@ -749,23 +777,51 @@ LoadResult importPs3(const QString &path, const QString &language, bool extractS
     }
 }
 
-QByteArray readMovie(const QString &sourcePath, const QString &packLabel, const QString &entry) {
-    std::unique_ptr<pack::Archive> archive;
-    if (sourcePath.isEmpty()) {
-        archive = buzzFilePack(packLabel).open();
+std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QString &language) {
+    static const QRegularExpression folder("^[A-Za-z]{3}$");
+    if (!folder.match(language).hasMatch())
+        return {};
+    const auto fileName = language.toUpper() + ".PAK";
+    if (sourcePath.endsWith(".iso", Qt::CaseInsensitive) && DiscImage::isDiscImage(sourcePath)) {
+        auto disc = std::make_shared<DiscImage>(sourcePath);
+        const auto path = "PS3_GAME/USRDIR/GAME/" + fileName;
+        const auto file = disc->files().constFind(path);
+        if (file != disc->files().cend())
+            return std::make_unique<Archive>(std::make_unique<DiscFileRange>(disc, *file));
     } else {
-        const auto source = openSource(sourcePath);
-        for (const auto &pack : source.packs)
-            if (pack.label == packLabel) {
-                archive = pack.open();
+        const QFileInfo source(sourcePath);
+        if (source.fileName().compare("PARAM.SFO", Qt::CaseInsensitive) == 0) {
+            const QDir game(source.absoluteDir().filePath("USRDIR/GAME"));
+            for (const auto &file : game.entryInfoList(QDir::Files))
+                if (file.fileName().compare(fileName, Qt::CaseInsensitive) == 0)
+                    return std::make_unique<Archive>(file.absoluteFilePath());
+        }
+    }
+    return {};
+}
+
+std::unique_ptr<pack::Archive> openQuestionArchive(const QString &sourcePath, const QString &packLabel) {
+    if (sourcePath.isEmpty())
+        return buzzFilePack(packLabel).open();
+    const auto source = openSource(sourcePath);
+    for (const auto &pack : source.packs)
+        if (pack.label == packLabel)
+            return pack.open();
+    fail(tr("Nie znaleziono oryginalnego archiwum pytań PS3."));
+}
+
+QByteArray readQuestionMedia(const QString &sourcePath, const QString &packLabel, const QString &entry) {
+    auto archive = openQuestionArchive(sourcePath, packLabel);
+    auto item = archive->entries.constFind(entry);
+    if (item == archive->entries.constEnd()) {
+        for (auto candidate = archive->entries.cbegin(); candidate != archive->entries.cend(); ++candidate)
+            if (candidate.key().compare(entry, Qt::CaseInsensitive) == 0) {
+                item = candidate;
                 break;
             }
     }
-    if (!archive)
-        fail(QStringLiteral("The original PS3 question archive was not found."));
-    const auto item = archive->entries.constFind(entry);
-    if (item == archive->entries.constEnd() || item->size > 128 * 1024 * 1024)
-        fail(QStringLiteral("The referenced SDI clip is missing or too large."));
-    return archive->read(entry);
+    if (item == archive->entries.constEnd() || item->size > pack::MaxArchiveEntryBytes)
+        fail(tr("Wskazanego klipu SDI brakuje lub jest za duży."));
+    return archive->read(item.key());
 }
 } // namespace studio::ps3
