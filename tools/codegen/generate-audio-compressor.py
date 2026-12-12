@@ -1,4 +1,4 @@
-"""Localize SPU registers in hash-pinned 1.00 audio DSP blocks.
+"""Localize SPU registers in hash-pinned audio DSP blocks.
 
 Owned LS permits keeping GPRs local across stores. The optional x86 path
 pairs independent quads and the ARM64 path uses checked NEON arithmetic.
@@ -50,10 +50,10 @@ AUDIO_LOOP_SHUFFLES = {'000055DC': ((15, 4), (16, 4)), '000057EC': ((18, 4), (19
                        '00036370': ((36, 4),), '000368B8': ((16, 4),)}
 
 
-def optimize_sample_loop(entry, body):
+def optimize_sample_loop(entry, body, actual_entry):
     if entry in ATRAC_COPIES:
         count, src, dst, _, _ = ATRAC_COPIES[entry]
-        finish = f'goto loc_{entry};'
+        finish = f'goto loc_{actual_entry};'
         assert body.count(finish) == 1
         # If LS wraps, forward stores feed later loads, or the first iteration
         # underflows, keep the guest loop with its original access order.
@@ -235,7 +235,7 @@ def fuse_mixer_buffer_loop(source, prefix, first, latch):
     return source
 
 
-def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=False):
+def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=False, relocate=lambda pc: pc, buffer_loops=MIXER_BUFFER_LOOPS):
     raw = (directory / 'spu_recomp.c').read_bytes()
     # Older MultiStream pins were recorded with Windows CRLF, while the
     # embedded mixer pin uses LF. Accept either representation of the exact
@@ -261,7 +261,8 @@ def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=
     for entry in entries:
         mixer_simd = x86_rtz and output == 'native-audio-mixer' and entry in MIXER_SIMD
         atrac_simd = x86_rtz and output == 'native-audio-atrac' and entry in ATRAC_SIMD
-        name = f'{prefix}_spu_func_{entry}'
+        actual_entry = relocate(entry)
+        name = f'{prefix}_spu_func_{actual_entry}'
         marker = f'void {name}(spu_context* ctx) {{'
         if source.count(marker) != 1:
             raise SystemExit('Expected one reviewed leaf')
@@ -272,7 +273,7 @@ def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=
         checked = body
         if tails and tails.get(entry):
             targets = tails[entry] if isinstance(tails[entry], tuple) else (tails[entry],)
-            for target_pc in targets:
+            for target_pc in map(relocate, targets):
                 target = f'{prefix}_spu_func_{target_pc}'
                 tail = f'{{ ctx->pc = 0x{int(target_pc,16):X}; g_spu_trampoline_fn = {target}; return; }}'
                 if body.count(tail) != 1:
@@ -296,7 +297,7 @@ def generate(root, directory, pin, prefix, entries, output, tails=None, x86_rtz=
         local = re.sub(register, lambda m: f'r{m[1]}', body)
         sample_loop = entry in AUDIO_LOOP_SHUFFLES or entry in ATRAC_COPIES or entry == '0003614C'
         if sample_loop:
-            local = optimize_sample_loop(entry, local)
+            local = optimize_sample_loop(entry, local, actual_entry)
         elif mixer_simd:
             local = mixer_simd_body(entry, local)
         elif atrac_simd and entry in ('00033DE8', '000358B0'):
@@ -372,7 +373,7 @@ void {name}(spu_context* ctx) {{
 }}
 '''
         reference_body = f'void {reference}(spu_context* ctx) {{' + body + '\n}\n'
-        if mixer_simd or atrac_simd:
+        if mixer_simd or atrac_simd or tail_exits:
             # A direct hop belongs to the dispatch wrapper. The diagnostic
             # comparison must see exactly one fragment in both contexts.
             reference_body = ('#pragma push_macro("return")\n#undef return\n' +
@@ -380,14 +381,15 @@ void {name}(spu_context* ctx) {{
             wrapper = wrapper.replace('\n}\n', '\n    return;\n}\n')
         source = source[:start] + reference_body + wrapper + source[end:]
     if x86_rtz and output == 'native-audio-mixer':
-        for first, latch in MIXER_BUFFER_LOOPS:
+        for first, latch in buffer_loops:
             source = fuse_mixer_buffer_loop(source, prefix, first, latch)
         # Only the inner loop is pure. The caller retains its original
         # branches and nested job call after the butterfly completes.
-        name = prefix + '_spu_func_00005048'
+        butterfly = relocate('00005048')
+        name = prefix + '_spu_func_' + butterfly
         marker = f'void {name}(spu_context* ctx) {{'
         start = source.index(marker) + len(marker)
-        last = 'goto loc_00005048;'
+        last = f'goto loc_{butterfly};'
         end = source.index(last, start) + len(last)
         loop = source[start:end]
         if 'spu_drain_call' in loop or loop.count('spu_ls_write128(') != 8:
@@ -427,21 +429,57 @@ def main():
     parser.add_argument('--include-atrac', action='store_true',
                         help='Generate two audited single-precision ATRAC filter blocks')
     parser.add_argument('--x86-rtz', action='store_true', help='Experimental checked FMA kernels with scoped MXCSR; requires -mfma -frounding-math')
+    parser.add_argument('--update-102', action='store_true', help='Use the pinned 1.02 MultiStream module layouts')
     args = parser.parse_args()
     root = args.workspace
-    generate(root, root / 'analysis/mstream-modules/compressor', PIN,
-             'buzz_mstream_compressor', ENTRIES + (('0002FCD8',) if args.x86_rtz else ()), 'native-audio-compressor', x86_rtz=args.x86_rtz)
-    if args.include_mixer:
+    def compressor_pc(pc):
+        return {'0002FF18': '00030198', '000301D8': '00030450', '0002FCD8': '0002FF58'}[pc] if args.update_102 else pc
+
+    def atrac_pc(pc):
+        # Identical firmware module loaded 0x280 bytes higher by the 1.02 mixer.
+        return f'{int(pc, 16) + 0x280:08X}' if args.update_102 else pc
+
+    compressor_pin = 'c0b05e298d6f2e74bccd5d33d98aabfcaaf01bf5df4cdafcc90858dcf3b3d2d0' if args.update_102 else PIN
+    generate(root, root / 'analysis/mstream-modules/compressor', compressor_pin,
+             'buzz_mstream_compressor', ENTRIES + (('0002FCD8',) if args.x86_rtz else ()), 'native-audio-compressor', x86_rtz=args.x86_rtz, relocate=compressor_pc)
+    mixer_entries = ('0000B078', '0000C758', '0000C8D4', '00004E00', '00004F24', '0000513C', '000051F8',
+                     *(MIXER_SIMD if args.x86_rtz else ()))
+    mixer_tails = {'0000B078':'0000B100', '0000C758':'0000C7E0', '0000C8D4':'0000C95C',
+                   '00004E00':('00004DC8','00004EEC'), '00004F24':'00004FF0', '0000513C':None,
+                   '000051F8':'00004DA8', **MIXER_SIMD}
+    if args.include_mixer and args.update_102:
+        # Bind the reviewed roles to the updated register schedules and exits.
+        offsets = {
+            '000047B4':'000047FC', '00004890':'000048D8', '000057EC':'00005834', '00005890':'000058D8',
+            '00004E00':'00004E48', '00004DC8':'00004E10', '00004EEC':'00004F34',
+            '00004F24':'00004F6C', '00004FF0':'00004FF0', '00005048':'00005090',
+            '00008400':'00008414', '00008460':'00008488', '0000C758':'0000C788', '0000C7E0':'0000C810',
+            '0000C8D4':'0000C904', '0000C95C':'0000C98C', '00008578':'000085A0', '0000899C':'000089C8',
+            '0000C65C':'0000C68C', '0000C6C0':'0000C6F0', '0000A504':'0000A538', '0000A590':'0000A5C4',
+            '0000B078': '0000B0A8', '0000B100': '0000B130',
+            '0000513C': '00005184', '000051F8': '00005240', '00004DA8': '00004DF0',
+            '00004A4C': '00004A94', '000053DC': '00005424',
+            '00005524': '0000556C', '000055B8': '00005600', '000055DC': '00005624',
+            '000059C0': '00005A08', '00005BA4': '00005BEC',
+            '0000A290': '0000A2C8', '0000A338': '0000A370',
+            '0000A214': '0000A24C', '0000A27C': '0000A2B4',
+            '0000AC1C': '0000AC4C', '0000ACA4': '0000ACD4',
+        }
+        generate(root, root / 'port/spu/spu_0001_at_00706600',
+                 'ca82a9e658356c9fe11476d1d4050188e63df46c72a6d40993dfaed52df775eb',
+                 'spu_0001_at_00706600', mixer_entries, 'native-audio-mixer', mixer_tails,
+                 x86_rtz=args.x86_rtz, relocate=offsets.__getitem__, buffer_loops=(('3E74','3EBC'), ('3C18','3C64'), ('AB80','ABA4'),
+                               ('AFE4','B008'), ('6A54','6A84'), ('7BC8','7C0C')))
+    elif args.include_mixer:
         generate(root, root / 'port/spu/spu_0001_at_0071D300',
                  'f198ca88edd7d30c393aa95656e5cb29ced60dedf393f128388373125a882e36',
-                 'spu_0001_at_0071D300', ('0000B078','0000C758','0000C8D4','00004E00','00004F24','0000513C','000051F8', *(MIXER_SIMD if args.x86_rtz else ())), 'native-audio-mixer',
-                 {'0000B078':'0000B100','0000C758':'0000C7E0','0000C8D4':'0000C95C',
-                  '00004E00':('00004DC8','00004EEC'),'00004F24':'00004FF0','0000513C':None,'000051F8':'00004DA8', **MIXER_SIMD}, x86_rtz=args.x86_rtz)
+                 'spu_0001_at_0071D300', mixer_entries, 'native-audio-mixer', mixer_tails, x86_rtz=args.x86_rtz)
     if args.include_atrac:
         generate(root, root / 'analysis/mstream-modules/atrac',
+                 'd0002504b741c67c0bcd8072e290e18063f0026b3f97371cf286fe6454832eab' if args.update_102 else
                  '0b864e850022c72359df119cd5aaff459f4efc5ac6c3ad5435c54b1abaa5a78e',
                  'buzz_mstream_atrac', ('00036538','00036710', *(ATRAC_SIMD if args.x86_rtz else ())), 'native-audio-atrac',
-                 {'00036538':'00036710','00036710':('000363E0','00036988','00036828'), **ATRAC_SIMD}, x86_rtz=args.x86_rtz)
+                 {'00036538':'00036710','00036710':('000363E0','00036988','00036828'), **ATRAC_SIMD}, x86_rtz=args.x86_rtz, relocate=atrac_pc)
 
 
 if __name__ == '__main__':

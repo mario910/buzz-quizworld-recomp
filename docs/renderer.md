@@ -179,14 +179,14 @@ prepared workspace.
 
 On macOS the first geometry option read installs the embedded defaults,
 even if another translation unit's constructor runs before the usual startup
-hook. To verify a prepared EU or US 1.00 ARM64 desktop build, run
+hook. To verify a prepared 1.00 or 1.02 ARM64 desktop build, run
 `./BuzzQuizWorldRecomp --runtime-defaults` and check stderr for
 `[stagef] mode=1`, `[geometry-job] mode=1` and
 `[geometry-job] host pipeline=1`. The table on stdout alone cannot detect
 an earlier cached setting. Explicit environment values still win. For
 a reference comparison use `BUZZ_STAGEF=0 BUZZ_GEOMETRY_JOB=0`. Use
-`BUZZ_GEOMETRY_JOB=2` for the slower paired geometry I/O check outside
-timed runs.
+`BUZZ_GEOMETRY_JOB=2` only with 1.00 for the slower paired geometry I/O
+check outside timed runs. The 1.02 driver supports modes 0 and 1.
 
 Metal releases a guest texture-read label once the engine owns the staged
 draw inputs. Backend completion labels, reports, references and readbacks
@@ -202,10 +202,19 @@ whole-job geometry and image 39 bounds and descriptor requests.
 For a paired bounds check run with `BUZZ_STAGEF=2 BUZZ_STAGEF_KERNELS=8`
 and inspect the image 39 mismatch count. Use `BUZZ_STAGEF_KERNELS=6
 BUZZ_IMAGE39_REQUEST=0` to disable those two image 39 optimizations.
-The verified 1.02 profile uses the relocated NEON kernels at 0xC3A0 and
-0x2C10 with `BUZZ_STAGEF_KERNELS=6`. It skips the 1.00-only adapters above.
-With that lift generated, use `tests/scripts/test-geometry-arm64.sh --update102`
-on Linux to compare both kernels against the scalar translation under QEMU.
+The verified 1.02 build on Apple Silicon uses the update's own geometry
+tables, ring allocator, command encoders and seven groups of fallback kernels.
+It enables native animation and audio with separately pinned 1.02 inputs.
+Image 39 keeps its checked floating-point path. The 1.00 bounds and request
+adapters remain disabled. The NEON matrix and normalization kernels are at
+0xC3A0 and 0x2C10 with `BUZZ_STAGEF_KERNELS=6`. The lifted vertex loop at
+0x63E8 and both culling loops at 0x6E00 and 0x6A48 keep registers local.
+The latter two preserve dispatch history and fall back at observable boundaries.
+With the 1.02 lift generated, run `tests/scripts/test-geometry-arm64.sh --update102`
+on Linux to compare these five paths against the scalar translation under QEMU.
+For live diagnostics, `BUZZ_ANIMATION_JOB=2 BUZZ_AUDIO_COMPRESSOR=2` compares
+animation job I/O and a bounded sample of audio states. Disable these checks
+before timing gameplay.
 
 On a reviewed 1.00 or 1.02 studio dispatcher the Mac build shows the same floor
 reflection, bloom and audience lighting switches as Windows. The balanced

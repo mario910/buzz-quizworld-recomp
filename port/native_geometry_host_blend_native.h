@@ -26,11 +26,11 @@
 #include <cstdlib>
 #include <memory>
 
-extern "C" __attribute__((weak)) void buzz_job_6eba_spu_func_00007118(spu_context*);
-extern "C" __attribute__((weak)) void buzz_job_6eba_spu_func_00007DF8(spu_context*);
-extern "C" __attribute__((weak)) void buzz_job_6eba_spu_func_00002780(spu_context*);
-extern "C" __attribute__((weak)) void buzz_job_6eba_spu_func_00002C00(spu_context*);
-extern "C" __attribute__((weak)) void buzz_job_6eba_spu_func_00000D04(spu_context*);
+extern "C" __attribute__((weak)) void BUZZ_BLEND_LEAF(7118, 7028)(spu_context*);
+extern "C" __attribute__((weak)) void BUZZ_BLEND_LEAF(7DF8, 7CF8)(spu_context*);
+extern "C" __attribute__((weak)) void BUZZ_BLEND_LEAF(2780, 2790)(spu_context*);
+extern "C" __attribute__((weak)) void BUZZ_BLEND_LEAF(2C00, 2C10)(spu_context*);
+extern "C" __attribute__((weak)) void BUZZ_BLEND_LEAF(0D04, 0D04)(spu_context*);
 
 namespace buzz {
 inline int geometry_host_blend_native_mode()
@@ -356,7 +356,7 @@ inline void geometry_host_blend_expand(spu_context& c, const GeometryRunList& p)
 extern "C" inline void geometry_host_blend_native_unpack(spu_context* c)
 {
     GeometryRunList p;
-    if (!read_geometry_run_list(*c, p)) { buzz_job_6eba_spu_func_00007118(c); return; }
+    if (!read_geometry_run_list(*c, p)) { BUZZ_BLEND_LEAF(7118, 7028)(c); return; }
     static const bool check = [] { const char* e = std::getenv("BUZZ_GEOMETRY_HOST_BLEND_UNPACK_CHECK"); return e && e[0] == '1'; }();
     if (check && p.bytes) {
         const uint32_t span = ((p.base + p.vertices * 2 + 15) & ~15u) - p.base + 16;
@@ -366,7 +366,7 @@ extern "C" inline void geometry_host_blend_native_unpack(spu_context* c)
         memcpy(host.get(), c->ls + p.base, span);
         memcpy(c->ls + p.base, before.get(), span);
         const u128 saved[3] = {c->gpr[3], c->gpr[4], c->gpr[5]};
-        geometry_command_call(*c, buzz_job_6eba_spu_func_00007118, c->gpr[0]._u32[0]);
+        geometry_command_call(*c, BUZZ_BLEND_LEAF(7118, 7028), c->gpr[0]._u32[0]);
         c->gpr[3] = saved[0]; c->gpr[4] = saved[1]; c->gpr[5] = saved[2];
         static std::atomic<unsigned long> checked{0}, mismatched{0};
         if (memcmp(host.get(), c->ls + p.base, span)) {
@@ -385,7 +385,7 @@ extern "C" inline void geometry_host_blend_native_attributes(spu_context* c)
         n->failure = why; n->lifted = true;
         auto& s = geometry_host_blend_switch(); s.materialize(*c, s.arg);
     }
-    buzz_job_6eba_spu_func_00007DF8(c);
+    BUZZ_BLEND_LEAF(7DF8, 7CF8)(c);
 }
 extern "C" inline void geometry_host_blend_native_normalize(spu_context* c)
 {
@@ -401,20 +401,20 @@ extern "C" inline void geometry_host_blend_native_normalize(spu_context* c)
         n->failure = "blend normal table"; n->lifted = true;
         auto& s = geometry_host_blend_switch(); s.materialize(*c, s.arg);
     }
-    buzz_job_6eba_spu_func_00002C00(c);
+    BUZZ_BLEND_LEAF(2C00, 2C10)(c);
 }
 extern "C" inline void geometry_host_blend_native_entry(spu_context* c)
 {
     static const buzz_geometry_blend_list_functions library = {
         geometry_host_blend_native_unpack, geometry_host_blend_native_attributes,
-        buzz_job_6eba_spu_func_00002780, geometry_host_blend_native_normalize, buzz_job_6eba_spu_func_00000D04};
+        BUZZ_BLEND_LEAF(2780, 2790), geometry_host_blend_native_normalize, BUZZ_BLEND_LEAF(0D04, 0D04)};
     GeometryBlendLists plan;
     if (!read_geometry_blend_lists(*c, plan)) {
         if (auto* n = geometry_host_blend_native(); n && !n->lifted) {
             n->failure = "blend lists admission"; n->lifted = true;
             auto& s = geometry_host_blend_switch(); s.materialize(*c, s.arg);
         }
-        buzz_job_6eba_spu_func_00000BF8(c); return;
+        BUZZ_BLEND_LEAF(0BF8, 0C18)(c); return;
     }
     blend_geometry_lists(*c, plan, library);
 }
@@ -426,7 +426,7 @@ extern "C" inline void geometry_host_blend_wrap_attributes(spu_context* c)
         const char* why = nullptr;
         if (!geometry_host_blend_stream(*c, *n, &why)) n->failure = why;
     }
-    buzz_job_6eba_spu_func_00007DF8(c);
+    BUZZ_BLEND_LEAF(7DF8, 7CF8)(c);
 }
 extern "C" inline void geometry_host_blend_wrap_normalize(spu_context* c)
 {
@@ -437,17 +437,17 @@ extern "C" inline void geometry_host_blend_wrap_normalize(spu_context* c)
         if (field == n->recipe->fields) n->failure = "blend normal table";
         else geometry_host_blend_normalize(*n, field, c->gpr[4]._u32[0]);
     }
-    buzz_job_6eba_spu_func_00002C00(c);
+    BUZZ_BLEND_LEAF(2C00, 2C10)(c);
 }
 extern "C" inline void geometry_host_blend_compare_entry(spu_context* c)
 {
     static const buzz_geometry_blend_list_functions library = {
-        buzz_job_6eba_spu_func_00007118, geometry_host_blend_wrap_attributes,
-        buzz_job_6eba_spu_func_00002780, geometry_host_blend_wrap_normalize, buzz_job_6eba_spu_func_00000D04};
+        BUZZ_BLEND_LEAF(7118, 7028), geometry_host_blend_wrap_attributes,
+        BUZZ_BLEND_LEAF(2780, 2790), geometry_host_blend_wrap_normalize, BUZZ_BLEND_LEAF(0D04, 0D04)};
     GeometryBlendLists plan;
     if (!read_geometry_blend_lists(*c, plan)) {
         if (auto* n = geometry_host_blend_native()) n->failure = "blend lists admission";
-        buzz_job_6eba_spu_func_00000BF8(c); return;
+        BUZZ_BLEND_LEAF(0BF8, 0C18)(c); return;
     }
     blend_geometry_lists(*c, plan, library);
 }

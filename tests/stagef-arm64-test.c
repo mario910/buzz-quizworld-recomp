@@ -23,6 +23,17 @@ unsigned buzz_geometry_active;
 #define buzz_job_6eba_spu_func_0000C518 buzz_job_6eba_spu_func_0000C3A0
 #define oracle_func_00002C00 oracle_func_00002C10
 #define oracle_func_0000C518 oracle_func_0000C3A0
+#define buzz_job_6eba_spu_func_000063E0 buzz_job_6eba_spu_func_00006338
+#define oracle_func_000063E0 oracle_func_00006338
+#define buzz_job_6eba_spu_func_00006E08 buzz_job_6eba_spu_func_00006D28
+#define oracle_func_00006E08 oracle_func_00006D28
+#define buzz_job_6eba_spu_func_00006958 buzz_job_6eba_spu_func_00006888
+#define oracle_func_00006958 oracle_func_00006888
+void buzz_job_6eba_spu_func_00006920(spu_context*);
+void oracle_func_00006920(spu_context*);
+enum { cull_exit = 0x6888 };
+#else
+enum { cull_exit = 0x6958 };
 #endif
 void buzz_job_6eba_spu_func_00002C00(spu_context*);
 void buzz_job_6eba_spu_func_0000C518(spu_context*);
@@ -128,20 +139,22 @@ static void compare_block(void (*entry)(spu_context*), void (*oracle)(spu_contex
     const unsigned expected_count=g_spu_pch_n;
     memset(g_spu_pch, 0, sizeof(g_spu_pch)); g_spu_pch_n=0;
 #endif
-    if (exit_pc == 0x6958) assert(steps > 2);
-    assert(g_spu_trampoline_fn == (exit_pc == 0x6958 ? oracle_func_00006958 : NULL));
+    if (exit_pc == cull_exit) assert(steps > 2);
+    assert(g_spu_trampoline_fn == (exit_pc == cull_exit ? oracle_func_00006958 : NULL));
     g_spu_trampoline_fn = NULL;
     const unsigned native_steps = run_until(&native, entry, exit_pc);
 #ifdef TEST_SPU_PURE_LOOPS
     assert(native_steps <= steps);
     assert(native.steps == reference.steps);
     assert(g_spu_pch_n == expected_count && !memcmp(expected_history,g_spu_pch,sizeof(g_spu_pch)));
-    if (exit_pc==0x6958 && !buzz_geometry_debug && !seed.int_enable && seed.gpr[15]._u32[0]>2)
-        assert(native_steps < steps); // The optimized loop really ran.
+    if (exit_pc == cull_exit && seed.gpr[15]._u32[0] > 2) {
+        if (buzz_geometry_debug || seed.int_enable) assert(native_steps == steps);
+        else assert(native_steps < steps);
+    }
 #else
     assert(native_steps == steps);
 #endif
-    assert(g_spu_trampoline_fn == (exit_pc == 0x6958 ? buzz_job_6eba_spu_func_00006958 : NULL));
+    assert(g_spu_trampoline_fn == (exit_pc == cull_exit ? buzz_job_6eba_spu_func_00006958 : NULL));
     g_spu_trampoline_fn = NULL;
     assert(memcmp(native.gpr, reference.gpr, sizeof(native.gpr)) == 0);
     assert(memcmp(native.ls, reference.ls, SPU_LS_SIZE) == 0);
@@ -159,18 +172,28 @@ static void test_geometry_loops(void)
     for (unsigned test = 0; test < 300; ++test) {
         const unsigned groups = test < 290 ? test % 17 + 1 : 255 + test - 290;
         seed.int_enable = test % 7 == 0;
+        seed.event_mask = 1;
         set_reg(0, 0x100);
         set_reg(30, 0u - (groups + 3)*64u);
         set_reg(6, test % 3);
+#ifdef BUZZ_STAGEF_UPDATE102
+        const unsigned in[] = {4, 7, 5, 3}, out[] = {17, 10, 9, 8};
+#else
         const unsigned in[] = {11, 8, 7, 3}, out[] = {4, 12, 10, 9};
+#endif
         for (unsigned lane = 0; lane < 4; ++lane) {
             set_reg(in[lane], 0xe800 + lane*16 + (groups + 3)*64u);
             set_reg(out[lane], 0xf800 + lane*16);
         }
         set_reg(26, 0x3f800000);
         set_reg(27, 0xbf800000);
+#ifdef BUZZ_STAGEF_UPDATE102
+        set_reg(50, 0x80000000u);
+        set_reg(51, 0x3f800000);
+#else
         set_reg(50, 64);
         set_reg(51, 0x80000000u);
+#endif
         for (unsigned reg = 52; reg <= 69; ++reg)
             set_reg(reg, (word() & 0x807fffffu) | 0x3f000000u);
         set_reg(70, 0);
@@ -185,13 +208,26 @@ static void test_geometry_loops(void)
         set_reg(10, 0xf800);
         set_reg(13, 0xe800);
         set_reg(15, groups);
+#ifdef BUZZ_STAGEF_UPDATE102
+        set_reg(6, 0xda00);
+        set_reg(39, 0xe800);
+        set_reg(66, 0xe900);
+#else
         set_reg(37, 0xe800);
-        set_reg(63, 6);
         set_reg(64, 0xe900);
+#endif
+        set_reg(63, 6);
         set_reg(81, 0xee00);
-        compare_block(buzz_job_6eba_spu_func_00006E08, oracle_func_00006E08, 0x6958);
+        compare_block(buzz_job_6eba_spu_func_00006E08, oracle_func_00006E08, cull_exit);
+#ifdef BUZZ_STAGEF_UPDATE102
+        compare_block(buzz_job_6eba_spu_func_00006920, oracle_func_00006920, cull_exit);
+#endif
     }
+#ifdef BUZZ_STAGEF_UPDATE102
+    puts("PASS Stage F: 900 full-state vertex and culling comparisons (1.02)");
+#else
     puts("PASS Stage F: 600 full-state vertex and culling comparisons");
+#endif
 }
 
 int main(int argc, char** argv)
@@ -228,8 +264,6 @@ int main(int argc, char** argv)
         compare(buzz_job_6eba_spu_func_00002C00, oracle_func_00002C00);
     }
     puts("PASS Stage F: 1200 matrix and normalization states against the scalar lift");
-#ifndef BUZZ_STAGEF_UPDATE102
     test_geometry_loops();
-#endif
     buzz_arm_fp_restore(saved);
 }

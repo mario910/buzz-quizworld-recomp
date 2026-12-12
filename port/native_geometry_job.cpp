@@ -34,6 +34,15 @@ extern int buzz_geometry_debug;
 #endif
 
 namespace {
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+constexpr int geometry_default_mode = 1;
+constexpr int maximum_geometry_mode = 1; // The update is audited through recorded I/O.
+constexpr bool geometry_setup_available = true;
+#else
+constexpr int geometry_default_mode = BUZZ_NATIVE_JOB_DEFAULT;
+constexpr int maximum_geometry_mode = 2;
+constexpr bool geometry_setup_available = BUZZ_GEOMETRY_JOB_NATIVE_SETUP_AVAILABLE;
+#endif
 using namespace buzz;
 // Private cache-line slots keep the d0a688b sharding. ++ reports a writer's
 // local total (an overflow-bin total after the inventory fills); quiescent
@@ -236,12 +245,12 @@ struct Init {
         const char* option = std::getenv("BUZZ_GEOMETRY_JOB_AUDIT");
         if (option && ((option[0] != '0' && option[0] != '1') || option[1])) std::abort();
         if (buzz_geometry_job_mode()) {
-            if (!BUZZ_GEOMETRY_JOB_NATIVE_SETUP_AVAILABLE || buzz_geometry_job_audit_enabled()) {
+            if (!geometry_setup_available || buzz_geometry_job_audit_enabled()) {
                 std::fprintf(stderr, "[geometry-job] native setup adapter unavailable, or AUDIT conflicts with JOB mode\n");
                 std::abort();
             }
             std::fprintf(stderr, "[geometry-job] mode=%d: native job driver, build default=%d\n",
-                         buzz_geometry_job_mode(), BUZZ_NATIVE_JOB_DEFAULT);
+                         buzz_geometry_job_mode(), geometry_default_mode);
             std::fprintf(stderr,"[geometry-job] MFC argument setup=%d\n",native_channel_setup);
             std::fprintf(stderr,"[geometry-job] profile=%s publication=%d commands=%d\n",
                 buzz_geometry_job_legacy_enabled()?"legacy-debug":"host-groups",
@@ -344,7 +353,7 @@ static int host_pipeline_group()
 #else
     static OptionCache enabled;
     return enabled.get([] { return raw_output_option("BUZZ_GEOMETRY_JOB_HOST_PIPELINE", 1,
-        BUZZ_GEOMETRY_JOB_NATIVE_SETUP_AVAILABLE && !buzz_geometry_job_legacy_enabled()); });
+        geometry_setup_available && !buzz_geometry_job_legacy_enabled()); });
 #endif
 }
 extern "C" int buzz_geometry_job_publication_enabled()
@@ -428,8 +437,14 @@ extern "C" void buzz_geometry_job_fallback_reason(const char* reason)
 }
 extern "C" void buzz_geometry_job_host_pipeline_result()
 {
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+    // The update's direct entry supplies the same execution evidence that
+    // the disc controller records for the whole-job replay check.
+    const auto count=++native_executed;
+#else
     static Counter completed;
     const auto count=++completed;
+#endif
     if(count<=4 || count%25000==0)
         std::fprintf(stderr,"[geometry-job/host-pipeline] native %llu (owner count;direct host data)\n",count);
 }
@@ -706,7 +721,7 @@ extern "C" int buzz_geometry_job_ring_enabled()
 }
 extern "C" void buzz_geometry_job_ring_result(unsigned frontier,int checked)
 {
-    const unsigned path=frontier==0?0:frontier==0x3dd0?1:frontier==0x4078?2:3;
+    const unsigned path=frontier==0?0:(frontier==0x3dd0 || frontier==0x3d68)?1:(frontier==0x4078 || frontier==0x4008)?2:3;
     if(path==3)std::abort();const auto total=++ring_counts[!!checked][path];
     const char* names[]={"return","retained-initial-report","retained-shared-report"};
     if(total==1 || total==256 || total%5000==0)std::fprintf(stderr,"[geometry-job/ring/%s] %s=%llu PASS\n",names[path],checked?"strict-full-state-io":"native-prefix",total);
@@ -995,8 +1010,8 @@ extern "C" int buzz_geometry_job_mode()
     return mode.get([] {
         buzz_ensure_runtime_defaults();
         const char* value = std::getenv("BUZZ_GEOMETRY_JOB");
-        if (!value) return BUZZ_NATIVE_JOB_DEFAULT;
-        if (value[0] < '0' || value[0] > '2' || value[1]) std::abort();
+        if (!value) return geometry_default_mode;
+        if (value[0] < '0' || value[0] > '0' + maximum_geometry_mode || value[1]) std::abort();
         return value[0] - '0';
     });
 }
@@ -1464,9 +1479,14 @@ extern "C" void buzz_geometry_job_audit_report()
         std::fprintf(stderr, "[geometry-job/index-publish] native=%llu fallback=%llu\n",
                      publication_native.load(), publication_fallback.load());
     if (buzz_geometry_job_mode())
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+        std::fprintf(stderr, "[geometry-job/update-host] mode=%d executed=%llu failed=%llu\n",
+                     buzz_geometry_job_mode(), native_executed.load(), failures.load());
+#else
         std::fprintf(stderr, "[geometry-job/native-outer] mode=%d attempted=%llu executed=%llu checked=%llu fallback=%llu failed=%llu\n",
                      buzz_geometry_job_mode(), native_attempted.load(), native_executed.load(),
                      native_compared.load(), native_fallback.load(), failures.load());
+#endif
     if (buzz_geometry_job_audit_enabled())
         std::fprintf(stderr, "[geometry-job-audit] checked=%llu drawn=%llu culled=%llu skipped=%llu failed=%llu\n",
                      checked.load(), drawn.load(), culled.load(), skipped.load(), failures.load());

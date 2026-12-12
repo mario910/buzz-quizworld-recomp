@@ -80,8 +80,9 @@ def arm64_adapters(analysis, disc, animation, image39_native):
         options.update(PORT_GEOMETRY_SOURCE=analysis / "native-geometry/phase3-host-arm64/spu_recomp.c",
                        PORT_GEOMETRY_HOST_NEON="ON")
     else:
-        python("tools/codegen/generate-geometry-stagef.py", "--arm64")
-        options["PORT_GEOMETRY_SOURCE"] = analysis / "stagef-geometry-arm64/spu_recomp.c"
+        python("tools/codegen/generate-geometry-stagef.py", "--arm64", "--update-host")
+        options.update(PORT_GEOMETRY_SOURCE=analysis / "stagef-geometry-arm64/spu_recomp.c",
+                       PORT_GEOMETRY_HOST_NEON="ON")
     if image39_native:
         python("tools/codegen/generate-image39-kernels.py")
         options["PORT_IMAGE39_SOURCE"] = analysis / "native-image39-kernels/spu_recomp.c"
@@ -113,7 +114,7 @@ def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_
     native_ppu = native_jobs and profile.adapter_family == "quizworld-eu100"
     if ppu_columns != "none" and not native_jobs:
         raise ValueError("PPU column kernels require --native-jobs.")
-    if not disc and (image39_fast or image39_native or geometry_cpu or geometry_zero_padding
+    if not disc and (image39_fast or image39_native or (geometry_cpu and not arm64_native) or geometry_zero_padding
                      or geometry_scalar_gather or geometry_index_cache):
         raise ValueError("The requested disc-specific geometry or image 39 adapter requires a 1.00 executable.")
     if geometry_cpu and not (native_jobs or arm64_native):
@@ -126,10 +127,10 @@ def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_
         raise ValueError("Zero vertex padding requires --native-jobs.")
     if audio_x86_rtz and not media_cpu:
         raise ValueError("Scoped x86 audio arithmetic requires --media-cpu.")
-    if media_cpu and not disc:
-        raise ValueError("Bundled audio kernels require a supported 1.00 executable.")
-    if arm64_animation and (not arm64_native or not disc):
-        raise ValueError("ARM64 animation requires --arm64-native and a supported 1.00 executable.")
+    if media_cpu and not disc and not arm64_native:
+        raise ValueError("Update audio kernels require --arm64-native.")
+    if arm64_animation and not arm64_native:
+        raise ValueError("ARM64 animation requires --arm64-native.")
     python("tools/codegen/generate-mstream-modules.py", "--dev-flash", paths["dev_flash"])
     python("tools/codegen/generate-native-completion.py")
     completion = json.loads((analysis / "native-completion/profile.json").read_text())["source"]
@@ -173,7 +174,8 @@ def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_
                     "PORT_IMAGE36_SOURCE", "PORT_IMAGE39_SOURCE", "PORT_IMAGE40_SOURCE")})
     options.update(desktop_options(native_ppu=native_ppu, native_records=native_jobs,
                                    studio=native_jobs and not native_ppu, completion=options["PORT_COMPLETION_SOURCE"],
-                                   ppu_columns=ppu_columns, media_cpu=media_cpu, video_cpu=arm64_native or native_jobs and not disc,
+                                   ppu_columns=ppu_columns, media_cpu=media_cpu, update_audio=not disc,
+                                   video_cpu=arm64_native or native_jobs and not disc,
                                    audio_x86_rtz=audio_x86_rtz, renderer_cpu=renderer_cpu,
                                    renderer_bundle=renderer_bundle, geometry_cpu=geometry_cpu,
                                    geometry_index_cache=geometry_index_cache))
@@ -254,8 +256,10 @@ def linux_build_defaults(profile):
 
 def macos_build_defaults(profile):
     disc = profile.adapter_family in ("quizworld-eu100", "quizworld-us100")
-    return dict(arm64_native=True, renderer_cpu=True, arm64_animation=disc,
-                geometry_cpu=disc, media_cpu=disc, renderer_bundle=True, image39_native=disc)
+    if not disc and profile.adapter_family != "quizworld-102-verified":
+        raise ValueError("No reviewed ARM64 adapters for this executable.")
+    return dict(arm64_native=True, renderer_cpu=True, arm64_animation=True,
+                geometry_cpu=True, media_cpu=True, renderer_bundle=True, image39_native=disc)
 
 
 def main():

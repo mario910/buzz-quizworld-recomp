@@ -50,7 +50,7 @@ inline bool geometry_host_index_codec_matches(const spu_context& c)
         {0xd9e0,{0x01010101,0x05050505,0x09090909,0x0d0d0d0d}},
         {0xda30,{0x04050607,0x08090a0b,0x0c0d0e0f,0x0c0d0e0f}}};
     for (const auto& table : tables) for (unsigned lane = 0; lane < 4; ++lane)
-        if (geometry_job_be32(c.ls + table.at + lane * 4) != table.word[lane]) return false;
+        if (geometry_job_be32(c.ls + geometry_table_lsa(table.at) + lane * 4) != table.word[lane]) return false;
     // The original two-triangle shuffle tables implement precisely these
     // four edge rules. Validate that definition, without using SPU shuffles
     // or copying their data-flow implementation into the host decoder.
@@ -78,7 +78,7 @@ inline bool geometry_host_index_codec_matches(const spu_context& c)
         return expected;
     }();
     // Compare all guest bytes on every call; no pointer-based admission cache.
-    return memcmp(c.ls + 0xd690, edge_tables.data(), edge_tables.size()) == 0;
+    return memcmp(c.ls + geometry_table_lsa(0xd690), edge_tables.data(), edge_tables.size()) == 0;
 }
 inline bool decode_geometry_host_indices_uncached(const spu_context& c, const GeometryJobEntry& e,
     GeometryHostIndexData& output, const char** reason = nullptr)
