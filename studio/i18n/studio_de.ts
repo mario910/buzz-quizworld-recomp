@@ -1828,8 +1828,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Kategorie %1 enthält nur Sonderfragen. Füge normale Fragen mit einer richtigen Textantwort hinzu.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Füge für das Finale in Kategorie %1 Fragen mit einer richtigen Antwort ohne Bilder, Videos oder Musik hinzu.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

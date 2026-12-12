@@ -1828,8 +1828,8 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Kategorija %1 sadrži samo posebna pitanja. Dodajte obična pitanja s jednim točnim tekstualnim odgovorom.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Za finale dodajte u kategoriju %1 pitanja s jednim točnim odgovorom bez slika, videozapisa ili glazbe.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

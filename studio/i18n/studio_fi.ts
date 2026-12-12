@@ -1828,8 +1828,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Luokka %1 sisältää vain erikoiskysymyksiä. Lisää tavallisia kysymyksiä, joissa on yksi oikea tekstivastaus.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Lisää luokkaan %1 finaalia varten kysymyksiä, joissa on yksi oikea vastaus eikä kuvia, videoita tai musiikkia.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

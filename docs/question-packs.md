@@ -350,15 +350,25 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   into the generated EDAT. This reads the matching language PAK directly from
   a disc dump or ISO (a selected GLOBALSCRIPTS.PAK needs its sibling language
   PAK). Studio does not modify either disc. The option is off by default.
-  The Polish source contains six themed intros per round, two music files
-  for All That Apply and one for Point Stealer. Only resources for included
-  round types are copied. The generated start scripts request the subject's
-  localised SDI on FMV stream 0 and use Quiz World's brief round setup after
-  playback. They restore the original intro on a stream error or timeout
-  (5 seconds to start, 45 seconds total). The round registrations select
-  `BQC-BL_ATA` and `BQC-BL_PS`. The recomp routes wildcard lookups for the
-  15 media names to the same DLC mount as the round scripts. This path has
-  export and simulated Lua coverage. Check playback and audio in a full match.
+  The Polish source supplies six themed films and a host narration per
+  round, a shared music bed, two All That Apply music files and one Point
+  Stealer track. Studio copies only resources for included types. With both
+  types enabled this means 18 unmodified files. For the selected themes
+  and Default, Studio also builds playable `BQC-MX_*.sdi` copies. FFmpeg mixes
+  the host voice and music bed to stereo ADX. Studio interleaves it with
+  the original video packets without re-encoding the picture. This avoids
+  contention with the previous round's music. This path expects the 300-frame
+  Quiz TV films and a Quiz World template with a stereo movie header.
+  The generated start scripts play the subject's localised SDI full screen
+  on FMV stream 0 and use Quiz World's brief round setup afterwards.
+  The wide Quiz TV studio display has different proportions. The script
+  falls back to the standard intro on video failure or timeout (5 seconds
+  to start, 45 seconds total). Round registrations select `BQC-BL_ATA`
+  and `BQC-BL_PS`. The recomp pins wildcard lookups for the films
+  and round loops to the DLC mount selected for the scripts.
+  Mixed plans require ordinary single-answer questions without pictures,
+  movies or music in each subject. With only media questions, Final
+  Countdown can stall on an empty question. Speech is allowed.
   Keep EDATs containing retail assets local.
 
 ## Limitations and debugging
@@ -367,9 +377,9 @@ To reproduce the Polish retail import test locally, set
 `BUZZ_TEST_POLISH_QUIZTV_USRDIR` to Quiz TV's extracted `PS3_GAME/USRDIR`
 and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's `PACK0100/POLPACK0100.PAK`.
 Run `studio_builder_test localPolishQuizTvRoundTrip` with Qt and FFmpeg on
-the path. It imports the music pack, selects 48 ordinary, 12 All That Apply
+the path. It imports the music pack, selects 48 ordinary (including 40 text-only), 12 All That Apply
 and 12 picture-answer questions, edits and reopens the project, then builds
-and installs it into a temporary runtime. It compares all 15 exported round
+and installs it into a temporary runtime. It compares all 18 exported round
 media files byte for byte with the language PAK. To keep that runtime for a match
 on the standard pack plan, set `BUZZ_TEST_KEEP_LOCAL_PACK=1`. The test does
 not install into your game. Do not publish the generated pack or project.
@@ -381,8 +391,9 @@ template for the installed game's language and use an isolated runtime:
    pool. Join with two buzzers. Keep the full plan and default question counts.
 2. In round three, select two correct answers on one buzzer and one correct
    answer on the other. Check the two score changes independently. On another
-   question toggle a wrong answer on and back off; leaving it on instead
-   should score zero for that player. Round four should return to ordinary
+   question select two correct answers, then toggle a wrong answer on and
+   back off. Expect +200. Leaving the wrong answer selected gives +100.
+   A wrong answer alone gives −100. Round four should return to ordinary
    questions (**Stop the Clock** in US English, **Zatrzymaj zegar** in
    Polish; internal round ID `TriggerFinger`), not repeat All That Apply.
 3. In round five, compare the overview and rotating pictures with the four

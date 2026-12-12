@@ -351,10 +351,38 @@ QMap<QString, QByteArray> pointStealerScripts(const QString &source) {
                                          "Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV."));
     return out;
 }
+QByteArray movieHeaderSource(Archive &archive, const QString &language, std::atomic_bool *cancel) {
+    const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
+    QByteArray movieTemplate;
+    for (auto it = archive.entries.lowerBound(prefix);
+         it != archive.entries.cend() && it.key().startsWith(prefix); ++it) {
+        checkCancelled(cancel);
+        if (!it.key().endsWith(".sdi") || !it.key().at(prefix.size()).isDigit())
+            continue;
+        auto sourceMovie = archive.read(it.key());
+        if (isMovieTemplate(sourceMovie)) {
+            movieTemplate = std::move(sourceMovie);
+            break;
+        }
+    }
+    if (movieTemplate.isEmpty())
+        fail(QCoreApplication::translate(
+            "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
+    return movieTemplate;
+}
+QByteArray quizTvTheme(const RoundFiles &f) {
+    const auto subject = f.ordinary.section('_', 1);
+    return subject == "music" ? "music"
+                           : subject == "sport" ? "sports"
+                           : subject == "movies" || subject == "tv" ? "TVCinema"
+                           : subject == "leisure" ? "Lifestyle" : "Knowledge";
+}
+
 // Read individual entries from the disc/PAK, not the entire language archive
 // (POL.PAK alone is nearly 1 GB). Only copy known round presentation assets.
 int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &language,
-                         bool multiple, bool pictures, std::atomic_bool *cancel) {
+                         bool multiple, bool pictures, const QString &ffmpeg, std::atomic_bool *cancel,
+                         Archive &archive, const QMap<int, RoundFiles> &files) {
     if (!multiple && !pictures)
         return 0;
     if (QFileInfo(source).isDir())
@@ -364,10 +392,23 @@ int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &l
     auto sourcePak = ps3::openGameLanguageArchive(source, language);
     if (!sourcePak)
         fail(QStringLiteral("--quiztv-round-media: cannot find GAME/%1.PAK in the Quiz TV source.").arg(language));
-    QSet<QString> wanted;
+    const QString bed = "global/audio/music/streamed/bqc-roundbumper.rsf";
+    QSet<QString> wanted{bed};
+    QMap<QString, QString> voices;
+    QMap<QString, QByteArray> audio;
+    QMap<QString, QString> films;
+    QList<QByteArray> themes{"Default"};
+    for (const auto &file : files) {
+        const auto theme = quizTvTheme(file);
+        if (!themes.contains(theme))
+            themes.append(theme);
+    }
     for (const QString &suffix : {QStringLiteral("ATA"), QStringLiteral("PS")}) {
         if (suffix == "ATA" ? !multiple : !pictures)
             continue;
+        voices[suffix] = language.toLower() + "/audio/commentary/ondemand/" +
+                         (suffix == "ATA" ? "90239450000.rsf" : "90239190000.rsf");
+        wanted.insert(voices[suffix]);
         for (const auto *theme : {"Default", "Knowledge", "Lifestyle", "Music", "Sports", "TVCinema"})
             wanted.insert(QString("%1/VIDEO/BQC-RB_%2_%3.sdi").arg(language, theme, suffix).toLower());
         wanted.insert(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_%1.rsf").arg(suffix).toLower());
@@ -379,11 +420,27 @@ int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &l
         if (!wanted.remove(it.key().toLower()))
             continue;
         checkCancelled(cancel);
-        writer.add(it.key(), sourcePak->read(it.key()));
+        const auto data = sourcePak->read(it.key());
+        if (it.key().toLower() == bed || voices.values().contains(it.key().toLower()))
+            audio.insert(it.key().toLower(), data);
+        if (it.key().endsWith(".sdi", Qt::CaseInsensitive))
+            films.insert(it.key().toLower(), it.key());
+        writer.add(it.key(), data);
         ++copied;
     }
     if (!wanted.isEmpty())
         fail(QStringLiteral("--quiztv-round-media: missing %1").arg(QStringList(wanted.values()).join(", ")));
+    const auto model = movieHeaderSource(archive, language, cancel);
+    for (auto it = voices.cbegin(); it != voices.cend(); ++it) {
+        const auto adx = quizTvIntroMusic(audio[bed], audio[it.value()], ffmpeg, cancel);
+        for (const auto &theme : themes) {
+            checkCancelled(cancel);
+            const auto tail = QString("_%1_%2.sdi").arg(QString::fromLatin1(theme), it.key());
+            const auto prefix = language + "/VIDEO/BQC-";
+            const auto film = sourcePak->read(films.value((prefix + "RB" + tail).toLower()));
+            writer.add(prefix + "MX" + tail, quizTvMovie(film, adx, model));
+        }
+    }
     return copied;
 }
 // Lua source run at registration: registers the extra round types and adds them
@@ -463,11 +520,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
 QByteArray quizTvIntro(const QByteArray &suffix, const QMap<int, RoundFiles> &files) {
     QByteArray lua = "local themes = {\n";
     for (const auto &f : files) {
-        const auto subject = f.ordinary.section('_', 1);
-        const QByteArray theme = subject == "music" ? "music"
-                               : subject == "sport" ? "sports"
-                               : subject == "movies" || subject == "tv" ? "TVCinema"
-                               : subject == "leisure" ? "Lifestyle" : "Knowledge";
+        const auto theme = quizTvTheme(f);
         for (const auto &file : {f.ordinary, f.allThatApply, f.pictureAnswers})
             if (!file.isEmpty())
                 lua += "  ['" + file.toLatin1() + "'] = '" + theme + "',\n";
@@ -481,7 +534,7 @@ local function playQuizTvIntro()
           GetTimeNow and GetTimeDifferenceSecondsNow) then return false end
   local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
   local theme = themes[string.lower(file or '')] or 'Default'
-  local movie = 'BQC-RB_' .. theme .. '_' .. suffix .. '.sdi'
+  local movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
   Video.SetScreensToFmv()
   Video.OpenStreamLocalised(0, movie)
   Video.PlayStream(0)
@@ -684,7 +737,15 @@ startScript = function()
   local introduction, questionLoop = body(intro), body(play)
   coroutineScript = coroutine.create(function()
     introduction()
+    -- The imported start passes nil for Quiz World's asset-stage flag.
+    -- The steal camera expects the rotated stage, including the lit podiums.
+    Mix_Studio.RotateStageForAssets()
     questionLoop()
+    Host.DisableIdling()
+    Host.SetToDefaultPosition()
+    Mix_Studio.RotatePodiumsToFaceAudience()
+    Host.RotateStageOut()
+    CameraAngles.ReturnFromAssetCamera()
   end)
 end
 )lua";
@@ -1049,21 +1110,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         };
         if (!moviePaths.isEmpty()) {
             const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
-            QByteArray movieTemplate;
-            for (auto it = archive.entries.lowerBound(prefix);
-                 it != archive.entries.cend() && it.key().startsWith(prefix); ++it) {
-                checkCancelled(cancel);
-                if (!it.key().endsWith(".sdi") || !it.key().at(prefix.size()).isDigit())
-                    continue;
-                auto sourceMovie = archive.read(it.key());
-                if (isMovieTemplate(sourceMovie)) {
-                    movieTemplate = std::move(sourceMovie);
-                    break;
-                }
-            }
-            if (movieTemplate.isEmpty())
-                fail(QCoreApplication::translate(
-                    "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
+            const auto movieTemplate = movieHeaderSource(archive, language, cancel);
             QHash<QString, QString> invalidMovies;
             for (qsizetype i = 0; i < moviePaths.size(); ++i) {
                 checkCancelled(cancel);
@@ -1161,9 +1208,6 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             fail(QCoreApplication::translate("PackBuilder",
                                              "Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach."));
         QMap<QString, QByteArray> quizTvScripts;
-        if (request.includeQuizTvRoundMedia)
-            result.quizTvRoundMediaFiles = copyQuizTvRoundMedia(writer, request.quizTvSource, language,
-                                                                hasAllThatApply, !pictureAnswerQuestions.isEmpty(), cancel);
         QTemporaryDir overviews;
         if (!pictureAnswerQuestions.isEmpty()) {
             quizTvScripts = pointStealerScripts(request.quizTvSource);
@@ -1188,12 +1232,13 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             roots.insert(q.subjectId);
         for (int root : roots)
             if (std::none_of(questions.begin(), questions.end(), [&](const Question &q) {
-                    return q.subjectId == root && !q.pictureAnswers() && !q.allThatApply();
+                    return q.subjectId == root && !q.pictureAnswers() && !q.allThatApply() &&
+                           ((!hasAllThatApply && pictureAnswerQuestions.isEmpty()) ||
+                            (q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty()));
                 }))
                 fail(QCoreApplication::translate(
                          "PackBuilder",
-                         "Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną "
-                         "poprawną odpowiedzią tekstową.")
+                         "Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.")
                          .arg(cats[root].name));
         auto usedRoots = roots.values();
         std::sort(usedRoots.begin(), usedRoots.end(), [&](int a, int b) {
@@ -1374,6 +1419,10 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
         QVector<Call> registration{Call{{"IncludeScript"}, {"Generated/QuestionCategories"}}};
+        if (request.includeQuizTvRoundMedia)
+            result.quizTvRoundMediaFiles = copyQuizTvRoundMedia(
+                writer, request.quizTvSource, language, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
+                ffmpeg, cancel, archive, files);
         // Round types the Quiz World plans lack (Lua source; the title compiles it).
         if (hasAllThatApply || !pictureAnswerQuestions.isEmpty()) {
             entries << qMakePair(gen + "/buzzroutes" + dir.right(4) + ".clu", routeManifest(dir, files));

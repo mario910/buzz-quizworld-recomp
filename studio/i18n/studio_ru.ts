@@ -1828,8 +1828,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Категория %1 содержит только специальные вопросы. Добавьте обычные вопросы с одним правильным текстовым ответом.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Для финала добавьте в категорию %1 вопросы с одним правильным ответом без изображений, видео и музыки.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

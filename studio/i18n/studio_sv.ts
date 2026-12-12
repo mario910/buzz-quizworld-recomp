@@ -1828,8 +1828,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Kategori %1 innehåller bara specialfrågor. Lägg till vanliga frågor med ett rätt textsvar.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Lägg till frågor med ett rätt svar utan bilder, video eller musik i kategori %1 för finalen.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

@@ -1828,8 +1828,8 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>La categoría %1 solo contiene preguntas especiales. Añade preguntas normales con una única respuesta de texto correcta.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Para la final, añade a la categoría %1 preguntas con una sola respuesta correcta, sin imágenes, vídeos ni música.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

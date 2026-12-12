@@ -1828,8 +1828,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>La categoria %1 contiene solo domande speciali. Aggiungi domande normali con una sola risposta testuale corretta.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Per la finale, aggiungi alla categoria %1 domande con una sola risposta corretta, senza immagini, video o musica.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

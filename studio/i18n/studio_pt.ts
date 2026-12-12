@@ -1828,8 +1828,8 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>A categoria %1 contém apenas perguntas especiais. Adicione perguntas normais com uma única resposta de texto correta.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Para a final, adiciona à categoria %1 perguntas com uma única resposta certa, sem imagens, vídeos ou música.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

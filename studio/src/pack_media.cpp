@@ -380,11 +380,7 @@ QByteArray unwrapWem(const QByteArray &bytes) {
     put(result, body.size(), 4);
     return result + body;
 }
-QByteArray previewAudioWave(const QString &path) {
-    const auto bytes = readFile(path);
-    if (path.endsWith(".wem", Qt::CaseInsensitive))
-        return unwrapWem(bytes);
-
+static QByteArray rsfWave(const QByteArray &bytes) {
     QByteArray frames;
     int channels = 1, frameSize = 152;
     if (isLegacyRsfSpeech(bytes)) {
@@ -397,18 +393,20 @@ QByteArray previewAudioWave(const QString &path) {
             u32(bytes, 16, true) != quint32(frameSize) || length + 32ull != quint64(bytes.size()))
             fail(QCoreApplication::translate("PackBuilder", "Nieprawidłowy plik nagrania RSF."));
         frames = bytes.mid(32);
-    } else if (!bytes.isEmpty() && quint8(bytes[0]) == 6) {
+    } else if (bytes.size() >= 32 && bytes[2] == 2 && (bytes[0] == 5 || bytes[0] == 6)) {
         constexpr qsizetype blockSize = 65536, headerSize = 32;
-        if (!isStreamedMusic(bytes) || bytes.size() % blockSize)
+        if ((bytes[0] == 6 && !isStreamedMusic(bytes)) || bytes.size() % blockSize ||
+            bytes.size() > maxMusicBytes || u16(bytes, 4, true) != 48000 || u32(bytes, 20, true) > bytes.size())
             fail(QCoreApplication::translate("PackBuilder", "Plik klipu muzycznego RSF jest uszkodzony."));
         channels = 2;
-        frameSize = 384;
+        frameSize = bytes[0] == 5 ? 304 : 384;
         const auto length = u32(bytes, 20, true);
         frames.reserve(length);
         for (qsizetype start = 0; start < bytes.size(); start += blockSize) {
             // Each 64 KiB chunk has its own header, ATRAC3 frames and trailing padding.
             const auto size = u32(bytes, start + 8, true);
-            if (bytes[start] != 6 || !size || size % frameSize || size > blockSize - headerSize ||
+            if (bytes[start] != bytes[0] || u32(bytes, start + 16, true) != quint32(frameSize) ||
+                !size || size % frameSize || size > blockSize - headerSize ||
                 frames.size() + size > length)
                 fail(QCoreApplication::translate("PackBuilder", "Plik klipu muzycznego RSF jest uszkodzony."));
             frames.append(bytes.constData() + start + headerSize, size);
@@ -433,6 +431,83 @@ QByteArray previewAudioWave(const QString &path) {
     QByteArray result("RIFF");
     put(result, body.size(), 4);
     return result + body;
+}
+QByteArray previewAudioWave(const QString &path) {
+    const auto bytes = readFile(path);
+    return path.endsWith(".wem", Qt::CaseInsensitive) ? unwrapWem(bytes) : rsfWave(bytes);
+}
+
+// Quiz TV plays a separate music bed and localised host voice over the silent
+// SDI. Quiz World selects host lines through its own commentary database, so
+// keep the disc originals and render one deterministic intro cue for its mixer.
+QByteArray quizTvIntroMusic(const QByteArray &bed, const QByteArray &voice, const QString &ffmpeg,
+                            const std::atomic_bool *cancel) {
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        fail(temp.errorString());
+    auto wave = [&](const QString &name, const QByteArray &rsf) {
+        const auto data = rsfWave(rsf);
+        QFile file(temp.filePath(name));
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size())
+            fail(file.errorString());
+        return file.fileName();
+    };
+    const auto out = temp.filePath("intro.adx");
+    runMedia(ffmpeg, {"-v", "error", "-nostdin", "-y", "-i", wave("bed.wav", bed),
+                      "-i", wave("voice.wav", voice), "-filter_complex",
+                      "[0:a]volume=0.65[m];[1:a]pan=stereo|c0=c0|c1=c0,volume=0.78[v];"
+                      "[m][v]amix=inputs=2:duration=longest:normalize=0,apad",
+                      "-ac", "2", "-ar", "48000", "-t", "10.01", "-c:a", "adpcm_adx",
+                      "-f", "adx", out}, cancel, out);
+    return readFile(out);
+}
+// Insert ADX packets into the silent Quiz TV movie. Keep the original video
+// PES payloads and timestamps. The QW music channel can still be occupied by
+// the previous round when the film starts, so play both streams on FMV 0.
+QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model) {
+    validateSdi(film);
+    const int block = MoviePackSize;
+    const auto count = u32(film, 52, true);
+    if (!isMovieTemplate(model) || count != 300 || u32(film, 28, true) != MovieFps ||
+        u32(film, 36, true) != 80 || u32(film, 40, true) != block ||
+        u32(film, 80, true) != 4 * block || film.size() % block ||
+        film.mid(film.size() - block, 4) != QByteArray::fromHex("000001b9"))
+        fail(QStringLiteral("Unsupported Quiz TV intro SDI layout"));
+    const int base = u32(model, 40, true);
+    auto header = film.left(block);
+    header.replace(4, 8, model.mid(4, 8));
+    header.replace(56, 8, model.mid(56, 8));
+    auto stream = model.mid(base, block) + film.mid(block, 3 * block);
+    const auto mux = u32(stream, 8, true) & 0xffffff;
+    // Use the template's audio descriptor, retaining the film's video metadata.
+    const int info = 2 * block;
+    stream.replace(info + 0xb0, 2, model.mid(base + info + 0xb0, 2));
+    stream.replace(info + 0xb8, 4, stream.mid(info + 0xbc, 4));
+    stream.replace(info + 0x200, 64, model.mid(base + info + 0x200, 64));
+    const auto end = int(film.size()) - block;
+    int a = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const int first = u32(film, 80 + 4 * i, true);
+        const int next = i + 1 == count ? end : int(u32(film, 84 + 4 * i, true));
+        if (first < 4 * block || first >= next || next > end || first % block || next % block)
+            fail(QStringLiteral("Invalid Quiz TV frame index"));
+        while (a < audio.size()) {
+            const quint64 pts = quint64(a / AdxPairBytes) * AdxPairSamples * 90000 / 48000;
+            if (pts > i * 3003ull && i + 1 < count)
+                break;
+            const int len = std::min(AudioChunk, int(audio.size() - a));
+            appendMoviePes(stream, 0xc0, QByteArray::fromHex("4004") + timestamp(0x20, pts),
+                           QByteArrayView(audio).sliced(a, len), mux);
+            a += len;
+        }
+        patch(header, 80 + i * 4, block + stream.size(), 4, true);
+        for (int p = first; p < next; p += block)
+            appendMoviePack(stream, film.mid(p + 12, block - 12), mux);
+    }
+    stream += film.right(block);
+    patch(header, 48, block + stream.size(), 4, true);
+    patch(header, 76, sdiChecksum(header), 4, true);
+    return header + stream;
 }
 namespace {
 QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain, bool music,

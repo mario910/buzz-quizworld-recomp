@@ -532,9 +532,10 @@ answer is correct. Reimport the disc or rebuild from the original project
 to recover these questions from older exports.
 
 In All That Apply, press each colour you want to select; press it again to
-deselect. You can leave some correct answers unselected and still earn points
-for the ones you picked. If any incorrect answer is still selected when time
-runs out, you earn no points for that question. In Point Stealer, press the
+deselect. When time runs out, each selected correct answer adds 100 points
+and each selected wrong answer subtracts 100. Unselected answers have no effect.
+Two correct choices and one wrong choice earn 100 points. A single wrong choice
+costs 100 points. In Point Stealer, press the
 red Buzz button while the correct picture is on screen. When asked whom to
 steal from, press the colour of the rival's lit podium on that same buzzer.
 The colours follow **studio seat order**, not scoreboard rank: blue, orange,
@@ -545,9 +546,13 @@ your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste
 the disc root). Picture-answer rounds require that source for their scripts.
 To include the original round intro films and music, tick **Copy round videos
 and music from Quiz TV (local use only)**. It is unchecked by default.
-Build with the matching language PAK available. The pack requests the Quiz TV
+Build with FFmpeg and the matching language PAK available. Studio copies the
+original films, music and host lines and mixes the narration with the intro
+music for playback. The pack requests the Quiz TV
 theme music and plays the subject's intro film through Quiz World's movie player.
 If the stream fails or times out, the script requests the standard introduction.
+For a mixed pack, include ordinary questions with one correct answer and
+no pictures, movies or music in every subject for Final Countdown.
 Use a matching recomp build for the DLC media lookup. Keep packs containing
 retail scripts or media local.
 

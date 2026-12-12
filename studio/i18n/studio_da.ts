@@ -1828,8 +1828,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Kategori %1 indeholder kun specialspørgsmål. Tilføj almindelige spørgsmål med ét rigtigt tekstsvar.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Føj spørgsmål med ét rigtigt svar uden billeder, video eller musik til kategori %1 til finalen.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

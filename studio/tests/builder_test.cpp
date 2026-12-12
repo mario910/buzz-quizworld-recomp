@@ -233,6 +233,28 @@ class BuilderTest final : public QObject {
                QByteArray(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
     }
 
+    QByteArray syntheticMovieTemplate() const {
+        QByteArray movieTemplate(5 * 2048, '\0');
+        const QVector<int> header = {0, 48000, 2, 0xa00, 640, 368, 640 * 368, 29970, 6000000,
+                                     0x50, 2048, 2048, int(movieTemplate.size()), 0, 1601, 12808};
+        for (int i = 0; i < header.size(); ++i)
+            patch(movieTemplate, i * 4, header[i], 4, true);
+        movieTemplate.replace(64, 8, "SDIVIDEO");
+        auto checksumInput = movieTemplate.left(0x4c);
+        checksumInput.replace(56, 4, movieTemplate.mid(60, 4));
+        checksumInput.replace(60, 4, movieTemplate.mid(56, 4));
+        patch(movieTemplate, 76, crc32(checksumInput) ^ 0xffffffffu ^ 0xfabcdef7u, 4, true);
+        for (int i = 0; i < 4; ++i)
+            movieTemplate.replace((i + 1) * 2048, 12, QByteArray::fromHex("000001ba2100010001882705"));
+        movieTemplate.replace(2048 + 12, 15, QByteArray::fromHex("000001bb00098827050620ffc0c004"));
+        movieTemplate.replace(4096 + 12, 15, QByteArray::fromHex("000001bb00098827050221ffe0e02e"));
+        movieTemplate.replace(6144 + 12, 6, QByteArray::fromHex("000001bf07ee"));
+        movieTemplate.replace(6144 + 32, 12, "SofdecStream");
+        movieTemplate.replace(8192 + 12, 6, QByteArray::fromHex("000001bf07ee"));
+        movieTemplate.replace(8192 + 18, 7, "CRITAGS");
+        return movieTemplate;
+    }
+
   private slots:
     // Opt-in acceptance fixture: never fetch or check in game assets. With the
     // keep flag set, the resulting ordinary (not forced-plan) pack is playable.
@@ -247,10 +269,16 @@ class BuilderTest final : public QObject {
         studio::Document doc;
         doc.title = QStringLiteral("Muzyka - Quiz TV");
         doc.language = "pl";
-        int counts[3]{};
+        int counts[3]{}, clips = 0;
         for (auto q : imported.document.questions) {
             const int kind = q.pictureAnswers() ? 2 : q.allThatApply() ? 1 : 0;
             if (counts[kind] >= (kind == 0 ? 48 : 12) || !studio::preflightBuildProblem(q).isEmpty()) continue;
+            // The first ordinary records on this disc all require media.
+            // Include the text questions required by the pack finale too.
+            if (kind == 0 && (!q.image.isEmpty() || !q.video.isEmpty() || !q.music.isEmpty())) {
+                if (clips >= 8) continue;
+                ++clips;
+            }
             if (kind == 2) {
                 QCOMPARE(q.answerImages.size(), 4);
                 for (const auto &image : q.answerImages) QVERIFY(!QImage(image).isNull());
@@ -295,17 +323,25 @@ class BuilderTest final : public QObject {
         const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
         QCOMPARE(built.questions, 72);
-        QCOMPARE(built.quizTvRoundMediaFiles, 15);
+        QCOMPARE(built.quizTvRoundMediaFiles, 18);
         Archive originalMedia(source + "/GAME/POL.PAK");
         Archive exported(built.path);
         int matched = 0;
         for (const auto &name : exported.entries.keys()) {
-            if (!name.startsWith("POL/VIDEO/BQC-RB_") && !name.startsWith("Global/Audio/MUSIC/STREAMED/BQC-BL_"))
+            if (!name.startsWith("POL/VIDEO/BQC-RB_") && !name.startsWith("Global/Audio/MUSIC/STREAMED/BQC-B") &&
+                !name.startsWith("POL/AUDIO/COMMENTARY/ONDEMAND/") && !name.endsWith("/BQC-RoundBumper.rsf"))
                 continue;
             QVERIFY(exported.read(name) == originalMedia.read(name));
             ++matched;
         }
-        QCOMPARE(matched, 15);
+        QCOMPARE(matched, 18);
+        for (const auto *suffix : {"ATA", "PS"}) {
+            const auto intro = exported.read(QString("POL/VIDEO/BQC-MX_music_%1.sdi").arg(suffix));
+            validateSdi(intro);
+            QCOMPARE(u32(intro, 4, true), 48000u);
+            QCOMPARE(u32(intro, 8, true), 2u);
+            QCOMPARE(u32(intro, 52, true), 300u);
+        }
         QCOMPARE(built.skipped, 0);
         const auto design = Archive(built.path).read("POL/SCRIPTS/GENERATED/buzzroundtypes.clu");
         QVERIFY(design.contains("'BQC-BL_PS'"));
@@ -1338,32 +1374,71 @@ class BuilderTest final : public QObject {
         // Round presentation is opt-in. A streamed ISO language PAK must not
         // leak ordinary game assets or the other round's media into the EDAT.
         QCOMPARE(result.quizTvRoundMediaFiles, 0);
-        Entries media;
-        const auto syntheticSdi = Archive(req.templatePath).read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
-        for (const auto *theme : {"Default", "Knowledge", "Lifestyle", "music", "sports", "TVCinema"})
-            media << qMakePair(QString("ENG/VIDEO/BQC-RB_%1_ATA.sdi").arg(theme), syntheticSdi);
-        media << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_ATA.rsf"), QByteArray("music"))
-              << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_ATA_Clock.rsf"), QByteArray("clock"));
-        const auto other = QStringLiteral("ENG/VIDEO/BQC-RB_Default_PS.sdi");
-        const auto langPak = temp.filePath("ENG.PAK");
-        auto allMedia = media;
-        allMedia << qMakePair(other, QByteArray("other"));
-        writeArchive(langPak, allMedia);
-        req.quizTvSource = temp.filePath("quiztv.iso");
-        QVERIFY(write(req.quizTvSource, isoImage({{"PS3_GAME/USRDIR/GAME/ENG.PAK", bytes(langPak)}})));
-        req.includeQuizTvRoundMedia = true;
-        req.outputDirectory = temp.filePath("with-media");
-        const auto withMedia = studio::buildPack(req);
-        QVERIFY2(withMedia.ok(), qPrintable(withMedia.error));
-        QCOMPARE(withMedia.quizTvRoundMediaFiles, 8);
-        Archive dlc(withMedia.path);
-        QVERIFY(!dlc.entries.contains(other));
-        const QString wrapper = "ENG/SCRIPTS/buzzallthatapplyroundstart.clu";
-        QVERIFY(!archive.read(wrapper).contains("OpenStreamLocalised"));
-        QVERIFY(dlc.read(wrapper).contains("Video.OpenStreamLocalised(0, movie)"));
-        QVERIFY(dlc.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("'BQC-BL_ATA'"));
-        for (const auto &entry : media)
-            QCOMPARE(dlc.read(entry.first), entry.second);
+        if (!req.ffmpeg.isEmpty()) {
+            auto noFinal = req;
+            noFinal.outputDirectory = temp.filePath("no-final");
+            const auto still = temp.filePath("ordinary.png");
+            QImage canvas(64, 64, QImage::Format_RGB32);
+            canvas.fill(Qt::blue);
+            QVERIFY(canvas.save(still));
+            for (auto &q : noFinal.document.questions)
+                if (!q.allThatApply())
+                    q.image = still;
+            const auto rejected = studio::buildPack(noFinal);
+            QVERIFY2(rejected.error.contains("Do finału"), qPrintable(rejected.error));
+
+            Entries media;
+            media << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-RoundBumper.rsf"),
+                               encodeStreamedMusicPcm(QByteArray(48000, '\0')))
+                  << qMakePair(QString("ENG/AUDIO/COMMENTARY/ONDEMAND/90239450000.rsf"), silentSpeech());
+            const auto model = syntheticMovieTemplate();
+            Archive stock(req.templatePath);
+            Entries files;
+            for (const auto &path : stock.entries.keys())
+                files << qMakePair(path, stock.read(path));
+            files << qMakePair(QString("ENG/QUESTIONASSETS/VIDEO/1000001.sdi"), model);
+            req.templatePath = temp.filePath("with-video.pak");
+            writeArchive(req.templatePath, files);
+            auto syntheticSdi = model.left(2048) + model.mid(4096);
+            for (int i = 0; i < 300; ++i) {
+                patch(syntheticSdi, 80 + 4 * i, syntheticSdi.size(), 4, true);
+                syntheticSdi += QByteArray::fromHex("000001ba").leftJustified(2048, 0);
+            }
+            syntheticSdi += QByteArray::fromHex("000001b9").leftJustified(2048, 0);
+            patch(syntheticSdi, 48, syntheticSdi.size(), 4, true);
+            patch(syntheticSdi, 52, 300, 4, true);
+            syntheticSdi.replace(56, 8, QByteArray(8, 0));
+            patch(syntheticSdi, 76, crc32(syntheticSdi.left(76)) ^ 0xffffffffu ^ 0xfabcdef7u, 4, true);
+            for (const auto *theme : {"Default", "Knowledge", "Lifestyle", "music", "sports", "TVCinema"})
+                media << qMakePair(QString("ENG/VIDEO/BQC-RB_%1_ATA.sdi").arg(theme), syntheticSdi);
+            media << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_ATA.rsf"), QByteArray("music"))
+                  << qMakePair(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_ATA_Clock.rsf"), QByteArray("clock"));
+            const auto other = QStringLiteral("ENG/VIDEO/BQC-RB_Default_PS.sdi");
+            const auto langPak = temp.filePath("ENG.PAK");
+            auto allMedia = media;
+            allMedia << qMakePair(other, QByteArray("other"));
+            writeArchive(langPak, allMedia);
+            req.quizTvSource = temp.filePath("quiztv.iso");
+            QVERIFY(write(req.quizTvSource, isoImage({{"PS3_GAME/USRDIR/GAME/ENG.PAK", bytes(langPak)}})));
+            req.includeQuizTvRoundMedia = true;
+            req.outputDirectory = temp.filePath("with-media");
+            const auto withMedia = studio::buildPack(req);
+            QVERIFY2(withMedia.ok(), qPrintable(withMedia.error));
+            QCOMPARE(withMedia.quizTvRoundMediaFiles, 10);
+            Archive dlc(withMedia.path);
+            QVERIFY(!dlc.entries.contains(other));
+            const auto intro = dlc.read("ENG/VIDEO/BQC-MX_Default_ATA.sdi");
+            validateSdi(intro);
+            QCOMPARE(u32(intro, 8, true), 2u);
+            QCOMPARE(intro.mid(5 * 2048 + 12, 4), QByteArray::fromHex("000001c0"));
+            QVERIFY(!dlc.entries.contains("ENG/VIDEO/BQC-MX_Default_PS.sdi"));
+            const QString wrapper = "ENG/SCRIPTS/buzzallthatapplyroundstart.clu";
+            QVERIFY(!archive.read(wrapper).contains("OpenStreamLocalised"));
+            QVERIFY(dlc.read(wrapper).contains("Video.OpenStreamLocalised(0, movie)"));
+            QVERIFY(dlc.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("'BQC-BL_ATA'"));
+            for (const auto &entry : media)
+                QCOMPARE(dlc.read(entry.first), entry.second);
+        }
 
         // Picture answers need the user's Quiz TV round scripts.
         auto pictures = request(temp.path());
@@ -1925,24 +2000,7 @@ class BuilderTest final : public QObject {
         QVERIFY(temp.isValid());
         auto req = request(temp.filePath("out"));
         // Synthetic SDI metadata and a generated clip: no game media in this test.
-        QByteArray movieTemplate(5 * 2048, '\0');
-        const QVector<int> header = {0, 48000, 2, 0xa00, 640, 368, 640 * 368, 29970, 6000000,
-                                     0x50, 2048, 2048, int(movieTemplate.size()), 0, 1601, 12808};
-        for (int i = 0; i < header.size(); ++i)
-            patch(movieTemplate, i * 4, header[i], 4, true);
-        movieTemplate.replace(64, 8, "SDIVIDEO");
-        auto checksumInput = movieTemplate.left(0x4c);
-        checksumInput.replace(56, 4, movieTemplate.mid(60, 4));
-        checksumInput.replace(60, 4, movieTemplate.mid(56, 4));
-        patch(movieTemplate, 76, crc32(checksumInput) ^ 0xffffffffu ^ 0xfabcdef7u, 4, true);
-        for (int i = 0; i < 4; ++i)
-            movieTemplate.replace((i + 1) * 2048, 12, QByteArray::fromHex("000001ba2100010001882705"));
-        movieTemplate.replace(2048 + 12, 15, QByteArray::fromHex("000001bb00098827050620ffc0c004"));
-        movieTemplate.replace(4096 + 12, 15, QByteArray::fromHex("000001bb00098827050221ffe0e02e"));
-        movieTemplate.replace(6144 + 12, 6, QByteArray::fromHex("000001bf07ee"));
-        movieTemplate.replace(6144 + 32, 12, "SofdecStream");
-        movieTemplate.replace(8192 + 12, 6, QByteArray::fromHex("000001bf07ee"));
-        movieTemplate.replace(8192 + 18, 7, "CRITAGS");
+        const auto movieTemplate = syntheticMovieTemplate();
         QVERIFY(isMovieTemplate(movieTemplate));
         Archive stock(req.templatePath);
         Entries files;

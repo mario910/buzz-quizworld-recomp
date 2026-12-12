@@ -109,6 +109,8 @@ int main(){
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,4097)==4097);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==4097&&vm_read32(h+0x504)==0xffff);
     assert(resolve("BuzzAllThatApplyRoundStart.clu",312,6,312)==312);
+    assert(resolve("BQC-MX_music_ATA.sdi",0xffff,15,4097)==4097);
+    assert(resolve("BQC-MX_Default_PS.sdi",0xffff,15,4097)==4097);
     assert(resolve("BQC-RB_music_ATA.sdi",0xffff,5,4097)==4097);
     assert(resolve("BQC-BL_ATA_Clock.rsf",0xffff,8,4097)==4097);
     assert(resolve("BQC-BL_PS.rsf",312,8,312)==312);

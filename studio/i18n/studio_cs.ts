@@ -1828,8 +1828,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Kategorie %1 obsahuje jen speciální otázky. Přidejte běžné otázky s jednou správnou textovou odpovědí.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Pro finále přidejte do kategorie %1 otázky s jednou správnou odpovědí bez obrázků, videí a hudby.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

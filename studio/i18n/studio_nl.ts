@@ -1828,8 +1828,8 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Kategoria %1 ma tylko pytania specjalne. Dodaj do niej zwykłe pytania z jedną poprawną odpowiedzią tekstową.</source>
-            <translation>Categorie %1 bevat alleen speciale vragen. Voeg gewone vragen met één juist tekstantwoord toe.</translation>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Voeg voor de finale aan categorie %1 vragen met één juist antwoord toe, zonder afbeeldingen, video's of muziek.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

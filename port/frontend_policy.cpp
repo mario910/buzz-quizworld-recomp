@@ -187,7 +187,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
 static bool quiz_tv_media(const char* name){
     if(!strcmp(name,"bqc-bl_ata.rsf") || !strcmp(name,"bqc-bl_ata_clock.rsf") ||
        !strcmp(name,"bqc-bl_ps.rsf"))return true;
-    if(strncmp(name,"bqc-rb_",7))return false;
+    if(strncmp(name,"bqc-rb_",7) && strncmp(name,"bqc-mx_",7))return false;
     const char* theme=name+7;
     const char* suffix=strchr(theme,'_');
     if(!suffix || (strcmp(suffix,"_ata.sdi") && strcmp(suffix,"_ps.sdi")))return false;

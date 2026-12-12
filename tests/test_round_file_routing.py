@@ -66,7 +66,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                     Video = {
                       SetScreensToFmv=function() fmv=true end,
                       OpenStreamLocalised=function(i, movie)
-                        assert(fmv and i==0 and movie=='BQC-RB_music_PS.sdi')
+                        assert(fmv and i==0 and movie=='BQC-MX_music_PS.sdi')
                       end,
                       PlayStream=function(i) assert(i==0) end,
                       IsStreamDisplaying=function() return mode~='timeout' and tick>=1 end,
