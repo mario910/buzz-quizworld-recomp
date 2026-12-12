@@ -964,6 +964,14 @@ class Wizard final : public QWidget {
         case MacPrerequisite::None:
             break;
         case MacPrerequisite::Xcode:
+            // The on-demand installer can open behind the foreground Qt window.
+            afterSuccess = [this] {
+                QTimer::singleShot(1000, this, [this] {
+                    if (macInstalling == MacPrerequisite::Xcode &&
+                        QGuiApplication::applicationState() == Qt::ApplicationActive)
+                        QProcess::startDetached("/usr/bin/open", {"-b", "com.apple.dt.CommandLineTools.installondemand"});
+                });
+            };
             start("/usr/bin/xcode-select", {"--install"}, T("Opening the Xcode Command Line Tools installer…"));
             break;
         case MacPrerequisite::Homebrew: {
@@ -1173,6 +1181,7 @@ public:
         // The window is rebuilt in the new language; BuzzSetup keeps the choice.
         for (const auto& entry : interfaceLanguages)
             language.addItem(QString::fromUtf8(entry.name), QString::fromLatin1(entry.code));
+        if (macHost) language.setObjectName("macLanguage");
         language.setCurrentIndex(language.findData(savedLanguage()));
         language.setAccessibleName(T("Interface language"));
         language.setToolTip(T("Interface language"));
