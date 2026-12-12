@@ -475,6 +475,7 @@ public class BuzzActivity extends SDLActivity {
     }
     @Override protected void onDestroy() {
         if (current == this) current = null;
+        if (usb != null) { usb.close(); usb = null; }
         super.onDestroy();
     }
     @Override protected void onPause() {
@@ -496,10 +497,6 @@ public class BuzzActivity extends SDLActivity {
         updateNativeVisibility();
         if (!focus) release();
         else getWindow().getDecorView().setSystemUiVisibility(5894);
-    }
-    @Override protected void onDestroy() {
-        if (usb != null) { usb.close(); usb = null; }
-        super.onDestroy();
     }
     @Override public void onBackPressed() { if (nativeReady) { release(); nativeMenu(); } else super.onBackPressed(); }
 }

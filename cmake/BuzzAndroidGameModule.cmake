@@ -126,11 +126,12 @@ if(buzz_defaults_definitions)
 endif()
 target_compile_definitions(${PROJECT_NAME} PRIVATE BUZZ_ANDROID_GAME_MODULE=1)
 
-# The two runtime readers of the lifted function table read the shell's copy,
-# filled from the module when it loads.
+# The loader, buzzer hooks and main.cpp's ultrawide movie hook read the
+# shell's function table, filled from the module when it loads.
 set_property(SOURCE
     "${PS3RECOMP_DIR}/runtime/ppu/ppu_loader.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/virtual_buzzer.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/main.cpp"
     TARGET_DIRECTORY ${PROJECT_NAME}
     APPEND PROPERTY COMPILE_DEFINITIONS
         function_table=buzz_shell_function_table
