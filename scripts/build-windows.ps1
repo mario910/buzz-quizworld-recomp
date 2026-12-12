@@ -1,5 +1,6 @@
 param(
     [switch]$CheckTools,
+    [switch]$OfferBuildTools,
     [string]$CompilerDirectory = '',
     [int]$Jobs = 6,
     [switch]$VulkanExperimental,
@@ -77,9 +78,119 @@ foreach ($name in 'SSL_CERT_FILE','SSL_CERT_DIR','REQUESTS_CA_BUNDLE','CURL_CA_B
         Remove-Item -LiteralPath "Env:$name"
     }
 }
-$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+$programFilesX86 = ${env:ProgramFiles(x86)}
+if (-not $programFilesX86) { $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86') }
+$installerDirectory = Join-Path $programFilesX86 'Microsoft Visual Studio/Installer'
+$vswhere = Join-Path $installerDirectory 'vswhere.exe'
 $toolsetHelp = 'Install Visual Studio 2022 Build Tools with MSVC v143 x64/x86 and a Windows 10 or 11 SDK. For Visual Studio 2026, open Individual components in Visual Studio Installer and install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).'
-if (-not (Test-Path -LiteralPath $vswhere)) { throw $toolsetHelp }
+if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+    $buildToolsUrl = 'https://aka.ms/vs/17/release/vs_buildtools.exe'
+    $installHelp = "Download Visual Studio 2022 Build Tools from $buildToolsUrl. Select 'Desktop development with C++', MSVC v143 x64/x86, and a Windows 10 or 11 SDK. If Visual Studio is already installed, update or repair it in Visual Studio Installer. Then retry preparation."
+    $missingVswhere = "Visual Studio Installer's vswhere.exe is missing from '$vswhere'."
+    Write-Output $missingVswhere
+    $installerExists = Test-Path -LiteralPath (Join-Path $installerDirectory 'setup.exe') -PathType Leaf
+    $winget = Get-Command winget.exe -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue
+    if ($CheckTools -and $OfferBuildTools -and [Environment]::UserInteractive -and -not $installerExists -and $winget) {
+        $kitsRoot = Join-Path $programFilesX86 'Windows Kits/10'
+        $kitsRegistry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')
+        try {
+            $installedRoots = $kitsRegistry.OpenSubKey('SOFTWARE\Microsoft\Windows Kits\Installed Roots')
+            if ($installedRoots) {
+                try {
+                    $registeredRoot = $installedRoots.GetValue('KitsRoot10')
+                    if ($registeredRoot) { $kitsRoot = $registeredRoot }
+                } finally {
+                    $installedRoots.Dispose()
+                }
+            }
+        } finally {
+            $kitsRegistry.Dispose()
+        }
+        $existingSdk = Get-ChildItem -LiteralPath (Join-Path $kitsRoot 'Include') -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            Where-Object {
+                $version = $_.Name
+                $files = "Include/$version/um/Windows.h", "Include/$version/ucrt/stdio.h",
+                         "Lib/$version/um/x64/kernel32.lib", "Lib/$version/ucrt/x64/ucrt.lib"
+                $missingFiles = $files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $kitsRoot $_) -PathType Leaf) }
+                -not $missingFiles -and @("bin/$version/x64", 'bin/x64').Where({
+                    (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/rc.exe") -PathType Leaf) -and
+                    (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/mt.exe") -PathType Leaf)
+                }, 'First').Count -ne 0
+            } | Select-Object -First 1 -ExpandProperty Name
+
+        $options = '--passive --wait --norestart --nocache --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64'
+        $installing = 'Microsoft C++ Build Tools'
+        if ($existingSdk) {
+            $sdkStatus = "Windows SDK $existingSdk was detected and will be reused."
+        } else {
+            $sdkStatus = 'No usable Windows SDK was detected. WinGet will install Windows 11 SDK (10.0.26100).'
+            $options += ' --add Microsoft.VisualStudio.Component.Windows11SDK.26100'
+            $installing += ' and Windows SDK'
+        }
+        $driveRoots = @($env:SystemRoot, $env:ProgramFiles, $programFilesX86, $kitsRoot, $env:ProgramData, $env:TEMP) |
+            Where-Object { $_ } | ForEach-Object { [IO.Path]::GetPathRoot($_) } | Sort-Object -Unique
+        $diskStatus = foreach ($driveRoot in $driveRoots) {
+            try {
+                $drive = [IO.DriveInfo]::new($driveRoot)
+                '{0}  {1:N1} GiB free' -f $driveRoot, ($drive.AvailableFreeSpace / 1GB)
+            } catch {
+                "$driveRoot  free space unavailable"
+            }
+        }
+        if (-not $diskStatus) { $diskStatus = 'Free space unavailable.' }
+
+        Add-Type -AssemblyName System.Windows.Forms
+        $message = @"
+Windows tools needed to prepare Buzz
+
+- Visual Studio Installer (vswhere.exe) was not found.
+- MSVC v143 x64/x86 could not be verified. WinGet will install it with Visual Studio 2022 Build Tools.
+- $sdkStatus
+
+Allow about 10 GiB of free space for the tool installation. This is a planning estimate. The Microsoft installer determines the actual download and disk usage.
+
+Free space on the installation and temporary drives
+$($diskStatus -join "`n")
+
+Install the required tools now? Windows may ask for administrator approval.
+"@
+        $choice = [Windows.Forms.MessageBox]::Show($message, 'Buzz! Setup',
+            'YesNo', 'Question', 'Button2', 'DefaultDesktopOnly')
+        if ($choice -eq [Windows.Forms.DialogResult]::Yes) {
+            Write-Output "progress 0.03 Installing $installing"
+            $startInfo = [Diagnostics.ProcessStartInfo]::new()
+            $startInfo.FileName = $winget.Source
+            $startInfo.Arguments = 'install --exact --source winget --disable-interactivity --id Microsoft.VisualStudio.2022.BuildTools --override "' + $options + '"'
+            $startInfo.UseShellExecute = $false
+            $startInfo.CreateNoWindow = $true
+            # Give WinGet no interactive input and preserve its inherited output streams in the hidden process.
+            $startInfo.RedirectStandardInput = $true
+            try {
+                $installer = [Diagnostics.Process]::Start($startInfo)
+            } catch {
+                throw "Could not run WinGet: $($_.Exception.Message) $installHelp"
+            }
+            try {
+                $installer.StandardInput.Close()
+                $elapsed = [Diagnostics.Stopwatch]::StartNew()
+                while (-not $installer.WaitForExit(15000)) {
+                    $duration = '{0:hh\:mm\:ss}' -f $elapsed.Elapsed
+                    Write-Output "`nprogress 0.03 Waiting for $installing ($duration elapsed)"
+                }
+                $installerExitCode = $installer.ExitCode
+            } finally {
+                $installer.Dispose()
+            }
+            if ($installerExitCode -ne 0) {
+                throw "WinGet could not complete the build tools installation (exit code $installerExitCode). Restart Windows if the installer requests it. $installHelp"
+            }
+            Write-Output "`nprogress 0.04 Rechecking the Windows C++ build tools and SDK"
+        }
+    }
+    if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { throw $installHelp }
+}
 # The bundled Clang 21 builds with v143. The default MSVC 14.52 headers require Clang 22.
 $vsRoot = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 $useSideBySideToolset = -not $vsRoot

@@ -266,7 +266,9 @@ class Wizard final : public QWidget {
     MacPrerequisite macPrerequisite = MacPrerequisite::None;
     MacPrerequisite macInstalling = MacPrerequisite::None;
     bool nativeToolsReady = false;
-    bool windowsSdkReady = false;
+    bool canInstallWindowsTools = false;
+    bool installingWindowsTools = false;
+    QByteArray windowsToolsOutput;
 
     bool verifyPython(const QString& program, const QString& code) const {
         if (program.isEmpty()) return false;
@@ -399,13 +401,15 @@ class Wizard final : public QWidget {
         }
     }
     // Run a build step on the host, or inside the build container.
-    void startBuild(const QString& program, const QStringList& args, const QString& activity) {
+    void startBuild(const QString& program, const QStringList& args, const QString& activity, bool appendLog = false) {
         if (busy) return;
+        if (appendLog) log.appendPlainText(QString());
         if (!root().isEmpty()) {
             const auto logs = prepare::logsDirectory(QDir(root()));
             if (QDir().mkpath(logs)) {
                 reportLog.setFileName(QDir(logs).filePath("buzz-setup.log"));
-                reportLog.open(QIODevice::WriteOnly | QIODevice::Unbuffered);
+                reportLog.open(QIODevice::WriteOnly | QIODevice::Unbuffered |
+                               (appendLog ? QIODevice::Append : QIODevice::Truncate));
             }
         }
         if (containerMode)
@@ -814,9 +818,10 @@ class Wizard final : public QWidget {
         localToolsReady = tools;
         const auto vsDirectory = environment.value("ProgramFiles(x86)") + "/Microsoft Visual Studio/Installer/";
         const auto vswhere = vsDirectory + "vswhere.exe";
+        const bool hasVswhere = QFileInfo(vswhere).isFile();
         vsInstaller = QFileInfo(vsDirectory + "setup.exe").isFile() ? vsDirectory + "setup.exe" : QString{};
         bool compiler = false;
-        if (supported && QFileInfo(vswhere).isFile()) {
+        if (supported && hasVswhere) {
             const auto hasToolset = [&](const QString& range, const QString& component) {
                 QProcess probe;
                 configureWindowsChild(probe);
@@ -828,7 +833,7 @@ class Wizard final : public QWidget {
             compiler = hasToolset("[17.0,18.0)", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64") ||
                        hasToolset("[18.0,19.0)", "Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64");
         }
-        windowsSdkReady = false;
+        bool windowsSdkReady = false;
         QString kitsRoot;
 #if defined(Q_OS_WIN)
         const QSettings installedKits(R"(HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows Kits\Installed Roots)",
@@ -889,6 +894,8 @@ class Wizard final : public QWidget {
                                     mark(sources), mark(vulkan)));
         if (supported && !vulkan) status.setText(status.text() + T("\nInstall your GPU vendor’s Vulkan-capable driver, then recheck."));
         const bool needsBuildTools = supported && !(compiler && windowsSdkReady);
+        canInstallWindowsTools = needsBuildTools && !hasVswhere && vsInstaller.isEmpty() &&
+            !winget.isEmpty() && !powershell.isEmpty() && dir.exists("scripts/build-windows.ps1");
         const auto componentHelp = T("In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 "
                                      "x64/x86 build tools and one Windows 10 or 11 SDK.");
         if (needsBuildTools) status.setText(status.text() + '\n' + componentHelp + '\n' +
@@ -905,11 +912,12 @@ class Wizard final : public QWidget {
         gitInstall->setEnabled(supported && !winget.isEmpty() && git.isEmpty());
         vsInstall->setText(vsInstaller.isEmpty() ? T("Install C++ Build Tools and Windows SDK")
                                                  : T("Open Visual Studio Installer"));
-        vsInstall->setEnabled(needsBuildTools && (!winget.isEmpty() || !vsInstaller.isEmpty()));
+        vsInstall->setEnabled(needsBuildTools && (canInstallWindowsTools || !vsInstaller.isEmpty()));
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
         setup->setEnabled(!nativeToolsReady && supported && sources && basePython && !powershell.isEmpty());
         prepare->setEnabled(supported && (bundled || (gitCheckout && !git.isEmpty())) && sources &&
-                            (tools || setup->isEnabled()) && compiler && windowsSdkReady && cpu && vulkan && !existingDist &&
+                            (tools || setup->isEnabled()) && ((compiler && windowsSdkReady) || canInstallWindowsTools) &&
+                            cpu && vulkan && !existingDist &&
                             controlFiles.isValid() && !powershell.isEmpty() && hasInputs());
         const bool ready = supported && checkout && QFileInfo(gameExe()).isFile();
         pythonInstall->setVisible(!ready && needsPython);
@@ -928,7 +936,7 @@ class Wizard final : public QWidget {
             problem = T("Move the incomplete game folder aside before preparing another copy.");
         else if (!controlFiles.isValid())
             problem = T("BuzzSetup needs a writable temporary folder.");
-        else if (needsBuildTools)
+        else if (needsBuildTools && !canInstallWindowsTools)
             problem = componentHelp;
         else if (needsPython)
             problem = T("Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.");
@@ -978,6 +986,7 @@ class Wizard final : public QWidget {
     }
 
     void done(const QString& result, bool success = false) {
+        const bool finishedWindowsTools = std::exchange(installingWindowsTools, false);
         log.appendPlainText(result);
         if (reportLog.isOpen()) {
             reportLog.write("\n" + result.toUtf8() + "\n");
@@ -1005,9 +1014,12 @@ class Wizard final : public QWidget {
         }
         refresh();
         if (next == AfterSetup::Prepare && success) {
-            if (localToolsReady && prepare->isEnabled())
-                startPreparation();
-            else {
+            if (prepare->isEnabled() && !canInstallWindowsTools && localToolsReady) {
+                startPreparation(true);
+            } else if (prepare->isEnabled() && !canInstallWindowsTools && finishedWindowsTools) {
+                afterSetup = AfterSetup::Prepare;
+                startSetup(true);
+            } else {
                 guidance->setText(T("Review the dependency checklist in Advanced options before trying again."));
                 log.appendPlainText(T("Preparation could not start. Check the dependencies and input paths above."));
             }
@@ -1075,15 +1087,21 @@ class Wizard final : public QWidget {
         }
     }
 
-    void startSetup() {
+    void startWindowsBuildTools() {
+        installingWindowsTools = true;
+        windowsToolsOutput.clear();
+        startBuild(powershell, prepare::windowsBuildToolsCheckArguments(root(), true), T("Installing dependencies…"));
+    }
+
+    void startSetup(bool appendLog = false) {
         if (linuxHost || macHost) {
             startBuild(containerMode ? "python3" : python, {root() + "/tools/setup-linux.py"},
-                       T("Installing the local build dependencies…"));
+                       T("Installing the local build dependencies…"), appendLog);
             return;
         }
         startBuild(powershell, {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                                 root() + "/scripts/Setup-Buzz.ps1", "-Python", python, "-BuildOnly"},
-                   T("Installing dependencies…"));
+                   T("Installing dependencies…"), appendLog);
     }
 
     bool resetCancellation() {
@@ -1148,7 +1166,7 @@ class Wizard final : public QWidget {
         return args;
     }
 
-    void startPreparation() {
+    void startPreparation(bool appendLog = false) {
         if (!hasInputs()) {
             refresh();
             return;
@@ -1163,7 +1181,7 @@ class Wizard final : public QWidget {
         if (nativeToolsReady && upscaler.isChecked())
             afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
         startBuild(nativeToolsReady ? nativeWorker() : toolPython(), preparationArguments(),
-                   T("Preparing your game. Keep this window open while the build finishes…"));
+                   T("Preparing your game. Keep this window open while the build finishes…"), appendLog);
         cancel->setVisible(busy);
         cancel->setEnabled(busy);
     }
@@ -1538,10 +1556,8 @@ public:
         });
         gitInstall = button(*dependencies, T("Install Git"), [this] { install("Git.Git"); });
         vsInstall = button(*dependencies, T("Install Visual Studio C++ Build Tools and Windows SDK"), [this] {
-            if (vsInstaller.isEmpty()) {
-                QString options = "--passive --wait --norestart --nocache --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64";
-                if (!windowsSdkReady) options += " --add Microsoft.VisualStudio.Component.Windows11SDK.26100";
-                install("Microsoft.VisualStudio.2022.BuildTools", {"--override", options});
+            if (canInstallWindowsTools) {
+                startWindowsBuildTools();
             } else if (!QProcess::startDetached(vsInstaller, {})) {
                 log.appendPlainText(T("Could not open Visual Studio Installer."));
                 details.setChecked(true);
@@ -1589,7 +1605,10 @@ public:
         prepare = button(*actions, T("Prepare game"), [this] {
             refresh();
             if (!prepare->isEnabled()) return;
-            if (localToolsReady) {
+            if (canInstallWindowsTools) {
+                afterSetup = AfterSetup::Prepare;
+                startWindowsBuildTools();
+            } else if (localToolsReady) {
                 startPreparation();
             } else {
                 afterSetup = AfterSetup::Prepare;
@@ -1665,6 +1684,17 @@ public:
             log.moveCursor(QTextCursor::End);
             log.insertPlainText(QString::fromUtf8(output));
             if (reportLog.isOpen()) reportLog.write(output);
+            if (installingWindowsTools) {
+                windowsToolsOutput += output;
+                auto lines = windowsToolsOutput.split('\n');
+                windowsToolsOutput = lines.takeLast();
+                for (const auto& line : lines) {
+                    if (line.startsWith("progress ")) {
+                        const auto end = line.indexOf(' ', 9);
+                        if (end != -1) guidance->setText(QString::fromUtf8(line.mid(end + 1).trimmed()));
+                    }
+                }
+            }
         };
         connect(&process, &QProcess::readyRead, this, readOutput);
         connect(&process, &QProcess::finished, this, [this, readOutput](int code, QProcess::ExitStatus exit) {
