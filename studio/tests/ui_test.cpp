@@ -1045,7 +1045,12 @@ class UiTest final : public QObject {
             auto *confirmation = find<QMessageBox>(*dialog, "confirmPackReplacement");
             QVERIFY(confirmation);
             confirmation->reject();
+            // QMessageBox on macOS ignores window titles. Check the visible warning on every platform.
+            QVERIFY(confirmation->text().contains("is already installed"));
+            QVERIFY(confirmation->text().contains("keep a backup"));
+#ifndef Q_OS_MACOS
             QCOMPARE(confirmation->windowTitle(), QString("Replace installed pack?"));
+#endif
             const auto *cancel = confirmation->defaultButton();
             QVERIFY(cancel);
             QCOMPARE(cancel->text(), QString("Cancel"));

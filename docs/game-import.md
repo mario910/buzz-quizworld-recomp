@@ -64,7 +64,7 @@ also needs the matching sibling `Patched` directory.
 | Eastern Europe | BCES00647 | CRO, CZE, GRC, POL, RUS |
 | USA | BCUS98209 | USA |
 
-All five packages decrypt to the same EBOOT.elf SHA-256
+All six packages decrypt to the same EBOOT.elf SHA-256
 `9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241`.
 Each installation uses the assets and saves for the disc's actual title ID.
 

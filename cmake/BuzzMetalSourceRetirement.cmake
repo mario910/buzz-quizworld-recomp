@@ -61,7 +61,9 @@ static void eng_encode_draw(id<MTLRenderCommandEncoder> enc, const EngRecord* r,
     [enc setDepthStencilState:p->ds];
     [enc setCullMode:p->cull];
     [enc setFrontFacingWinding:p->winding];
+    [enc setDepthClipMode:p->clip];
     [enc setStencilReferenceValue:r->stencil_ref];
+    [enc setDepthBias:r->depth_bias slopeScale:r->depth_slope clamp:0.0f];
     MTLViewport vp = { r->vp[0], r->vp[1], r->vp[2], r->vp[3], 0.0, 1.0 };
     [enc setViewport:vp];
     if (r->sc[2] && r->sc[3])
@@ -95,7 +97,10 @@ static int eng_encode_draw(id<MTLRenderCommandEncoder> enc, const EngRecord* r,
         [enc setDepthStencilState:p->ds];
         [enc setCullMode:p->cull];
         [enc setFrontFacingWinding:p->winding];
+        [enc setDepthClipMode:p->clip];
     }
+    if (!previous || previous->depth_bias != r->depth_bias || previous->depth_slope != r->depth_slope)
+        [enc setDepthBias:r->depth_bias slopeScale:r->depth_slope clamp:0.0f];
     if (!previous || previous->stencil_ref != r->stencil_ref)
         [enc setStencilReferenceValue:r->stencil_ref];
     if (!previous || memcmp(previous->vp, r->vp, sizeof r->vp) != 0) {
