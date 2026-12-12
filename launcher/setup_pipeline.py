@@ -828,6 +828,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
             if build and standalone and not os.path.lexists(game):
                 # The compiler reads only the disc identity and executable. Keep the
                 # validated ISO open so publication uses the same image and disc key.
+                log("=== inspect ISO ===")
                 image, mode, files, total = resources.enter_context(open_game_iso(inputs.game, log, cancel, disc=disc))
                 if shutil.disk_usage(project).free < total:
                     raise ValueError("Not enough disk space for the portable game's disc files.")

@@ -100,7 +100,7 @@ if sys.platform == "darwin":
     # staged runtime and reject the synthetic ELF after reaching its loader.
     result = subprocess.run([dist / exe.name], cwd=dist, env={"PATH": "/usr/bin:/bin", "HOME": os.environ["HOME"]},
                             text=True, capture_output=True, timeout=30)
-    error_log = dist / "runtime/game-error.log"
+    error_log = dist.parent / "logs/buzz-game.log"
     error = error_log.read_text(encoding="utf-8", errors="replace") if error_log.is_file() else result.stderr
-    assert result.returncode == 1 and "ERROR: could not load EBOOT.elf" in error, error
+    assert result.returncode == 1 and "ERROR: could not load EBOOT.elf" in error, (result.returncode, error)
     assert (dist / "runtime/dev_hdd0").is_dir()
