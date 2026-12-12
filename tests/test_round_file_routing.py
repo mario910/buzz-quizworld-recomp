@@ -40,6 +40,59 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua.execute(chunk)
         lua.execute("assert(Menu.Callbacks.SetGameLaunch(1,{'GAMEPLAN_PACK_4P','p152QtvPackGame4p'})=='GAMEPLAN_BUZZ_QTV_152')")
 
+    def test_quiz_tv_intro_plays_once_and_falls_back_on_error_or_timeout(self):
+        source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
+        bridge = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', source, re.S)[1]
+        for mode in ("play", "error", "timeout", "missing", "stalled"):
+            with self.subTest(mode=mode):
+                lua = LuaRuntime()
+                lua.globals().mode = mode
+                lua.execute("""
+                  themes = {p150_music='music'}
+                  suffix = 'PS'
+                  tick, fallback, brief = 0, 0, 0
+                  function GetTimeNow() return tick end
+                  function GetTimeDifferenceSecondsNow(t) return tick-t end
+                  function GetCurrentRoundPackageInfo(i) assert(i==1); return 'P150_MUSIC' end
+                  function DoRoundIntroduction(name, id)
+                    assert(name=='PointStealer' and id==17)
+                    fallback = fallback+1
+                  end
+                  original = DoRoundIntroduction
+                  function DoBriefRoundIntroduction() brief=brief+1 end
+                  function ResumePauseMenuOverUnsafePeriod() resumed=true end
+                  CameraAngles = {InitCameraAngles=function() ready=true end}
+                  if mode~='missing' then
+                    Video = {
+                      SetScreensToFmv=function() fmv=true end,
+                      OpenStreamLocalised=function(i, movie)
+                        assert(fmv and i==0 and movie=='BQC-RB_music_PS.sdi')
+                      end,
+                      PlayStream=function(i) assert(i==0) end,
+                      IsStreamDisplaying=function() return mode~='timeout' and tick>=1 end,
+                      IsStreamPlaying=function() return mode=='stalled' or tick<3 end,
+                      IsStreamErrored=function() return mode=='error' end,
+                      CloseStream=function(i) assert(i==0); closed=true end,
+                      SetScreensToOff=function() assert(closed); fmv=false end}
+                  end
+                """)
+                lua.execute(bridge)
+                lua.execute("""
+                  local co = coroutine.create(function() DoRoundIntroduction('PointStealer', 17) end)
+                  while coroutine.status(co)~='dead' do
+                    assert(coroutine.resume(co))
+                    tick=tick+1
+                    assert(tick<50)
+                  end
+                  assert(DoRoundIntroduction==original and not fmv)
+                  assert(closed or mode=='missing')
+                  if mode=='play' then
+                    assert(brief==1 and fallback==0 and ready and resumed and tick==4)
+                  else
+                    assert(brief==0 and fallback==1)
+                  end
+                """)
+
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
         source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
         bridge = re.search(r"(  if ShowResultsScreen and .*?)\n  -- QW has SetNextFrame", source, re.S)[1]

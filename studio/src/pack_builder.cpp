@@ -259,7 +259,7 @@ void validateGenerated(const QString &path, const QString &language, const QVect
         }
         if (actual.text != q.text || actual.answers.size() != 4 || actual.answers != expected ||
             actual.difficulty != q.difficulty || actualMask != expectedMask ||
-            actual.pictureAnswers() != q.pictureAnswers())
+            actual.pictureAnswers() != q.pictureAnswers() || actual.allThatApply() != q.allThatApply())
             fail(QCoreApplication::translate("PackBuilder",
                                              "Treść lub poprawna odpowiedź zmieniła się podczas zapisu."));
         if (!q.music.isEmpty() && actual.sourceMusic().isEmpty())
@@ -270,7 +270,7 @@ void validateGenerated(const QString &path, const QString &language, const QVect
 enum class RoundKind { Ordinary, AllThatApply, PictureAnswers };
 RoundKind kindOf(const Question &q) {
     return q.pictureAnswers()    ? RoundKind::PictureAnswers
-           : q.multipleCorrect() ? RoundKind::AllThatApply
+           : q.allThatApply() ? RoundKind::AllThatApply
                                  : RoundKind::Ordinary;
 }
 // Question files of one subject; an empty name means none of that kind.
@@ -403,7 +403,7 @@ QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files)
 const QStringList mixedPhaseOne{"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"};
 const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
 QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
-                           bool picturesEverywhere) {
+                           bool picturesEverywhere, bool roundMedia) {
     QString lua = QStringLiteral(
         "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
         "IncludeScript('RoundThemeNames')\n");
@@ -415,8 +415,9 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         lua += QStringLiteral(
             "AddRoundType(20, 'AllThatApply', 'RoundNameAllThatApply', 10, 'BuzzAllThatApplyRoundStart',\n"
             "  'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'AllThatApply', 'Normal',\n"
-            "  RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint, 'MusicStartAllBP',\n"
-            "  '802442203', 8, 0, 1, 0, 2, 1, 2)\n");
+            "  %1, 'MusicStartAllBP',\n"
+            "  '802442203', 8, 0, 1, 0, 2, 1, 2)\n")
+                   .arg(roundMedia ? "'BQC-BL_ATA'" : "RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint");
     if (pictureAnswers)
         // Numeric argument 16 is the minimum contestant count (round type
         // offset 0xec in EU 1.02). The stock Mix requires three. Our picture
@@ -425,8 +426,8 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         lua += QStringLiteral(
             "AddRoundType(21, 'PointStealer', 'RoundNamePointStealer', 27, '%1',\n"
             "  'RoundPlanNonAsset', 'AnswerOrderUNSHUFFLED', 'PointsBased', 'PointStealer', 'Normal',\n"
-            "  RoundThemeTuneNames.PointStealer, 'MusicStartPS', '802442209', 8, 0, 2, 0, 2, 1, 3)\n")
-                   .arg(PictureRoundWrapper);
+            "  %2, 'MusicStartPS', '802442209', 8, 0, 2, 0, 2, 1, 3)\n")
+                   .arg(PictureRoundWrapper, roundMedia ? "'BQC-BL_PS'" : "RoundThemeTuneNames.PointStealer");
     // Keep the retail six-round structure without redefining the shared DLC
     // design. Reserve a slot only if every subject can supply that format;
     // otherwise leave it in the corresponding pool of phased candidates.
@@ -455,6 +456,65 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
     lua += picturesEverywhere ? "AddGamePlanDesignRound('PointStealer', 0)\n" : "AddGamePlanDesignPhase(2, 0)\n";
     lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
     return lua.toUtf8();
+}
+// Use the localised FMV stream from Quiz World's Frontend1. The pre-intro
+// setup has already selected the picture sheet. Leave the question loop and
+// post-intro setup to the retail scripts. A failed stream must not stall play.
+QByteArray quizTvIntro(const QByteArray &suffix, const QMap<int, RoundFiles> &files) {
+    QByteArray lua = "local themes = {\n";
+    for (const auto &f : files) {
+        const auto subject = f.ordinary.section('_', 1);
+        const QByteArray theme = subject == "music" ? "music"
+                               : subject == "sport" ? "sports"
+                               : subject == "movies" || subject == "tv" ? "TVCinema"
+                               : subject == "leisure" ? "Lifestyle" : "Knowledge";
+        for (const auto &file : {f.ordinary, f.allThatApply, f.pictureAnswers})
+            if (!file.isEmpty())
+                lua += "  ['" + file.toLatin1() + "'] = '" + theme + "',\n";
+    }
+    lua += "}\nlocal suffix = '" + suffix + "'\n";
+    return lua + R"lua(
+local function playQuizTvIntro()
+  if not (Video and Video.SetScreensToFmv and Video.SetScreensToOff and
+          Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
+          Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored and
+          GetTimeNow and GetTimeDifferenceSecondsNow) then return false end
+  local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+  local theme = themes[string.lower(file or '')] or 'Default'
+  local movie = 'BQC-RB_' .. theme .. '_' .. suffix .. '.sdi'
+  Video.SetScreensToFmv()
+  Video.OpenStreamLocalised(0, movie)
+  Video.PlayStream(0)
+  local start = GetTimeNow()
+  local shown = false
+  while not Video.IsStreamErrored(0) do
+    if Video.IsStreamDisplaying(0) then shown = true end
+    if shown and not Video.IsStreamPlaying(0) then break end
+    if GetTimeDifferenceSecondsNow(start) > (shown and 45 or 5) then
+      shown = false
+      break
+    end
+    coroutine.yield()
+  end
+  local ok = shown and not Video.IsStreamErrored(0)
+  Video.CloseStream(0)
+  Video.SetScreensToOff()
+  return ok
+end
+local originalIntro = DoRoundIntroduction
+if originalIntro then
+  DoRoundIntroduction = function(name, ...)
+    DoRoundIntroduction = originalIntro
+    if not (DoBriefRoundIntroduction and ResumePauseMenuOverUnsafePeriod and playQuizTvIntro()) then
+      return originalIntro(name, ...)
+    end
+    GLOBAL_RoundName = name
+    ResumePauseMenuOverUnsafePeriod()
+    DoBriefRoundIntroduction()
+    CameraAngles.InitCameraAngles()
+  end
+end
+)lua";
 }
 // Quiz World's theme, studio lighting and round bumper tables are keyed by round
 // type and know no Quiz TV types; the title stops on a missing entry. This adds
@@ -493,7 +553,7 @@ QByteArray roundTableAliases(const QVector<QPair<QString, QString>> &aliases,
 // Start script of the all-that-apply round: Quiz World still ships the Quiz TV
 // round (AllThatApplyRoundStart/AllThatApplyRound); this supplies the helpers it
 // calls that Quiz World dropped, then hands over to it.
-QByteArray allThatApplyStartScript() {
+QByteArray allThatApplyStartScript(const QByteArray &intro) {
     // QuizSupportCode_Wait creates a new Wait table on load. Install the alias
     // after every include, including nested ones, just like the round tables.
     return roundTableAliases({{AllThatApplyType, "BoilingPoint"}},
@@ -532,14 +592,14 @@ QByteArray allThatApplyStartScript() {
     end
     ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
   end
-)lua") +
+)lua") + intro +
            QByteArrayLiteral(
                "if AmDoingSofaVsSofaGame == nil then AmDoingSofaVsSofaGame = function() return false end end\n"
                "if CurrentRoundMayContainAssets == nil then CurrentRoundMayContainAssets = function() return false end end\n"
                "IncludeScript('QuizSupportCode_Wait')\n"
                "IncludeScript('AllThatApplyRoundStart')\n");
 }
-QByteArray pictureRoundStartScript() {
+QByteArray pictureRoundStartScript(const QByteArray &movie) {
     // Original Quiz TV choreography expects the old studio and speech helper.
     // A ripple returns a duration, not a boolean: the round uses it in timers.
     return roundTableAliases({{PictureAnswersType, "PointStealerMix"}}, R"lua(
@@ -590,7 +650,7 @@ QByteArray pictureRoundStartScript() {
     end
     Video.DoManualFlipWithoutBufferSwap = function(stream) pending[stream] = nil end
   end
-)lua") + R"lua(
+)lua") + movie + R"lua(
 local function noop() end
 Cleanup = Cleanup or noop
 DotMatrixBoards = DotMatrixBoards or {}
@@ -1078,13 +1138,13 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         }
         requireQuestions(questions);
         QVector<const Question *> pictureAnswerQuestions;
-        bool multipleCorrect = false;
+        bool hasAllThatApply = false;
         for (const auto &q : questions) {
             if (q.pictureAnswers())
                 pictureAnswerQuestions << &q;
-            multipleCorrect |= q.multipleCorrect();
+            hasAllThatApply |= q.allThatApply();
         }
-        if (multipleCorrect || !pictureAnswerQuestions.isEmpty())
+        if (hasAllThatApply || !pictureAnswerQuestions.isEmpty())
             games["4p"] = QString("p%1QtvPackGame4p").arg(request.number);
         if (replaceConstants(info,
                              {{"PACK0100", dir},
@@ -1103,7 +1163,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         QMap<QString, QByteArray> quizTvScripts;
         if (request.includeQuizTvRoundMedia)
             result.quizTvRoundMediaFiles = copyQuizTvRoundMedia(writer, request.quizTvSource, language,
-                                                                multipleCorrect, !pictureAnswerQuestions.isEmpty(), cancel);
+                                                                hasAllThatApply, !pictureAnswerQuestions.isEmpty(), cancel);
         QTemporaryDir overviews;
         if (!pictureAnswerQuestions.isEmpty()) {
             quizTvScripts = pointStealerScripts(request.quizTvSource);
@@ -1128,7 +1188,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             roots.insert(q.subjectId);
         for (int root : roots)
             if (std::none_of(questions.begin(), questions.end(), [&](const Question &q) {
-                    return q.subjectId == root && !q.pictureAnswers() && !q.multipleCorrect();
+                    return q.subjectId == root && !q.pictureAnswers() && !q.allThatApply();
                 }))
                 fail(QCoreApplication::translate(
                          "PackBuilder",
@@ -1309,25 +1369,27 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         entries << qMakePair(gen + "/questioncategories.clu", script(categoryCalls));
         entries << qMakePair(gen + "/roundsetup.clu",
                              script(roundSetup(request.number, dir, games, roundCategories,
-                                               request.document.roundPlans(), multipleCorrect || !pictureAnswerQuestions.isEmpty())));
+                                               request.document.roundPlans(), hasAllThatApply || !pictureAnswerQuestions.isEmpty())));
         packages.prepend(Call{{"IncludeScript"}, {"Generated/RoundSetup"}});
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
         QVector<Call> registration{Call{{"IncludeScript"}, {"Generated/QuestionCategories"}}};
         // Round types the Quiz World plans lack (Lua source; the title compiles it).
-        if (multipleCorrect || !pictureAnswerQuestions.isEmpty()) {
+        if (hasAllThatApply || !pictureAnswerQuestions.isEmpty()) {
             entries << qMakePair(gen + "/buzzroutes" + dir.right(4) + ".clu", routeManifest(dir, files));
             entries << qMakePair(gen + "/buzzroundtypes.clu",
-                                 roundTypesScript(request.number, multipleCorrect, !pictureAnswerQuestions.isEmpty(),
+                                 roundTypesScript(request.number, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.allThatApply.isEmpty(); }),
-                                     std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); })));
+                                     std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); }),
+                                     request.includeQuizTvRoundMedia));
             registration << Call{{"IncludeScript"}, {"Generated/BuzzRoundTypes"}};
         }
-        if (multipleCorrect)
-            entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu", allThatApplyStartScript());
+        if (hasAllThatApply)
+            entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu", allThatApplyStartScript(
+                request.includeQuizTvRoundMedia ? quizTvIntro("ATA", files) : QByteArray()));
         if (!pictureAnswerQuestions.isEmpty())
             entries << qMakePair(language + "/SCRIPTS/" + PictureRoundWrapper.toLower() + ".clu",
-                                 pictureRoundStartScript());
+                                 pictureRoundStartScript(request.includeQuizTvRoundMedia ? quizTvIntro("PS", files) : QByteArray()));
         for (auto it = quizTvScripts.cbegin(); it != quizTvScripts.cend(); ++it)
             entries << qMakePair(language + "/SCRIPTS/" + it.key(), it.value());
         registration << Call{{"IncludeScript"}, {"Generated/AddPackInfo"}};

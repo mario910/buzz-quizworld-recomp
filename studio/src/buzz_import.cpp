@@ -445,6 +445,10 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
         // sections used here have the same layout as the later v1002 rounds.
         const bool quizTv = version < 1003;
         const bool ultimateMusic = pack == 111 && title.contains("The Ultimate Music Quiz", Qt::CaseInsensitive);
+        // Require the Studio route manifest as well as the special QAK prefix.
+        const bool studioAllThatApply = base.section('/', -1).startsWith(QString("p%1a_").arg(pack)) &&
+            archive.entries.contains(language + QString("/SCRIPTS/GENERATED/buzzroutes%1.clu")
+                                                    .arg(pack, 4, 10, QLatin1Char('0')));
         const auto sectionKey = roundSubjects.value(base.section('/', -1).toCaseFolded());
         QString roundParentKey;
         QJsonArray roundCategory;
@@ -538,6 +542,8 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             q.extra["source_archive"] = source.label;
             q.extra["source_question_id"] = double(original);
             q.extra["source_round"] = base;
+            if (studioAllThatApply || base.endsWith("_allthatapply", Qt::CaseInsensitive))
+                q.extra["round_type"] = "AllThatApply";
             q.difficulty = std::clamp(int(quint8(b[p + 30])), 1, 3);
             q.answers.clear();
             for (int a = 0; a < answerCount; ++a) {

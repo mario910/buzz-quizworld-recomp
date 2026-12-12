@@ -291,6 +291,17 @@ void Question::setCorrectAnswers(int mask) {
         }
     correctMask = (mask & (mask - 1)) ? mask : 0;
 }
+// Quiz TV sometimes gives a single correct answer in All That Apply.
+// Older projects also retain the original round filename.
+bool Question::allThatApply() const {
+    if (pictureAnswers())
+        return false;
+    if (multipleCorrect() || extra["round_type"].toString() == "AllThatApply")
+        return true;
+    const auto localized = translations.value(language).toObject();
+    const auto round = localized.value("source_round").toString(extra["source_round"].toString());
+    return round.endsWith("_allthatapply", Qt::CaseInsensitive);
+}
 QStringList Question::problems() const {
     QStringList out;
     if (text.trimmed().isEmpty())
@@ -1106,7 +1117,7 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
                                                 "Eksport do buzzpack nie obsługuje kategorii własnych. "
                                                 "Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
-            if (q.multipleCorrect() || q.pictureAnswers())
+            if (q.allThatApply() || q.pictureAnswers())
                 throw std::runtime_error(
                     QCoreApplication::translate("Document",
                                                 "Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi "

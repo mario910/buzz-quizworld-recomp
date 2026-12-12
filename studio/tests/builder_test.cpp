@@ -249,14 +249,14 @@ class BuilderTest final : public QObject {
         doc.language = "pl";
         int counts[3]{};
         for (auto q : imported.document.questions) {
-            const int kind = q.pictureAnswers() ? 2 : q.multipleCorrect() ? 1 : 0;
+            const int kind = q.pictureAnswers() ? 2 : q.allThatApply() ? 1 : 0;
             if (counts[kind] >= (kind == 0 ? 48 : 12) || !studio::preflightBuildProblem(q).isEmpty()) continue;
             if (kind == 2) {
                 QCOMPARE(q.answerImages.size(), 4);
                 for (const auto &image : q.answerImages) QVERIFY(!QImage(image).isNull());
             }
-            q.subjectId = 235;
-            q.categoryId = 237;
+            q.subjectId = 175; // Music
+            q.categoryId = 216; // 80s Music
             doc.questions << q;
             ++counts[kind];
         }
@@ -288,14 +288,31 @@ class BuilderTest final : public QObject {
         req.document = reopened.document;
         req.templatePath = qEnvironmentVariable("BUZZ_TEST_POLISH_QW_TEMPLATE");
         req.quizTvSource = source + "/GAME/GLOBALSCRIPTS.PAK";
+        req.includeQuizTvRoundMedia = true;
         req.outputDirectory = temp.filePath("export");
         req.ffmpeg = studio::defaultFfmpeg();
         req.number = 150;
         const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
         QCOMPARE(built.questions, 72);
+        QCOMPARE(built.quizTvRoundMediaFiles, 15);
+        Archive originalMedia(source + "/GAME/POL.PAK");
+        Archive exported(built.path);
+        int matched = 0;
+        for (const auto &name : exported.entries.keys()) {
+            if (!name.startsWith("POL/VIDEO/BQC-RB_") && !name.startsWith("Global/Audio/MUSIC/STREAMED/BQC-BL_"))
+                continue;
+            QVERIFY(exported.read(name) == originalMedia.read(name));
+            ++matched;
+        }
+        QCOMPARE(matched, 15);
         QCOMPARE(built.skipped, 0);
         const auto design = Archive(built.path).read("POL/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QVERIFY(design.contains("'BQC-BL_PS'"));
+        QVERIFY(design.contains("'BQC-BL_ATA'"));
+        QVERIFY(exported.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("['p150s_music'] = 'music'"));
+        QVERIFY(exported.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("local suffix = 'PS'"));
+        QVERIFY(exported.read("POL/SCRIPTS/buzzallthatapplyroundstart.clu").contains("local suffix = 'ATA'"));
         QVERIFY(design.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_150')"));
         QVERIFY(design.contains("AddGamePlanDesignRound('AllThatApply', 0)\n"
                                 "AddGamePlanDesignRound('TriggerFinger', 0)\n"
@@ -1265,6 +1282,14 @@ class BuilderTest final : public QObject {
         multiple.answers = QStringList{"A", "B", "E", "K"};
         multiple.setCorrectAnswers(0b0101);
         req.document.questions << multiple;
+        auto single = multiple;
+        single.id = "single-in-all-that-apply";
+        single.text = "Which vowel comes after A?";
+        single.setCorrectAnswers(4);
+        single.extra["source_round"] = "POL/ROUNDS/80smusic_allthatapply";
+        QVERIFY(!single.multipleCorrect());
+        QVERIFY(single.allThatApply());
+        req.document.questions << single;
         const auto result = studio::buildPack(req);
         QVERIFY2(result.ok(), qPrintable(result.error));
         QCOMPARE(result.rounds, 3);
@@ -1301,6 +1326,14 @@ class BuilderTest final : public QObject {
         QVERIFY(found != imported.document.questions.cend());
         QCOMPARE(found->answers, (QStringList{"A", "B", "E", "K"}));
         QCOMPARE(found->correctMask, 0b0101);
+        const auto one = std::find_if(imported.document.questions.cbegin(), imported.document.questions.cend(),
+                                      [&](const studio::Question &q) { return q.text == single.text; });
+        QVERIFY(one != imported.document.questions.cend());
+        QVERIFY(!one->multipleCorrect());
+        QVERIFY(one->allThatApply());
+        QCOMPARE(one->correct, 2);
+        QCOMPARE(one->answers, single.answers);
+        QCOMPARE(one->extra["source_round"].toString(), special.first().chopped(4));
 
         // Round presentation is opt-in. A streamed ISO language PAK must not
         // leak ordinary game assets or the other round's media into the EDAT.
@@ -1325,6 +1358,10 @@ class BuilderTest final : public QObject {
         QCOMPARE(withMedia.quizTvRoundMediaFiles, 8);
         Archive dlc(withMedia.path);
         QVERIFY(!dlc.entries.contains(other));
+        const QString wrapper = "ENG/SCRIPTS/buzzallthatapplyroundstart.clu";
+        QVERIFY(!archive.read(wrapper).contains("OpenStreamLocalised"));
+        QVERIFY(dlc.read(wrapper).contains("Video.OpenStreamLocalised(0, movie)"));
+        QVERIFY(dlc.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("'BQC-BL_ATA'"));
         for (const auto &entry : media)
             QCOMPARE(dlc.read(entry.first), entry.second);
 

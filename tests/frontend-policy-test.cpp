@@ -109,11 +109,18 @@ int main(){
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,4097)==4097);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==4097&&vm_read32(h+0x504)==0xffff);
     assert(resolve("BuzzAllThatApplyRoundStart.clu",312,6,312)==312);
+    assert(resolve("BQC-RB_music_ATA.sdi",0xffff,5,4097)==4097);
+    assert(resolve("BQC-BL_ATA_Clock.rsf",0xffff,8,4097)==4097);
+    assert(resolve("BQC-BL_PS.rsf",312,8,312)==312);
+    assert(resolve("BQC-RB_Default_FC.sdi",0xffff,5,0)==0xffff);
+    assert(resolve("BQC-RB_Custom_ATA.sdi",0xffff,5,0)==0xffff);
     assert(resolve("stock.clu",0xffff,6,0)==0xffff);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,5,0)==0xffff);
     assert(resolve("Generated/BuzzRoutes0151.clu",0xffff,6,4098)==0xffff);
     route(0x40000,Target::remember,"pack0151/q","PointStealer");
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,4098)==4098);
+    assert(resolve("BQC-RB_TVCinema_PS.sdi",0xffff,5,4098)==4098);
+    assert(resolve("BQC-BL_PS.rsf",0xffff,8,4098)==4098);
     route(0x40000,Target::remember,"pack0151/q","");
     assert(route(0x50000,Target::recall,"pack0151/q","")==3);
     route(0x50000,Target::remember,"pack0150/q","AllThatApply");

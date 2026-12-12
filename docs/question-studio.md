@@ -527,6 +527,10 @@ If every subject has picture-answer questions, round five is **Point Stealer**.
 With partial subject coverage the corresponding type is a candidate, not a
 guaranteed round. Final Countdown remains the finale.
 
+A Quiz TV All That Apply question stays in this round even when only one
+answer is correct. Reimport the disc or rebuild from the original project
+to recover these questions from older exports.
+
 In All That Apply, press each colour you want to select; press it again to
 deselect. You can leave some correct answers unselected and still earn points
 for the ones you picked. If any incorrect answer is still selected when time
@@ -540,10 +544,12 @@ green, yellow for seats one through four.
 your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste
 the disc root). Picture-answer rounds require that source for their scripts.
 To include the original round intro films and music, tick **Copy round videos
-and music from Quiz TV (local use only)**. It is unchecked by default. This
-copies the files; it does not replace Quiz World's 3D round introduction with
-the original film. The media go into the installable pack, not the base game. Keep
-packs containing retail scripts or media local.
+and music from Quiz TV (local use only)**. It is unchecked by default.
+Build with the matching language PAK available. The pack requests the Quiz TV
+theme music and plays the subject's intro film through Quiz World's movie player.
+If the stream fails or times out, the script requests the standard introduction.
+Use a matching recomp build for the DLC media lookup. Keep packs containing
+retail scripts or media local.
 
 ## Dependencies
 

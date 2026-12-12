@@ -263,6 +263,12 @@ first round. Each category record references its containing subject file.
 
 Question Studio keeps Quiz TV questions with several correct answers ("all that
 apply") and with picture answers, and builds them into rounds of their own.
+The Polish Quiz TV music pack includes 77 All That Apply questions. Ten have
+only one correct answer. Studio preserves the original round for these questions,
+including when reimporting a Studio pack with a matching route manifest. Rebuild
+from the original project or disc if an earlier export mixed them into ordinary
+rounds.
+
 Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs):
 
 - **The pack game plan.** The menu starts a pack game with
@@ -346,10 +352,14 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   PAK). Studio does not modify either disc. The option is off by default.
   The Polish source contains six themed intros per round, two music files
   for All That Apply and one for Point Stealer. Only resources for included
-  round types are copied. Quiz World's `DoRoundIntroduction` uses a 3D cutscene
-  rather than Quiz TV's movie player: copying the SDIs is not enough to switch
-  to the original intros. Keep an EDAT containing retail assets local; share
-  the project/build instructions so each player supplies their own disc.
+  round types are copied. The generated start scripts request the subject's
+  localised SDI on FMV stream 0 and use Quiz World's brief round setup after
+  playback. They restore the original intro on a stream error or timeout
+  (5 seconds to start, 45 seconds total). The round registrations select
+  `BQC-BL_ATA` and `BQC-BL_PS`. The recomp routes wildcard lookups for the
+  15 media names to the same DLC mount as the round scripts. This path has
+  export and simulated Lua coverage. Check playback and audio in a full match.
+  Keep EDATs containing retail assets local.
 
 ## Limitations and debugging
 
@@ -357,9 +367,10 @@ To reproduce the Polish retail import test locally, set
 `BUZZ_TEST_POLISH_QUIZTV_USRDIR` to Quiz TV's extracted `PS3_GAME/USRDIR`
 and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's `PACK0100/POLPACK0100.PAK`.
 Run `studio_builder_test localPolishQuizTvRoundTrip` with Qt and FFmpeg on
-the path. It imports the music pack, selects 48 ordinary, 12 multi-answer
+the path. It imports the music pack, selects 48 ordinary, 12 All That Apply
 and 12 picture-answer questions, edits and reopens the project, then builds
-and installs it into a temporary runtime. To keep that runtime for a match
+and installs it into a temporary runtime. It compares all 15 exported round
+media files byte for byte with the language PAK. To keep that runtime for a match
 on the standard pack plan, set `BUZZ_TEST_KEEP_LOCAL_PACK=1`. The test does
 not install into your game. Do not publish the generated pack or project.
 

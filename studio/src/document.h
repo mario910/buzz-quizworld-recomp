@@ -19,14 +19,15 @@ struct Question {
     QJsonObject extra;
     QJsonObject translations;
     bool multipleCorrect() const { return correctMask != 0; }
+    bool allThatApply() const;
     bool pictureAnswers() const { return !answerImages.isEmpty(); }
     bool isCorrect(int answer) const {
         return correctMask ? (correctMask >> answer) & 1 : answer == correct;
     }
     // Answer order in a built pack: the correct answer first, like the original
-    // games (the game shuffles it), or the project order for several correct ones.
+    // games (the game shuffles it), or the project order for All That Apply.
     QVector<int> writtenAnswerOrder() const {
-        if (correctMask)
+        if (allThatApply())
             return {0, 1, 2, 3};
         QVector<int> order{correct};
         for (int i = 0; i < 4; ++i)

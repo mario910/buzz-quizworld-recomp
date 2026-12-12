@@ -182,10 +182,22 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
 }
 // The retail resolver excludes low-priority DLC mounts from a wildcard
 // search between rounds. Its own manifest gives us the selected runtime
-// mount ID (not the DLC number). Pin only Studio script names to that mount.
+// mount ID (not the DLC number). Only pin Studio scripts and the exact Quiz TV presentation files.
+// The resolver receives a resource-relative filename, without its directory.
+static bool quiz_tv_media(const char* name){
+    if(!strcmp(name,"bqc-bl_ata.rsf") || !strcmp(name,"bqc-bl_ata_clock.rsf") ||
+       !strcmp(name,"bqc-bl_ps.rsf"))return true;
+    if(strncmp(name,"bqc-rb_",7))return false;
+    const char* theme=name+7;
+    const char* suffix=strchr(theme,'_');
+    if(!suffix || (strcmp(suffix,"_ata.sdi") && strcmp(suffix,"_ps.sdi")))return false;
+    for(const char* allowed:{"default","knowledge","music","sports","lifestyle","tvcinema"})
+        if(size_t(suffix-theme)==strlen(allowed) && !strncmp(theme,allowed,strlen(allowed)))return true;
+    return false;
+}
 void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_context*)){
     const uint32_t h=uint32_t(c->gpr[3]);
-    if(!script_memory || vm_read32(h+0x508)!=6 || vm_read32(h+0x504)!=0xffff){
+    if(!script_memory || vm_read32(h+0x504)!=0xffff){
         resolve(c);return;
     }
     auto lower=[](uint8_t v){return char(v>='A'&&v<='Z'?v+('a'-'A'):v);};
@@ -196,12 +208,14 @@ void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_co
         name[i]=lower(vm_read8(h+0x400+i));
         if(!name[i])break;
     }
+    const bool media=quiz_tv_media(name);
+    if(!media && vm_read32(h+0x508)!=6){resolve(c);return;}
     constexpr char prefix[]="generated/buzzroutes";
     unsigned manifest=0;
     if(!strncmp(name,prefix,sizeof(prefix)-1) &&
        !strcmp(name+sizeof(prefix)-1+4,".clu"))
         manifest=pack_number(name+sizeof(prefix)-1);
-    if(!manifest && strcmp(name,"buzzpointstealerroundstart.clu") &&
+    if(!media && !manifest && strcmp(name,"buzzpointstealerroundstart.clu") &&
        strcmp(name,"buzzallthatapplyroundstart.clu") &&
        strcmp(name,"buzzqtvpointstealerroundstart.clu") &&
        strcmp(name,"buzzqtvpointstealerround.clu")){resolve(c);return;}
