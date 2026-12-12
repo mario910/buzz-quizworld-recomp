@@ -116,7 +116,7 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(identify(title, EXPECTED_ELF_SHA256).key, title.lower() + "-102")
                 self.assertIn(title, pkg.path)
                 native = (Path(__file__).resolve().parents[1] / "preparation/src/game_patch.cpp").read_text()
-                self.assertIn(f'"{title}", "{pkg.path}",\\n     {pkg.size}, "{pkg.sha256}"', native)
+                self.assertIn(f'"{title}", "{pkg.path}",\n     {pkg.size}, "{pkg.sha256}"', native)
                 self.assertEqual(len(bytes.fromhex(pkg.sha256)), 32)
                 source, workspace = self.root / title, self.root / (title + "-out")
                 source.mkdir()

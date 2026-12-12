@@ -202,7 +202,6 @@ void add(Device candidate) {
         }else fprintf(stderr,"[buzz-hid] receiver %d: LED output unavailable (%lu)\n",slot+1,GetLastError());
     }
     buzz_input_physical_state(unsigned(slot),0,true);
-    const auto& d=devices[unsigned(slot)];
     fprintf(stderr,"[buzz-hid] receiver %d connected: %04x:%04x -> P%d-P%d (hardware-unverified)\n",slot+1,d.vendor,d.product,slot*4+1,slot*4+4);
 }
 void rescan() {
