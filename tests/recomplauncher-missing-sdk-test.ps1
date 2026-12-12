@@ -26,7 +26,7 @@ public class VsWhere {
   'Remove-Item Env:WindowsSdkDir, Env:WindowsSDKVersion -ErrorAction SilentlyContinue') |
     Set-Content -LiteralPath (Join-Path $dev 'Launch-VsDevShell.ps1')
 
-${env:ProgramFiles(x86)} = $root
+$previousProgramFiles = ${env:ProgramFiles(x86)}
 $env:BUZZ_TEST_VS_ROOT = $vs
 $log = Join-Path $root 'output.log'
 $err = Join-Path $root 'error.log'
@@ -35,17 +35,19 @@ $previousData = $env:RECOMPLAUNCHER_DATA
 $previousVs2026Only = $env:BUZZ_TEST_VS2026_ONLY
 try {
     foreach ($case in @(
+        @{ Name = 'missing vswhere'; Expected = "Visual Studio Installer's vswhere.exe is missing"; Fix = 'https://aka.ms/vs/17/release/vs_buildtools.exe' }
         @{ Name = 'missing SDK'; Vs2026Only = '0'; Expected = 'did not select a Windows SDK for the x64 build'; Fix = 'Windows 11 SDK (10.0.26100)' }
         @{ Name = 'missing v143'; Vs2026Only = '1'; Expected = 'A compatible MSVC v143 toolset was not found'; Fix = 'v14.44-17.14' }
     )) {
         $env:RECOMPLAUNCHER_DATA = Join-Path $root $case.Name
         $env:BUZZ_TEST_VS2026_ONLY = $case.Vs2026Only
+        ${env:ProgramFiles(x86)} = if ($case.Name -eq 'missing vswhere') { Join-Path $root 'No VS Installer' } else { $root }
         $child = Start-Process -FilePath $exe -ArgumentList '--launcher-prepare' -WindowStyle Hidden -PassThru -Wait `
             -RedirectStandardOutput $log -RedirectStandardError $err
         $output = (Get-Content -LiteralPath $log, $err -Raw) -join "`n"
         if ($child.ExitCode -ne 1 -or $output -notmatch [regex]::Escape($case.Expected) -or $output -notmatch 'Visual Studio Installer' -or
-            $output -notmatch [regex]::Escape($case.Fix) -or $output -match 'Preparing the local Python build tools') {
-            throw "Expected an actionable $($case.Name) error before Python or game preparation. Output: $output"
+            $output -notmatch [regex]::Escape($case.Fix) -or $output -match 'Reading the selected inputs and preparing Buzz') {
+            throw "Expected an actionable $($case.Name) error before game preparation. Output: $output"
         }
         $saved = Get-Content -LiteralPath (Join-Path $env:RECOMPLAUNCHER_DATA 'logs/buzz-setup.log') -Raw
         if ($saved -notmatch [regex]::Escape($case.Expected)) {
@@ -54,6 +56,7 @@ try {
         Write-Output "Packaged Easy Setup reported $($case.Name) in the launcher and in its saved setup log."
     }
 } finally {
+    ${env:ProgramFiles(x86)} = $previousProgramFiles
     $env:RECOMPLAUNCHER_DATA = $previousData
     $env:BUZZ_TEST_VS2026_ONLY = $previousVs2026Only
 }

@@ -42,7 +42,7 @@
 1. Under **Game disc**, choose **ISO…** for your disc image or **Folder…** for the folder containing `PS3_GAME`.
 2. Under **Firmware**, choose **PUP…** for `PS3UPDAT.PUP` or **Folder…** for `dev_flash`. BuzzSetup retrieves the shared system keys when needed. Use **Browse…** to select your own key file. [Game and firmware import guide](docs/game-import.md).
 3. If BuzzSetup shows missing tools, follow the buttons for your system.
-   - **Windows** — Choose **Install C++ Build Tools and Windows SDK** when available. For manual setup, open **Individual components** in Visual Studio Installer. In Visual Studio 2022, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (Latest)**. In Visual Studio 2026, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (v14.44-17.14)**. Install or reuse one **Windows 10 or 11 SDK**, then click **Recheck tools** in BuzzSetup.
+   - **Windows** — On a PC without Visual Studio Installer, **Prepare game** can offer to install C++ Build Tools and the Windows SDK through WinGet, then continue preparation. You can also use **Install C++ Build Tools and Windows SDK** to install them separately. For manual setup, open **Individual components** in Visual Studio Installer. In Visual Studio 2022, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (Latest)**. In Visual Studio 2026, select **MSVC v143 – VS 2022 C++ x64/x86 build tools (v14.44-17.14)**. Install or reuse one **Windows 10 or 11 SDK**, then click **Recheck tools** in BuzzSetup.
    - **Steam Deck** — Choose **Set up the build container**.
    - **Other Linux distributions** — Choose **Install Linux system tools** if offered. [Linux package and system requirements](preparation/README.md#linux-release-package).
 4. Click **Prepare game** and keep BuzzSetup open while it builds your copy. When it says **Ready to play**, click **Play Buzz!**.
@@ -112,8 +112,15 @@ BuzzSetup retrieves and verifies the shared PS3 system keys when the selected
 files need them. You can supply your own key file to override this step.
 A matching game update is optional.
 
-Install Visual Studio C++ Build Tools with a Windows 10 or 11 SDK before
-running Easy Setup. Easy Setup checks the SDK before reading your game inputs.
+Easy Setup checks the Visual Studio C++ Build Tools and Windows SDK before
+reading your game inputs. On a PC without Visual Studio Installer, it can offer
+to install the tools and SDK through WinGet, then continue preparation. You can
+also install the tools from Visual Studio Installer using the Windows steps above.
+While WinGet runs, Easy Setup shows the time spent waiting for the installer.
+The confirmation lists the missing or unverified tools, any usable SDK already
+installed, and free space on the installation and temporary drives. Allow about
+10 GiB for these tools as a planning estimate. The installer determines the
+actual download and disk usage. [Microsoft Build Tools requirements](https://learn.microsoft.com/en-us/visualstudio/releases/2022/system-requirements#microsoft-visual-studio-build-tools-2022-system-requirements)
 After the build, use **Play** in RecompLauncher.
 
 Easy Setup checks the title ID when RecompLauncher can read it. For each of the

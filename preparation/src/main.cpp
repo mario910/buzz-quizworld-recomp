@@ -161,6 +161,7 @@ int main(int argc, char **argv) {
     parser.addOptions({
         QCommandLineOption("launcher-play", "Start the prepared Windows game."),
         QCommandLineOption("launcher-prepare", "Prepare or update the game for RecompLauncher."),
+        QCommandLineOption("offer-build-tools", "Offer to install the Windows build tools during first-time Easy Setup."),
     });
 #endif
     parser.addOption(QCommandLineOption("game", "Local PS3 disc image or extracted game folder.", "path"));
@@ -233,7 +234,7 @@ int main(int argc, char **argv) {
                     log(changed ? "progress 1 Ready" : "progress 1 Already built");
                 } else {
                     log("progress 0.02 Checking the Windows C++ build tools and SDK");
-                    prepare::checkWindowsBuildTools(sources.absolutePath(), log, cancel);
+                    prepare::checkWindowsBuildTools(sources.absolutePath(), parser.isSet("offer-build-tools"), log, cancel);
                     prepare::require(!inputs.game.isEmpty() && !inputs.firmware.isEmpty(),
                                      "Choose your Buzz! Quiz World disc and PS3 firmware in Easy Setup.");
                     log("progress 0.1 Reading the selected inputs and preparing Buzz");
