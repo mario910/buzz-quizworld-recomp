@@ -41,6 +41,10 @@ class DiscProfileTests(unittest.TestCase):
                 disc = profile.adapter_family in ("quizworld-eu100", "quizworld-us100")
                 for option in ("media_cpu", "geometry_cpu", "image39_native"):
                     self.assertEqual(defaults[option], disc)
+                mac = build["macos_build_defaults"](profile)
+                self.assertTrue(mac["arm64_native"] and mac["renderer_cpu"])
+                for option in ("arm64_animation", "media_cpu", "geometry_cpu", "renderer_bundle", "image39_native"):
+                    self.assertEqual(mac[option], disc)
 
     def test_regions_and_families_are_not_interchangeable(self):
         us = identify("BCUS98209", US100_SHA256)

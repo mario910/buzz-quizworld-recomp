@@ -155,12 +155,40 @@ buzz_metal_replace([=[
 buzz_metal_replace("            eng_encode_draw(enc, &s_eng_rec[i], stage);"
                    "            if (eng_encode_draw(enc, &s_eng_rec[i], stage, previous) && cache_draw_state)
                 previous = &s_eng_rec[i];")
+buzz_metal_replace("static id<MTLFunction> eng_function(const char* hlsl, int stage,"
+                   "#include \"metal_prewarm.h\"
+static id<MTLFunction> eng_function(const char* hlsl, int stage,")
+buzz_metal_replace([=[
+    dump_shader(name, hlsl);
+    if (rsx_hlsl_to_msl(hlsl, stage, s_msl, sizeof s_msl, s_log, sizeof s_log) != 0) {
+]=] [=[
+    dump_shader(name, hlsl);
+    NSData* input = buzz_ready ? buzz_warm_key(hlsl, stage) : nil;
+    if (input) fn = buzz_warm_take(input, s_dev);
+    if (fn) {
+        // The exact stage and source were already translated and compiled.
+    } else if (rsx_hlsl_to_msl(hlsl, stage, s_msl, sizeof s_msl, s_log, sizeof s_log) != 0) {
+]=])
+buzz_metal_replace([=[
+        fn = compile_guest_function(s_msl, name);
+    }
+    s_eng_func[s_eng_func_count].hash = hash;
+]=] [=[
+        fn = compile_guest_function(s_msl, name);
+        if (fn) {
+            buzz_warm_start(s_dev);
+            if (!input && buzz_ready) input = buzz_warm_key(hlsl, stage);
+            if (input) buzz_warm_store(input);
+        }
+    }
+    s_eng_func[s_eng_func_count].hash = hash;
+]=])
 file(CONFIGURE OUTPUT "${metal_port}" CONTENT "${metal_source}" @ONLY)
 get_target_property(metal_runtime_sources ps3recomp_runtime SOURCES)
 list(REMOVE_ITEM metal_runtime_sources "${metal_sdk}")
 set_property(TARGET ps3recomp_runtime PROPERTY SOURCES "${metal_runtime_sources}")
 target_sources(ps3recomp_runtime PRIVATE "${metal_port}")
 set_source_files_properties("${metal_port}" TARGET_DIRECTORY ps3recomp_runtime PROPERTIES
-    COMPILE_OPTIONS "-fobjc-arc" INCLUDE_DIRECTORIES "${metal_sdk_dir}")
+    COMPILE_OPTIONS "-fobjc-arc" INCLUDE_DIRECTORIES "${metal_sdk_dir};${CMAKE_CURRENT_SOURCE_DIR}")
 set_property(SOURCE "${metal_port}" TARGET_DIRECTORY ps3recomp_runtime APPEND
     PROPERTY COMPILE_DEFINITIONS "BUZZ_METAL_RETIRE_TEXTURE_SOURCES=$<BOOL:${BUZZ_METAL_RETIRE_TEXTURE_SOURCES}>")

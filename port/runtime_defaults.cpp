@@ -46,7 +46,7 @@ X(RSX_SHADER_CACHE_DIR, "shader-cache")
 #ifdef __APPLE__
 X(BUZZ_METAL_DRAW_STATE_CACHE, "1")
 #endif
-#ifdef BUZZ_ARM64_IMAGE39_NEON
+#if defined(BUZZ_ARM64_IMAGE39_NEON) && !defined(BUZZ_DESKTOP_IMAGE39_NATIVE)
 X(SPURS_NATIVE_IMAGE39_FP, "1")
 #endif
 #if defined(__APPLE__) && defined(BUZZ_ARM64_IMAGE39_NEON)
@@ -56,7 +56,12 @@ X(SPURS_NATIVE_EXTRA_FP, "1")
 #endif
 #ifdef BUZZ_GEOMETRY_ARM_NEON
 X(BUZZ_STAGEF, "1")
+#if defined(__APPLE__) && defined(BUZZ_IMAGE39_NATIVE_BOUNDS)
+// Add image 39 bounds (bit 3) to transform and normalize (bits 1 and 2).
+X(BUZZ_STAGEF_KERNELS, "14")
+#else
 X(BUZZ_STAGEF_KERNELS, "6")
+#endif
 #endif
 #ifdef BUZZ_GEOMETRY_LS_DRIVER
 #ifdef BUZZ_ANDROID_GEOMETRY_COMPARE

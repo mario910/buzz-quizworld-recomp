@@ -11,6 +11,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.desktop_adapters import desktop_options
+from tools.studio_adapter import generate_studio
 from launcher.game_profiles import identify_elf
 from launcher.paths import load
 
@@ -67,7 +68,7 @@ def native_adapters(analysis, disc, image39_fast=False, image39_native=False):
     }
 
 
-def arm64_adapters(analysis, disc, animation):
+def arm64_adapters(analysis, disc, animation, image39_native):
     for image in ("image7", "image36", "image39", "image40"):
         python(f"tools/codegen/generate-{image}-native.py")
     options = {
@@ -78,6 +79,9 @@ def arm64_adapters(analysis, disc, animation):
         python("tools/codegen/generate-geometry-phase3.py", "--arm64-host")
         options.update(PORT_GEOMETRY_SOURCE=analysis / "native-geometry/phase3-host-arm64/spu_recomp.c",
                        PORT_GEOMETRY_HOST_NEON="ON")
+    if image39_native:
+        python("tools/codegen/generate-image39-kernels.py")
+        options["PORT_IMAGE39_SOURCE"] = analysis / "native-image39-kernels/spu_recomp.c"
     if animation:
         output = analysis / "native-geometry/phase4" / ("macos-runtime-" + uuid.uuid4().hex)
         python("tools/codegen/generate-animation-job-runtime.py",
@@ -171,13 +175,20 @@ def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_
                                    renderer_bundle=renderer_bundle, geometry_cpu=geometry_cpu,
                                    geometry_index_cache=geometry_index_cache))
     if arm64_native:
-        options.update(arm64_adapters(analysis, disc, arm64_animation))
+        options.update(arm64_adapters(analysis, disc, arm64_animation, image39_native))
+        if renderer_bundle and disc:
+            # Use only the checked studio dispatcher on ARM. The full regional
+            # PPU kernel set is a separate x86 build option.
+            studio = generate_studio(ROOT / "port/recompiled", analysis / "native-studio",
+                                     options["PORT_COMPLETION_SOURCE"])
+            options["PORT_STUDIO_SOURCE"] = studio or ""
     elif native_jobs:
         options.update(native_adapters(analysis, disc, image39_fast, image39_native))
     directory = ROOT / ("build-metal-macos" if macos else "build-vulkan-linux")
     if macos:
         options.update(BUZZ_VK_DESCRIPTOR_BATCH="OFF", BUZZ_VK_DESCRIPTOR_WRITES="OFF",
                        BUZZ_VK_UNIFORM_REUSE="OFF", BUZZ_VK_DRAW_STATE="OFF",
+                       BUZZ_CRI_MPV="1" if arm64_native and disc else "0",
                        BUZZ_METAL_RETIRE_TEXTURE_SOURCES="ON" if arm64_native else "OFF",
                        BUZZ_SPURS_POOL_AUTO_SPIN_US="50" if arm64_native else "-1")
         options.setdefault("PORT_GEOMETRY_HOST_NEON", "OFF")
@@ -238,6 +249,12 @@ def linux_build_defaults(profile):
                 geometry_cpu=disc, renderer_bundle=True, image39_native=disc, zen2_tune=zen2)
 
 
+def macos_build_defaults(profile):
+    disc = profile.adapter_family in ("quizworld-eu100", "quizworld-us100")
+    return dict(arm64_native=True, renderer_cpu=True, arm64_animation=disc,
+                geometry_cpu=disc, media_cpu=disc, renderer_bundle=disc, image39_native=disc)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, argument_default=argparse.SUPPRESS)
     parser.add_argument("stage", choices=("generate", "build"))
@@ -279,7 +296,7 @@ def main():
                                  "geometry_zero_padding", "spu_job_return", "spurs_input_clear", "dma_diagnostics_optin"}:
                 parser.error("These build experiments require a Linux x86-64 build.")
             if desktop:
-                options = {"arm64_native": True, "renderer_cpu": True, **options}
+                options = {**macos_build_defaults(profile), **options}
         else:
             if options.keys() & {"arm64_native", "arm64_animation"}:
                 parser.error("The ARM64 build options require macOS.")

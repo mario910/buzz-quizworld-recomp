@@ -197,9 +197,32 @@ The standalone macOS game skips redundant state changes between consecutive
 draws on the same Metal render encoder. The first draw on each encoder binds
 all required state. Set `BUZZ_METAL_DRAW_STATE_CACHE=0` to rebind on every draw.
 
-The build options `--arm64-animation` and `--media-cpu` enable the separate
-original-disc animation and audio experiments. Combine them with
-`--profile desktop` to keep the default NEON and renderer options.
+The EU and US 1.00 desktop builds also enable native animation, audio,
+geometry, image 39 bounds and descriptor requests, and the renderer bundle.
+For a paired bounds check run with `BUZZ_STAGEF=2 BUZZ_STAGEF_KERNELS=8`
+and inspect the image 39 mismatch count. Use `BUZZ_STAGEF_KERNELS=6
+BUZZ_IMAGE39_REQUEST=0` to disable those two image 39 optimizations.
+The 1.02 profile skips the disc-specific adapters.
+
+On a reviewed 1.00 studio dispatcher the Mac build also shows the same floor
+reflection, bloom and audience lighting switches as Windows. The balanced
+preset skips those extra passes. Existing saved settings take priority.
+For a full-effects comparison with no saved studio override, set
+`BUZZ_STUDIO_DETAIL=full`. An unrecognized dispatcher keeps the original
+commands and hides the switches.
+
+Metal saves successfully compiled shader sources in the user's
+`~/Library/Caches/BuzzQuizWorld/Metal-HLSL-v1` directory. On subsequent launches
+a serial background queue prepares up to 384 functions from 24 MiB of
+sources. The draw path checks the current device, shader stage and exact HLSL
+before reusing a function. A miss compiles normally without waiting for the
+queue. Set `BUZZ_METAL_PREWARM=0` to skip both reads and writes.
+
+The macOS 1.00 video adapter decodes supported CRI MPEG-1 pictures on the host
+and falls back to the original task for unrecognized commands. Use
+`BUZZ_CRI_MPV=0` for the original decoder or `BUZZ_CRI_MPV=2` to compare
+decoded pictures and timings in the log. Comparison modes run both paths
+and should be disabled for FPS measurements.
 
 ## Profiling and experiments
 
