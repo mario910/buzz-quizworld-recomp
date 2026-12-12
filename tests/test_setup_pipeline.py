@@ -20,6 +20,7 @@ from urllib.error import URLError
 import pycdlib
 from Crypto.Cipher import AES
 from launcher import disc_keys
+from launcher import game_updates
 from launcher import setup_pipeline as pipeline
 from launcher.disc_image import PS3_MARKER, SECTOR_SIZE, _SectorReader, encrypted_regions
 from launcher.game_profiles import identify
@@ -109,6 +110,91 @@ class SetupTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_update_regions_and_assets(self):
+        for title, pkg in game_updates.PACKAGES.items():
+            with self.subTest(title=title):
+                self.assertEqual(identify(title, EXPECTED_ELF_SHA256).key, title.lower() + "-102")
+                self.assertIn(title, pkg.path)
+                native = (Path(__file__).resolve().parents[1] / "preparation/src/game_patch.cpp").read_text()
+                self.assertIn(f'"{title}", "{pkg.path}",\n     {pkg.size}, "{pkg.sha256}"', native)
+                self.assertEqual(len(bytes.fromhex(pkg.sha256)), 32)
+                source, workspace = self.root / title, self.root / (title + "-out")
+                source.mkdir()
+                workspace.mkdir()
+                for name in pipeline.update_files(title):
+                    (source / name).write_bytes(b"fixture")
+                (source / "other.dat").write_bytes(b"unrelated")
+                pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append, title)
+                target = workspace / "runtime/dev_hdd0/game" / title / "USRDIR/Patched"
+                self.assertEqual(sorted(p.name for p in target.iterdir()), sorted(pipeline.update_files(title)))
+                self.assertEqual(len(list(target.iterdir())), 2 * (1 + len(pkg.languages)))
+
+    def test_download_uses_disc_identity_and_rechecks_cache(self):
+        game = self.root / "wrong-BCES00647.iso"
+        make_iso(game, "BCUS98209")
+        payload = b"fixture"
+        package = replace(game_updates.PACKAGES["BCUS98209"], size=len(payload),
+                          sha256=hashlib.sha256(payload).hexdigest())
+        dest = self.root / "updates"
+        with patch.dict(game_updates.PACKAGES, BCUS98209=package), patch.object(game_updates, "build_opener") as factory:
+            response = io.BytesIO(payload)
+            response.status = 200
+            factory.return_value.open.return_value = response
+            result = game_updates.download(game, dest, self.cancel, self.logs.append)
+            self.assertIn("/BCUS98209/", factory.return_value.open.call_args.args[0])
+            self.assertEqual(result.name, "BCUS98209-1.02.pkg")
+            self.assertEqual(result.read_bytes(), payload)
+            self.assertEqual(game_updates.download(game, dest, self.cancel, self.logs.append), result)
+            result.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Existing file"):
+                game_updates.download(game, dest, self.cancel, self.logs.append)
+            self.assertEqual(result.read_bytes(), b"changed")
+            factory.assert_called_once()
+
+    def test_bad_update_and_cancellation_leave_no_partial_file(self):
+        game = Path(self.inputs().game)
+        dest = self.root / "updates"
+        package = replace(game_updates.PACKAGES["BCES00647"], size=3, sha256="0" * 64)
+        with patch.dict(game_updates.PACKAGES, BCES00647=package), patch.object(game_updates, "build_opener") as factory:
+            for content in (b"xx", b"xxx", b"xxxx"):
+                response = io.BytesIO(content)
+                response.status = 200
+                factory.return_value.open.return_value = response
+                with self.assertRaisesRegex(ValueError, "size"):
+                    game_updates.download(game, dest, self.cancel, self.logs.append)
+                self.assertEqual(list(dest.iterdir()), [])
+            self.cancel.set()
+            with self.assertRaises(pipeline.Cancelled):
+                game_updates.download(game, dest, self.cancel, self.logs.append)
+            self.assertEqual(list(dest.iterdir()), [])
+
+    def test_catalog_match_works_without_reading_encrypted_sfo(self):
+        game = self.root / "encrypted.iso"
+        game.write_bytes(b"ciphertext")
+        key = (game.stat().st_size, hashlib.sha1(game.read_bytes()).hexdigest())
+        with patch.dict(disc_keys.DISCS, {key: disc_keys.DiscKey("BCES00645", "0"*64)}):
+            self.assertEqual(game_updates.disc_title(game, self.cancel, self.logs.append), "BCES00645")
+
+    def test_unknown_title_is_rejected_before_network(self):
+        game = self.root / "BCES00647.iso"
+        make_iso(game, "OTHER00001")
+        with patch.object(game_updates, "build_opener") as factory, self.assertRaises(ValueError):
+            game_updates.download(game, self.root / "updates", self.cancel, self.logs.append)
+        factory.assert_not_called()
+
+    def test_wrong_region_update_stops_before_iso_extraction(self):
+        inputs = self.inputs()
+        game, pkg = self.root / "game.iso", self.root / "update.pkg"
+        game.write_bytes(b"synthetic disc")
+        pkg.write_bytes(b"synthetic package")
+        key = (game.stat().st_size, hashlib.sha1(game.read_bytes()).hexdigest())
+        wrong = replace(game_updates.PACKAGES["BCES00644"], sha256=hashlib.sha256(pkg.read_bytes()).hexdigest())
+        inputs = replace(inputs, game=str(game), update=str(pkg))
+        with patch.dict(disc_keys.DISCS, {key: disc_keys.DiscKey("BCUS98209", "0" * 64)}), \
+                patch.dict(game_updates.PACKAGES, BCES00644=wrong), patch.object(pipeline, "extract_iso") as extract:
+            with self.assertRaisesRegex(ValueError, "BCES00644.*BCUS98209"):
+                pipeline.prepare(inputs, self.root, self.logs.append, self.cancel, build=False)
+            extract.assert_not_called()
     def test_build_activity_skips_compiler_warnings_and_preserves_full_failed_build(self):
         workspace = self.root / "workspace"
         log_dir = self.root / "logs"
@@ -475,13 +561,13 @@ class SetupTests(unittest.TestCase):
             (source / name).write_bytes(b"synthetic update")
         (source / "GLOBAL.EDAT.dec").write_bytes(b"stale plaintext cache")
         (source / "profile.dat").write_bytes(b"not an update asset")
-        pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)
+        pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append, "BCES00647")
         target = workspace / "runtime/dev_hdd0/game/BCES00647/USRDIR/Patched"
         self.assertEqual(sorted(p.name for p in target.iterdir()), sorted(files))
         pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)  # safe resume
         (target / "GLOBAL.EDAT").write_bytes(b"user modified")
         with self.assertRaisesRegex(ValueError, "changed"):
-            pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)
+            pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append, "BCES00647")
         self.assertEqual((target / "GLOBAL.EDAT").read_bytes(), b"user modified")
 
     def test_regional_update_banks_are_installed_under_the_disc_title(self):
@@ -509,7 +595,7 @@ class SetupTests(unittest.TestCase):
         workspace.mkdir()
         (source / "GLOBAL.EDAT").write_bytes(b"only one asset")
         with self.assertRaisesRegex(ValueError, "complete Patched assets"):
-            pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append)
+            pipeline.stage_update_content(source, workspace, self.cancel, self.logs.append, "BCES00647")
         self.assertEqual(list(workspace.iterdir()), [])
 
     def test_profiles_do_not_confuse_detected_with_buildable(self):
@@ -518,9 +604,7 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(identify("BCES00647", EU100_SHA256).compiler_options()["NativeSpuFloat"])
         for title in ("BCES00644", "BCES00645", "BCES00440", "BCES00646"):
             self.assertEqual(identify(title, EU100_SHA256).adapter_family, "quizworld-eu100")
-        with self.assertRaises(ValueError):
-            identify("BCES00645", EXPECTED_ELF_SHA256)
-        for title in ("BCES00440", "BCES00644", "BCES00646", "BCUS98209"):
+        for title in ("BCES00645", "BCES00440", "BCES00644", "BCES00646", "BCUS98209"):
             profile = identify(title, EXPECTED_ELF_SHA256)
             reference = identify("BCES00647", EXPECTED_ELF_SHA256)
             self.assertEqual(profile.adapter_family, reference.adapter_family)

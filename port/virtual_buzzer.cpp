@@ -6,6 +6,7 @@
 #include "buzzer_protocol.h"
 #include "buzzer_script.h"
 #include "buzzer_input.h"
+#include "buzzer_led.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
 #include <array>
@@ -27,7 +28,7 @@ extern PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 #ifdef BUZZ_EXPERIMENTAL_VULKAN
 void rsx_vulkan_set_key_handler(void (*)(uint32_t,int));
 #define buzz_set_host_key_handler rsx_vulkan_set_key_handler
-#else
+#elif defined(_WIN32)
 void rsx_d3d12_set_key_handler(void (*)(uint32_t,int));
 #define buzz_set_host_key_handler rsx_d3d12_set_key_handler
 #endif
@@ -225,6 +226,7 @@ void stop_worker()
 void init(ppu_context* c) { online=true;result(c,0); }
 void end(ppu_context* c) {
     online=false;attach_pending=false;
+    for(auto& lights:buzz_hid::lights)lights.set(0);
     { std::lock_guard lock(state_mutex);transfers.clear();pipes.fill(0);receivers={};ldd=0; }
     result(c,0);
 }
@@ -242,7 +244,10 @@ void register_ldd(ppu_context* c) {
 }
 void unregister_ldd(ppu_context* c) {
     std::lock_guard lock(state_mutex);
-    if ((uint32_t)c->gpr[3]==ldd) {receivers={};attach_pending=false;ldd=0;transfers.clear();pipes.fill(0);}
+    if ((uint32_t)c->gpr[3]==ldd) {
+        receivers={};attach_pending=false;ldd=0;transfers.clear();pipes.fill(0);
+        for(auto& lights:buzz_hid::lights)lights.set(0);
+    }
     result(c,0);
 }
 void scan(ppu_context* c) {
@@ -354,6 +359,8 @@ void buzz_register_virtual_buzzer()
     };
     for (const auto& h:hooks) ps3_hle_register_ctx(h.nid,h.name,h.fn);
     fprintf(stderr,"[buzzer] virtual USB 054C:1000 enabled, %u receiver(s); mapping via input router\n",receiver_count);
+#ifdef buzz_set_host_key_handler
     buzz_set_host_key_handler(buzz_input_key);
+#endif
     buzzer_worker = std::thread(worker);
 }

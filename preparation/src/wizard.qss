@@ -37,6 +37,12 @@ QLabel#muted {
 QLabel#status {
     color: #e7dcff;
 }
+QComboBox#macLanguage, QComboBox#macLanguage QAbstractItemView {
+    color: #151527;
+    background: #f5f3ff;
+    selection-color: #ffffff;
+    selection-background-color: #655097;
+}
 QLineEdit, QSpinBox, QPlainTextEdit {
     color: #f5f3ff;
     background: #151527;

@@ -50,11 +50,9 @@ DISC100 = {"5ae9232d4f2d47004b687251b479b4515c1f2ea46e9f868332e3305a4a13434e",
 if digest not in DISC100 | {"7727abc0b151a75b9d480102192f2aac6b623da117d23e20662b8b7e02b3bd82"}:
     raise SystemExit("Unreviewed geometry image; do not infer the native ABI from addresses")
 disc100 = digest in DISC100
-if arm64 and not disc100 and not args.update_host:
-    raise SystemExit("ARM64 Stage F requires the reviewed disc lift or --update-host for 1.02")
 
 
-def localize_arm64_block(text, pc):
+def localize_arm64_block(text, pc, edge=None):
     """Keep SPU registers in host locals within a block, including local back edges."""
     name = PREFIX + pc
     match = re.search(rf"(?ms)^void {name}\(spu_context\* ctx\) \{{(.*?)^\}}", text)
@@ -62,28 +60,30 @@ def localize_arm64_block(text, pc):
         raise SystemExit(f"Missing ARM64 Stage F block {pc}")
     body = match[1]
     reference_body = body
-    fused = pc == "6EE8"
     prologue = ""
-    if fused:
-        # The two instructions at 6EE0 only move registers. Keep their result
+    if edge:
+        # The two instructions on the back edge only move registers. Keep their result
         # local on the back edge instead of spilling/reloading the entire bank.
-        back = re.search(rf"(?ms)^void {PREFIX}6EE0\(spu_context\* ctx\) \{{(.*?)^\}}", text)
-        expected = ("ctx->gpr[54] = spu_ori(ctx->gpr[39], 0);",
-                    "ctx->gpr[32] = spu_shlqbyi(ctx->gpr[35], 0);")
-        if not back or any(line not in back[1] for line in expected) or len(re.findall(r"ctx->gpr", back[1])) != 4:
-            raise SystemExit("Geometry back edge 6EE0 changed; re-audit before fusing")
-        branch = f"if (ctx->gpr[101]._u32[0] != 0) {{ ctx->pc = 0x6EE0; g_spu_trampoline_fn = {PREFIX}6EE0; return; }}"
+        back_pc, counter, dst1, src1, dst2, src2 = edge
+        back = re.search(rf"(?ms)^void {PREFIX}{back_pc}\(spu_context\* ctx\) \{{(.*?)^\}}", text)
+        expected = [f"ctx->gpr[{dst1}] = spu_ori(ctx->gpr[{src1}], 0);",
+                    f"ctx->gpr[{dst2}] = spu_shlqbyi(ctx->gpr[{src2}], 0);",
+                    f"{{ ctx->pc = 0x{pc}; g_spu_trampoline_fn = {name}; return; }}"]
+        if not back or [s.strip() for s in back[1].splitlines() if s.strip()] != expected:
+            raise SystemExit(f"Geometry back edge {back_pc} changed; re-audit before fusing")
+        branch = (f"if (ctx->gpr[{counter}]._u32[0] != 0) {{ ctx->pc = 0x{back_pc}; "
+                  f"g_spu_trampoline_fn = {PREFIX}{back_pc}; return; }}")
         if body.count(branch) != 1:
             raise SystemExit("Expected one geometry-loop back edge")
         # Stop at a finite quantum and use ordinary dispatch when hooks, a
         # return boundary or interrupts make internal boundaries observable.
         prologue = ("    unsigned fused_pairs = 0;\n"
-                    "    const unsigned fusion_budget = buzz_spu_pure_loop_budget(ctx, 0x6EE0, 0x6EE8);\n")
-        body = "\nloc_00006EE8:\n" + body
+                    f"    const unsigned fusion_budget = buzz_spu_pure_loop_budget(ctx, 0x{back_pc}, 0x{pc});\n")
+        body = f"\nloc_0000{pc}:\n" + body
         body = body.replace(branch,
-            "if (ctx->gpr[101]._u32[0] != 0 && fusion_budget && fused_pairs + 1 < fusion_budget) {\n"
-            "            ctx->gpr[54] = ctx->gpr[39]; ctx->gpr[32] = ctx->gpr[35];\n"
-            "            ++fused_pairs; goto loc_00006EE8;\n        }\n        " + branch)
+            f"if (ctx->gpr[{counter}]._u32[0] != 0 && fused_pairs + 1 < fusion_budget) {{\n"
+            f"            ctx->gpr[{dst1}] = ctx->gpr[{src1}]; ctx->gpr[{dst2}] = ctx->gpr[{src2}];\n"
+            f"            ++fused_pairs; goto loc_0000{pc};\n        }}\n        " + branch)
     if set(re.findall(r"ctx->(\w+)", body)) - {"gpr", "pc"} or re.search(
             r"\b(?:spu_(?:wrch|rdch|stop|mfc|halt|drain|indirect)\w*|SPU_(?!RET\b)\w+)\(", body):
         raise SystemExit(f"Unexpected side effect in ARM64 Stage F block {pc}")
@@ -97,10 +97,10 @@ def localize_arm64_block(text, pc):
     local = local.replace("spu_ls_read128(ctx,", "buzz_geometry_ls_read(ls,")
     local = local.replace("spu_ls_write128(ctx,", "buzz_geometry_ls_write(ls,")
     local = re.sub(r"\b(return;|SPU_RET\(ctx\);)", lambda exit: f"{flush} {exit[0]}", local)
-    if fused:
+    if edge:
         # Flush accounting only on a real dispatch exit, after register state
         # has been published for observers at the next ordinary boundary.
-        local = local.replace("return;", "buzz_spu_pure_loop_hops(ctx, 0x6EE0, 0x6EE8, fused_pairs); return;")
+        local = local.replace("return;", f"buzz_spu_pure_loop_hops(ctx, 0x{back_pc}, 0x{pc}, fused_pairs); return;")
     wrapper = (
         f"static void {name}_reference(spu_context* ctx) {{{reference_body}}}\n"
         f"void {name}(spu_context* ctx) {{\n"
@@ -117,7 +117,7 @@ if disc100:
                ("C518", "buzz_stagef_native_xform", 1),
                ("2C00", "buzz_stagef_native_normalize", 2))
 if arm64:
-    KERNELS = tuple(kernel for kernel in KERNELS if disc100 and kernel[2] in (1, 2))
+    KERNELS = tuple(kernel for kernel in KERNELS if kernel[2] in (1, 2))
 header = "native_stagef_neon.h" if arm64 else "native_stagef_loop.h"
 included = False
 for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
@@ -147,12 +147,21 @@ for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
     source = (source[:match.start()] + f"void {name}_reference(spu_context* ctx) {{"
               + body + "\n}\n" + wrapper + source[body_end + 2:])
 
-if arm64 and disc100:
+if arm64 and not disc100:
+    source = source.replace('#include "spu_helpers.h"',
+                            '#include "spu_helpers.h"\n#include "spu_neon_rtz.h"', 1)
+if arm64:
     source = source.replace('#include "native_stagef_neon.h"',
                             '#include "native_stagef_neon.h"\n#include "spu_pure_loop.h"', 1)
     # Fall back to the original boundaries when interrupts or hooks are armed.
-    for pc in ("6490", "6EE8"):
-        source = localize_arm64_block(source, pc)
+    if disc100:
+        source = localize_arm64_block(source, "6490")
+        source = localize_arm64_block(source, "6EE8", ("6EE0", 101, 54, 39, 32, 35))
+    else:
+        # 1.02 uses a different register allocation and two culling loops.
+        source = localize_arm64_block(source, "63E8")
+        source = localize_arm64_block(source, "6E00", ("6DF8", 92, 49, 40, 32, 36))
+        source = localize_arm64_block(source, "6A48", ("6A40", 37, 91, 64, 40, 65))
 
 for pc in (() if arm64 else ("6E08",) if disc100 else ("6D28", "6888", "8FD4", "82B8")):
     probe = PREFIX + pc
@@ -184,11 +193,7 @@ if args.update_host:
                             '#include "spu_recomp.h"\n#define BUZZ_GEOMETRY_UPDATE_HOST_ABI 1\n'
                             '#include "native_geometry_update.h"')
     if arm64:
-        # Keep the update's own lifted fallback blocks and SPU register ABI.
-        # Checked RTZ arithmetic lives inside the image-41 SPURS FP scope.
-        source = source.replace('#include "spu_helpers.h"', '#include "spu_helpers.h"\n'
-                                '#include "spu_neon_rtz.h"\n#define BUZZ_GEOMETRY_HOST_NEON 1\n'
-                                '#define BUZZ_GEOMETRY_LS_DRIVER 1', 1)
+        source = "#define BUZZ_GEOMETRY_HOST_NEON 1\n#define BUZZ_GEOMETRY_LS_DRIVER 1\n" + source
     source = bind_update_kernels(source, PREFIX)
     source = bind_update_ring(source, PREFIX)
     entries = ("AB18", "0C18", "02B0", "AD50", "6558", "2B90", "3770",

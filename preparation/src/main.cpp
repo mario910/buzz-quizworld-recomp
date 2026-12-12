@@ -1,4 +1,5 @@
 #include "disc.h"
+#include "game_patch.h"
 #ifndef BUZZ_PREPARE_CLI_ONLY
 #include "wizard.h"
 #endif
@@ -148,6 +149,7 @@ int main(int argc, char **argv) {
          QCommandLineOption("extract-iso", "Extract a game ISO to a new directory.", "file"),
          QCommandLineOption("decrypt-elf", "Reconstruct ELF from a SELF/NPDRM input.", "file"),
          QCommandLineOption("extract-firmware", "Import and validate a firmware PUP.", "file"),
+         QCommandLineOption("download-update", "Verify disc and fetch its 1.02 package.", "game"),
          QCommandLineOption("extract-update", "Extract a PS3 update package.", "file"),
          QCommandLineOption("validate-firmware", "Validate dev_flash fonts and ATRAC module.", "directory"),
          QCommandLineOption("keys", "Local private key file (values are never logged).", "file"),
@@ -275,7 +277,7 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", bytes.constData());
     };
     try {
-        const int modes = int(parser.isSet("decrypt-elf")) + int(parser.isSet("extract-firmware")) +
+        const int modes = int(parser.isSet("download-update")) + int(parser.isSet("decrypt-elf")) + int(parser.isSet("extract-firmware")) +
                           int(parser.isSet("extract-update")) + int(parser.isSet("validate-firmware")) +
                           int(parser.isSet("inspect-iso")) + int(parser.isSet("extract-iso")) +
                           int(parser.isSet("import-game")) + int(parser.isSet("analyze-elf")) +
@@ -287,7 +289,7 @@ int main(int argc, char **argv) {
                           int(parser.isSet("generate-game")) + int(parser.isSet("optimize-game")) + int(parser.isSet("build-game")) + int(parser.isSet("rebuild-game")) +
                           int(parser.isSet("install-upscaler")) + int(parser.isSet("prepare-android"));
         prepare::require(modes == 1, "Select exactly one native import/validation operation.");
-        prepare::require(!parser.isSet("disc-key-file") || parser.isSet("import-game") || parser.isSet("build-game") ||
+        prepare::require(!parser.isSet("disc-key-file") || parser.isSet("download-update") || parser.isSet("import-game") || parser.isSet("build-game") ||
                              parser.isSet("inspect-iso") || parser.isSet("extract-iso") || parser.isSet("prepare-android"),
                          "--disc-key-file requires a native ISO operation.");
         prepare::require(!parser.isSet("show-lowering") || parser.isSet("decode-ppu"),
@@ -302,7 +304,11 @@ int main(int argc, char **argv) {
                          "--port-sources requires --generate-game or --optimize-game.");
         prepare::require(!parser.isSet("upscaler-archive") || parser.isSet("install-upscaler"),
                          "--upscaler-archive requires --install-upscaler.");
-        if (parser.isSet("install-upscaler")) {
+        if (parser.isSet("download-update")) {
+            const auto path = prepare::downloadGamePatch(parser.value("download-update"), parser.value("disc-key-file"), out, cancel);
+            std::fprintf(stdout, "UPDATE_PKG=%s\n", path.toUtf8().constData());
+            return 0;
+        } else if (parser.isSet("install-upscaler")) {
             const auto cache = parser.isSet("project")
                 ? QDir(parser.value("project")).absoluteFilePath("runtime/setup/downloads")
                 : QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)).filePath("downloads");

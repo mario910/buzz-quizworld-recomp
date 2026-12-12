@@ -1,10 +1,10 @@
 # Preserve the SDK's job selection and HALT handling. Adapt only its FP scope
-# on Android. Desktop builds retain the original MXCSR handling.
+# on ARM64, leaving the pinned SDK checkout and x86 TU intact.
 set(sdk_job "${spurs_job_source}")
-set(spurs_job_source "${CMAKE_CURRENT_BINARY_DIR}/android_spurs_job.c")
+set(spurs_job_source "${CMAKE_CURRENT_BINARY_DIR}/arm64_spurs_job.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${sdk_job}")
 file(READ "${sdk_job}" job_text)
-if(ANDROID)
+if(arm64_spu_adapters)
     foreach(anchor IN ITEMS "#include <immintrin.h>" "unsigned saved_mxcsr = _mm_getcsr();" "_mm_setcsr(saved_mxcsr);")
         string(FIND "${job_text}" "${anchor}" found)
         if(found EQUAL -1)

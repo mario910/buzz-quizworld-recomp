@@ -4,7 +4,7 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 out=$(mktemp -d)
-trap 'rm -f -- "$out/test"; rmdir -- "$out"' EXIT
+trap 'rm -f -- "$out/test"; rm -rf -- "$out/test.dSYM"; rmdir -- "$out"' EXIT
 "${CXX:-c++}" -std=c++17 -O2 -g -Wall -Wextra -fsanitize=address,undefined -I"$root/port" \
     "$root/tests/cri-mpv-decoder-test.cpp" -o "$out/test"
 "$out/test"

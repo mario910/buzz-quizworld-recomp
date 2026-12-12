@@ -1,7 +1,37 @@
 #include "../port/geometry_neon_vectors.h"
 #include <cassert>
 #include <cstdio>
+static void check_interleaving_and_subtraction()
+{
+    const uint32_t first[] = {0, 1, 2, 3, 4, 5, 6, 7};
+    const uint32_t second[] = {8, 9, 10, 11, 12, 13, 14, 15};
+    const auto a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(first));
+    const auto b = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(second));
+    const auto expect = [](__m256i actual, const uint32_t (&expected)[8]) {
+        uint32_t output[8];
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(output), actual);
+        for (unsigned lane = 0; lane < 8; ++lane)
+            assert(output[lane] == expected[lane]);
+    };
+    expect(_mm256_unpacklo_epi32(a, b), {0, 8, 1, 9, 4, 12, 5, 13});
+    expect(_mm256_unpackhi_epi32(a, b), {2, 10, 3, 11, 6, 14, 7, 15});
+    expect(_mm256_unpacklo_epi64(a, b), {0, 1, 8, 9, 4, 5, 12, 13});
+    expect(_mm256_unpackhi_epi64(a, b), {2, 3, 10, 11, 6, 7, 14, 15});
+
+    for (unsigned control = 0; control < 256; ++control) {
+        uint32_t expected[8];
+        for (unsigned lane = 0; lane < 8; ++lane) {
+            const unsigned selection = lane < 4 ? control & 15 : control >> 4;
+            expected[lane] = (selection & 8) ? 0 : (selection & 3) * 4 + lane % 4;
+        }
+        expect(_mm256_permute2x128_si256(a, b, control), expected);
+    }
+    const auto difference = _mm256_sub_ps(_mm256_cvtepi32_ps(b), _mm256_cvtepi32_ps(a));
+    expect(_mm256_cvttps_epi32(difference), {8, 8, 8, 8, 8, 8, 8, 8});
+}
+
 int main(){
+ check_interleaving_and_subtraction();
  unsigned rng=0x19387462;auto next=[&](){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;};
  for(unsigned test=0;test<100000;++test){
   uint32_t a[8],k[8],out[8];for(unsigned i=0;i<8;++i){a[i]=next();k[i]=next();}

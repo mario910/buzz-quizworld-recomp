@@ -34,8 +34,10 @@ UDF-only discs still need a native reader; the native CLI supports
 ISO9660/Joliet bridges, including hybrid UDF images with a readable bridge.
 
 **Prefer the original-disc EU or US 1.00 for normal preparation.** These are
-the primary optimization targets. Leave **Game update (optional)** empty in
-the wizard, or omit `--update` on the command line. The four supported regional 1.02 updates share a separate
+the primary optimization targets. Leave **Install game update 1.02** unchecked
+or omit `--update` on the command line. For 1.02, enable the checkbox below
+the disc, then browse for the matching PKG or select **Check disc and download 1.02**.
+The EU and US updates share a separate
 compatibility profile and does not receive the full 1.00 native-job profile.
 The full EU/US geometry and animation path is qualified on Windows/Vulkan/AVX2;
 Linux and Android have separate profiles. See the [main build and play guide](../README.md)
@@ -272,7 +274,7 @@ registration entries match the SDK reference across 3,854 functions.
 The generated translation units pass the C compiler's syntax check against
 the runtime headers.
 
-Raw SPURS jobs are generated only for the pinned EU/US 1.00 and EU 1.02
+Raw SPURS jobs are generated only for the pinned EU/US 1.00 and 1.02
 executables. The disc profiles check the job layout, entry overrides and
 registration budget. The update profile checks captured payload fingerprints.
 For EU 1.00, all 16 generated C/header pairs and the ordered registration

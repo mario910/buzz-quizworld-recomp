@@ -530,8 +530,32 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
             <translation>Ενημερώσεις PS3 (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Αφήστε κενό για τον αρχικό δίσκο 1.00</translation>
+            <source>Install game update 1.02</source>
+            <translation>Εγκατάσταση ενημέρωσης παιχνιδιού 1.02</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>PKG, EBOOT.BIN ή EBOOT.elf από την ενημέρωση 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Έλεγχος δίσκου και λήψη 1.02</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Επιλέξτε πρώτα τον δίσκο του παιχνιδιού.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>Πριν από τη λήψη, το BuzzSetup θα εγκαταστήσει τις τοπικές εξαρτήσεις για τη μεταγλώττιση του παιχνιδιού.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Επιλέξτε ένα έγκυρο αρχείο ενημέρωσης 1.02 ή απενεργοποιήστε την ενημέρωση για να χρησιμοποιήσετε την αρχική έκδοση του δίσκου.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Έλεγχος δίσκου και λήψη ενημέρωσης 1.02…</translation>
         </message>
         <message>
             <source>Resume session</source>

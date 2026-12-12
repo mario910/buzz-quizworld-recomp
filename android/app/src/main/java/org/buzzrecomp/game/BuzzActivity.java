@@ -29,6 +29,10 @@ import java.nio.file.Files;
 import java.util.UUID;
 
 public class BuzzActivity extends SDLActivity {
+    private BuzzUsb usb;
+    static native boolean nativeUsbHost(boolean available);
+    static native void nativeUsbReport(int slot, byte[] packet);
+    static native int nativeUsbLights(int slot, int previous, byte[] payload);
     private static final int IMPORT_DRIVER = 41;
     private boolean nativeReady, recovering, surfaceAvailable, activityResumed, windowFocused;
     private int player, held;
@@ -204,6 +208,8 @@ public class BuzzActivity extends SDLActivity {
         super.onCreate(state);
         if (!nativeReady || mLayout == null) return;
         current = this;
+        if (nativeUsbHost(getPackageManager().hasSystemFeature("android.hardware.usb.host")))
+            usb = new BuzzUsb(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         touchMode = touchModePreference(this);
         panel = new FrameLayout(this);
@@ -472,12 +478,14 @@ public class BuzzActivity extends SDLActivity {
         super.onDestroy();
     }
     @Override protected void onPause() {
+        if (usb != null) usb.pause();
         activityResumed = false;
         updateNativeVisibility();
         release(); super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        if (usb != null) usb.resume();
         activityResumed = true;
         windowFocused = hasWindowFocus();
         updateNativeVisibility();
@@ -488,6 +496,10 @@ public class BuzzActivity extends SDLActivity {
         updateNativeVisibility();
         if (!focus) release();
         else getWindow().getDecorView().setSystemUiVisibility(5894);
+    }
+    @Override protected void onDestroy() {
+        if (usb != null) { usb.close(); usb = null; }
+        super.onDestroy();
     }
     @Override public void onBackPressed() { if (nativeReady) { release(); nativeMenu(); } else super.onBackPressed(); }
 }

@@ -12,6 +12,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QClipboard>
+#include <QDebug>
 #include <QDesktopServices>
 #include <QIcon>
 #include <QLibrary>
@@ -39,6 +40,7 @@
 #include <QProcessEnvironment>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -47,6 +49,7 @@
 #include <QSet>
 #include <QSettings>
 #include <QTextCursor>
+#include <QTime>
 #include <QTranslator>
 #include <QLibraryInfo>
 #include <QTimer>
@@ -111,9 +114,19 @@ void applyLanguage(const QString& code) {
         QCoreApplication::installTranslator(&qt);
 }
 
+constexpr auto homebrewPackageUrl = "https://github.com/Homebrew/brew/releases/download/7.0.21/Homebrew.pkg";
+constexpr auto homebrewPackageSha256 = "e202a560faad3b2e81c734789dccdfd7bd60f511eff15861d9e9c4464cce773b";
+constexpr auto homebrewPackageSize = "159396279";
+
+enum class MacPrerequisite { None, Xcode, Homebrew, Formulae, Environment };
 
 bool hasSources(const QDir& dir) {
     return dir.exists("port/CMakeLists.txt") && dir.exists("preparation/src/main.cpp");
+}
+
+bool hasMacBuildSources(const QDir& dir) {
+    return hasSources(dir) && dir.exists("ps3recomp/tools/ppu_loader.py") &&
+           dir.exists("third_party/zlib/CMakeLists.txt");
 }
 
 QString findCheckout() {
@@ -128,6 +141,54 @@ QString findCheckout() {
         } while (dir.cdUp());
     }
     return {};
+}
+
+QString unpackMacBuildSources() {
+    const QDir application(QCoreApplication::applicationDirPath());
+    const QDir resources(application.absoluteFilePath("../Resources"));
+    const auto archive = resources.filePath("build-files.tar.gz");
+    if (!QFileInfo(archive).isFile()) return {};
+
+    // Keep an installed game usable when BuzzSetup replaces the app in an older ZIP.
+    const QDir legacy(application.absoluteFilePath("../../../build-files"));
+    if (hasMacBuildSources(legacy) && QFileInfo(legacy.filePath("dist/BuzzQuizWorldRecomp")).isExecutable())
+        return legacy.absolutePath();
+
+    const auto manifest = prepare::readFile(resources.filePath("build-files-manifest.json"));
+    const auto revision = QJsonDocument::fromJson(manifest).object().value("revision").toString();
+    const QRegularExpression revisionPattern(QStringLiteral("\\A[0-9a-f]{40}\\z"));
+    prepare::require(revisionPattern.match(revision).hasMatch(), T("The bundled build sources have an invalid manifest."));
+
+    const auto appData = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const auto builds = QDir(appData).filePath("builds");
+    prepare::require(!appData.isEmpty() && QDir().mkpath(builds), T("Could not create the BuzzSetup workspace: %1").arg(builds));
+    const auto destination = QDir(builds).filePath(revision);
+    const auto complete = [&manifest](const QDir& directory) {
+        QFile installed(directory.filePath("build-files/release-sources.json"));
+        return hasMacBuildSources(QDir(directory.filePath("build-files"))) &&
+               installed.open(QIODevice::ReadOnly) && installed.readAll() == manifest;
+    };
+    const QDir workspace(destination);
+    if (!complete(workspace)) {
+        QTemporaryDir staging(QDir(builds).filePath(".unpack-XXXXXX"));
+        prepare::require(staging.isValid(), T("Could not create a temporary folder for the build sources in %1.").arg(builds));
+        QProcess tar;
+        tar.start("/usr/bin/tar", {"-xzf", archive, "-C", staging.path()});
+        if (!tar.waitForFinished(60000)) {
+            tar.kill();
+            tar.waitForFinished();
+            prepare::fail(T("Could not extract the bundled build sources: %1").arg(tar.errorString()));
+        }
+        prepare::require(tar.exitStatus() == QProcess::NormalExit && tar.exitCode() == 0,
+                         T("Could not extract the bundled build sources: %1").arg(QString::fromUtf8(tar.readAllStandardError()).trimmed()));
+        prepare::require(complete(QDir(staging.path())), T("The bundled build sources are incomplete."));
+        // A second instance may finish first. Reuse its complete tree without replacing it.
+        if (QDir().rename(staging.path(), destination))
+            staging.setAutoRemove(false);
+        else
+            prepare::require(complete(workspace), T("Could not install the bundled build sources in %1.").arg(destination));
+    }
+    return workspace.filePath("build-files");
 }
 
 QLabel* label(const QString& text, const QString& role) {
@@ -153,6 +214,7 @@ class Wizard final : public QWidget {
     QLabel *guidance{}, *prepareTitle{}, *heroDescription{}, *gameVersion{};
     QWidget* discKeyLabel{};
     QString startupRoot;
+    QString macSourcesError;
     bool attemptedUpgrade = false;
     QWidget* inputs{};
     QCheckBox showGameFiles{T("Show game files")};
@@ -165,18 +227,26 @@ class Wizard final : public QWidget {
     QPushButton* updateGame{};
     QProcess process;
     QTimer recheck;
+    QTimer macInstallerCheck;
     QTemporaryDir controlFiles;
     QSpinBox jobs;
+    QCheckBox installUpdate{T("Install game update 1.02")};
     QCheckBox upscaler{T("Download the optional Real-ESRGAN texture upscaler")};
     QPushButton* installUpscalerButton{};
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *discKey{}, *update{}, *resume{};
     QPushButton *check{}, *setup{}, *submodules{}, *prepare{}, *play{}, *openGame{}, *addToSteam{}, *pythonInstall{}, *gitInstall{}, *vsInstall{}, *linuxInstall{}, *cancel{};
     QPushButton *vsDownload{}, *recheckSystem{}, *containerSetup{};
+    QPushButton *macChooseSources{}, *macDependenciesInstall{};
     QPushButton* questionStudio{};
     QPushButton* downloadKeysButton{};
+    QPushButton* downloadUpdateButton{};
+    QLabel* updateHint{};
+    bool downloadingUpdate = false;
+    QByteArray updateOutput;
+    QString downloadedUpdate;
     QComboBox language;
     std::function<void(const QRect&)> reopen;
-    QString powershell, python, git, winget, vsInstaller;
+    QString powershell, python, git, winget, vsInstaller, brew;
     QString packageManager;
     QStringList packageArgs;
     // Linux hosts without a compiler toolchain (SteamOS and other image-based
@@ -186,15 +256,19 @@ class Wizard final : public QWidget {
     bool containerMode = false;
     std::function<void()> afterSuccess;
     const bool linuxHost = QSysInfo::kernelType() == "linux";
+    const bool macHost = QSysInfo::kernelType() == "darwin";
     const bool windowsHost = QSysInfo::kernelType() == "winnt";
     bool supported = false;
     bool busy = false;
     bool localToolsReady = false;
+    enum class AfterSetup { None, Prepare, DownloadUpdate };
+    AfterSetup afterSetup = AfterSetup::None;
+    MacPrerequisite macPrerequisite = MacPrerequisite::None;
+    MacPrerequisite macInstalling = MacPrerequisite::None;
     bool nativeToolsReady = false;
     bool canInstallWindowsTools = false;
     bool installingWindowsTools = false;
     QByteArray windowsToolsOutput;
-    bool prepareAfterSetup = false;
 
     bool verifyPython(const QString& program, const QString& code) const {
         if (program.isEmpty()) return false;
@@ -263,17 +337,17 @@ class Wizard final : public QWidget {
     }
     QString cancelFile() const { return controlFiles.filePath("cancel"); }
     QString toolHome() const { return qEnvironmentVariable("BUZZ_TOOL_ENV", root() + "/toolenv"); }
-    QString toolPython() const { return toolHome() + (linuxHost ? "/bin/python" : "/Scripts/python.exe"); }
+    QString toolPython() const { return toolHome() + (!windowsHost ? "/bin/python" : "/Scripts/python.exe"); }
     QString nativeToolHome() const {
         return QFileInfo(qEnvironmentVariable("BUZZ_NATIVE_TOOLS", root() + "/native-tools")).absoluteFilePath();
     }
     QString nativeWorker() const {
-        return QDir(QCoreApplication::applicationDirPath()).filePath(linuxHost ? "BuzzPrepare" : "BuzzPrepare.exe");
+        return QDir(QCoreApplication::applicationDirPath()).filePath(!windowsHost ? "BuzzPrepare" : "BuzzPrepare.exe");
     }
     bool configuredContainer() const {
         return QFileInfo::exists(containerMarker()) || qEnvironmentVariableIsSet("BUZZ_BUILD_CONTAINER");
     }
-    QString gameName() const { return linuxHost ? "BuzzQuizWorldRecomp" : "BuzzQuizWorldRecomp.exe"; }
+    QString gameName() const { return !windowsHost ? "BuzzQuizWorldRecomp" : "BuzzQuizWorldRecomp.exe"; }
     QString gameDir() const { return prepare::gameDirectory(QDir(root()), gameName()); }
     QString gameExe() const { return root().isEmpty() ? QString() : QDir(gameDir()).filePath(gameName()); }
     QString containerMarker() const {
@@ -284,6 +358,14 @@ class Wizard final : public QWidget {
     // (same folder on Windows, bin/ on Linux) or built in a checkout.
     QString questionStudioExe() const {
         const QDir app(QCoreApplication::applicationDirPath());
+        if (macHost) {
+            const auto binary = "BuzzQuestionStudio.app/Contents/MacOS/BuzzQuestionStudio";
+            for (const auto& folder : {app.absoluteFilePath("../../.."), root() + "/build-studio/macos"}) {
+                const QFileInfo candidate(QDir(folder).filePath(binary));
+                if (candidate.isFile() && candidate.isExecutable()) return candidate.absoluteFilePath();
+            }
+            return {};
+        }
         const QStringList candidates = windowsHost
             ? QStringList{app.filePath("BuzzQuestionStudio.exe"),
                           root() + "/dist-studio/bin/BuzzQuestionStudio.exe"}
@@ -344,9 +426,17 @@ class Wizard final : public QWidget {
         return probe.waitForFinished(2500) && probe.exitStatus() == QProcess::NormalExit && probe.exitCode() == 0;
     }
 
+    bool hasUpdateFile() const {
+        const QFileInfo file(update->text());
+        const auto suffix = file.suffix().toLower();
+        return (suffix == "pkg" || suffix == "bin" || suffix == "elf") &&
+               file.isFile() && file.isReadable() && file.size() > 0;
+    }
+
     bool hasInputs() const {
         return !game->text().isEmpty() && QFileInfo::exists(game->text()) &&
-               !firmware->text().isEmpty() && QFileInfo::exists(firmware->text());
+               !firmware->text().isEmpty() && QFileInfo::exists(firmware->text()) &&
+               (!installUpdate.isChecked() || hasUpdateFile());
     }
 
     void startGameUpdate(bool bundledOnly) {
@@ -411,8 +501,8 @@ class Wizard final : public QWidget {
         prepareTitle->setText(ready ? T("Ready to play") : T("2   Prepare to play"));
         play->setVisible(ready);
         openGame->setVisible(ready);
-        updateGame->setVisible(ready && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
-        updateGame->setEnabled(ready && localToolsReady && (!containerMode || configuredContainer()) &&
+        updateGame->setVisible(ready && !macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
+        updateGame->setEnabled(ready && !macHost && localToolsReady && (!containerMode || configuredContainer()) &&
                                (nativeToolsReady || QFileInfo::exists(root() + "/tools/update-game.py")));
         updateGame->setToolTip(updateGame->isEnabled() ? QString() :
             T("Set up the build tools and local build dependencies in Advanced options."));
@@ -424,8 +514,21 @@ class Wizard final : public QWidget {
         cancel->hide();
         progress.hide();
         downloadKeysButton->setEnabled(!root().isEmpty() && hasSources(QDir(root())));
+        const bool hasDisc = !game->text().isEmpty() && QFileInfo::exists(game->text());
+        const bool hasDownloader = !root().isEmpty() && (nativeToolsReady || QFileInfo(root() + "/tools/download-update.py").isFile());
+        const bool canDownload = hasDownloader && supported && controlFiles.isValid() &&
+                                 (localToolsReady || setup->isEnabled()) && (!containerMode || configuredContainer());
+        downloadUpdateButton->setVisible(hasDownloader);
+        downloadUpdateButton->setEnabled(installUpdate.isChecked() && hasDisc && canDownload);
+        updateHint->setText(!hasDownloader ? QString()
+            : !hasDisc ? T("Choose your game disc first.")
+            : !canDownload ? T("Set up the build tools and local build dependencies in Advanced options.")
+            : !localToolsReady ? T("BuzzSetup will install the local build dependencies before downloading.")
+            : QString());
+        updateHint->setVisible(!updateHint->text().isEmpty());
         guidance->setText(ready ? T("Play Buzz! or open the game folder to find your local copy.")
             : !problem.isEmpty() ? problem
+            : installUpdate.isChecked() && !hasUpdateFile() ? T("Choose a valid 1.02 update file or turn off the update to use the original disc.")
             : !hasInputs() ? T("Choose your game disc and firmware above to continue.")
             : !localToolsReady ? T("Prepare game will install the local build dependencies first.")
                                : T("Ready to prepare your game. Keep this window open while it builds."));
@@ -544,11 +647,101 @@ class Wizard final : public QWidget {
         showState(ready, problem);
     }
 
+    void refreshMac(QProcessEnvironment environment) {
+        const auto search = (QStringLiteral("/opt/homebrew/bin:") + environment.value("PATH")).split(':', Qt::SkipEmptyParts);
+        const auto locate = [&search](const QString& name) { return QStandardPaths::findExecutable(name, search); };
+        environment.insert("PATH", search.join(':'));
+        environment.insert("PYTHONIOENCODING", "utf-8");
+        process.setProcessEnvironment(environment);
+        python = locate("python3");
+        git = locate("git");
+        brew = locate("brew");
+        // The system python and clang shims can open Apple's installer on a clean Mac.
+        const bool compiler = succeeds("/usr/bin/xcode-select", {"-p"}) &&
+            succeeds("/usr/bin/xcrun", {"--find", "clang++"});
+        const bool basePython = compiler && verifyPython(python, "import sys, platform, venv, ensurepip; "
+                                                         "assert sys.version_info >= (3, 10) and platform.machine() == 'arm64'");
+        QStringList missingTools;
+        if (brew.isEmpty()) missingTools.append(QStringLiteral("brew"));
+        for (const auto* tool : {"sdl2-config", "glslangValidator", "spirv-cross"}) {
+            if (locate(QLatin1String(tool)).isEmpty()) missingTools.append(QLatin1String(tool));
+        }
+        const QDir dir(root());
+        const bool checkout = !root().isEmpty() && hasSources(dir);
+        const bool gitCheckout = checkout && dir.exists(".git");
+        const bool sources = checkout && hasMacBuildSources(dir);
+        const bool tools = sources && QFileInfo::exists(toolHome() + "/bin/cmake") &&
+            QFileInfo::exists(toolHome() + "/bin/ninja") &&
+            verifyPython(toolPython(), "import capstone, construct, pycdlib, tabulate, tqdm; from Crypto.Cipher import AES");
+        localToolsReady = tools;
+        const bool ready = supported && checkout && QFileInfo(gameExe()).isExecutable();
+        const bool existingDist = checkout && dir.exists("dist");
+        submodules->setVisible(gitCheckout);
+        submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
+        setup->setEnabled(supported && sources && basePython);
+        const bool canSetUp = supported && !ready;
+        macChooseSources->setVisible(canSetUp && !sources);
+        const bool canInstallTools = canSetUp && sources && controlFiles.isValid();
+        macPrerequisite = MacPrerequisite::None;
+        if (canInstallTools) {
+            if (!compiler)
+                macPrerequisite = MacPrerequisite::Xcode;
+            else if (brew.isEmpty())
+                macPrerequisite = MacPrerequisite::Homebrew;
+            else if (!missingTools.isEmpty() || (!tools && !basePython))
+                macPrerequisite = MacPrerequisite::Formulae;
+            else if (!tools)
+                macPrerequisite = MacPrerequisite::Environment;
+        }
+        macDependenciesInstall->setVisible(macPrerequisite != MacPrerequisite::None &&
+                                          macPrerequisite != MacPrerequisite::Environment);
+        const auto mark = [](bool ok) { return ok ? T("OK") : T("missing"); };
+        status.setText(T("%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4\n"
+                         "Build sources %5 | local Python environment %6")
+                           .arg(QSysInfo::prettyProductName(), mark(compiler), mark(missingTools.isEmpty()), mark(basePython),
+                                mark(sources), mark(tools)));
+        QStringList problems;
+        if (!supported)
+            problems.append(T("This preview requires a Mac with Apple Silicon."));
+        else if (!sources && !macSourcesError.isEmpty())
+            problems.append(macSourcesError);
+        else if (!sources)
+            problems.append(gitCheckout ? T("Choose your checkout and initialize its submodules in Advanced options.")
+                                        : T("Extract the entire ZIP and select the build-files folder next to BuzzSetup.app."));
+        else if (existingDist && !ready)
+            problems.append(T("Move the incomplete dist folder aside before preparing another copy."));
+        else if (!controlFiles.isValid())
+            problems.append(T("BuzzSetup needs a writable temporary folder."));
+        else {
+            if (!compiler)
+                problems.append(T("Xcode Command Line Tools are required."));
+            if (!missingTools.isEmpty())
+                problems.append(T("Missing tools: %1.").arg(missingTools.join(", ")));
+            if (!tools && !basePython)
+                problems.append(T("Install Homebrew Python 3.10 or later for Apple Silicon."));
+        }
+        prepare->setEnabled(!ready && problems.isEmpty() && hasInputs());
+        showState(ready, problems.join('\n'));
+        if (macInstalling != MacPrerequisite::None && macInstalling != macPrerequisite) {
+            macInstalling = MacPrerequisite::None;
+            macInstallerCheck.stop();
+            if (macPrerequisite != MacPrerequisite::None)
+                QTimer::singleShot(0, this, [this] { installMacDependencies(); });
+        } else if (macInstalling == MacPrerequisite::Xcode || macInstalling == MacPrerequisite::Homebrew) {
+            guidance->setText(T("Finish the macOS installation window, then return to BuzzSetup."));
+            if (!macInstallerCheck.isActive()) macInstallerCheck.start();
+        }
+    }
+
     void refresh() {
         if (busy) return;
         auto environment = QProcessEnvironment::systemEnvironment();
         if (linuxHost) {
             refreshLinux(environment);
+            return;
+        }
+        if (macHost) {
+            refreshMac(environment);
             return;
         }
         auto search = environment.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
@@ -758,6 +951,7 @@ class Wizard final : public QWidget {
         busy = true;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(false);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(false);
+        installUpdate.setEnabled(false);
         upscaler.setEnabled(false);
         jobs.setEnabled(false);
         language.setEnabled(false);
@@ -774,18 +968,20 @@ class Wizard final : public QWidget {
         process.start(program, args);
     }
 
-    void downloadKeys() {
+    void downloadKeys(std::function<void()> onSuccess = {}) {
         if (busy || root().isEmpty() || !hasSources(QDir(root()))) return;
         const auto projectRoot = root();
         begin(T("Downloading shared PS3 keys…"));
-        prepare::downloadSystemKeyFile(keyDownloads, *this, projectRoot, [this, projectRoot](const QString& error) {
+        prepare::downloadSystemKeyFile(keyDownloads, *this, projectRoot, [this, projectRoot, onSuccess = std::move(onSuccess)](const QString& error) {
             if (!error.isEmpty()) {
                 done(error);
+                guidance->setText(error);
                 return;
             }
             const auto output = QDir(projectRoot).filePath(prepare::downloadedKeysPath);
             keys->setText(QDir::toNativeSeparators(output));
             done(T("PS3 key file downloaded and selected."), true);
+            if (onSuccess && prepare->isEnabled()) onSuccess();
         });
     }
 
@@ -797,20 +993,31 @@ class Wizard final : public QWidget {
             reportLog.close();
         }
         if (auto next = std::exchange(afterSuccess, nullptr); next && success) next();
+        if (!success) {
+            macInstalling = MacPrerequisite::None;
+            macInstallerCheck.stop();
+        }
         busy = false;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(true);
+        installUpdate.setEnabled(true);
         upscaler.setEnabled(true);
         jobs.setEnabled(true);
         language.setEnabled(true);
+        const auto next = std::exchange(afterSetup, AfterSetup::None);
+        // Setup has just succeeded with the inputs locked. Start the download
+        // directly, without making it depend on another time-limited import
+        // probe on a cold machine. Refresh the checklist when it finishes.
+        if (success && next == AfterSetup::DownloadUpdate) {
+            startUpdateDownload();
+            return;
+        }
         refresh();
-        const bool continuePreparation = prepareAfterSetup;
-        prepareAfterSetup = false;
-        if (continuePreparation && success) {
+        if (next == AfterSetup::Prepare && success) {
             if (prepare->isEnabled() && !canInstallWindowsTools && localToolsReady) {
                 startPreparation(true);
             } else if (prepare->isEnabled() && !canInstallWindowsTools && finishedWindowsTools) {
-                prepareAfterSetup = true;
+                afterSetup = AfterSetup::Prepare;
                 startSetup(true);
             } else {
                 guidance->setText(T("Review the dependency checklist in Advanced options before trying again."));
@@ -824,6 +1031,62 @@ class Wizard final : public QWidget {
         }
     }
 
+    void openHomebrewInstaller(const QString& package) {
+        try {
+            prepare::require(prepare::fileHash(package) == QLatin1String(homebrewPackageSha256),
+                             T("The Homebrew installer did not match the verified download."));
+            prepare::require(QDesktopServices::openUrl(QUrl::fromLocalFile(package)),
+                             T("Could not open the Homebrew installer."));
+        } catch (const std::exception& error) {
+            macInstalling = MacPrerequisite::None;
+            macInstallerCheck.stop();
+            const auto message = QString::fromUtf8(error.what());
+            log.appendPlainText(message);
+            guidance->setText(message);
+            details.setChecked(true);
+        }
+    }
+
+    void installMacDependencies() {
+        if (busy) return;
+        macInstalling = macPrerequisite;
+        switch (macPrerequisite) {
+        case MacPrerequisite::None:
+            break;
+        case MacPrerequisite::Xcode:
+            // The on-demand installer can open behind the foreground Qt window.
+            afterSuccess = [this] {
+                QTimer::singleShot(1000, this, [this] {
+                    if (macInstalling == MacPrerequisite::Xcode &&
+                        QGuiApplication::applicationState() == Qt::ApplicationActive)
+                        QProcess::startDetached("/usr/bin/open", {"-b", "com.apple.dt.CommandLineTools.installondemand"});
+                });
+            };
+            start("/usr/bin/xcode-select", {"--install"}, T("Opening the Xcode Command Line Tools installer…"));
+            break;
+        case MacPrerequisite::Homebrew: {
+            const auto package = controlFiles.filePath("Homebrew.pkg");
+            afterSuccess = [this, package] {
+                QTimer::singleShot(0, this, [this, package] { openHomebrewInstaller(package); });
+            };
+            start("/usr/bin/curl", {"--fail", "--location", "--silent", "--show-error", "--retry", "2",
+                                   "--max-time", "300", "--max-filesize", homebrewPackageSize,
+                                   "--proto", "=https", "--proto-redir", "=https", "--output", package,
+                                   homebrewPackageUrl}, T("Downloading the official Homebrew installer…"));
+            break;
+        }
+        case MacPrerequisite::Formulae:
+            details.setChecked(true);
+            log.appendPlainText(T("Installing macOS build dependencies…"));
+            start(brew, {"install", "python", "sdl2-compat", "glslang", "spirv-cross"},
+                  T("Installing macOS build dependencies…"));
+            break;
+        case MacPrerequisite::Environment:
+            startSetup();
+            break;
+        }
+    }
+
     void startWindowsBuildTools() {
         installingWindowsTools = true;
         windowsToolsOutput.clear();
@@ -831,7 +1094,7 @@ class Wizard final : public QWidget {
     }
 
     void startSetup(bool appendLog = false) {
-        if (linuxHost) {
+        if (linuxHost || macHost) {
             startBuild(containerMode ? "python3" : python, {root() + "/tools/setup-linux.py"},
                        T("Installing the local build dependencies…"), appendLog);
             return;
@@ -841,7 +1104,48 @@ class Wizard final : public QWidget {
                    T("Installing dependencies…"), appendLog);
     }
 
-    void startPreparation(bool appendLog = false) {
+    bool resetCancellation() {
+        if (!QFile::exists(cancelFile()) || QFile::remove(cancelFile())) return true;
+        guidance->setText(T("Could not reset the cancellation marker."));
+        log.appendPlainText(guidance->text());
+        return false;
+    }
+
+    QString updatesDirectory() const { return QDir(root()).filePath("runtime/updates"); }
+
+    void startUpdateDownload() {
+        if (!resetCancellation()) return;
+        downloadingUpdate = true;
+        updateOutput.clear();
+        const auto disc = QFileInfo(game->text()).absoluteFilePath();
+        QStringList args = nativeToolsReady
+            ? QStringList{"--download-update", disc, "--out", updatesDirectory()}
+            : QStringList{root() + "/tools/download-update.py", "--game", disc, "--output-dir", updatesDirectory()};
+        if (nativeToolsReady && !discKey->text().isEmpty())
+            args << "--disc-key-file" << QFileInfo(discKey->text()).absoluteFilePath();
+        args << "--cancel-file" << cancelFile();
+        startBuild(nativeToolsReady ? nativeWorker() : toolPython(), args,
+                   T("Checking the disc and downloading update 1.02…"));
+        cancel->setVisible(busy);
+        cancel->setEnabled(busy);
+    }
+
+    // The helper prints this final line only after verifying the package and
+    // its title ID. Never reuse the output of a previous download.
+    bool selectDownloadedUpdate() {
+        const auto line = updateOutput.trimmed().split('\n').last().trimmed();
+        if (!line.startsWith("UPDATE_PKG=")) return false;
+        const QFileInfo file(QString::fromUtf8(line.mid(11)));
+        if (!file.isAbsolute() || file.isSymLink() || !file.isFile() || !file.isReadable() ||
+            file.suffix().compare("pkg", Qt::CaseInsensitive) != 0 ||
+            file.dir().canonicalPath() != QDir(updatesDirectory()).canonicalPath())
+            return false;
+        downloadedUpdate = QDir::toNativeSeparators(file.absoluteFilePath());
+        update->setText(downloadedUpdate);
+        return true;
+    }
+
+    QStringList preparationArguments() const {
         const auto gamePath = QFileInfo(game->text()).absoluteFilePath();
         const auto firmwarePath = QFileInfo(firmware->text()).absoluteFilePath();
         QStringList args = nativeToolsReady
@@ -851,20 +1155,32 @@ class Wizard final : public QWidget {
         if (!keys->text().isEmpty()) args << "--keys" << QFileInfo(keys->text()).absoluteFilePath();
         if (nativeToolsReady && !discKey->text().isEmpty())
             args << "--disc-key-file" << QFileInfo(discKey->text()).absoluteFilePath();
-        if (!update->text().isEmpty()) args << "--update" << QFileInfo(update->text()).absoluteFilePath();
+        if (upscaler.isChecked() && !nativeToolsReady) args << "--upscaler";
+        if (installUpdate.isChecked()) args << "--update" << QFileInfo(update->text()).absoluteFilePath();
         if (!resume->text().isEmpty()) {
             args << "--resume";
             if (nativeToolsReady) args << "--out";
             args << QFileInfo(resume->text()).absoluteFilePath();
         }
         args << "--jobs" << QString::number(jobs.value()) << "--cancel-file" << cancelFile();
-        if (QFile::exists(cancelFile()) && !QFile::remove(cancelFile())) {
-            log.appendPlainText(T("Could not reset the cancellation marker."));
+        return args;
+    }
+
+    void startPreparation(bool appendLog = false) {
+        if (!hasInputs()) {
+            refresh();
             return;
         }
-        if (upscaler.isChecked())
+        const QFileInfo firmwareFile(firmware->text());
+        if (macHost && keys->text().isEmpty() && firmwareFile.isFile() &&
+            firmwareFile.suffix().compare(QStringLiteral("pup"), Qt::CaseInsensitive) == 0) {
+            downloadKeys([this] { startPreparation(); });
+            return;
+        }
+        if (!resetCancellation()) return;
+        if (nativeToolsReady && upscaler.isChecked())
             afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
-        startBuild(nativeToolsReady ? nativeWorker() : toolPython(), args,
+        startBuild(nativeToolsReady ? nativeWorker() : toolPython(), preparationArguments(),
                    T("Preparing your game. Keep this window open while the build finishes…"), appendLog);
         cancel->setVisible(busy);
         cancel->setEnabled(busy);
@@ -942,12 +1258,81 @@ class Wizard final : public QWidget {
     }
 
 public:
+    void smokePrepare(const QString& gamePath, const QString& firmwarePath, const QString& sourcesPath) {
+        game->setText(gamePath);
+        firmware->setText(firmwarePath);
+        // Check the optional package without installing it. Then exercise the
+        // ordinary disc-only path with the checkbox off and a stale file name.
+        bool updateOk = !installUpdate.isChecked() && !update->isVisible();
+        installUpdate.setChecked(true);
+        updateOk = updateOk && update->isVisible() && !hasInputs();
+        QFile fixture(controlFiles.filePath("local update.pkg"));
+        if (!controlFiles.isValid() || !fixture.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
+            fixture.write("fixture") != 7) updateOk = false;
+        fixture.close();
+        update->setText(fixture.fileName());
+        const auto args = preparationArguments();
+        updateOk = updateOk && hasInputs() && args.contains("--update") &&
+                   args.value(args.indexOf("--update") + 1) == fixture.fileName();
+        installUpdate.setChecked(false);
+        if (!updateOk || !hasInputs() || preparationArguments().contains("--update")) {
+            qCritical() << "Optional game update selection failed.";
+            QCoreApplication::exit(1);
+            return;
+        }
+        update->clear();
+        recheck.stop();
+        refresh();
+        if (!sourcesPath.isEmpty()) {
+            if (!macChooseSources->isVisible() || downloadKeysButton->isEnabled() || prepare->isEnabled()) {
+                qCritical().noquote() << "Expected the source folder chooser and a blocked setup." << guidance->text();
+                QCoreApplication::exit(1);
+                return;
+            }
+            project->setText(sourcesPath);
+            recheck.stop();
+            refresh();
+            if (macChooseSources->isVisible() || !downloadKeysButton->isEnabled()) {
+                qCritical().noquote() << "Selecting the packaged sources did not restore setup." << guidance->text();
+                QCoreApplication::exit(1);
+                return;
+            }
+        }
+        const bool canPrepare = prepare->isEnabled();
+        if (canPrepare)
+            prepare->click();
+        else if (macPrerequisite == MacPrerequisite::Formulae && macDependenciesInstall->isVisible())
+            macDependenciesInstall->click();
+        if (!busy) {
+            qCritical().noquote() << guidance->text() << '\n' << status.text();
+            QCoreApplication::exit(1);
+            return;
+        }
+        auto* completionCheck = new QTimer(this);
+        connect(completionCheck, &QTimer::timeout, this, [this, startedPreparation = canPrepare]() mutable {
+            if (busy) return;
+            if (!startedPreparation && prepare->isEnabled()) {
+                startedPreparation = true;
+                prepare->click();
+                return;
+            }
+            qInfo().noquote() << log.toPlainText();
+            QCoreApplication::exit(startedPreparation ? 0 : 1);
+        });
+        completionCheck->start(100);
+        QTimer::singleShot(8 * 60 * 1000, this, [this] {
+            qCritical().noquote() << guidance->text() << '\n' << log.toPlainText();
+            QCoreApplication::exit(1);
+        });
+    }
+
     explicit Wizard(std::function<void(const QRect&)> reopenWindow) : reopen(std::move(reopenWindow)) {
         setObjectName("wizard");
         setWindowTitle("Buzz! Quiz World");
         resize(760, 620);
         setMinimumSize(470, 460);
-        supported = (windowsHost || linuxHost) && QSysInfo::currentCpuArchitecture() == "x86_64";
+        const auto architecture = QSysInfo::currentCpuArchitecture();
+        supported = macHost ? architecture == "arm64" : (windowsHost || linuxHost) && architecture == "x86_64";
 
         auto* outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
@@ -984,6 +1369,7 @@ public:
         // The window is rebuilt in the new language; BuzzSetup keeps the choice.
         for (const auto& entry : interfaceLanguages)
             language.addItem(QString::fromUtf8(entry.name), QString::fromLatin1(entry.code));
+        if (macHost) language.setObjectName("macLanguage");
         language.setCurrentIndex(language.findData(savedLanguage()));
         language.setAccessibleName(T("Interface language"));
         language.setToolTip(T("Interface language"));
@@ -1007,7 +1393,7 @@ public:
                 guidance->setText(message);
             });
         });
-        checkUpdate->setVisible(qEnvironmentVariable("RECOMPLAUNCHER") != "1");
+        checkUpdate->setVisible(!macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         hero->addLayout(header);
         play = button(*hero, T("Play Buzz!"), [this] {
             QProcess gameProcess;
@@ -1039,6 +1425,36 @@ public:
         inputCard->addLayout(inputForm);
         game = pathRow(*inputForm, T("Game disc"), T("Disc images (*.iso)"), true, T("ISO or folder containing PS3_GAME"), T("ISO…"));
         game->setToolTip(T("BuzzSetup fetches the public disc key for a matching encrypted ISO during preparation."));
+        inputForm->addRow(&installUpdate);
+        auto* updatePanel = new QWidget;
+        auto* updateForm = new QFormLayout(updatePanel);
+        updateForm->setContentsMargins(0, 0, 0, 0);
+        updateForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        updateForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+        update = pathRow(*updateForm, T("Game update"), T("PS3 updates (*.pkg *.bin *.elf)"), false,
+                         T("Update 1.02 PKG, EBOOT.BIN or EBOOT.elf"));
+        auto* updateActions = new QHBoxLayout;
+        downloadUpdateButton = button(*updateActions, T("Check disc and download 1.02"), [this] {
+            refresh();
+            if (!downloadUpdateButton->isEnabled()) return;
+            if (localToolsReady) {
+                startUpdateDownload();
+            } else {
+                afterSetup = AfterSetup::DownloadUpdate;
+                startSetup();
+            }
+        });
+        updateHint = label({}, "muted");
+        updateActions->addWidget(updateHint, 1);
+        updateForm->addRow(updateActions);
+        inputForm->addRow(updatePanel);
+        updatePanel->hide();
+        connect(&installUpdate, &QCheckBox::toggled, updatePanel, &QWidget::setVisible);
+        connect(&installUpdate, &QCheckBox::toggled, this, [this] { recheck.start(); });
+        connect(game, &QLineEdit::textChanged, this, [this] {
+            if (!downloadedUpdate.isEmpty() && update->text() == downloadedUpdate) update->clear();
+            downloadedUpdate.clear();
+        });
         firmware = pathRow(*inputForm, T("Firmware"), T("PS3 firmware (*.pup)"), true, T("PS3UPDAT.PUP or dev_flash folder"), T("PUP…"));
         keys = pathRow(*inputForm, T("Decryption keys"), T("All files (*)"), false, T("For encrypted EBOOT or firmware"));
         auto* inputHelp = new QHBoxLayout;
@@ -1061,6 +1477,18 @@ public:
         prepareCard->addWidget(&progress);
         auto* dependencies = new QVBoxLayout;
         prepareCard->addLayout(dependencies);
+        macChooseSources = button(*dependencies, T("Select build-files folder…"), [this] {
+            const auto start = root().isEmpty()
+                ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : root();
+            const auto selected = QFileDialog::getExistingDirectory(this, T("Build sources"), start);
+            if (!selected.isEmpty()) project->setText(selected);
+        });
+        macDependenciesInstall = button(*dependencies, T("Install macOS build dependencies"), [this] {
+            refresh();
+            installMacDependencies();
+        });
+        macChooseSources->hide();
+        macDependenciesInstall->hide();
         auto* actions = new QHBoxLayout;
         prepareCard->addLayout(actions);
 
@@ -1072,7 +1500,16 @@ public:
         options->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         advancedForm->addLayout(options);
         project = pathRow(*options, T("Build sources"), {}, true);
-        project->setText(findCheckout());
+        auto sourcePath = findCheckout();
+        if (macHost && supported) {
+            try {
+                const auto bundled = unpackMacBuildSources();
+                if (!bundled.isEmpty()) sourcePath = bundled;
+            } catch (const std::exception& error) {
+                macSourcesError = QString::fromUtf8(error.what());
+            }
+        }
+        project->setText(sourcePath);
         startupRoot = root();
         if (!root().isEmpty()) {
             const QDir source(root());
@@ -1083,8 +1520,6 @@ public:
             else if (QFileInfo(downloaded).isFile())
                 keys->setText(downloaded);
         }
-        update = pathRow(*options, T("Game update"), T("PS3 updates (*.pkg *.bin *.elf)"), false,
-                         T("Leave empty for the original 1.00 disc"));
         resume = pathRow(*options, T("Resume session"), {}, true, T("Folder from runtime/setup/sessions"));
         discKey = pathRow(*options, T("ISO disc key"), T("All files (*)"), false, T("For encrypted ISO files"));
         discKeyLabel = options->labelForField(discKey->parentWidget());
@@ -1100,7 +1535,12 @@ public:
         status.setTextFormat(Qt::PlainText);
         status.setObjectName("muted");
         advancedForm->addWidget(&status);
-        check = button(*advancedForm, T("Recheck system tools"), [this] { refresh(); });
+        check = button(*advancedForm, T("Recheck system tools"), [this] {
+            recheck.stop();
+            refresh();
+            const auto time = QLocale().toString(QTime::currentTime(), QLocale::LongFormat);
+            status.setText(QStringLiteral("%1 %2\n%3").arg(T("Completed."), time, status.text()));
+        });
         submodules = button(*advancedForm, T("Download source submodules"), [this] {
             start(git, {"submodule", "update", "--init", "--recursive"});
         });
@@ -1166,12 +1606,12 @@ public:
             refresh();
             if (!prepare->isEnabled()) return;
             if (canInstallWindowsTools) {
-                prepareAfterSetup = true;
+                afterSetup = AfterSetup::Prepare;
                 startWindowsBuildTools();
             } else if (localToolsReady) {
                 startPreparation();
             } else {
-                prepareAfterSetup = true;
+                afterSetup = AfterSetup::Prepare;
                 log.appendPlainText(T("Installing local build dependencies before preparation…"));
                 startSetup();
             }
@@ -1227,17 +1667,21 @@ public:
         recheck.setSingleShot(true);
         recheck.setInterval(250);
         connect(&recheck, &QTimer::timeout, this, [this] { refresh(); });
+        macInstallerCheck.setInterval(3000);
+        connect(&macInstallerCheck, &QTimer::timeout, this, [this] { refresh(); });
         connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-            if (state == Qt::ApplicationActive && recheckSystem->isVisible() && !busy)
+            if (state == Qt::ApplicationActive && !busy &&
+                (recheckSystem->isVisible() || macDependenciesInstall->isVisible()))
                 recheck.start();
         });
-        for (auto* field : {project, game, firmware})
+        for (auto* field : {project, game, firmware, update})
             connect(field, &QLineEdit::textChanged, this, [this] { recheck.start(); });
         configureWindowsChild(process);
         process.setProcessChannelMode(QProcess::MergedChannels);
-        connect(&process, &QProcess::readyRead, this, [this] {
-            log.moveCursor(QTextCursor::End);
+        const auto readOutput = [this] {
             const auto output = process.readAll();
+            if (downloadingUpdate) updateOutput += output;
+            log.moveCursor(QTextCursor::End);
             log.insertPlainText(QString::fromUtf8(output));
             if (reportLog.isOpen()) reportLog.write(output);
             if (installingWindowsTools) {
@@ -1251,13 +1695,22 @@ public:
                     }
                 }
             }
-        });
-        connect(&process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
+        };
+        connect(&process, &QProcess::readyRead, this, readOutput);
+        connect(&process, &QProcess::finished, this, [this, readOutput](int code, QProcess::ExitStatus exit) {
+            readOutput();
             const bool success = exit == QProcess::NormalExit && code == 0;
+            if (std::exchange(downloadingUpdate, false) && (!success || !selectDownloadedUpdate())) {
+                done(T("The update could not be downloaded and verified. Please retry."));
+                return;
+            }
             done(success ? T("Completed.") : T("Operation failed (%1).").arg(code), success);
         });
         connect(&process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) done(process.errorString());
+            if (error == QProcess::FailedToStart) {
+                downloadingUpdate = false;
+                done(process.errorString());
+            }
         });
         if (const auto installed = ReleaseUpdate::takeInstallResult(); !installed.isEmpty()) {
             log.appendPlainText(installed);
@@ -1279,13 +1732,23 @@ int runPreparationWizard(int argc, char** argv) {
     applyLanguage(savedLanguage());
     QFile stylesheet(":/setup/wizard.qss");
     const auto style = stylesheet.open(QIODevice::ReadOnly) ? QString::fromUtf8(stylesheet.readAll()) : QString();
+    const auto args = app.arguments();
+    const auto smokeIndex = args.indexOf(QStringLiteral("--smoke-prepare"));
+    if (smokeIndex >= 0 && args.size() != smokeIndex + 3 && args.size() != smokeIndex + 4) return 2;
     std::function<void(const QRect&)> open = [&](const QRect& geometry) {
         auto* wizard = new Wizard(open);
         wizard->setAttribute(Qt::WA_DeleteOnClose);
         wizard->setStyleSheet(style);
         if (geometry.isValid()) wizard->setGeometry(geometry);
         wizard->show();
+        if (smokeIndex >= 0) {
+            QTimer::singleShot(0, wizard, [wizard, &args, smokeIndex] {
+                wizard->smokePrepare(args[smokeIndex + 1], args[smokeIndex + 2], args.value(smokeIndex + 3));
+            });
+        }
     };
     open({});
+    if (args.contains("--smoke"))
+        QTimer::singleShot(0, &app, &QCoreApplication::quit);
     return app.exec();
 }

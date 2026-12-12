@@ -50,7 +50,7 @@ BuzzSetup uses the shared build tools again for updates.
 
 Select the package for the title ID in the disc's `PS3_GAME/PARAM.SFO`. BuzzSetup
 checks the package title before extraction. BCES00440 (Australia), BCES00644
-(Western Europe), BCES00646 (Scandinavia), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
+(Western Europe), BCES00645 (Iberia), BCES00646 (Scandinavia), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
 1.02 executable and compiler profile. Each package supplies its own language
 banks under `dev_hdd0/game/<title-id>/USRDIR/Patched`. A loose update EBOOT
 also needs the matching sibling `Patched` directory.
@@ -59,33 +59,35 @@ also needs the matching sibling `Patched` directory.
 |---|---|---|
 | Australia | BCES00440 | AUS, GBR, INE |
 | Western Europe | BCES00644 | DEU, FRA, INE, ITA, NLD |
+| Iberia | BCES00645 | ESP, INE, PRT |
 | Scandinavia | BCES00646 | DNK, FIN, INE, NOR, SWE |
 | Eastern Europe | BCES00647 | CRO, CZE, GRC, POL, RUS |
 | USA | BCUS98209 | USA |
 
-All five packages decrypt to the same EBOOT.elf SHA-256
+All six packages decrypt to the same EBOOT.elf SHA-256
 `9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241`.
 Each installation uses the assets and saves for the disc's actual title ID.
 
-### Regional 1.02 updates
+## Optional game update 1.02
 
-Select the package for the title ID in the disc's `PS3_GAME/PARAM.SFO`. BuzzSetup
-checks the package title before extraction. BCES00440 (Australia), BCES00644
-(Western Europe), BCES00647 (Eastern Europe) and BCUS98209 (USA) use the same
-1.02 executable and compiler profile. Each package supplies its own language
-banks under `dev_hdd0/game/<title-id>/USRDIR/Patched`. A loose update EBOOT
-also needs the matching sibling `Patched` directory.
+On Windows, Linux and macOS, select an ISO or game folder, then tick
+**Install game update 1.02** below the disc. Browse for your PKG or click
+**Check disc and download 1.02**. Select the firmware and prepare the game
+as usual. Leaving the box unchecked uses the original disc even if a PKG
+was previously selected. This option applies when preparing a copy.
 
-| Region | Title ID | Language banks in the update |
-|---|---|---|
-| Australia | BCES00440 | AUS, GBR, INE |
-| Western Europe | BCES00644 | DEU, FRA, INE, ITA, NLD |
-| Eastern Europe | BCES00647 | CRO, CZE, GRC, POL, RUS |
-| USA | BCUS98209 | USA |
+The download helper reads the title ID locally. Encrypted images need an
+exact disc catalog match. Folder dumps and other readable images use
+`PS3_GAME/PARAM.SFO`. Supported IDs are BCES00440, BCES00644, BCES00645, BCES00646, BCES00647
+and BCUS98209. Their 1.02 executables share a SHA-256, but their languages
+and scripts differ. Keep the matching PKG for each disc.
 
-All four packages decrypt to the same EBOOT.elf SHA-256
-`9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241`.
-Each installation uses the assets and saves for the disc's actual title ID.
+The helper requests only the corresponding public patch from Sony's
+PlayStation CDN. The legacy package URLs use HTTP. BuzzSetup pins the
+exact file length and SHA-256 in the release and rejects redirects.
+Verified files are cached under `runtime/updates` in the build workspace
+and checked again before reuse. If downloading fails, select a local PKG.
+The importer checks the PKG title and decrypted executable before building.
 
 ## Encrypted disc images
 

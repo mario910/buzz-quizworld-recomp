@@ -6,6 +6,7 @@
 #include <stdatomic.h>
 #include <string.h>
 static _Thread_local uint32_t spu;
+int spurs_job_idle_step(void) { return 0; }
 void spurs_job_release_thread_context(void) {}
 void spurs_job_set_spu_num(uint32_t value) { spu = value; }
 uint32_t spurs_job_get_spu_num(void) { return spu; }

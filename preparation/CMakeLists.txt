@@ -16,7 +16,7 @@ set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(../third_party/zlib zlib EXCLUDE_FROM_ALL)
-add_library(buzz_prepare_core STATIC src/common.cpp src/crypto.cpp src/certified.cpp src/import.cpp src/disc.cpp src/disc_catalog.cpp
+add_library(buzz_prepare_core STATIC src/common.cpp src/crypto.cpp src/certified.cpp src/import.cpp src/disc.cpp src/disc_catalog.cpp src/game_patch.cpp
     src/session.cpp src/elf.cpp src/ppu_loader.cpp src/spu_images.cpp src/spu_decode.cpp src/spu_lift.cpp
     src/spu_workloads.cpp src/hle_nids.cpp src/ppu_decode.cpp src/ppu_functions.cpp src/ppu_scalar.cpp
     src/ppu_vector.cpp src/ppu_emit.cpp src/game_generate.cpp src/game_build.cpp
@@ -75,6 +75,16 @@ if(WIN32)
     qt_add_executable(BuzzSetup WIN32 src/setup_main.cpp src/wizard.qrc src/wizard.rc)
     target_link_libraries(BuzzSetup PRIVATE buzz_prepare_wizard)
     install(TARGETS BuzzSetup RUNTIME DESTINATION bin)
+elseif(APPLE)
+    set(setup_icon src/buzz-setup.icns)
+    set_source_files_properties(${setup_icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    qt_add_executable(BuzzSetup MACOSX_BUNDLE src/setup_main.cpp src/wizard.qrc ${setup_icon})
+    target_link_libraries(BuzzSetup PRIVATE buzz_prepare_wizard)
+    set_target_properties(BuzzSetup PROPERTIES
+        MACOSX_BUNDLE_ICON_FILE buzz-setup.icns
+        MACOSX_BUNDLE_GUI_IDENTIFIER io.github.mario910.buzzsetup
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${BUZZ_PREPARE_VERSION}")
+    install(TARGETS BuzzSetup BUNDLE DESTINATION .)
 endif()
 if(MSVC)
     target_compile_options(buzz_prepare_core PRIVATE /W4 /utf-8)

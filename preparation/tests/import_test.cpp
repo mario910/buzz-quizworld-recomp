@@ -78,9 +78,8 @@ class ImportTest final : public QObject {
     }
     void regionalUpdateProfiles() {
         const QString update = "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241";
-        for (const auto &title : {"BCES00440", "BCES00644", "BCES00647", "BCUS98209"})
+        for (const auto &title : {"BCES00440", "BCES00644", "BCES00645", "BCES00646", "BCES00647", "BCUS98209"})
             QCOMPARE(identify(title, update), QString("quizworld-102-verified"));
-        QVERIFY_EXCEPTION_THROWN(identify("BCES00645", update), std::runtime_error);
         QVERIFY_EXCEPTION_THROWN(identify("BCES00440", QString(64, '0')), std::runtime_error);
     }
     void ppuScalarPreservesTocAndRecordForms() {

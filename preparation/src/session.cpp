@@ -16,6 +16,7 @@ QStringList updateAssetNames(const QString &title) {
         {"BCES00647", {"CRO", "CZE", "GRC", "POL", "RUS"}},
         {"BCES00644", {"DEU", "FRA", "INE", "ITA", "NLD"}},
         {"BCES00440", {"AUS", "GBR", "INE"}},
+        {"BCES00645", {"ESP", "INE", "PRT"}},
         {"BCES00646", {"DNK", "FIN", "INE", "NOR", "SWE"}},
         {"BCUS98209", {"USA"}},
     };

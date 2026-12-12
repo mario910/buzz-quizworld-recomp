@@ -112,6 +112,8 @@ int main(int argc, char **argv) {
     Localization localization(nullptr, uiLanguageOverride(args));
 #ifdef Q_OS_WIN
     QFont interfaceFont(QStringLiteral("Segoe UI"));
+#elif defined(Q_OS_MACOS)
+    QFont interfaceFont(QStringLiteral("Helvetica Neue"));
 #else
     QFont interfaceFont(QStringLiteral("Sans Serif"));
 #endif

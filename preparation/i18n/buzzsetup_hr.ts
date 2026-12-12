@@ -530,8 +530,32 @@ Prije pokretanja raspakirajte cijeli BuzzPrepare ZIP.</translation>
             <translation>PS3 ažuriranja (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Ostavite prazno za izvorni disk 1.00</translation>
+            <source>Install game update 1.02</source>
+            <translation>Instaliraj ažuriranje igre 1.02</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>PKG, EBOOT.BIN ili EBOOT.elf iz ažuriranja 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Provjeri disk i preuzmi 1.02</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Prvo odaberite disk s igrom.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>BuzzSetup će prije preuzimanja instalirati lokalne ovisnosti za izgradnju igre.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Odaberite valjanu datoteku ažuriranja 1.02 ili isključite ažuriranje za korištenje izvorne verzije s diska.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Provjera diska i preuzimanje ažuriranja 1.02…</translation>
         </message>
         <message>
             <source>Resume session</source>

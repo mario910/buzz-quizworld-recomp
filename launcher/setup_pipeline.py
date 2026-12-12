@@ -491,17 +491,23 @@ def check_cancel(cancel):
         raise Cancelled("Preparation cancelled; source files are unchanged.")
 
 
-def stage_update_content(source, workspace, cancel, log, title_id="BCES00647"):
-    """Stage the verified region's language banks under its own game-data ID."""
-    files = tuple(language + suffix for language in ("GLOBAL", *UPDATE_102_LANGUAGES[title_id])
-                  for suffix in (".EDAT", "SCRIPTS.SDAT"))
+def update_files(title):
+    if title not in UPDATE_102_LANGUAGES:
+        raise ValueError(f"No supported 1.02 update for {title}.")
+    return tuple(language + suffix for language in ("GLOBAL", *UPDATE_102_LANGUAGES[title])
+                 for suffix in (".EDAT", "SCRIPTS.SDAT"))
+
+
+def stage_update_content(source, workspace, cancel, log, title="BCES00647"):
+    """Use only the selected disc's update scripts, never profiles or cached plaintext."""
+    files = update_files(title)
     source, workspace = Path(source), Path(workspace)
-    destination = workspace / "runtime/dev_hdd0/game" / title_id / "USRDIR/Patched"
+    destination = workspace / "runtime/dev_hdd0/game" / title / "USRDIR/Patched"
     reject_links_below(workspace, destination)
     for name in files:
         file = source / name
         if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= 128 * 1024**2:
-            raise ValueError("Version 1.02 requires complete Patched assets, not only EBOOT. "
+            raise ValueError(f"{title} 1.02 requires complete Patched assets, not only EBOOT. "
                              "Supply your own update PKG or EBOOT with a sibling Patched folder. Missing: " + str(file))
     # Preflight all inputs before writing; resume never replaces a modified file.
     for name in files:
@@ -520,7 +526,7 @@ def stage_update_content(source, workspace, cancel, log, title_id="BCES00647"):
         target = destination / name
         if not target.exists():
             shutil.copy2(source / name, target)
-    log(f"Staged {title_id} 1.02 update assets.")
+    log(f"Staged {title} 1.02 update assets only (no profiles, saves, or plaintext caches).")
 
 
 def copy_source_file(original, dest, now):
@@ -582,15 +588,17 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
     logfile = logs / f"buzz-build-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.log"
     log(f"Full build log: {logfile}")
     quiet_build = os.environ.get("BUZZ_BUILD_ACTIVITY_LOG") == "1"
-    if linux:
-        def linux_build(stage_name):
+    macos = sys.platform == "darwin"
+    if linux or macos:
+        def posix_build(stage_name):
             process([sys.executable, workspace / "tools/build-linux.py", stage_name, "--jobs", str(jobs),
                      *(["--profile", "desktop", *extra_linux_options] if stage_name == "build" else ())],
                     workspace, log, cancel, timeout=7200, logfile=logfile,
                     quiet_warnings=quiet_build and stage_name == "build")
-        stage("generate Linux translations", lambda: linux_build("generate"))
-        stage("build standalone Linux Vulkan game", lambda: linux_build("build"))
-        exe = workspace / "build-vulkan-linux/BuzzQuizWorldRecomp"
+        stage("generate translations", lambda: posix_build("generate"))
+        renderer = "macOS Metal" if macos else "Linux Vulkan"
+        stage(f"build standalone {renderer} game", lambda: posix_build("build"))
+        exe = workspace / ("build-metal-macos" if macos else "build-vulkan-linux") / "BuzzQuizWorldRecomp"
     else:
         env = dict(os.environ, BUZZ_TOOL_ENV=os.environ.get("BUZZ_TOOL_ENV") or str(project / "toolenv"))
         powershell = shutil.which("powershell.exe")
@@ -746,8 +754,12 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
     inputs.validate(resolve_keys if automatic_keys is not None else None)
     project = Path(project).resolve()
     linux = sys.platform == "linux"
-    if build and standalone and (not (linux or os.name == "nt") or platform.machine().lower() not in {"amd64", "x86_64"}):
-        raise ValueError("Standalone preparation requires Windows or Linux x64.")
+    macos = sys.platform == "darwin"
+    windows = os.name == "nt"
+    arch = platform.machine().lower()
+    supported = macos and arch == "arm64" or (linux or windows) and arch in {"amd64", "x86_64"}
+    if build and standalone and not supported:
+        raise ValueError("Standalone preparation requires Windows/Linux x64 or macOS arm64.")
     if standalone and os.path.lexists(existing := prepared_game_directory(project)):
         raise ValueError(f"Move the existing game folder before preparing another copy: {existing}")
     sessions = project / "runtime/setup/sessions"
@@ -755,9 +767,9 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
     session = Path(resume).resolve() if resume else new_session(sessions)
     if session.parent != sessions.resolve() or session.is_symlink():
         raise ValueError("Resume path must be one of this project's own setup sessions.")
-    if build and linux and not standalone:
-        raise ValueError("Use --dist to build on Linux.")
-    if build and not linux:
+    if build and (linux or macos) and not standalone:
+        raise ValueError("Use --dist to build on this platform.")
+    if build and windows:
         check_build_path_length(session / "workspace", log)
     session.mkdir(exist_ok=bool(resume))
     reject_links_below(sessions, session)
@@ -788,6 +800,13 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 state["cleanup_after_publish"] = True
         if state["identities"] != identities:
             raise ValueError("Inputs changed since this session began. Start a new session; existing data is preserved.")
+        if disc and inputs.update:
+            # Avoid extracting a multi-gigabyte ISO for a known wrong-region
+            # update. The PKG's own PARAM.SFO is still checked during import.
+            from .game_updates import PACKAGES
+            for title, package in PACKAGES.items():
+                if package.sha256 == identities["update"]["sha256"] and title != disc.title_id:
+                    raise ValueError(f"Update for {title} does not match the selected disc {disc.title_id}.")
         if keep_build_files or not (standalone and build):
             state.pop("cleanup_after_publish", None)
         def save():
@@ -809,6 +828,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
             if build and standalone and not os.path.lexists(game):
                 # The compiler reads only the disc identity and executable. Keep the
                 # validated ISO open so publication uses the same image and disc key.
+                log("=== inspect ISO ===")
                 image, mode, files, total = resources.enter_context(open_game_iso(inputs.game, log, cancel, disc=disc))
                 if shutil.disk_usage(project).free < total:
                     raise ValueError("Not enough disk space for the portable game's disc files.")
@@ -873,6 +893,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 raise ValueError("Import did not produce a big-endian ELF64.")
         stage("prepare executable", decode)
         profile = identify(disc_title, fingerprint(elf)["sha256"])
+        if inputs.update and Path(inputs.update).suffix.lower() == ".pkg" and profile.version != "1.02":
+            raise ValueError(f"The selected PKG does not contain update 1.02 for {disc_title}.")
         flash = Path(inputs.firmware)
         if flash.is_file():
             stage("install firmware", lambda: install_firmware(replace(inputs, keys=effective_key_path), home, log, cancel))
@@ -889,7 +911,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         workspace = session / "workspace"
         reject_links_below(session, workspace)
         vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        if not linux and not vswhere.is_file():
+        if windows and not vswhere.is_file():
             raise ValueError("Install Visual Studio 2022 Build Tools. Under Individual components, select the MSVC v143 "
                              "x64/x86 build tools and one Windows 10 or 11 SDK, then resume.")
         def snapshot():
@@ -922,9 +944,9 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 workspace / "runtime", log, cancel, cache=project / "runtime/setup/downloads"))
         if standalone:
             manifest = json.loads((exe.parent / "game-build.json").read_text(encoding="utf-8-sig"))
-            if (manifest.get("renderer") != "vulkan" or manifest.get("elf_sha256") != profile.elf_sha256 or
+            if (manifest.get("renderer") != ("metal" if macos else "vulkan") or manifest.get("elf_sha256") != profile.elf_sha256 or
                     manifest.get("exe_sha256") != result["sha256"] or not manifest.get("standalone")):
-                raise ValueError("The executable does not match the standalone Vulkan build manifest.")
+                raise ValueError("The executable does not match the standalone build manifest.")
             dist = publish_distribution(project, workspace, state["paths"], exe, log, cancel,
                                         state.get("source_revision"), state.get("source_release"),
                                         extract_disc=extract_disc, expected_exe_hash=result["sha256"],

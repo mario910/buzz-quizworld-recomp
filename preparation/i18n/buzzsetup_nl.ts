@@ -530,8 +530,32 @@ Pak de volledige BuzzPrepare-ZIP uit voordat je het uitvoert.</translation>
             <translation>PS3-updates (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Leeg laten voor de originele schijf 1.00</translation>
+            <source>Install game update 1.02</source>
+            <translation>Game-update 1.02 installeren</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>PKG, EBOOT.BIN of EBOOT.elf van update 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Schijf controleren en 1.02 downloaden</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Kies eerst de gameschijf.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>Voor de download installeert BuzzSetup de lokale afhankelijkheden die nodig zijn om de game te bouwen.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Kies een geldig bestand voor update 1.02 of schakel de update uit om de originele versie op de schijf te gebruiken.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Schijf controleren en update 1.02 downloaden…</translation>
         </message>
         <message>
             <source>Resume session</source>

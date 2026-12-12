@@ -186,7 +186,7 @@ QString identify(const QString &title, const QString &digest) {
         return "quizworld-eu100";
     if (title == "BCUS98209" && digest == "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d")
         return "quizworld-us100";
-    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00440", "BCES00646", "BCUS98209"}.contains(title) &&
+    if (QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(title) &&
         digest == "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241")
         return "quizworld-102-verified";
     fail("Unsupported title/executable SHA-256. Hash guards cannot be bypassed.");

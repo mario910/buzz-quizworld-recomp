@@ -470,6 +470,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_RSX_PARK_WAKE` | `OFF` | Wake RSX when DMA replaces its observed parked jump ([source](../cmake/BuzzFifoParkWake.cmake)) |
 | `BUZZ_RSX_READY_CHECK` | `OFF` | Avoid sleeping when a completed FIFO drain has new work ([source](../cmake/BuzzFifoReady.cmake)) |
 | `BUZZ_IMAGE39_NATIVE_BOUNDS` | `OFF` | Use the hash-bound host object-bounds driver ([source](../cmake/BuzzImage39Bounds.cmake)) |
+| `BUZZ_METAL_RETIRE_TEXTURE_SOURCES` | `OFF` | Release staged RSX texture inputs without fencing Metal ([source](../cmake/BuzzMetalSourceRetirement.cmake)) |
 | `BUZZ_IMAGE38_NATIVE` | `ON` | Native image 38 gather job ([source](../cmake/BuzzNativeImage38.cmake)) |
 | `BUZZ_PGO_SPU` | `ON` | Apply scoped PGO to lifted SPU sources ([source](../cmake/BuzzPgo.cmake)) |
 | `BUZZ_PGO_MODE` | `OFF` | Scoped runtime/native PGO: OFF, GENERATE, USE ([source](../cmake/BuzzPgo.cmake)) |

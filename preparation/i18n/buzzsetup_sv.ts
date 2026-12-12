@@ -530,8 +530,32 @@ Packa upp hela BuzzPrepare-ZIP-filen innan du kör den.</translation>
             <translation>PS3-uppdateringar (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Lämna tomt för originalskivan 1.00</translation>
+            <source>Install game update 1.02</source>
+            <translation>Installera speluppdatering 1.02</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>PKG, EBOOT.BIN eller EBOOT.elf från uppdatering 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Kontrollera skivan och hämta 1.02</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Välj spelskivan först.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>BuzzSetup installerar de lokala beroenden som krävs för att bygga spelet före hämtningen.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Välj en giltig uppdateringsfil för 1.02 eller avmarkera uppdateringen för att använda originalversionen på skivan.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Kontrollerar skivan och hämtar uppdatering 1.02…</translation>
         </message>
         <message>
             <source>Resume session</source>

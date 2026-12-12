@@ -50,8 +50,8 @@ Manual INI configuration below remains supported independently.
 The D3D12 game also has an Escape/START PC menu for live controller settings,
 audio/video preferences and persistent saves. See [PC settings](pc-settings.md)
 for the current validation scope and per-build settings behavior.
-Original physical Buzz HID now has an experimental Windows provider, separate
-from guest USB emulation; see [hardware-unverified scope](physical-buzzers.md).
+Original USB Buzz receivers have experimental support on Windows, Linux,
+macOS and Android. See [physical receiver setup and limitations](physical-buzzers.md).
 
 The file is deliberately opt-in, so existing automated scripts keep their
 keyboard behavior. From the project directory:

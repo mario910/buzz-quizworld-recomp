@@ -1,6 +1,7 @@
 /* Whole-driver shadow I/O and incremental native flow. Real I/O executes once.
  * The native outer driver calls the existing SPU-ABI library wrappers. */
 #include "native_geometry_job.h"
+#include "runtime_defaults.h"
 #include "native_geometry_ledger.h"
 #include "native_geometry_job_io.h"
 #include "spu_dma.h"
@@ -1007,6 +1008,7 @@ extern "C" int buzz_geometry_job_mode()
 {
     static OptionCache mode;
     return mode.get([] {
+        buzz_ensure_runtime_defaults();
         const char* value = std::getenv("BUZZ_GEOMETRY_JOB");
         if (!value) return geometry_default_mode;
         if (value[0] < '0' || value[0] > '0' + maximum_geometry_mode || value[1]) std::abort();

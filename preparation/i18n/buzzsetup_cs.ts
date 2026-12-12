@@ -530,8 +530,32 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
             <translation>Aktualizace PS3 (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Pro původní disk 1.00 ponechte prázdné</translation>
+            <source>Install game update 1.02</source>
+            <translation>Nainstalovat aktualizaci hry 1.02</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>Soubor PKG, EBOOT.BIN nebo EBOOT.elf z aktualizace 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Ověřit disk a stáhnout 1.02</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Nejprve vyberte herní disk.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>Před stažením BuzzSetup nainstaluje místní závislosti potřebné k sestavení hry.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Vyberte platný soubor aktualizace 1.02 nebo zrušte výběr aktualizace a použijte původní verzi z disku.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Ověřování disku a stahování aktualizace 1.02…</translation>
         </message>
         <message>
             <source>Resume session</source>

@@ -35,9 +35,13 @@
 #include <cctype>
 #include <cstdlib>
 #include "vblank_clock.h"
+#include "buzzer_led.h"
 #include <filesystem>
 #include <fstream>
 #include <thread>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include <atomic>
 #include <cmath>
 #include <algorithm>
@@ -139,7 +143,9 @@ static LONG WINAPI buzz_crash_report(EXCEPTION_POINTERS* exception)
 #include <sys/file.h>
 #include <unistd.h>
 #include <sys/mman.h>   /* mmap: the guest arena, see alloc_guest_vm */
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <sys/prctl.h>
+#endif
 #endif
 
 #ifdef _WIN32
@@ -247,6 +253,8 @@ extern "C" void rsx_vulkan_backend_redisplay(void);
 extern "C" int  rsx_metal_backend_init(uint32_t w, uint32_t h, const char* title);
 extern "C" void rsx_metal_backend_present(void);
 extern "C" int  rsx_metal_backend_pump_messages(void);
+void buzz_macos_input_start();
+void buzz_macos_input_frame();
 #  define rsx_backend_init    rsx_metal_backend_init
 #  define rsx_backend_present rsx_metal_backend_present
 #  define rsx_backend_pump    rsx_metal_backend_pump_messages
@@ -477,14 +485,16 @@ static BOOL CALLBACK finish_game_window_startup(HWND window, LPARAM icon)
 extern "C" int __llvm_profile_write_file(void);
 #endif
 
-static void exit_closed_window()
+[[noreturn]] static void exit_host_process(int status)
 {
-    fprintf(stderr, "[host] Game window closed; exiting experimental process.\n");
-#if defined(__linux__) && !defined(__ANDROID__)
-    // Guest/SPURS workers still own global storage. Running C++ static
-    // destructors here races their live vectors (notably the paired job
-    // recorder). Until workers can be joined, end the process without
-    // destroying that storage. Preserve buffered logs and frame timings.
+#ifndef __ANDROID__
+    // Linux and macOS skip atexit below. Finish writes before teardown.
+    for (auto& lights : buzz_hid::lights) lights.detach();
+#endif
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
+    // Guest/SPURS and virtual USB workers still use global storage. Static
+    // teardown can destroy the buzzer mutex while its worker is polling it.
+    // Preserve buffered logs and frame timings before ending all threads.
     fflush(nullptr);
 #if defined(BUZZ_PGO_GENERATE)
     // _Exit bypasses the profile runtime atexit handler. Workers remain live;
@@ -492,10 +502,16 @@ static void exit_closed_window()
     if (__llvm_profile_write_file() != 0)
         fprintf(stderr, "[pgo] Failed to write training profile.\n");
 #endif
-    std::_Exit(0);
+    std::_Exit(status);
 #else
-    exit(0);
+    exit(status);
 #endif
+}
+
+static void exit_closed_window()
+{
+    fprintf(stderr, "[host] Game window closed; exiting experimental process.\n");
+    exit_host_process(0);
 }
 
 static DWORD WINAPI frame_clock(LPVOID)
@@ -522,6 +538,10 @@ static DWORD WINAPI frame_clock(LPVOID)
         setenv("PS3RECOMP_VK_PROFILE", "1", 0);
 #endif
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
+#ifdef __APPLE__
+    if (!rsx_ok) return 1;
+    buzz_macos_input_start();
+#endif
 #ifdef _WIN32
     if (rsx_ok) {
         const auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
@@ -715,6 +735,9 @@ static DWORD WINAPI frame_clock(LPVOID)
                  * experimental host window ends this process as well. */
                 exit_closed_window();
             }
+#ifdef __APPLE__
+            buzz_macos_input_frame();
+#endif
             /* Present on a guest flip. A present on a fixed clock can catch the
              * drain mid-frame and flash a partial one. Before the first flip
              * present freely, so the window is not blank during boot. */
@@ -1102,6 +1125,16 @@ static int report_replay_interpreter_counts()
     return 0;
 }
 extern "C" void buzz_print_runtime_defaults();
+#ifdef __APPLE__
+static DWORD WINAPI run_macos_guest(LPVOID argument)
+{
+    const auto entry = *static_cast<const uint32_t*>(argument);
+    const int rc = ppu_run(entry, STACK_TOP);
+    printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
+    // Closing the window or ending the guest terminates the whole runner.
+    exit_host_process(g_sys_process_exit_called ? static_cast<int>(g_sys_process_exit_code) : 0);
+}
+#endif
 #ifdef __ANDROID__
 extern "C" int buzz_android_apply_diagnostic_affinity();
 extern "C" void buzz_android_apply_cpu_policy();
@@ -1268,6 +1301,14 @@ int main(int argc, char** argv)
             const char* files = SDL_AndroidGetInternalStoragePath();
             if (!files || !*files) throw std::runtime_error("Cannot locate the app files directory.");
             const auto base = fs::path(files);
+#elif defined(__APPLE__)
+            uint32_t capacity = 0;
+            char unused = 0;
+            _NSGetExecutablePath(&unused, &capacity);
+            std::vector<char> executable(capacity);
+            if (_NSGetExecutablePath(executable.data(), &capacity) != 0)
+                throw std::runtime_error("Cannot locate the game executable.");
+            const auto base = fs::canonical(executable.data()).parent_path();
 #else
             const auto base = fs::read_symlink("/proc/self/exe").parent_path();
 #endif
@@ -1479,13 +1520,23 @@ int main(int argc, char** argv)
     /* Install the guest-callback hook, then start the frame clock. It no-ops
      * until the title registers its vblank and flip handlers during init. */
     g_ps3_guest_caller = harness_guest_caller;
+#ifndef __APPLE__
     CreateThread(NULL, 4u * 1024 * 1024, frame_clock, NULL, 0, NULL);
+#endif
 
     printf("\n[boot] dispatching entry OPD 0x%08X (stack top 0x%08X)\n\n",
            entry, STACK_TOP);
     fflush(stdout);
     fflush(stderr);
 
+#ifdef __APPLE__
+    // AppKit requires the window creation and event pump on the main thread.
+    if (!CreateThread(NULL, 8u * 1024 * 1024, run_macos_guest, &entry, 0, NULL)) {
+        fprintf(stderr, "Cannot start the guest thread.\n");
+        return 1;
+    }
+    return frame_clock(nullptr);
+#else
 #ifdef _WIN32
     ps3_sampler_start(); /* opt-in PS3_SAMPLE; includes lifted SPU host map */
 #endif
@@ -1498,4 +1549,5 @@ int main(int argc, char** argv)
      * one. Returning a hardcoded 0 would report success for a run that never
      * got anywhere. */
     return g_sys_process_exit_called ? (int)g_sys_process_exit_code : 0;
+#endif
 }

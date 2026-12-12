@@ -23,6 +23,24 @@ constexpr bool supported(uint32_t vendor, uint32_t product) {
     }
     return false;
 }
+// Original unnumbered USB input: two axes, twenty buttons, four padding
+// bits. Some HID bridges prepend a zero report ID. Never accept a prefix
+// of a longer packet or turn a broken report into a new button press.
+class UsbReports {
+    bool suspended_ = false;
+public:
+    bool read(const uint8_t* data, size_t length, uint32_t& buttons) {
+        buttons = 0;
+        if (data && length == 6 && data[0] == 0) { ++data; --length; }
+        if (!data || length != 5) { suspended_ = true; return false; }
+        const uint32_t value = data[2] | (uint32_t(data[3]) << 8) |
+                               (uint32_t(data[4] & 15) << 16);
+        if (suspended_ && value) return false;
+        suspended_ = false;
+        buttons = value;
+        return true;
+    }
+};
 inline bool usages_to_buttons(const uint16_t* usages,size_t count,uint32_t& output) {
     if(count>max_usages||(!usages&&count))return false;
     uint32_t candidate=0;
