@@ -17,7 +17,9 @@ Phone Buzzers > Host Phone Buzzers, or Control-Command-B, to let phones on
 the same network join. Open the address shown in the Phone Buzzers menu
 on each phone.
 
-Select your own PS3 disc image or game folder and firmware. Select Prepare
+Select your own PS3 disc image or game folder and firmware. For the original
+disc, keep Install game update 1.02 unchecked. For 1.02, check it and browse
+for the matching PKG or click Check disc and download 1.02. Select Prepare
 game, then Play Buzz! when preparation completes.
 
 If tools are missing, select Install macOS build dependencies. Follow the

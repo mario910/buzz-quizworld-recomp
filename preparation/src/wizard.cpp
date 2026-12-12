@@ -248,6 +248,7 @@ class Wizard final : public QWidget {
     QTimer macInstallerCheck;
     QTemporaryDir controlFiles;
     QSpinBox jobs;
+    QCheckBox installUpdate{T("Install game update 1.02")};
     QCheckBox upscaler{T("Download the optional Real-ESRGAN texture upscaler")};
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *update{}, *resume{};
     QPushButton *check{}, *setup{}, *submodules{}, *prepare{}, *play{}, *openGame{}, *addToSteam{}, *pythonInstall{}, *gitInstall{}, *vsInstall{}, *linuxInstall{}, *cancel{};
@@ -255,6 +256,11 @@ class Wizard final : public QWidget {
     QPushButton *macChooseSources{}, *macDependenciesInstall{};
     QPushButton* questionStudio{};
     QPushButton* downloadKeysButton{};
+    QPushButton* downloadUpdateButton{};
+    QLabel* updateHint{};
+    bool downloadingUpdate = false;
+    QByteArray updateOutput;
+    QString downloadedUpdate;
     QComboBox language;
     std::function<void(const QRect&)> reopen;
     QString powershell, python, git, winget, vsInstaller, brew;
@@ -272,7 +278,8 @@ class Wizard final : public QWidget {
     bool supported = false;
     bool busy = false;
     bool localToolsReady = false;
-    bool prepareAfterSetup = false;
+    enum class AfterSetup { None, Prepare, DownloadUpdate };
+    AfterSetup afterSetup = AfterSetup::None;
     MacPrerequisite macPrerequisite = MacPrerequisite::None;
     MacPrerequisite macInstalling = MacPrerequisite::None;
 
@@ -411,9 +418,17 @@ class Wizard final : public QWidget {
         return probe.waitForFinished(2500) && probe.exitStatus() == QProcess::NormalExit && probe.exitCode() == 0;
     }
 
+    bool hasUpdateFile() const {
+        const QFileInfo file(update->text());
+        const auto suffix = file.suffix().toLower();
+        return (suffix == "pkg" || suffix == "bin" || suffix == "elf") &&
+               file.isFile() && file.isReadable() && file.size() > 0;
+    }
+
     bool hasInputs() const {
         return !game->text().isEmpty() && QFileInfo::exists(game->text()) &&
-               !firmware->text().isEmpty() && QFileInfo::exists(firmware->text());
+               !firmware->text().isEmpty() && QFileInfo::exists(firmware->text()) &&
+               (!installUpdate.isChecked() || hasUpdateFile());
     }
 
     void startGameUpdate(bool bundledOnly) {
@@ -476,8 +491,21 @@ class Wizard final : public QWidget {
         cancel->hide();
         progress.hide();
         downloadKeysButton->setEnabled(!root().isEmpty() && hasSources(QDir(root())));
+        const bool hasDisc = !game->text().isEmpty() && QFileInfo::exists(game->text());
+        const bool hasDownloader = !root().isEmpty() && QFileInfo(root() + "/tools/download-update.py").isFile();
+        const bool canDownload = hasDownloader && supported && controlFiles.isValid() &&
+                                 (localToolsReady || setup->isEnabled()) && (!containerMode || configuredContainer());
+        downloadUpdateButton->setVisible(hasDownloader);
+        downloadUpdateButton->setEnabled(installUpdate.isChecked() && hasDisc && canDownload);
+        updateHint->setText(!hasDownloader ? QString()
+            : !hasDisc ? T("Choose your game disc first.")
+            : !canDownload ? T("Set up the build tools and local build dependencies in Advanced options.")
+            : !localToolsReady ? T("BuzzSetup will install the local build dependencies before downloading.")
+            : QString());
+        updateHint->setVisible(!updateHint->text().isEmpty());
         guidance->setText(ready ? T("Play Buzz! or open the game folder to find your local copy.")
             : !problem.isEmpty() ? problem
+            : installUpdate.isChecked() && !hasUpdateFile() ? T("Choose a valid 1.02 update file or turn off the update to use the original disc.")
             : !hasInputs() ? T("Choose your game disc and firmware above to continue.")
             : !localToolsReady ? T("Prepare game will install the local build dependencies first.")
                                : T("Ready to prepare your game. Keep this window open while it builds."));
@@ -838,6 +866,7 @@ class Wizard final : public QWidget {
         busy = true;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(false);
         for (auto* field : {project, game, firmware, keys, update, resume}) field->setEnabled(false);
+        installUpdate.setEnabled(false);
         upscaler.setEnabled(false);
         jobs.setEnabled(false);
         language.setEnabled(false);
@@ -920,14 +949,16 @@ class Wizard final : public QWidget {
         busy = false;
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, update, resume}) field->setEnabled(true);
+        installUpdate.setEnabled(true);
         upscaler.setEnabled(true);
         jobs.setEnabled(true);
         language.setEnabled(true);
         refresh();
-        const bool continuePreparation = prepareAfterSetup;
-        prepareAfterSetup = false;
-        if (continuePreparation && success) {
-            if (localToolsReady && prepare->isEnabled())
+        const auto next = std::exchange(afterSetup, AfterSetup::None);
+        if (next != AfterSetup::None && success) {
+            if (localToolsReady && next == AfterSetup::DownloadUpdate && downloadUpdateButton->isEnabled())
+                startUpdateDownload();
+            else if (localToolsReady && next == AfterSetup::Prepare && prepare->isEnabled())
                 startPreparation();
             else {
                 guidance->setText(T("Review the dependency checklist in Advanced options before trying again."));
@@ -1007,26 +1038,67 @@ class Wizard final : public QWidget {
                            root() + "/scripts/Setup-Buzz.ps1", "-Python", python, "-BuildOnly"});
     }
 
+    bool resetCancellation() {
+        if (!QFile::exists(cancelFile()) || QFile::remove(cancelFile())) return true;
+        guidance->setText(T("Could not reset the cancellation marker."));
+        log.appendPlainText(guidance->text());
+        return false;
+    }
+
+    QString updatesDirectory() const { return QDir(root()).filePath("runtime/updates"); }
+
+    void startUpdateDownload() {
+        if (!resetCancellation()) return;
+        downloadingUpdate = true;
+        updateOutput.clear();
+        startBuild(toolPython(), {root() + "/tools/download-update.py", "--game",
+                   QDir::toNativeSeparators(QFileInfo(game->text()).absoluteFilePath()),
+                   "--output-dir", QDir::toNativeSeparators(updatesDirectory()), "--cancel-file", cancelFile()},
+                   T("Checking the disc and downloading update 1.02…"));
+        cancel->setVisible(busy);
+        cancel->setEnabled(busy);
+    }
+
+    // The helper prints this final line only after verifying the package and
+    // its title ID. Never reuse the output of a previous download.
+    bool selectDownloadedUpdate() {
+        const auto line = updateOutput.trimmed().split('\n').last().trimmed();
+        if (!line.startsWith("UPDATE_PKG=")) return false;
+        const QFileInfo file(QString::fromUtf8(line.mid(11)));
+        if (!file.isAbsolute() || file.isSymLink() || !file.isFile() || !file.isReadable() ||
+            file.suffix().compare("pkg", Qt::CaseInsensitive) != 0 ||
+            file.dir().canonicalPath() != QDir(updatesDirectory()).canonicalPath())
+            return false;
+        downloadedUpdate = QDir::toNativeSeparators(file.absoluteFilePath());
+        update->setText(downloadedUpdate);
+        return true;
+    }
+
+    QStringList preparationArguments() const {
+        QStringList args{root() + "/tools/prepare-game.py", "--dist", "--game",
+                         QDir::toNativeSeparators(QFileInfo(game->text()).absoluteFilePath()),
+                         "--firmware", QDir::toNativeSeparators(QFileInfo(firmware->text()).absoluteFilePath())};
+        if (!keys->text().isEmpty()) args << "--keys" << QFileInfo(keys->text()).absoluteFilePath();
+        if (installUpdate.isChecked()) args << "--update" << QFileInfo(update->text()).absoluteFilePath();
+        if (upscaler.isChecked()) args << "--upscaler";
+        if (!resume->text().isEmpty()) args << "--resume" << QFileInfo(resume->text()).absoluteFilePath();
+        args << "--jobs" << QString::number(jobs.value()) << "--cancel-file" << cancelFile();
+        return args;
+    }
+
     void startPreparation() {
+        if (!hasInputs()) {
+            refresh();
+            return;
+        }
         const QFileInfo firmwareFile(firmware->text());
         if (macHost && keys->text().isEmpty() && firmwareFile.isFile() &&
             firmwareFile.suffix().compare(QStringLiteral("pup"), Qt::CaseInsensitive) == 0) {
             downloadKeys([this] { startPreparation(); });
             return;
         }
-        QStringList args{root() + "/tools/prepare-game.py", "--dist", "--game",
-                         QDir::toNativeSeparators(QFileInfo(game->text()).absoluteFilePath()),
-                         "--firmware", QDir::toNativeSeparators(QFileInfo(firmware->text()).absoluteFilePath())};
-        if (!keys->text().isEmpty()) args << "--keys" << QFileInfo(keys->text()).absoluteFilePath();
-        if (!update->text().isEmpty()) args << "--update" << QFileInfo(update->text()).absoluteFilePath();
-        if (upscaler.isChecked()) args << "--upscaler";
-        if (!resume->text().isEmpty()) args << "--resume" << QFileInfo(resume->text()).absoluteFilePath();
-        args << "--jobs" << QString::number(jobs.value()) << "--cancel-file" << cancelFile();
-        if (QFile::exists(cancelFile()) && !QFile::remove(cancelFile())) {
-            log.appendPlainText(T("Could not reset the cancellation marker."));
-            return;
-        }
-        startBuild(toolPython(), args, T("Preparing your game. Keep this window open while the build finishes…"));
+        if (!resetCancellation()) return;
+        startBuild(toolPython(), preparationArguments(), T("Preparing your game. Keep this window open while the build finishes…"));
         cancel->setVisible(busy);
         cancel->setEnabled(busy);
     }
@@ -1093,6 +1165,26 @@ public:
     void smokePrepare(const QString& gamePath, const QString& firmwarePath, const QString& sourcesPath) {
         game->setText(gamePath);
         firmware->setText(firmwarePath);
+        // Check the optional package without installing it. Then exercise the
+        // ordinary disc-only path with the checkbox off and a stale file name.
+        bool updateOk = !installUpdate.isChecked() && !update->isVisible();
+        installUpdate.setChecked(true);
+        updateOk = updateOk && update->isVisible() && !hasInputs();
+        QFile fixture(controlFiles.filePath("local update.pkg"));
+        if (!controlFiles.isValid() || !fixture.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
+            fixture.write("fixture") != 7) updateOk = false;
+        fixture.close();
+        update->setText(fixture.fileName());
+        const auto args = preparationArguments();
+        updateOk = updateOk && hasInputs() && args.contains("--update") &&
+                   args.value(args.indexOf("--update") + 1) == fixture.fileName();
+        installUpdate.setChecked(false);
+        if (!updateOk || !hasInputs() || preparationArguments().contains("--update")) {
+            qCritical() << "Optional game update selection failed.";
+            QCoreApplication::exit(1);
+            return;
+        }
+        update->clear();
         recheck.stop();
         refresh();
         if (!sourcesPath.isEmpty()) {
@@ -1219,6 +1311,36 @@ public:
         inputCard->addLayout(inputForm);
         game = pathRow(*inputForm, T("Game disc"), T("Disc images (*.iso)"), true, T("ISO or folder containing PS3_GAME"), T("ISO…"));
         game->setToolTip(T("BuzzSetup fetches the public disc key for a matching encrypted ISO during preparation."));
+        inputForm->addRow(&installUpdate);
+        auto* updatePanel = new QWidget;
+        auto* updateForm = new QFormLayout(updatePanel);
+        updateForm->setContentsMargins(0, 0, 0, 0);
+        updateForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        updateForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+        update = pathRow(*updateForm, T("Game update"), T("PS3 updates (*.pkg *.bin *.elf)"), false,
+                         T("Update 1.02 PKG, EBOOT.BIN or EBOOT.elf"));
+        auto* updateActions = new QHBoxLayout;
+        downloadUpdateButton = button(*updateActions, T("Check disc and download 1.02"), [this] {
+            refresh();
+            if (!downloadUpdateButton->isEnabled()) return;
+            if (localToolsReady) {
+                startUpdateDownload();
+            } else {
+                afterSetup = AfterSetup::DownloadUpdate;
+                startSetup();
+            }
+        });
+        updateHint = label({}, "muted");
+        updateActions->addWidget(updateHint, 1);
+        updateForm->addRow(updateActions);
+        inputForm->addRow(updatePanel);
+        updatePanel->hide();
+        connect(&installUpdate, &QCheckBox::toggled, updatePanel, &QWidget::setVisible);
+        connect(&installUpdate, &QCheckBox::toggled, this, [this] { recheck.start(); });
+        connect(game, &QLineEdit::textChanged, this, [this] {
+            if (!downloadedUpdate.isEmpty() && update->text() == downloadedUpdate) update->clear();
+            downloadedUpdate.clear();
+        });
         firmware = pathRow(*inputForm, T("Firmware"), T("PS3 firmware (*.pup)"), true, T("PS3UPDAT.PUP or dev_flash folder"), T("PUP…"));
         keys = pathRow(*inputForm, T("Decryption keys"), T("All files (*)"), false, T("For encrypted EBOOT or firmware"));
         auto* inputHelp = new QHBoxLayout;
@@ -1284,8 +1406,6 @@ public:
             else if (QFileInfo(downloaded).isFile())
                 keys->setText(downloaded);
         }
-        update = pathRow(*options, T("Game update"), T("PS3 updates (*.pkg *.bin *.elf)"), false,
-                         T("Leave empty for the original 1.00 disc"));
         resume = pathRow(*options, T("Resume session"), {}, true, T("Folder from runtime/setup/sessions"));
         jobs.setRange(1, 64);
         jobs.setValue(6);
@@ -1368,7 +1488,7 @@ public:
             if (localToolsReady) {
                 startPreparation();
             } else {
-                prepareAfterSetup = true;
+                afterSetup = AfterSetup::Prepare;
                 log.appendPlainText(T("Installing local build dependencies before preparation…"));
                 startSetup();
             }
@@ -1436,20 +1556,31 @@ public:
                 (recheckSystem->isVisible() || macDependenciesInstall->isVisible()))
                 recheck.start();
         });
-        for (auto* field : {project, game, firmware})
+        for (auto* field : {project, game, firmware, update})
             connect(field, &QLineEdit::textChanged, this, [this] { recheck.start(); });
         hideConsole(process);
         process.setProcessChannelMode(QProcess::MergedChannels);
-        connect(&process, &QProcess::readyRead, this, [this] {
+        const auto readOutput = [this] {
+            const auto output = process.readAll();
+            if (downloadingUpdate) updateOutput += output;
             log.moveCursor(QTextCursor::End);
-            log.insertPlainText(QString::fromUtf8(process.readAll()));
-        });
-        connect(&process, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
+            log.insertPlainText(QString::fromUtf8(output));
+        };
+        connect(&process, &QProcess::readyRead, this, readOutput);
+        connect(&process, &QProcess::finished, this, [this, readOutput](int code, QProcess::ExitStatus exit) {
+            readOutput();
             const bool success = exit == QProcess::NormalExit && code == 0;
+            if (std::exchange(downloadingUpdate, false) && (!success || !selectDownloadedUpdate())) {
+                done(T("The update could not be downloaded and verified. Please retry."));
+                return;
+            }
             done(success ? T("Completed.") : T("Operation failed (%1).").arg(code), success);
         });
         connect(&process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) done(process.errorString());
+            if (error == QProcess::FailedToStart) {
+                downloadingUpdate = false;
+                done(process.errorString());
+            }
         });
         if (const auto installed = ReleaseUpdate::takeInstallResult(); !installed.isEmpty()) {
             log.appendPlainText(installed);

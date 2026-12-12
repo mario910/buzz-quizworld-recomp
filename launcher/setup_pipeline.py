@@ -387,22 +387,27 @@ def check_cancel(cancel):
         raise Cancelled("Preparation cancelled; source files are unchanged.")
 
 
-UPDATE_102_FILES = tuple(language + suffix for language in ("GLOBAL", "CRO", "CZE", "GRC", "POL", "RUS")
-                         for suffix in (".EDAT", "SCRIPTS.SDAT"))
+def update_files(title):
+    from .game_updates import PACKAGES
+    if title not in PACKAGES:
+        raise ValueError(f"No supported 1.02 update for {title}.")
+    return tuple(language + suffix for language in ("GLOBAL", *PACKAGES[title].languages)
+                 for suffix in (".EDAT", "SCRIPTS.SDAT"))
 
 
-def stage_update_content(source, workspace, cancel, log):
-    """EU 1.02 code needs its own scripts; never copy profiles or cached plaintext."""
+def stage_update_content(source, workspace, cancel, log, title):
+    """Use only the selected disc's update scripts, never profiles or cached plaintext."""
+    files = update_files(title)
     source, workspace = Path(source), Path(workspace)
-    destination = workspace / "runtime/dev_hdd0/game/BCES00647/USRDIR/Patched"
+    destination = workspace / "runtime/dev_hdd0/game" / title / "USRDIR/Patched"
     reject_links_below(workspace, destination)
-    for name in UPDATE_102_FILES:
+    for name in files:
         file = source / name
         if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= 128 * 1024**2:
-            raise ValueError("EU 1.02 requires complete Patched assets, not only EBOOT. "
+            raise ValueError(f"{title} 1.02 requires complete Patched assets, not only EBOOT. "
                              "Supply your own update PKG or EBOOT with a sibling Patched folder. Missing: " + str(file))
     # Preflight all inputs before writing; resume never replaces a modified file.
-    for name in UPDATE_102_FILES:
+    for name in files:
         if cancel.is_set():
             raise Cancelled("Update content staging cancelled.")
         target = destination / name
@@ -412,13 +417,13 @@ def stage_update_content(source, workspace, cancel, log):
             if (a["size"], a["sha256"]) != (b["size"], b["sha256"]):
                 raise ValueError("Prepared update content changed; start a new session instead of overwriting: " + str(target))
     destination.mkdir(parents=True, exist_ok=True)
-    for name in UPDATE_102_FILES:
+    for name in files:
         if cancel.is_set():
             raise Cancelled("Update content staging cancelled.")
         target = destination / name
         if not target.exists():
             shutil.copy2(source / name, target)
-    log("Staged EU 1.02 update assets only (no profiles, saves, or plaintext caches).")
+    log(f"Staged {title} 1.02 update assets only (no profiles, saves, or plaintext caches).")
 
 
 def copy_source_file(original, dest, now):
@@ -613,6 +618,13 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
         state = json.loads(ledger.read_text(encoding="utf-8")) if ledger.exists() else {"inputs": asdict(inputs), "identities": identities, "done": []}
         if state["identities"] != identities:
             raise ValueError("Inputs changed since this session began. Start a new session; existing data is preserved.")
+        if disc and inputs.update:
+            # Avoid extracting a multi-gigabyte ISO for a known wrong-region
+            # update. The PKG's own PARAM.SFO is still checked during import.
+            from .game_updates import PACKAGES
+            for title, package in PACKAGES.items():
+                if package.sha256 == identities["update"]["sha256"] and title != disc.title_id:
+                    raise ValueError(f"Update for {title} does not match the selected disc {disc.title_id}.")
         def save():
             model.atomic_text(ledger, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
         def stage(name, function):
@@ -665,6 +677,8 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 raise ValueError("Import did not produce a big-endian ELF64.")
         stage("prepare executable", decode)
         profile = identify(disc_title, fingerprint(elf)["sha256"])
+        if inputs.update and Path(inputs.update).suffix.lower() == ".pkg" and profile.version != "1.02":
+            raise ValueError(f"The selected PKG does not contain update 1.02 for {disc_title}.")
         flash = Path(inputs.firmware)
         if flash.is_file():
             stage("install firmware", lambda: install_firmware(inputs, home, log, cancel))
@@ -693,7 +707,7 @@ def prepare(inputs, project, log, cancel, *, resume=None, build=True, accept_reb
                 state["source_release"] = bundle.get("releases", {}).get(state["source_revision"])
         stage("snapshot sources", snapshot)
         if profile.adapter_family == "quizworld-102-verified":
-            stage("stage update content", lambda: stage_update_content(executable.parent / "Patched", workspace, cancel, log))
+            stage("stage update content", lambda: stage_update_content(executable.parent / "Patched", workspace, cancel, log, disc_title))
         model.atomic_text(workspace / "buzz-paths.json", json.dumps(state["paths"], indent=2))
         exe = build_workspace(project, workspace, profile, inputs.jobs, log, cancel, stage, standalone, linux)
         result = fingerprint(exe)

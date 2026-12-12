@@ -28,7 +28,7 @@ from launcher import paths as buzz_paths
 ELF = buzz_paths.eboot_elf()
 blob = ELF.read_bytes()
 if hashlib.sha256(blob).hexdigest() != buzz_paths.EXPECTED_ELF_SHA256:
-    raise ValueError("Expected the verified BCES00647 update 1.02 ELF")
+    raise ValueError("Expected the verified Quiz World update 1.02 ELF")
 phoff = struct.unpack_from(">Q", blob, 32)[0]
 phsize, phcount = struct.unpack_from(">HH", blob, 54)
 

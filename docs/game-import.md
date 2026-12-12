@@ -34,6 +34,27 @@ to resume. Old sessions prepared with the RPCS3 helper are retained, but must
 be imported into a new session with the built-in importer. Existing prepared
 builds can still be played.
 
+## Optional game update 1.02
+
+On Windows, Linux and macOS, select an ISO or game folder, then tick
+**Install game update 1.02** below the disc. Browse for your PKG or click
+**Check disc and download 1.02**. Select the firmware and prepare the game
+as usual. Leaving the box unchecked uses the original disc even if a PKG
+was previously selected. This option applies when preparing a copy.
+
+The download helper reads the title ID locally. Encrypted images need an
+exact disc catalog match. Folder dumps and other readable images use
+`PS3_GAME/PARAM.SFO`. Supported IDs are BCES00644, BCES00645, BCES00647
+and BCUS98209. Their 1.02 executables share a SHA-256, but their languages
+and scripts differ. Keep the matching PKG for each disc.
+
+The helper requests only the corresponding public patch from Sony's
+PlayStation CDN. The legacy package URLs use HTTP. BuzzSetup pins the
+exact file length and SHA-256 in the release and rejects redirects.
+Verified files are cached under `runtime/updates` in the build workspace
+and checked again before reuse. If downloading fails, select a local PKG.
+The importer checks the PKG title and decrypted executable before building.
+
 ## Encrypted disc images
 
 BuzzSetup and `tools/prepare-game.py` automatically match encrypted ISO dumps
