@@ -13,7 +13,7 @@ def python(tool, *args):
     subprocess.run([sys.executable, ROOT / tool, *args], cwd=ROOT, check=True)
 
 
-def desktop_options(*, native_ppu=False, studio=False, completion=None, native_records=False, ppu_columns="none", media_cpu=False, video_cpu=False, audio_x86_rtz=False,
+def desktop_options(*, native_ppu=False, studio=False, completion=None, native_records=False, ppu_columns="none", media_cpu=False, update_audio=False, video_cpu=False, audio_x86_rtz=False,
                     renderer_cpu=False, renderer_bundle=False, geometry_cpu=False, geometry_index_cache=False):
     analysis = ROOT / "analysis"
     options = {"PORT_PPU_KERNEL_DIR": ""}
@@ -40,7 +40,8 @@ def desktop_options(*, native_ppu=False, studio=False, completion=None, native_r
         options["PORT_VIDEO_IDCT_SOURCE"] = analysis / "native-video-idct/spu_recomp.c"
     if media_cpu:
         python("tools/codegen/generate-audio-compressor.py", "--include-mixer", "--include-atrac",
-               *(["--x86-rtz"] if audio_x86_rtz else []))
+               *(["--x86-rtz"] if audio_x86_rtz else []),
+               *(["--update-102"] if update_audio else []))
         options.update({
             "PORT_AUDIO_COMPRESSOR_SOURCE": analysis / "native-audio-compressor/spu_recomp.c",
             "PORT_AUDIO_MIXER_SOURCE": analysis / "native-audio-mixer/spu_recomp.c",

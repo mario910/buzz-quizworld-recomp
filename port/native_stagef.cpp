@@ -12,6 +12,7 @@
  */
 #include "spu_context.h"
 #include "native_function_check.h"
+#include "runtime_defaults.h"
 
 #include <atomic>
 #include <cstdio>
@@ -64,6 +65,7 @@ bool g_function_check = false, g_function_strict = false;
 struct StageFInit {
     StageFInit()
     {
+        buzz_ensure_runtime_defaults();
         if (const char* e = getenv("BUZZ_STAGEF")) buzz_stagef_mode = atoi(e);
         if (const char* e = getenv("BUZZ_FUNCTION_CHECK")) {
             if (strcmp(e, "stagef") && strcmp(e, "strict")) {

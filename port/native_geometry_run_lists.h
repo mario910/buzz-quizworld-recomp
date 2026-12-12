@@ -18,9 +18,9 @@ inline bool read_geometry_run_list(const spu_context& ctx,GeometryRunList& outpu
     if(total!=p.vertices)return reject("run lengths/output count");
     for(unsigned table=0;table<9;++table)for(unsigned lane=0;lane<8;++lane){
         const unsigned expected=table<4?(table*8+lane)*16:((table-4)*8+lane)*2+1;
-        if(geometry_job_be16(ctx.ls+0xd080+table*16+lane*2)!=expected)return reject("unreviewed run tables");
+        if(geometry_job_be16(ctx.ls+geometry_table_lsa(0xd080)+table*16+lane*2)!=expected)return reject("unreviewed run tables");
     }
-    for(unsigned i=0;i<16;++i)if(ctx.ls[0xd980+i]!=i)return reject("unreviewed identity mask");
+    for(unsigned i=0;i<16;++i)if(ctx.ls[geometry_table_lsa(0xd980)+i]!=i)return reject("unreviewed identity mask");
     output=p;return true;
 }
 inline void geometry_run_list_setup(spu_context& c)

@@ -247,6 +247,12 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
             if(!p.http->listen_after_bind()&&!p.stopping){std::lock_guard lock(p.mutex);p.failure="Phone controller listener stopped unexpectedly";}
             p.running=false;
         });
+        // httplib ignores stop() before listen_after_bind() marks the socket
+        // running. Keep the lifecycle lock until the listener starts or exits,
+        // so an immediate settings toggle cannot hang in listener.join().
+        while(p.running && !http.is_running())
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if(!p.running)throw std::runtime_error("Phone controller listener failed to start");
         p.sweeper=std::thread([&p] {
             while(!p.stopping) {
                 {std::lock_guard lock(p.mutex);if(p.sessions)p.sessions->expire(now_ms());}

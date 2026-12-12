@@ -1,5 +1,5 @@
 """Exact executable identities; detection is NOT the same as build compatibility."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from launcher.paths import EXPECTED_ELF_SHA256
 
@@ -21,13 +21,15 @@ class Profile:
         return {"NativeSpuFloat": self.native_spu_float, **{name: True for name in self.build_switches}}
 
 
-PROFILES = (
-    Profile("bces00647-102", "BCES00647", "1.02", EXPECTED_ELF_SHA256, True,
+UPDATE_102 = Profile("bces00647-102", "BCES00647", "1.02", EXPECTED_ELF_SHA256, True,
             "Verified generation/native-adapter profile; see README for gameplay limitations.",
             adapter_family="quizworld-102-verified",
             native_spu_float=True,
             build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
-                            "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules")),
+                            "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules"))
+
+PROFILES = (
+    UPDATE_102,
     *(Profile(f"{title.lower()}-disc", title, "1.00 / original disc",
               "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8", True,
               "EU 1.00 experimental profile. Menus and native job replay tested on Polish assets; "
@@ -44,6 +46,10 @@ PROFILES = (
             runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
             build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
                             "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules")),
+    # All four official updates share the exact executable, but each title
+    # requires its own regional scripts and language assets.
+    *(replace(UPDATE_102, key=f"{title.lower()}-102", title_id=title)
+      for title in ("BCES00644", "BCES00645", "BCUS98209")),
 )
 
 KNOWN_TITLE_IDS = frozenset(profile.title_id for profile in PROFILES)

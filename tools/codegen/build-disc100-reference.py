@@ -267,7 +267,8 @@ def main():
         copy_sources(ROOT, work)
     elif not args.in_place:
         for filename in ("frontend_policy.cpp", "boot_trace.cpp", "edge_decompress.cpp", "video_queue.cpp", "stubs.cpp",
-                         "virtual_buzzer.cpp", "native_stagef.cpp", "native_image36.cpp"):
+                         "virtual_buzzer.cpp", "buzzer_led.h", "native_stagef.cpp", "native_image36.cpp",
+                         "native_geometry_job.cpp", "runtime_defaults.cpp", "runtime_defaults.h"):
             shutil.copy2(ROOT / "port" / filename, work / "port" / filename)
         for filename in ("runtime/ppu/ppu_tls_image.h", "runtime/ppu/ppu_loader.cpp"):
             shutil.copy2(ROOT / "ps3recomp" / filename, work / "ps3recomp" / filename)

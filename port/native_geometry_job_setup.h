@@ -14,11 +14,12 @@ struct GeometryJobSetup {
 };
 
 inline bool read_geometry_job_setup(const spu_context& ctx, GeometryJobSetup& output,
-                                    const char** reason = nullptr,bool input_parents=false)
+                                    const char** reason = nullptr,bool input_parents=false,
+                                    unsigned binary_bytes = 0xe680)
 {
     auto reject = [&](const char* value) { if (reason) *reason = value; return false; };
     GeometryJobSetup setup;
-    if (!read_geometry_job_entry(ctx, setup.entry, reason)) return false;
+    if (!read_geometry_job_entry(ctx, setup.entry, reason, binary_bytes)) return false;
     const auto& entry = setup.entry;
     const auto& object = entry.input[GeometryJobEntry::object];
     const auto& viewport = entry.input[GeometryJobEntry::viewport];
@@ -55,27 +56,27 @@ inline void commit_geometry_job_setup(spu_context& ctx,const GeometryJobSetup& s
     spu_ls_write128(&ctx, sp - 0x1f0, ctx.gpr[126]);
     spu_ls_write128(&ctx, frame, ctx.gpr[1]);
     for (unsigned i = 0; i < entry.input.size(); ++i)
-        geometry_job_put32(ctx.ls + 0xe500 + i * 4, entry.input[i].lsa);
+        geometry_job_put32(ctx.ls + geometry_image_value(0xe500, 0xe380) + i * 4, entry.input[i].lsa);
     // These four globals retain complete quadwords, including non-preferred
     // words from the original ABI. The native pointer table above is scalar.
-    spu_ls_write128(&ctx, 0xe570, ctx.gpr[3]);
-    spu_ls_write128(&ctx, 0xe580, ctx.gpr[4]);
-    spu_ls_write128(&ctx, 0xe590, spu_ai(ctx.gpr[4], 48));
+    spu_ls_write128(&ctx, geometry_image_value(0xe570, 0xe3f0), ctx.gpr[3]);
+    spu_ls_write128(&ctx, geometry_image_value(0xe580, 0xe400), ctx.gpr[4]);
+    spu_ls_write128(&ctx, geometry_image_value(0xe590, 0xe410), spu_ai(ctx.gpr[4], 48));
     const u128 list = spu_rotqby(spu_ls_read128(&ctx, entry.descriptor_lsa + 10), spu_ai(ctx.gpr[4], 24));
-    spu_ls_write128(&ctx, 0xe5a0, spu_and(spu_rothmi(list, -3), spu_il(8191)));
+    spu_ls_write128(&ctx, geometry_image_value(0xe5a0, 0xe420), spu_and(spu_rothmi(list, -3), spu_il(8191)));
 
-    memcpy(ctx.ls + frame + 0x160, ctx.ls + 0xcd30, 48);
+    memcpy(ctx.ls + frame + 0x160, ctx.ls + geometry_table_lsa(0xcd30), 48);
     memset(ctx.ls + frame + 0x190, 0, 16);
     if (entry.flags & 0x10000000) {
         // The blend path saves the input object in E0..10F and builds records
         // in 120..14F with zero fourth words. The defaults in 160..18F survive.
         memcpy(ctx.ls + frame + 0xe0, ctx.ls + object.lsa, 48);
-        memcpy(ctx.ls + frame + 0x110, ctx.ls + 0xcd60, 16);
+        memcpy(ctx.ls + frame + 0x110, ctx.ls + geometry_table_lsa(0xcd60), 16);
         for (unsigned i = 0; i < 3; ++i) {
             memcpy(ctx.ls + frame + 0x120 + i * 16, ctx.ls + frame + 0xe0 + i * 16, 12);
             memset(ctx.ls + frame + 0x12c + i * 16, 0, 4);
         }
-        memcpy(ctx.ls + frame + 0x150, ctx.ls + 0xcd60, 16);
+        memcpy(ctx.ls + frame + 0x150, ctx.ls + geometry_table_lsa(0xcd60), 16);
     }
     memcpy(ctx.ls + object.lsa, ctx.ls + frame + 0x160, 48);
 

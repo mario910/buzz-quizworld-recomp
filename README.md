@@ -21,7 +21,7 @@
 
 ### What you need
 
-- **Buzz! Quiz World for PS3**, in an ISO disc image or a folder containing `PS3_GAME`. For the best-supported setup, use the original **EU or US 1.00** disc and leave **Game update** empty. [Supported EU discs](docs/disc-100-status.md) · [US disc](docs/us-100-status.md).
+- **Buzz! Quiz World for PS3**, in an ISO disc image or a folder containing `PS3_GAME`. Setup defaults to the original **EU or US 1.00** disc. For [update 1.02](docs/game-import.md#optional-game-update-102), tick **Install game update 1.02** below the disc and select your PKG or **Check disc and download 1.02**. [Supported EU discs](docs/disc-100-status.md) · [US disc](docs/us-100-status.md).
 - **PS3 system software** as `PS3UPDAT.PUP`, or an existing `dev_flash` folder. BuzzSetup has a **Download PS3 firmware** button that opens the official PlayStation download page.
 - **Windows 10/11 or Linux on a 64-bit PC**, including Steam Deck. You need a graphics driver with Vulkan support and a processor with AVX2 and FMA. Allow around **25 GB** for first-time setup.
 
@@ -80,7 +80,7 @@ In **Point Builder**, answer before the timer runs out. The game reveals the cor
 | Green | B | Circle | 3 |
 | Yellow | A | Cross | 4 |
 
-More keyboard sets are available. Their red buzzers are **Q**, **A** and **Z**, with the next four keys on each row answering blue, orange, green and yellow. Change the bindings under **Controls → Keyboard and pad bindings**. Windows supports Xbox-compatible controllers, DualShock 4 and DualSense. Original USB Buzz! receivers have experimental Windows support. [Input guide](docs/input-and-offline.md) · [Original Buzz! receivers](docs/physical-buzzers.md).
+More keyboard sets are available. Their red buzzers are **Q**, **A** and **Z**, with the next four keys on each row answering blue, orange, green and yellow. Change the bindings under **Controls → Keyboard and pad bindings**. Windows supports Xbox-compatible controllers, DualShock 4 and DualSense. Original USB Buzz! receivers have experimental support on Windows, Linux, macOS and Android. Physical hardware testing is still needed. [Input guide](docs/input-and-offline.md) · [Original Buzz! receivers](docs/physical-buzzers.md).
 
 ### Change settings mid-game
 
@@ -113,7 +113,7 @@ Question Studio is available in current source builds. If your BuzzSetup package
 BuzzSetup shows its own version and the installed game build. Close the game and Question Studio before updating BuzzSetup. The updated AppImage and the Windows ZIP package install the update and restart the wizard automatically. For the tar.gz package, extract the update over the existing installation and reopen BuzzSetup. The wizard automatically rebuilds an older stable game from the new package using your prepared disc and firmware. You can also choose **Update installed game** to retry or check for a newer game release. Your profiles, saves and controls are kept in the prepared game's `runtime/` folder. To make a backup, locate it with **Open game folder** and copy `runtime/` while the game is closed.
 
 - **Preparation stopped.** In **Advanced options → Resume session**, select the existing session from `build-files/runtime/setup/sessions/` and choose the same inputs again. Enable **Show activity log** to see where setup stopped.
-- **BuzzSetup rejects the disc or firmware.** Check that you selected the original EU or US 1.00 disc, the folder containing `PS3_GAME` if using a dump, and the firmware file or folder. Leave **Game update** empty for 1.00. [Input requirements](docs/game-import.md#supported-inputs-and-checks).
+- **BuzzSetup rejects the disc or firmware.** Check that you selected the original EU or US 1.00 disc, the folder containing `PS3_GAME` if using a dump, and the firmware file or folder. Uncheck **Install game update 1.02** for 1.00. [Input requirements](docs/game-import.md#supported-inputs-and-checks).
 - **Keyboard or gamepad does nothing.** Click the game window and check the bindings in the PC settings. On the player screen, press a buzzer button to join.
 - **The phone page does not open.** Make sure the phones can reach the computer on the same network and allow the game through the firewall on your private network. [Phone connection help](docs/phone-buzzers.md).
 

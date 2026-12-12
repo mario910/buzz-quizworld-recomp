@@ -168,6 +168,74 @@ retires the request, including on write failure.
 Use GPU readback for native content inspection; a black `PrintWindow` result
 is not a valid scene capture. Keep captures outside timed windows.
 
+### Apple Silicon
+
+BuzzSetup builds the macOS ARM64 desktop profile with native NEON SPU
+arithmetic, video kernels, matrix transforms, normalization and the shared
+renderer CPU and FIFO options. The generated inputs still have to match
+the checks in each adapter. For a baseline build, run
+`toolenv/bin/python tools/build-linux.py build --profile custom` in the
+prepared workspace.
+
+On macOS the first geometry option read installs the embedded defaults,
+even if another translation unit's constructor runs before the usual startup
+hook. To verify a prepared 1.00 or 1.02 ARM64 desktop build, run
+`./BuzzQuizWorldRecomp --runtime-defaults` and check stderr for
+`[stagef] mode=1`, `[geometry-job] mode=1` and
+`[geometry-job] host pipeline=1`. The table on stdout alone cannot detect
+an earlier cached setting. Explicit environment values still win. For
+a reference comparison use `BUZZ_STAGEF=0 BUZZ_GEOMETRY_JOB=0`. Use
+`BUZZ_GEOMETRY_JOB=2` only with 1.00 for the slower paired geometry I/O
+check outside timed runs. The 1.02 driver supports modes 0 and 1.
+
+Metal releases a guest texture-read label once the engine owns the staged
+draw inputs. Backend completion labels, reports, references and readbacks
+still wait for the GPU. Set `BUZZ_METAL_RETIRE_TEXTURE_LABELS=0` for a controlled
+comparison.
+
+The standalone macOS game skips redundant state changes between consecutive
+draws on the same Metal render encoder. The first draw on each encoder binds
+all required state. Set `BUZZ_METAL_DRAW_STATE_CACHE=0` to rebind on every draw.
+
+The EU and US 1.00 desktop builds also enable native animation, audio,
+whole-job geometry and image 39 bounds and descriptor requests.
+For a paired bounds check run with `BUZZ_STAGEF=2 BUZZ_STAGEF_KERNELS=8`
+and inspect the image 39 mismatch count. Use `BUZZ_STAGEF_KERNELS=6
+BUZZ_IMAGE39_REQUEST=0` to disable those two image 39 optimizations.
+The verified 1.02 build on Apple Silicon uses the update's own geometry
+tables, ring allocator, command encoders and seven groups of fallback kernels.
+It enables native animation and audio with separately pinned 1.02 inputs.
+Image 39 keeps its checked floating-point path. The 1.00 bounds and request
+adapters remain disabled. The NEON matrix and normalization kernels are at
+0xC3A0 and 0x2C10 with `BUZZ_STAGEF_KERNELS=6`. The lifted vertex loop at
+0x63E8 and both culling loops at 0x6E00 and 0x6A48 keep registers local.
+The latter two preserve dispatch history and fall back at observable boundaries.
+With the 1.02 lift generated, run `tests/scripts/test-geometry-arm64.sh --update102`
+on Linux to compare these five paths against the scalar translation under QEMU.
+For live diagnostics, `BUZZ_ANIMATION_JOB=2 BUZZ_AUDIO_COMPRESSOR=2` compares
+animation job I/O and a bounded sample of audio states. Disable these checks
+before timing gameplay.
+
+On a reviewed 1.00 or 1.02 studio dispatcher the Mac build shows the same floor
+reflection, bloom and audience lighting switches as Windows. The balanced
+preset skips those extra passes. Existing saved settings take priority.
+For a full-effects comparison with no saved studio override, set
+`BUZZ_STUDIO_DETAIL=full`. An unrecognized dispatcher keeps the original
+commands and hides the switches.
+
+Metal saves successfully compiled shader sources in the user's
+`~/Library/Caches/BuzzQuizWorld/Metal-HLSL-v1` directory. On subsequent launches
+a serial background queue prepares up to 384 functions from 24 MiB of
+sources. The draw path checks the current device, shader stage and exact HLSL
+before reusing a function. A miss compiles normally without waiting for the
+queue. Set `BUZZ_METAL_PREWARM=0` to skip both reads and writes.
+
+The macOS 1.00 and 1.02 video adapters decode supported CRI MPEG-1 pictures on the host
+and fall back to the original task for unrecognized commands. Use
+`BUZZ_CRI_MPV=0` for the original decoder or `BUZZ_CRI_MPV=2` to compare
+decoded pictures and timings in the log. Comparison modes run both paths
+and should be disabled for FPS measurements.
+
 ## Profiling and experiments
 
 | Option/tool | Meaning |

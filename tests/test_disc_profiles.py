@@ -2,6 +2,7 @@
 import hashlib
 import runpy
 from pathlib import Path
+from types import SimpleNamespace
 import tempfile
 import unittest
 
@@ -33,6 +34,8 @@ class DiscProfileTests(unittest.TestCase):
 
     def test_desktop_defaults_cover_every_supported_game(self):
         build = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/build-linux.py"))
+        with self.assertRaisesRegex(ValueError, "No reviewed ARM64 adapters"):
+            build["macos_build_defaults"](SimpleNamespace(adapter_family="unknown"))
         for profile in PROFILES:
             with self.subTest(profile=profile.key):
                 defaults = build["linux_build_defaults"](profile)
@@ -41,6 +44,12 @@ class DiscProfileTests(unittest.TestCase):
                 disc = profile.adapter_family in ("quizworld-eu100", "quizworld-us100")
                 for option in ("media_cpu", "geometry_cpu", "image39_native"):
                     self.assertEqual(defaults[option], disc)
+                mac = build["macos_build_defaults"](profile)
+                self.assertTrue(mac["arm64_native"] and mac["renderer_cpu"])
+                self.assertTrue(mac["renderer_bundle"])
+                for option in ("arm64_animation", "media_cpu", "geometry_cpu"):
+                    self.assertTrue(mac[option])
+                self.assertEqual(mac["image39_native"], disc)
 
     def test_regions_and_families_are_not_interchangeable(self):
         us = identify("BCUS98209", US100_SHA256)

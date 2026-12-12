@@ -1,4 +1,6 @@
 #include "buzzer_input.h"
+#include "buzzer_hid.h"
+#include "buzzer_led.h"
 #include <SDL.h>
 #include <jni.h>
 #include <cstdlib>
@@ -107,6 +109,7 @@ void setting(JNIEnv* env, const char* name, jstring value) {
 }
 }
 extern "C" JNIEXPORT void JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeSurfaceReady(JNIEnv*, jclass, jboolean ready) {
+    buzz_input_usb_visibility(ready);
     // Freeze new guest/audio work before waiting for an in-flight present.
     // Keep the existing surface-lifetime exclusion intact.
     if(!ready)visibility(false);
@@ -287,6 +290,40 @@ extern "C" JNIEXPORT void JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeBu
 }
 extern "C" JNIEXPORT jint JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativePlayers(JNIEnv*, jclass) {
     return jint(buzz_input_players());
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeUsbHost(
+    JNIEnv*, jclass, jboolean available) {
+    const char* setting=getenv("BUZZ_PHYSICAL_BUZZERS");
+    const bool enabled=available && (!setting || std::strcmp(setting,"0")!=0);
+    buzz_input_usb_host(enabled);
+    return enabled;
+}
+extern "C" JNIEXPORT jint JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeUsbLights(
+    JNIEnv* env, jclass, jint index, jint last, jbyteArray payload) {
+    if (index<0 || index>=2 || !payload || env->GetArrayLength(payload)!=7) return -1;
+    const auto mask=buzz_hid::lights[index].get();
+    if (mask!=last) {
+        const auto report=buzz_hid::led_report(mask);
+        env->SetByteArrayRegion(payload,0,7,reinterpret_cast<const jbyte*>(report.data()+1));
+    }
+    return mask;
+}
+// BuzzUsb serializes attach, input and detach on the Activity UI thread.
+extern "C" JNIEXPORT void JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeUsbReport(
+    JNIEnv* env, jclass, jint index, jbyteArray packet) {
+    static buzz_hid::UsbReports streams[2];
+    if (index<0 || index>=2) return;
+    const auto length=packet?env->GetArrayLength(packet):0;
+    if (!length) {
+        streams[index]={};
+        buzz_input_physical_state(index,0,packet!=nullptr);
+        return;
+    }
+    uint8_t bytes[6]{};
+    if (length<=6) env->GetByteArrayRegion(packet,0,length,reinterpret_cast<jbyte*>(bytes));
+    uint32_t buttons=0;
+    const bool valid=streams[index].read(bytes,size_t(length),buttons);
+    buzz_input_physical_state(index,buttons,valid);
 }
 extern "C" JNIEXPORT void JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeMenu(JNIEnv*, jclass) {
     // The overlay owns guest pause state. Change it on the SDL event thread.

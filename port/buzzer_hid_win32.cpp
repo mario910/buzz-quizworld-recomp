@@ -1,6 +1,7 @@
 #include "buzzer_hid_win32.h"
 #include "buzzer_hid.h"
 #include "buzzer_input.h"
+#include "buzzer_led.h"
 #include "sony_pad.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -22,6 +23,8 @@
 namespace {
 struct Device {
     HANDLE handle=nullptr;
+    HANDLE output=INVALID_HANDLE_VALUE;
+    bool led_capable=false;
     std::wstring key;
     unsigned product=0,report_bytes=0,max_buttons=0;
     std::vector<DWORD> preparsed;
@@ -56,6 +59,11 @@ void suspend(unsigned slot) {
 }
 void remove(unsigned slot) {
     auto& d=devices[slot];if(!d.active)return;
+    if(d.output!=INVALID_HANDLE_VALUE){
+        buzz_hid::lights[slot].detach();
+        CloseHandle(d.output);
+        d.output=INVALID_HANDLE_VALUE;
+    }
     buzz_input_physical_state(slot,0,false);d.active=false;d.handle=nullptr;d.preparsed.clear();
     fprintf(stderr,"[buzz-hid] receiver %u disconnected\n",slot+1);
 }
@@ -129,6 +137,7 @@ bool capabilities(Device& d) {
         const auto high=b.IsRange?b.Range.UsageMax:b.NotRange.Usage;
         if(!d.layout.add(b.ReportID,low,high))return false;
     }
+    d.led_capable=caps.OutputReportByteLength==sizeof(buzz_hid::LedReport);
     d.report_bytes=caps.InputReportByteLength;d.max_buttons=HidP_MaxUsageListLength(HidP_Input,9,d.data());
     return d.layout.valid()&&d.max_buttons&&d.max_buttons<=buzz_hid::max_usages;
 }
@@ -143,6 +152,19 @@ void add(Device candidate) {
         fprintf(stderr,"[buzz-hid] ignored supported VID/PID: %s\n",slot<0?"two receiver slots already occupied":"unsupported/invalid HID capabilities");return;
     }
     candidate.active=true;devices[unsigned(slot)]=std::move(candidate);
+    auto& d=devices[unsigned(slot)];
+    // RawInput's hDevice is not a writable file handle. Open only the
+    // validated receiver collection and leave input usable on access denial.
+    if(d.led_capable && d.key.rfind(L"\\\\?\\hid#",0)==0){
+        d.output=CreateFileW(d.key.c_str(),GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                             nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(d.output!=INVALID_HANDLE_VALUE){
+            buzz_hid::lights[slot].attach(unsigned(slot),[file=d.output](const buzz_hid::LedReport& report){
+                DWORD written=0;
+                return WriteFile(file,report.data(),DWORD(report.size()),&written,nullptr) && written==report.size();
+            });
+        }else fprintf(stderr,"[buzz-hid] receiver %d: LED output unavailable (%lu)\n",slot+1,GetLastError());
+    }
     buzz_input_physical_state(unsigned(slot),0,true);
     fprintf(stderr,"[buzz-hid] receiver %d connected: 054c:%04x -> P%d-P%d (hardware-unverified)\n",slot+1,devices[unsigned(slot)].product,slot*4+1,slot*4+4);
 }
@@ -262,5 +284,5 @@ bool buzz_hid_host_registered(){return registered;}
 #else
 void buzz_hid_host_message(void*,unsigned,uintptr_t,intptr_t){}
 void buzz_hid_host_shutdown(){}
-bool buzz_hid_host_registered(){return false;}
+bool buzz_hid_host_registered(){return buzz_input_receivers_ready();}
 #endif

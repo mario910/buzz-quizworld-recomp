@@ -25,7 +25,12 @@ button hints on the answers (on/off); advanced input options, bindings (keyboard
 sets and the one gamepad layout) and paired phones use short subpages with a
 Back option. Settings are applied and saved exactly as before.
 
-Open with **Escape / controller START**. With a physical buzzer or any player's
+Open with **Escape / controller START**. On macOS, Metal supports window size,
+internal resolution and AMD FSR 1. Internal resolution applies after restarting,
+and FSR runs when the output is larger than the rendered frame.
+The Controls page shows the USB provider status and each connected receiver.
+
+With a physical buzzer or any player's
 configured keyboard buzzer, **blue/orange** move up/down, **yellow/green**
 decrease/increase, and **red** selects. The menu initially highlights the tab
 strip: yellow/green switch tabs, red (or orange) enters the options. Blue above
@@ -193,10 +198,10 @@ benchmark or validation of round timing above 30 FPS. Borderless mode
 deliberately does not change guest rendering resolution.
 
 
-The Windows game has a default-enabled original Buzz HID provider, labelled
-**hardware-unverified** until somebody can test a working receiver. It is
-independent of the virtual USB receiver emulation. See [physical buzzer scope and tests](physical-buzzers.md).
-Linux host HID remains unverified. Vulkan is the normal Windows renderer and
+Windows, Linux, macOS and Android enable original Buzz USB input by default
+where available. The **hardware-unverified** label applies to all four.
+See [physical buzzer scope and tests](physical-buzzers.md).
+Vulkan is the normal Windows renderer and
 supports the native PC menu, host pause and batched/asynchronous draw path.
 See [renderer architecture](renderer.md) for submission and resource lifetime.
 Linux title integration, complete gameplay coverage and renderer-feature parity

@@ -1,13 +1,13 @@
 # Preserve the SDK's job selection and HALT handling. Adapt only its FP scope
-# on the Android build, leaving the pinned SDK checkout and desktop TU intact.
+# on ARM64, leaving the pinned SDK checkout and x86 TU intact.
 set(sdk_job "${spurs_job_source}")
-set(spurs_job_source "${CMAKE_CURRENT_BINARY_DIR}/android_spurs_job.c")
+set(spurs_job_source "${CMAKE_CURRENT_BINARY_DIR}/arm64_spurs_job.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${sdk_job}")
 file(READ "${sdk_job}" job_text)
 foreach(anchor IN ITEMS "#include <immintrin.h>" "unsigned saved_mxcsr = _mm_getcsr();" "_mm_setcsr(saved_mxcsr);")
     string(FIND "${job_text}" "${anchor}" found)
     if(found EQUAL -1)
-        message(FATAL_ERROR "Android SPURS FP adapter no longer matches the SDK")
+        message(FATAL_ERROR "ARM64 SPURS FP adapter no longer matches the SDK")
     endif()
 endforeach()
 string(REPLACE "#include <immintrin.h>" "#include \"spu_arm_fp_state.h\"" job_text "${job_text}")

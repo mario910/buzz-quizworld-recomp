@@ -10,6 +10,23 @@ int main(){try {
     check(supported(0x054c,0x0002)&&supported(0x054c,0x1000));
     check(!supported(0x054c,0x0268)&&!supported(0x1234,0x0002));
     uint32_t output=123;
+    UsbReports reports;
+    for(unsigned bit=0;bit<20;bit++){
+        uint8_t raw[]={0,127,127,0,0,0xf0};
+        raw[3+bit/8]|=uint8_t(1u<<(bit%8));
+        check(reports.read(raw+1,5,output)&&output==(1u<<bit));
+        check(reports.read(raw,6,output)&&output==(1u<<bit));
+    }
+    uint8_t input[]={0x7f,0x7f,255,255,255,0,0};
+    check(reports.read(input,5,output)&&output==button_mask);
+    for(size_t n:{0u,1u,2u,3u,4u,6u,7u}){
+        check(!reports.read(input,n,output)&&!output);
+        check(!reports.read(input,5,output)&&!output);
+        uint8_t released[]={255,255,0,0,0xf0};
+        check(reports.read(released,5,output)&&!output);
+        check(reports.read(input,5,output)&&output==button_mask);
+    }
+    check(!reports.read(nullptr,5,output)&&!output);
     for(uint16_t u=1;u<=20;++u){check(usages_to_buttons(&u,1,output));check(output==(1u<<(u-1)));}
     uint16_t all[20];for(unsigned i=0;i<20;++i)all[i]=uint16_t(i+1);
     check(usages_to_buttons(all,20,output)&&output==button_mask);

@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cstdlib>
 #include "vblank_clock.h"
+#include "buzzer_led.h"
 #include <filesystem>
 #include <thread>
 #ifdef __APPLE__
@@ -466,14 +467,16 @@ static BOOL CALLBACK set_game_window_icon(HWND window, LPARAM icon)
 extern "C" int __llvm_profile_write_file(void);
 #endif
 
-static void exit_closed_window()
+[[noreturn]] static void exit_host_process(int status)
 {
-    fprintf(stderr, "[host] Game window closed; exiting experimental process.\n");
-#if defined(__linux__) && !defined(__ANDROID__)
-    // Guest/SPURS workers still own global storage. Running C++ static
-    // destructors here races their live vectors (notably the paired job
-    // recorder). Until workers can be joined, end the process without
-    // destroying that storage. Preserve buffered logs and frame timings.
+#ifndef __ANDROID__
+    // Linux and macOS skip atexit below. Finish writes before teardown.
+    for (auto& lights : buzz_hid::lights) lights.detach();
+#endif
+#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
+    // Guest/SPURS and virtual USB workers still use global storage. Static
+    // teardown can destroy the buzzer mutex while its worker is polling it.
+    // Preserve buffered logs and frame timings before ending all threads.
     fflush(nullptr);
 #if defined(BUZZ_PGO_GENERATE)
     // _Exit bypasses the profile runtime atexit handler. Workers remain live;
@@ -481,10 +484,16 @@ static void exit_closed_window()
     if (__llvm_profile_write_file() != 0)
         fprintf(stderr, "[pgo] Failed to write training profile.\n");
 #endif
-    std::_Exit(0);
+    std::_Exit(status);
 #else
-    exit(0);
+    exit(status);
 #endif
+}
+
+static void exit_closed_window()
+{
+    fprintf(stderr, "[host] Game window closed; exiting experimental process.\n");
+    exit_host_process(0);
 }
 
 static DWORD WINAPI frame_clock(LPVOID)
@@ -836,7 +845,7 @@ static DWORD WINAPI run_macos_guest(LPVOID argument)
     const int rc = ppu_run(entry, STACK_TOP);
     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
     // Closing the window or ending the guest terminates the whole runner.
-    std::exit(g_sys_process_exit_called ? static_cast<int>(g_sys_process_exit_code) : 0);
+    exit_host_process(g_sys_process_exit_called ? static_cast<int>(g_sys_process_exit_code) : 0);
 }
 #endif
 #ifdef __ANDROID__

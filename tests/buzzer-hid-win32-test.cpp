@@ -12,7 +12,25 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "buzzer-led-probe.h"
 namespace {
+LedProbe probeA,probeB;
+unsigned output_opens=0,output_closes=0;
+bool deny_output=false;
+HANDLE fake_open(LPCWSTR path,DWORD access,DWORD share,LPSECURITY_ATTRIBUTES,DWORD mode,DWORD,HANDLE){
+    if(access!=GENERIC_WRITE||share!=(FILE_SHARE_READ|FILE_SHARE_WRITE)||mode!=OPEN_EXISTING)
+        return INVALID_HANDLE_VALUE;
+    ++output_opens;
+    if(deny_output)return INVALID_HANDLE_VALUE;
+    if(std::wstring(path)==L"\\\\?\\hid#receiver-a")return &probeA;
+    if(std::wstring(path)==L"\\\\?\\hid#receiver-b")return &probeB;
+    return INVALID_HANDLE_VALUE;
+}
+BOOL fake_write(HANDLE file,LPCVOID data,DWORD size,LPDWORD written,LPOVERLAPPED) {
+    *written=static_cast<LedProbe*>(file)->record(data,size)?size:0;
+    return *written==size;
+}
+BOOL fake_close(HANDLE){++output_closes;return TRUE;}
 void check(bool b,const char* message){if(!b)throw std::runtime_error(message);}
 struct FakeDevice {HANDLE handle;unsigned vendor,product;std::wstring name;bool online=true;USHORT usage=4;};
 std::vector<FakeDevice> fake_devices;
@@ -54,7 +72,7 @@ UINT fake_info(HANDLE h,UINT command,LPVOID output,PUINT size){
     if(command==RIDI_PREPARSEDDATA){if(!output){*size=sizeof(DWORD);return 0;}if(*size<sizeof(DWORD))return UINT(-1);*static_cast<DWORD*>(output)=0xb002;return sizeof(DWORD);}
     return UINT(-1);
 }
-NTSTATUS fake_caps(PHIDP_PREPARSED_DATA,HIDP_CAPS* caps){*caps={};caps->InputReportByteLength=6;caps->NumberInputButtonCaps=1;return HIDP_STATUS_SUCCESS;}
+NTSTATUS fake_caps(PHIDP_PREPARSED_DATA,HIDP_CAPS* caps){*caps={};caps->InputReportByteLength=6;caps->OutputReportByteLength=8;caps->NumberInputButtonCaps=1;return HIDP_STATUS_SUCCESS;}
 NTSTATUS fake_button_caps(HIDP_REPORT_TYPE type,PHIDP_BUTTON_CAPS caps,PUSHORT count,PHIDP_PREPARSED_DATA){
     check(type==HidP_Input&&*count>=1,"Button capability request");*caps={};caps->UsagePage=9;caps->IsRange=TRUE;
     caps->Range.UsageMin=1;caps->Range.UsageMax=fake_bad_caps?19:20;*count=1;return HIDP_STATUS_SUCCESS;
@@ -100,7 +118,13 @@ std::vector<uint8_t> sony_report(uint8_t id,size_t size,size_t offset,uint8_t fa
 #define HidP_GetButtonCaps fake_button_caps
 #define HidP_MaxUsageListLength fake_max
 #define HidP_GetUsages fake_usages
+#define CreateFileW fake_open
+#define WriteFile fake_write
+#define CloseHandle fake_close
 #include "../port/buzzer_hid_win32.cpp"
+#undef CreateFileW
+#undef WriteFile
+#undef CloseHandle
 #undef RegisterRawInputDevices
 #undef GetRawInputDeviceList
 #undef GetRawInputDeviceInfoW
@@ -112,10 +136,14 @@ std::vector<uint8_t> sony_report(uint8_t id,size_t size,size_t offset,uint8_t fa
 int main(){try {
     _putenv_s("BUZZ_PHYSICAL_BUZZERS","");
     const auto a=device_handle(1),b=device_handle(2),other=device_handle(3);
-    fake_devices={{b,0x054c,0x1000,L"receiver-B"},{other,0x1234,0x0002,L"not-a-buzzer"},{a,0x054c,0x0002,L"receiver-A"}};
+    fake_devices={{b,0x054c,0x1000,L"\\\\?\\HID#receiver-B"},{other,0x1234,0x0002,L"not-a-buzzer"},{a,0x054c,0x0002,L"\\\\?\\HID#receiver-A"}};
+    buzz_hid::lights[0].set(3);buzz_hid::lights[1].set(12);
     const auto window=reinterpret_cast<void*>(uintptr_t(100));
     buzz_hid_host_message(window,WM_CREATE,0,0);
     check(buzz_hid_host_registered()&&register_count==2&&fake_online[0]&&fake_online[1],"Both known receiver IDs attached");
+    check(output_opens==2&&probeA.expect(1,3)&&probeB.expect(1,12),"Only known receivers get their own light mask");
+    buzz_hid::lights[0].set(9);
+    check(probeA.expect(2,9)&&probeB.expect(1,12),"LED update stays on its own receiver");
     auto send=[&](HANDLE h,std::vector<uint32_t> masks){make_packet(h,masks);buzz_hid_host_message(window,WM_INPUT,0,123);};
     send(a,{1});send(b,{1u<<19});check(fake_buttons[0]==1&&fake_buttons[1]==(1u<<19),"Stable sorted receiver assignment");
     const auto before=body_reads;send(other,{0xfffff});check(body_reads==before,"Unrelated controller payload must not be read");
@@ -136,10 +164,17 @@ int main(){try {
     check(fake_online[0],"Bounds failures remain recoverable without reconnecting");
     fake_device(a)->online=false;buzz_hid_host_message(window,WM_INPUT_DEVICE_CHANGE,GIDC_REMOVAL,reinterpret_cast<intptr_t>(a));
     check(!fake_online[0]&&fake_online[1],"Removing receiver one leaves receiver two connected");
+    check(output_closes==1&&probeA.expect(3,0),"Removing a receiver clears its lights before close");
     send(b,{4});check(fake_buttons[1]==4&&!fake_online[0],"Remaining receiver is never renumbered");
     fake_devices[2].online=true;buzz_hid_host_message(window,WM_INPUT_DEVICE_CHANGE,GIDC_ARRIVAL,reinterpret_cast<intptr_t>(a));
     send(a,{8});check(fake_buttons[0]==8&&fake_online[1],"Reconnect reclaims original slot");
+    check(probeA.expect(4,9),"Reconnect restores game state");
     buzz_hid_host_shutdown();check(!buzz_hid_host_registered()&&!fake_online[0]&&!fake_online[1]&&remove_count==2,"Teardown removes only own joystick/gamepad registrations");
+    check(output_closes==3&&probeA.expect(5,0)&&probeB.expect(2,0),"Shutdown clears both LED outputs");
+    deny_output=true;
+    buzz_hid_host_message(window,WM_CREATE,0,0);
+    send(a,{4});check(fake_buttons[0]==4,"Read-only input survives denied output access");
+    buzz_hid_host_shutdown();
     fake_bad_caps=true;buzz_hid_host_message(window,WM_CREATE,0,0);check(!fake_online[0]&&!fake_online[1],"Incomplete descriptors are rejected");buzz_hid_host_shutdown();fake_bad_caps=false;
     // DualShock 4 (USB) and DualSense (Bluetooth): read through the same
     // registration, published as XInput-style buttons, never as receivers.

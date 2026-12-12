@@ -1,6 +1,7 @@
 // EXE-owned defaults, installed before constructors cache getenv() options.
 #include <cstdio>
 #include <cstdlib>
+#include "runtime_defaults.h"
 
 #ifndef BUZZ_RUNTIME_DEFAULTS
 #define BUZZ_RUNTIME_DEFAULTS 0
@@ -42,12 +43,25 @@ X(PAD_NO_KEYBOARD, "1")
 X(BUZZ_OFFLINE, "1")
 X(BUZZ_HIDE_PSN_STORE, "1")
 X(RSX_SHADER_CACHE_DIR, "shader-cache")
-#ifdef BUZZ_ANDROID_IMAGE39_NEON
+#ifdef __APPLE__
+X(BUZZ_METAL_DRAW_STATE_CACHE, "1")
+#endif
+#if defined(BUZZ_ARM64_IMAGE39_NEON) && !defined(BUZZ_DESKTOP_IMAGE39_NATIVE)
 X(SPURS_NATIVE_IMAGE39_FP, "1")
+#endif
+#if defined(__APPLE__) && defined(BUZZ_ARM64_IMAGE39_NEON)
+X(BUZZ_IMAGE7, "1")
+X(BUZZ_IMAGE36, "1")
+X(SPURS_NATIVE_EXTRA_FP, "1")
 #endif
 #ifdef BUZZ_GEOMETRY_ARM_NEON
 X(BUZZ_STAGEF, "1")
+#if defined(__APPLE__) && defined(BUZZ_IMAGE39_NATIVE_BOUNDS)
+// Add image 39 bounds (bit 3) to transform and normalize (bits 1 and 2).
+X(BUZZ_STAGEF_KERNELS, "14")
+#else
 X(BUZZ_STAGEF_KERNELS, "6")
+#endif
 #endif
 #ifdef BUZZ_GEOMETRY_LS_DRIVER
 #ifdef BUZZ_ANDROID_GEOMETRY_COMPARE
@@ -79,7 +93,20 @@ int install_defaults() {
     return 0;
 }
 
-#ifdef _MSC_VER
+#if defined(__APPLE__) && defined(BUZZ_STANDALONE)
+}
+// Mach-O can run a different object's C++ initializers before this file's
+// constructor. The first native option reader must see the same defaults as
+// main, including when job_corpus.cpp is the first caller.
+void buzz_ensure_runtime_defaults() {
+    static const int result = install_defaults();
+    if (result) std::abort();
+}
+namespace {
+__attribute__((constructor(101))) void initialize() {
+    buzz_ensure_runtime_defaults();
+}
+#elif defined(_MSC_VER)
 // MSVC exe_common.inl initializes the narrow environment in .CRT$XIAA.
 // XIB follows that initialization and precedes ALL .CRT$XC* C++ constructors
 // (including clang __attribute__((constructor)) in the linked runtime).

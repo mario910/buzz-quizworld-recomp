@@ -255,6 +255,13 @@ is supported; focus loss, pause and menu opening release held inputs. `Menu`
 or Android Back opens game settings. `GPU` manages drivers and buzzer visibility.
 The app keeps the display awake while foregrounded and uses landscape orientation.
 
+Experimental [physical Buzz receivers](../docs/physical-buzzers.md) require
+USB host mode and a data-capable USB adapter or hub. Connect the receiver
+and grant Android's USB prompt. Reconnect after denying access to retry.
+The game also sends handset light updates over USB. If a receiver rejects
+light commands, button input remains enabled. Touch controls remain available
+without USB. Physical hardware is unverified.
+
 Use `GPU → Options → Import driver from ZIP…` for an ADPKG with `meta.json`,
 its ARM64 `libraryName` and dependencies at the archive root. The importer
 validates metadata/API, ELF architecture, paths, duplicates and expanded size

@@ -127,7 +127,7 @@ bool buzz_pc_runtime_init() {
             ps3_host_set_render_scale(p.render_scale);
         }
         else {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__APPLE__)
             apply_live(p);
 #else
             buzz::active_studio_effects().store(buzz::default_studio_effects(),std::memory_order_relaxed);

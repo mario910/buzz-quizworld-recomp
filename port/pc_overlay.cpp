@@ -16,6 +16,11 @@ extern "C" void buzz_android_menu_pause(int paused);
 #endif
 #include <algorithm>
 #include <array>
+#ifdef __APPLE__
+#include <atomic>
+#include <mutex>
+#include <vector>
+#endif
 #include <chrono>
 #include <cfloat>
 #include <cmath>
@@ -25,7 +30,7 @@ extern "C" void buzz_android_menu_pause(int paused);
 #include <filesystem>
 #include <memory>
 #include <string>
-#if defined(_WIN32) || (defined(__linux__) && defined(BUZZ_EXPERIMENTAL_VULKAN))
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && defined(BUZZ_EXPERIMENTAL_VULKAN))
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -35,7 +40,7 @@ extern "C" void buzz_android_menu_pause(int paused);
 #include <imgui_impl_win32.h>
 #include <imgui_impl_dx12.h>
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
-#else
+#elif !defined(__APPLE__)
 #include "buzzer_sdl.h"
 #include <SDL.h>
 #include <imgui_impl_sdl2.h>
@@ -53,10 +58,11 @@ constexpr unsigned SYSUTIL_DRAWING_BEGIN=0x0121,SYSUTIL_DRAWING_END=0x0122,
 
 namespace {
 #ifdef BUZZ_STUDIO_CONTROLS
-buzz_pc::MenuModel menu(true);
+constexpr bool studio_controls = true;
 #else
-buzz_pc::MenuModel menu(false);
+constexpr bool studio_controls = false;
 #endif
+buzz_pc::MenuModel menu(studio_controls);
 buzz_pc::Preferences preferences;
 buzz_input::Config input;
 buzz_phone::Status phone_status;
@@ -74,7 +80,7 @@ std::array<bool,64> used{};
 UINT descriptor_size=0;
 HWND window=nullptr;
 bool dx12_initialized=false;
-#else
+#elif !defined(__APPLE__)
 SDL_Window* window=nullptr;
 #endif
 bool initialized=false,failed=false,platform_initialized=false,vulkan_initialized=false;
@@ -101,8 +107,30 @@ constexpr const char* binding_colors[]={"RED","YELLOW","GREEN","ORANGE","BLUE"};
 bool binding_pad(){return binding_target==0;}
 unsigned binding_keyboard(){return unsigned(binding_target-1);}
 
-void capture(){buzz_input_capture(menu.open());}
+#ifdef __APPLE__
+enum class MacEventKind { key, pointer, focus_lost };
+struct MacEvent {
+    MacEventKind kind;
+    unsigned key = 0;
+    bool down_or_repeat = false;
+    float x = 0, y = 0;
+    int button = -1;
+};
+std::mutex mac_input_mutex;
+std::vector<MacEvent> mac_input;
+std::atomic<bool> mac_menu_visible{false};
+#endif
+
+void capture(){
+    buzz_input_capture(menu.open());
+#ifdef __APPLE__
+    mac_menu_visible.store(menu.open(), std::memory_order_relaxed);
+#endif
+}
 void release_resources() {
+#ifdef __APPLE__
+    if(platform_initialized)buzz_mac_overlay_shutdown();
+#endif
 #ifdef _WIN32
     if(dx12_initialized){ImGui_ImplDX12_Shutdown();dx12_initialized=false;}
 #endif
@@ -112,7 +140,7 @@ void release_resources() {
     if(platform_initialized){
 #ifdef _WIN32
         ImGui_ImplWin32_Shutdown();
-#else
+#elif !defined(__APPLE__)
         ImGui_ImplSDL2_Shutdown();
 #endif
         platform_initialized=false;
@@ -225,6 +253,8 @@ void act(buzz_pc::MenuAction action) {
         if(row==0)menu.back();
 #ifdef _WIN32
         else PostMessageW(window,WM_CLOSE,0,0);
+#elif defined(__APPLE__)
+        else buzz_mac_overlay_request_quit();
 #else
         else {SDL_Event quit{};quit.type=SDL_QUIT;SDL_PushEvent(&quit);}
 #endif
@@ -320,6 +350,27 @@ void key_down(unsigned key,bool repeated){
     else if(!repeated&&(key==13||key==32))act(MenuAction::accept);
     else if(!repeated&&key==8)act(MenuAction::back);
 }
+#ifdef __APPLE__
+void process_mac_events(const ps3_host_overlay_frame& frame) {
+    std::vector<MacEvent> events;
+    {
+        std::lock_guard lock(mac_input_mutex);
+        events.swap(mac_input);
+    }
+    for (const auto& event : events) {
+        if (event.kind == MacEventKind::key) {
+            key_down(event.key,event.down_or_repeat);
+        } else if (context && event.kind == MacEventKind::focus_lost) {
+            ImGui::GetIO().AddFocusEvent(false);
+        } else if (context && menu.open()) {
+            auto& io = ImGui::GetIO();
+            io.AddFocusEvent(true);
+            io.AddMousePosEvent(event.x * frame.width,event.y * frame.height);
+            if (event.button >= 0) io.AddMouseButtonEvent(event.button,event.down_or_repeat);
+        }
+    }
+}
+#else
 int message(void* handle,unsigned msg,uintptr_t wp,intptr_t lp) {
 #ifdef _WIN32
     buzz_hid_host_message(handle,msg,wp,lp);
@@ -341,6 +392,7 @@ int message(void* handle,unsigned msg,uintptr_t wp,intptr_t lp) {
     return event.type==SDL_KEYDOWN||event.type==SDL_KEYUP;
 #endif
 }
+#endif
 #ifdef _WIN32
 void alloc_descriptor(ImGui_ImplDX12_InitInfo*,D3D12_CPU_DESCRIPTOR_HANDLE* cpu,D3D12_GPU_DESCRIPTOR_HANDLE* gpu) {
     for(unsigned i=0;i<used.size();++i)if(!used[i]) {
@@ -376,7 +428,11 @@ bool init_vulkan(const ps3_host_overlay_frame& frame) {
 }
 #endif
 bool init(const ps3_host_overlay_frame& frame) {
-    window=static_cast<decltype(window)>(frame.window);overlay_api=frame.api;
+    overlay_api=frame.api;
+#if defined(__APPLE__)
+    if(frame.api!=PS3_HOST_OVERLAY_METAL)return false;
+#else
+    window=static_cast<decltype(window)>(frame.window);
 #ifdef _WIN32
     if(frame.api==PS3_HOST_OVERLAY_D3D12) {
         auto device=static_cast<ID3D12Device*>(frame.device);
@@ -393,6 +449,7 @@ bool init(const ps3_host_overlay_frame& frame) {
 #endif
     if(frame.api!=PS3_HOST_OVERLAY_VULKAN||!frame.vulkan)return false;
 #endif
+#endif
     IMGUI_CHECKVERSION();context=ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;
     io.ConfigFlags|=ImGuiConfigFlags_NoMouseCursorChange; // never change the RDP user's cursor
     ImGui::StyleColorsDark();auto& style=ImGui::GetStyle();style.FrameRounding=9;style.WindowRounding=14;
@@ -401,6 +458,8 @@ bool init(const ps3_host_overlay_frame& frame) {
     if(const char* font=buzz_system_ui_font())io.Fonts->AddFontFromFileTTF(font,22);
 #ifdef _WIN32
     if(!ImGui_ImplWin32_Init(window))return false;
+#elif defined(__APPLE__)
+    if(!buzz_mac_overlay_init(frame))return false;
 #else
     if(!ImGui_ImplSDL2_InitForVulkan(window))return false;
 #endif
@@ -418,6 +477,8 @@ bool init(const ps3_host_overlay_frame& frame) {
     if(!ImGui_ImplDX12_Init(&info))return false;
     dx12_initialized=true;
     initialized=true;fprintf(stderr,"[pc-menu] D3D12 overlay initialized\n");return true;
+#elif defined(__APPLE__)
+    initialized=true;fprintf(stderr,"[pc-menu] Metal overlay initialized\n");return true;
 #else
     return false;
 #endif
@@ -611,9 +672,13 @@ void draw_menu() {
     }
     ImGui::PopStyleVar();
     if(menu.page()==buzz_pc::MenuPage::controllers) {
-        const unsigned receivers=unsigned(buzz_input_physical_connected(0))+unsigned(buzz_input_physical_connected(1));
-        ImGui::TextDisabled("Buzz USB: %u receiver(s) | hardware-unverified%s",receivers,buzz_hid_host_registered()?"":" | unavailable");
-        if(receivers>1&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
+        const bool first=buzz_input_physical_connected(0),second=buzz_input_physical_connected(1);
+        const char* enabled=getenv("BUZZ_PHYSICAL_BUZZERS");
+        const char* state=enabled&&std::strcmp(enabled,"0")==0?"disabled":
+            buzz_hid_host_registered()?"ready":"unavailable";
+        ImGui::TextDisabled("Buzz USB: %s | P1-4 %s | P5-8 %s | hardware-unverified",
+            state,first?"connected":"-",second?"connected":"-");
+        if(second&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
     }
     if(!menu.root()){
         const auto page=menu.page();
@@ -699,7 +764,7 @@ void draw_performance(const ps3_host_overlay_frame& frame) {
     else if(performance_sample.ready)std::snprintf(fps,sizeof fps,"FPS  %.1f",performance_sample.fps);
     else std::snprintf(fps,sizeof fps,"FPS  --");
     std::snprintf(text,sizeof text,"%s  /  %s\nDraw calls  %u / frame\nRender  %u x %u\nOutput  %u x %u",
-        frame.api==PS3_HOST_OVERLAY_VULKAN?"Vulkan":"D3D12",fps,frame.draw_calls,
+        frame.api==PS3_HOST_OVERLAY_METAL?"Metal":frame.api==PS3_HOST_OVERLAY_VULKAN?"Vulkan":"D3D12",fps,frame.draw_calls,
         frame.render_width,frame.render_height,frame.width,frame.height);
     auto* font=ImGui::GetFont();
     const auto extent=font->CalcTextSizeA(font_size,FLT_MAX,0,text);
@@ -859,7 +924,12 @@ void test_actions() {
     if(test_stage==8&&elapsed>=13000){key_down(8,false);key_down(27,false);++test_stage;fprintf(stderr,"[pc-menu] test: keyboard close/reopen and controller page completed\n");}
 }
 void draw(const ps3_host_overlay_frame* frame) {
-    if(failed)return;window=static_cast<decltype(window)>(frame->window);
+    if(failed)return;
+#ifdef __APPLE__
+    process_mac_events(*frame);
+#else
+    window=static_cast<decltype(window)>(frame->window);
+#endif
     test_actions();controller();
     const bool show_performance=buzz_pc_performance_overlay_enabled();
     if(!show_performance)performance_sample.reset();
@@ -887,6 +957,12 @@ void draw(const ps3_host_overlay_frame* frame) {
     auto commands=static_cast<ID3D12GraphicsCommandList*>(frame->commands);
     commands->SetDescriptorHeaps(1,&descriptors);D3D12_CPU_DESCRIPTOR_HANDLE rtv{frame->rtv};commands->OMSetRenderTargets(1,&rtv,FALSE,nullptr);
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(),commands);
+#elif defined(__APPLE__)
+    buzz_mac_overlay_render(*frame, [](const ps3_host_overlay_frame& metal) {
+        if(menu.open())draw_menu();
+        if(button_hints_visible())draw_button_hints(metal);
+        if(buzz_pc_performance_overlay_enabled())draw_performance(metal);
+    });
 #endif
 }
 void shutdown() {
@@ -897,6 +973,27 @@ void shutdown() {
     release_resources();
 }
 }
+#ifdef __APPLE__
+bool buzz_mac_overlay_visible() {
+    return mac_menu_visible.load(std::memory_order_relaxed);
+}
+void buzz_mac_overlay_key(unsigned key, bool repeat) {
+    std::lock_guard lock(mac_input_mutex);
+    mac_input.push_back({MacEventKind::key,key,repeat});
+}
+void buzz_mac_overlay_pointer(float x,float y,int button,bool down) {
+    std::lock_guard lock(mac_input_mutex);
+    if(button<0&&!mac_input.empty()&&mac_input.back().kind==MacEventKind::pointer&&mac_input.back().button<0) {
+        mac_input.back().x=x;mac_input.back().y=y;
+    } else {
+        mac_input.push_back({MacEventKind::pointer,0,down,x,y,button});
+    }
+}
+void buzz_mac_overlay_focus_lost() {
+    std::lock_guard lock(mac_input_mutex);
+    mac_input.push_back({MacEventKind::focus_lost});
+}
+#endif
 void buzz_pc_overlay_register(){
     const char* enabled=getenv("BUZZ_PC_OVERLAY");menu_ui_enabled=!(enabled&&std::string(enabled)=="0");
     // BUZZ_PC_MENU_PAUSE=0: leave the game running behind the menu.
@@ -907,7 +1004,12 @@ void buzz_pc_overlay_register(){
     tabs_test=test&&std::string(test)=="tabs";
     test_mode=test&&(std::string(test)=="1"||std::string(test)=="pause"||frame_limit_test||performance_test||tabs_test);pause_test=test_mode&&std::string(test)=="pause";
     if(const char* delay=getenv("BUZZ_PC_MENU_TEST_DELAY_MS"))test_delay_ms=strtoull(delay,nullptr,10);
-    const ps3_host_overlay_hooks hooks{message,menu_ui_enabled?draw:nullptr,shutdown};ps3_host_set_overlay(&hooks);
+#ifdef __APPLE__
+    const ps3_host_overlay_hooks hooks{nullptr,menu_ui_enabled?draw:nullptr,shutdown};
+#else
+    const ps3_host_overlay_hooks hooks{message,menu_ui_enabled?draw:nullptr,shutdown};
+#endif
+    ps3_host_set_overlay(&hooks);
     buzz_input_enable_menu(menu_ui_enabled);
 }
 #else

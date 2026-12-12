@@ -8,11 +8,14 @@ server, browser installation, Python or PWA is involved.
 
 1. Connect the PC and phones to the same trusted Wi-Fi/LAN. A PC on Ethernet
    also works if phones can reach it through the same router.
-2. Open **Escape / START → Phone buzzers** and enable **Host phone buzzers**.
+2. On macOS, move the pointer to the top of the screen and choose **Phone Buzzers → Host Phone Buzzers**.
+   **Control–Command–B** also toggles hosting. The menu shows the Mac's local addresses after hosting starts.
+   On Windows and Linux, open **Escape / START → Phone buzzers** and enable **Host phone buzzers**.
    `phone_buzzers=1` in `pc-settings.ini` enables hosting at startup. Hosting is off by default; the default port is **8073**. The switch
    is remembered at once: hosting that was on starts again with the next launch.
-3. Select the PC's LAN address above the QR code. VPNs and virtual adapters may
-   have additional addresses. `127.0.0.1` works only on the PC itself.
+3. On macOS, use the address shown in **Phone Buzzers**. On Windows and Linux, select
+   the PC's LAN address above the QR code. VPNs and virtual adapters may have additional
+   addresses. `127.0.0.1` works only on the PC itself.
 4. If Windows Firewall prompts, allow this game's port on your private network.
    On Linux, open the port in your firewall if one is enabled (for example
    `sudo firewall-cmd --add-port=8073/tcp` or `sudo ufw allow 8073/tcp`); SteamOS
