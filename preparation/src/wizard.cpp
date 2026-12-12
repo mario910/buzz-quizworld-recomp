@@ -953,12 +953,17 @@ class Wizard final : public QWidget {
         upscaler.setEnabled(true);
         jobs.setEnabled(true);
         language.setEnabled(true);
-        refresh();
         const auto next = std::exchange(afterSetup, AfterSetup::None);
-        if (next != AfterSetup::None && success) {
-            if (localToolsReady && next == AfterSetup::DownloadUpdate && downloadUpdateButton->isEnabled())
-                startUpdateDownload();
-            else if (localToolsReady && next == AfterSetup::Prepare && prepare->isEnabled())
+        // Setup has just succeeded with the inputs locked. Start the download
+        // directly, without making it depend on another time-limited import
+        // probe on a cold machine. Refresh the checklist when it finishes.
+        if (success && next == AfterSetup::DownloadUpdate) {
+            startUpdateDownload();
+            return;
+        }
+        refresh();
+        if (next == AfterSetup::Prepare && success) {
+            if (localToolsReady && prepare->isEnabled())
                 startPreparation();
             else {
                 guidance->setText(T("Review the dependency checklist in Advanced options before trying again."));
