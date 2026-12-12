@@ -117,7 +117,7 @@ if disc100:
                ("C518", "buzz_stagef_native_xform", 1),
                ("2C00", "buzz_stagef_native_normalize", 2))
 if arm64:
-    KERNELS = tuple(kernel for kernel in KERNELS if disc100 and kernel[2] in (1, 2))
+    KERNELS = tuple(kernel for kernel in KERNELS if kernel[2] in (1, 2))
 header = "native_stagef_neon.h" if arm64 else "native_stagef_loop.h"
 included = False
 for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
