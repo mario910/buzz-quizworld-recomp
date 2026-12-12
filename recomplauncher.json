@@ -358,6 +358,7 @@
     ],
     "args": [
       "--launcher-prepare",
+      "--offer-build-tools",
       "--game={input:game}",
       "--firmware={input:firmware}",
       "--keys={input:keys}",

@@ -409,10 +409,17 @@ bool hasNativeBuildTools(const QString &prefix) {
 #endif
 }
 
+QStringList windowsBuildToolsCheckArguments(const QString &project, bool offerInstall) {
+    QStringList args{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                     QDir(project).filePath("scripts/build-windows.ps1"), "-CheckTools"};
+    if (offerInstall)
+        args << "-OfferBuildTools";
+    return args;
+}
+
 #ifdef Q_OS_WIN
-void checkWindowsBuildTools(const QString &project, const Log &log, const Cancel &cancel) {
-    run(powershell(), {"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                       QDir(project).filePath("scripts/build-windows.ps1"), "-CheckTools"}, project, log, cancel);
+void checkWindowsBuildTools(const QString &project, bool offerInstall, const Log &log, const Cancel &cancel) {
+    run(powershell(), windowsBuildToolsCheckArguments(project, offerInstall), project, log, cancel);
 }
 #endif
 

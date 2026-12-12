@@ -4,8 +4,9 @@
 
 namespace prepare {
 bool hasNativeBuildTools(const QString &prefix);
+QStringList windowsBuildToolsCheckArguments(const QString &project, bool offerInstall);
 #ifdef Q_OS_WIN
-void checkWindowsBuildTools(const QString &project, const Log &log = {}, const Cancel &cancel = {});
+void checkWindowsBuildTools(const QString &project, bool offerInstall, const Log &log = {}, const Cancel &cancel = {});
 #endif
 QJsonObject buildGame(const Inputs &inputs, const QString &project, const QString &prefix,
                       const QString &worker, const QString &session, bool resume,
