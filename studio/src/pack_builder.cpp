@@ -222,7 +222,7 @@ void validateFile(Archive &archive, const QString &name, const QByteArray &bytes
 }
 bool missingBuildLanguage(const Question &q) {
     if (!q.text.trimmed().isEmpty() || !q.speech.isEmpty() || !q.image.isEmpty() || !q.video.isEmpty() || !q.music.isEmpty() ||
-        !q.ttsText.isEmpty() || q.hasUnresolvedSourceMedia())
+        !q.ttsText.isEmpty() || !q.sourceMedia().isEmpty())
         return false;
     for (const auto &a : q.answers)
         if (!a.trimmed().isEmpty())
@@ -615,11 +615,14 @@ BuildReadiness checkBuildReadiness(const Document &document) {
     const auto language = languageCode(document.language);
     QSet<QString> identities;
     for (auto question : document.questions) {
+        if (!question.includedIn(language))
+            continue;
         question.switchLanguage(language);
         if (missingBuildLanguage(question)) {
             ++result.missingLanguage;
             continue;
         }
+        question.resolveSharedMedia();
         const auto reason = identities.contains(question.id)
                                 ? QCoreApplication::translate("PackBuilder", "Powtórzony identyfikator pytania: ") + question.id
                                 : preflightBuildProblem(question);
@@ -717,11 +720,14 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         QSet<QString> identities;
         for (auto q : request.document.questions) {
             checkCancelled(cancel);
+            if (!q.includedIn(code))
+                continue;
             q.switchLanguage(code);
             if (missingBuildLanguage(q)) {
                 ++result.skipped;
                 continue;
             }
+            q.resolveSharedMedia();
             if (identities.contains(q.id)) {
                 exclude(q, QCoreApplication::translate("PackBuilder", "Powtórzony identyfikator pytania: ") + q.id);
                 continue;

@@ -1,6 +1,7 @@
 #include "buzz_import.h"
 #include "document.h"
 #include "languages.h"
+#include "project_media.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -316,6 +317,49 @@ class DocumentTest final : public QObject {
         QVERIFY(studio::languageCode("x").isEmpty());
         QVERIFY(studio::languageCode("../../en").isEmpty());
     }
+    void regionalQuestionsAndSharedMediaSurvivePortableExport() {
+        QTemporaryDir temp;
+        const auto imagePath = temp.filePath("tree.png");
+        QFile image(imagePath);
+        QVERIFY(image.open(QIODevice::WriteOnly));
+        QCOMPARE(image.write("image"), 5);
+        image.close();
+
+        auto document = studio::exampleDocument("en");
+        document.switchLanguage("en-US");
+        auto shared = studio::exampleDocument("en").questions.first();
+        shared.language = "en-US";
+        shared.sharedMedia["image"] = imagePath;
+        auto regional = studio::newQuestion();
+        regional.language = "en-US";
+        regional.includedLanguages = {"pl"};
+        regional.switchLanguage("pl");
+        regional.text = "Pytanie regionalne";
+        regional.switchLanguage("en-US");
+        document.questions = {regional, shared};
+
+        const auto archive = temp.filePath("Christmas.buzzproject");
+        const auto packed = studio::exportProjectArchive(document, archive);
+        QVERIFY2(packed.ok(), qPrintable(packed.error));
+        QVERIFY(QFile::remove(imagePath));
+        auto restored = studio::openProjectArchive(archive);
+        QVERIFY2(restored.ok(), qPrintable(restored.error));
+        QCOMPARE(restored.document.language, QString("en-US"));
+        QCOMPARE(restored.document.questions.size(), 2);
+        QVERIFY(!restored.document.questions.first().includedIn("en-US"));
+        auto localized = restored.document.questions.last();
+        QVERIFY(localized.image.isEmpty());
+        localized.resolveSharedMedia();
+        QVERIFY(QFileInfo::exists(localized.image));
+
+        const auto exported = QJsonDocument::fromJson(studio::serialize(restored.document, {}, true))
+                                  .object()["questions"].toArray();
+        QCOMPARE(exported.size(), 1);
+        QCOMPARE(exported[0].toObject()["image"].toString(), localized.image);
+        restored.document.switchLanguage("pl");
+        QCOMPARE(restored.document.questions.first().text, QString("Pytanie regionalne"));
+    }
+
     // Every interface catalog (English plus the other Buzz! game languages)
     // translates every message and keeps placeholders and file filters.
     void interfaceCatalogsAreCompleteAndKeepPlaceholdersAndFileFilters() {

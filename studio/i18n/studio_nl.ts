@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Ongeldige talenlijst voor de vraag.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Vragen zonder spelcategorie: %1. De oorspronkelijke naam ontbreekt of er is geen ruimte voor meer categorieën.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Beschikbaarheid van de vraag</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Gedeelde media…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Huidig bestand in alle versies gebruiken</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Gedeeld bestand ‘%1’ verwijderen</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Beschikbaarheid: alle versies</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Beschikbaarheid: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (gedeeld bestand)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Alle versies, ook toekomstige</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Beschikbaarheid van de vraag</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Gedeelde media</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

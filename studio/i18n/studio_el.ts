@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Μη έγκυρη λίστα γλωσσών ερώτησης.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Ερωτήσεις χωρίς κατηγορία παιχνιδιού: %1. Λείπει το αρχικό όνομα ή δεν υπάρχει χώρος για άλλες κατηγορίες.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Διαθεσιμότητα ερώτησης</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Κοινόχρηστα πολυμέσα…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Χρήση του τρέχοντος αρχείου σε όλες τις εκδόσεις</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Αφαίρεση του κοινόχρηστου αρχείου «%1»</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Διαθεσιμότητα: όλες οι εκδόσεις</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Διαθεσιμότητα: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (κοινόχρηστο αρχείο)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Όλες οι εκδόσεις, μαζί με μελλοντικές</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Διαθεσιμότητα ερώτησης</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Κοινόχρηστα πολυμέσα</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

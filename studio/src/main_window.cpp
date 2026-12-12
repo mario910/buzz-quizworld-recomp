@@ -664,7 +664,7 @@ QWidget *MainWindow::buildHeader() {
     auto *recover = menu->addAction(T("Odzyskaj autozapis"), this, [this] { guard([this] { studio.recover(); }); });
     menu->addAction(T("O aplikacji"), this, &MainWindow::showAbout);
     connect(menu, &QMenu::aboutToShow, this, [this, buildItem, recover, recoverMedia] {
-        buildItem->setEnabled(studio.totalCount() > 0);
+        buildItem->setEnabled(studio.languageCount() > 0);
         recover->setEnabled(studio.recoveryAvailable());
         recoverMedia->setEnabled(studio.totalCount() > 0);
     });
@@ -912,6 +912,10 @@ QWidget *MainWindow::buildEditor() {
     top->addWidget(duplicate);
     top->addWidget(remove);
     form->addLayout(top);
+    auto *availability = button({});
+    availability->setObjectName("questionLanguages");
+    connect(availability, &QPushButton::clicked, this, &MainWindow::openQuestionLanguages);
+    form->addWidget(availability);
     form->addWidget(label(T("TREŚĆ PYTANIA"), "caption"));
     questionText = new QPlainTextEdit;
     questionText->setObjectName("questionText");
@@ -1005,6 +1009,29 @@ QWidget *MainWindow::buildEditor() {
     }
     form->addWidget(divider());
     form->addWidget(label(T("MEDIA"), "caption"));
+    auto *shared = button(T("Współdzielone multimedia…"));
+    shared->setObjectName("sharedMedia");
+    connect(shared, &QPushButton::clicked, this, [this, shared] {
+        commitEdits();
+        const auto q = current();
+        const auto localMedia = q["localMedia"].toMap();
+        const auto sharedMedia = q["shared_media"].toMap();
+        QMenu menu(this);
+        const QPair<QString, QString> fields[] = {{"image", T("OBRAZ")}, {"video", T("WIDEO")},
+                                                  {"music", T("Muzyka")}, {"speech", T("Lektor pytania")}};
+        for (const auto &[field, name] : fields) {
+            auto *asset = menu.addMenu(name);
+            auto *share = asset->addAction(T("Użyj bieżącego pliku we wszystkich wersjach"), this,
+                                           [this, field] { studio.setSharedMedia(field, true); });
+            share->setEnabled(localMedia.contains(field));
+            const auto path = sharedMedia.value(field).toString();
+            if (!path.isEmpty())
+                asset->addAction(T("Usuń wspólny plik „%1”").arg(fileName(path)), this,
+                                 [this, field] { studio.setSharedMedia(field, false); });
+        }
+        menu.exec(shared->mapToGlobal(QPoint(0, shared->height())));
+    });
+    form->addWidget(shared);
     auto *imageRow = new QHBoxLayout;
     imageRow->setSpacing(12);
     imageButton = new QPushButton;
@@ -1246,7 +1273,7 @@ void MainWindow::refreshContent() {
 #else
                          "Linux");
 #endif
-    const int counts[] = {studio.totalCount(), studio.imageCount(), studio.musicCount(), studio.audioCount(), -1};
+    const int counts[] = {studio.languageCount(), studio.imageCount(), studio.musicCount(), studio.audioCount(), -1};
     for (int i = 0; i < filterButtons.size(); ++i)
         if (auto *count = filterButtons[i]->findChild<QLabel *>("count"))
             count->setText(counts[i] >= 0 ? QString::number(counts[i]) : QString());
@@ -1278,7 +1305,7 @@ void MainWindow::refreshContent() {
     if (needsMedia)
         recoverMediaButton->setText(studio.hasRecoverableSourceMedia() ? T("Odzyskaj media z gry")
                                                                       : T("Pytania wymagające mediów"));
-    buildButton->setEnabled(!studio.busy() && studio.totalCount() > 0);
+    buildButton->setEnabled(!studio.busy() && studio.languageCount() > 0);
     refreshFilterButtons();
     refreshHistory();
 }
@@ -1357,8 +1384,17 @@ void MainWindow::refreshSelection() {
             rounds << round;
     }
     sourceText->setToolTip(rounds.join('\n'));
+    const auto included = q["included_languages"].toStringList();
+    if (auto *availability = questionText->parentWidget()->findChild<QPushButton *>("questionLanguages"))
+        availability->setText(included.isEmpty() ? T("Dostępność: wszystkie wersje")
+                                                  : T("Dostępność: %1").arg(included.join(", ")));
+    const auto localMedia = q["localMedia"].toMap();
+    const auto mediaLabel = [&](const char *field) {
+        const auto name = fileName(q.value(field).toString());
+        return localMedia.contains(field) ? name : T("%1 (wspólny plik)").arg(name);
+    };
     const auto image = q["image"].toString();
-    imageName->setText(image.isEmpty() ? T("Brak obrazu") : fileName(image));
+    imageName->setText(image.isEmpty() ? T("Brak obrazu") : mediaLabel("image"));
     imageName->setToolTip(image);
     QImageReader reader(image);
     reader.setAutoTransform(true);
@@ -1367,19 +1403,19 @@ void MainWindow::refreshSelection() {
     imageButton->setText(picture.isNull() ? T("+ obrazek") : QString());
     if (auto *change = imageButton->parentWidget()->findChild<QPushButton *>("imageChange"))
         change->setText(image.isEmpty() ? T("Dodaj obrazek") : T("Zmień obrazek"));
-    imageRemove->setVisible(!image.isEmpty());
+    imageRemove->setVisible(localMedia.contains("image"));
     const auto speech = q["speech"].toString();
     const bool canRecoverNarration = q["canRecoverNarration"].toBool();
     speechName->setText(canRecoverNarration ? QString() :
-                        speech.isEmpty() ? T("Brak nagrania lektora") : fileName(speech));
+                        speech.isEmpty() ? T("Brak nagrania lektora") : mediaLabel("speech"));
     speechName->setToolTip(speech);
     speechPlay->setVisible(!speech.isEmpty() || canRecoverNarration);
-    speechRemove->setVisible(!speech.isEmpty());
+    speechRemove->setVisible(localMedia.contains("speech"));
     const auto video = q["video"].toString();
-    videoName->setText(canRecoverVideo ? T("WIDEO") : video.isEmpty() ? T("Brak filmu") : fileName(video));
+    videoName->setText(canRecoverVideo ? T("WIDEO") : video.isEmpty() ? T("Brak filmu") : mediaLabel("video"));
     videoName->setToolTip(video);
     videoPlay->setVisible(!video.isEmpty() || canRecoverVideo);
-    videoRemove->setVisible(!video.isEmpty());
+    videoRemove->setVisible(localMedia.contains("video"));
     mediaUpscaleRow->setVisible(!picture.isNull() || !video.isEmpty());
     imageResolution = picture.size();
     const auto probe = video.isEmpty() ? QString() : studio::mediaProbeExecutable(studio::configuredMediaFfmpeg());
@@ -1432,7 +1468,7 @@ void MainWindow::refreshBusy() {
     overlayCancel->setVisible(studio.buildActive() || recovering);
     for (auto *b : busyDisabled)
         b->setEnabled(!busy);
-    buildButton->setEnabled(!busy && studio.totalCount() > 0);
+    buildButton->setEnabled(!busy && studio.languageCount() > 0);
     editorPages->setEnabled(!busy);
     refreshHistory();
 }
@@ -2047,6 +2083,55 @@ void MainWindow::showImportLanguages(const QVariantList &choices, const QString 
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
     connect(dialog, &QDialog::accepted, this, [this, combo] { studio.finishImport(combo->currentData().toString()); });
     connect(dialog, &QDialog::rejected, &studio, &StudioController::cancelImport);
+    showDialog(dialog);
+}
+
+void MainWindow::openQuestionLanguages() {
+    commitEdits();
+    const auto question = current();
+    if (!question.contains("id"))
+        return;
+    const auto included = question["included_languages"].toStringList();
+    auto *dialog = new QDialog(this);
+    dialog->setWindowTitle(T("Dostępność pytania"));
+    dialog->setObjectName("questionAvailabilityDialog");
+    auto *layout = new QVBoxLayout(dialog);
+    auto *all = new QCheckBox(T("Wszystkie wersje, także dodane w przyszłości"));
+    all->setChecked(included.isEmpty());
+    layout->addWidget(all);
+    auto *languages = new QListWidget;
+    for (const auto &value : studio.projectLanguages()) {
+        const auto choice = value.toMap();
+        const auto code = choice["code"].toString();
+        auto *item = new QListWidgetItem(choice["name"].toString(), languages);
+        item->setData(Qt::UserRole, code);
+        item->setCheckState(included.contains(code) || (included.isEmpty() && code == studio.packLanguage())
+                                ? Qt::Checked : Qt::Unchecked);
+    }
+    layout->addWidget(languages);
+    auto *buttons = new QDialogButtonBox;
+    auto *save = buttons->addButton(T("Zapisz"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(T("Anuluj"), QDialogButtonBox::RejectRole);
+    layout->addWidget(buttons);
+    const auto checked = [languages] {
+        QStringList codes;
+        for (int i = 0; i < languages->count(); ++i)
+            if (const auto *item = languages->item(i); item->checkState() == Qt::Checked)
+                codes << item->data(Qt::UserRole).toString();
+        return codes;
+    };
+    const auto refresh = [=] {
+        languages->setEnabled(!all->isChecked());
+        save->setEnabled(all->isChecked() || !checked().isEmpty());
+    };
+    connect(all, &QCheckBox::toggled, dialog, refresh);
+    connect(languages, &QListWidget::itemChanged, dialog, refresh);
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, dialog, [=] {
+        studio.setQuestionLanguages(all->isChecked() ? QStringList() : checked());
+        dialog->accept();
+    });
+    refresh();
     showDialog(dialog);
 }
 
@@ -2979,7 +3064,7 @@ void MainWindow::openTts() {
 
 void MainWindow::openBuild() {
     commitEdits();
-    if (studio.busy() || studio.totalCount() == 0)
+    if (studio.busy() || studio.languageCount() == 0)
         return;
     const auto reviewOptions = std::exchange(reviewBuildOptions, {});
     const bool wasReviewing = !reviewQuestionIds.isEmpty();

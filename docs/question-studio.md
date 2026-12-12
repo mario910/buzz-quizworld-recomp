@@ -339,7 +339,8 @@ project and uses them when building an `.edat` pack.
 ## Project format
 
 Save projects as `name.buzz.json`. The root has `format: "buzz-question-studio"`,
-`version: 2`, `pack`, and `questions`. Version 1 projects are read and migrated.
+`version`, `pack`, and `questions`. Studio reads versions 1 to 3 and writes
+version 3 when a project uses regional questions or shared media.
 Each question keeps its stable id, four
 answers in editor order, explicit zero-based `correct_index`, and unknown source
 metadata. Legacy JSON without `correct_index` defaults to answer zero.
@@ -368,6 +369,20 @@ content language is undoable. Category mappings are shared; the pack title (and
 description) is kept per language: renaming changes the edited language's title,
 and a language without its own title uses the current one until renamed.
 The interface language does not translate authored questions or change their data.
+
+For a multilingual quiz, add languages such as `pl` and `en-US`, then switch
+between them to enter each question and its answers. Use **Availability** in
+the question editor to include a question in specific versions. For example,
+choose only `pl` for a question about Wigilia. The question appears in the
+editor and pack exports for the selected versions. Studio keeps any existing
+translations when you change availability. **All versions** also covers
+languages added later.
+
+Attach a file and use **Shared media… → Use the current file in all versions**
+to share an image, video, music clip or recording for that question. A file
+attached in a specific language takes precedence over the shared file of
+the same type. The portable `.buzzproject` archive includes the shared files.
+Version 3 stores these settings in `included_languages` and `shared_media`.
 
 For Buzz archives, only the selected language is read; import the archive again
 with another language to merge it. Native folder codes (POL/ENG/FRE/GER/etc.) are

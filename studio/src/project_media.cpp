@@ -23,6 +23,15 @@ void visitMedia(Document &document, const std::function<void(QString &, const QS
         visit(q.speech, "media/audio/" + q.language);
         visit(q.video, "media/video");
         visit(q.music, "media/music");
+        for (const auto &[field, folder] : {std::pair<const char *, QString>{"image", "media/images"},
+                                            {"speech", "media/audio/shared"}, {"video", "media/video"},
+                                            {"music", "media/music"}}) {
+            auto path = q.sharedMedia.value(field).toString();
+            if (!path.isEmpty()) {
+                visit(path, folder);
+                q.sharedMedia[field] = path;
+            }
+        }
         for (auto it = q.translations.begin(); it != q.translations.end(); ++it) {
             if (it.key() == q.language)
                 continue;

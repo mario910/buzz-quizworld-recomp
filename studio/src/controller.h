@@ -98,6 +98,7 @@ class StudioController final : public QObject {
     bool busy() const { return busy_; }
     bool recoveryAvailable() const;
     int totalCount() const { return model_.rowCount(); }
+    int languageCount() const;
     int visibleCount() const { return filter_.rowCount(); }
     int imageCount() const;
     int audioCount() const;
@@ -127,6 +128,8 @@ class StudioController final : public QObject {
     Q_INVOKABLE void select(const QString &id);
     Q_INVOKABLE void setFilter(const QString &text, const QString &category, const QString &kind);
     Q_INVOKABLE void updateCurrent(const QVariantMap &patch);
+    void setQuestionLanguages(QStringList codes);
+    void setSharedMedia(const QString &field, bool share);
     Q_INVOKABLE void addQuestion();
     Q_INVOKABLE void duplicateCurrent();
     Q_INVOKABLE void deleteCurrent();

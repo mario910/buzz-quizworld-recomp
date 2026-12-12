@@ -3,6 +3,7 @@
 #include <QMap>
 #include <QStringList>
 #include <QVector>
+#include <utility>
 
 namespace studio {
 enum class QuestionContentType { Text, Picture, Video };
@@ -13,6 +14,13 @@ struct Question {
     int correct = 0, difficulty = 2, subjectId = 0, categoryId = 0;
     QJsonObject extra;
     QJsonObject translations;
+    QStringList includedLanguages; // Empty means all project languages, including future additions.
+    QJsonObject sharedMedia;
+    static constexpr std::pair<const char *, QString Question::*> mediaFields[] = {
+        {"image", &Question::image}, {"speech", &Question::speech},
+        {"video", &Question::video}, {"music", &Question::music}};
+    bool includedIn(const QString &code) const;
+    void resolveSharedMedia();
     QJsonArray sourceMedia() const;
     QJsonObject sourceMusic() const;
     bool usesMusic() const;

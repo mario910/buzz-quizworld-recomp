@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Virheellinen kysymyksen kieliluettelo.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Kysymykset ilman peliluokkaa: %1. Alkuperäinen nimi puuttuu tai uusille luokille ei ole tilaa.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Kysymyksen saatavuus</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Jaettu media…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Käytä nykyistä tiedostoa kaikissa versioissa</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Poista jaettu tiedosto ”%1”</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Saatavuus: kaikki versiot</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Saatavuus: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (jaettu tiedosto)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Kaikki versiot, myös tulevat</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Kysymyksen saatavuus</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Jaettu media</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>
