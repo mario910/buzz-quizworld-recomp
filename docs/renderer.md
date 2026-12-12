@@ -171,15 +171,15 @@ is not a valid scene capture. Keep captures outside timed windows.
 ### Apple Silicon
 
 BuzzSetup builds the macOS ARM64 desktop profile with native NEON SPU
-arithmetic and video kernels, the original-disc host geometry driver, and the
-shared renderer CPU and FIFO options. The generated inputs still have to match
+arithmetic, video kernels, matrix transforms, normalization and the shared
+renderer CPU and FIFO options. The generated inputs still have to match
 the checks in each adapter. For a baseline build, run
 `toolenv/bin/python tools/build-linux.py build --profile custom` in the
 prepared workspace.
 
 On macOS the first geometry option read installs the embedded defaults,
 even if another translation unit's constructor runs before the usual startup
-hook. To verify a prepared ARM64 desktop build, run
+hook. To verify a prepared EU or US 1.00 ARM64 desktop build, run
 `./BuzzQuizWorldRecomp --runtime-defaults` and check stderr for
 `[stagef] mode=1`, `[geometry-job] mode=1` and
 `[geometry-job] host pipeline=1`. The table on stdout alone cannot detect
@@ -198,13 +198,16 @@ draws on the same Metal render encoder. The first draw on each encoder binds
 all required state. Set `BUZZ_METAL_DRAW_STATE_CACHE=0` to rebind on every draw.
 
 The EU and US 1.00 desktop builds also enable native animation, audio,
-geometry, image 39 bounds and descriptor requests, and the renderer bundle.
+whole-job geometry and image 39 bounds and descriptor requests.
 For a paired bounds check run with `BUZZ_STAGEF=2 BUZZ_STAGEF_KERNELS=8`
 and inspect the image 39 mismatch count. Use `BUZZ_STAGEF_KERNELS=6
 BUZZ_IMAGE39_REQUEST=0` to disable those two image 39 optimizations.
-The 1.02 profile skips the disc-specific adapters.
+The verified 1.02 profile uses the relocated NEON kernels at 0xC3A0 and
+0x2C10 with `BUZZ_STAGEF_KERNELS=6`. It skips the 1.00-only adapters above.
+With that lift generated, use `tests/scripts/test-geometry-arm64.sh --update102`
+on Linux to compare both kernels against the scalar translation under QEMU.
 
-On a reviewed 1.00 studio dispatcher the Mac build also shows the same floor
+On a reviewed 1.00 or 1.02 studio dispatcher the Mac build shows the same floor
 reflection, bloom and audience lighting switches as Windows. The balanced
 preset skips those extra passes. Existing saved settings take priority.
 For a full-effects comparison with no saved studio override, set
@@ -218,8 +221,8 @@ sources. The draw path checks the current device, shader stage and exact HLSL
 before reusing a function. A miss compiles normally without waiting for the
 queue. Set `BUZZ_METAL_PREWARM=0` to skip both reads and writes.
 
-The macOS 1.00 video adapter decodes supported CRI MPEG-1 pictures on the host
-and falls back to the original task for unrecognized commands. Use
+The macOS 1.00 and 1.02 video adapters decode supported CRI MPEG-1 pictures on the host
+and fall back to the original task for unrecognized commands. Use
 `BUZZ_CRI_MPV=0` for the original decoder or `BUZZ_CRI_MPV=2` to compare
 decoded pictures and timings in the log. Comparison modes run both paths
 and should be disabled for FPS measurements.

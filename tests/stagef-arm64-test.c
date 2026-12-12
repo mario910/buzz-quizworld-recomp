@@ -18,6 +18,12 @@ int buzz_stagef_mode = 1;
 int buzz_geometry_debug;
 unsigned buzz_geometry_active;
 
+#ifdef BUZZ_STAGEF_UPDATE102
+#define buzz_job_6eba_spu_func_00002C00 buzz_job_6eba_spu_func_00002C10
+#define buzz_job_6eba_spu_func_0000C518 buzz_job_6eba_spu_func_0000C3A0
+#define oracle_func_00002C00 oracle_func_00002C10
+#define oracle_func_0000C518 oracle_func_0000C3A0
+#endif
 void buzz_job_6eba_spu_func_00002C00(spu_context*);
 void buzz_job_6eba_spu_func_0000C518(spu_context*);
 void oracle_func_00002C00(spu_context*);
@@ -193,7 +199,12 @@ int main(int argc, char** argv)
     assert(argc == 2);
     FILE* image = fopen(argv[1], "rb");
     assert(image);
-    assert(fread(seed.ls_store, 1, 0xe680, image) == 0xe680);
+#ifdef BUZZ_STAGEF_UPDATE102
+    const size_t image_bytes = 0xe500;
+#else
+    const size_t image_bytes = 0xe680;
+#endif
+    assert(fread(seed.ls_store, 1, image_bytes, image) == image_bytes);
     assert(fgetc(image) == EOF);
     fclose(image);
     const buzz_arm_fp_state saved = buzz_arm_fp_save();
@@ -217,6 +228,8 @@ int main(int argc, char** argv)
         compare(buzz_job_6eba_spu_func_00002C00, oracle_func_00002C00);
     }
     puts("PASS Stage F: 1200 matrix and normalization states against the scalar lift");
+#ifndef BUZZ_STAGEF_UPDATE102
     test_geometry_loops();
+#endif
     buzz_arm_fp_restore(saved);
 }

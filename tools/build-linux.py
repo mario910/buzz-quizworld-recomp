@@ -79,6 +79,9 @@ def arm64_adapters(analysis, disc, animation, image39_native):
         python("tools/codegen/generate-geometry-phase3.py", "--arm64-host")
         options.update(PORT_GEOMETRY_SOURCE=analysis / "native-geometry/phase3-host-arm64/spu_recomp.c",
                        PORT_GEOMETRY_HOST_NEON="ON")
+    else:
+        python("tools/codegen/generate-geometry-stagef.py", "--arm64")
+        options["PORT_GEOMETRY_SOURCE"] = analysis / "stagef-geometry-arm64/spu_recomp.c"
     if image39_native:
         python("tools/codegen/generate-image39-kernels.py")
         options["PORT_IMAGE39_SOURCE"] = analysis / "native-image39-kernels/spu_recomp.c"
@@ -176,7 +179,7 @@ def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_
                                    geometry_index_cache=geometry_index_cache))
     if arm64_native:
         options.update(arm64_adapters(analysis, disc, arm64_animation, image39_native))
-        if renderer_bundle and disc:
+        if renderer_bundle:
             # Use only the checked studio dispatcher on ARM. The full regional
             # PPU kernel set is a separate x86 build option.
             studio = generate_studio(ROOT / "port/recompiled", analysis / "native-studio",
@@ -188,7 +191,7 @@ def build(paths, profile, jobs, *, native_jobs=False, arm64_native=False, arm64_
     if macos:
         options.update(BUZZ_VK_DESCRIPTOR_BATCH="OFF", BUZZ_VK_DESCRIPTOR_WRITES="OFF",
                        BUZZ_VK_UNIFORM_REUSE="OFF", BUZZ_VK_DRAW_STATE="OFF",
-                       BUZZ_CRI_MPV="1" if arm64_native and disc else "0",
+                       BUZZ_CRI_MPV="1" if arm64_native else "0",
                        BUZZ_METAL_RETIRE_TEXTURE_SOURCES="ON" if arm64_native else "OFF",
                        BUZZ_SPURS_POOL_AUTO_SPIN_US="50" if arm64_native else "-1")
         options.setdefault("PORT_GEOMETRY_HOST_NEON", "OFF")
@@ -252,7 +255,7 @@ def linux_build_defaults(profile):
 def macos_build_defaults(profile):
     disc = profile.adapter_family in ("quizworld-eu100", "quizworld-us100")
     return dict(arm64_native=True, renderer_cpu=True, arm64_animation=disc,
-                geometry_cpu=disc, media_cpu=disc, renderer_bundle=disc, image39_native=disc)
+                geometry_cpu=disc, media_cpu=disc, renderer_bundle=True, image39_native=disc)
 
 
 def main():

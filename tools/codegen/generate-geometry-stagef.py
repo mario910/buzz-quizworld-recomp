@@ -48,8 +48,6 @@ DISC100 = {"5ae9232d4f2d47004b687251b479b4515c1f2ea46e9f868332e3305a4a13434e",
 if digest not in DISC100 | {"7727abc0b151a75b9d480102192f2aac6b623da117d23e20662b8b7e02b3bd82"}:
     raise SystemExit("Unreviewed geometry image; do not infer the native ABI from addresses")
 disc100 = digest in DISC100
-if arm64 and not disc100:
-    raise SystemExit("ARM64 Stage F requires the reviewed EU 1.00 lift")
 
 
 def localize_arm64_block(text, pc):
@@ -145,7 +143,12 @@ for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
     source = (source[:match.start()] + f"void {name}_reference(spu_context* ctx) {{"
               + body + "\n}\n" + wrapper + source[body_end + 2:])
 
-if arm64:
+if arm64 and not disc100:
+    # 1.02 shares the matrix and normalization ABI, with relocated entries.
+    # Leave the 1.00 vertex/cull blocks and whole-job driver out of this lift.
+    source = source.replace('#include "spu_helpers.h"',
+                            '#include "spu_helpers.h"\n#include "spu_neon_rtz.h"', 1)
+elif arm64:
     source = source.replace('#include "native_stagef_neon.h"',
                             '#include "native_stagef_neon.h"\n#include "spu_pure_loop.h"', 1)
     # Fall back to the original boundaries when interrupts or hooks are armed.

@@ -43,7 +43,8 @@ class DiscProfileTests(unittest.TestCase):
                     self.assertEqual(defaults[option], disc)
                 mac = build["macos_build_defaults"](profile)
                 self.assertTrue(mac["arm64_native"] and mac["renderer_cpu"])
-                for option in ("arm64_animation", "media_cpu", "geometry_cpu", "renderer_bundle", "image39_native"):
+                self.assertTrue(mac["renderer_bundle"])
+                for option in ("arm64_animation", "media_cpu", "geometry_cpu", "image39_native"):
                     self.assertEqual(mac[option], disc)
 
     def test_regions_and_families_are_not_interchangeable(self):
