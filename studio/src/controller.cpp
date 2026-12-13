@@ -271,12 +271,12 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.document = model_.document;
     QSettings settings;
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)
-        if (it.key() != "hostLines" && it.key() != "introVoice" && it.key() != "installOmniVoice")
+        if (it.key() != "hostLines" && it.key() != "introVoice" && it.key() != "installOmniVoice" && it.key() != "voiceDevice")
             settings.setValue("build/" + it.key(), it.value());
-    startPackJob([request, setup = options["installOmniVoice"].toBool()](const studio::pack::Progress &progress,
+    startPackJob([request, setup = options["installOmniVoice"].toString()](const studio::pack::Progress &progress,
                                                                       std::atomic_bool *cancel) {
-        if (setup && (request.narrateMissing || request.introVoice == "omnivoice") && studio::omniVoicePython().isEmpty()) {
-            const auto result = studio::installOmniVoice(*cancel, [&](int step) {
+        if (!setup.isEmpty() && (request.narrateMissing || request.introVoice == "omnivoice")) {
+            const auto result = studio::installOmniVoice(setup, *cancel, [&](int step) {
                 progress(step, QString("OmniVoice · %1/3").arg(step + 1));
             });
             if (!result.ok() || cancel->load()) {

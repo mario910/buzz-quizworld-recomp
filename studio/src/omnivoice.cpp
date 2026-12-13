@@ -103,7 +103,7 @@ SpeechResult omnivoice::installRuntime(const std::atomic_bool &cancel, const std
     if (environment.contains("APPIMAGE"))
         environment.remove("LD_LIBRARY_PATH");
 
-    auto backend = preferred ? *preferred : detectBackend(cancel);
+    const auto backend = preferred ? *preferred : detectBackend(cancel);
     const auto probe = [&](const QString &python, Backend requested) {
         return pythonSetup::run(python, {"-I", "-X", "utf8", "-u", script, "--check-device", backendId(requested)},
                                root, environment, cancel, 60000);
@@ -114,9 +114,39 @@ SpeechResult omnivoice::installRuntime(const std::atomic_bool &cancel, const std
             return {python, {}};
         return {{}, T("Nie można przygotować lokalnego zadania OmniVoice.")};
     };
-    const auto existingPython = managedOmniVoicePython();
-    if (!existingPython.isEmpty() && probe(existingPython, backend).ok)
-        return saveRuntime(existingPython, managedMediaFfmpeg(), backend);
+    // Keep the previous runtime usable until the selected device and model pass
+    // validation. Reuse earlier installations (including the original layout).
+    const auto id = backendId(backend);
+    const QDir directory(root.filePath("environment-" + id + "-v1"));
+    const auto python = pythonSetup::environmentPython(directory);
+    const auto failure = [](const QByteArray &output) -> SpeechResult {
+        return {{}, output.trimmed().isEmpty() ? T("Nie można przygotować lokalnego zadania OmniVoice.")
+                                               : QString::fromUtf8(output)};
+    };
+    const auto prepare = [&](const QString &interpreter) -> SpeechResult {
+        progress(2);
+        const auto check = pythonSetup::run(interpreter, {"-I", "-X", "utf8", "-u", script, "--prepare"},
+                                            root, environment, cancel);
+        if (!check.ok)
+            return failure(check.output);
+        for (const auto &line : check.output.split('\n')) {
+            const QByteArray prefix("buzz-omnivoice-ffmpeg:");
+            if (line.startsWith(prefix)) {
+                const auto ffmpeg = QString::fromUtf8(line.mid(prefix.size()).trimmed());
+                if (QFileInfo(ffmpeg).isExecutable())
+                    return saveRuntime(interpreter, ffmpeg, backend);
+            }
+        }
+        return {{}, T("Nie można przygotować lokalnego zadania OmniVoice.")};
+    };
+    QStringList candidates{python, pythonSetup::environmentPython(QDir(root.filePath("environment-v1")))};
+    if (managedOmniVoiceBackend() == id) candidates.prepend(managedOmniVoicePython());
+    candidates.removeDuplicates();
+    for (const auto &candidate : candidates) {
+        if (QFileInfo(candidate).isExecutable() && probe(candidate, backend).ok)
+            return prepare(candidate);
+        if (cancel.load()) return {{}, T("Anulowano")};
+    }
 
     const auto uv = temp.filePath("uv.exe");
     const auto bootstrap = pythonSetup::downloadUv(uv, cancel);
@@ -130,49 +160,29 @@ SpeechResult omnivoice::installRuntime(const std::atomic_bool &cancel, const std
     };
 
     progress(1);
-    QString python;
-    const auto prepareBackend = [&](Backend requested) {
-        const QDir directory(root.filePath("environment-" + backendId(requested) + "-v1"));
-        python = pythonSetup::environmentPython(directory);
-        if (!QFileInfo(python).isExecutable()) {
-            const auto venv = runUv({"venv", "--managed-python", "--python", "3.12", "--allow-existing",
-                                     directory.path()});
-            if (!venv.ok)
-                return venv;
-        }
-        QStringList arguments{"pip", "install", "--python", python};
-        arguments += torchPackages(requested);
-        arguments += QStringList{"transformers==5.24.1", "omnivoice==0.2.1", "imageio-ffmpeg==0.8.2"};
-        const auto packages = runUv(arguments);
-        return packages.ok ? probe(python, requested) : packages;
-    };
-    auto ready = prepareBackend(backend);
-    if (!ready.ok && backend != Backend::Cpu && !cancel.load()) {
-        backend = Backend::Cpu;
-        if (!existingPython.isEmpty() && probe(existingPython, backend).ok)
-            return saveRuntime(existingPython, managedMediaFfmpeg(), backend);
-        ready = prepareBackend(backend);
+    if (!QFileInfo(python).isExecutable()) {
+        const auto venv = runUv({"venv", "--managed-python", "--python", "3.12", "--allow-existing",
+                                 directory.path()});
+        if (!venv.ok) return failure(venv.output);
     }
-    if (!ready.ok)
-        return {{}, QString::fromUtf8(ready.output)};
-
-    progress(2);
-    const auto check = pythonSetup::run(python, {"-I", "-X", "utf8", "-u", script, "--prepare"}, root, environment, cancel);
-    if (!check.ok)
-        return {{}, QString::fromUtf8(check.output)};
-    for (const auto &line : check.output.split('\n')) {
-        const QByteArray prefix("buzz-omnivoice-ffmpeg:");
-        if (line.startsWith(prefix)) {
-            const auto ffmpeg = QString::fromUtf8(line.mid(prefix.size()).trimmed());
-            if (QFileInfo(ffmpeg).isExecutable())
-                return saveRuntime(python, ffmpeg, backend);
-        }
-    }
-    return {{}, T("Nie można przygotować lokalnego zadania OmniVoice.")};
+    QStringList arguments{"pip", "install", "--python", python};
+    arguments += torchPackages(backend);
+    arguments += QStringList{"transformers==5.24.1", "omnivoice==0.2.1", "imageio-ffmpeg==0.8.2"};
+    const auto packages = runUv(arguments);
+    if (!packages.ok) return failure(packages.output);
+    const auto ready = probe(python, backend);
+    if (!ready.ok) return failure(ready.output);
+    return prepare(python);
 }
 
-SpeechResult installOmniVoice(const std::atomic_bool &cancel, const std::function<void(int)> &progress) {
-    return omnivoice::installRuntime(cancel, progress);
+SpeechResult installOmniVoice(const QString &device, const std::atomic_bool &cancel,
+                              const std::function<void(int)> &progress) {
+    using namespace omnivoice;
+    if (device != "cpu" && device != "gpu") return {{}, "Expected cpu or gpu"};
+    const auto selected = device == "cpu" ? Backend::Cpu : detectBackend(cancel);
+    if (device == "gpu" && selected == Backend::Cpu)
+        return {{}, QCoreApplication::translate("Main", "Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.")};
+    return installRuntime(cancel, progress, selected);
 }
 
 void setOmniVoicePython(const QString &path) { QSettings().setValue("omnivoice/python", path); }
@@ -298,7 +308,8 @@ VoiceBatch generateOmniVoice(const QString &python, const QString &ffmpeg, const
     for (const auto &job : jobs)
         texts.append(job.text);
     const auto manifest = temp.filePath("request.json");
-    const QJsonObject request{{"language", languageCode(language).section('-', 0, 0)},
+    const auto backend = python == managedOmniVoicePython() ? managedOmniVoiceBackend() : QString();
+    const QJsonObject request{{"backend", backend}, {"language", languageCode(language).section('-', 0, 0)},
                               {"recording", reference}, {"transcript", profile.transcript}, {"texts", texts}};
     if (!writeFile(manifest, QJsonDocument(request).toJson(QJsonDocument::Compact))) {
         result.errors << T("Nie można przygotować lokalnego zadania OmniVoice.");

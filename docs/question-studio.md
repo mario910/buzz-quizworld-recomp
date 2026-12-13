@@ -582,8 +582,16 @@ or **Intros, music and question voices** below the editor.
   in that question language. The game language slot can be different.
 - **OmniVoice** uses a matching host sample and transcript from Quiz World.
   If that language is unavailable, supply an authorized recording and its
-  exact transcript. The first setup can download several GB. No system
-  voice is substituted. Switch project languages to build other variants.
+  exact transcript. On first use, choose CPU or GPU before generating.
+  Studio installs a private Python, libraries and the shared model (3.27 GB).
+  Measured Windows totals are about 7.3 GB for CPU, 11.5 GB for NVIDIA CUDA
+  and 15.4 GB for both. Allow extra space for downloads and temporary files.
+  Use the OmniVoice button to switch devices, or run
+  `BuzzQuestionStudio --install-omnivoice cpu` or `--install-omnivoice gpu`.
+  GPU setup checks the accelerator and reports failure without switching to CPU.
+  Playback needs no Python. Review the [model license](https://huggingface.co/k2-fsa/OmniVoice#license)
+  and permissions for any reference voice before sharing recordings.
+  No system voice is substituted. Switch project languages to build other variants.
 - **Fill missing question recordings only** is independent of the intro setting.
   Studio keeps existing recordings, attempts supported source recovery, then
   uses the narration override or the question text. Generated speech goes into

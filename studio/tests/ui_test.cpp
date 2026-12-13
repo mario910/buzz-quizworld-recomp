@@ -210,6 +210,25 @@ class UiTest final : public QObject {
         QVERIFY(narrator);
         QCOMPARE(narrator->count(), 2);
         QCOMPARE(narrator->itemData(1).toString(), QString("omnivoice"));
+        auto *device = find<QPushButton>(window, "omniVoiceDevice");
+        QVERIFY(device);
+        if (!device->isHidden()) {
+            for (bool accept : {true, false}) {
+                QTimer::singleShot(0, [&] {
+                    auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                    if (!dialog) return;
+                    auto *choices = find<QComboBox>(*dialog, "voiceDeviceChoice");
+                    if (!choices) { dialog->reject(); return; }
+                    choices->setCurrentIndex(accept ? 1 : 0);
+                    dialog->done(accept ? QDialog::Accepted : QDialog::Rejected);
+                    QCOMPARE(choices->itemData(0).toString(), QString("cpu"));
+                    QCOMPARE(choices->itemData(1).toString(), QString("gpu"));
+                    for (int i : {0, 1}) QVERIFY(choices->itemText(i).contains("GB"));
+                });
+                device->click();
+                QCOMPARE(device->property("device").toString(), QString("gpu"));
+            }
+        }
     }
     void editsMultipleAndPictureAnswers() {
         Localization localization(nullptr, "en");

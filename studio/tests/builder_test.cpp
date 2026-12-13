@@ -1,4 +1,6 @@
 #include "mods.h"
+#include "omnivoice.h"
+#include "media_tools.h"
 #include "buzz_import.h"
 #include "kip_import.h"
 #include "legacy_import.h"
@@ -1459,6 +1461,29 @@ class BuilderTest final : public QObject {
         QVERIFY(!pack.entries.contains("POL/CLASSIC/TR/1/90001500000.rsf"));
     }
 
+    void omniVoiceDevices() {
+        const auto device = qEnvironmentVariable("BUZZ_TEST_OMNIVOICE");
+        std::atomic_bool cancel{false};
+        const auto progress = [](int) {};
+        QVERIFY(!studio::installOmniVoice("invalid", cancel, progress).ok());
+        if (device.isEmpty()) return; // Real downloads and inference are opt-in.
+        const auto installed = studio::installOmniVoice(device, cancel, progress);
+        QVERIFY2(installed.ok(), qPrintable(installed.error));
+        QCOMPARE(installed.path, studio::managedOmniVoicePython());
+        const auto backend = studio::managedOmniVoiceBackend();
+        QVERIFY(device == "gpu" ? backend == "cuda" || backend == "rocm" : backend == "cpu");
+        const auto host = studio::omniVoiceInstalledProfile("pl", qEnvironmentVariable("BUZZ_TEST_POLISH_QW_TEMPLATE"));
+        QVERIFY(host.ready());
+        QTemporaryDir tmp;
+        const auto file = tmp.filePath("test.wav");
+        const auto batch = studio::generateOmniVoice(installed.path, studio::managedMediaFfmpeg(), "pl", host,
+            {{"Zaczynamy kolejną rundę!", file}}, &cancel, [](int, int) {});
+        QVERIFY2(batch.written.size() == 1, qPrintable(batch.errors.join("\n")));
+        const auto wav = bytes(file);
+        QVERIFY(wav.startsWith("RIFF") && wav.size() > 24000);
+        QVERIFY(std::any_of(wav.begin() + 100, wav.end(), [](char b) { return b != 0; }));
+        qInfo() << backend << installed.path << wav.size();
+    }
     void hostScriptsFollowContentLanguage() {
         QStringList codes{"hr", "en-US", "en-IE", "en-AU"};
         for (const auto &item : studio::languageChoices())

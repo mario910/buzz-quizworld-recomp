@@ -39,6 +39,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPlainTextEdit>
+#include <QStorageInfo>
 #include <QProgressBar>
 #include <QProcess>
 #include <QPushButton>
@@ -2844,6 +2845,60 @@ void MainWindow::openBuild() {
     questions->setEnabled(needs["missing"].toInt() > 0);
     questions->setChecked(questions->isEnabled() && values["narrateMissing"].toBool());
     mediaCol->addWidget(questions);
+    const auto currentPython = studio::omniVoicePython();
+    const auto managed = studio::managedOmniVoicePython();
+    const auto backend = studio::managedOmniVoiceBackend();
+    const QString activeDevice = managed.isEmpty() || managed != currentPython || backend.isEmpty()
+                                 ? QString() : backend == "cpu" ? "cpu" : "gpu";
+    const auto deviceName = [](const QString &id) {
+        return id == "gpu" ? QStringLiteral("GPU · NVIDIA CUDA / AMD ROCm") : QStringLiteral("CPU");
+    };
+    auto *deviceButton = button({}, "quiet");
+    deviceButton->setObjectName("omniVoiceDevice");
+    deviceButton->setVisible(studio::canInstallOmniVoice() && (currentPython.isEmpty() || currentPython == managed));
+    mediaCol->addWidget(deviceButton, 0, Qt::AlignLeft);
+    const auto showDevice = [=](const QString &id) {
+        deviceButton->setText("OmniVoice · " + (id.isEmpty() ? QString("CPU / GPU") : deviceName(id)) + "…");
+        deviceButton->setProperty("device", id);
+    };
+    showDevice(values.value("voiceDevice", activeDevice).toString());
+    const auto chooseDevice = [=] {
+        QDialog chooser(dialog);
+        chooser.setObjectName("omniVoiceSetup");
+        chooser.setWindowTitle("OmniVoice · CPU / GPU");
+        chooser.setFixedWidth(530);
+        auto *layout = new QVBoxLayout(&chooser);
+        auto *description = label(T("Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.").arg(QLocale().toString(3.27, 'f', 2)));
+        description->setWordWrap(true);
+        layout->addWidget(description);
+        layout->addWidget(label(QString("CPU ≈ %1 GB    ·    NVIDIA CUDA ≈ %2 GB")
+            .arg(QLocale().toString(7.3, 'f', 1), QLocale().toString(11.5, 'f', 1))));
+        auto *devices = new QComboBox;
+        devices->setObjectName("voiceDeviceChoice");
+        for (const QString &id : {QString("cpu"), QString("gpu")}) {
+            const auto size = QLocale().toString(id == "cpu" ? 7.3 : 11.5, 'f', 1);
+            devices->addItem(deviceName(id) + "   ≈ " + size + " GB" + (activeDevice == id ? "   ✓" : ""), id);
+        }
+        devices->setCurrentIndex(std::max(0, devices->findData(deviceButton->property("device"))));
+        layout->addWidget(devices);
+        auto *note = label(T("Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego."), "muted");
+        note->setWordWrap(true);
+        layout->addWidget(note);
+        const QStorageInfo disk(QDir::homePath());
+        if (disk.isValid() && disk.isReady())
+            layout->addWidget(label(T("Wolne miejsce na %1 · %2 GB").arg(disk.rootPath(),
+                QLocale().toString(disk.bytesAvailable() / 1e9, 'f', 1)), "muted"));
+        auto *actions = new QDialogButtonBox(QDialogButtonBox::Cancel);
+        auto *use = actions->addButton(T("Użyj przy generowaniu"), QDialogButtonBox::AcceptRole);
+        use->setObjectName("acceptVoiceDevice");
+        connect(actions, &QDialogButtonBox::accepted, &chooser, &QDialog::accept);
+        connect(actions, &QDialogButtonBox::rejected, &chooser, &QDialog::reject);
+        layout->addWidget(actions);
+        if (chooser.exec() != QDialog::Accepted) return false;
+        showDevice(devices->currentData().toString());
+        return true;
+    };
+    connect(deviceButton, &QPushButton::clicked, dialog, chooseDevice);
     auto *profile = button(T("Dodaj próbkę głosu dla języka %1…").arg(lang), "quiet");
     profile->setObjectName("hostVoiceProfile");
     mediaCol->addWidget(profile, 0, Qt::AlignLeft);
@@ -3034,7 +3089,7 @@ void MainWindow::openBuild() {
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
                            {"splitMods", splitMods->isChecked()}, {"classicSource", classicPath->text()},
-                           {"hostLines", dialog->property("hostLines")}, {"narrateMissing", questions->isChecked()},
+                           {"voiceDevice", deviceButton->property("device")}, {"hostLines", dialog->property("hostLines")}, {"narrateMissing", questions->isChecked()},
                            {"mediaSetup", mediaToggle->isChecked()}, {"addons", addons->text()},
                            {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isEnabled() && roundMedia->isChecked()},
                            {"introVoice", voice->currentData()}, {"classicMedia", legacyMedia->isEnabled() && legacyMedia->isChecked()},
@@ -3072,7 +3127,17 @@ void MainWindow::openBuild() {
             browseFile("Buzz!", "ISO (*.iso *.ISO)")(classicPath);
             if (!QFileInfo::exists(classicPath->text())) return;
         }
-        if (ffmpeg->text().isEmpty() && (studio.packNeedsFfmpeg() || synth ||
+        if (synth && currentPython.isEmpty()) {
+            if (!studio::canInstallOmniVoice()) {
+                QMessageBox::warning(dialog, "OmniVoice", T("Instalacja automatyczna wymaga Windows lub Linux x86-64."));
+                return;
+            }
+            if (deviceButton->property("device").toString().isEmpty() && !chooseDevice()) return;
+        }
+        const auto device = deviceButton->property("device").toString();
+        const bool setup = synth && !device.isEmpty() && device != activeDevice;
+        // The managed environment includes FFmpeg.
+        if (!setup && ffmpeg->text().isEmpty() && (studio.packNeedsFfmpeg() || synth ||
             roundMedia->isChecked() || legacyMedia->isChecked())) {
             if (studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg())
                 return;
@@ -3097,13 +3162,7 @@ void MainWindow::openBuild() {
                 if (!studio::omniVoiceProfile(lang).ready()) return;
             }
         }
-        if (synth && studio::omniVoicePython().isEmpty()) {
-            if (QMessageBox::question(dialog, "OmniVoice",
-                    T("Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca."),
-                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
-                return;
-            options["installOmniVoice"] = true;
-        }
+        if (setup) options["installOmniVoice"] = device;
         dialog->accept();
         if (!modes.isEmpty()) QSettings().setValue(voiceKey, voice->currentData());
         studio.buildPack(options, install);

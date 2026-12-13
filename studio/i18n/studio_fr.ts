@@ -737,8 +737,28 @@
     <context>
         <name>Main</name>
         <message>
-            <source>Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca.</source>
-            <translation>Télécharger et installer OmniVoice et son modèle vocal en local ? Plusieurs Go d’espace libre sont nécessaires.</translation>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio installera Python et les bibliothèques. Le modèle partagé occupe %1 Go.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Estimations pour Windows. Prévoir un espace temporaire supplémentaire pour l’installation.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Libre sur %1 · %2 Go</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Utiliser pour la génération</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Aucun GPU compatible détecté. Choisissez le CPU ou vérifiez le pilote.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>L’installation automatique nécessite Windows ou Linux x86-64.</translation>
         </message>
         <message>
             <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>

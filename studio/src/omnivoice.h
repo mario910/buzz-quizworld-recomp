@@ -24,7 +24,8 @@ QString managedOmniVoicePython();
 QString managedOmniVoiceBackend();
 void setOmniVoicePython(const QString &path);
 bool canInstallOmniVoice();
-SpeechResult installOmniVoice(const std::atomic_bool &cancel, const std::function<void(int)> &progress);
+SpeechResult installOmniVoice(const QString &device, const std::atomic_bool &cancel,
+                              const std::function<void(int)> &progress);
 VoiceProfile omniVoiceProfile(const QString &language);
 SpeechResult saveOmniVoiceProfile(const QString &language, const VoiceProfile &profile);
 SpeechResult omniVoiceReference(const Question &question);
