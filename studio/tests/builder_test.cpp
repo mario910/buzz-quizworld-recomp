@@ -1477,7 +1477,7 @@ class BuilderTest final : public QObject {
                 expected << classicTitle(type, code);
             }
             if (!code.startsWith("en"))
-                for (const auto &type : {"TopRank", "FactOrFiction", "HigherLower"})
+                for (const auto &type : {"TopRank", "FactOrFiction", "HigherLower", "AllThatApply", "PointStealer"})
                     QVERIFY2(classicTitle(type, code) != classicTitle(type, "en"), qPrintable(code));
             const auto result = studio::buildPack(req);
             QVERIFY2(result.ok(), qPrintable(code + " " + result.error));
@@ -1584,7 +1584,7 @@ class BuilderTest final : public QObject {
         QCOMPARE(special.size(), 1);
         const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
         QVERIFY(!types.startsWith("\x1bLua")); // Lua source, compiled by the title.
-        QVERIFY(types.contains("AddRoundType(20, 'AllThatApply', 'RoundNameAllThatApply'"));
+        QVERIFY(types.contains("AddRoundType(20, 'AllThatApply', 'BC103_AllThatApply'"));
         const auto routes = archive.read("ENG/SCRIPTS/GENERATED/buzzroutes0103.clu");
         QVERIFY(routes.contains("BuzzPackRoundFiles['pack0103/"));
         QVERIFY(routes.contains("AllThatApply='" + special.first().section('/', -1).chopped(4).toUtf8() + "'"));
@@ -1691,7 +1691,9 @@ class BuilderTest final : public QObject {
                 QCOMPARE(quint8(frame.at(y * 640 + 320)) > 128, y >= 92 && y < 276);
             QVERIFY(!dlc.entries.contains("ENG/VIDEO/BQC-MX_Default_PS.sdi"));
             const QString wrapper = "ENG/SCRIPTS/buzzallthatapplyroundstart.clu";
-            QVERIFY(!archive.read(wrapper).contains("OpenStreamLocalised"));
+            QVERIFY(archive.read(wrapper).contains("local withMedia = false"));
+            QVERIFY(archive.read(wrapper).contains("IncludeScript('@buzz-port/disc',mode)"));
+            QVERIFY(dlc.read(wrapper).contains("local withMedia = true"));
             QVERIFY(dlc.read(wrapper).contains("Video.OpenStreamLocalised(0, movie)"));
             QVERIFY(dlc.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("'BQC-BL_ATA'"));
             for (const auto &entry : media)

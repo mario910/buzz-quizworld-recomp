@@ -360,11 +360,15 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   black bars above and below. The copy contains its own audio to avoid
   contention with the previous round's music. This path expects 300-frame
   Quiz TV films and a Quiz World template with a stereo movie header.
-  Rebuild existing packs to get the corrected proportions.
-  The generated start scripts play the subject's localised SDI full screen
-  on FMV stream 0 and use Quiz World's brief round setup afterwards.
-  The script falls back to the standard intro on video failure or timeout (5 seconds
-  to start, 45 seconds total). Round registrations select `BQC-BL_ATA`
+  Rebuild existing packs to enable the Quiz World disc introduction.
+  All That Apply uses a checklist and Point Stealer a moving point token.
+  Both display the translated name under the icon before the 3D title flies
+  in. The disc also works without the optional Quiz TV recordings.
+  With recordings enabled, stream 0 supplies the localized voice and music
+  while the native camera stays on the disc. If the disc is unavailable,
+  the script plays the subject's SDI full screen. If neither presentation
+  works, it returns to the standard intro (5 seconds to start a video,
+  45 seconds total). Round registrations select `BQC-BL_ATA`
   and `BQC-BL_PS`. The recomp pins wildcard lookups for the films
   and round loops to the DLC mount selected for the scripts.
   Mixed plans require ordinary single-answer questions without pictures,

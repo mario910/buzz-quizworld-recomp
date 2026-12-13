@@ -157,12 +157,25 @@ static bool disc_pixel(unsigned kind,int x,int y){
                        std::abs(std::abs(x-85)-std::abs(y))<25;
         return x>=-167 && x<-4 && std::abs(y-(x<-99?x+148:-1.35*(x+99)+49))<28;
     }
+    if(kind==4){ // Two checked answers.
+        const int row=y+(y<0?72:-72);
+        const bool tick=x>=-147 && x<=-32 && std::abs(row-(x<-107?x+139:-1.05*(x+107)+32))<20;
+        return tick || (x>=-2 && x<=147 && std::abs(row)<16);
+    }
+    if(kind==5){ // A point token moving from one player to the other.
+        const int r=(x-52)*(x-52)+y*y;
+        return (r>=94*94 && r<=124*124) ||
+               (std::abs(x-52)<56 && std::abs(y)<17) ||
+               (std::abs(x-52)<17 && std::abs(y)<56) ||
+               (x<=-94 && x>=(std::abs(y)<15?-178:-150) &&
+                (std::abs(y)<15 || std::abs(std::abs(y)-58)<14));
+    }
     if(x>0){x=-x;y=-y;}
     const int dx=std::abs(x+85);
     return (dx<29 && y>=-55 && y<=113) || (y>=-122 && y<-28 && dx<(y+122)*.8);
 }
 static void draw_disc(unsigned kind,unsigned char* dst){
-    const int rgb[][3]={{0,0,0},{15,99,220},{152,41,194},{14,168,88}};
+    const int rgb[][3]={{0,0,0},{15,99,220},{152,41,194},{14,168,88},{236,86,10},{12,138,182}};
     for(int y=-256;y<256;y+=4)for(int x=-256;x<256;x+=4){
         const int edge=(x*x+y*y)/470;
         const int glow=(std::max)(0,100-((x+44)*(x+44)+(y+127)*(y+127))/195);
@@ -228,7 +241,8 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             const auto arg=vm_read32(slot);
             if(arg && vm_read32(arg+12)<=16){
                 const auto* name=reinterpret_cast<const char*>(vm_base+arg+16);
-                kind=!strcmp(name,"TopRank")?1:!strcmp(name,"FactOrFiction")?2:!strcmp(name,"HigherLower")?3:0;
+                kind=!strcmp(name,"TopRank")?1:!strcmp(name,"FactOrFiction")?2:!strcmp(name,"HigherLower")?3:
+                     !strcmp(name,"AllThatApply")?4:!strcmp(name,"PointStealer")?5:0;
             }
         }
         auto call=*c;auto* prev=g_active_ctx;g_active_ctx=&call;

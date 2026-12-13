@@ -15,34 +15,38 @@
 
 namespace studio::pack {
 QString classicTitle(const QString &type, const QString &language) {
-    struct Titles { const char *rank, *fact, *higher; };
+    struct Titles { const char *rank, *fact, *higher, *multiple, *steal; };
     static const QMap<QString, Titles> names{
-        {"en", {"Top Rank", "Fact or Fiction", "Higher Lower"}},
-        {"pl", {"Wysoko notowani", "Fakt czy fikcja", "Przegrany odpada"}},
-        {"de", {"Rangliste", "Fakt oder Fiktion", "Höher oder tiefer"}},
-        {"fr", {"Classement", "Vrai ou faux", "Plus ou moins"}},
-        {"es", {"Clasificación", "Verdadero o falso", "Mayor o menor"}},
-        {"it", {"Classifica", "Vero o falso", "Più o meno"}},
-        {"pt", {"Classificação", "Verdadeiro ou falso", "Maior ou menor"}},
-        {"pt-BR", {"Ranking", "Verdade ou mentira", "Maior ou menor"}},
-        {"nl", {"Ranglijst", "Feit of fictie", "Hoger of lager"}},
-        {"sv", {"Topplistan", "Sant eller falskt", "Högre eller lägre"}},
-        {"da", {"Toplisten", "Sandt eller falsk", "Højere eller lavere"}},
-        {"no", {"Topplisten", "Sant eller usant", "Høyere eller lavere"}},
-        {"fi", {"Kärkisijat", "Totta vai tarua", "Enemmän vai vähemmän"}},
-        {"cs", {"Žebříček", "Pravda, nebo lež", "Více, nebo méně"}},
-        {"hr", {"Poredak", "Istina ili laž", "Više ili manje"}},
-        {"hu", {"Rangsor", "Igaz vagy hamis", "Több vagy kevesebb"}},
-        {"el", {"Κατάταξη", "Σωστό ή λάθος", "Πάνω ή κάτω"}},
-        {"ru", {"Рейтинг", "Правда или вымысел", "Больше или меньше"}},
-        {"uk", {"Рейтинг", "Правда чи вигадка", "Більше чи менше"}},
-        {"tr", {"Sıralama", "Doğru mu yanlış mı", "Daha çok mu daha az mı"}},
-        {"ja", {"ランキング", "ホントかウソか", "多いのはどっち？"}},
-        {"zh", {"排行榜", "是真是假", "比大小"}},
-        {"ko", {"순위 맞히기", "진실 혹은 거짓", "어느 쪽이 더 클까?"}},
+        {"en", {"Top Rank", "Fact or Fiction", "Higher Lower", "All That Apply", "Point Stealer"}},
+        {"pl", {"Wysoko notowani", "Fakt czy fikcja", "Przegrany odpada", "Wszystko w temacie", "Łowca punktów"}},
+        {"de", {"Rangliste", "Fakt oder Fiktion", "Höher oder tiefer", "Alles, was zutrifft", "Punkteklau"}},
+        {"fr", {"Classement", "Vrai ou faux", "Plus ou moins", "Toutes les bonnes réponses", "Voleur de points"}},
+        {"es", {"Clasificación", "Verdadero o falso", "Mayor o menor", "Todas las correctas", "Ladrón de puntos"}},
+        {"it", {"Classifica", "Vero o falso", "Più o meno", "Tutte le risposte corrette", "Ruba punti"}},
+        {"pt", {"Classificação", "Verdadeiro ou falso", "Maior ou menor", "Todas as corretas", "Ladrão de pontos"}},
+        {"pt-BR", {"Ranking", "Verdade ou mentira", "Maior ou menor", "Todas as corretas", "Rouba-pontos"}},
+        {"nl", {"Ranglijst", "Feit of fictie", "Hoger of lager", "Alle juiste antwoorden", "Puntendief"}},
+        {"sv", {"Topplistan", "Sant eller falskt", "Högre eller lägre", "Alla rätta svar", "Poängtjuven"}},
+        {"da", {"Toplisten", "Sandt eller falsk", "Højere eller lavere", "Alle rigtige svar", "Pointtyven"}},
+        {"no", {"Topplisten", "Sant eller usant", "Høyere eller lavere", "Alle riktige svar", "Poengtyven"}},
+        {"fi", {"Kärkisijat", "Totta vai tarua", "Enemmän vai vähemmän", "Kaikki oikeat vastaukset", "Pistevaras"}},
+        {"cs", {"Žebříček", "Pravda, nebo lež", "Více, nebo méně", "Všechny správné odpovědi", "Zloděj bodů"}},
+        {"hr", {"Poredak", "Istina ili laž", "Više ili manje", "Svi točni odgovori", "Kradljivac bodova"}},
+        {"hu", {"Rangsor", "Igaz vagy hamis", "Több vagy kevesebb", "Minden helyes válasz", "Pontrabló"}},
+        {"el", {"Κατάταξη", "Σωστό ή λάθος", "Πάνω ή κάτω", "Όλες οι σωστές απαντήσεις", "Κλέφτης πόντων"}},
+        {"ru", {"Рейтинг", "Правда или вымысел", "Больше или меньше", "Все верные ответы", "Похититель очков"}},
+        {"uk", {"Рейтинг", "Правда чи вигадка", "Більше чи менше", "Усі правильні відповіді", "Викрадач балів"}},
+        {"tr", {"Sıralama", "Doğru mu yanlış mı", "Daha çok mu daha az mı", "Tüm doğru cevaplar", "Puan hırsızı"}},
+        {"ja", {"ランキング", "ホントかウソか", "多いのはどっち？", "正解をすべて選ぼう", "ポイント争奪戦"}},
+        {"zh", {"排行榜", "是真是假", "比大小", "选出所有正确答案", "抢分大战"}},
+        {"ko", {"순위 맞히기", "진실 혹은 거짓", "어느 쪽이 더 클까?", "정답 모두 고르기", "점수 빼앗기"}},
     };
     const auto code = languageCode(language);
     const auto title = names.value(code, names.value(code.section('-', 0, 0), names.value("en")));
+    if (type == "AllThatApply")
+        return QString::fromUtf8(title.multiple);
+    if (type == "PointStealer")
+        return QString::fromUtf8(title.steal);
     return QString::fromUtf8(type == "TopRank" ? title.rank : type == "HigherLower" ? title.higher : title.fact);
 }
 

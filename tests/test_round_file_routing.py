@@ -43,13 +43,16 @@ class RoundFileRoutingTest(unittest.TestCase):
     def test_quiz_tv_intro_plays_once_and_falls_back_on_error_or_timeout(self):
         source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
         bridge = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', source, re.S)[1]
+        header = (Path(__file__).resolve().parents[1] / "studio/src/classic_round.h").read_text(encoding="utf-8")
+        shared = re.search(r'(local function playBumper.*?)[)]lua"', header, re.S)[1]
+        bridge = shared + "\n" + bridge
         for mode in ("play", "error", "timeout", "missing", "stalled"):
             with self.subTest(mode=mode):
                 lua = LuaRuntime()
                 lua.globals().mode = mode
                 lua.execute("""
                   themes = {p150_music='music'}
-                  suffix = 'PS'
+                  suffix, withMedia = 'PS', true
                   tick, fallback, brief = 0, 0, 0
                   function GetTimeNow() return tick end
                   function GetTimeDifferenceSecondsNow(t) return tick-t end
@@ -92,6 +95,63 @@ class RoundFileRoutingTest(unittest.TestCase):
                     assert(brief==0 and fallback==1)
                   end
                 """)
+
+    def test_quiz_tv_discs_with_and_without_recordings(self):
+        src = Path(__file__).resolve().parents[1] / "studio/src"
+        shared = re.search(r'(local function playBumper.*?)[)]lua"', (src / "classic_round.h").read_text(encoding="utf-8"), re.S)[1]
+        adapter = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', (src / "pack_builder.cpp").read_text(encoding="utf-8"), re.S)[1]
+        for suffix, name in (("ATA", "AllThatApply"), ("PS", "PointStealer")):
+            for media in (True, False):
+                with self.subTest(name=name, media=media):
+                    lua = LuaRuntime()
+                    lua.globals().suffix = suffix
+                    lua.globals().expected = name
+                    lua.globals().withMedia = media
+                    lua.execute("""
+                      local function noop() end
+                      titleKey, themes, time = "BC150_" .. expected, {}, 0
+                      function IncludeScript(key, value, elapsed)
+                        if key == "@buzz-port/disc" then
+                          assert(value == expected or value == "")
+                          borrowed = value ~= ""
+                          return true
+                        elseif key == "@buzz-port/caption" then
+                          assert(borrowed and (value == "localized" or value == ""))
+                          caption = value
+                          return true
+                        end
+                      end
+                      RoundBumperOverlays = {Rounds={default={FastestFingerFirst={}}}}
+                      RoundBumpers = {Initialise=function(_,_,k) assert(k == titleKey) end,
+                        StartRoundBumper=noop, ResetBumpers=noop, EndRoundBumpers=function() ended=true end}
+                      SetTheme = {BrandingPanels={Add=noop,Remove=noop},SetNewTheme=noop}
+                      Scene3d = {RemoveModelFromGroup=noop}
+                      Icon = {SetCurrentScene2d=noop}
+                      Mix_Studio = {SetCamera=noop}
+                      ModelAnimation = {StartAnimation=noop}
+                      Text = {GetTextFromNamedString=function(k) assert(k == titleKey); return "localized" end}
+                      Video = {SetScreensToFmv=error, SetScreensToOff=error,
+                        OpenStreamLocalised=function(i,m) assert(m=="BQC-MX_Default_"..suffix..".sdi"); opened=true end,
+                        PlayStream=noop, IsStreamDisplaying=function() return true end,
+                        IsStreamPlaying=function() return time < 3 end, IsStreamErrored=noop,
+                        CloseStream=function() closed=true end}
+                      function GetTimeNow() return time end
+                      function GetTimeDifferenceSecondsNow(t) return time-t end
+                      WaitSeconds, DoRoundIntroduction, ResumePauseMenuOverUnsafePeriod = noop, error, noop
+                      function DoBriefRoundIntroduction() assert(ended); brief=true end
+                      CameraAngles={InitCameraAngles=noop}
+                    """)
+                    lua.execute(shared + "\n" + adapter)
+                    lua.execute("""
+                      local co = coroutine.create(function() DoRoundIntroduction(expected) end)
+                      while coroutine.status(co) ~= "dead" do
+                        assert(coroutine.resume(co))
+                        time=time+1
+                        assert(time<10)
+                      end
+                      assert(time>=6 and not borrowed and caption=="" and brief)
+                      assert((opened and closed or false) == withMedia)
+                    """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
         source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")

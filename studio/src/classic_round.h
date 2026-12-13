@@ -165,28 +165,60 @@ function RunIteration()
   CloseIteration()
 end
 
-local function playBumper(theme)
-  IncludeScript('RoundBumperOverlays')
-  local r = RoundBumperOverlays.Rounds.default.FastestFingerFirst
-  SetTheme.BrandingPanels.Add()
-  RoundBumpers.Initialise(r.model,r.anim,titleKey,r.buttonTexture,r.centreDiscAnim,r.textAnim,0,1)
-  local native = IncludeScript('@buzz-port/disc',mode)
-  local caption
-  if native then
-    SetTheme.SetNewTheme(theme,false)
-    RoundBumpers.StartRoundBumper()
-    -- The retail caption is modelled geometry. Keep the disc and the
-    -- particle pass. The translated title has its own animation.
-    Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP',r.model)
-    Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP','MO.RB_TEXT_DUMMY')
-    Mix_Studio.SetCamera('CA.CAM_RB_TITLE_CAM_A')
-    ModelAnimation.StartAnimation('CA.CAM_RB_TITLE_CAM_A','CA.CAM_RB_TITLE_CAM_A.RB_TITLE_CAM_A.ANIM')
-    ModelAnimation.StartAnimation('CAM_RB_TITLE_CAM_A','CAM_RB_TITLE_CAM_A.AN.RB_TITLE_CAM_A')
+function startScript()
+  local env = getfenv(play)
+  local factory = setmetatable({coroutine = {create = function(fn) return fn end}}, {__index = env})
+  setfenv(play, factory)
+  play()
+  setfenv(play, env)
+  local loop = setfenv(assert(factory.coroutineScript), env)
+  coroutineScript = coroutine.create(function()
+    DoStandardPreIntroMultiplayerRoundSetup(nil, GetCurrentRoundInGame()==1)
+    GLOBAL_RoundName = 'PointsBuilder'
+    ResumePauseMenuOverUnsafePeriod()
+    local theme = mode == 'TopRank' and 'FastestFingerFirst' or
+                  mode == 'HigherLower' and 'Eliminator' or 'OnTheSpot'
+    playBumper(theme,mode,titleKey,titleText,movie)
+    DoBriefRoundIntroduction()
+    SetTheme.SetNewTheme(theme,true)
+    CameraAngles.InitCameraAngles()
+    DoStandardPostIntroMultiplayerRoundSetup()
+    if CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
+    -- RoundEnd leaves the big monitor active after a score presentation.
     Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
-  else
-    RoundBumpers.EndRoundBumpers()
-    SetTheme.BrandingPanels.Remove()
+    loop()
+  end)
+end
+)lua";
+
+// Shared by the classic and Quiz TV round entry points.
+constexpr char roundBumperScript[] = R"lua(
+local function playBumper(theme,mode,titleKey,titleText,movie)
+  local native = false
+  if RoundBumpers and SetTheme and SetTheme.BrandingPanels then
+    IncludeScript('RoundBumperOverlays')
+    local r = RoundBumperOverlays.Rounds.default.FastestFingerFirst
+    SetTheme.BrandingPanels.Add()
+    RoundBumpers.Initialise(r.model,r.anim,titleKey,r.buttonTexture,r.centreDiscAnim,r.textAnim,0,1)
+    native = IncludeScript('@buzz-port/disc',mode)
+    if not native then
+      RoundBumpers.EndRoundBumpers()
+      SetTheme.BrandingPanels.Remove()
+    else
+      SetTheme.SetNewTheme(theme,false)
+      RoundBumpers.StartRoundBumper()
+      -- The retail caption is modelled geometry. Keep the disc and the
+      -- particle pass. The translated title has its own animation.
+      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP',r.model)
+      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP','MO.RB_TEXT_DUMMY')
+      Mix_Studio.SetCamera('CA.CAM_RB_TITLE_CAM_A')
+      ModelAnimation.StartAnimation('CA.CAM_RB_TITLE_CAM_A','CA.CAM_RB_TITLE_CAM_A.RB_TITLE_CAM_A.ANIM')
+      ModelAnimation.StartAnimation('CAM_RB_TITLE_CAM_A','CAM_RB_TITLE_CAM_A.AN.RB_TITLE_CAM_A')
+      Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
+    end
   end
+  if not native and movie == '' then return false end
+  local caption, played
   local start = GetTimeNow()
   local function tick()
     local elapsed = GetTimeDifferenceSecondsNow(start)
@@ -202,18 +234,18 @@ local function playBumper(theme)
   if movie ~= '' then
     -- The SDI carries the localized voice mix. Only the fallback needs video.
     if not native then Video.SetScreensToFmv() end
-    Video.OpenStreamLocalised(0,movie)
+    Video.OpenStreamLocalised(0, movie)
     Video.PlayStream(0)
     local shown = false
     while not Video.IsStreamErrored(0) do
       if Video.IsStreamDisplaying(0) then shown = true end
       if shown and not Video.IsStreamPlaying(0) then break end
-      if GetTimeDifferenceSecondsNow(start) > (shown and 35 or 5) then break end
+      if GetTimeDifferenceSecondsNow(start) > (shown and 45 or 5) then shown = false break end
       tick()
     end
+    played = shown and not Video.IsStreamErrored(0)
     Video.CloseStream(0)
     if not native then Video.SetScreensToOff() end
-    coroutine.yield()
   end
   if native then
     while GetTimeDifferenceSecondsNow(start) < 6 do tick() end
@@ -223,30 +255,6 @@ local function playBumper(theme)
     RoundBumpers.EndRoundBumpers()
     SetTheme.BrandingPanels.Remove()
   end
-end
-
-function startScript()
-  local env = getfenv(play)
-  local factory = setmetatable({coroutine = {create = function(fn) return fn end}}, {__index = env})
-  setfenv(play, factory)
-  play()
-  setfenv(play, env)
-  local loop = setfenv(assert(factory.coroutineScript), env)
-  coroutineScript = coroutine.create(function()
-    DoStandardPreIntroMultiplayerRoundSetup(nil, GetCurrentRoundInGame()==1)
-    GLOBAL_RoundName = 'PointsBuilder'
-    ResumePauseMenuOverUnsafePeriod()
-    local theme = mode == 'TopRank' and 'FastestFingerFirst' or
-                  mode == 'HigherLower' and 'Eliminator' or 'OnTheSpot'
-    playBumper(theme)
-    DoBriefRoundIntroduction()
-    SetTheme.SetNewTheme(theme,true)
-    CameraAngles.InitCameraAngles()
-    DoStandardPostIntroMultiplayerRoundSetup()
-    if CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
-    -- RoundEnd leaves the big monitor active after a score presentation.
-    Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
-    loop()
-  end)
+  return native or played
 end
 )lua";

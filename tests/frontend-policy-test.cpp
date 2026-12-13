@@ -125,6 +125,18 @@ int main(){
         write32(0x10008,0x20010);write32(0x3400c,0);vm_base[0x34010]=0;
         assert(invoke(Target::disc) && buzz_caption::snapshot().title.empty());
         for(unsigned i=0;i<131072;i++)assert(face[i]==42);
+        unsigned previous=0;
+        for(const char* type:{"AllThatApply","PointStealer"}){
+            write32(0x3400c,uint32_t(strlen(type)));memcpy(vm_base+0x34010,type,strlen(type)+1);
+            assert(invoke(Target::disc) && face[0]==255);
+            constexpr unsigned center=(64*128+64)*8;
+            const unsigned color=face[center+2]+256u*face[center+3];
+            assert(color!=previous);
+            previous=color;
+            write32(0x3400c,0);vm_base[0x34010]=0;
+            assert(invoke(Target::disc));
+            for(unsigned i=0;i<131072;i++)assert(face[i]==42);
+        }
         write32(0x10008,0x20008);
     }
     const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind){

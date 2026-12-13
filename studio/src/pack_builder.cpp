@@ -497,21 +497,21 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
     // follow the title's 19 types.
     if (allThatApply)
         lua += QStringLiteral(
-            "AddRoundType(20, 'AllThatApply', 'RoundNameAllThatApply', 10, 'BuzzAllThatApplyRoundStart',\n"
+            "AddRoundType(20, 'AllThatApply', 'BC%2_AllThatApply', 10, 'BuzzAllThatApplyRoundStart',\n"
             "  'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'AllThatApply', 'Normal',\n"
             "  %1, 'MusicStartAllBP',\n"
             "  '802442203', 8, 0, 1, 0, 2, 1, 2)\n")
-                   .arg(roundMedia ? "'BQC-BL_ATA'" : "RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint");
+                   .arg(roundMedia ? "'BQC-BL_ATA'" : "RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint").arg(number);
     if (pictureAnswers)
         // Numeric argument 16 is the minimum contestant count (round type
         // offset 0xec in EU 1.02). The stock Mix requires three. Our picture
         // round can steal from one rival; with 3 the planner drops this slot
         // entirely from an otherwise valid two-buzzer match.
         lua += QStringLiteral(
-            "AddRoundType(21, 'PointStealer', 'RoundNamePointStealer', 27, '%1',\n"
+            "AddRoundType(21, 'PointStealer', 'BC%3_PointStealer', 27, '%1',\n"
             "  'RoundPlanNonAsset', 'AnswerOrderUNSHUFFLED', 'PointsBased', 'PointStealer', 'Normal',\n"
             "  %2, 'MusicStartPS', '802442209', 8, 0, 2, 0, 2, 1, 3)\n")
-                   .arg(PictureRoundWrapper, roundMedia ? "'BQC-BL_PS'" : "RoundThemeTuneNames.PointStealer");
+                   .arg(PictureRoundWrapper, roundMedia ? "'BQC-BL_PS'" : "RoundThemeTuneNames.PointStealer").arg(number);
     QStringList fixed, optional;
     int id = 21;
     for (const auto &name : classicNames) {
@@ -561,10 +561,8 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
     lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
     return lua.toUtf8();
 }
-// Use the localised FMV stream from Quiz World's Frontend1. The pre-intro
-// setup has already selected the picture sheet. Leave the question loop and
-// post-intro setup to the retail scripts. A failed stream must not stall play.
-QByteArray quizTvIntro(const QByteArray &suffix, const QMap<int, RoundFiles> &files) {
+// Keep the subject-specific movie for audio and the non-native video path.
+QByteArray quizTvIntro(const QByteArray &suffix, const QMap<int, RoundFiles> &files, int number, bool media) {
     QByteArray lua = "local themes = {\n";
     for (const auto &f : files) {
         const auto theme = quizTvTheme(f);
@@ -572,34 +570,24 @@ QByteArray quizTvIntro(const QByteArray &suffix, const QMap<int, RoundFiles> &fi
             if (!file.isEmpty())
                 lua += "  ['" + file.toLatin1() + "'] = '" + theme + "',\n";
     }
-    lua += "}\nlocal suffix = '" + suffix + "'\n";
-    return lua + R"lua(
+    lua += "}\nlocal suffix = '" + suffix + "'\nlocal withMedia = " +
+           (media ? "true" : "false") + "\nlocal titleKey = 'BC" + QByteArray::number(number) + "_" +
+           (suffix == "ATA" ? AllThatApplyType : PictureAnswersType).toLatin1() + "'\n";
+    return lua + roundBumperScript + R"lua(
 local function playQuizTvIntro()
-  if not (Video and Video.SetScreensToFmv and Video.SetScreensToOff and
-          Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
-          Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored and
-          GetTimeNow and GetTimeDifferenceSecondsNow) then return false end
-  local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
-  local theme = themes[string.lower(file or '')] or 'Default'
-  local movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
-  Video.SetScreensToFmv()
-  Video.OpenStreamLocalised(0, movie)
-  Video.PlayStream(0)
-  local start = GetTimeNow()
-  local shown = false
-  while not Video.IsStreamErrored(0) do
-    if Video.IsStreamDisplaying(0) then shown = true end
-    if shown and not Video.IsStreamPlaying(0) then break end
-    if GetTimeDifferenceSecondsNow(start) > (shown and 45 or 5) then
-      shown = false
-      break
-    end
-    coroutine.yield()
+  local multiple = suffix == 'ATA'
+  local round = multiple and 'AllThatApply' or 'PointStealer'
+  local studio = multiple and 'BoilingPoint' or 'PointStealerMix'
+  local movie = ''
+  if withMedia and Video and Video.SetScreensToFmv and Video.SetScreensToOff and
+     Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
+     Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored then
+    local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+    local theme = themes[string.lower(file or '')] or 'Default'
+    movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
   end
-  local ok = shown and not Video.IsStreamErrored(0)
-  Video.CloseStream(0)
-  Video.SetScreensToOff()
-  return ok
+  local title = Text and Text.GetTextFromNamedString(titleKey)
+  return playBumper(studio,round,titleKey,title,movie)
 end
 local originalIntro = DoRoundIntroduction
 if originalIntro then
@@ -1538,15 +1526,15 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                      notes + "}\nlocal movie = '" + media.value(type).movie.toLatin1() +
                                      "'\nlocal titleKey = 'BC" +
                                      QByteArray::number(request.number) + "_" + type.toLatin1() +
-                                     "'\nlocal titleText = Text.GetTextFromNamedString(titleKey)\n" + classicScript);
+                                     "'\nlocal titleText = Text.GetTextFromNamedString(titleKey)\n" + roundBumperScript + classicScript);
             }
         }
         if (hasAllThatApply)
             entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu", allThatApplyStartScript(
-                request.includeQuizTvRoundMedia ? quizTvIntro("ATA", files) : QByteArray()));
+                quizTvIntro("ATA", files, request.number, request.includeQuizTvRoundMedia)));
         if (!pictureAnswerQuestions.isEmpty())
             entries << qMakePair(language + "/SCRIPTS/" + PictureRoundWrapper.toLower() + ".clu",
-                                 pictureRoundStartScript(request.includeQuizTvRoundMedia ? quizTvIntro("PS", files) : QByteArray()));
+                                 pictureRoundStartScript(quizTvIntro("PS", files, request.number, request.includeQuizTvRoundMedia)));
         for (auto it = quizTvScripts.cbegin(); it != quizTvScripts.cend(); ++it)
             entries << qMakePair(language + "/SCRIPTS/" + it.key(), it.value());
         registration << Call{{"IncludeScript"}, {"Generated/AddPackInfo"}};
@@ -1569,7 +1557,12 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             {games["4p"], request.document.title},
             {games["8p"], request.document.title}};
         extra << ownTexts;
-        for (const auto &type : classic.keys()) {
+        auto bumperTypes = classic.keys();
+        if (hasAllThatApply)
+            bumperTypes << AllThatApplyType;
+        if (!pictureAnswerQuestions.isEmpty())
+            bumperTypes << PictureAnswersType;
+        for (const auto &type : bumperTypes) {
             const QString title = classicTitle(type, code);
             extra << qMakePair(QString("BC%1_").arg(request.number) + type, title);
         }
