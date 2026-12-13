@@ -65,7 +65,7 @@ local function judge(mode)
   if rank then
     for i=1,4 do key[i] = GetShuffledAnswerIndex(i) end
   end
-  local title = label(165,compare and 105 or 125,rank and 'Top Rank' or compare and 'Higher Lower' or 'Fact or Fiction')
+  local title = label(165,compare and 358 or 125,titleText)
   local timer = label(305,410,' ')
   local players = collect(rank,rank and 30 or 15,timer)
   Text.RemoveText(timer)
@@ -84,7 +84,6 @@ local function judge(mode)
     elseif compare then eliminated[i] = true end
   end
   if compare then step = step + 1 end
-  local result = {}
   for i,p in pairs(players) do
     local points = 0
     if rank then
@@ -94,16 +93,17 @@ local function judge(mode)
       points = compare and ({50,75,100,150})[step] or 100
     end
     SetContestantIterationScore(i,points)
-    result[i] = label(165,265+i*32,GetContestantName(i)..'  '..table.concat(p.order,' ')..'   +'..points)
+    UI_AvatarInterface.DoBuzzingFlipOn(i,points,'+')
   end
   if survivors == 0 or step == 4 then eliminated,step = {},0 end
-  UI_AvatarInterface.SynchronizeAllScores()
-  UI_AvatarInterface.UpdateRankings()
   local answer = rank and table.concat(key,' > ') or Text.DEBUGGetAnswerText(key[1])
-  local reveal = label(165,compare and 105 or 125,answer..'  '..note)
+  local reveal = label(165,compare and 358 or 125,answer..'  '..note)
   WaitSeconds(note == '' and 3 or 6)
   Text.RemoveText(reveal)
-  for _,h in pairs(result) do Text.RemoveText(h) end
+  for i in pairs(players) do UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  WaitSeconds(0.35)
+  UI_AvatarInterface.SynchronizeAllScores()
+  UI_AvatarInterface.UpdateRankings()
 end
 
 function RunIteration()
@@ -176,7 +176,27 @@ function startScript()
     DoStandardPreIntroMultiplayerRoundSetup(nil, GetCurrentRoundInGame()==1)
     GLOBAL_RoundName = 'PointsBuilder'
     ResumePauseMenuOverUnsafePeriod()
+    if movie ~= '' then
+      Video.SetScreensToFmv()
+      Video.OpenStreamLocalised(0,movie)
+      Video.PlayStream(0)
+      local start,shown = GetTimeNow(),false
+      while not Video.IsStreamErrored(0) do
+        if Video.IsStreamDisplaying(0) then shown = true end
+        if shown and not Video.IsStreamPlaying(0) then break end
+        if GetTimeDifferenceSecondsNow(start) > (shown and 35 or 5) then break end
+        coroutine.yield()
+      end
+      Video.CloseStream(0)
+      Video.SetScreensToOff()
+      coroutine.yield()
+    end
     DoBriefRoundIntroduction()
+    if SetTheme and SetTheme.SetNewTheme then
+      local theme = mode == 'TopRank' and 'FastestFingerFirst' or
+                    mode == 'HigherLower' and 'Eliminator' or 'OnTheSpot'
+      SetTheme.SetNewTheme(theme,true)
+    end
     CameraAngles.InitCameraAngles()
     DoStandardPostIntroMultiplayerRoundSetup()
     if CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end

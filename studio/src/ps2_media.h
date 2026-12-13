@@ -10,8 +10,10 @@ namespace studio {
 QString ps2DiscFile(const QString &root, const QString &path);
 namespace pack { class Archive; }
 std::unique_ptr<pack::Archive> openPs2Archive(const QString &source, const QString &path);
+QString ps2RoundAudio(pack::Archive &archive, const QString &entry);
 bool hasPs2Music(const Question &question);
 void recoverPs2Music(QVector<Question> &questions, QStringList &warnings, const std::atomic_bool *cancel = nullptr);
+void recoverClassicNarrations(QVector<Question> &questions, const std::atomic_bool *cancel);
 bool hasPs2Narration(const Question &question);
 QString recoverPs2Narration(const Question &question);
 struct Ps2Media {

@@ -119,6 +119,10 @@ int main(){
     assert(resolve("BuzzClassicFactOrFiction.clu",0xffff,6,4097)==4097);
     assert(resolve("BuzzClassicHigherLower.clu",0xffff,6,4097)==4097);
     assert(resolve("BuzzAllThatApplyRoundStart.clu",312,6,312)==312);
+    assert(resolve("BCL-MX_TR.sdi",0xffff,15,4097)==4097);
+    assert(resolve("BCL-BL_WSO.rsf",0xffff,8,4097)==4097);
+    assert(resolve("BCL-MX_FOF.sdi",0xffff,15,4097)==4097);
+    assert(resolve("BCL-MX_FC.sdi",0xffff,5,0)==0xffff);
     assert(resolve("BQC-MX_music_ATA.sdi",0xffff,15,4097)==4097);
     assert(resolve("BQC-MX_Default_PS.sdi",0xffff,15,4097)==4097);
     assert(resolve("BQC-RB_music_ATA.sdi",0xffff,5,4097)==4097);

@@ -1380,10 +1380,24 @@ class BuilderTest final : public QObject {
         QVERIFY(counts["TopRank"] > 400);
         QVERIFY(counts["FactOrFiction"] > 40);
         QVERIFY(counts["HigherLower"] > 700);
+        int comparisonVoices = 0;
+        for (const auto &q : req.document.questions)
+            if (q.classicRound() == "HigherLower" && q.localized().contains("source_speech"))
+                ++comparisonVoices;
+        QVERIFY(comparisonVoices > 700);
         const auto result = studio::buildPack(req);
         QVERIFY2(result.ok(), qPrintable(result.error));
         QVERIFY(result.pictures > 427);
         Archive pack(result.path);
+        for (QString code : {"TR", "FOF", "WSO"}) {
+            validateSdi(pack.read("POL/VIDEO/BCL-MX_" + code + ".sdi"));
+            QVERIFY(pack.entries.contains("Global/AUDIO/MUSIC/STREAMED/BCL-BL_" + code + ".rsf"));
+        }
+        validateSdi(pack.read("POL/CLASSIC/TR/1/intro.sdi"));
+        validateSdi(pack.read("POL/CLASSIC/WSO/1/intro.sdi"));
+        validateRsfSpeech(pack.read("POL/CLASSIC/TR/1/902351700_001.rsf"));
+        validateRsfSpeech(pack.read("POL/CLASSIC/FOF/1/7900074682.rsf"));
+        validateRsfSpeech(pack.read("POL/CLASSIC/WSO/1/902351600_001.rsf"));
         const auto sheet = pack.read("POL/QUESTIONASSETS/VIDEO/pics001.sdi");
         validateSdi(sheet);
         QVERIFY(qFromBigEndian<quint32>(sheet.constData() + 40) > 2048);
@@ -1397,6 +1411,40 @@ class BuilderTest final : public QObject {
         for (const auto count : counts)
             QCOMPARE(count, 0);
     }
+    void localPolishMasterQuizPresentation() {
+        const auto disc = qEnvironmentVariable("BUZZ_TEST_POLISH_MASTER_ISO");
+        const auto model = qEnvironmentVariable("BUZZ_TEST_POLISH_QW_TEMPLATE");
+        if (disc.isEmpty() || model.isEmpty())
+            QSKIP("Requires the user's Polish Master Quiz ISO and Quiz World template");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        req.templatePath = model;
+        req.document = {};
+        req.document.title = "Master Quiz";
+        req.document.language = "pl";
+        const auto imported = studio::importLegacy(disc, "pl");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        int ordinary = 0, ranked = 0;
+        for (auto q : imported.document.questions) {
+            if (!q.problems().isEmpty() || !q.sourceMedia().isEmpty())
+                continue;
+            if (q.classicRound() == "TopRank" ? ++ranked > 6 : ++ordinary > 48)
+                continue;
+            q.subjectId = 175;
+            q.categoryId = 216;
+            req.document.questions << q;
+        }
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive pack(result.path);
+        validateSdi(pack.read("POL/VIDEO/BCL-MX_TR.sdi"));
+        validateSdi(pack.read("POL/CLASSIC/TR/1/intro.sdi"));
+        validateRsfSpeech(pack.read("POL/CLASSIC/TR/1/90000150000.rsf"));
+        validateRsfSpeech(pack.read("POL/CLASSIC/TR/1/90000150001.rsf"));
+        QVERIFY(!pack.entries.contains("POL/CLASSIC/TR/1/90001500000.rsf"));
+    }
+
     void classicRoundsSurviveBuildAndImport() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
@@ -1431,6 +1479,8 @@ class BuilderTest final : public QObject {
         QCOMPARE(result.rounds, 4);
         Archive archive(result.path);
         const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        const auto sheet = archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi");
+        QCOMPARE(u32(sheet, 52, true), 3u); // blank, one pair, decoder flush
         const auto imported = studio::importBuzz(result.path, "en", true);
         QVERIFY2(imported.ok(), qPrintable(imported.error));
         QMap<QString, studio::Question> found;
@@ -2371,5 +2421,5 @@ class BuilderTest final : public QObject {
         QCOMPARE(QImage(question.image), frame);
     }
 };
-QTEST_GUILESS_MAIN(BuilderTest)
+QTEST_MAIN(BuilderTest)
 #include "builder_test.moc"

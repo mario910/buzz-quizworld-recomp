@@ -411,8 +411,27 @@ a Lua round controller and `GENERATED/classic.json` for recovering explanations.
 The four-answer file layout reserves the last two fields of binary questions.
 Use a recomp build with the corresponding route support.
 
-The controller uses Quiz World's stage and presentation assets. The original
-PS2 and PSP intro sequences, voiceovers and scoring engines are not included.
+Studio renders a spinning disc, icon and English or Polish title into a local
+SDI movie for each of the three rounds. This requires FFmpeg and a Quiz World
+template with an SDI movie header. The stage uses existing blue, purple and
+green Quiz World themes. The native player panels show each score change.
+
+Keep the imported source disc available during export. Studio looks for
+localized PS2 Mega, Hollywood and Schools round media or the PSP Top Rank
+movie and music on discs with DATA or DATA2 folders. It stores original
+presentations and available speech takes converted to Quiz World formats
+under `<LANG>/CLASSIC/<TR|FOF|WSO>/<source number>/`. The new disc animation
+plays with the first matching host take and the round loop. When several
+sources supply the same round, a dedicated movie takes precedence over a
+Mega Quiz interlude. Extra takes, instructions and available Fact or Fiction explanation
+recordings are kept in the archive. Schools Quiz has no dedicated Fact or
+Fiction music loop on the tested European disc, so its round uses the
+Quiz World music fallback. The game does not replay the original reaction scripts.
+
+Reimport PS2 questions to pick up question narration references for all three
+rounds. User-supplied speech takes priority. Higher Lower uses the RRI sound
+bank and the QQI take number. Missing takes leave the question text playable.
+
 Top Rank uses 50 points per correct placement plus 50 for the fastest perfect
 sequence. Fact or Fiction awards 100 points. These are port scoring choices.
 Higher Lower uses the four Mega Quiz values of 50, 75, 100 and 150. Quiz World

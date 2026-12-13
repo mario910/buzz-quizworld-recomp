@@ -1,4 +1,5 @@
 #include "ps2_media.h"
+#include <map>
 #include "disc_image.h"
 #include "pack_format.h"
 #include "media_tools.h"
@@ -28,7 +29,7 @@ struct Reference {
 
 Reference reference(const Question &q) {
     static const QRegularExpression container(
-        R"(^(?:([A-Z0-9_]+/[A-Z0-9_]+/VIDEOS\.PAK):(Videos/(pics[0-9]{3}|[0-9]{7})\.rsv)|(QVIDEOS\.PAK):(questionvideos/[A-Z0-9_-]+\.ipu)|(QIMAGES\.PAK):(questiondata/[A-Z0-9_-]+\.img))$)",
+        R"(^(?:([A-Z0-9_]+/[A-Z0-9_]+/(?:VIDEOS|V_[A-Z]{3})\.PAK):(Videos/(pics[0-9]{3}|[0-9]{7}|(?:BQ2_|BHW_|BZL-)RB_(?:WSO|TR|FOF)_[A-Z]{3})\.rsv)|(QVIDEOS\.PAK):(questionvideos/[A-Z0-9_-]+\.ipu)|(QIMAGES\.PAK):(questiondata/[A-Z0-9_-]+\.img))$)",
         QRegularExpression::CaseInsensitiveOption);
     const auto media = q.translations.isEmpty() ? q.extra["source_media"].toArray()
                                                  : q.localized()["source_media"].toArray();
@@ -379,6 +380,10 @@ QByteArray makePs2Ipu(const QByteArray &rsv, std::optional<int> pictureFrame, QB
     return makeIpu(rsv, pictureFrame ? QList<int>{*pictureFrame} : QList<int>{}, !pictureFrame, pcm);
 }
 
+QString ps2RoundAudio(pack::Archive &archive, const QString &entry) {
+    return saveVgp({readAsset(archive, entry)});
+}
+
 bool hasPs2Media(const Question &question) { return !reference(question).entry.isEmpty(); }
 namespace {
 QStringList musicEntries(const QJsonObject &ref) {
@@ -401,6 +406,29 @@ bool hasPs2Music(const Question &question) {
     return entries.size() <= 4 && std::all_of(entries.cbegin(), entries.cend(), [&](const QString &name) {
         return entry.match(name).hasMatch();
     });
+}
+
+void recoverClassicNarrations(QVector<Question> &questions, const std::atomic_bool *cancel) {
+    // One central directory per disc and locale, even for large question sets.
+    std::map<QPair<QString, QString>, std::unique_ptr<Archive>> opened;
+    for (auto &q : questions) {
+        if (q.classicRound().isEmpty() || !q.speech.isEmpty())
+            continue;
+        const auto ref = q.localized()["source_speech"].toObject();
+        const auto source = ref["archive"].toString();
+        const auto pack = ref["pack"].toString();
+        const auto name = ref["entry"].toString();
+        static const QRegularExpression allowedPack(R"(^([A-Z]{3})/\1SPEAK\.PAK$)");
+        static const QRegularExpression allowedName(R"(^Sound/6[0-9]{9}\.vgp$)");
+        if (!allowedPack.match(pack).hasMatch() || !allowedName.match(name).hasMatch() ||
+            !QFileInfo::exists(source))
+            continue;
+        checkCancelled(cancel);
+        auto &archive = opened[{source, pack}];
+        if (!archive)
+            archive = openPs2Archive(source, pack);
+        q.speech = ps2RoundAudio(*archive, name);
+    }
 }
 
 bool hasPs2Narration(const Question &question) {

@@ -159,7 +159,9 @@ class RoundFileRoutingTest(unittest.TestCase):
           IncludeScript, startScript = noop, noop
           ShowCountdownTimer, StopCountdownTimer, HideCountdownTimer = noop, noop, noop
           UpdateRankings, WaitSeconds = noop, noop
-          UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop}
+          UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop,
+            DoBuzzingFlipOn=function(i,n,sign) assert(sign=='+' and scores[i]==n) panels[i]=n end,
+            DoBuzzingFlipOff=function(i) assert(panels[i]==scores[i]) panels[i]=nil end}
           BuzzerSounds = {SetToNoButtons=noop}
           Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
                   SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
@@ -178,13 +180,14 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
         lua.execute(script + """
           function run(kind,a,b)
-            scores,now,input={},0,{a,b}
+            scores,panels,now,input={},{},0,{a,b}
             local task=coroutine.create(function() judge(kind) end)
             while coroutine.status(task)~="dead" do
               assert(coroutine.resume(task))
               now=now+1
               assert(now<40)
             end
+            assert(next(panels)==nil)
           end
           run('TopRank',{3,1,2,4},{3,3,2,1,4})
           assert(scores[1]==250 and scores[2]==100)

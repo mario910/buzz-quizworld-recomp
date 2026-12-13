@@ -187,7 +187,10 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
 // search between rounds. Its own manifest gives us the selected runtime
 // mount ID (not the DLC number). Only pin Studio scripts and the exact Quiz TV presentation files.
 // The resolver receives a resource-relative filename, without its directory.
-static bool quiz_tv_media(const char* name){
+static bool round_media(const char* name){
+    for(const char* file:{"bcl-mx_tr.sdi","bcl-mx_fof.sdi","bcl-mx_wso.sdi",
+                          "bcl-bl_tr.rsf","bcl-bl_fof.rsf","bcl-bl_wso.rsf"})
+        if(!strcmp(name,file))return true;
     if(!strcmp(name,"bqc-bl_ata.rsf") || !strcmp(name,"bqc-bl_ata_clock.rsf") ||
        !strcmp(name,"bqc-bl_ps.rsf"))return true;
     if(strncmp(name,"bqc-rb_",7) && strncmp(name,"bqc-mx_",7))return false;
@@ -211,7 +214,7 @@ void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_co
         name[i]=lower(vm_read8(h+0x400+i));
         if(!name[i])break;
     }
-    const bool media=quiz_tv_media(name);
+    const bool media=round_media(name);
     if(!media && vm_read32(h+0x508)!=6){resolve(c);return;}
     constexpr char prefix[]="generated/buzzroutes";
     unsigned manifest=0;

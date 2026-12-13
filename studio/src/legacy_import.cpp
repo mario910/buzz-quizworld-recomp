@@ -899,6 +899,17 @@ QHash<quint32, QJsonObject> bigQuizMedia(const QByteArray &rri, const QString &f
     return resources;
 }
 
+void attachClassicSpeech(Question &q, Source &source, const Set &set, qint64 number) {
+    const auto locale = QFileInfo(set.primary).baseName().toUpper().section("ROUND", 0, 0);
+    const auto pack = locale + "/" + locale + "SPEAK.PAK";
+    const auto entry = QStringLiteral("Sound/%1.vgp").arg(number);
+    if (!source.hasMedia(pack, entry))
+        return;
+    auto localized = q.localized();
+    localized["source_speech"] = QJsonObject{{"archive", source.path}, {"pack", pack}, {"entry", entry}};
+    q.translations[q.language] = localized;
+}
+
 // Hollywood's ADT omits the truth flag and even joins consecutive rows.
 // The companion QAK holds the type (5/6) and indexes the statement and
 // explanation in the UTF-16 STR. Schools also stores four blank answer rows.
@@ -932,6 +943,7 @@ bool importFacts(Source &source, const Set &set, Collector &c, const QString &ta
         q.correct = type - 5;
         finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", double(id)},
                    {"round_type", "FactOrFiction"}, {"explanation", lines.value(index + 1).trimmed()}}, {});
+        attachClassicSpeech(q, source, set, 6000000000LL + id);
         c.add(q, false);
     }
     return true;
@@ -1001,6 +1013,8 @@ void importTable(Source &source, const Set &set, Collector &c, const QString &ta
             media << ref;
         }
         finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", id}}, media);
+        if (ordered)
+            attachClassicSpeech(q, source, set, 6000000000LL + id.toUInt());
         if (c.add(q, !media.isEmpty()) && special && !ordered)
             ++c.adapted;
     }
@@ -1074,6 +1088,10 @@ void importPs2(Source &source, const Set &set, Collector &c) {
     auto locale = QFileInfo(set.primary).baseName().toUpper().section("ROUND", 0, 0);
     if (locale == "INE" || locale == "INF")
         locale = locale == "INE" ? "UK" : "FRA";
+    QByteArray qqi;
+    for (const auto &name : rounds.entries.keys())
+        if (name.endsWith("/" + locale + "/qqi.dat", Qt::CaseInsensitive))
+            qqi = rounds.read(name);
     const auto indexedMedia = bigQuizMedia(rri, folder, source.path, locale + '/' + locale + "SPEAK.PAK");
     const auto videos = folder + "/VIDEOS.PAK:Videos/";
     for (auto it = rounds.entries.cbegin(); it != rounds.entries.cend(); ++it) {
@@ -1232,6 +1250,20 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                 }
                 finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", r / 28}},
                        media);
+                // Unlike the asset table, QQI uses one-based row numbers.
+                const int index = u16(records, r);
+                if ((ordered || fact || pair) && index && qqi.size() >= 4 + 8 * index && quint32(index) <= u32(qqi, 0)) {
+                    const auto cue = u32(qqi, 4 + 8 * (index - 1));
+                    // Comparisons reuse short prompts. RRI selects the bank
+                    // and QQI selects a three-digit take within that bank.
+                    if (pair) {
+                        const auto bank = mediaRecord(mediaId);
+                        if (bank >= 0 && cue < 1000)
+                            attachClassicSpeech(q, source, set, 6000000000LL + u16(rri, bank) * 1000LL + cue);
+                    } else {
+                        attachClassicSpeech(q, source, set, 6900000000LL + cue);
+                    }
+                }
                 if (c.add(q, !media.isEmpty()) && special && !fact && !pair && !ordered)
                     ++c.adapted;
             }

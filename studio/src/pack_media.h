@@ -23,7 +23,8 @@ QByteArray previewAudioWave(const QString &path);
 void validateSdi(const QByteArray &bytes);
 void validateRsfSpeech(const QByteArray &bytes);
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
-                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages = nullptr);
+                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages = nullptr,
+                        bool trailingFrame = false);
 bool isMovieTemplate(const QByteArray &bytes);
 QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
                        const std::atomic_bool *cancel);

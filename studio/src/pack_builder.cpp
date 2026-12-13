@@ -1,5 +1,6 @@
 #include "pack_builder.h"
 #include "classic_round.h"
+#include "classic_media.h"
 #include "media_tools.h"
 #include "buzz_import.h"
 #include "disc_image.h"
@@ -7,11 +8,13 @@
 #include "pack_codec.h"
 #include "ps3_source.h"
 #include "psp_media.h"
+#include "ps2_media.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
 #include <QJsonArray>
@@ -361,7 +364,7 @@ QMap<QString, QByteArray> pointStealerScripts(const QString &source) {
                                          "Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV."));
     return out;
 }
-QByteArray movieHeaderSource(Archive &archive, const QString &language, std::atomic_bool *cancel) {
+QByteArray movieHeaderSource(Archive &archive, const QString &language, std::atomic_bool *cancel, bool required = true) {
     const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
     QByteArray movieTemplate;
     for (auto it = archive.entries.lowerBound(prefix);
@@ -375,7 +378,7 @@ QByteArray movieHeaderSource(Archive &archive, const QString &language, std::ato
             break;
         }
     }
-    if (movieTemplate.isEmpty())
+    if (required && movieTemplate.isEmpty())
         fail(QCoreApplication::translate(
             "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
     return movieTemplate;
@@ -472,7 +475,8 @@ QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files)
 const QStringList mixedPhaseOne{"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"};
 const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
 QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
-                           bool picturesEverywhere, bool roundMedia, const QMap<QString, int> &classic, int subjects) {
+                           bool picturesEverywhere, bool roundMedia, const QMap<QString, int> &classic, int subjects,
+                           const QMap<QString, ClassicMedia> &media) {
     QString lua = QStringLiteral(
         "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
         "IncludeScript('RoundThemeNames')\n");
@@ -506,10 +510,12 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         lua += QStringLiteral(
             "AddRoundType(%1, '%2', 'RoundName%2', 17, 'BuzzClassic%2',\n"
             "  '%3', '%4', 'PointsBased', 'Normal', 'Normal',\n"
-            "  RoundThemeTuneNames.PointBuilder, 'Music-Loop-PB', '802442208', %5, 0, 2, 0, 2, 1, 2)\n")
+            "  %6, 'Music-Loop-PB', '802442208', %5, 0, 2, 0, 2, 1, 2)\n")
                    .arg(id).arg(name, name == "HigherLower" ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
                                 name == "TopRank" ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
-                   .arg(name == "HigherLower" ? 8 : 6);
+                   .arg(name == "HigherLower" ? 8 : 6)
+                   .arg(media.value(name).loop.isEmpty() ? "RoundThemeTuneNames.PointBuilder" :
+                        "'" + media.value(name).loop + "'");
         (classic.value(name) == subjects ? fixed : optional) << name;
     }
     // Keep the retail six-round structure without redefining the shared DLC
@@ -1029,6 +1035,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             fail(QCoreApplication::translate("PackBuilder",
                                              "Wzmocnienie nagrań musi mieścić się w zakresie −24…24 dB."));
         report(5, QCoreApplication::translate("PackBuilder", "Kodowanie nagrań…"));
+        recoverClassicNarrations(questions, cancel);
         const auto sourceNarrationErrors = recoverPspNarrationsForBuild(questions, cancel);
         if (!sourceNarrationErrors.isEmpty()) {
             questions.removeIf([&](const Question &q) {
@@ -1200,8 +1207,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             report(73, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków…"));
             const auto sheet = language + "/QUESTIONASSETS/VIDEO/pics002.sdi";
             QHash<QString, QString> invalidImages;
+            const bool pairs = std::any_of(questions.cbegin(), questions.cend(), [](const Question &q) {
+                return q.classicRound() == "HigherLower";
+            });
             auto bytes = pictureSheet(archive.read(sheet), images, ffmpeg, cancel,
-                                      request.skipInvalid ? &invalidImages : nullptr);
+                                      request.skipInvalid ? &invalidImages : nullptr, pairs);
             if (!bytes.isEmpty())
                 entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics001.sdi", std::move(bytes));
             images.removeIf([&](const QString &path) { return invalidImages.contains(path); });
@@ -1479,6 +1489,16 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
         QVector<Call> registration{Call{{"IncludeScript"}, {"Generated/QuestionCategories"}}};
+        QMap<QString, ClassicMedia> media;
+        if (!classic.isEmpty() && !ffmpeg.isEmpty()) {
+            const auto model = movieHeaderSource(archive, language, cancel, false);
+            if (!model.isEmpty() && qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+                for (const auto &type : classic.keys()) {
+                    report(85, classicTitle(type, language));
+                    media[type] = exportClassicMedia(writer, questions, type, language, model, ffmpeg, cancel);
+                }
+            }
+        }
         if (request.includeQuizTvRoundMedia)
             result.quizTvRoundMediaFiles = copyQuizTvRoundMedia(
                 writer, request.quizTvSource, language, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
@@ -1490,7 +1510,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                  roundTypesScript(request.number, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.allThatApply.isEmpty(); }),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); }),
-                                     request.includeQuizTvRoundMedia, classic, files.size()));
+                                     request.includeQuizTvRoundMedia, classic, files.size(), media));
             registration << Call{{"IncludeScript"}, {"Generated/BuzzRoundTypes"}};
         }
         if (!classic.isEmpty()) {
@@ -1504,7 +1524,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                      roundTableAliases({{"TopRank", "PointBuilder"}, {"FactOrFiction", "PointBuilder"},
                                                         {"HigherLower", "PointBuilder"}}) +
                                      "local mode = '" + type.toUtf8() + "'\nlocal solutions = {\n" +
-                                     notes + "}\n" + classicScript);
+                                     notes + "}\nlocal movie = '" + media.value(type).movie.toLatin1() +
+                                     "'\nlocal titleText = '" + classicTitle(type, language).toUtf8() + "'\n" + classicScript);
             }
         }
         if (hasAllThatApply)
@@ -1536,8 +1557,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             {games["8p"], request.document.title}};
         extra << ownTexts;
         for (const auto &type : classic.keys()) {
-            const QString title = type == "TopRank" ? "Top Rank" :
-                                  type == "FactOrFiction" ? "Fact or Fiction" : "Higher Lower";
+            const QString title = classicTitle(type, language);
             extra << qMakePair(QString("RoundName") + type, title);
         }
         for (const auto &item : extra) {

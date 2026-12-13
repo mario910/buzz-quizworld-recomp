@@ -579,7 +579,7 @@ QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::
     return encodeAudio(source, ffmpeg, 0, true, cancel);
 }
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
-                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages) {
+                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, bool trailingFrame) {
     QTemporaryDir temp;
     if (!temp.isValid())
         fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego mediów."));
@@ -641,6 +641,16 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
         elementary[p + 7] = char(0xc0 | (quint8(elementary[p + 7]) & 15));
         patch(elementary, p + 8, (u32(elementary, p + 8, true) & ~(0x3ffu << 3)) | (608 << 3), 4, true);
         frames << elementary.mid(p, (i + 1 < starts.size() ? starts[i + 1] : elementary.size()) - p);
+    }
+    // The title releases a still when it sees the next MPEG sequence.
+    // Without a trailing frame, a seek to the final pair can time out and
+    // leave the previous board (or the bare studio) on the video wall.
+    // Reuse frame zero so all one-based QAK picture IDs remain unchanged.
+    if (trailingFrame) {
+        if (frames.size() < maxSheetFrames)
+            frames.append(frames.first());
+        else
+            frames.last().append(frames.first()); // No spare three-digit index.
     }
     return wrapSheet(templateBytes, frames);
 }
