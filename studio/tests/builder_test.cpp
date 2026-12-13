@@ -42,6 +42,13 @@ class BuilderTest final : public QObject {
         QFile f(path);
         return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
     }
+    QString deployMedia(const QString &source) {
+        const auto runtime = QFileInfo(source).dir().absoluteFilePath("../runtime");
+        QDir().mkpath(runtime + "/dev_hdd0");
+        const auto installed = studio::installPack(source, runtime, "BCES00647", {}, nullptr, true);
+        if (!installed.ok()) qWarning() << installed.error;
+        return installed.installedPath;
+    }
     studio::BuildRequest request(const QString &output) const {
         studio::BuildRequest r;
         r.document = studio::loadDocument(fixture("build-source-en.json")).document;
@@ -327,7 +334,7 @@ class BuilderTest final : public QObject {
         QCOMPARE(built.questions, 72);
         QCOMPARE(built.quizTvRoundMediaFiles, 18);
         Archive originalMedia(source + "/GAME/POL.PAK");
-        Archive exported(built.path);
+        Archive exported(deployMedia(built.path));
         int matched = 0;
         for (const auto &name : exported.entries.keys()) {
             if (!name.startsWith("POL/VIDEO/BQC-RB_") && !name.startsWith("Global/Audio/MUSIC/STREAMED/BQC-B") &&
@@ -345,12 +352,12 @@ class BuilderTest final : public QObject {
             QCOMPARE(u32(intro, 52, true), 300u);
         }
         QCOMPARE(built.skipped, 0);
-        const auto design = Archive(built.path).read("POL/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        const auto design = exported.read("POL/SCRIPTS/GENERATED/buzzroundtypes.clu");
         QVERIFY(design.contains("'BQC-BL_PS'"));
         QVERIFY(design.contains("'BQC-BL_ATA'"));
         QVERIFY(exported.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("['p150s_music'] = 'music'"));
-        QVERIFY(exported.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("local suffix = 'PS'"));
-        QVERIFY(exported.read("POL/SCRIPTS/buzzallthatapplyroundstart.clu").contains("local suffix = 'ATA'"));
+        QVERIFY(exported.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("BuzzStartRound('PointStealer'"));
+        QVERIFY(exported.read("POL/SCRIPTS/buzzallthatapplyroundstart.clu").contains("BuzzStartRound('AllThatApply'"));
         QVERIFY(design.contains("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_150')"));
         QVERIFY(design.contains("AddGamePlanDesignRound('AllThatApply', 0)\n"
                                 "AddGamePlanDesignRound('TriggerFinger', 0)\n"
@@ -360,7 +367,10 @@ class BuilderTest final : public QObject {
         QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
         const auto installed = studio::installPack(built.path, runtime, "BCES00647");
         QVERIFY2(installed.ok(), qPrintable(installed.error));
-        QCOMPARE(bytes(installed.installedPath), bytes(built.path));
+        Archive standalone(installed.installedPath);
+        QVERIFY(!standalone.entries.contains("POL/VIDEO/BQC-MX_Default_PS.sdi"));
+        QVERIFY(!standalone.read("POL/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+        QVERIFY(standalone.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("BuzzStartRound"));
         if (qEnvironmentVariableIsSet("BUZZ_TEST_KEEP_LOCAL_PACK")) {
             temp.setAutoRemove(false);
             qInfo() << "Local-only playable pack:" << installed.installedPath;
@@ -1387,10 +1397,11 @@ class BuilderTest final : public QObject {
             if (q.classicRound() == "HigherLower" && q.localized().contains("source_speech"))
                 ++comparisonVoices;
         QVERIFY(comparisonVoices > 700);
+        req.includeClassicMedia = true;
         const auto result = studio::buildPack(req);
         QVERIFY2(result.ok(), qPrintable(result.error));
         QVERIFY(result.pictures > 427);
-        Archive pack(result.path);
+        Archive pack(deployMedia(result.path));
         for (QString code : {"TR", "FOF", "WSO"}) {
             validateSdi(pack.read("POL/VIDEO/BCL-MX_" + code + ".sdi"));
             QVERIFY(pack.entries.contains("Global/AUDIO/MUSIC/STREAMED/BCL-BL_" + code + ".rsf"));
@@ -1437,9 +1448,10 @@ class BuilderTest final : public QObject {
             q.categoryId = 216;
             req.document.questions << q;
         }
+        req.includeClassicMedia = true;
         const auto result = studio::buildPack(req);
         QVERIFY2(result.ok(), qPrintable(result.error));
-        Archive pack(result.path);
+        Archive pack(deployMedia(result.path));
         validateSdi(pack.read("POL/VIDEO/BCL-MX_TR.sdi"));
         validateSdi(pack.read("POL/CLASSIC/TR/1/intro.sdi"));
         validateRsfSpeech(pack.read("POL/CLASSIC/TR/1/90000150000.rsf"));
@@ -1510,20 +1522,18 @@ class BuilderTest final : public QObject {
         QVERIFY2(result.ok(), qPrintable(result.error));
         Archive source(result.path);
         const auto script = QString("ENG/SCRIPTS/buzzclassictoprank.clu");
-        QVERIFY(!source.entries.contains(script));
+        QVERIFY(source.read(script).contains("@buzz-port/rounds"));
         QVERIFY(source.entries.contains("BUZZ/dependencies.json"));
         auto runtime = temp.filePath("runtime");
         QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
-        QVERIFY(!studio::installPack(result.path, runtime, "BCES00647").ok());
+        QVERIFY(studio::installPack(result.path, runtime, "BCES00647").ok());
         auto installed = studio::installPack(result.path, runtime, "BCES00647", {}, nullptr, true);
         QVERIFY2(installed.ok(), qPrintable(installed.error));
         Archive deployed(installed.installedPath);
-        QVERIFY(deployed.read(script).contains("local solutions = {"));
-        QVERIFY(deployed.read("ENG/SCRIPTS/register.clu").contains("@buzz-port/mod"));
-        studio::mods::enable(runtime, "buzz.classic-rounds", false);
-        QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
-        studio::mods::enable(runtime, "buzz.classic-rounds", true);
-        QVERIFY(studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        QVERIFY(deployed.read(script).contains("BuzzStartRound('TopRank'"));
+        QVERIFY(!deployed.read("ENG/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+        QVERIFY(studio::mods::list(runtime).isEmpty());
+
         QVERIFY_EXCEPTION_THROWN(studio::mods::enable(runtime, "../escape", true), std::runtime_error);
         const auto folder = temp.filePath("example");
         QVERIFY(QDir().mkpath(folder));
@@ -1536,7 +1546,10 @@ class BuilderTest final : public QObject {
         f.write(R"({"apiVersion":1,"id":"example","name":"Example","version":"1.0.0"})");
         f.close();
         studio::mods::install(runtime, folder);
-        QCOMPARE(studio::mods::list(runtime).size(), 2);
+        QCOMPARE(studio::mods::list(runtime).size(), 1);
+        studio::mods::enable(runtime, "example", false);
+        QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        studio::mods::enable(runtime, "example", true);
         auto custom = temp.filePath("custom");
         QVERIFY(QDir().mkpath(custom + "/rounds/Bonus/local/SCRIPTS"));
         const auto write = [](QString path, QByteArray data) {
@@ -1568,7 +1581,7 @@ class BuilderTest final : public QObject {
                  "local pack = " + QByteArray::number(only.number));
         studio::mods::uninstall(runtime, "bonus");
         studio::mods::uninstall(runtime, "example");
-        QCOMPARE(studio::mods::list(runtime).size(), 1);
+        QVERIFY(studio::mods::list(runtime).isEmpty());
     }
 
     void classicRoundsSurviveBuildAndImport() {
@@ -1600,13 +1613,16 @@ class BuilderTest final : public QObject {
         board.fill(Qt::blue);
         QVERIFY(board.save(q.image));
         req.document.questions << q;
+        q.id = "compare2";
+        q.text = "Which is wider?";
+        req.document.questions << q;
         const auto result = studio::buildPack(req);
         QVERIFY2(result.ok(), qPrintable(result.error));
         QCOMPARE(result.rounds, 4);
         Archive archive(result.path);
         const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
         const auto sheet = archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi");
-        QCOMPARE(u32(sheet, 52, true), 3u); // blank, one pair, decoder flush
+        QCOMPARE(u32(sheet, 52, true), 4u); // blank, two uses of the same board, decoder flush
         const auto imported = studio::importBuzz(result.path, "en", true);
         QVERIFY2(imported.ok(), qPrintable(imported.error));
         QMap<QString, studio::Question> found;
@@ -1619,15 +1635,13 @@ class BuilderTest final : public QObject {
             const auto start = "BuzzClassic" + type;
             QVERIFY(types.contains(start.toUtf8()));
             const auto script = archive.read("ENG/SCRIPTS/" + start.toLower() + ".clu");
-            QVERIFY(script.contains("local mode = '" + type.toUtf8() + "'"));
+            QVERIFY(script.contains("BuzzStartRound('" + type.toUtf8() + "'"));
             const auto key = "BC" + QByteArray::number(req.number) + "_" + type.toUtf8();
             QVERIFY(types.contains("'" + key + "'"));
-            QVERIFY(script.contains("local titleKey = '" + key + "'"));
-            QVERIFY(script.contains("Text.GetTextFromNamedString(titleKey)"));
-            QVERIFY(script.contains("RoundBumpers.Initialise(r.model,r.anim,titleKey,"));
-            QVERIFY(script.contains("IncludeScript('@buzz-port/disc',mode)"));
-            QVERIFY(script.contains("IncludeScript('@buzz-port/caption',titleText,elapsed)"));
-            QVERIFY(script.contains("IncludeScript('@buzz-port/disc','')"));
+            QVERIFY(script.contains("'" + key + "'"));
+            QVERIFY(script.contains("IncludeScript('@buzz-port/rounds')"));
+            QVERIFY(!script.contains("RoundBumpers.Initialise"));
+
             QCOMPARE(found.value(type).answers, item.answers);
             QCOMPARE(found.value(type).correct, item.correct);
         }
@@ -1673,9 +1687,9 @@ class BuilderTest final : public QObject {
         QVERIFY(readLua(archive.read("ENG/SCRIPTS/GENERATED/addpackinfo.clu")).constants
                     .contains(QVariant(QString("p103QtvPackGame4p"))));
         const auto start = archive.read("ENG/SCRIPTS/buzzallthatapplyroundstart.clu");
-        QVERIFY(start.contains("IncludeScript('AllThatApplyRoundStart')"));
-        QVERIFY(start.contains("alias(Wait, 'ForJudgementEnd_DisplayingTimesForTopRank'"));
-        QVERIFY(start.contains("RoundBumperOverlays.Rounds, 'AllThatApply', 'BoilingPoint'"));
+        QVERIFY(start.contains("IncludeScript('@buzz-port/rounds')"));
+        QVERIFY(start.contains("BuzzStartRound('AllThatApply'"));
+
         const auto registration = readLua(archive.read("ENG/SCRIPTS/register.clu"));
         QVERIFY(registration.constants.contains(QVariant(QString("Generated/BuzzRoundTypes"))));
         const auto setup = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
@@ -1753,7 +1767,8 @@ class BuilderTest final : public QObject {
             const auto withMedia = studio::buildPack(req);
             QVERIFY2(withMedia.ok(), qPrintable(withMedia.error));
             QCOMPARE(withMedia.quizTvRoundMediaFiles, 10);
-            Archive dlc(withMedia.path);
+            QVERIFY(!Archive(withMedia.path).entries.contains("ENG/VIDEO/BQC-MX_Default_ATA.sdi"));
+            Archive dlc(deployMedia(withMedia.path));
             QVERIFY(!dlc.entries.contains(other));
             const auto intro = dlc.read("ENG/VIDEO/BQC-MX_Default_ATA.sdi");
             validateSdi(intro);
@@ -1770,10 +1785,9 @@ class BuilderTest final : public QObject {
                 QCOMPARE(quint8(frame.at(y * 640 + 320)) > 128, y >= 92 && y < 276);
             QVERIFY(!dlc.entries.contains("ENG/VIDEO/BQC-MX_Default_PS.sdi"));
             const QString wrapper = "ENG/SCRIPTS/buzzallthatapplyroundstart.clu";
-            QVERIFY(archive.read(wrapper).contains("local withMedia = false"));
-            QVERIFY(archive.read(wrapper).contains("IncludeScript('@buzz-port/disc',mode)"));
-            QVERIFY(dlc.read(wrapper).contains("local withMedia = true"));
-            QVERIFY(dlc.read(wrapper).contains("Video.OpenStreamLocalised(0, movie)"));
+            QVERIFY(!archive.read(wrapper).contains("buzz.quiz-tv.media"));
+            QVERIFY(dlc.read(wrapper).contains("IncludeScript('@buzz-port/mod','buzz.quiz-tv.media')"));
+
             QVERIFY(dlc.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("'BQC-BL_ATA'"));
             for (const auto &entry : media)
                 QCOMPARE(dlc.read(entry.first), entry.second);
@@ -1794,7 +1808,7 @@ class BuilderTest final : public QObject {
             regional.outputDirectory = temp.filePath("us-media");
             const auto built = studio::buildPack(regional);
             QVERIFY2(built.ok(), qPrintable(built.error));
-            Archive us(built.path);
+            Archive us(deployMedia(built.path));
             for (const auto &entry : media)
                 QCOMPARE(us.read(entry.first), entry.second);
             regional.document.language = "fr";
@@ -1803,7 +1817,7 @@ class BuilderTest final : public QObject {
             QVERIFY(studio::buildPack(regional).error.contains("no Quiz TV recording for fr"));
         }
 
-        // Picture answers need the user's Quiz TV round scripts.
+        // Only a Quiz World template is needed for picture answers.
         auto pictures = request(temp.path());
         auto picture = pictures.document.questions.first();
         picture.id = "picture-answers";
@@ -1817,16 +1831,8 @@ class BuilderTest final : public QObject {
             picture.answerImages << path;
         }
         pictures.document.questions << picture;
-        const auto refused = studio::buildPack(pictures);
-        QVERIFY(!refused.ok());
-        QVERIFY(refused.error.contains("Buzz! Quiz TV"));
         if (!pictures.ffmpeg.isEmpty()) {
-            pictures.quizTvSource = temp.filePath("GLOBALSCRIPTS.PAK");
-            writeArchive(pictures.quizTvSource,
-                         {{"Global/SCRIPTS/pointstealerroundstart.clu",
-                           script({Call{{"SetFollowOnScript"}, {"PointStealerRound"}}})},
-                          {"Global/SCRIPTS/pointstealerround.clu",
-                           script({Call{{"SetFollowOnScript"}, {"PrintRoundScores"}}})}});
+
             pictures.outputDirectory = temp.filePath("pictures");
             const auto ok = studio::buildPack(pictures);
             QVERIFY2(ok.ok(), qPrintable(ok.error));
@@ -1834,7 +1840,7 @@ class BuilderTest final : public QObject {
             const auto pictureType = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
             QVERIFY(pictureType.contains("'802442209', 8, 0, 2, 0, 2, 1, 3)"));
             const auto sheet = pack.read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
-            QCOMPARE(u32(sheet, 52, true), 6u); // placeholder, overview, answers A-D
+            QCOMPARE(u32(sheet, 52, true), 7u); // placeholder, overview, answers A-D, decoder flush
             const auto mpeg = temp.filePath("answer-sheet.mpg"), rgb = temp.filePath("answer-sheet.rgb");
             QVERIFY(write(mpeg, sheet.mid(2048))); // SDI header followed by the MPEG program stream
             try {
@@ -1852,7 +1858,7 @@ class BuilderTest final : public QObject {
             }
             const auto decoded = bytes(rgb);
             constexpr int width = 640, height = 368;
-            QCOMPARE(decoded.size(), 6 * width * height * 3);
+            QCOMPARE(decoded.size(), 7 * width * height * 3);
             const auto matches = [&](int frame, int x, int y, const QColor &colour) {
                 const int off = ((frame * height + y) * width + x) * 3;
                 return std::abs(int(quint8(decoded[off])) - colour.red()) < 24 &&
@@ -1864,7 +1870,8 @@ class BuilderTest final : public QObject {
                 QVERIFY(matches(1, 160 + 320*(i%2), 92 + 184*(i/2), palette[order[i]]));
                 QVERIFY(matches(2+i, width/2, height/2, palette[order[i]]));
             }
-            const auto play = readLua(pack.read("ENG/SCRIPTS/buzzqtvpointstealerround.clu"));
+            QVERIFY(!pack.entries.contains("ENG/SCRIPTS/buzzqtvpointstealerround.clu"));
+            QVERIFY(pack.read("ENG/SCRIPTS/buzzpointstealerroundstart.clu").contains("BuzzStartRound('PointStealer'"));
             const auto metadata = studio::importBuzz(ok.path, "en", false);
             QVERIFY2(metadata.ok(), qPrintable(metadata.error));
             auto qs = metadata.document.questions;
@@ -1883,8 +1890,7 @@ class BuilderTest final : public QObject {
                 QVERIFY(std::abs(actual.red()-expected.red()) < 24 && std::abs(actual.green()-expected.green()) < 24 &&
                         std::abs(actual.blue()-expected.blue()) < 24);
             }
-            QVERIFY(play.constants.contains(QStringLiteral("RoundEnd")));
-            QVERIFY(!play.constants.contains(QStringLiteral("PrintRoundScores")));
+
         }
     }
     void recoversMusicFromQuizWorldIsoAndBuildsItSeparatelyFromNarration() {

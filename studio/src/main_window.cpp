@@ -1,4 +1,5 @@
-#include "tts.h"
+#include "classic_media.h"
+#include "omnivoice.h"
 #include "mods.h"
 #include "main_window.h"
 #include "controller.h"
@@ -925,6 +926,23 @@ QWidget *MainWindow::buildEditor() {
     });
     subRow->addWidget(subCombo, 1);
     form->addLayout(subRow);
+    roundCombo = new QComboBox;
+    roundCombo->setObjectName("questionRound");
+    roundCombo->addItem(T("Automatycznie"), QString());
+    for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower"})
+        roundCombo->addItem(studio::pack::classicTitle(type, i18n.language()), QString(type));
+    connect(roundCombo, &QComboBox::activated, this, [this](int i) {
+        commitEdits();
+        studio.updateCurrent({{"round_type", roundCombo->itemData(i)}});
+    });
+    subRow->addWidget(roundCombo);
+    factExplanation = new QLineEdit;
+    factExplanation->setPlaceholderText(T("Wyjaśnienie po odpowiedzi"));
+    connect(factExplanation, &QLineEdit::editingFinished, this, [this] {
+        if (!loading && current()["round_type"] == "FactOrFiction")
+            studio.updateCurrent({{"explanation", factExplanation->text()}});
+    });
+    form->addWidget(factExplanation);
     auto *answersHead = new QHBoxLayout;
     answersHead->addWidget(label(T("ODPOWIEDZI"), "caption"), 1);
     answerHint = label({}, "faint");
@@ -1297,6 +1315,10 @@ void MainWindow::refreshSelection() {
     const bool rank = q["round_type"] == "TopRank";
     const bool fact = q["round_type"] == "FactOrFiction";
     const bool binary = fact || q["round_type"] == "HigherLower";
+    const auto kind = q["round_type"].toString();
+    roundCombo->setCurrentIndex(std::max(0, roundCombo->findData(kind)));
+    factExplanation->setVisible(fact);
+    factExplanation->setText(q["explanation"].toString());
     answerHint->setText(rank ? T("Top Rank – ustaw poprawną kolejność")
                              : fact ? T("Fact or Fiction – wybierz jedną odpowiedź")
                              : binary ? T("Higher Lower – A po lewej, B po prawej")
@@ -2758,23 +2780,25 @@ void MainWindow::openBuild() {
     roundMedia->setObjectName("buildQuizTvRoundMedia");
     roundMedia->setChecked(values["quizTvRoundMedia"].toBool());
     advancedCol->addWidget(roundMedia);
+    auto *legacyMedia = new QCheckBox(T("Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod"));
+    legacyMedia->setChecked(values["classicMedia"].toBool());
+    advancedCol->addWidget(legacyMedia);
     auto *voice = new QComboBox;
-    voice->addItem(T("Round introductions · original audio when available"), QString());
+    voice->setObjectName("roundNarration");
+    voice->addItem(T("Quiz World · bez generowania zapowiedzi"), QString());
+    voice->addItem(T("OmniVoice · zapowiedzi w języku pytań") + " (" + studio.packLanguage() + ")", "omnivoice");
     const auto voiceKey = "build/introVoice/" + studio.packLanguage();
-    for (const auto &row : studio::speechVoices()) {
-        const auto v = row.toMap();
-        if (v["language"].toString().section('-', 0, 0) == studio.packLanguage().section('-', 0, 0))
-            voice->addItem(T("Local narrator · ") + v["name"].toString(), v["id"]);
-    }
     voice->setCurrentIndex(std::max(0, voice->findData(values.value("introVoice", QSettings().value(voiceKey)))));
     const auto updateVoice = [=] {
         roundMedia->setEnabled(!voice->currentIndex());
+        legacyMedia->setEnabled(!voice->currentIndex());
+        quizTv->setEnabled(!voice->currentIndex());
         QSettings().setValue(voiceKey, voice->currentData());
     };
     connect(voice, &QComboBox::currentIndexChanged, dialog, updateVoice);
-    roundMedia->setEnabled(!voice->currentIndex());
+    updateVoice();
     advancedCol->addWidget(voice);
-    auto *splitMods = new QCheckBox(T("Export rounds and media as separate .buzzmod files"));
+    auto *splitMods = new QCheckBox(T("Korzystaj z opcjonalnych modów audio i wideo"));
     splitMods->setChecked(values.value("splitMods", true).toBool());
     advancedCol->addWidget(splitMods);
     auto *addons = new QLineEdit(values["addons"].toString());
@@ -2851,7 +2875,7 @@ void MainWindow::openBuild() {
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
                            {"splitMods", splitMods->isChecked()}, {"addons", addons->text()},
                            {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isEnabled() && roundMedia->isChecked()},
-                           {"introVoice", voice->currentData()},
+                           {"introVoice", voice->currentData()}, {"classicMedia", legacyMedia->isEnabled() && legacyMedia->isChecked()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true}};
     };
     auto *checker = new QFutureWatcher<studio::BuildReadiness>(dialog);
@@ -2880,7 +2904,14 @@ void MainWindow::openBuild() {
                 return;
             ffmpeg->setText(studio::configuredMediaFfmpeg());
         }
-        const auto options = readOptions();
+        auto options = readOptions();
+        if (voice->currentIndex() && studio::omniVoicePython().isEmpty()) {
+            if (QMessageBox::question(dialog, "OmniVoice",
+                    T("Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca."),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                return;
+            options["installOmniVoice"] = true;
+        }
         dialog->accept();
         studio.buildPack(options, install);
     };

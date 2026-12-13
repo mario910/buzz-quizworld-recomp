@@ -24,7 +24,7 @@ struct Question {
         return type == "TopRank" || type == "FactOrFiction" || type == "HigherLower" ? type : QString();
     }
     bool allThatApply() const;
-    bool pictureAnswers() const { return !answerImages.isEmpty(); }
+    bool pictureAnswers() const { return !answerImages.isEmpty() || extra["round_type"].toString() == "PointStealer"; }
     bool isCorrect(int answer) const {
         return correctMask ? (correctMask >> answer) & 1 : answer == correct;
     }

@@ -1,6 +1,6 @@
 #include "pack_builder.h"
 #include "mods.h"
-#include "classic_round.h"
+#include "omnivoice.h"
 #include "classic_media.h"
 #include "media_tools.h"
 #include "buzz_import.h"
@@ -291,13 +291,9 @@ struct RoundFiles {
     QString ordinary, allThatApply, pictureAnswers;
     QMap<QString, QString> classic;
 };
-// Round types added by a pack. Quiz World keeps the Quiz TV "all that apply"
-// scripts but registers no such type; the picture-answer Point Stealer round
-// comes from the user's Quiz TV copy under its own script names.
+// Native extensions registered for the compatible subjects in this pack.
 const QString AllThatApplyType = QStringLiteral("AllThatApply");
 const QString PictureAnswersType = QStringLiteral("PointStealer");
-const QString PictureRoundStart = QStringLiteral("BuzzQtvPointStealerRoundStart");
-const QString PictureRound = QStringLiteral("BuzzQtvPointStealerRound");
 const QString PictureRoundWrapper = QStringLiteral("BuzzPointStealerRoundStart");
 // The overview frame of a picture-answer question: its four pictures in a 2x2 grid.
 void answerOverview(const QStringList &paths, const QString &output) {
@@ -319,51 +315,6 @@ void answerOverview(const QStringList &paths, const QString &output) {
     painter.end();
     if (!canvas.save(output, "PNG"))
         fail(QCoreApplication::translate("PackBuilder", "Nie można zapisać obrazu roboczego."));
-}
-// Quiz TV's Point Stealer round scripts (bytecode from the user's copy), renamed
-// so they never replace a Quiz World script of the same name.
-QMap<QString, QByteArray> pointStealerScripts(const QString &source) {
-    if (source.isEmpty())
-        fail(QCoreApplication::translate(
-            "PackBuilder",
-            "Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. "
-            "Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK."));
-    QByteArray bytes;
-    const QString inside = "PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK";
-    if (QFileInfo(source).isDir()) {
-        QFile file(QDir(source).filePath(inside));
-        if (!file.open(QIODevice::ReadOnly))
-            fail(QCoreApplication::translate("PackBuilder", "Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.")
-                     .arg(inside));
-        bytes = file.readAll();
-    } else if (DiscImage::isDiscImage(source)) {
-        DiscImage disc(source);
-        if (!disc.contains(inside))
-            fail(QCoreApplication::translate("PackBuilder", "Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.")
-                     .arg(inside));
-        bytes = disc.read(inside);
-    } else {
-        QFile file(source);
-        if (!file.open(QIODevice::ReadOnly))
-            fail(file.errorString());
-        bytes = file.readAll();
-    }
-    Archive archive(bytes);
-    QMap<QString, QByteArray> out;
-    const QMap<QString, QString> names{{"pointstealerroundstart.clu", PictureRoundStart.toLower() + ".clu"},
-                                       {"pointstealerround.clu", PictureRound.toLower() + ".clu"}};
-    for (auto it = archive.entries.cbegin(); it != archive.entries.cend(); ++it) {
-        const auto leaf = it.key().section('/', -1).toLower();
-        if (!names.contains(leaf) || !it.key().contains("/SCRIPTS/", Qt::CaseInsensitive))
-            continue;
-        auto proto = readLua(archive.read(it.key()));
-        replaceConstants(proto, {{"PointStealerRound", PictureRound}, {"PrintRoundScores", "RoundEnd"}}, -1, -1);
-        out[names[leaf]] = writeLua(proto);
-    }
-    if (out.size() != 2)
-        fail(QCoreApplication::translate("PackBuilder",
-                                         "Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV."));
-    return out;
 }
 QByteArray movieHeaderSource(Archive &archive, const QString &language, std::atomic_bool *cancel, bool required = true) {
     const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
@@ -562,230 +513,22 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
     lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
     return lua.toUtf8();
 }
-// Keep the subject-specific movie for audio and the non-native video path.
-QByteArray quizTvIntro(const QByteArray &suffix, const QMap<int, RoundFiles> &files, int number, bool media, const QString &movie) {
+// The port owns all five implementations. Only data varies between packs.
+QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFiles> &files,
+                        const QByteArray &solutions, const QString &movie, bool original) {
     QByteArray lua = "local themes = {\n";
-    for (const auto &f : files) {
-        const auto theme = quizTvTheme(f);
-        for (const auto &file : {f.ordinary, f.allThatApply, f.pictureAnswers})
-            if (!file.isEmpty())
-                lua += "  ['" + file.toLatin1() + "'] = '" + theme + "',\n";
+    if (type == AllThatApplyType || type == PictureAnswersType) {
+        for (const auto &f : files)
+            for (const auto &file : {f.ordinary, f.allThatApply, f.pictureAnswers})
+                if (!file.isEmpty())
+                    lua += "  ['" + file.toLatin1() + "'] = '" + quizTvTheme(f) + "',\n";
     }
-    lua += "}\nlocal suffix = '" + suffix + "'\nlocal withMedia = " +
-           (media ? "true" : "false") + "\nlocal titleKey = 'BC" + QByteArray::number(number) + "_" +
-           (suffix == "ATA" ? AllThatApplyType : PictureAnswersType).toLatin1() + "'\n";
-    lua += "local ownMovie = '" + movie.toLatin1() + "'\n";
-    return lua + roundBumperScript + R"lua(
-local function playQuizTvIntro()
-  local multiple = suffix == 'ATA'
-  local round = multiple and 'AllThatApply' or 'PointStealer'
-  local studio = multiple and 'BoilingPoint' or 'PointStealerMix'
-  local movie = ownMovie or ''
-  if withMedia and Video and Video.SetScreensToFmv and Video.SetScreensToOff and
-     Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
-     Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored then
-    local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
-    local theme = themes[string.lower(file or '')] or 'Default'
-    movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
-  end
-  local title = Text and Text.GetTextFromNamedString(titleKey)
-  return playBumper(studio,round,titleKey,title,movie)
-end
-local originalIntro = DoRoundIntroduction
-if originalIntro then
-  DoRoundIntroduction = function(name, ...)
-    DoRoundIntroduction = originalIntro
-    if not (DoBriefRoundIntroduction and ResumePauseMenuOverUnsafePeriod and playQuizTvIntro()) then
-      return originalIntro(name, ...)
-    end
-    GLOBAL_RoundName = name
-    ResumePauseMenuOverUnsafePeriod()
-    DoBriefRoundIntroduction()
-    CameraAngles.InitCameraAngles()
-  end
-end
-)lua";
-}
-// Quiz World's theme, studio lighting and round bumper tables are keyed by round
-// type and know no Quiz TV types; the title stops on a missing entry. This adds
-// aliases to comparable Quiz World rounds, also after a round reloads them.
-QByteArray roundTableAliases(const QVector<QPair<QString, QString>> &aliases,
-                            const QByteArray &extraAliases = {}) {
-    QByteArray lua =
-        "local function alias(t, to, from)\n"
-        "  if type(t) == 'table' and t[to] == nil and t[from] ~= nil then t[to] = t[from] end\n"
-        "end\n"
-        "function BuzzAliasRoundTables()\n";
-    for (const auto &[type, like] : aliases) {
-        const auto pair = QStringLiteral("'%1', '%2'").arg(type, like).toUtf8();
-        const auto intro = QStringLiteral("'%1Intro', '%2Intro'").arg(type, like).toUtf8();
-        lua += "  if SetTheme then alias(SetTheme.Resources, " + pair + ") end\n"
-               "  if Mix_Studio_Lighting then\n"
-               "    alias(Mix_Studio_Lighting.CutsceneNames, " + pair + ")\n"
-               "    alias(Mix_Studio_Lighting.CutsceneNames, " + intro + ")\n"
-               "  end\n"
-               "  if RoundBumperOverlays then alias(RoundBumperOverlays.Rounds, " + pair + ") end\n";
-    }
-    lua += extraAliases;
-    lua += "end\n"
-           "BuzzAliasRoundTables()\n"
-           "if not BuzzIncludeHooked then\n"
-           "  BuzzIncludeHooked = true\n"
-           "  local include = IncludeScript\n"
-           "  IncludeScript = function(name, ...)\n"
-           "    local results = {include(name, ...)}\n"
-           "    BuzzAliasRoundTables()\n"
-           "    return unpack(results)\n"
-           "  end\n"
-           "end\n";
+    lua += "}\nlocal solutions = {\n" + solutions + "}\n";
+    lua += "IncludeScript('@buzz-port/rounds')\n";
+    lua += "BuzzStartRound('" + type.toLatin1() + "','BC" + QByteArray::number(number) + "_" +
+           type.toLatin1() + "',solutions,themes,'" + movie.toLatin1() + "'," +
+           (original ? "true" : "false") + ")\n";
     return lua;
-}
-// Start script of the all-that-apply round: Quiz World still ships the Quiz TV
-// round (AllThatApplyRoundStart/AllThatApplyRound); this supplies the helpers it
-// calls that Quiz World dropped, then hands over to it.
-QByteArray allThatApplyStartScript(const QByteArray &intro) {
-    // QuizSupportCode_Wait creates a new Wait table on load. Install the alias
-    // after every include, including nested ones, just like the round tables.
-    return roundTableAliases({{AllThatApplyType, "BoilingPoint"}},
-                             "  alias(Wait, 'ForJudgementEnd_DisplayingTimesForTopRank', "
-                             "'ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes')\n"
-                             R"lua(
-  -- The old reveal gates its scoring on animated mini-answer icons. A QW
-  -- avatar with no icons can still have a valid native buzzer selection.
-  local ui = UI_AvatarInterface
-  if ui and ui.DoCumulativeScoringOnMultipleAnswers and
-      ui.DoCumulativeScoringOnMultipleAnswers ~= BuzzScoringReveal then
-    local reveal = ui.DoCumulativeScoringOnMultipleAnswers
-    BuzzScoringReveal = function(...)
-      local counts = {}
-      for i = 1, GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
-        if not HasContestantLeftGame(i) then
-          local count = 0
-          for j = 1, GetNumberOfAnswers() do
-            if DidContestantPickAnswerButtonX(i, j) then count = count + 1 end
-          end
-          counts[i] = count
-        end
-      end
-      -- Keep the original reveal, avatar update and running-total commit
-      -- together. SetContestantIterationScore ADDS to the round total:
-      -- writing a "corrected" score after the reveal can award it twice.
-      local gave = ContestantGaveAnswer
-      local icons = AvatarInteraction.GetNumberOfMiniAnswers
-      ContestantGaveAnswer = function(i) return (counts[i] or 0) > 0 or gave(i) end
-      AvatarInteraction.GetNumberOfMiniAnswers = function(i)
-        return math.max(counts[i] or 0, icons(i))
-      end
-      reveal(...)
-      AvatarInteraction.GetNumberOfMiniAnswers = icons
-      ContestantGaveAnswer = gave
-    end
-    ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
-  end
-)lua") + intro +
-           QByteArrayLiteral(
-               "if AmDoingSofaVsSofaGame == nil then AmDoingSofaVsSofaGame = function() return false end end\n"
-               "if CurrentRoundMayContainAssets == nil then CurrentRoundMayContainAssets = function() return false end end\n"
-               "IncludeScript('QuizSupportCode_Wait')\n"
-               "IncludeScript('AllThatApplyRoundStart')\n");
-}
-QByteArray pictureRoundStartScript(const QByteArray &movie) {
-    // Original Quiz TV choreography expects the old studio and speech helper.
-    // A ripple returns a duration, not a boolean: the round uses it in timers.
-    return roundTableAliases({{PictureAnswersType, "PointStealerMix"}}, R"lua(
-  alias(CameraAngles, 'StaticAssetCameras', 'SetAssetCameras')
-  alias(CameraAngles, 'AnimateAssetCameras', 'SetAssetCameras')
-  alias(AssetPresentation, 'StartClockTickingIfNonAudioContainingAsset', 'StartClockTicking')
-  -- Quiz TV requests a steal via the SECOND argument of ShowResultsScreen.
-  -- Quiz World ignores it; its own Point Stealer calls the interface directly.
-  if ShowResultsScreen and ShowResultsScreen ~= BuzzPictureResults then
-    local results = ShowResultsScreen
-    BuzzPictureResults = function(show, steal)
-      if steal then
-        if not PointStealer then IncludeScript('QuizSupportCode_PointStealer') end
-        local thief = GetActiveContestantIndex()
-        DisableTauntingForAllContestants()
-        -- Native judgement transfers the points. Use QW's choice UI but not
-        -- its full Mix-round results choreography on the Quiz TV scene.
-        PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
-        PointStealer.DisplayQuestionBarWithPointStealingText(thief)
-        PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
-        PointStealer.HideQuestionBarWithPointStealingText()
-        -- Judgement changes the native totals, not the text on the avatar
-        -- panels. Refresh from those totals; never apply a second score delta.
-        UI_AvatarInterface.SynchronizeAllScores()
-        for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
-          if i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
-        end
-        EnableTauntingForAllContestants()
-        ReAnalyseIterationForComments()
-      end
-      return results(show)
-    end
-    ShowResultsScreen = BuzzPictureResults
-  end
-  -- QW has SetNextFrame but not Quiz TV's manual buffer-swap API.
-  -- Defer each requested frame until the same callback that switches
-  -- the buzzer judgement. A cancelled flip must not reveal the next answer.
-  if Video and Video.SetNextFrame and not Video.EnableManualFlip then
-    local seek, pending = Video.SetNextFrame, {}
-    Video.EnableManualFlip = function(stream) pending[stream] = false end
-    Video.SetNextFrame = function(stream, frame)
-      if pending[stream] ~= nil then pending[stream] = frame else seek(stream, frame) end
-    end
-    Video.DoManualFlip = function(stream)
-      local frame = pending[stream]
-      pending[stream] = nil
-      if frame then seek(stream, frame) end
-    end
-    Video.DoManualFlipWithoutBufferSwap = function(stream) pending[stream] = nil end
-  end
-)lua") + movie + R"lua(
-local function noop() end
-Cleanup = Cleanup or noop
-DotMatrixBoards = DotMatrixBoards or {}
-DotMatrixBoards.TurnOnQuestionMarks = DotMatrixBoards.TurnOnQuestionMarks or noop
-DotMatrixBoards.TurnOnStars = DotMatrixBoards.TurnOnStars or noop
-StartQuick360RippleOfMiddleScreens = StartQuick360RippleOfMiddleScreens or function() return 0 end
-ResetPointStealingCommentaryStats = ResetPointStealingCommentaryStats or noop
-LoadQuestionSpeechIntoSlot3 = LoadQuestionSpeechIntoSlot3 or function()
-  return LoadQuestionSpeech()
-end
-OpenFixedSpeechIntoSpecificSlot = OpenFixedSpeechIntoSpecificSlot or function(_, speechId)
-  return OpenFixedSpeech(speechId)
-end
-)lua" + "IncludeScript('" + PictureRoundStart.toUtf8() + "')\nlocal intro = startScript\n"
-       + "IncludeScript('" + PictureRound.toUtf8() + "')\nlocal play = startScript\n" + R"lua(
--- The two retail entry points only create a coroutine and assign it to
--- coroutineScript. Run their bodies on ONE title-owned coroutine: a DLC
--- IncludeScript resolves the imported code, whereas a native follow-on
--- lookup can leave the previous pack coroutine in place. Do not change
--- coroutine.create on the shared standard library or across a yield.
-local function body(entry)
-  local env = getfenv(entry)
-  local factory = setmetatable({coroutine = {create = function(fn) return fn end}}, {__index = env})
-  setfenv(entry, factory)
-  local ok, err = pcall(entry)
-  setfenv(entry, env)
-  if not ok then error(err) end
-  return setfenv(assert(factory.coroutineScript), env)
-end
-startScript = function()
-  local introduction, questionLoop = body(intro), body(play)
-  coroutineScript = coroutine.create(function()
-    introduction()
-    -- The imported start passes nil for Quiz World's asset-stage flag.
-    -- The steal camera expects the rotated stage, including the lit podiums.
-    Mix_Studio.RotateStageForAssets()
-    questionLoop()
-    Host.DisableIdling()
-    Host.SetToDefaultPosition()
-    Mix_Studio.RotatePodiumsToFaceAudience()
-    Host.RotateStageOut()
-    CameraAngles.ReturnFromAssetCamera()
-  end)
-end
-)lua";
 }
 QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QString> &games,
                          const QVector<QPair<QString, RoundFiles>> &categories, const RoundPlans &plans,
@@ -1205,6 +948,16 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     images << path;
                 }
         }
+        // The resource-based planner excludes pictures already used this round.
+        // Give every comparison its own frame even if the board is reused.
+        QSet<QString> boards;
+        for (const auto &q : questions) {
+            if (q.classicRound() != "HigherLower" || q.image.isEmpty())
+                continue;
+            if (boards.contains(q.image))
+                images << q.image;
+            boards.insert(q.image);
+        }
         if (!images.isEmpty()) {
             report(73, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków…"));
             const auto sheet = language + "/QUESTIONASSETS/VIDEO/pics002.sdi";
@@ -1229,6 +982,16 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             });
         }
         requireQuestions(questions);
+        // Resolve indices after unreadable images have been removed.
+        QHash<QString, int> lastBoard;
+        QHash<QString, int> comparisonSlots;
+        for (const auto &q : questions) {
+            if (q.classicRound() == "HigherLower") {
+                const int slot = images.indexOf(q.image, lastBoard.value(q.image)) + 1;
+                lastBoard.insert(q.image, slot);
+                comparisonSlots.insert(q.id, slot);
+            }
+        }
         QVector<const Question *> pictureAnswerQuestions;
         QMap<QString, int> classic;
         QJsonObject explanations;
@@ -1259,13 +1022,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         if (pictureAnswerQuestions.size() > 85)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach."));
-        QMap<QString, QByteArray> quizTvScripts;
         QTemporaryDir overviews;
         if (!pictureAnswerQuestions.isEmpty()) {
-            if (request.quizTvSource.isEmpty() && request.splitMods)
-                quizTvScripts = mods::pointScripts(request.runtimeRoot, code);
-            if (quizTvScripts.isEmpty())
-                quizTvScripts = pointStealerScripts(request.quizTvSource);
             report(74, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków odpowiedzi…"));
             if (!overviews.isValid())
                 fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego mediów."));
@@ -1280,7 +1038,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             }
             entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics002.sdi",
                                  pictureSheet(archive.read(language + "/QUESTIONASSETS/VIDEO/pics002.sdi"), frames,
-                                              ffmpeg, cancel));
+                                              ffmpeg, cancel, nullptr, true));
         }
         QSet<int> roots;
         for (const auto &q : questions)
@@ -1422,7 +1180,9 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                             mask |= 1 << i;
                     }
                     const int movie = q.video.isEmpty() ? 0 : movieAsset(q.video);
-                    const int slot = movie || q.image.isEmpty() ? 0 : images.indexOf(q.image) + 1;
+                    const int slot = movie || q.image.isEmpty() ? 0
+                                     : kind == RoundKind::HigherLower ? comparisonSlots.value(q.id)
+                                                                     : images.indexOf(q.image) + 1;
                     const int music = musicAssets.value(q.music);
                     const auto id = quint32(++nextQuestion);
                     ids[q.id] = id;
@@ -1498,18 +1258,40 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         QVector<Call> registration{Call{{"IncludeScript"}, {"Generated/QuestionCategories"}}};
         QMap<QString, ClassicMedia> media;
         auto introTypes = classic.keys();
+        if (!request.includeClassicMedia && request.introVoice.isEmpty()) introTypes.clear();
         if (!request.introVoice.isEmpty()) {
-            if (request.includeQuizTvRoundMedia)
-                fail("Choose either local narration or Quiz TV media");
+            if (request.includeQuizTvRoundMedia || request.includeClassicMedia)
+                fail("Choose either OmniVoice or original round media");
             if (hasAllThatApply) introTypes << "AllThatApply";
             if (!pictureAnswerQuestions.isEmpty()) introTypes << "PointStealer";
         }
         if (!introTypes.isEmpty() && !ffmpeg.isEmpty()) {
             const auto model = movieHeaderSource(archive, language, cancel, false);
             if (!model.isEmpty() && qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+                QTemporaryDir voiceFiles;
+                QVector<VoiceJob> jobs;
+                if (!request.introVoice.isEmpty()) {
+                    if (request.introVoice != "omnivoice" || !voiceFiles.isValid())
+                        fail("Select OmniVoice for round introductions");
+                    auto profile = omniVoiceInstalledProfile(code, request.templatePath);
+                    if (!profile.ready()) profile = omniVoiceProfile(code);
+                    if (!profile.ready()) fail("OmniVoice: no matching host recording for " + code);
+                    for (const auto &type : introTypes) {
+                        auto line = classicTitle(type, code) + "!";
+                        if (code == "pl") line = "Pora na rundę " + line + " Przygotujcie buzzery!";
+                        if (code == "en") line = "Time for " + line + " Get those buzzers ready!";
+                        jobs << VoiceJob{line, voiceFiles.filePath(type + ".wav")};
+                    }
+                    const auto batch = generateOmniVoice(omniVoicePython(), ffmpeg, code, profile, jobs, cancel,
+                        [&](int done, int total) { report(84, QString("OmniVoice %1/%2").arg(done).arg(total)); });
+                    checkCancelled(cancel);
+                    if (batch.written.size() != jobs.size())
+                        fail("OmniVoice: " + batch.errors.join("\n"));
+                }
                 for (const auto &type : introTypes) {
                     report(85, classicTitle(type, code));
-                    media[type] = exportClassicMedia(writer, questions, type, language, code, model, ffmpeg, cancel, request.introVoice);
+                    media[type] = exportClassicMedia(writer, questions, type, language, code, model, ffmpeg, cancel,
+                        jobs.isEmpty() ? QString() : voiceFiles.filePath(type + ".wav"));
                 }
             }
         }
@@ -1540,23 +1322,15 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 const auto scriptName = QString("/SCRIPTS/buzzclassic%1.clu").arg(type.toLower());
                 const auto notes = type == "FactOrFiction" ? reveal : QByteArray();
                 entries << qMakePair(language + scriptName,
-                                     roundTableAliases({{"TopRank", "PointBuilder"}, {"FactOrFiction", "PointBuilder"},
-                                                        {"HigherLower", "PointBuilder"}}) +
-                                     "local mode = '" + type.toUtf8() + "'\nlocal solutions = {\n" +
-                                     notes + "}\nlocal movie = '" + media.value(type).movie.toLatin1() +
-                                     "'\nlocal titleKey = 'BC" +
-                                     QByteArray::number(request.number) + "_" + type.toLatin1() +
-                                     "'\nlocal titleText = Text.GetTextFromNamedString(titleKey)\n" + roundBumperScript + classicScript);
+                                     builtinStart(type, request.number, files, notes, media.value(type).movie, false));
             }
         }
         if (hasAllThatApply)
-            entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu", allThatApplyStartScript(
-                quizTvIntro("ATA", files, request.number, request.includeQuizTvRoundMedia, media.value("AllThatApply").movie)));
+            entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu",
+                                 builtinStart(AllThatApplyType, request.number, files, {}, media.value(AllThatApplyType).movie, request.includeQuizTvRoundMedia));
         if (!pictureAnswerQuestions.isEmpty())
             entries << qMakePair(language + "/SCRIPTS/" + PictureRoundWrapper.toLower() + ".clu",
-                                 pictureRoundStartScript(quizTvIntro("PS", files, request.number, request.includeQuizTvRoundMedia, media.value("PointStealer").movie)));
-        for (auto it = quizTvScripts.cbegin(); it != quizTvScripts.cend(); ++it)
-            entries << qMakePair(language + "/SCRIPTS/" + it.key(), it.value());
+                                 builtinStart(PictureAnswersType, request.number, files, {}, media.value(PictureAnswersType).movie, request.includeQuizTvRoundMedia));
         registration << Call{{"IncludeScript"}, {"Generated/AddPackInfo"}};
         entries << qMakePair(language + "/SCRIPTS/register.clu", script(registration));
         const auto named = language + "/NAMEDTEXT/default";
@@ -1618,8 +1392,9 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         report(90, QCoreApplication::translate("PackBuilder", "Walidacja zapisanej paczki…"));
         validateGenerated(candidate, language, questions, ids, request.number, cancel);
         checkCancelled(cancel);
-        if (mixedDesign && (request.splitMods || !request.modIds.isEmpty()))
-            candidate = mods::split(candidate, outputRoot, code, request.modIds);
+        if (mixedDesign && (request.includeQuizTvRoundMedia || request.includeClassicMedia || !request.modIds.isEmpty() ||
+                            (request.splitMods && request.introVoice.isEmpty())))
+            candidate = mods::split(candidate, outputRoot, code, request.modIds, !request.introVoice.isEmpty());
         result.sha256 = digestFile(candidate);
         if (candidate != path)
             atomicCopy(candidate, path, result.sha256, cancel);
@@ -1630,7 +1405,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         result.pictures = images.size();
         result.movies = movies.size();
         if (request.install) {
-            const auto installed = installPack(path, request.runtimeRoot, request.titleId, progress, cancel, request.splitMods);
+            const auto installed = installPack(path, request.runtimeRoot, request.titleId, progress, cancel, request.includeQuizTvRoundMedia || request.includeClassicMedia);
             result.installedPath = installed.installedPath;
             result.backupPath = installed.backupPath;
             if (!installed.ok()) {

@@ -8,10 +8,9 @@ struct BuildRequest {
     Document document;
     QString templatePath, outputDirectory, ffmpeg, runtimeRoot, titleId = "BCES00647";
     // The user's own Buzz! Quiz TV copy (disc image, extracted disc folder or its
-    // GAME/GLOBALSCRIPTS.PAK). Supplies picture-answer round scripts and,
-    // when explicitly requested, round media from the sibling language PAK.
+    // GAME/GLOBALSCRIPTS.PAK). Used only for optional original media.
     QString quizTvSource, introVoice;
-    bool includeQuizTvRoundMedia = false;
+    bool includeQuizTvRoundMedia = false, includeClassicMedia = false;
     int number = 103, categoryBase = 700;
     bool splitMods = false;
     QStringList modIds;

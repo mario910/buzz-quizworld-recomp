@@ -98,6 +98,7 @@ int main(){
     assert(select_include("@buzz-port/remember-round")==Target::remember);
     assert(select_include("@buzz-port/recall-round")==Target::recall);
     assert(select_include("@buzz-port/mod")==Target::mod);
+    assert(select_include("@buzz-port/rounds")==Target::builtin);
     {
         auto& m=buzz_mods::catalog["example"];
         m.enabled=true;

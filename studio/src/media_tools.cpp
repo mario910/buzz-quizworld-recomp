@@ -1,6 +1,7 @@
 #include "media_tools.h"
 #include "pack_format.h"
 #include <QElapsedTimer>
+#include <QJsonDocument>
 #include <QProcess>
 #include <QStorageInfo>
 #include <QSysInfo>
@@ -19,6 +20,32 @@ QString directoryFromEnvironment(const char *variable, const QString &relative) 
 #endif
 } // namespace
 
+QString managedOmniVoiceManifest() {
+    const auto root = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    return root.isEmpty() ? QString() : QDir(root).filePath("omnivoice/runtime.json");
+}
+
+QJsonObject managedOmniVoiceRuntime() {
+    QFile manifest(managedOmniVoiceManifest());
+    return manifest.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(manifest.read(16384)).object() : QJsonObject();
+}
+
+QString managedMediaFfmpeg() {
+    const auto path = managedOmniVoiceRuntime().value("ffmpeg").toString();
+    if (QFileInfo(path).isExecutable())
+        return path;
+    const auto local = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (local.isEmpty())
+        return {};
+    QFile manifest(QDir(local).filePath("omnivoice/environment-v1/ffmpeg-path"));
+    if (manifest.open(QIODevice::ReadOnly)) {
+        const auto legacy = QString::fromUtf8(manifest.read(4096)).trimmed();
+        if (QFileInfo(legacy).isExecutable())
+            return legacy;
+    }
+    return {};
+}
+
 QString findMediaFfmpeg() {
     const auto besideStudio = QStandardPaths::findExecutable("ffmpeg", {QCoreApplication::applicationDirPath()});
     if (!besideStudio.isEmpty())
@@ -31,12 +58,13 @@ QString findMediaFfmpeg() {
     QStringList directories{directoryFromEnvironment("LOCALAPPDATA", "Microsoft/WinGet/Links"),
                             directoryFromEnvironment("ProgramFiles", "WinGet/Links")};
     directories.removeAll(QString());
-    return directories.isEmpty() ? QString() : QStandardPaths::findExecutable("ffmpeg.exe", directories);
+    const auto installed = directories.isEmpty() ? QString() : QStandardPaths::findExecutable("ffmpeg.exe", directories);
 #elif defined(Q_OS_MACOS)
-    return QStandardPaths::findExecutable("ffmpeg", {"/opt/homebrew/bin", "/usr/local/bin"});
+    const auto installed = QStandardPaths::findExecutable("ffmpeg", {"/opt/homebrew/bin", "/usr/local/bin"});
 #else
-    return QStandardPaths::findExecutable("ffmpeg", {"/usr/bin", "/usr/local/bin", "/bin"});
+    const auto installed = QStandardPaths::findExecutable("ffmpeg", {"/usr/bin", "/usr/local/bin", "/bin"});
 #endif
+    return installed.isEmpty() ? managedMediaFfmpeg() : installed;
 }
 
 bool verifyMediaFfmpeg(const QString &executable) {
@@ -106,7 +134,7 @@ void checkCancelled(const std::atomic_bool *cancel) {
         fail(QCoreApplication::translate("PackBuilder", "Budowanie anulowane."));
 }
 void runMedia(const QString &executable, const QStringList &arguments, const std::atomic_bool *cancel,
-              const QString &limitedOutput) {
+              const QString &limitedOutput, qint64 outputBytes) {
     checkCancelled(cancel);
     if (executable.isEmpty())
         throw MediaEnvironmentError(missingMediaFfmpeg());
@@ -120,7 +148,7 @@ void runMedia(const QString &executable, const QStringList &arguments, const std
     while (!process.waitForFinished(100)) {
         errors = (errors + process.readAllStandardError()).right(8000);
         if ((cancel && cancel->load()) || timer.elapsed() > 180000 ||
-            (!limitedOutput.isEmpty() && QFileInfo(limitedOutput).size() > 48000ll * 2 * 600)) {
+            (!limitedOutput.isEmpty() && QFileInfo(limitedOutput).size() > outputBytes)) {
             process.kill();
             process.waitForFinished(5000);
             checkCancelled(cancel);

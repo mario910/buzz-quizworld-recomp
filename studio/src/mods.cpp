@@ -183,7 +183,8 @@ QString owner(const QString &key) {
 }
 } // namespace
 
-QString split(const QString &source, const QString &out, const QString &content, const QStringList &extra) {
+QString split(const QString &source, const QString &out, const QString &content, const QStringList &extra,
+              bool narrated) {
     require(!out.isEmpty(), "missing output directory");
     const auto name = QFileInfo(source).fileName();
     require(QRegularExpression("^[A-Z]{3}PACK[0-9]{4}\\.edat$").match(name).hasMatch(), name);
@@ -197,104 +198,61 @@ QString split(const QString &source, const QString &out, const QString &content,
     const auto design = slot + "/SCRIPTS/GENERATED/buzzroundtypes.clu";
     require(!a.entries.contains(spec) && a.entries.contains(design), "expected a mixed Studio pack");
     auto lua = a.read(design);
-    const int plan = lua.indexOf("CreateGamePlanDesign(");
-    require(plan >= 0, "unknown game plan");
-    QMap<QString, QStringList> groups;
-    QMap<QString, QByteArray> registrations;
-    QJsonObject bindings;
-    QStringList types;
-    for (auto line : lua.left(plan).split('\n')) {
-        if (!line.startsWith("AddRoundType("))
-            continue;
-        const auto type = QString::fromLatin1(line.split('\'').value(1));
-        require(scripts.contains(type), "unknown built-in " + type);
-        const auto start = lua.indexOf(line);
-        const auto end = lua.indexOf(")\n", start);
-        require(end > start && end < plan, "registration " + type);
-        types << type;
-        groups[provider(type)] << type;
-        registrations[type] =
-            lua.mid(start, end + 2 - start).replace("BC" + num.toLatin1() + "_", "BC@PACK@_");
-    }
-    QStringList required = groups.keys();
-    for (const auto &id : extra)
-        if (!required.contains(validId(id)))
-            required << id;
-    require(!required.isEmpty(), "no extension rounds");
-    QTemporaryDir tmp(base + "/.export-XXXXXX");
-    require(tmp.isValid(), base);
+    require(lua.contains("CreateGamePlanDesign("), "unknown game plan");
+    // Older Studio packs embedded scripts and original soundtrack names.
+    // Normalize those to the same portable launchers produced by new builds.
+    lua.replace("'BQC-BL_ATA'", "RoundThemeTuneNames.BoilingPoint");
+    lua.replace("'BQC-BL_PS'", "RoundThemeTuneNames.PointStealer");
+    for (auto loop : {"'BCL-BL_TR'", "'BCL-BL_FOF'", "'BCL-BL_WSO'"})
+        lua.replace(loop, "RoundThemeTuneNames.PointBuilder");
     ArchiveWriter packOut(dest);
+    QMap<QString, QStringList> media;
+    QStringList optional;
     for (const auto &key : a.entries.keys()) {
-        if (key == design || !owner(key).isEmpty())
-            continue;
-        packOut.add(key, a.read(key));
+        const auto type = owner(key);
+        if (key == design) {
+            packOut.add(key, lua);
+        } else if (type.isEmpty() || narrated) {
+            packOut.add(key, a.read(key));
+        } else if (key.contains("/SCRIPTS/")) {
+            if (!key.endsWith("/" + scripts[type]))
+                continue; // obsolete imported bytecode
+            const auto bytes = a.read(key);
+            const auto id = provider(type) + ".media";
+            if (!optional.contains(id))
+                optional << id;
+            const auto marker = provider(type) == tv ? "local themes = {" : "local solutions = {";
+            const auto begin = bytes.indexOf(marker);
+            const auto end = bytes.indexOf("\n}\n", begin);
+            require(begin >= 0 && end > begin, "missing question context " + key);
+            auto data = bytes.mid(begin, end + 3 - begin);
+            data += "IncludeScript('@buzz-port/rounds')\nBuzzStartRound('" + type.toLatin1() + "','BC" +
+                    num.toLatin1() + "_" + type.toLatin1() + "',";
+            data += provider(type) == tv ? "{},themes," : "solutions,{},";
+            data += "--@presentation\n'',false)\n";
+            packOut.add(key, data);
+        } else {
+            const auto id = (type == "common" ? tv : provider(type)) + ".media";
+            media[id] << key;
+        }
     }
-    for (const auto &id : groups.keys()) {
+    for (const auto &id : media.keys()) {
         const auto path = modFile(base, id, code);
-        const auto temp = tmp.filePath(id);
-        ArchiveWriter w(temp);
-        auto all = groups[id];
-        std::unique_ptr<Mod> previous;
-        if (QFileInfo::exists(path)) {
-            previous = std::make_unique<Mod>(path);
-            require(previous->id == id && previous->code == code, path);
-            for (const auto &type : previous->types)
-                if (!all.contains(type))
-                    all << type;
-        }
-        QSet<QString> written;
-        if (id == tv)
-            for (const auto &key : a.entries.keys())
-                if (owner(key) == "common") {
-                    w.add("common/" + key, a.read(key));
-                    written.insert("common/" + key);
-                }
-        for (const auto &type : groups[id]) {
-            const auto prefix = "rounds/" + type + "/";
-            const auto reg = prefix + "register.lua";
-            w.add(reg, registrations[type]);
-            written.insert(reg);
-            for (const auto &key : a.entries.keys()) {
-                if (owner(key) != type)
-                    continue;
-                auto bytes = a.read(key);
-                if (key.endsWith("/" + scripts[type])) {
-                    const QByteArray marker = id == tv ? "local themes = {" : "local solutions = {";
-                    const int start = bytes.indexOf(marker);
-                    const int end = bytes.indexOf("\n}\n", start);
-                    require(start >= 0 && end > start, "unsupported script " + key);
-                    bindings[type] = QString::fromUtf8(bytes.mid(start, end + 3 - start));
-                    bytes.replace(start, end + 3 - start, "--@BUZZ_CONTEXT@\n");
-                    bytes.replace("BC" + num.toLatin1() + "_", "BC@PACK@_");
-                }
-                const auto file = prefix + (key.startsWith(slot + "/") ? "local" + key.mid(3) : key);
-                w.add(file, bytes);
-                written.insert(file);
-            }
-        }
-        // Keep only other round types. Never carry old source media into
-        // a fresh export of the same type with local narration.
-        if (previous)
-            for (const auto &key : previous->zip->entries.keys())
-                if (((key.startsWith("rounds/") && !groups[id].contains(key.section('/', 1, 1))) ||
-                     (key.startsWith("common/") && all.size() > groups[id].size())) &&
-                    !written.contains(key))
-                    w.add(key, previous->zip->read(key));
-        w.add("manifest.json", json({{"apiVersion", 1},
-                                     {"id", id},
-                                     {"name", id == tv ? "Buzz! Quiz TV" : "Buzz! Classic Rounds"},
-                                     {"version", "1.0.0"},
-                                     {"language", code},
-                                     {"rounds", QJsonArray::fromStringList(all)}}));
+        ArchiveWriter w(path);
+        for (const auto &key : media[id])
+            w.add("media/" + (key.startsWith(slot + "/") ? "local" + key.mid(3) : key), a.read(key));
+        w.add("manifest.json",
+              json({{"apiVersion", 1},
+                    {"id", id},
+                    {"language", code},
+                    {"name", id == tv + ".media" ? "Quiz TV • Audio & video" : "Classic • Audio & video"},
+                    {"version", "1.0.0"}}));
         w.commit();
-        copy(temp, path);
     }
-    packOut.add(design, lua.mid(plan));
     packOut.add(spec, json({{"apiVersion", 1},
                             {"language", code},
-                            {"requires", QJsonArray::fromStringList(required)},
-                            {"rounds", QJsonArray::fromStringList(types)},
-                            {"bindings", bindings}}));
+                            {"optional", QJsonArray::fromStringList(optional)},
+                            {"requires", QJsonArray::fromStringList(extra)}}));
     packOut.commit();
     return dest;
 }
@@ -347,9 +305,70 @@ void compose(const QString &base, const QString &src, const QString &dest) {
         seen.insert(key.toLower());
         out.add(key, data);
     };
+    QMap<QString, QByteArray> presentation;
+    QSet<QByteArray> movies;
+    for (const auto &id : strings(cfg["optional"])) {
+        require(id == tv + ".media" || id == classic + ".media", "unknown optional media");
+        const auto path = locate(base, id, code);
+        if (!QFileInfo::exists(path))
+            continue;
+        Mod mod(path);
+        require(mod.id == id && mod.types.isEmpty(), "invalid presentation mod");
+        const auto enabled = "IncludeScript('@buzz-port/mod','" + id.toLatin1() + "')";
+        for (const auto &key : mod.zip->entries.keys()) {
+            if (!key.startsWith("media/"))
+                continue;
+            auto dst = key.mid(6);
+            if (dst.startsWith("local/"))
+                dst = slot + dst.mid(5);
+            const auto type = owner(dst);
+            if (type.isEmpty() || dst.contains("/SCRIPTS/") ||
+                (type != "common" && !a.entries.contains(root + scripts[type])))
+                continue;
+            put(dst, mod.zip->read(key));
+            const auto filename = dst.section('/', -1);
+            // Presentation filenames are interpolated as Lua string literals.
+            if (filename.startsWith("BCL-"))
+                require(QRegularExpression("^[A-Za-z0-9_.-]+$").match(filename).hasMatch(), "invalid media name");
+            const auto leaf = filename.toLatin1();
+            if (leaf.startsWith("BQC-MX_"))
+                movies.insert(leaf);
+            if (leaf.startsWith("BQC-MX_Default_"))
+                presentation[type] = "''," + enabled;
+            if (leaf.startsWith("BCL-MX_"))
+                presentation[type] = enabled + " and '" + leaf + "' or '',false";
+            if (leaf.startsWith("BCL-BL_") || leaf == "BQC-BL_PS.rsf" || leaf == "BQC-BL_ATA.rsf") {
+                const auto start = plan.indexOf("AddRoundType(" +
+                                                QByteArray::number(type == "AllThatApply"    ? 20
+                                                                   : type == "PointStealer"  ? 21
+                                                                   : type == "TopRank"       ? 22
+                                                                   : type == "FactOrFiction" ? 23
+                                                                                             : 24) +
+                                                ",");
+                if (start < 0)
+                    continue;
+                const auto music = plan.indexOf("RoundThemeTuneNames.", start);
+                if (music > start && music < plan.indexOf(")\n", start))
+                    plan.insert(music, enabled + " and '" + leaf.chopped(4) + "' or ");
+            }
+        }
+    }
     for (const auto &key : a.entries.keys())
-        if (key != reg && key != design && key != spec)
-            put(key, a.read(key));
+        if (key != reg && key != design && key != spec) {
+            auto bytes = a.read(key);
+            const auto type = owner(key);
+            if (key.startsWith(root) && presentation.contains(type)) {
+                // A media mod can originate from a pack with different subjects.
+                if (provider(type) == tv) {
+                    const auto suffix = type == "PointStealer" ? "_PS.sdi" : "_ATA.sdi";
+                    for (QByteArray theme : {"music", "sports", "TVCinema", "Lifestyle", "Knowledge"})
+                        if (!movies.contains("BQC-MX_" + theme + suffix))
+                            bytes.replace("] = '" + theme + "',", "] = 'Default',");
+                }
+                bytes.replace("--@presentation\n'',false)", presentation[type] + ")");
+            }
+            put(key, bytes);
+        }
     QByteArray launch, registrations = "IncludeScript('RoundThemeNames')\n";
     QStringList supplied;
     QSet<int> roundIds;
@@ -421,7 +440,7 @@ void refresh(const QString &base, const Mod &mod) {
             const auto src = files.filePath(file);
             Archive a(src);
             auto cfg = object(a, spec);
-            if (!strings(cfg["requires"]).contains(mod.id) ||
+            if ((!strings(cfg["requires"]).contains(mod.id) && !strings(cfg["optional"]).contains(mod.id)) ||
                 (mod.code != "all" && cfg["language"].toString() != mod.code))
                 continue;
             const auto dest = base + "/../dev_hdd0/game/" + title + "/USRDIR/" + file.mid(3, 8) + "/" + file;
@@ -560,28 +579,12 @@ QStringList rounds(const QString &runtime, const QStringList &ids, const QString
                     result << type;
     return result;
 }
-QMap<QString, QByteArray> pointScripts(const QString &runtime, const QString &code) {
-    QMap<QString, QByteArray> found;
-    if (runtime.isEmpty())
-        return found;
-    const auto path = locate(dir(runtime), tv, code);
-    if (!QFileInfo::exists(path))
-        return found;
-    Mod mod(path);
-    for (auto leaf : {"buzzqtvpointstealerroundstart.clu", "buzzqtvpointstealerround.clu"}) {
-        const auto key = QString("rounds/PointStealer/local/SCRIPTS/") + leaf;
-        if (!mod.zip->entries.contains(key))
-            return {};
-        found[leaf] = mod.zip->read(key);
-    }
-    return found;
-}
 void deploy(const QString &runtime, const QString &source, const QString &destination, bool bundled) {
     const auto base = dir(runtime);
     Archive a(source);
     auto cfg = object(a, spec);
     const auto code = variant(cfg["language"].toString());
-    for (auto id : strings(cfg["requires"])) {
+    for (auto id : strings(cfg["requires"]) + strings(cfg["optional"])) {
         const auto file = locate(QFileInfo(source).dir().absoluteFilePath("../mods"), id, code);
         if (!bundled || !QFileInfo::exists(file))
             continue;

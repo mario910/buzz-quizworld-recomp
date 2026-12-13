@@ -82,6 +82,7 @@ int main(int argc, char **argv) {
                                    500 + (request.number - 101) * 100)))
                             .toInt();
                     request.runtimeRoot = option("--runtime");
+                    request.includeClassicMedia = args.contains("--classic-round-media");
                     request.introVoice = option("--intro-voice");
                     request.splitMods = args.contains("--split-mods");
                     request.modIds = option("--addons").split(',', Qt::SkipEmptyParts);

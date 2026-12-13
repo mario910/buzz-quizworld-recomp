@@ -172,6 +172,29 @@ class UiTest final : public QObject {
         QVERIFY(controller.saveFile(QUrl::fromLocalFile(path)));
         QCOMPARE(studio::loadDocument(path).document.roundPlans(), expected);
     }
+    void choosesBuiltInRoundsAndNarrator() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        auto *round = find<QComboBox>(window, "questionRound");
+        QVERIFY(round);
+        for (const auto *name : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply"}) {
+            const int index = round->findData(QString(name));
+            QVERIFY(index > 0);
+            round->activated(index);
+            QCOMPARE(controller.current()["round_type"].toString(), QString(name));
+            if (QString(name) == "PointStealer")
+                QCOMPARE(controller.current()["answer_images"].toList().size(), 4);
+            controller.undo();
+            QVERIFY(controller.current()["round_type"].toString().isEmpty());
+        }
+        window.openBuild();
+        auto *narrator = find<QComboBox>(window, "roundNarration");
+        QVERIFY(narrator);
+        QCOMPARE(narrator->count(), 2);
+        QCOMPARE(narrator->itemData(1).toString(), QString("omnivoice"));
+    }
     void editsMultipleAndPictureAnswers() {
         Localization localization(nullptr, "en");
         StudioController controller;

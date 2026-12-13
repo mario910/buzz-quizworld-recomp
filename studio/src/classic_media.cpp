@@ -1,4 +1,3 @@
-#include "tts.h"
 #include "classic_media.h"
 #include "disc_image.h"
 #include "languages.h"
@@ -410,16 +409,7 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
     Assets selected;
     if (!introVoice.isEmpty()) {
         if (code != "FOF") sources.clear();
-        const auto title = classicTitle(type, contentCode);
-        QString line = title + "!";
-        if (contentCode == "pl")
-            line = "Pora na rundę " + title + "! Przygotujcie buzzery!";
-        else if (contentCode == "en")
-            line = "Time for " + title + "! Get those buzzers ready!";
-        const auto speech = synthesizeSpeech(line, introVoice, 0, temp.filePath("host.wav"));
-        if (!speech.ok())
-            fail(speech.error);
-        selected.voice = speech.path;
+        selected.voice = introVoice;
     }
     int count = 0;
     for (const auto &source : sources) {

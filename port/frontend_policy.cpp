@@ -1,6 +1,7 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
+#include "builtin_rounds.h"
 #include "mod_catalog.h"
 #include "round_caption.h"
 #include "../ps3recomp/runtime/memory/vm.h"
@@ -219,8 +220,17 @@ static bool classic_disc(ppu_context* call,unsigned kind){
     borrowed=true;
     return true;
 }
+static const std::string round_code = std::string(roundBumperScript) + builtinPrelude +
+    builtinDispatch + classicScript + "\nend\n";
+static LuaChunk builtin{round_code.c_str(),uint32_t(round_code.size()),"@buzz-port/rounds"};
+static void run_chunk(ppu_context* original,uint32_t L,const LuaChunk& chunk);
 bool buzz_frontend_needs_include(){return script_memory!=0;}
 bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude target){
+    if(target==BuzzFrontendInclude::builtin){
+        run_chunk(c,L,builtin);
+        c->gpr[3]=0;
+        return true;
+    }
     if(target==BuzzFrontendInclude::mod){
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
         auto arg=[&](uint32_t slot)->std::string{
@@ -377,6 +387,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(name,"@buzz-port/caption"))return Target::caption;
+    if(!strcmp(name,"@buzz-port/rounds"))return Target::builtin;
     if(!strcmp(name,"@buzz-port/mod"))return Target::mod;
     if(!strcmp(name,"@buzz-port/disc"))return Target::disc;
     if(!strcmp(name,"@buzz-port/remember-round"))return Target::remember;
@@ -429,7 +440,7 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test, &round_packages, &pack_design}){
+        for(auto* chunk : {&store, &buzzer_test, &round_packages, &pack_design, &builtin}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);

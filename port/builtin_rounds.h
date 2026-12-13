@@ -1,6 +1,6 @@
 #pragma once
 
-// Compiled by Quiz World in the pack's Lua environment. Keep the title's
+// Built into the port. Run on the title's Lua thread so we keep the
 // stage, asset loader, question tabs, avatar scores and round transitions.
 constexpr char classicScript[] = R"lua(
 IncludeScript('PointsBuilderRoundPS3')
@@ -55,6 +55,90 @@ local function collect(rank, limit, timer)
     end
   end
   return players
+end
+
+local function stealPoints(thief)
+  if not thief then return end
+  if not PointStealer then IncludeScript('QuizSupportCode_PointStealer') end
+  SetActiveContestantIndex(thief)
+  DisableTauntingForAllContestants()
+  -- Native judgement transfers the points. Use QW's choice UI but not
+  -- its full Mix-round results choreography on the Quiz TV scene.
+  PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
+  PointStealer.DisplayQuestionBarWithPointStealingText(thief)
+  local before = GetContestantTotalPointsForGame(thief)
+  PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
+  local target = GetActiveContestantIndex()
+  PointStealer.HideQuestionBarWithPointStealingText()
+  -- The picture buzzer bypasses Mix's answer judgement. In that case
+  -- selecting a victim changes the active player but awards no points.
+  if target and target > 0 and target ~= thief and not HasContestantLeftGame(target) then
+    if GetContestantTotalPointsForGame(thief) == before and
+       GetContestantIterationScore(thief) == 0 and GetContestantIterationScore(target) == 0 then
+      local amount = math.min(300, GetContestantTotalPointsForGame(target))
+      if amount > 0 then
+        SetContestantIterationScore(target,-amount)
+        SetContestantIterationScore(thief,amount)
+      end
+    end
+    if GetContestantIterationScore(thief) > 0 then
+      UI_AvatarInterface.DoStealingSequence(thief,target)
+    end
+  end
+  UI_AvatarInterface.SynchronizeAllScores()
+  UI_AvatarInterface.UpdateRankings()
+  for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+    if i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
+  end
+  EnableTauntingForAllContestants()
+end
+
+-- One press per player. Frame 0 of each group is the overview. Commit the
+-- next choice only once the video wall has actually displayed that frame.
+local function pictureQuiz(stream, base)
+  local held, locked, pending = {}, {}, 0
+  local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
+  for i=1,count do
+    locked[i] = HasContestantLeftGame(i)
+    if not locked[i] then pending = pending + 1 end
+    held[i] = IsButtonPressed(i-1,0)
+  end
+  BuzzerSounds.SetToAllButtons()
+  WaitSeconds(1)
+  local correct = GetCorrectAnswerIndex()
+  local function show(index)
+    Video.SetNextFrame(stream,base+index)
+    Wait.ForVideoFrameToBeShown(base+index)
+  end
+  local first = math.random(4)
+  local winner
+  for n=0,7 do
+    local current = (first+n-1)%4+1
+    show(current)
+    local since = GetTimeNow()
+    while GetTimeDifferenceSecondsNow(since) < 1.8 do
+      coroutine.yield()
+      for i=1,count do
+        local down = IsButtonPressed(i-1,0)
+        if down and not held[i] and not locked[i] then
+          locked[i] = true
+          pending = pending - 1
+          if current == correct then winner = i; break end
+          UI_AvatarInterface.DoBuzzingFlipOn(i,0,'+')
+        end
+        held[i] = down
+      end
+      if winner or pending == 0 then break end
+    end
+    if winner or pending == 0 then break end
+  end
+  BuzzerSounds.SetToNoButtons()
+  show(correct)
+  WaitSeconds(2)
+  for i=1,count do
+    if locked[i] and i ~= winner and not HasContestantLeftGame(i) then UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  end
+  return winner
 end
 
 local function judge(mode)
@@ -115,9 +199,10 @@ function RunIteration()
     AssetPresentation.PrepareForFirstIteration()
   end
   SetQuestionForCurrentIteration()
-  if mode ~= 'TopRank' then GetNumberOfAnswers = function() return 2 end end
+  local pictures = mode == 'PointStealer'
+  if not pictures and mode ~= 'TopRank' then GetNumberOfAnswers = function() return 2 end end
   QuestionTabSupport.PrepareQuestion()
-  AnswerBarSupport.PrepareAnswers()
+  if not pictures then AnswerBarSupport.PrepareAnswers() end
   AssetPresentation.LoadResourceForIteration()
   if AssetPresentation.GetCurrentAssetType() == 'picture' then
     CameraAngles.SetAssetCameras()
@@ -131,16 +216,22 @@ function RunIteration()
     UI_AvatarInterface.IntroduceAllAvatars(true)
     WaitSeconds(1.5)
   end
-  AssetPresentation.PreQuestionSpeechPresentation()
+  if not pictures then AssetPresentation.PreQuestionSpeechPresentation() end
   local voice = QuestionTabSupport.PresentQuestion(speech,true,nil,nil)
   if voice then Wait.ForSpeechToFinish(voice) end
   if not voice then
     while not HasTeletypeQuestionTextFinished() do coroutine.yield() end
   end
   AssetPresentation.PostQuestionSpeechPresentation()
-  AnswerBarSupport.PresentAnswers(0.5)
-  BuzzerSounds.SetToAnswerButtonsOnly()
-  judge(mode)
+  local thief
+  if pictures then
+    AssetPresentation.PreQuestionSpeechPresentation()
+    thief = pictureQuiz(0,assetStrategyPicture.StaticPictureFrameIndex)
+  else
+    AnswerBarSupport.PresentAnswers(0.5)
+    BuzzerSounds.SetToAnswerButtonsOnly()
+    judge(mode)
+  end
   if IsLastRoundIteration() then
     AssetPresentation.ChooseAssetForNextIteration('null')
   else
@@ -148,14 +239,15 @@ function RunIteration()
     AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
   end
   QuestionTabSupport.WithdrawQuestion(0.5)
-  AnswerBarSupport.WithdrawAnswers(0.35)
+  if not pictures then AnswerBarSupport.WithdrawAnswers(0.35) end
   AssetPresentation.ClosedownCurrentAsset()
-  if mode == 'HigherLower' and not IsLastRoundIteration() then
+  if pictures then stealPoints(thief) end
+  if (pictures or mode == 'HigherLower') and not IsLastRoundIteration() then
     -- The outgoing shader schedules Video.SetScreensToWide on a timer.
     -- Finish that transition before switching to the next picture.
     WaitSeconds(Animation.GetDuration('SHADER_ANIM_JUMBOTRON_ASSET_OFF') + 0.1)
   end
-  if IsLastRoundIteration() and CurrentRoundMayContainAssets() then
+  if IsLastRoundIteration() and (pictures or CurrentRoundMayContainAssets()) then
     Host.DisableIdling()
     Host.SetToDefaultPosition()
     Mix_Studio.RotatePodiumsToFaceAudience()
@@ -173,17 +265,18 @@ function startScript()
   setfenv(play, env)
   local loop = setfenv(assert(factory.coroutineScript), env)
   coroutineScript = coroutine.create(function()
-    DoStandardPreIntroMultiplayerRoundSetup(nil, GetCurrentRoundInGame()==1)
+    -- The host mounts the default pics001 sheet unless the round requests pics002.
+    DoStandardPreIntroMultiplayerRoundSetup(mode == 'PointStealer' and 'pics002' or nil, GetCurrentRoundInGame()==1)
     GLOBAL_RoundName = 'PointsBuilder'
     ResumePauseMenuOverUnsafePeriod()
-    local theme = mode == 'TopRank' and 'FastestFingerFirst' or
+    local theme = mode == 'PointStealer' and 'PointStealerMix' or mode == 'TopRank' and 'FastestFingerFirst' or
                   mode == 'HigherLower' and 'Eliminator' or 'OnTheSpot'
     playBumper(theme,mode,titleKey,titleText,movie)
     DoBriefRoundIntroduction()
     SetTheme.SetNewTheme(theme,true)
     CameraAngles.InitCameraAngles()
     DoStandardPostIntroMultiplayerRoundSetup()
-    if CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
+    if mode == 'PointStealer' or CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
     -- RoundEnd leaves the big monitor active after a score presentation.
     Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
     loop()
@@ -256,5 +349,112 @@ local function playBumper(theme,mode,titleKey,titleText,movie)
     SetTheme.BrandingPanels.Remove()
   end
   return native or played
+end
+)lua";
+
+
+// Only the localized title, per-question data and optional movie are pack-specific.
+constexpr char builtinPrelude[] = R"lua(
+function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia)
+local titleText = Text.GetTextFromNamedString(titleKey)
+local function alias(t,to,from)
+  if type(t)=='table' and t[to]==nil then t[to]=t[from] end
+end
+function BuzzAliasRoundTables()
+  for name,like in pairs({AllThatApply='BoilingPoint',PointStealer='PointStealerMix',
+                          TopRank='PointBuilder',HigherLower='PointBuilder',FactOrFiction='PointBuilder'}) do
+    if SetTheme then alias(SetTheme.Resources,name,like) end
+    if Mix_Studio_Lighting then
+      alias(Mix_Studio_Lighting.CutsceneNames,name,like)
+      alias(Mix_Studio_Lighting.CutsceneNames,name..'Intro',like..'Intro')
+    end
+    if RoundBumperOverlays then alias(RoundBumperOverlays.Rounds,name,like) end
+  end
+  if mode ~= 'AllThatApply' then return end
+  alias(Wait,'ForJudgementEnd_DisplayingTimesForTopRank','ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes')
+  -- The old reveal gates its scoring on animated mini-answer icons. A QW
+  -- avatar with no icons can still have a valid native buzzer selection.
+  local ui = UI_AvatarInterface
+  if ui and ui.DoCumulativeScoringOnMultipleAnswers and
+      ui.DoCumulativeScoringOnMultipleAnswers ~= BuzzScoringReveal then
+    local reveal = ui.DoCumulativeScoringOnMultipleAnswers
+    BuzzScoringReveal = function(...)
+      local counts = {}
+      for i = 1, GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+        if not HasContestantLeftGame(i) then
+          local count = 0
+          for j = 1, GetNumberOfAnswers() do
+            if DidContestantPickAnswerButtonX(i, j) then count = count + 1 end
+          end
+          counts[i] = count
+        end
+      end
+      -- Keep the original reveal, avatar update and running-total commit
+      -- together. SetContestantIterationScore ADDS to the round total:
+      -- writing a "corrected" score after the reveal can award it twice.
+      local gave = ContestantGaveAnswer
+      local icons = AvatarInteraction.GetNumberOfMiniAnswers
+      ContestantGaveAnswer = function(i) return (counts[i] or 0) > 0 or gave(i) end
+      AvatarInteraction.GetNumberOfMiniAnswers = function(i)
+        return math.max(counts[i] or 0, icons(i))
+      end
+      reveal(...)
+      AvatarInteraction.GetNumberOfMiniAnswers = icons
+      ContestantGaveAnswer = gave
+    end
+    ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
+  end
+end
+BuzzAliasRoundTables()
+if not BuzzIncludeHooked then
+  BuzzIncludeHooked = true
+  local include = IncludeScript
+  IncludeScript = function(name,...)
+    local result = {include(name,...)}
+    BuzzAliasRoundTables()
+    return unpack(result)
+  end
+end
+if mode == 'PointStealer' and withMedia then
+  local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+  movie = 'BQC-MX_'..(themes[string.lower(file or '')] or 'Default')..'_PS.sdi'
+end
+if mode == 'AllThatApply' then
+local suffix, ownMovie = 'ATA',movie
+local function playQuizTvIntro()
+  local multiple = suffix == 'ATA'
+  local round = multiple and 'AllThatApply' or 'PointStealer'
+  local studio = multiple and 'BoilingPoint' or 'PointStealerMix'
+  local movie = ownMovie or ''
+  if withMedia and Video and Video.SetScreensToFmv and Video.SetScreensToOff and
+     Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
+     Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored then
+    local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+    local theme = themes[string.lower(file or '')] or 'Default'
+    movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
+  end
+  local title = Text and Text.GetTextFromNamedString(titleKey)
+  return playBumper(studio,round,titleKey,title,movie)
+end
+local originalIntro = DoRoundIntroduction
+if originalIntro then
+  DoRoundIntroduction = function(name, ...)
+    DoRoundIntroduction = originalIntro
+    if not (DoBriefRoundIntroduction and ResumePauseMenuOverUnsafePeriod and playQuizTvIntro()) then
+      return originalIntro(name, ...)
+    end
+    GLOBAL_RoundName = name
+    ResumePauseMenuOverUnsafePeriod()
+    DoBriefRoundIntroduction()
+    CameraAngles.InitCameraAngles()
+  end
+end
+)lua";
+constexpr char builtinDispatch[] = R"lua(
+  if AmDoingSofaVsSofaGame == nil then AmDoingSofaVsSofaGame = function() return false end end
+  if CurrentRoundMayContainAssets == nil then CurrentRoundMayContainAssets = function() return false end end
+  IncludeScript('QuizSupportCode_Wait')
+  IncludeScript('AllThatApplyRoundStart')
+  return
 end
 )lua";

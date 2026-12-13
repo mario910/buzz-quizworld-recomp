@@ -328,26 +328,13 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
 - **Picture answers.** A Quiz TV question row stores the picture sheet at +20
   (2 = `pics002.sdi`) and a group at +22; each group is five frames: an overview,
   then the pictures of answers 1–4 (frame 0 is the placeholder). Answer rows point
-  at media rows (flag 2). The Point Stealer round scripts come from the user's own
-  Quiz TV copy (`--quiztv` / `BuildRequest::quizTvSource`), renamed to
-  `BuzzQtvPointStealerRound*`; nothing from Quiz TV is stored in this repository.
-  Its two entry points run on the same title-owned coroutine. The original
-  two-player EU 1.02 fixture displayed the four-picture overview, cycled through
-  all four individually identifiable pictures and advanced to a second question.
-  Quiz World's video API lacks Quiz TV's explicit buffer swap: the adapter queues
-  the requested frame until the flip callback, and discards a cancelled flip.
-  Quiz TV also passes a second flag to `ShowResultsScreen` to request a steal;
-  Quiz World's version ignores it. On that flag the adapter opens Quiz World's
-  rival-selection UI. The native judgement, not the pack script, changes the
-  two contestants' scores. In the EU 1.02 two-player fixture, player two
-  buzzed on the correct picture and selected player one: the totals changed
-  from 200:100 to 0:300, then the next question started. A miss does not
-  open rival selection.
-  Use Quiz World's `LoadQuestionSpeech()` and `OpenFixedSpeech(speechId)`;
-  the Quiz TV fixed-slot native names are not present in the Quiz World EBOOT.
+  at media rows (flag 2). The recomp runs the picture cycle on the Quiz World asset
+  stream. Contestants buzz on an image and each has one attempt. The winner
+  chooses a rival through Quiz World's native point transfer interface.
+  No Quiz TV scripts are needed.
 - **Optional round presentation (local builds).** Pass `--quiztv <source>
   --quiztv-round-media` to copy the matching Quiz TV round intros and music
-  into the generated EDAT. This reads the matching language PAK directly from
+  into the optional media mod. This reads the matching language PAK directly from
   a disc dump or ISO (a selected GLOBALSCRIPTS.PAK needs its sibling language
   PAK). Studio does not modify either disc. The option is off by default.
   The Polish source supplies six themed films and a host narration per

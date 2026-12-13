@@ -41,9 +41,9 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua.execute("assert(Menu.Callbacks.SetGameLaunch(1,{'GAMEPLAN_PACK_4P','p152QtvPackGame4p'})=='GAMEPLAN_BUZZ_QTV_152')")
 
     def test_quiz_tv_intro_plays_once_and_falls_back_on_error_or_timeout(self):
-        source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         bridge = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', source, re.S)[1]
-        header = (Path(__file__).resolve().parents[1] / "studio/src/classic_round.h").read_text(encoding="utf-8")
+        header = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         shared = re.search(r'(local function playBumper.*?)[)]lua"', header, re.S)[1]
         bridge = shared + "\n" + bridge
         for mode in ("play", "error", "timeout", "missing", "stalled"):
@@ -97,9 +97,9 @@ class RoundFileRoutingTest(unittest.TestCase):
                 """)
 
     def test_quiz_tv_discs_with_and_without_recordings(self):
-        src = Path(__file__).resolve().parents[1] / "studio/src"
-        shared = re.search(r'(local function playBumper.*?)[)]lua"', (src / "classic_round.h").read_text(encoding="utf-8"), re.S)[1]
-        adapter = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', (src / "pack_builder.cpp").read_text(encoding="utf-8"), re.S)[1]
+        src = Path(__file__).resolve().parents[1] / "port"
+        shared = re.search(r'(local function playBumper.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
+        adapter = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
         for suffix, name in (("ATA", "AllThatApply"), ("PS", "PointStealer")):
             for media in (True, False):
                 with self.subTest(name=name, media=media):
@@ -154,8 +154,8 @@ class RoundFileRoutingTest(unittest.TestCase):
                     """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
-        source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
-        bridge = re.search(r"(  if ShowResultsScreen and .*?)\n  -- QW has SetNextFrame", source, re.S)[1]
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        bridge = re.search(r"(local function stealPoints.*?)-- One press", source, re.S)[1]
         lua = LuaRuntime()
         lua.execute("""
           steals, reveals, analyses = 0, 0, 0
@@ -176,42 +176,79 @@ class RoundFileRoutingTest(unittest.TestCase):
               HideQuestionBarWithPointStealingText=function() visible=false end,
               turnOffSpecificRiserFloor=function(p) assert(p==1) end}
           end
-          function GetActiveContestantIndex() return 2 end
+          function GetActiveContestantIndex() return target end
+          function GetContestantTotalPointsForGame(p) return totals[p] end
+          function GetContestantIterationScore(p) return scores[p] end
+          function SetContestantIterationScore(p,n)
+            assert(scores[p]==0)
+            scores[p]=n
+            totals[p]=totals[p]+n
+          end
+          function HasContestantLeftGame() return false end
+          function UI_AvatarInterface.DoStealingSequence(a,b)
+            assert(a==2 and b==1 and scores[a]==-scores[b])
+          end
+          function UI_AvatarInterface.UpdateRankings() end
           function GetContestantSeatIndex(p) assert(p==2); return 4 end
           function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
           function DisableTauntingForAllContestants() disabled=true end
           function EnableTauntingForAllContestants() disabled=false end
           function ReAnalyseIterationForComments() analyses=analyses+1 end
         """)
-        lua.execute(bridge)
-        lua.execute(bridge)
-        lua.execute("""
-          assert(not ShowResultsScreen(false, false) and steals==0 and reveals==1 and refreshes==0)
-          assert(ShowResultsScreen(true, true) and steals==1 and analyses==1 and reveals==2 and not disabled)
-          ShowResultsScreen=function() return 'reloaded' end
+        lua.execute(bridge + """
+          function SetActiveContestantIndex(i) assert(i==2) end
+          stealPoints(nil)
+          assert(steals==0 and refreshes==0)
+          target,totals,scores=1,{100,200},{0,0}
+          stealPoints(2)
+          assert(steals==1 and refreshes==1 and not disabled)
+          assert(totals[1]==0 and totals[2]==300)
+          totals,scores={800,100},{0,0}
+          stealPoints(2)
+          assert(totals[1]==500 and totals[2]==400)
+          -- If the guest already awarded a transfer, don't score twice.
+          stealPoints(2)
+          assert(totals[1]==500 and totals[2]==400)
+          target,scores=2,{0,0}
+          stealPoints(2)
+          assert(totals[1]==500 and totals[2]==400)
         """)
-        lua.execute(bridge)
-        lua.execute("assert(ShowResultsScreen(true,true)=='reloaded' and steals==2 and analyses==2 and refreshes==2)")
 
-    def test_picture_flip_commits_or_cancels_the_queued_answer(self):
-        source = (Path(__file__).resolve().parents[1] / "studio/src/pack_builder.cpp").read_text(encoding="utf-8")
-        flip = re.search(r"(  if Video and Video\.SetNextFrame .*?)\n\)lua\"", source, re.S)[1]
+    def test_picture_cycle_locks_misses_and_accepts_one_buzzer(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = re.search(r"(local function pictureQuiz.*?)local function judge", source, re.S)[1]
         lua = LuaRuntime()
-        lua.execute("frames={}; Video={SetNextFrame=function(_,n) table.insert(frames,n) end}")
-        lua.execute(flip)
-        lua.execute(flip)  # repeated IncludeScript must not nest the handler
-        lua.execute("""
-          Video.SetNextFrame(0,1)
-          Video.EnableManualFlip(0); Video.SetNextFrame(0,4)
-          assert(#frames==1)
-          Video.DoManualFlip(0); assert(#frames==2 and frames[2]==4)
-          Video.EnableManualFlip(0); Video.SetNextFrame(0,2)
-          Video.DoManualFlipWithoutBufferSwap(0); assert(#frames==2)
-          Video.SetNextFrame(0,3); assert(#frames==3 and frames[3]==3)
+        lua.execute(script + """
+          local function noop() end
+          UI_AvatarInterface = {DoBuzzingFlipOn=noop, DoBuzzingFlipOff=noop}
+          BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame() return false end
+          function GetCorrectAnswerIndex() return 2 end
+          math.random=function() return 1 end
+          Video={SetNextFrame=function(stream,f) assert(stream==0) frame=f end,
+                 GetCurrentFrame=function() return frame end}
+          Wait={ForVideoFrameToBeShown=function(n) assert(n==frame) end}
+          assetStrategyPicture={PreQuestionSpeechPresentation=noop}
+          WaitSeconds=noop
+          function GetTimeNow() return now end
+          function GetTimeDifferenceSecondsNow(t) return now-t end
+          function IsButtonPressed(i,b)
+            assert(b==0)
+            return i==0 and now==1 or now==3
+          end
+          now=0
+          local play=coroutine.create(function() winner=pictureQuiz(0,51) end)
+          while coroutine.status(play) ~= 'dead' do
+            assert(coroutine.resume(play))
+            now=now+1
+            assert(now<25)
+          end
+          assert(winner==2 and frame==53)
         """)
 
     def test_classic_input_and_scoring(self):
-        source = (Path(__file__).resolve().parents[1] / "studio/src/classic_round.h").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         script = re.search(r'R"lua\((.*?)\)lua";', source, re.S)[1]
         lua = LuaRuntime()
         lua.execute("""
@@ -222,7 +259,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop,
             DoBuzzingFlipOn=function(i,n,sign) assert(sign=='+' and scores[i]==n) panels[i]=n end,
             DoBuzzingFlipOff=function(i) assert(panels[i]==scores[i]) panels[i]=nil end}
-          BuzzerSounds = {SetToNoButtons=noop}
+          BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
           Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
                   SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
           function IsAnswerCorrect(i) return i==2 end

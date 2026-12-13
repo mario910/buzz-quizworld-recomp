@@ -266,7 +266,7 @@ def main():
     if not args.in_place and not args.resume:
         copy_sources(ROOT, work)
     elif not args.in_place:
-        for filename in ("frontend_policy.cpp", "frontend_policy.h", "round_caption.h", "mod_catalog.h",
+        for filename in ("frontend_policy.cpp", "frontend_policy.h", "round_caption.h", "mod_catalog.h", "builtin_rounds.h",
                          "pc_overlay.cpp", "round_caption_mesh.h", "boot_trace.cpp", "edge_decompress.cpp", "video_queue.cpp", "stubs.cpp",
                          "virtual_buzzer.cpp", "native_stagef.cpp", "native_image36.cpp"):
             shutil.copy2(ROOT / "port" / filename, work / "port" / filename)

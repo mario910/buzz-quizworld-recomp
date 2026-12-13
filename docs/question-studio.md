@@ -502,6 +502,15 @@ A background/muted game boot opened the new pack from the test runtime. Full
 round progression with players/buzzers has not been retested for this generated
 pack; earlier v7 gameplay verification is not a new Studio gameplay test.
 
+## Five built-in multiplayer rounds
+
+Use the round selector next to the subcategory to choose a question type.
+Automatic selection recognizes multiple answers and sets of four pictures.
+For Top Rank, enter answers in the correct order. Fact or Fiction accepts
+two answers and an optional explanation. Higher Lower uses a single image
+with the A and B choices side by side. These rounds use the same compatible
+Quiz World template as ordinary questions.
+
 ## Authoring Quiz TV question types
 
 For an **All That Apply** question, enter four answers and tick every correct
@@ -540,23 +549,29 @@ Two correct choices and one wrong choice earn 100 points. A single wrong choice
 costs 100 points. In Point Stealer, press the
 red Buzz button while the correct picture is on screen. When asked whom to
 steal from, press the colour of the rival's lit podium on that same buzzer.
+If the native judgement selects a rival without awarding points, the
+built-in round transfers up to 300 points, limited to the rival's balance.
 The colours follow **studio seat order**, not scoreboard rank: blue, orange,
 green, yellow for seats one through four.
 
 **Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
 your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste
-the disc root). Picture-answer rounds require that source for their scripts.
+the disc root). This source is optional for picture answers.
 To include the original round intro films and music, tick **Copy round videos
 and music from Quiz TV (local use only)**. It is unchecked by default.
 Build with FFmpeg and the matching language PAK available. Studio copies the
-original films, music and host lines and mixes the narration with the intro
+original films, music and host lines to a .buzzmod file and mixes narration with the intro
 music for playback. The pack requests the Quiz TV
 theme music and plays the subject's intro film through Quiz World's movie player.
 If the stream fails or times out, the script requests the standard introduction.
 For a mixed pack, include ordinary questions with one correct answer and
 no pictures, movies or music in every subject for Final Countdown.
 Use a matching recomp build for the DLC media lookup. Keep packs containing
-retail scripts or media local.
+retail recordings local.
+
+Select OmniVoice in the advanced build settings for synthetic introductions
+using the Quiz World host in the question language. Studio remembers the
+choice for each language. See [round media and voice setup](mods.md).
 
 ## Dependencies
 

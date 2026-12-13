@@ -1,3 +1,4 @@
+#include "omnivoice.h"
 #include "controller.h"
 #include "buzz_import.h"
 #include "languages.h"
@@ -245,6 +246,7 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
     request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.includeClassicMedia = options["classicMedia"].toBool();
     request.introVoice = options["introVoice"].toString();
     request.splitMods = options["splitMods"].toBool();
     for (const auto &id : options["addons"].toString().split(',', Qt::SkipEmptyParts))
@@ -266,7 +268,19 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     QSettings settings;
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)
         settings.setValue("build/" + it.key(), it.value());
-    startPackJob([request](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+    startPackJob([request, setup = options["installOmniVoice"].toBool()](const studio::pack::Progress &progress,
+                                                                      std::atomic_bool *cancel) {
+        if (setup && request.introVoice == "omnivoice" && studio::omniVoicePython().isEmpty()) {
+            const auto result = studio::installOmniVoice(*cancel, [&](int step) {
+                progress(step, QString("OmniVoice · %1/3").arg(step + 1));
+            });
+            if (!result.ok() || cancel->load()) {
+                studio::BuildResult failure;
+                failure.error = result.error;
+                failure.cancelled = cancel->load();
+                return failure;
+            }
+        }
         return studio::buildPack(request, progress, cancel);
     });
 }
@@ -746,6 +760,32 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         return;
     const auto before = model_.document.questions[row];
     auto q = before;
+    if (patch.contains("explanation"))
+        q.extra["explanation"] = patch["explanation"].toString();
+    if (patch.contains("round_type")) {
+        const auto type = patch["round_type"].toString();
+        if (type.isEmpty()) q.extra.remove("round_type");
+        else q.extra["round_type"] = type;
+        if (type == "PointStealer") {
+            if (q.answerImages.isEmpty()) q.answerImages = {"", "", "", ""};
+            q.correctMask = 0;
+        } else if (!type.isEmpty() || q.answerImages == QStringList{"", "", "", ""}) {
+            q.answerImages.clear();
+        }
+        if (type == "TopRank") q.setCorrectAnswers(1);
+        if (type == "FactOrFiction" || type == "HigherLower") {
+            q.setCorrectAnswers(q.correct == 1 ? 2 : 1);
+            q.answers[2] = "—";
+            q.answers[3] = "···";
+            if (q.answers[0].isEmpty() && q.answers[1].isEmpty()) {
+                q.answers[0] = type == "HigherLower" ? "A" : tr("Prawda");
+                q.answers[1] = type == "HigherLower" ? "B" : tr("Fałsz");
+            }
+        } else if (!before.classicRound().isEmpty() && q.answers[2] == "—" && q.answers[3] == "···") {
+            q.answers[2].clear();
+            q.answers[3].clear();
+        }
+    }
     if (patch.contains("question"))
         q.text = patch["question"].toString();
     if (patch.contains("category_name"))

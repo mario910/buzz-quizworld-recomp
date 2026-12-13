@@ -294,7 +294,7 @@ void Question::setCorrectAnswers(int mask) {
 // Quiz TV sometimes gives a single correct answer in All That Apply.
 // Older projects also retain the original round filename.
 bool Question::allThatApply() const {
-    if (pictureAnswers())
+    if (pictureAnswers() || !classicRound().isEmpty())
         return false;
     if (multipleCorrect() || extra["round_type"].toString() == "AllThatApply")
         return true;

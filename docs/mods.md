@@ -31,29 +31,40 @@ three-letter template slot, pass the content language on the command line.
 BuzzQuestionStudio --mods split --file old/PACK0150/POLPACK0150.edat --language pl --out export
 BuzzQuestionStudio --install-pack export/PACK0150/POLPACK0150.edat --runtime runtime --with-mods
 BuzzQuestionStudio --mods list --runtime runtime
-BuzzQuestionStudio --mods disable --runtime runtime --id buzz.quiz-tv
-BuzzQuestionStudio --mods enable --runtime runtime --id buzz.quiz-tv
-BuzzQuestionStudio --mods install --runtime runtime --file export/mods/buzz.quiz-tv.pl.buzzmod
-BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv
+BuzzQuestionStudio --mods disable --runtime runtime --id buzz.quiz-tv.media
+BuzzQuestionStudio --mods enable --runtime runtime --id buzz.quiz-tv.media
+BuzzQuestionStudio --mods install --runtime runtime --file export/mods/buzz.quiz-tv.media.pl.buzzmod
+BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 ```
 
-For command-line builds add --split-mods to --build. Without this option,
-existing build scripts keep producing self-contained files unless --addons is
-specified. The following extensions are generated locally for the rounds
-present in the project.
+## Built-in rounds and optional recordings
 
-| ID | Rounds | Input |
+AllThatApply, PointStealer, TopRank, FactOrFiction and HigherLower ship
+in the recomp. A new pack supplies question data, localized titles and a
+small launcher for each applicable round. No other game or round mod is
+required. An older mixed Studio EDAT can be converted with --mods split.
+For previously split packs, rebuild from the project or migrate the original
+unsplit EDAT. Keep original game recordings local.
+
+For CLI builds, --split-mods lets the pack use separately installed
+presentations. In Studio this is enabled by default. To export recordings,
+select the relevant option in Advanced settings or pass the flags below.
+The source EDAT always uses Quiz World music and disc animations if the
+optional mod is missing or disabled.
+
+| ID | CLI option | Local source |
 | --- | --- | --- |
-| buzz.quiz-tv | AllThatApply, PointStealer | --quiztv with the user's disc image or extracted game. PointStealer requires two game scripts or an installed matching mod. --quiztv-round-media adds local recordings, video and music. |
-| buzz.classic-rounds | TopRank, FactOrFiction, HigherLower | Project source references for the local legacy games. |
+| buzz.quiz-tv.media | --quiztv-round-media --quiztv PATH | Quiz TV ISO or extracted disc, matching language PAK |
+| buzz.classic-rounds.media | --classic-round-media | Legacy game references in the project |
 
-Choose a system voice for the question language to synthesize short
-introductions locally (Windows SAPI or Linux eSpeak NG). For example,
---intro-voice pl on Linux uses Polish eSpeak NG. This option needs FFmpeg
-and the video template. It skips source round media and cannot be combined
-with --quiztv-round-media. Polish and English include a short greeting.
-Other languages speak the localized title. This doesn't reproduce an actor's
-voice, generate reactions or replace scripts or question assets.
+Use --intro-voice omnivoice for locally generated round introductions.
+Studio selects a Quiz World question and matching transcript in the requested
+language from PACK0100 or the selected runtime, then falls back to the saved
+language profile. It sends a batch to the local OmniVoice worker. This needs
+FFmpeg, a video template and an installed model. The first setup can require
+a large download. The generated introductions travel in the question pack.
+This option and original round media export are mutually exclusive.
+System voices remain available for the separate question narration editor.
 
 Bundled installation retains an existing implementation of a round. Use
 **Install .buzzmod** explicitly to update it, including to switch narrator.
@@ -108,7 +119,6 @@ require separate importer and builder support.
 The installer maps local/ to the pack language slot and Global/ to the
 archive root's Global/ directory. Put shared files in common/Global/.
 The installer substitutes @PACK@ in textual registration and start scripts.
-The built-in extensions also use a context marker for pack-specific theme
-and answer tables. Those tables and Fact or Fiction question explanations
+The pack-specific theme and answer tables and Fact or Fiction explanations
 stay in the question pack. Mod IDs and round type names must be unique
 within the resolved set. File collisions fail installation.
