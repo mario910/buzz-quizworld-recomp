@@ -9,6 +9,7 @@ struct ClassicMedia {
 };
 QString classicTitle(const QString &type, const QString &language);
 ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &questions,
-                                const QString &type, const QString &language, const QByteArray &model,
+                                const QString &type, const QString &language, const QString &contentCode,
+                                const QByteArray &model,
                                 const QString &ffmpeg, const std::atomic_bool *cancel);
 } // namespace studio::pack

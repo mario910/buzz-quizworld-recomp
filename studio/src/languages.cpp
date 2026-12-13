@@ -11,12 +11,13 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QMap>
+#include <QHash>
 #include <QRegularExpression>
 #include <QSet>
 #include <QVariantMap>
 
 namespace studio {
-QString languageCode(const QString &value) {
+static const QMap<QString, QString> &discLanguages() {
     static const QMap<QString, QString> aliases = {
         {"pol", "pl"}, {"eng", "en"}, {"fre", "fr"}, {"fra", "fr"}, {"ger", "de"}, {"deu", "de"},
         {"spa", "es"}, {"ita", "it"}, {"dut", "nl"}, {"nld", "nl"}, {"por", "pt"}, {"prt", "pt"}, {"bra", "pt-BR"},
@@ -26,7 +27,12 @@ QString languageCode(const QString &value) {
         // Buzz! international English/French folders (PS2 INEROUND, PS3 INEPACK).
         {"ine", "en"}, {"inf", "fr"},
         // PS3 DLC/disc pack prefixes (GBRPACK0022, ESPPACK…).
-        {"gbr", "en"}, {"esp", "es"}};
+        {"gbr", "en"}, {"esp", "es"}, {"ukr", "uk"}, {"aus", "en-AU"}, {"irl", "en-IE"},
+        {"hol", "nl"}, {"czr", "cs"}, {"hrv", "hr"}, {"dnk", "da"}, {"chn", "zh"}, {"jap", "ja"}, {"grk", "el"}};
+    return aliases;
+}
+QString languageCode(const QString &value) {
+    const auto &aliases = discLanguages();
     auto code = value.trimmed().replace('_', '-').toLower();
     if (aliases.contains(code))
         return aliases[code];
@@ -42,6 +48,50 @@ QString languageCode(const QString &value) {
     }
     return parts.join('-');
 }
+// Prefer the requested region and then a neutral recording in the same language.
+int mediaLanguageRank(const QString &requested, const QString &available) {
+    const auto code = languageCode(requested), candidate = languageCode(available);
+    if (code.isEmpty() || candidate.isEmpty())
+        return 0;
+    if (code == candidate)
+        return 3;
+    if (code.section('-', 0, 0) == candidate)
+        return 2;
+    return candidate.section('-', 0, 0) == code ? 1 : 0;
+}
+QStringList mediaLanguageFolders(const QString &requested) {
+    static const auto byLanguage = [] {
+        QMap<QString, QStringList> groups;
+        for (auto it = discLanguages().cbegin(); it != discLanguages().cend(); ++it)
+            groups[it.value()] << it.key().toUpper();
+        return groups;
+    }();
+    const auto code = languageCode(requested);
+    auto folders = byLanguage.value(code);
+    if (code.contains('-'))
+        folders << byLanguage.value(code.section('-', 0, 0));
+    else
+        for (auto it = byLanguage.cbegin(); it != byLanguage.cend(); ++it)
+            if (it.key().startsWith(code + '-'))
+                folders << it.value();
+    return folders;
+}
+// "INE"/"INF" are the PS2/PS3 international English/French folders.
+QString legacyLanguageCode(const QString &folder) {
+    static const QHash<QString, QString> names = {
+        {"INE", "en"},        {"INF", "fr"},       {"UK", "en"},         {"CZR", "cs"},
+        {"AUS", "en-AU"},     {"HOL", "nl"},        {"AUSTRALIAN", "en-AU"}, {"ENGLISHUS", "en-US"},
+        {"ENGLISHINT", "en"}, {"ENGLISHUK", "en-GB"}, {"IRISH", "en-IE"},
+        {"POLISH", "pl"},     {"ENGLISH", "en"},   {"FRENCH", "fr"},
+        {"GERMAN", "de"},     {"ITALIAN", "it"},   {"SPANISH", "es"},    {"DUTCH", "nl"},    {"PORTUGUESE", "pt"},
+        {"SWEDISH", "sv"},    {"DANISH", "da"},    {"NORWEGIAN", "no"},  {"FINNISH", "fi"},  {"RUSSIAN", "ru"},
+        {"CROATIAN", "hr"},   {"CZECH", "cs"},     {"GREEK", "el"},      {"HUNGARIAN", "hu"},
+        {"BRAZILIAN", "pt-BR"}, {"PORTUGUESEBR", "pt-BR"}, {"TURKISH", "tr"}, {"UKRAINIAN", "uk"},
+        {"JAPANESE", "ja"}, {"KOREAN", "ko"}, {"CHINESE", "zh"}};
+    const auto upper = folder.toUpper();
+    return names.contains(upper) ? names[upper] : languageCode(folder);
+}
+
 QString languageName(const QString &code) {
     const QLocale locale(code);
     const auto name = locale.nativeLanguageName();

@@ -51,20 +51,6 @@ struct Category {
     int subject = 0, category = 0; // Quiz World subject/subcategory, 0 = map in the editor.
 };
 
-// "INE"/"INF" are the PS2/PS3 international English/French folders.
-QString folderLanguage(const QString &folder) {
-    static const QHash<QString, QString> names = {
-        {"INE", "en"},        {"INF", "fr"},       {"UK", "en"},         {"CZR", "cs"},
-        {"AUS", "en-AU"},     {"HOL", "nl"},        {"AUSTRALIAN", "en-AU"}, {"ENGLISHUS", "en-US"},
-        {"ENGLISHINT", "en"}, {"ENGLISHUK", "en-GB"}, {"IRISH", "en-IE"},
-        {"POLISH", "pl"},     {"ENGLISH", "en"},   {"FRENCH", "fr"},
-        {"GERMAN", "de"},     {"ITALIAN", "it"},   {"SPANISH", "es"},    {"DUTCH", "nl"},    {"PORTUGUESE", "pt"},
-        {"SWEDISH", "sv"},    {"DANISH", "da"},    {"NORWEGIAN", "no"},  {"FINNISH", "fi"},  {"RUSSIAN", "ru"},
-        {"CROATIAN", "hr"},   {"CZECH", "cs"},     {"GREEK", "el"},      {"HUNGARIAN", "hu"}};
-    const auto upper = folder.toUpper();
-    return names.contains(upper) ? names[upper] : languageCode(folder);
-}
-
 // PSP regional SKUs name their folders SKU_LOCALE0/1: tell the language from the text.
 QString detectLanguage(const QString &text) {
     int polish = 0, croatian = 0, cyrillic = 0, czech = 0, greek = 0, letters = 0;
@@ -343,11 +329,17 @@ class Source {
             return hashedPsp(QStringLiteral("QuestionSpeech/%1/sfx/%2.sfx").arg(set.mediaLocale)
                              .arg(id, 6, 10, QLatin1Char('0')), "psp-narration", true);
         const auto folder = set.primary.toUpper().section('/', -2, -2);
-        const auto prefix = folder == "POLISH" ? "POL" : folder == "ENGLISHUS" ? "USA" : "GBR";
-        const auto merged = "COMMENTARY/" + folder + "/O_" + prefix + number + ".VAG";
-        auto file = pspFile(set.primary, "COMMENTARY/" + number + ".VAG", merged);
-        if (file.isEmpty() && folder == "ENGLISHUS")
-            file = pspFile(set.primary, {}, "COMMENTARY/ENGLISHUS/O_GBR" + number + ".VAG");
+        auto prefixes = mediaLanguageFolders(set.code);
+        // Some editions keep the GBR cue prefix inside a localized folder.
+        if (!prefixes.contains("GBR"))
+            prefixes << "GBR";
+        QString file;
+        for (const auto &prefix : prefixes) {
+            file = pspFile(set.primary, "COMMENTARY/" + number + ".VAG",
+                           "COMMENTARY/" + folder + "/O_" + prefix + number + ".VAG");
+            if (!file.isEmpty() || folder == "QUESTION_DATA")
+                break;
+        }
         return pspRef("psp-narration", file);
     }
 
@@ -398,7 +390,7 @@ class Source {
                               : entries.contains(text) && entries.contains("SONGCLIP.PAK") &&
                                     (serial == "SCES-53304" || serial == "SCES-53663" || !hasVideos)
                                   ? Kind::Ps2Music : Kind::Ps2Rounds;
-            sets << Set{kind, folderLanguage(match.captured(1)), extracted ? ps2DiscFile(path, name) : name,
+            sets << Set{kind, legacyLanguageCode(match.captured(1)), extracted ? ps2DiscFile(path, name) : name,
                         extracted ? ps2DiscFile(path, text) : text};
         }
     }
@@ -437,10 +429,10 @@ class Source {
             const auto name = it.key();
             const auto text = name.left(name.size() - 3) + "TXT";
             if (const auto m = merged.match(name); m.hasMatch() && files.contains(text))
-                sets << Set{Kind::PspQuestions, folderLanguage(m.captured(1)), name, text};
+                sets << Set{Kind::PspQuestions, legacyLanguageCode(m.captured(1)), name, text};
             else if (locale.match(name).hasMatch() && files.contains(text)) {
                 const auto descriptor = name.section('/', 0, -3) + "/LOCALE.TXT";
-                auto code = files.contains(descriptor) ? folderLanguage(QString::fromUtf8(disc->read(descriptor, 1024)).trimmed())
+                auto code = files.contains(descriptor) ? legacyLanguageCode(QString::fromUtf8(disc->read(descriptor, 1024)).trimmed())
                                                       : QString();
                 if (code.isEmpty())
                     code = detectLanguage(QString::fromUtf8(disc->read(text)));
@@ -455,7 +447,7 @@ class Source {
                 if (!m.hasMatch() || !files.contains(text) || m.captured(1) == "ENGLISHINT")
                     continue;
                 const auto name = m.captured(1);
-                const Set set{Kind::PspMusic, folderLanguage(name), it.key(), text, name};
+                const Set set{Kind::PspMusic, legacyLanguageCode(name), it.key(), text, name};
                 // UMD regions contain shared text tables for other releases.
                 // Only the languages pressed on this disc have a speech bank.
                 const auto qdb = disc->read(it.key());
@@ -482,7 +474,7 @@ class Source {
                 if (data.mid(base + 0x18000, 4) == QByteArray("\0BDQ", 4)) {
                     const auto language = detectLanguage(bundleLines(data, base).join('\n'));
                     const auto mediaLocale = bundleLocale(data, base + 0x18000, language);
-                    sets << Set{Kind::PspBundle, folderLanguage(mediaLocale), it.key(), QString::number(base), mediaLocale};
+                    sets << Set{Kind::PspBundle, legacyLanguageCode(mediaLocale), it.key(), QString::number(base), mediaLocale};
                 }
         }
         if (!sets.isEmpty())
@@ -559,7 +551,7 @@ class Source {
                                      QFileInfo::exists(info.dir().absoluteFilePath("SONGCLIP.PAK"))) &&
                                     (m.captured(1).size() == 2 || info.dir().dirName() == "CZR")
                               ? Kind::Ps2Music : Kind::Ps2Rounds;
-        sets << Set{kind, folderLanguage(m.captured(1)), path, text};
+        sets << Set{kind, legacyLanguageCode(m.captured(1)), path, text};
         QFile cnf(info.dir().absoluteFilePath("../SYSTEM.CNF"));
         if (cnf.open(QIODevice::ReadOnly))
             serial = ps2Serial(cnf.read(4096));
@@ -573,7 +565,7 @@ class Source {
         const auto txt = QFileInfo::exists(text) ? text : lower;
         if (!QFileInfo::exists(txt))
             fail(tr("Brak pliku MERGED.TXT obok MERGED.QDB."));
-        auto code = folderLanguage(info.dir().dirName());
+        auto code = legacyLanguageCode(info.dir().dirName());
         if (code.isEmpty() || code.size() > 5)
             code = detectLanguage(QString::fromUtf8(read(txt)));
         sets << Set{Kind::PspQuestions, code, path, txt};

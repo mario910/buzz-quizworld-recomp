@@ -1,5 +1,6 @@
 #include "classic_media.h"
 #include "disc_image.h"
+#include "languages.h"
 #include "pack_codec.h"
 #include "pack_media.h"
 #include "ps2_media.h"
@@ -14,12 +15,35 @@
 
 namespace studio::pack {
 QString classicTitle(const QString &type, const QString &language) {
-    const bool pl = language == "POL";
-    if (type == "TopRank")
-        return pl ? QStringLiteral("Wysoko notowani") : QStringLiteral("Top Rank");
-    if (type == "HigherLower")
-        return pl ? QStringLiteral("Przegrany odpada") : QStringLiteral("Higher Lower");
-    return pl ? QStringLiteral("Fakt czy fikcja") : QStringLiteral("Fact or Fiction");
+    struct Titles { const char *rank, *fact, *higher; };
+    static const QMap<QString, Titles> names{
+        {"en", {"Top Rank", "Fact or Fiction", "Higher Lower"}},
+        {"pl", {"Wysoko notowani", "Fakt czy fikcja", "Przegrany odpada"}},
+        {"de", {"Rangliste", "Fakt oder Fiktion", "Höher oder tiefer"}},
+        {"fr", {"Classement", "Vrai ou faux", "Plus ou moins"}},
+        {"es", {"Clasificación", "Verdadero o falso", "Mayor o menor"}},
+        {"it", {"Classifica", "Vero o falso", "Più o meno"}},
+        {"pt", {"Classificação", "Verdadeiro ou falso", "Maior ou menor"}},
+        {"pt-BR", {"Ranking", "Verdade ou mentira", "Maior ou menor"}},
+        {"nl", {"Ranglijst", "Feit of fictie", "Hoger of lager"}},
+        {"sv", {"Topplistan", "Sant eller falskt", "Högre eller lägre"}},
+        {"da", {"Toplisten", "Sandt eller falsk", "Højere eller lavere"}},
+        {"no", {"Topplisten", "Sant eller usant", "Høyere eller lavere"}},
+        {"fi", {"Kärkisijat", "Totta vai tarua", "Enemmän vai vähemmän"}},
+        {"cs", {"Žebříček", "Pravda, nebo lež", "Více, nebo méně"}},
+        {"hr", {"Poredak", "Istina ili laž", "Više ili manje"}},
+        {"hu", {"Rangsor", "Igaz vagy hamis", "Több vagy kevesebb"}},
+        {"el", {"Κατάταξη", "Σωστό ή λάθος", "Πάνω ή κάτω"}},
+        {"ru", {"Рейтинг", "Правда или вымысел", "Больше или меньше"}},
+        {"uk", {"Рейтинг", "Правда чи вигадка", "Більше чи менше"}},
+        {"tr", {"Sıralama", "Doğru mu yanlış mı", "Daha çok mu daha az mı"}},
+        {"ja", {"ランキング", "ホントかウソか", "多いのはどっち？"}},
+        {"zh", {"排行榜", "是真是假", "比大小"}},
+        {"ko", {"순위 맞히기", "진실 혹은 거짓", "어느 쪽이 더 클까?"}},
+    };
+    const auto code = languageCode(language);
+    const auto title = names.value(code, names.value(code.section('-', 0, 0), names.value("en")));
+    return QString::fromUtf8(type == "TopRank" ? title.rank : type == "HigherLower" ? title.higher : title.fact);
 }
 
 namespace {
@@ -203,16 +227,39 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
     if (disc && disc->contains("PSP_GAME/PARAM.SFO")) {
         if (code != "TR")
             return {};
-        const QMap<QString, QString> languages{{"POL", "POLISH"}, {"ENG", "ENGLISH"}, {"GER", "GERMAN"},
-                                               {"FRE", "FRENCH"}, {"ITA", "ITALIAN"}, {"SPA", "SPANISH"}};
-        const auto lang = languages.value(language);
-        if (lang.isEmpty() && sku.isEmpty())
-            return {};
-        for (QString root : {"PSP_GAME/USRDIR/DATA/", "PSP_GAME/USRDIR/DATA2/"}) {
-            const auto movie = root + (sku.isEmpty() ? "FMV/" + lang : sku + "/FMV") + "/BUMPER_TRC.PMF";
-            const auto commentary = root + (sku.isEmpty() ? "COMMENTARY/" + lang : sku + "/COMMENTARY");
-            if (!disc->contains(movie))
+        // A numbered SKU can represent different languages on different discs.
+        // Match its descriptor, or the importer-selected SKU on older discs.
+        QString movie, commentary, music;
+        int best = 0;
+        for (auto it = disc->files().cbegin(); it != disc->files().cend(); ++it) {
+            if (!it.key().endsWith("/BUMPER_TRC.PMF"))
                 continue;
+            const auto root = it.key().section('/', 0, 2) + '/';
+            if (root != "PSP_GAME/USRDIR/DATA/" && root != "PSP_GAME/USRDIR/DATA2/")
+                continue;
+            const auto folder = it.key().section('/', 3, 3);
+            const auto lang = it.key().section('/', 4, 4);
+            QString candidate, bank;
+            if (folder == "FMV") {
+                candidate = legacyLanguageCode(lang);
+                bank = root + "COMMENTARY/" + lang;
+            } else if (folder.startsWith("SKU_LOCALE") && lang == "FMV") {
+                const auto descriptor = root + folder + "/LOCALE.TXT";
+                if (disc->contains(descriptor))
+                    candidate = legacyLanguageCode(QString::fromUtf8(disc->read(descriptor, 1024)).trimmed());
+                else if (folder == sku)
+                    candidate = language;
+                bank = root + folder + "/COMMENTARY";
+            }
+            const int rank = mediaLanguageRank(language, candidate);
+            if (rank > best) {
+                best = rank;
+                movie = it.key();
+                commentary = bank;
+                music = root + "MUSIC/BPSP_BL_TRC.VAG";
+            }
+        }
+        if (!movie.isEmpty()) {
             Question q;
             q.extra["source_media"] =
                 QJsonArray{QJsonObject{{"type", "psp-video"}, {"archive", path}, {"entry", movie}}};
@@ -220,8 +267,8 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
             if (!decoded.error.isEmpty())
                 fail(decoded.error);
             a.film = decoded.video;
-            a.music =
-                writeAsset(dir.filePath("tr.vag"), disc->read(root + "MUSIC/BPSP_BL_TRC.VAG", 16000000));
+            if (disc->contains(music))
+                a.music = writeAsset(dir.filePath("tr.vag"), disc->read(music, 16000000));
             // COMMENTARY.LUA uses 90, a six-digit cue and a three-digit take.
             for (int cue : {150, 750, 760, 1140, 1150, 1160, 1170, 1180, 1200, 1210, 1230, 1240, 1250}) {
                 for (int take = 0; take < 10; ++take) {
@@ -231,21 +278,33 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                     if (!disc->contains(file))
                         continue;
                     a.speech[id] = writeAsset(dir.filePath(id + ".vag"), disc->read(file, 4000000));
-                    if (cue == 150 && take == 0)
+                    if (cue == 150 && a.voice.isEmpty())
                         a.voice = a.speech[id];
                 }
             }
-            break;
         }
         return a;
     }
-    const auto locale = language == "ENG" ? QString("GBR") : language;
-    for (QString game : {"BG2", "BHW", "BCN"}) {
-        const auto pack = game + "/SK_" + locale + "/V_" + locale + ".PAK";
-        if (disc ? !disc->contains(pack) : ps2DiscFile(path, pack).isEmpty())
+    const auto exists = [&](const QString &file) {
+        return disc ? disc->contains(file) : !ps2DiscFile(path, file).isEmpty();
+    };
+    auto locales = mediaLanguageFolders(language);
+    if (languageCode(language).startsWith("en"))
+        locales << "UK";
+    for (QString game : {"BG2", "MEGAUSA", "BHW", "BCN"}) {
+        QString pack, locale;
+        for (const auto &folder : locales) {
+            const auto file = game + "/SK_" + folder + "/V_" + folder + ".PAK";
+            if (exists(file)) {
+                locale = folder;
+                pack = file;
+                break;
+            }
+        }
+        if (pack.isEmpty())
             continue;
         const QString prefix = game == "BHW" ? "BHW" : "BQ2";
-        const bool interlude = code == "FOF" && game == "BG2";
+        const bool interlude = code == "FOF" && (game == "BG2" || game == "MEGAUSA");
         const auto base = game == "BCN" && code == "FOF" ? QString("BZL-RB_") : prefix + "_RB_";
         const auto movie = "Videos/" + base + code + "_" + locale + ".rsv";
         if (!interlude && openPs2Archive(path, pack)->entries.contains(movie)) {
@@ -258,10 +317,12 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                 fail(decoded.error);
             a.film = decoded.video;
         }
-        const auto sounds = openPs2Archive(path, "STREAMED.PAK");
         const auto loop = "Sound/" + prefix + "-BL_" + (interlude ? "MR" : code) + ".vgp";
-        if (sounds->entries.contains(loop))
-            a.music = ps2RoundAudio(*sounds, loop);
+        if (exists("STREAMED.PAK")) {
+            const auto sounds = openPs2Archive(path, "STREAMED.PAK");
+            if (sounds->entries.contains(loop))
+                a.music = ps2RoundAudio(*sounds, loop);
+        }
         // Original RoundStart scripts request Buzz's intro followed by Rose's rules.
         QStringList ids = code == "TR"    ? QStringList{"351700", "352700"}
                           : code == "WSO" ? QStringList{"351600", "352300"}
@@ -273,7 +334,10 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                 << "378300" << "378400" << "390200";
         if (code == "FOF")
             ids << "369300" << "369500" << "369600" << "369800" << "369900" << "370300" << "370400";
-        auto voices = openPs2Archive(path, locale + "/" + locale + "SPEAK.PAK");
+        const auto bank = locale + "/" + locale + "SPEAK.PAK";
+        if (!exists(bank))
+            return a;
+        auto voices = openPs2Archive(path, bank);
         if (interlude)
             ids.removeAll("390500");
         for (const auto &id : ids) {
@@ -285,7 +349,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                 if (!it.key().endsWith(".vgp") || key.size() != 13 || !key.right(3).toInt())
                     continue;
                 a.speech[key] = ps2RoundAudio(*voices, it.key());
-                if (id == ids.first() && key.endsWith("_001"))
+                if (id == ids.first() && a.voice.isEmpty())
                     a.voice = a.speech[key];
             }
         }
@@ -312,7 +376,8 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
 } // namespace
 
 ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &questions,
-                                const QString &type, const QString &language, const QByteArray &model,
+                                const QString &type, const QString &language, const QString &contentCode,
+                                const QByteArray &model,
                                 const QString &ffmpeg, const std::atomic_bool *cancel) {
     const QString code = type == "TopRank" ? "TR" : type == "HigherLower" ? "WSO" : "FOF";
     QTemporaryDir temp;
@@ -343,7 +408,7 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
             fail(sourceDir.errorString());
         sourceDir.setAutoRemove(false); // The outer directory owns all takes through the mix.
         auto a =
-            fromDisc(questions, source, skuFolders.value(source), code, language, ffmpeg, sourceDir, cancel);
+            fromDisc(questions, source, skuFolders.value(source), code, contentCode, ffmpeg, sourceDir, cancel);
         const auto folder = language + "/CLASSIC/" + code + "/" + QString::number(++count) + "/";
         if (!a.music.isEmpty() && sources.size() > 1)
             writer.add(folder + "music.rsf", encodeMusic(a.music, ffmpeg, cancel));
@@ -351,8 +416,15 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
             writer.add(folder + "intro.sdi", encodeMovie(model, a.film, ffmpeg, cancel));
         for (auto it = a.speech.cbegin(); it != a.speech.cend(); ++it)
             writer.add(folder + it.key() + ".rsf", encodeSpeech(it.value(), ffmpeg, 0., cancel));
-        if (selected.film.isEmpty() && (!a.film.isEmpty() || selected.voice.isEmpty()))
-            selected = a;
+        // Preserve the dedicated bumper preference over a Mega interlude,
+        // keeping a matching take when the preferred source lacks one.
+        const bool prefer = selected.film.isEmpty() && !a.film.isEmpty();
+        if (prefer)
+            selected.film = a.film;
+        if ((prefer || selected.voice.isEmpty()) && !a.voice.isEmpty())
+            selected.voice = a.voice;
+        if ((prefer || selected.music.isEmpty()) && !a.music.isEmpty())
+            selected.music = a.music;
     }
     ClassicMedia result;
     if (!selected.music.isEmpty()) {
@@ -373,7 +445,7 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
     }
     if (duration > 29.96)
         fail(QStringLiteral("Classic round introduction exceeds the 30 second movie limit: ") + type);
-    frames(raw, code, classicTitle(type, language), duration, cancel);
+    frames(raw, code, classicTitle(type, contentCode), duration, cancel);
     QStringList args{
         "-v",         "error", "-f", "rawvideo", "-pixel_format", "bgra", "-video_size", "640x368",
         "-framerate", "25",    "-i", raw};
@@ -387,7 +459,9 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
     else if (!voice.isEmpty())
         args << "-af" << "adelay=550:all=1,apad";
     args << "-t" << QString::number(duration) << "-c:v" << "ffv1" << "-c:a" << "pcm_s16le" << clip;
-    runMedia(ffmpeg, args, cancel, clip);
+    // The movie is bounded by the frame count and -t above. The PCM byte
+    // limit passed to runMedia for the voice would truncate longer FFV1 clips.
+    runMedia(ffmpeg, args, cancel);
     result.movie = "BCL-MX_" + code + ".sdi";
     writer.add(language + "/VIDEO/" + result.movie, encodeMovie(model, clip, ffmpeg, cancel));
     return result;

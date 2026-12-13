@@ -31,6 +31,8 @@ QString readTitleId(const QString &sfoPath);
 std::unique_ptr<pack::Archive> openQuestionArchive(const QString &sourcePath, const QString &packLabel);
 QByteArray readQuestionMedia(const QString &sourcePath, const QString &packLabel, const QString &entry);
 std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QString &language);
+std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QStringList &candidates,
+                                                       QString &selected);
 
 // Remembers the user's .rap for a content ID (checked when it is used).
 bool rememberLicense(const QString &contentId, const QString &rapPath, QString *error);

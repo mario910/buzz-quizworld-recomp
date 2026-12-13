@@ -393,7 +393,7 @@ QByteArray quizTvTheme(const RoundFiles &f) {
 
 // Read individual entries from the disc/PAK, not the entire language archive
 // (POL.PAK alone is nearly 1 GB). Only copy known round presentation assets.
-int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &language,
+int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &language, const QString &contentCode,
                          bool multiple, bool pictures, const QString &ffmpeg, std::atomic_bool *cancel,
                          Archive &archive, const QMap<int, RoundFiles> &files) {
     if (!multiple && !pictures)
@@ -402,9 +402,16 @@ int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &l
         source = QDir(source).filePath("PS3_GAME/PARAM.SFO");
     else if (QFileInfo(source).fileName().compare("GLOBALSCRIPTS.PAK", Qt::CaseInsensitive) == 0)
         source = QFileInfo(source).dir().absoluteFilePath("../../PARAM.SFO");
-    auto sourcePak = ps3::openGameLanguageArchive(source, language);
+    auto candidates = mediaLanguageFolders(contentCode);
+    if (languageCode(language) == contentCode) {
+        candidates.removeAll(language);
+        candidates.prepend(language);
+    }
+    QString sourceLanguage;
+    auto sourcePak = ps3::openGameLanguageArchive(source, candidates, sourceLanguage);
     if (!sourcePak)
-        fail(QStringLiteral("--quiztv-round-media: cannot find GAME/%1.PAK in the Quiz TV source.").arg(language));
+        fail(QStringLiteral("--quiztv-round-media: no Quiz TV recording for %1 (GAME: %2).")
+                 .arg(contentCode, candidates.join(", ")));
     const QString bed = "global/audio/music/streamed/bqc-roundbumper.rsf";
     QSet<QString> wanted{bed};
     QMap<QString, QString> voices;
@@ -430,15 +437,19 @@ int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &l
         wanted.insert("global/audio/music/streamed/bqc-bl_ata_clock.rsf");
     int copied = 0;
     for (auto it = sourcePak->entries.cbegin(); it != sourcePak->entries.cend(); ++it) {
-        if (!wanted.remove(it.key().toLower()))
+        auto target = it.key();
+        if (target.startsWith(sourceLanguage + "/", Qt::CaseInsensitive))
+            target.replace(0, sourceLanguage.size(), language);
+        const auto key = target.toLower();
+        if (!wanted.remove(key))
             continue;
         checkCancelled(cancel);
         const auto data = sourcePak->read(it.key());
-        if (it.key().toLower() == bed || voices.values().contains(it.key().toLower()))
-            audio.insert(it.key().toLower(), data);
-        if (it.key().endsWith(".sdi", Qt::CaseInsensitive))
-            films.insert(it.key().toLower(), it.key());
-        writer.add(it.key(), data);
+        if (key == bed || voices.values().contains(key))
+            audio.insert(key, data);
+        if (key.endsWith(".sdi"))
+            films.insert(key, it.key());
+        writer.add(target, data);
         ++copied;
     }
     if (!wanted.isEmpty())
@@ -1494,14 +1505,14 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             const auto model = movieHeaderSource(archive, language, cancel, false);
             if (!model.isEmpty() && qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
                 for (const auto &type : classic.keys()) {
-                    report(85, classicTitle(type, language));
-                    media[type] = exportClassicMedia(writer, questions, type, language, model, ffmpeg, cancel);
+                    report(85, classicTitle(type, code));
+                    media[type] = exportClassicMedia(writer, questions, type, language, code, model, ffmpeg, cancel);
                 }
             }
         }
         if (request.includeQuizTvRoundMedia)
             result.quizTvRoundMediaFiles = copyQuizTvRoundMedia(
-                writer, request.quizTvSource, language, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
+                writer, request.quizTvSource, language, code, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
                 ffmpeg, cancel, archive, files);
         // Round types the Quiz World plans lack (Lua source; the title compiles it).
         if (!classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty()) {
@@ -1559,7 +1570,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             {games["8p"], request.document.title}};
         extra << ownTexts;
         for (const auto &type : classic.keys()) {
-            const QString title = classicTitle(type, language);
+            const QString title = classicTitle(type, code);
             extra << qMakePair(QString("BC%1_").arg(request.number) + type, title);
         }
         for (const auto &item : extra) {

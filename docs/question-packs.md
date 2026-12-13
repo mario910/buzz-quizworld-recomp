@@ -418,8 +418,18 @@ supported PC overlays the port extrudes a system font into animated 3D
 lettering over the game frame. The name slides up below the upright icon,
 then flies in diagonally as the disc tilts. Both stages use the pack string
 `BC<pack number>_<round type>` in the selected language. A translation
-does not require another icon or animation. Studio currently supplies
-English and Polish names through `classicTitle`.
+does not require another icon or animation. Studio supplies names for
+all languages in its language picker and Croatian through `classicTitle`.
+These are project translations. The overlay needs a system font covering
+the title, including a CJK font for Chinese, Japanese or Korean.
+
+Studio uses the project language to select text and recordings, even
+when a different language slot is needed to install the pack. It prefers
+the selected region, then a recording in the same base language. PSP
+numbered folders use the disc's LOCALE.TXT or the importer's selection.
+If no matching recording exists, classic rounds can still use the
+translated bumper without speech. Explicit Quiz TV media exports report
+a missing language archive instead of using an unrelated recording.
 
 Without the overlay the game displays a localized 2D caption. If the
 native disc is unavailable the player uses the generated SDI movie.

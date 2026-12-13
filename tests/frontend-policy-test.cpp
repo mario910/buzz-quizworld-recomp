@@ -59,13 +59,16 @@ void func_0046C3F0(ppu_context* c){assert(top==8&&c->gpr[4]==0&&c->gpr[5]==0&&c-
 int main(){
     buzz_caption::Mesh mesh;
     for(const auto* title:{"Top Rank","Wysoko notowani","Fakt czy fikcja","Fact or Fiction",
-                           "Przegrany odpada","Higher Lower",u8"\u017b\u00f3\u0142\u0107"}){
+                           "Przegrany odpada","Higher Lower",u8"\u017b\u00f3\u0142\u0107",u8"Категорія",u8"Σωστό ή λάθος"}){
         assert(mesh.build(title));
         for(auto f:mesh.front){
             assert(f.a.y<f.d.y);
             assert(std::isfinite(f.a.x) && std::isfinite(f.b.x));
         }
     }
+    if(std::filesystem::exists("C:/Windows/Fonts/YuGothB.ttc"))assert(mesh.build(u8"ランキング"));
+    if(std::filesystem::exists("C:/Windows/Fonts/msyhbd.ttc"))assert(mesh.build(u8"排行榜"));
+    if(std::filesystem::exists("C:/Windows/Fonts/malgunbd.ttf"))assert(mesh.build(u8"순위 맞히기"));
     assert(!mesh.build("") && !mesh.build("\xc4"));
     vm_base=static_cast<uint8_t*>(VirtualAlloc(nullptr,0xc0030000,MEM_RESERVE,PAGE_READWRITE));assert(vm_base);
     assert(VirtualAlloc(vm_base,0x1000000,MEM_COMMIT,PAGE_READWRITE));

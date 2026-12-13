@@ -8,6 +8,7 @@
 #include "project_media.h"
 #include "ps4_pkg.h"
 #include "languages.h"
+#include "classic_media.h"
 #include "pack_codec.h"
 #include <zlib.h>
 #include <QDir>
@@ -1445,6 +1446,52 @@ class BuilderTest final : public QObject {
         QVERIFY(!pack.entries.contains("POL/CLASSIC/TR/1/90001500000.rsf"));
     }
 
+    void classicLanguagesUseContentInsteadOfTemplateSlot() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QStringList codes{"hr", "en-US", "en-IE", "en-AU"};
+        for (const auto &item : studio::languageChoices())
+            codes << item.toMap().value("code").toString();
+        for (const auto &code : codes) {
+            QVERIFY2(!code.isEmpty(), "missing language choice");
+            const auto folders = studio::mediaLanguageFolders(code);
+            QVERIFY2(!folders.isEmpty(), qPrintable(code));
+            for (const auto &folder : folders)
+                QVERIFY(studio::mediaLanguageRank(code, folder) > 0);
+            auto req = request(temp.path());
+            req.document.questions.resize(1);
+            auto q = req.document.questions.first();
+            req.document.language = q.language = code;
+            req.document.questions[0] = q;
+            QStringList expected;
+            for (const auto &type : {"TopRank", "FactOrFiction"}) {
+                q.id = type;
+                q.correct = 0;
+                q.answers = {"One", "Two", "Three", "Four"};
+                q.extra["round_type"] = type;
+                if (q.id == "FactOrFiction") {
+                    q.answers = {"True", "False", "—", "···"};
+                    q.correct = 0;
+                }
+                req.document.questions << q;
+                expected << classicTitle(type, code);
+            }
+            if (!code.startsWith("en"))
+                for (const auto &type : {"TopRank", "FactOrFiction", "HigherLower"})
+                    QVERIFY2(classicTitle(type, code) != classicTitle(type, "en"), qPrintable(code));
+            const auto result = studio::buildPack(req);
+            QVERIFY2(result.ok(), qPrintable(code + " " + result.error));
+            Archive output(result.path);
+            const auto name = result.language + "/NAMEDTEXT/default";
+            const auto texts = studio::decodeHuffman(output.read(name + ".hdr"), output.read(name + ".hst"));
+            for (const auto &title : expected)
+                QVERIFY2(texts.contains(title), qPrintable(code + " " + title));
+        }
+        QCOMPARE(studio::mediaLanguageFolders("en-US").first(), QString("USA"));
+        QCOMPARE(studio::legacyLanguageCode("norwegian"), QString("no"));
+        QCOMPARE(studio::mediaLanguageRank("fr", "POL"), 0);
+        QCOMPARE(classicTitle("TopRank", "BRA"), classicTitle("TopRank", "pt-BR"));
+    }
     void classicRoundsSurviveBuildAndImport() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
@@ -1649,6 +1696,30 @@ class BuilderTest final : public QObject {
             QVERIFY(dlc.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("'BQC-BL_ATA'"));
             for (const auto &entry : media)
                 QCOMPARE(dlc.read(entry.first), entry.second);
+
+            // US English disc recordings go into the template's ENG slot.
+            auto regional = req;
+            regional.document.language = "en-US";
+            for (auto &q : regional.document.questions)
+                q.language = "en-US";
+            auto usMedia = media;
+            for (auto &entry : usMedia)
+                if (entry.first.startsWith("ENG/"))
+                    entry.first.replace(0, 3, "USA");
+            const auto usPak = temp.filePath("USA.PAK");
+            writeArchive(usPak, usMedia);
+            regional.quizTvSource = temp.filePath("regional.iso");
+            QVERIFY(write(regional.quizTvSource, isoImage({{"PS3_GAME/USRDIR/GAME/USA.PAK", bytes(usPak)}})));
+            regional.outputDirectory = temp.filePath("us-media");
+            const auto built = studio::buildPack(regional);
+            QVERIFY2(built.ok(), qPrintable(built.error));
+            Archive us(built.path);
+            for (const auto &entry : media)
+                QCOMPARE(us.read(entry.first), entry.second);
+            regional.document.language = "fr";
+            for (auto &q : regional.document.questions)
+                q.language = "fr";
+            QVERIFY(studio::buildPack(regional).error.contains("no Quiz TV recording for fr"));
         }
 
         // Picture answers need the user's Quiz TV round scripts.

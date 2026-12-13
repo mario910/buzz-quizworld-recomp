@@ -75,19 +75,7 @@ struct Mesh {
     }
     bool build(const std::string& title){
         *this={};
-        const char* file=buzz_system_ui_font();
-        std::error_code error;
-#ifdef _WIN32
-        if(std::filesystem::exists("C:/Windows/Fonts/arialbd.ttf",error))file="C:/Windows/Fonts/arialbd.ttf";
-#else
-        if(std::filesystem::exists("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",error))
-            file="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
-#endif
-        if(!file)return false;
-        std::ifstream input(file,std::ios::binary);
-        std::vector<unsigned char> data(std::istreambuf_iterator<char>(input),{});
-        stbtt_fontinfo font{};
-        if(data.empty() || !stbtt_InitFont(&font,data.data(),0))return false;
+        std::vector<unsigned> chars;
         for(auto c=reinterpret_cast<const unsigned char*>(title.c_str());*c;){
             unsigned cp=*c++;
             if(cp>=128){
@@ -100,9 +88,40 @@ struct Mesh {
                 }
                 if(cp>0x10ffff || (cp>=0xd800 && cp<=0xdfff))return false;
             }
-            int id=stbtt_FindGlyphIndex(&font,cp);
-            if(!id)return false;
-            glyph(font,id);
+            chars.push_back(cp);
+        }
+        // Choose a face covering the entire title, including collection fonts.
+        // Avoid mixing coordinate systems from different fonts in one mesh.
+        const char* files[]={
+#ifdef _WIN32
+            "C:/Windows/Fonts/arialbd.ttf",buzz_system_ui_font(),
+            "C:/Windows/Fonts/YuGothB.ttc","C:/Windows/Fonts/msyhbd.ttc",
+            "C:/Windows/Fonts/malgunbd.ttf","C:/Windows/Fonts/msgothic.ttc",
+#else
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",buzz_system_ui_font(),
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+#endif
+        };
+        for(auto file:files){
+            if(!file)continue;
+            std::ifstream input(file,std::ios::binary);
+            if(!input)continue;
+            std::vector<unsigned char> data(std::istreambuf_iterator<char>(input),{});
+            if(data.empty())continue;
+            const int count=stbtt_GetNumberOfFonts(data.data());
+            for(int i=0;i<count;++i){
+                stbtt_fontinfo font{};
+                int offset=stbtt_GetFontOffsetForIndex(data.data(),i);
+                if(offset<0 || !stbtt_InitFont(&font,data.data(),offset))continue;
+                if(!std::all_of(chars.begin(),chars.end(),[&](unsigned cp){
+                    return stbtt_FindGlyphIndex(&font,int(cp))!=0;
+                }))continue;
+                for(auto cp:chars)glyph(font,stbtt_FindGlyphIndex(&font,int(cp)));
+                break;
+            }
+            if(!front.empty())break;
         }
         height-=top;
         return width>0 && height>0 && !front.empty();
