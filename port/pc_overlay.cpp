@@ -42,6 +42,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #endif
 #include <imgui.h>
 #include "round_caption.h"
+#include "mod_catalog.h"
 #include "round_caption_mesh.h"
 #ifdef BUZZ_EXPERIMENTAL_VULKAN
 #include <imgui_impl_vulkan.h>
@@ -651,6 +652,40 @@ float menu_scale(float height) {
     }
     return ui_scale;
 }
+void draw_addons(float ui, ImVec2 p, float width){
+    if(buzz_mods::catalog.empty())return;
+    static std::string error;
+    ImGui::SetCursorScreenPos(ImVec2(p.x+width-148*ui,p.y+12*ui));
+    if(ImGui::Button("ADD-ONS",ImVec2(130*ui,38*ui)))ImGui::OpenPopup("Add-ons");
+    ImGui::SetNextWindowSizeConstraints(ImVec2(360*ui,0),ImVec2(650*ui,500*ui));
+    if(!ImGui::BeginPopup("Add-ons"))return;
+    ImGui::TextDisabled("Changes apply on restart");
+    for(const auto& [id,mod]:buzz_mods::catalog){
+        ImGui::PushID(id.c_str());
+        const auto root=buzz_mods::folder(id);
+        std::error_code ec;
+        bool enabled=!std::filesystem::exists(root/"disabled",ec);
+        if(ImGui::Checkbox(mod.name.c_str(),&enabled)){
+            if(enabled)std::filesystem::remove(root/"disabled",ec);
+            else if(!(std::ofstream(root/"disabled")<<"1"))error="Could not disable "+id;
+            if(ec)error=ec.message();
+        }
+        ImGui::TextDisabled("%s   %s   %s",id.c_str(),mod.version.c_str(),mod.active?"active":"inactive");
+        for(const auto& opt:mod.settings){
+            auto path=root/("setting-"+opt.key);
+            bool value=opt.value;
+            std::ifstream f(path);
+            if(f)value=f.get()=='1';
+            f.close();
+            if(ImGui::Checkbox(opt.label.c_str(),&value) && !(std::ofstream(path)<<int(value)))
+                error="Could not save "+opt.key;
+        }
+        ImGui::Separator();
+        ImGui::PopID();
+    }
+    ImGui::TextUnformatted(error.c_str());
+    ImGui::EndPopup();
+}
 void draw_menu() {
     auto& io=ImGui::GetIO();auto size=io.DisplaySize;
     const float ui=menu_scale(size.y);
@@ -664,6 +699,7 @@ void draw_menu() {
     const bool phones=menu.page()==buzz_pc::MenuPage::phones;
     if(menu.tab()==buzz_pc::MenuTab::phones)phone_status=buzz_phone::host().status();
     ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+14*ui));ImGui::TextUnformatted("BUZZ!  /  PC SETTINGS");
+    draw_addons(ui,p,available.x);
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+78*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
     // handset navigation. No ImGui tab-bar focus or keyboard-only shortcuts.

@@ -1,0 +1,98 @@
+#pragma once
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+// Studio validates the source manifests and publishes this compact index.
+// Freeze activation at startup: never unload Lua halfway through a game.
+namespace buzz_mods {
+namespace fs = std::filesystem;
+struct Setting {
+  std::string key, label;
+  bool value;
+};
+struct Mod {
+  std::string name, version;
+  std::vector<std::string> deps;
+  std::vector<Setting> settings;
+  bool enabled = false, active = false, visited = false;
+};
+inline std::map<std::string, Mod> catalog;
+inline std::vector<std::string> order;
+inline bool valid(const std::string &id) {
+  return !id.empty() && id.size() <= 60 && id[0] >= 'a' && id[0] <= 'z' &&
+         id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_.") ==
+             std::string::npos &&
+         id.find("..") == std::string::npos;
+}
+inline fs::path folder(const std::string &id) { return fs::path("mods") / id; }
+inline bool activate(const std::string &id, size_t depth) {
+  auto it = catalog.find(id);
+  if (it == catalog.end() || !it->second.enabled || depth > 64)
+    return false;
+  auto &mod = it->second;
+  if (mod.visited)
+    return mod.active;
+  mod.visited = true;
+  for (const auto &dep : mod.deps)
+    if (!activate(dep, depth + 1))
+      return false;
+  order.push_back(id);
+  return mod.active = true;
+}
+inline void load() {
+  catalog.clear();
+  order.clear();
+  std::error_code ec;
+  for (fs::directory_iterator it("mods", ec), end; !ec && it != end;
+       it.increment(ec)) {
+    const auto utf = it->path().filename().u8string();
+    const std::string id(utf.begin(), utf.end());
+    if (!valid(id) || it->is_symlink(ec) || !it->is_directory(ec))
+      continue;
+    std::ifstream in(it->path() / "info");
+    Mod m;
+    std::string row;
+    if (!std::getline(in, m.name) || !std::getline(in, m.version) ||
+        !std::getline(in, row))
+      continue;
+    std::istringstream deps(row);
+    while (std::getline(deps, row, ','))
+      m.deps.push_back(row);
+    m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
+    while (std::getline(in, row)) {
+      auto tab = row.find('\t');
+      if (tab == std::string::npos || tab + 3 >= row.size())
+        continue;
+      auto key = row.substr(0, tab);
+      if (!valid(key))
+        continue;
+      bool value = row[tab + 1] == '1';
+      std::ifstream setting(folder(id) / ("setting-" + key));
+      if (setting)
+        value = setting.get() == '1';
+      m.settings.push_back({key, row.substr(tab + 3), value});
+    }
+    catalog.emplace(id, std::move(m));
+  }
+  const auto *safe = std::getenv("BUZZ_NO_MODS");
+  if (!safe || std::string(safe) != "1")
+    for (auto &it : catalog)
+      activate(it.first, 0);
+}
+inline bool query(const std::string &id, const std::string &key) {
+  auto it = catalog.find(id);
+  if (it == catalog.end() || !it->second.active)
+    return false;
+  if (key.empty())
+    return true;
+  for (auto &setting : it->second.settings)
+    if (setting.key == key)
+      return setting.value;
+  return false;
+}
+} // namespace buzz_mods

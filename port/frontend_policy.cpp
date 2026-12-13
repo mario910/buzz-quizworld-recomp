@@ -1,6 +1,7 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
+#include "mod_catalog.h"
 #include "round_caption.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
@@ -220,6 +221,17 @@ static bool classic_disc(ppu_context* call,unsigned kind){
 }
 bool buzz_frontend_needs_include(){return script_memory!=0;}
 bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude target){
+    if(target==BuzzFrontendInclude::mod){
+        const auto base=vm_read32(L+12),top=vm_read32(L+8);
+        auto arg=[&](uint32_t slot)->std::string{
+            if(slot>=top || vm_read32(slot+4)!=4)return {};
+            const auto str=vm_read32(slot);
+            if(!str || vm_read32(str+12)>60)return {};
+            return std::string(reinterpret_cast<const char*>(vm_base+str+16),vm_read32(str+12));
+        };
+        c->gpr[4]=buzz_mods::query(arg(base+8),arg(base+16));
+        func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
+    }
     if(target==BuzzFrontendInclude::caption){
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
         bool ok=false;
@@ -295,7 +307,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
 // mount ID (not the DLC number). Only pin Studio scripts and the exact Quiz TV presentation files.
 // The resolver receives a resource-relative filename, without its directory.
 static bool round_media(const char* name){
-    for(const char* file:{"bcl-mx_tr.sdi","bcl-mx_fof.sdi","bcl-mx_wso.sdi",
+    for(const char* file:{"bcl-mx_ata.sdi","bcl-mx_ps.sdi","bcl-mx_tr.sdi","bcl-mx_fof.sdi","bcl-mx_wso.sdi",
                           "bcl-bl_tr.rsf","bcl-bl_fof.rsf","bcl-bl_wso.rsf"})
         if(!strcmp(name,file))return true;
     if(!strcmp(name,"bqc-bl_ata.rsf") || !strcmp(name,"bqc-bl_ata_clock.rsf") ||
@@ -328,7 +340,7 @@ void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_co
     if(!strncmp(name,prefix,sizeof(prefix)-1) &&
        !strcmp(name+sizeof(prefix)-1+4,".clu"))
         manifest=pack_number(name+sizeof(prefix)-1);
-    if(!media && !manifest && strcmp(name,"buzzpointstealerroundstart.clu") &&
+    if(!media && !manifest && strncmp(name,"buzzmod_",8) && strcmp(name,"buzzpointstealerroundstart.clu") &&
        strcmp(name,"buzzallthatapplyroundstart.clu") &&
        strcmp(name,"buzzclassictoprank.clu") &&
        strcmp(name,"buzzclassicfactorfiction.clu") &&
@@ -365,6 +377,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(name,"@buzz-port/caption"))return Target::caption;
+    if(!strcmp(name,"@buzz-port/mod"))return Target::mod;
     if(!strcmp(name,"@buzz-port/disc"))return Target::disc;
     if(!strcmp(name,"@buzz-port/remember-round"))return Target::remember;
     if(!strcmp(name,"@buzz-port/recall-round"))return Target::recall;
@@ -374,10 +387,17 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     if(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu"))return hide_store?Target::store:Target::pack_design;
     return Target::none;
 }
+static std::vector<LuaChunk> mod_hooks;
+static void run_chunk(ppu_context* original,uint32_t L,const LuaChunk& chunk);
 void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
     const auto& chunk=target==BuzzFrontendInclude::round_packages ? round_packages :
                       target==BuzzFrontendInclude::pack_design ? pack_design :
                       target==BuzzFrontendInclude::store ? store : buzzer_test;
+    run_chunk(original,L,chunk);
+    if(target==BuzzFrontendInclude::store || target==BuzzFrontendInclude::pack_design)
+        for(const auto& hook:mod_hooks)run_chunk(original,L,hook);
+}
+static void run_chunk(ppu_context* original,uint32_t L,const LuaChunk& chunk){
     // Invoke guest Lua APIs on the SAME Lua thread after IncludeScript has
     // drained. Preserve the original PPU return context and restore Lua stack
     // by logical index (GC may relocate it), including on a compile/run error.
@@ -396,6 +416,7 @@ void buzz_register_frontend_policy(){
     {std::lock_guard<std::mutex> lock(route_mutex);round_routes.clear();round_mounts.clear();active_round_pack=0;}
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
+    buzz_mods::load();mod_hooks.clear();
     // The disc generator rebinds this version guard and the Lua API calls.
     if(vm_read32(0x833098)!=0x6e5980||vm_read32(0x83f008)!=0x12b760){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
@@ -414,6 +435,19 @@ void buzz_register_frontend_policy(){
             memcpy(vm_base+address,chunk->source,chunk->length);
             memcpy(vm_base+address+chunk->length,chunk->name,name_size);
             address+=chunk->length+uint32_t(name_size);
+        }
+        for(const auto& id:buzz_mods::order){
+            std::ifstream file(buzz_mods::folder(id)/"menu.lua",std::ios::binary|std::ios::ate);
+            auto size=file.tellg();
+            if(size<=0 || size>256*1024)continue;
+            const auto length=uint32_t(size);
+            const auto bytes=length+uint32_t(id.size())+1;
+            const auto ptr=vm_stack_allocate(&g_vm_stack_alloc,bytes);
+            if(!ptr || vm_commit(ptr,bytes)!=0)continue;
+            file.seekg(0);
+            if(!file.read(reinterpret_cast<char*>(vm_base+ptr),length))continue;
+            memcpy(vm_base+ptr+length,id.c_str(),id.size()+1);
+            mod_hooks.push_back({nullptr,length,id.c_str(),ptr});
         }
     }
     fprintf(stderr,"[frontend] offline=%d hide-psn-store=%d; set each BUZZ_* option to 0 for original behavior\n",offline?1:0,hide_store?1:0);

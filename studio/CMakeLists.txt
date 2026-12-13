@@ -26,17 +26,17 @@ else()
     target_link_libraries(studio_core PRIVATE OpenSSL::Crypto)
 endif()
 target_include_directories(studio_core PUBLIC src)
-add_library(studio_build STATIC src/pack_format.h src/pack_codec.h src/pack_codec.cpp
-    src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/classic_media.cpp src/classic_media.h)
+add_library(studio_build STATIC src/tts.cpp src/tts.h src/pack_format.h src/pack_codec.h src/pack_codec.cpp
+    src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/mods.cpp src/mods.h src/classic_media.cpp src/classic_media.h)
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui)
-add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp src/tts.h src/localization.cpp src/localization.h)
+add_library(studio_app STATIC src/controller.cpp src/controller.h src/localization.cpp src/localization.h)
 file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
 qt_add_translation(studio_translations ${studio_catalogs})
 qt_add_resources(studio_app studio_translations PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${studio_translations})
 target_link_libraries(studio_app PUBLIC studio_build Qt6::Gui Qt6::Concurrent)
 if(WIN32)
-    target_link_libraries(studio_app PRIVATE sapi ole32)
+    target_link_libraries(studio_build PRIVATE sapi ole32)
 endif()
 set(studio_ui src/main_window.cpp src/main_window.h src/import_wizard.cpp src/import_wizard.h
     src/media_preview.cpp src/media_preview.h)

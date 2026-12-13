@@ -108,7 +108,7 @@ class StudioController final : public QObject {
         return url.isLocalFile() ? url.toLocalFile() : QString();
     }
     Q_INVOKABLE void buildPack(const QVariantMap &options, bool install = false);
-    Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId);
+    Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId, bool bundledMods = false);
     Q_INVOKABLE void cancelBuild();
     Q_INVOKABLE void revealFile(const QUrl &url);
     Q_INVOKABLE void newProject(bool example = false, const QString &exampleLanguage = {});

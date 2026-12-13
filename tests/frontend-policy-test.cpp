@@ -4,6 +4,7 @@
 #include "../port/recompiled/ppu_recomp.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include "../port/frontend_policy.h"
+#include "../port/mod_catalog.h"
 #include "../port/round_caption.h"
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "../port/round_caption_mesh.h"
@@ -96,6 +97,25 @@ int main(){
     assert(select_include("QuizSupportCode_RoundChoice.clu")==Target::round_packages);
     assert(select_include("@buzz-port/remember-round")==Target::remember);
     assert(select_include("@buzz-port/recall-round")==Target::recall);
+    assert(select_include("@buzz-port/mod")==Target::mod);
+    {
+        auto& m=buzz_mods::catalog["example"];
+        m.enabled=true;
+        m.settings.push_back({"tips","Tips",true});
+        auto& child=buzz_mods::catalog["child"];
+        child.enabled=true;
+        child.deps={"example"};
+        assert(buzz_mods::activate("child",0));
+        assert(buzz_mods::query("child",""));
+        assert(buzz_mods::query("example","tips"));
+        assert(!buzz_mods::query("example","missing"));
+        auto& disabled=buzz_mods::catalog["disabled"];
+        disabled.deps={"disabled"};
+        assert(!buzz_mods::activate("disabled",0));
+        disabled.enabled=true;
+        assert(!buzz_mods::activate("disabled",0)); // Cycle
+        assert(!buzz_mods::query("disabled",""));
+    }
     assert(select_include("@buzz-port/disc")==Target::disc);
     assert(select_include("@buzz-port/caption")==Target::caption);
     {
@@ -108,6 +128,10 @@ int main(){
             assert(guest.gpr[3]==1);
             return pushed;
         };
+        assert(!invoke(Target::mod));
+        memcpy(vm_base+0x34010,"example",8);
+        assert(invoke(Target::mod));
+        memcpy(vm_base+0x34010,"TopRank",8);
         assert(!invoke(Target::disc));
         guest.gpr[2]=0x855c28;write32(0x840960,0x16892c);
         write32(0x36004,0x0bd9d0fe);write32(0x36020,0x86010200);

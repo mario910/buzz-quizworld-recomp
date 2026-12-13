@@ -245,6 +245,10 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
     request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.introVoice = options["introVoice"].toString();
+    request.splitMods = options["splitMods"].toBool();
+    for (const auto &id : options["addons"].toString().split(',', Qt::SkipEmptyParts))
+        request.modIds << id.trimmed();
     request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
     request.install = install;
@@ -266,15 +270,15 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
         return studio::buildPack(request, progress, cancel);
     });
 }
-void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId) {
+void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId, bool bundledMods) {
     if (busy_ || !source.isLocalFile())
         return;
     const auto root = studio::localPath(runtimeRoot);
     QSettings settings;
     settings.setValue("build/runtimeRoot", root);
     settings.setValue("build/titleId", titleId);
-    startPackJob([source, root, titleId](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
-        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel);
+    startPackJob([source, root, titleId, bundledMods](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, bundledMods);
     });
 }
 void StudioController::cancelBuild() {

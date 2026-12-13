@@ -1,3 +1,4 @@
+#include "tts.h"
 #include "classic_media.h"
 #include "disc_image.h"
 #include "languages.h"
@@ -223,12 +224,13 @@ QString writeAsset(const QString &path, const QByteArray &data) {
 
 Assets fromDisc(const QVector<Question> &questions, const QString &path, const QString &sku,
                 const QString &code, const QString &language, const QString &ffmpeg, const QTemporaryDir &dir,
-                const std::atomic_bool *cancel) {
+                const std::atomic_bool *cancel, bool explanationsOnly) {
     Assets a;
     std::unique_ptr<DiscImage> disc;
     if (DiscImage::isDiscImage(path))
         disc = std::make_unique<DiscImage>(path);
     if (disc && disc->contains("PSP_GAME/PARAM.SFO")) {
+        if (explanationsOnly) return a;
         if (code != "TR")
             return {};
         // A numbered SKU can represent different languages on different discs.
@@ -311,7 +313,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
         const bool interlude = code == "FOF" && (game == "BG2" || game == "MEGAUSA");
         const auto base = game == "BCN" && code == "FOF" ? QString("BZL-RB_") : prefix + "_RB_";
         const auto movie = "Videos/" + base + code + "_" + locale + ".rsv";
-        if (!interlude && openPs2Archive(path, pack)->entries.contains(movie)) {
+        if (!explanationsOnly && !interlude && openPs2Archive(path, pack)->entries.contains(movie)) {
             Question q;
             q.extra["source_archive"] = path;
             q.extra["source_media"] =
@@ -322,7 +324,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
             a.film = decoded.video;
         }
         const auto loop = "Sound/" + prefix + "-BL_" + (interlude ? "MR" : code) + ".vgp";
-        if (exists("STREAMED.PAK")) {
+        if (!explanationsOnly && exists("STREAMED.PAK")) {
             const auto sounds = openPs2Archive(path, "STREAMED.PAK");
             if (sounds->entries.contains(loop))
                 a.music = ps2RoundAudio(*sounds, loop);
@@ -342,6 +344,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
         if (!exists(bank))
             return a;
         auto voices = openPs2Archive(path, bank);
+        if (explanationsOnly) ids.clear();
         if (interlude)
             ids.removeAll("390500");
         for (const auto &id : ids) {
@@ -382,8 +385,9 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
 ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &questions,
                                 const QString &type, const QString &language, const QString &contentCode,
                                 const QByteArray &model,
-                                const QString &ffmpeg, const std::atomic_bool *cancel) {
-    const QString code = type == "TopRank" ? "TR" : type == "HigherLower" ? "WSO" : "FOF";
+                                const QString &ffmpeg, const std::atomic_bool *cancel, const QString &introVoice) {
+    const QString code = type == "AllThatApply" ? "ATA" : type == "PointStealer" ? "PS" :
+                         type == "TopRank" ? "TR" : type == "HigherLower" ? "WSO" : "FOF";
     QTemporaryDir temp;
     if (!temp.isValid())
         fail(temp.errorString());
@@ -404,6 +408,19 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
             sources << path;
     }
     Assets selected;
+    if (!introVoice.isEmpty()) {
+        if (code != "FOF") sources.clear();
+        const auto title = classicTitle(type, contentCode);
+        QString line = title + "!";
+        if (contentCode == "pl")
+            line = "Pora na rundę " + title + "! Przygotujcie buzzery!";
+        else if (contentCode == "en")
+            line = "Time for " + title + "! Get those buzzers ready!";
+        const auto speech = synthesizeSpeech(line, introVoice, 0, temp.filePath("host.wav"));
+        if (!speech.ok())
+            fail(speech.error);
+        selected.voice = speech.path;
+    }
     int count = 0;
     for (const auto &source : sources) {
         checkCancelled(cancel);
@@ -412,7 +429,7 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
             fail(sourceDir.errorString());
         sourceDir.setAutoRemove(false); // The outer directory owns all takes through the mix.
         auto a =
-            fromDisc(questions, source, skuFolders.value(source), code, contentCode, ffmpeg, sourceDir, cancel);
+            fromDisc(questions, source, skuFolders.value(source), code, contentCode, ffmpeg, sourceDir, cancel, !introVoice.isEmpty());
         const auto folder = language + "/CLASSIC/" + code + "/" + QString::number(++count) + "/";
         if (!a.music.isEmpty() && sources.size() > 1)
             writer.add(folder + "music.rsf", encodeMusic(a.music, ffmpeg, cancel));

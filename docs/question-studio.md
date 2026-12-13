@@ -1,5 +1,7 @@
 # Buzz! Question Studio
 
+See [Mods and separate round exports](mods.md) for installing, creating and migrating extensions.
+
 Native C++17 / Qt Widgets desktop editor for Windows and Linux. Version 0.3 adds
 native Quiz World EDAT building and installation, using the selected content language.
 It builds independently of the game, PS3 SDK and generated game code, and uses

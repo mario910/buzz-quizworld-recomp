@@ -1,3 +1,4 @@
+#include "mods.h"
 #include "buzz_import.h"
 #include "kip_import.h"
 #include "legacy_import.h"
@@ -1492,6 +1493,84 @@ class BuilderTest final : public QObject {
         QCOMPARE(studio::mediaLanguageRank("fr", "POL"), 0);
         QCOMPARE(classicTitle("TopRank", "BRA"), classicTitle("TopRank", "pt-BR"));
     }
+    void independentMods() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        auto q = req.document.questions.first();
+        req.document.questions = {q};
+        q.id = "rank";
+        q.extra["round_type"] = "TopRank";
+        q.text = "Sort these numbers";
+        q.answers = {"One", "Two", "Three", "Four"};
+        q.correct = 0;
+        req.document.questions << q;
+        req.splitMods = true;
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive source(result.path);
+        const auto script = QString("ENG/SCRIPTS/buzzclassictoprank.clu");
+        QVERIFY(!source.entries.contains(script));
+        QVERIFY(source.entries.contains("BUZZ/dependencies.json"));
+        auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
+        QVERIFY(!studio::installPack(result.path, runtime, "BCES00647").ok());
+        auto installed = studio::installPack(result.path, runtime, "BCES00647", {}, nullptr, true);
+        QVERIFY2(installed.ok(), qPrintable(installed.error));
+        Archive deployed(installed.installedPath);
+        QVERIFY(deployed.read(script).contains("local solutions = {"));
+        QVERIFY(deployed.read("ENG/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+        studio::mods::enable(runtime, "buzz.classic-rounds", false);
+        QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        studio::mods::enable(runtime, "buzz.classic-rounds", true);
+        QVERIFY(studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        QVERIFY_EXCEPTION_THROWN(studio::mods::enable(runtime, "../escape", true), std::runtime_error);
+        const auto folder = temp.filePath("example");
+        QVERIFY(QDir().mkpath(folder));
+        QFile f(folder + "/manifest.json");
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"apiVersion":1,"id":"example","name":"Example","version":"1.0.0","requires":["example"]})");
+        f.close();
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(runtime, folder), std::runtime_error);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"apiVersion":1,"id":"example","name":"Example","version":"1.0.0"})");
+        f.close();
+        studio::mods::install(runtime, folder);
+        QCOMPARE(studio::mods::list(runtime).size(), 2);
+        auto custom = temp.filePath("custom");
+        QVERIFY(QDir().mkpath(custom + "/rounds/Bonus/local/SCRIPTS"));
+        const auto write = [](QString path, QByteArray data) {
+            QFile dest(path);
+            QVERIFY(dest.open(QIODevice::WriteOnly));
+            QCOMPARE(dest.write(data), data.size());
+        };
+        write(custom + "/manifest.json",
+              R"({"apiVersion":1,"id":"bonus","name":"Bonus","version":"1.0.0","requires":["example"],"rounds":["Bonus"]})");
+        write(custom + "/rounds/Bonus/register.lua",
+              "AddRoundType(25, 'Bonus', 'RoundNamePointBuilder', 17, 'BuzzMod_Bonus', "
+              "'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'Normal', 'Normal', "
+              "RoundThemeTuneNames.PointBuilder, 'Music-Loop-PB', '802442208', 6, 0, 2, 0, 2, 1, 2)");
+        write(custom + "/rounds/Bonus/local/SCRIPTS/buzzmod_bonus.clu", "local pack = @PACK@");
+        studio::mods::install(runtime, custom);
+        auto only = request(temp.filePath("custom-out"));
+        only.runtimeRoot = runtime;
+        only.modIds = {"bonus"};
+        const auto built = studio::buildPack(only);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        auto game = studio::installPack(built.path, runtime, "BCES00647");
+        QVERIFY2(game.ok(), qPrintable(game.error));
+        Archive thirdParty(game.installedPath);
+        const auto design = thirdParty.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QVERIFY(design.contains("AddGamePlanDesignRound('Bonus', 0)"));
+        QVERIFY(design.contains("AddRoundType(25, 'Bonus'"));
+        QVERIFY(thirdParty.read("ENG/SCRIPTS/register.clu").contains("'example'"));
+        QCOMPARE(thirdParty.read("ENG/SCRIPTS/buzzmod_bonus.clu"),
+                 "local pack = " + QByteArray::number(only.number));
+        studio::mods::uninstall(runtime, "bonus");
+        studio::mods::uninstall(runtime, "example");
+        QCOMPARE(studio::mods::list(runtime).size(), 1);
+    }
+
     void classicRoundsSurviveBuildAndImport() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());

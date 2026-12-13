@@ -1,3 +1,5 @@
+#include "tts.h"
+#include "mods.h"
 #include "main_window.h"
 #include "controller.h"
 #include "import_wizard.h"
@@ -565,6 +567,7 @@ QWidget *MainWindow::buildHeader() {
     connect(buildButton, &QPushButton::clicked, this, &MainWindow::openBuild);
     auto *more = button(QStringLiteral("···"));
     auto *menu = new QMenu(more);
+    menu->addAction(T("Mods…"), this, &MainWindow::openMods);
     auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::openBuild);
     menu->addAction(T("Zainstaluj paczkę .edat…"), this, [this] {
         commitEdits();
@@ -2545,6 +2548,91 @@ void MainWindow::openTts() {
     showDialog(dialog);
 }
 
+void MainWindow::openMods() {
+    auto *dialog = new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(T("Mods"));
+    dialog->resize(760, 420);
+    auto *col = new QVBoxLayout(dialog);
+    auto *root = pathRow(col, P("Środowisko gry (runtime)"), "modsRuntime", [dialog](QLineEdit *edit) {
+        const auto folder = QFileDialog::getExistingDirectory(dialog, "Runtime", edit->text());
+        if (!folder.isEmpty())
+            edit->setText(folder);
+    });
+    root->setText(studio.buildSettings()["runtimeRoot"].toString());
+    auto *list = new QListWidget;
+    col->addWidget(list);
+    auto *status = label({}, "muted");
+    status->setWordWrap(true);
+    col->addWidget(status);
+    auto *actions = new QHBoxLayout;
+    col->addLayout(actions);
+    const auto refresh = [=] {
+        list->clear();
+        try {
+            for (auto entry : studio::mods::list(root->text())) {
+                const auto mod = entry.toObject();
+                auto *item = new QListWidgetItem(
+                    (mod["enabled"].toBool() ? T("Enabled") : T("Disabled")) + "   " +
+                    mod["name"].toString() + "   " + mod["version"].toString() + "   " +
+                    mod["language"].toString("all") + "   ·   " + mod["id"].toString() + "\n" +
+                    mod["rounds"].toVariant().toStringList().join(", "), list);
+                item->setData(Qt::UserRole, mod);
+            }
+            status->setText(T("Restart the game after changes. Disabling a mod also hides packs that require it."));
+        } catch (const std::exception &e) {
+            status->setText(QString::fromUtf8(e.what()));
+        }
+    };
+    connect(root, &QLineEdit::textChanged, dialog, refresh);
+    const auto action = [=](QString text, std::function<void()> run) {
+        auto *b = button(text);
+        actions->addWidget(b);
+        connect(b, &QPushButton::clicked, dialog, [=] {
+            try {
+                run();
+                refresh();
+            } catch (const std::exception &e) {
+                QMessageBox::warning(dialog, "Mods", QString::fromUtf8(e.what()));
+            }
+        });
+    };
+    for (bool folder : {false, true})
+        action(folder ? T("Install folder…") : T("Install .buzzmod…"), [=] {
+            const auto path = folder ? QFileDialog::getExistingDirectory(dialog, "Mods")
+                                     : QFileDialog::getOpenFileName(dialog, "Mods", {}, "BuzzMod (*.buzzmod)");
+            if (!path.isEmpty() && QMessageBox::question(dialog, "Mods",
+                    T("Mods run Lua code and may replace installed files. Install only from a trusted source. Continue?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+                studio::mods::install(root->text(), path);
+        });
+    action(T("Enable / disable"), [=] {
+        if (auto *item = list->currentItem()) {
+            const auto mod = item->data(Qt::UserRole).toJsonObject();
+            studio::mods::enable(root->text(), mod["id"].toString(), !mod["enabled"].toBool());
+        }
+    });
+    action(T("Uninstall"), [=] {
+        if (auto *item = list->currentItem()) {
+            const auto id = item->data(Qt::UserRole).toJsonObject()["id"].toString();
+            if (QMessageBox::question(dialog, "Mods", T("Remove all language versions of %1?").arg(id),
+                                      QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+                studio::mods::uninstall(root->text(), id);
+        }
+    });
+    action(T("Split old pack…"), [=] {
+        const auto path = QFileDialog::getOpenFileName(dialog, "Studio", {}, "EDAT (*.edat)");
+        if (path.isEmpty()) return;
+        const auto out = QFileDialog::getExistingDirectory(dialog, T("Choose an empty export folder"));
+        if (out.isEmpty()) return;
+        if (!QDir(out).isEmpty()) throw std::runtime_error("Choose an empty export folder");
+        const auto result = studio::mods::split(path, out, {});
+        QMessageBox::information(dialog, "Mods", result + "\n" + out + "/mods");
+    });
+    refresh();
+    dialog->open();
+}
+
 void MainWindow::openBuild() {
     commitEdits();
     if (studio.busy() || studio.totalCount() == 0)
@@ -2670,12 +2758,71 @@ void MainWindow::openBuild() {
     roundMedia->setObjectName("buildQuizTvRoundMedia");
     roundMedia->setChecked(values["quizTvRoundMedia"].toBool());
     advancedCol->addWidget(roundMedia);
-    advancedBox->hide();
-    connect(advanced, &QCheckBox::toggled, dialog, [dialog, advancedBox](bool on) {
-        advancedBox->setVisible(on);
+    auto *voice = new QComboBox;
+    voice->addItem(T("Round introductions · original audio when available"), QString());
+    const auto voiceKey = "build/introVoice/" + studio.packLanguage();
+    for (const auto &row : studio::speechVoices()) {
+        const auto v = row.toMap();
+        if (v["language"].toString().section('-', 0, 0) == studio.packLanguage().section('-', 0, 0))
+            voice->addItem(T("Local narrator · ") + v["name"].toString(), v["id"]);
+    }
+    voice->setCurrentIndex(std::max(0, voice->findData(values.value("introVoice", QSettings().value(voiceKey)))));
+    const auto updateVoice = [=] {
+        roundMedia->setEnabled(!voice->currentIndex());
+        QSettings().setValue(voiceKey, voice->currentData());
+    };
+    connect(voice, &QComboBox::currentIndexChanged, dialog, updateVoice);
+    roundMedia->setEnabled(!voice->currentIndex());
+    advancedCol->addWidget(voice);
+    auto *splitMods = new QCheckBox(T("Export rounds and media as separate .buzzmod files"));
+    splitMods->setChecked(values.value("splitMods", true).toBool());
+    advancedCol->addWidget(splitMods);
+    auto *addons = new QLineEdit(values["addons"].toString());
+    addons->setPlaceholderText(T("Additional round mod IDs, separated by commas"));
+    auto *addonRow = new QHBoxLayout;
+    addonRow->addWidget(addons);
+    auto *chooseMod = button(T("Mods…"));
+    addonRow->addWidget(chooseMod);
+    advancedCol->addLayout(addonRow);
+    connect(chooseMod, &QPushButton::clicked, dialog, [=] {
+        try {
+            QStringList choices;
+            for (const auto &row : studio::mods::list(runtime->text())) {
+                const auto mod = row.toObject();
+                const auto id = mod["id"].toString();
+                const auto lang = mod["language"].toString("all");
+                if (!mod["enabled"].toBool() || mod["rounds"].toArray().isEmpty() ||
+                    (lang != "all" && lang != studio.packLanguage()) ||
+                    id == "buzz.quiz-tv" || id == "buzz.classic-rounds")
+                    continue; // Built-ins follow the questions automatically.
+                choices << id + "  ·  " + mod["name"].toString();
+            }
+            if (choices.isEmpty()) {
+                QMessageBox::information(dialog, T("Mods"), T("No extra round mods available for this language."));
+                return;
+            }
+            const auto selected = QInputDialog::getItem(dialog, T("Mods"), T("Add a round mod"), choices, 0, false);
+            const auto id = selected.section("  ·  ", 0, 0);
+            auto ids = addons->text().split(',', Qt::SkipEmptyParts);
+            if (!id.isEmpty() && !ids.contains(id)) {
+                ids << id;
+                addons->setText(ids.join(','));
+            }
+        } catch (const std::exception &e) {
+            QMessageBox::warning(dialog, "Mods", QString::fromUtf8(e.what()));
+        }
+    });
+    auto *advancedScroll = new QScrollArea;
+    advancedScroll->setWidgetResizable(true);
+    advancedScroll->setFrameShape(QFrame::NoFrame);
+    advancedScroll->setWidget(advancedBox);
+    advancedScroll->setMaximumHeight(165);
+    advancedScroll->hide();
+    connect(advanced, &QCheckBox::toggled, dialog, [dialog, advancedScroll](bool on) {
+        advancedScroll->setVisible(on);
         dialog->adjustSize();
     });
-    col->addWidget(advancedBox);
+    col->addWidget(advancedScroll);
     connect(number, &QSpinBox::valueChanged, base, [base](int value) {
         if (value >= 101 && value <= 105)
             base->setValue(500 + (value - 101) * 100);
@@ -2702,7 +2849,9 @@ void MainWindow::openBuild() {
         return QVariantMap{{"number", number->value()},         {"categoryBase", base->value()},
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
-                           {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isChecked()},
+                           {"splitMods", splitMods->isChecked()}, {"addons", addons->text()},
+                           {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isEnabled() && roundMedia->isChecked()},
+                           {"introVoice", voice->currentData()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true}};
     };
     auto *checker = new QFutureWatcher<studio::BuildReadiness>(dialog);
@@ -2771,6 +2920,8 @@ void MainWindow::openInstall(const QString &source) {
                        "muted");
     note->setWordWrap(true);
     col->addWidget(note);
+    auto *bundled = new QCheckBox(T("I trust the bundled Lua scripts. Install accompanying mods."));
+    col->addWidget(bundled);
     auto *buttons = new QHBoxLayout;
     buttons->addStretch();
     auto *cancel = button(P("Anuluj"), "quiet");
@@ -2780,7 +2931,7 @@ void MainWindow::openInstall(const QString &source) {
     connect(runtime, &QLineEdit::textChanged, install, [install](const QString &t) { install->setEnabled(!t.isEmpty()); });
     connect(install, &QPushButton::clicked, dialog, [=] {
         dialog->accept();
-        studio.installPack(QUrl::fromLocalFile(source), runtime->text(), title->currentText());
+        studio.installPack(QUrl::fromLocalFile(source), runtime->text(), title->currentText(), bundled->isChecked());
     });
     buttons->addWidget(cancel);
     buttons->addWidget(install);

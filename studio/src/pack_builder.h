@@ -10,9 +10,11 @@ struct BuildRequest {
     // The user's own Buzz! Quiz TV copy (disc image, extracted disc folder or its
     // GAME/GLOBALSCRIPTS.PAK). Supplies picture-answer round scripts and,
     // when explicitly requested, round media from the sibling language PAK.
-    QString quizTvSource;
+    QString quizTvSource, introVoice;
     bool includeQuizTvRoundMedia = false;
     int number = 103, categoryBase = 700;
+    bool splitMods = false;
+    QStringList modIds;
     bool install = false;
     bool skipInvalid = false;
 };
@@ -37,7 +39,7 @@ BuildReadiness checkBuildReadiness(const Document &document);
 BuildResult buildPack(const BuildRequest &request, const pack::Progress &progress = {},
                       std::atomic_bool *cancel = nullptr);
 BuildResult installPack(const QString &source, const QString &runtimeRoot, const QString &titleId,
-                        const pack::Progress &progress = {}, std::atomic_bool *cancel = nullptr);
+                        const pack::Progress &progress = {}, std::atomic_bool *cancel = nullptr, bool bundledMods = false);
 QString defaultFfmpeg();
 QString templateGameLanguage(const QString &path, const QString &contentLanguage);
 QVariantMap suggestBuildSettings(const QString &language);

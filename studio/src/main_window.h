@@ -35,6 +35,7 @@ class MainWindow final : public QMainWindow {
     // Pushes unsaved edits of the open question (text fields) to the controller.
     Q_INVOKABLE void commitEdits();
     Q_INVOKABLE void openBuild();
+    void openMods();
     Q_INVOKABLE void openTts();
     Q_INVOKABLE void openProjectLanguages();
     // The project's own subjects and subcategories, named per content language.
