@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Ein geänderter Rundenplan erfordert ein .edat-Paket. Erstelle es in Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Wähle ein Bild.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Wähle eine Textfrage.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Gib ein Land oder eine Stadt ein.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Finaler Countdown</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Land oder Stadt</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategorie</translation>
         </message>
     </context>
     <context>

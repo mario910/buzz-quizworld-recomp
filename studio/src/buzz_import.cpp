@@ -547,7 +547,11 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
             if (prefix == stem + "t") classic = "TopRank";
             if (prefix == stem + "f") classic = "FactOrFiction";
             if (prefix == stem + "h") classic = "HigherLower";
-            if (classic == "FactOrFiction")
+            if (prefix == stem + "g") classic = "Globetrotter";
+            if (prefix == stem + "r") classic = "Rollover";
+            if (prefix == stem + "v") classic = "Virus";
+            if (prefix == stem + "p") classic = "PicturePerfect";
+            if (classic == "FactOrFiction" || classic.isEmpty())
                 explanations = QJsonDocument::fromJson(archive.read(metadata)).object();
         }
         const auto sectionKey = roundSubjects.value(base.section('/', -1).toCaseFolded());
@@ -643,6 +647,8 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
             q.extra["source_archive"] = source.label;
             q.extra["source_question_id"] = double(original);
             q.extra["source_round"] = base;
+            if (explanations.value("rollover_" + QString::number(original)).toBool())
+                q.extra["shared_rollover"] = true;
             if (!classic.isEmpty()) {
                 q.extra["round_type"] = classic;
                 if (classic == "FactOrFiction")
@@ -753,6 +759,7 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
                             }
                         }
                     } else if (type == 3 && ref["slot"].toInt() > 0) {
+                        if (q.revealRound()) ref["slot"] = ref["slot"].toInt() + 12;
                         entry = localSheet;
                         if (entry.isEmpty()) {
                             if (const int slot = defaultPictureSlot(asset)) {

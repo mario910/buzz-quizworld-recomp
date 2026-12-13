@@ -1527,6 +1527,7 @@ class BuilderTest final : public QObject {
             ++counts[q.classicRound()];
         }
         QVERIFY(counts["TopRank"] > 400);
+        QVERIFY(counts["Globetrotter"] > 500);
         QVERIFY(counts["FactOrFiction"] > 40);
         QVERIFY(counts["HigherLower"] > 700);
         int comparisonVoices = 0;
@@ -1576,6 +1577,26 @@ class BuilderTest final : public QObject {
         const auto imported = studio::importLegacy(disc, "pl");
         QVERIFY2(imported.ok(), qPrintable(imported.error));
         int ordinary = 0, ranked = 0;
+        QMap<QString, int> modes;
+        for (const auto &q : imported.document.questions)
+            ++modes[q.classicRound()];
+        QVERIFY(modes["PicturePerfect"] > 200);
+        QVERIFY(modes["Virus"] > 200);
+        const auto image = temp.filePath("reveal.png");
+        QImage tile(256, 144, QImage::Format_RGB32);
+        tile.fill(Qt::cyan);
+        QVERIFY(tile.save(image));
+        for (const auto *mode : {"Virus", "PicturePerfect"}) {
+            auto q = imported.document.questions.front();
+            q.id = mode;
+            q.image = image;
+            q.subjectId = 175;
+            q.categoryId = 216;
+            q.extra["round_type"] = mode;
+            q.extra["source_archive"] = disc;
+            q.translations["pl"] = q.localized();
+            req.document.questions << q;
+        }
         for (auto q : imported.document.questions) {
             if (!q.problems().isEmpty() || !q.sourceMedia().isEmpty())
                 continue;
@@ -1591,6 +1612,11 @@ class BuilderTest final : public QObject {
         Archive pack(deployMedia(result.path));
         validateSdi(pack.read("POL/VIDEO/BCL-MX_TR.sdi"));
         validateSdi(pack.read("POL/CLASSIC/TR/1/intro.sdi"));
+        for (const auto *name : {"VI", "PP", "RO"}) {
+            validateSdi(pack.read(QString("POL/CLASSIC/%1/1/intro.sdi").arg(name)));
+            validateSdi(pack.read(QString("POL/VIDEO/BCL-MX_%1.sdi").arg(name)));
+        }
+        QVERIFY(pack.read("POL/SCRIPTS/buzzclassicrollover.clu").contains("']={"));
         validateRsfSpeech(pack.read("POL/CLASSIC/TR/1/90000150000.rsf"));
         validateRsfSpeech(pack.read("POL/CLASSIC/TR/1/90000150001.rsf"));
         QVERIFY(!pack.entries.contains("POL/CLASSIC/TR/1/90001500000.rsf"));
@@ -1625,19 +1651,62 @@ class BuilderTest final : public QObject {
             codes << item.toMap().value("code").toString();
         for (const auto &code : codes) {
             QSet<QString> scripts;
-            for (const auto *mode : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply"}) {
+            for (const auto *mode : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply",
+                                     "Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
                 const auto line = hostIntroduction(mode, code);
                 const auto title = classicTitle(mode, code);
                 QVERIFY2(line.startsWith(title) && line.size() > title.size() + 6, qPrintable(code));
                 if (!code.startsWith("en")) QVERIFY(line != hostIntroduction(mode, "en"));
                 scripts.insert(line);
             }
-            QCOMPARE(scripts.size(), 5);
+            QCOMPARE(scripts.size(), 9);
         }
         QCOMPARE(hostIntroduction("PointStealer", "CZE"), hostIntroduction("PointStealer", "cs"));
         QVERIFY(hostIntroduction("TopRank", "pt-BR") != hostIntroduction("TopRank", "pt"));
         QVERIFY(hostIntroduction("UnknownMode", "pl").isEmpty());
         QVERIFY(hostIntroduction("TopRank", "xx").isEmpty());
+    }
+    void choiceAndRevealRounds() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        req.document.questions.resize(1);
+        auto q = req.document.questions.first();
+        q.answers = {"One", "Two", "Three", "Four"};
+        q.correct = 3;
+        QImage picture(320, 180, QImage::Format_RGB32);
+        picture.fill(Qt::green);
+        const auto path = temp.filePath("test.png");
+        QVERIFY(picture.save(path));
+        for (const auto *type : {"Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
+            q.id = type;
+            q.extra["round_type"] = type;
+            q.image.clear();
+            q.topic.clear();
+            if (q.revealRound()) {
+                QVERIFY(!q.problems().isEmpty());
+                q.image = path;
+            } else {
+                if (q.id == "Globetrotter") QVERIFY(!q.problems().isEmpty());
+                q.topic = "L'Aquila";
+            }
+            QVERIFY2(q.problems().isEmpty(), qPrintable(q.problems().join(", ")));
+            req.document.questions << q;
+        }
+        req.splitMods = true;
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive output(result.path);
+        const auto prefix = result.language + "/SCRIPTS/";
+        for (const auto *type : {"Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
+            const auto code = output.read(prefix + "buzzclassic" + QString(type).toLower() + ".clu");
+            QVERIFY(code.contains("BuzzStartRound('" + QByteArray(type) + "'"));
+            if (QString(type) == "Globetrotter" || QString(type) == "Rollover") {
+                QVERIFY(code.contains("L\\039Aquila"));
+                QVERIFY(code.contains("'Four',4}"));
+            }
+            if (QString(type) == "PicturePerfect") QVERIFY(code.contains("']={"));
+        }
     }
     void classicLanguagesUseContentInsteadOfTemplateSlot() {
         QTemporaryDir temp;

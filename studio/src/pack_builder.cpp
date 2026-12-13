@@ -292,10 +292,15 @@ void validateGenerated(const QString &path, const QString &language, const QVect
     }
     Q_UNUSED(categories);
 }
-enum class RoundKind { Ordinary, AllThatApply, PictureAnswers, TopRank, FactOrFiction, HigherLower };
+enum class RoundKind { Ordinary, AllThatApply, PictureAnswers, TopRank, FactOrFiction, HigherLower,
+                       Globetrotter, Rollover, Virus, PicturePerfect };
 const QMap<RoundKind, QString> classicNames{{RoundKind::TopRank, "TopRank"},
                                             {RoundKind::FactOrFiction, "FactOrFiction"},
-                                            {RoundKind::HigherLower, "HigherLower"}};
+                                            {RoundKind::HigherLower, "HigherLower"},
+                                            {RoundKind::Globetrotter, "Globetrotter"},
+                                            {RoundKind::Rollover, "Rollover"},
+                                            {RoundKind::Virus, "Virus"},
+                                            {RoundKind::PicturePerfect, "PicturePerfect"}};
 RoundKind kindOf(const Question &q) {
     if (!q.classicRound().isEmpty())
         return classicNames.key(q.classicRound());
@@ -491,9 +496,9 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
             "AddRoundType(%1, '%2', 'BC%7_%2', 17, 'BuzzClassic%2',\n"
             "  '%3', '%4', 'PointsBased', 'Normal', 'Normal',\n"
             "  %6, 'Music-Loop-PB', '802442208', %5, 0, 2, 0, 2, 1, 2)\n")
-                   .arg(id).arg(name, name == "HigherLower" ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
-                                name == "TopRank" ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
-                   .arg(name == "HigherLower" ? 8 : 6)
+                   .arg(id).arg(name, (name == "HigherLower" || name == "Virus" || name == "PicturePerfect") ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
+                                (name == "TopRank" || name == "Virus" || name == "PicturePerfect") ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
+                   .arg(name == "HigherLower" ? 8 : name == "PicturePerfect" ? 2 : 6)
                    .arg(media.value(name).loop.isEmpty() ? "RoundThemeTuneNames.PointBuilder" :
                         "'" + media.value(name).loop + "'").arg(number);
         (classic.value(name) == subjects ? fixed : optional) << name;
@@ -530,7 +535,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
     lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
     return lua.toUtf8();
 }
-// The port owns all five implementations. Only data varies between packs.
+// The port owns the implementations. Only data varies between packs.
 QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFiles> &files,
                         const QByteArray &solutions, const QString &movie, bool original, const QString &locale) {
     QByteArray lua = "local themes = {\n";
@@ -1264,10 +1269,50 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 return true;
             });
         }
+        // A reveal uses consecutive intra frames, so it works with the native
+        // video wall. The last frame is the original still for reimport.
+        QHash<QString, QString> revealStart;
         QStringList images;
+        for (const auto &q : questions) {
+            if (!q.revealRound()) continue;
+            QImageReader reader(q.image);
+            reader.setAutoTransform(true);
+            auto original = reader.read();
+            if (original.isNull()) continue; // pictureSheet handles skipInvalid
+            original = original.scaled(640, 360, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            const int start = images.size();
+            for (int step = 0; step < 12; ++step) {
+                QImage frame;
+                if (q.classicRound() == "Virus") {
+                    int width = 6 + step * step;
+                    frame = original.scaledToWidth(width, Qt::SmoothTransformation).scaled(original.size());
+                } else {
+                    frame = original.convertToFormat(QImage::Format_RGB32);
+                    QPainter paint(&frame);
+                    static const int order[] = {5,2,8,7,0,10,3,9,4,11,1,6};
+                    for (int n = step; n < 12; ++n) {
+                        const int x = order[n] % 4, y = order[n] / 4;
+                        const QRect tile(QPoint(x*frame.width()/4,y*frame.height()/3),
+                                         QPoint((x+1)*frame.width()/4-1,(y+1)*frame.height()/3-1));
+                        paint.fillRect(tile, QColor("#172042"));
+                        paint.fillRect(tile.adjusted(2,2,-2,-2), QColor("#5848bc"));
+                        // The CLI can build packs without any system fonts installed.
+                        paint.setPen(Qt::NoPen);
+                        paint.setBrush(QColor("#9689f1"));
+                        const int radius = std::min(tile.width(), tile.height()) / 10;
+                        paint.drawEllipse(tile.center(), radius, radius);
+                    }
+                }
+                auto path = temporary.filePath(QString("reveal-%1-%2.png").arg(start).arg(step));
+                if (!frame.save(path)) fail("Could not write reveal frame");
+                if (!step) revealStart.insert(q.id,path);
+                images << path;
+            }
+            images << q.image;
+        }
         QSet<QString> seenImages;
         for (const auto &q : questions) {
-            if (q.video.isEmpty() && !q.image.isEmpty() && !seenImages.contains(q.image)) {
+            if (!revealStart.contains(q.id) && q.video.isEmpty() && !q.image.isEmpty() && !seenImages.contains(q.image)) {
                 seenImages.insert(q.image);
                 images << q.image;
             }
@@ -1293,7 +1338,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             const auto sheet = language + "/QUESTIONASSETS/VIDEO/pics002.sdi";
             QHash<QString, QString> invalidImages;
             const bool pairs = std::any_of(questions.cbegin(), questions.cend(), [](const Question &q) {
-                return q.classicRound() == "HigherLower";
+                return q.classicRound() == "HigherLower" || q.revealRound();
             });
             auto bytes = pictureSheet(archive.read(sheet), images, ffmpeg, cancel,
                                       request.skipInvalid ? &invalidImages : nullptr, pairs);
@@ -1326,6 +1371,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         QMap<QString, int> classic;
         QJsonObject explanations;
         QByteArray reveal;
+        QMap<QString, QByteArray> decks;
+        QSet<int> sharedRollover;
         bool hasAllThatApply = false;
         for (const auto &q : questions) {
             if (q.pictureAnswers())
@@ -1333,7 +1380,13 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             hasAllThatApply |= q.allThatApply();
             if (!q.classicRound().isEmpty())
                 classic.insert(q.classicRound(), 0);
+            else if (q.extra["shared_rollover"].toBool() && kindOf(q) == RoundKind::Ordinary &&
+                     q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty())
+                sharedRollover.insert(q.subjectId);
         }
+        // An explicitly authored deck takes precedence over shared PSP trivia.
+        if (classic.contains("Rollover")) sharedRollover.clear();
+        if (!sharedRollover.isEmpty()) classic.insert("Rollover", 0);
         const auto modRounds = mods::rounds(request.runtimeRoot, request.modIds, code);
         const bool mixedDesign = !modRounds.isEmpty() || !classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty();
         if (mixedDesign)
@@ -1472,7 +1525,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             QString plain = cats[root].name.toLower();
             plain.remove(QRegularExpression("[^a-z]"));
             for (const auto kind : {RoundKind::Ordinary, RoundKind::AllThatApply, RoundKind::PictureAnswers,
-                                    RoundKind::TopRank, RoundKind::FactOrFiction, RoundKind::HigherLower}) {
+                                    RoundKind::TopRank, RoundKind::FactOrFiction, RoundKind::HigherLower,
+                                    RoundKind::Globetrotter, RoundKind::Rollover, RoundKind::Virus, RoundKind::PicturePerfect}) {
                 QVector<Question> group;
                 for (const auto &q : questions)
                     if (q.subjectId == root && kindOf(q) == kind)
@@ -1485,7 +1539,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                            : kind == RoundKind::AllThatApply ? "a"
                                                                              : kind == RoundKind::TopRank ? "t"
                                            : kind == RoundKind::FactOrFiction ? "f"
-                                           : kind == RoundKind::HigherLower ? "h" : "s")
+                                           : kind == RoundKind::HigherLower ? "h"
+                                           : kind == RoundKind::Globetrotter ? "g"
+                                           : kind == RoundKind::Rollover ? "r"
+                                           : kind == RoundKind::Virus ? "v"
+                                           : kind == RoundKind::PicturePerfect ? "p" : "s")
                                       .arg(plain)
                                       .left(24);
                 if (filenames.contains(name))
@@ -1505,6 +1563,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                              b.image.isEmpty() && b.video.isEmpty() && b.music.isEmpty();
                 });
                 QVector<RoundQuestion> round;
+                QByteArray deck, rollover;
                 for (const auto &q : group) {
                     const auto order = q.writtenAnswerOrder();
                     QStringList answers;
@@ -1516,6 +1575,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     }
                     const int movie = movies.value(q.video);
                     const int slot = movie || q.image.isEmpty() ? 0
+                                     : q.revealRound() ? images.indexOf(revealStart.value(q.id)) + 1
                                      : kind == RoundKind::HigherLower ? comparisonSlots.value(q.id)
                                                                      : images.indexOf(q.image) + 1;
                     const int music = musicAssets.value(q.music);
@@ -1533,6 +1593,32 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                             return out + "'";
                         };
                         reveal += "[" + literal(q.text) + "]=" + literal(explanation) + ",\n";
+                    }
+                    // Text-only choice rounds need the selected group before
+                    // presenting a question. Picture Perfect uses ordinary trivia.
+                    const bool shared = kind == RoundKind::Ordinary && sharedRollover.contains(root) &&
+                                        q.extra["shared_rollover"].toBool() && !slot && !movie && !music;
+                    if (q.choiceRound() || shared || (classic.contains("PicturePerfect") &&
+                        kind == RoundKind::Ordinary && !slot && !movie && !music)) {
+                        const auto quote = [](QString value) {
+                            QByteArray out("'");
+                            for (auto c : value.simplified().toUtf8()) {
+                                const auto v = static_cast<unsigned char>(c);
+                                if (v < 32 || v == 39 || v == 92)
+                                    out += "\\" + QByteArray::number(v).rightJustified(3, '0');
+                                else out += c;
+                            }
+                            return out + "'";
+                        };
+                        const auto topic = q.topic.trimmed().isEmpty() ? q.category : q.topic;
+                        QByteArray row = "{" + quote(topic) + "," + quote(q.text);
+                        for (const auto &answer : q.answers) row += "," + quote(answer);
+                        row += "," + QByteArray::number(q.correct+1) + "},\n";
+                        if (shared) {
+                            rollover += row;
+                            explanations.insert("rollover_" + QString::number(id), true);
+                        }
+                        if (q.choiceRound() || classic.contains("PicturePerfect")) deck += row;
                     }
                     RoundQuestion written{
                         id,          speech[q.id],
@@ -1557,6 +1643,15 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                         else
                             ++counts[c].second;
                     }
+                }
+                if (!rollover.isEmpty()) {
+                    files[root].classic["Rollover"] = name;
+                    ++classic["Rollover"];
+                    decks["Rollover"] += "['" + name.toLatin1() + "']={\n" + rollover + "},\n";
+                }
+                if (!deck.isEmpty()) {
+                    auto type = kind == RoundKind::Ordinary ? QString("PicturePerfect") : classicNames[kind];
+                    decks[type] += "['" + name.toLatin1() + "']={\n" + deck + "},\n";
                 }
                 roundFiles << qMakePair(name, round);
                 roundNumbers << (kind == RoundKind::Ordinary ? roundOf[root] : ++nextRoundNumber);
@@ -1650,7 +1745,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             // to its start script. The frontend resolves it on the active pack mount.
             for (const auto &type : classic.keys()) {
                 const auto scriptName = QString("/SCRIPTS/buzzclassic%1.clu").arg(type.toLower());
-                const auto notes = type == "FactOrFiction" ? reveal : QByteArray();
+                auto notes = type == "FactOrFiction" ? reveal : decks.value(type);
+                if (type == "PicturePerfect")
+                    for (const auto &f : files)
+                        if (f.classic.contains(type))
+                            notes.replace("['" + f.ordinary.toLatin1() + "']={", "['" + f.classic[type].toLatin1() + "']={");
                 entries << qMakePair(language + scriptName,
                                      builtinStart(type, request.number, files, notes, media.value(type).movie, false, code));
             }

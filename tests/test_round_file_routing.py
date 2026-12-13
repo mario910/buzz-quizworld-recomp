@@ -221,6 +221,65 @@ class RoundFileRoutingTest(unittest.TestCase):
           assert(totals[1]==500 and totals[2]==400)
         """)
 
+    def test_choice_and_reveal_scoring(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = source[source.index("local pilot, pot"):source.index("function RunIteration()")]
+        lua = LuaRuntime()
+        lua.execute(script + """
+          local function noop() end
+          UI_AvatarInterface={DoBuzzingFlipOn=noop,DoBuzzingFlipOff=noop,
+                              SynchronizeAllScores=noop,UpdateRankings=noop}
+          BuzzerSounds={SetToNoButtons=noop,SetToAllButtons=noop,SetToAnswerButtonsOnly=noop}
+          Text={RemoveText=noop,SetTextString=noop,DEBUGGetAnswerText=tostring}
+          label=noop
+          Video={SetNextFrame=function(_,n) frame=n end}
+          Wait={ForVideoFrameToBeShown=function(n) assert(frame==n) end}
+          WaitSeconds=noop
+          IncludeScript=function() return true end
+          function GetCurrentRoundPackageInfo() return 'CITIES' end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame() return false end
+          function GetContestantTotalPointsForGame(i) return i*100 end
+          function SetContestantIterationScore(i,n) scores[i]=n end
+          GetContestantName=tostring
+          GetCorrectAnswerIndex=function() return 3 end
+          math.random=function(n) return n end
+          titleText='test'
+          solutions={cities={{'Berlin','?','a','b','c','d',2}}}
+          local tick,events
+          function GetTimeNow() return tick end
+          function GetTimeDifferenceSecondsNow(t) return (tick-t)/10 end
+          function IsButtonPressed(i,b) return events[tick] and events[tick][i+1]==b or false end
+          local function run(fn,presses)
+            tick,events,scores=0,presses,{}
+            local co=coroutine.create(fn)
+            repeat
+              local ok,msg=coroutine.resume(co,100)
+              assert(ok,msg)
+              tick=tick+1
+              assert(tick<1500)
+            until coroutine.status(co)=='dead'
+          end
+          mode='Globetrotter'
+          run(choiceTurn,{{1,2}})
+          assert(scores[1]==0 and scores[2]==200 and pilot==2)
+          seats={}
+          mode='Rollover'
+          run(choiceTurn,{{1,2}})
+          assert(pot==200 and scores[1]==0 and scores[2]==nil)
+          run(choiceTurn,{{1,2}})
+          assert(pot==0 and scores[2]==400)
+          mode='Virus'
+          pilot=1
+          run(virusTurn,{{3,1},{3,3}})
+          assert(scores[1]==nil and scores[2]==125 and frame==112)
+          run(virusTurn,{})
+          assert(scores[1]==-100 and frame==112)
+          mode='PicturePerfect'
+          run(tileTurn,{{2,2},{0,1},{3,1}})
+          assert(scores[1]==700 and scores[2]==200 and frame==112)
+        """)
+
     def test_picture_cycle_locks_misses_and_accepts_one_buzzer(self):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         script = re.search(r"(local function pictureQuiz.*?)local function judge", source, re.S)[1]

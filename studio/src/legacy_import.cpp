@@ -1068,6 +1068,22 @@ void importTable(Source &source, const Set &set, Collector &c, const QString &ta
 
 void importPs2(Source &source, const Set &set, Collector &c) {
     Archive rounds(source.read(set.primary));
+    // Mega Quiz stores the 50 localized country names consecutively.
+    // Check both named-string IDs before trusting the location byte.
+    QStringList countries;
+    const auto indexFile = archiveEntry(rounds, "/default.ndx");
+    if (!indexFile.isEmpty()) {
+        const auto base = indexFile.chopped(4);
+        const auto index = rounds.read(indexFile);
+        if (index.contains("1197085786 342") && index.contains("-177447782 391") &&
+            rounds.entries.contains(base + ".hdr") && rounds.entries.contains(base + ".hst")) {
+            try {
+                countries = decodeHuffman(rounds.read(base + ".hdr"), rounds.read(base + ".hst")).mid(341, 50);
+            } catch (const std::exception &error) {
+                c.out.warnings << base + ": " + QString::fromUtf8(error.what());
+            }
+        }
+    }
     QSet<QString> tables;
     // Hollywood Quiz is entirely about film; Mega Quiz tables carry a category byte.
     const bool hollywood = std::any_of(rounds.entries.keyBegin(), rounds.entries.keyEnd(),
@@ -1248,6 +1264,13 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                 QJsonArray media;
                 if (ordered)
                     q.extra["round_type"] = "TopRank";
+                if (roundName.endsWith("_locations") && mediaId == 0x7fff) {
+                    const auto country = countries.value(int(quint8(records[r + 8])) - 30).trimmed();
+                    if (!country.isEmpty()) {
+                        q.extra["round_type"] = "Globetrotter";
+                        q.topic = country;
+                    }
+                }
                 if (fact) {
                     q.extra["round_type"] = "FactOrFiction";
                     q.correct = type - 5;
@@ -1408,7 +1431,8 @@ void importPsp(Source &source, const Set &set, Collector &c) {
         const int category = u16(qdb, p + 6), flags = u16(qdb, p + 20), level = quint8(qdb[p + 22]);
         // Master Quiz uses category 345. Brain of the World stores the
         // same four-answer permutation in category zero, with mode 3.
-        const bool ordered = quint8(qdb[p + 23]) == 3 && (category == 345 || category == 0);
+        const int mode = quint8(qdb[p + 23]);
+        const bool ordered = mode == 3 && (category == 345 || category == 0);
         // The ordering rows store the answers in order and use mode 3.
         // Party challenges (346) have no answer key.
         if (category == 346 || (category == 345 && !ordered)) {
@@ -1445,6 +1469,12 @@ void importPsp(Source &source, const Set &set, Collector &c) {
         }
         if (ordered)
             q.extra["round_type"] = "TopRank";
+        // The QSL playlists select mode 7 and 15 picture rows. Rollover
+        // shares mode 0 text rows with the ordinary quiz and the finale.
+        if ((mode == 7 || mode == 15) && (flags & 0xf000) == 0x3000)
+            q.extra["round_type"] = mode == 7 ? "Virus" : "PicturePerfect";
+        if (!mode && !flags)
+            q.extra["shared_rollover"] = true;
         finishPsp(q, source, set, id, media);
         c.add(q, !media.isEmpty());
     }

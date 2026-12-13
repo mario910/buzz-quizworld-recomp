@@ -19,9 +19,16 @@ struct Question {
     QJsonObject extra;
     QJsonObject translations;
     bool multipleCorrect() const { return correctMask != 0; }
+    bool revealRound() const {
+        return extra["round_type"] == "Virus" || extra["round_type"] == "PicturePerfect";
+    }
+    bool choiceRound() const {
+        return extra["round_type"] == "Globetrotter" || extra["round_type"] == "Rollover";
+    }
     QString classicRound() const {
         const auto type = extra.value("round_type").toString();
-        return type == "TopRank" || type == "FactOrFiction" || type == "HigherLower" ? type : QString();
+        return type == "TopRank" || type == "FactOrFiction" || type == "HigherLower" ||
+               revealRound() || choiceRound() ? type : QString();
     }
     bool allThatApply() const;
     bool pictureAnswers() const { return !answerImages.isEmpty() || extra["round_type"].toString() == "PointStealer"; }

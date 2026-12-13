@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Για τροποποιημένο πρόγραμμα γύρων απαιτείται πακέτο .edat. Δημιουργήστε το στο Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Επιλέξτε εικόνα.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Επιλέξτε ερώτηση κειμένου.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Εισαγάγετε χώρα ή πόλη.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Τελική αντίστροφη μέτρηση</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Χώρα ή πόλη</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Κατηγορία</translation>
         </message>
     </context>
     <context>

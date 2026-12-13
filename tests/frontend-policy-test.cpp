@@ -164,10 +164,10 @@ int main(){
         }
         write32(0x10008,0x20008);
     }
-    const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind){
+    const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind, unsigned slots=8){
         const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer",
-                            "TopRank","FactOrFiction","HigherLower"};
-        unsigned count=operation==Target::remember?4:8;
+                            "TopRank","FactOrFiction","HigherLower","Globetrotter","Rollover","Virus","PicturePerfect"};
+        unsigned count=operation==Target::remember?4:slots;
         const uint32_t base=L+0x80;
         write32(L+12,base);write32(L+8,base+count*8);
         for(unsigned i=0;i<count;++i){
@@ -189,6 +189,12 @@ int main(){
     assert(route(0x50000,Target::recall,"pack0150/q","")==7);
     route(0x40000,Target::remember,"pack0150/q","HigherLower");
     assert(route(0x50000,Target::recall,"pack0150/q","")==8);
+    unsigned slot=9;
+    for(const char* type:{"Globetrotter","Rollover","Virus","PicturePerfect"}){
+        route(0x40000,Target::remember,"pack0150/q",type);
+        assert(route(0x50000,Target::recall,"pack0150/q","",12)==slot);
+        ++slot;
+    }
     // The internal mount ID is assigned by the game, NOT the DLC number.
     const uint32_t h=0x70000;
     auto resolve=[&](const char* path,unsigned filter,unsigned type,unsigned selected){

@@ -306,8 +306,15 @@ QStringList Question::problems() const {
     QStringList out;
     const auto classic = classicRound();
     if (!classic.isEmpty()) {
-        if (pictureAnswers() || multipleCorrect() || correct > (classic == "TopRank" ? 0 : 1))
+        const int lastAnswer = classic == "TopRank" ? 0 : (revealRound() || choiceRound()) ? 3 : 1;
+        if (pictureAnswers() || multipleCorrect() || correct > lastAnswer)
             out << QCoreApplication::translate("Document", "Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.");
+        if (revealRound() && (image.isEmpty() || !video.isEmpty()))
+            out << classic + " · " + QCoreApplication::translate("Document", "Wybierz obraz.");
+        if (choiceRound() && (!image.isEmpty() || !video.isEmpty() || !music.isEmpty()))
+            out << classic + " · " + QCoreApplication::translate("Document", "Wybierz pytanie tekstowe.");
+        if (classic == "Globetrotter" && topic.trimmed().isEmpty())
+            out << QCoreApplication::translate("Document", "Wpisz kraj lub miasto.");
         if (classic == "HigherLower" && (image.isEmpty() || !video.isEmpty()))
             out << QCoreApplication::translate("Document", "Higher Lower wymaga obrazu z parą zdjęć.");
     }

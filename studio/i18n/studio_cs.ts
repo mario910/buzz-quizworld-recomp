@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Upravený plán kol vyžaduje balíček .edat. Vytvořte ho ve Studiu.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Vyberte obrázek.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Vyberte textovou otázku.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Zadejte zemi nebo město.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Závěrečný odpočet</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Země nebo město</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategorie</translation>
         </message>
     </context>
     <context>

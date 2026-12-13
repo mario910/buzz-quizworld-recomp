@@ -606,7 +606,7 @@ A background/muted game boot opened the new pack from the test runtime. Full
 round progression with players/buzzers has not been retested for this generated
 pack; earlier v7 gameplay verification is not a new Studio gameplay test.
 
-## Five built-in multiplayer rounds
+## Nine built-in multiplayer rounds
 
 Use the round selector next to the subcategory to choose a question type.
 Automatic selection recognizes multiple answers and sets of four pictures.
@@ -614,6 +614,26 @@ For Top Rank, enter answers in the correct order. Fact or Fiction accepts
 two answers and an optional explanation. Higher Lower uses a single image
 with the A and B choices side by side. These rounds use the same compatible
 Quiz World template as ordinary questions.
+
+### Globetrotter, Rollover, Virus and Picture Perfect
+
+Each question needs four answers and one correct choice. Keep ordinary text
+questions in each subject for the finale and Picture Perfect trivia.
+
+* For **Globetrotter**, enter the country or city in the field below the
+  selector. Use several destinations per subject to let players choose.
+* For **Rollover**, enter the topic players see when picking a category.
+  An empty field uses the category name. Both choice rounds use text cards.
+* For **Virus** and **Picture Perfect**, add one image to the question.
+  Studio creates 12 intermediate frames plus the final picture. Large sets
+  may require separate packs because the image sheet has a frame limit.
+  Use an image with recognisable details at different resolutions.
+
+Mega Quiz locations use the country names from the source language table.
+Master Quiz and Brain of the World picture records with mode 7 or 15 select
+Virus or Picture Perfect. Recover the images before building. Shared PSP
+text questions can supply Rollover and the ordinary plan in the same pack.
+Explicit Rollover questions replace that shared deck.
 
 ## Authoring Quiz TV question types
 

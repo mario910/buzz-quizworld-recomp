@@ -818,6 +818,7 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         return;
     const auto before = model_.document.questions[row];
     auto q = before;
+    if (patch.contains("topic")) q.topic = patch["topic"].toString().trimmed();
     if (patch.contains("explanation"))
         q.extra["explanation"] = patch["explanation"].toString();
     if (patch.contains("round_type")) {
@@ -830,6 +831,7 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         } else if (!type.isEmpty() || q.answerImages == QStringList{"", "", "", ""}) {
             q.answerImages.clear();
         }
+        if (q.revealRound() || q.choiceRound()) q.correctMask = 0;
         if (type == "TopRank") q.setCorrectAnswers(1);
         if (type == "FactOrFiction" || type == "HigherLower") {
             q.setCorrectAnswers(q.correct == 1 ? 2 : 1);
@@ -1224,10 +1226,13 @@ QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnl
         if (!language.isEmpty() && q.language != language) q.switchLanguage(language);
         if ((q.speech.isEmpty() || !QFileInfo(q.speech).isFile()) && (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
             ++missing;
-        const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" : q.classicRound();
+        const bool shared = q.extra["shared_rollover"].toBool() && q.classicRound().isEmpty() &&
+                            q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty();
+        const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" :
+                             shared ? "Rollover" : q.classicRound();
         if (type.isEmpty()) continue;
         if (!rounds.contains(type)) rounds << type;
-        const bool legacy = !q.classicRound().isEmpty();
+        const bool legacy = type != "AllThatApply" && type != "PointStealer";
         if (legacy ? !classic.isEmpty() : !tv.isEmpty() || q.source != "Buzz! Quiz TV") continue;
         auto path = q.translations.value(q.language).toObject()["source_archive"].toString(
             q.extra["source_archive"].toString());

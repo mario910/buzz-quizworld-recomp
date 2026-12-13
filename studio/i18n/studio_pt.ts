@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Um plano de rondas personalizado requer um pacote .edat. Cria-o no Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Escolha uma imagem.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Escolha uma pergunta de texto.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Introduza um país ou uma cidade.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Contagem decrescente final</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>País ou cidade</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Categoria</translation>
         </message>
     </context>
     <context>

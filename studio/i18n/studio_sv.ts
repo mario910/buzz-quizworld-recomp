@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>En ändrad rundplan kräver ett .edat-paket. Bygg det i Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Välj en bild.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Välj en textfråga.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Ange ett land eller en stad.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Sista nedräkningen</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Land eller stad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategori</translation>
         </message>
     </context>
     <context>

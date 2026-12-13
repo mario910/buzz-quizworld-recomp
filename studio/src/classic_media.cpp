@@ -15,34 +15,38 @@
 
 namespace studio::pack {
 QString classicTitle(const QString &type, const QString &language) {
-    struct Titles { const char *rank, *fact, *higher, *multiple, *steal; };
+    struct Titles { const char *rank, *fact, *higher, *multiple, *steal, *globe, *pot, *virus, *picture; };
     static const QMap<QString, Titles> names{
-        {"en", {"Top Rank", "Fact or Fiction", "Higher Lower", "All That Apply", "Point Stealer"}},
-        {"pl", {"Wysoko notowani", "Fakt czy fikcja", "Przegrany odpada", "Wszystko w temacie", "Łowca punktów"}},
-        {"de", {"Rangliste", "Fakt oder Fiktion", "Höher oder tiefer", "Alles, was zutrifft", "Punkteklau"}},
-        {"fr", {"Classement", "Vrai ou faux", "Plus ou moins", "Toutes les bonnes réponses", "Voleur de points"}},
-        {"es", {"Clasificación", "Verdadero o falso", "Mayor o menor", "Todas las correctas", "Ladrón de puntos"}},
-        {"it", {"Classifica", "Vero o falso", "Più o meno", "Tutte le risposte corrette", "Ruba punti"}},
-        {"pt", {"Classificação", "Verdadeiro ou falso", "Maior ou menor", "Todas as corretas", "Ladrão de pontos"}},
-        {"pt-BR", {"Ranking", "Verdade ou mentira", "Maior ou menor", "Todas as corretas", "Rouba-pontos"}},
-        {"nl", {"Ranglijst", "Feit of fictie", "Hoger of lager", "Alle juiste antwoorden", "Puntendief"}},
-        {"sv", {"Topplistan", "Sant eller falskt", "Högre eller lägre", "Alla rätta svar", "Poängtjuven"}},
-        {"da", {"Toplisten", "Sandt eller falsk", "Højere eller lavere", "Alle rigtige svar", "Pointtyven"}},
-        {"no", {"Topplisten", "Sant eller usant", "Høyere eller lavere", "Alle riktige svar", "Poengtyven"}},
-        {"fi", {"Kärkisijat", "Totta vai tarua", "Enemmän vai vähemmän", "Kaikki oikeat vastaukset", "Pistevaras"}},
-        {"cs", {"Žebříček", "Pravda, nebo lež", "Více, nebo méně", "Všechny správné odpovědi", "Zloděj bodů"}},
-        {"hr", {"Poredak", "Istina ili laž", "Više ili manje", "Svi točni odgovori", "Kradljivac bodova"}},
-        {"hu", {"Rangsor", "Igaz vagy hamis", "Több vagy kevesebb", "Minden helyes válasz", "Pontrabló"}},
-        {"el", {"Κατάταξη", "Σωστό ή λάθος", "Πάνω ή κάτω", "Όλες οι σωστές απαντήσεις", "Κλέφτης πόντων"}},
-        {"ru", {"Рейтинг", "Правда или вымысел", "Больше или меньше", "Все верные ответы", "Похититель очков"}},
-        {"uk", {"Рейтинг", "Правда чи вигадка", "Більше чи менше", "Усі правильні відповіді", "Викрадач балів"}},
-        {"tr", {"Sıralama", "Doğru mu yanlış mı", "Daha çok mu daha az mı", "Tüm doğru cevaplar", "Puan hırsızı"}},
-        {"ja", {"ランキング", "ホントかウソか", "多いのはどっち？", "正解をすべて選ぼう", "ポイント争奪戦"}},
-        {"zh", {"排行榜", "是真是假", "比大小", "选出所有正确答案", "抢分大战"}},
-        {"ko", {"순위 맞히기", "진실 혹은 거짓", "어느 쪽이 더 클까?", "정답 모두 고르기", "점수 빼앗기"}},
+        {"en", {"Top Rank", "Fact or Fiction", "Higher Lower", "All That Apply", "Point Stealer", "Globetrotter", "Rollover", "Virus", "Picture Perfect"}},
+        {"pl", {"Wysoko notowani", "Fakt czy fikcja", "Przegrany odpada", "Wszystko w temacie", "Łowca punktów", "Dookoła świata", "Kumulacja", "Wirus", "Ukryty obraz"}},
+        {"de", {"Rangliste", "Fakt oder Fiktion", "Höher oder tiefer", "Alles, was zutrifft", "Punkteklau", "Weltenbummler", "Jackpot", "Virus", "Bilderrätsel"}},
+        {"fr", {"Classement", "Vrai ou faux", "Plus ou moins", "Toutes les bonnes réponses", "Voleur de points", "Globe-trotter", "Cagnotte", "Virus", "Image mystère"}},
+        {"es", {"Clasificación", "Verdadero o falso", "Mayor o menor", "Todas las correctas", "Ladrón de puntos", "Trotamundos", "Bote acumulado", "Virus", "Imagen oculta"}},
+        {"it", {"Classifica", "Vero o falso", "Più o meno", "Tutte le risposte corrette", "Ruba punti", "Giramondo", "Montepremi", "Virus", "Immagine misteriosa"}},
+        {"pt", {"Classificação", "Verdadeiro ou falso", "Maior ou menor", "Todas as corretas", "Ladrão de pontos", "Volta ao mundo", "Prémio acumulado", "Vírus", "Imagem escondida"}},
+        {"pt-BR", {"Ranking", "Verdade ou mentira", "Maior ou menor", "Todas as corretas", "Rouba-pontos", "Volta ao mundo", "Prêmio acumulado", "Vírus", "Imagem secreta"}},
+        {"nl", {"Ranglijst", "Feit of fictie", "Hoger of lager", "Alle juiste antwoorden", "Puntendief", "Wereldreiziger", "Jackpot", "Virus", "Verborgen foto"}},
+        {"sv", {"Topplistan", "Sant eller falskt", "Högre eller lägre", "Alla rätta svar", "Poängtjuven", "Jorden runt", "Jackpott", "Virus", "Dolda bilden"}},
+        {"da", {"Toplisten", "Sandt eller falsk", "Højere eller lavere", "Alle rigtige svar", "Pointtyven", "Jorden rundt", "Puljen", "Virus", "Det skjulte billede"}},
+        {"no", {"Topplisten", "Sant eller usant", "Høyere eller lavere", "Alle riktige svar", "Poengtyven", "Jorda rundt", "Jackpot", "Virus", "Skjult bilde"}},
+        {"fi", {"Kärkisijat", "Totta vai tarua", "Enemmän vai vähemmän", "Kaikki oikeat vastaukset", "Pistevaras", "Maailman ympäri", "Potti", "Virus", "Piilokuva"}},
+        {"cs", {"Žebříček", "Pravda, nebo lež", "Více, nebo méně", "Všechny správné odpovědi", "Zloděj bodů", "Cesta kolem světa", "Jackpot", "Virus", "Skrytý obrázek"}},
+        {"hr", {"Poredak", "Istina ili laž", "Više ili manje", "Svi točni odgovori", "Kradljivac bodova", "Put oko svijeta", "Glavni zgoditak", "Virus", "Skrivena slika"}},
+        {"hu", {"Rangsor", "Igaz vagy hamis", "Több vagy kevesebb", "Minden helyes válasz", "Pontrabló", "Világjáró", "Nyereményalap", "Vírus", "Rejtett kép"}},
+        {"el", {"Κατάταξη", "Σωστό ή λάθος", "Πάνω ή κάτω", "Όλες οι σωστές απαντήσεις", "Κλέφτης πόντων", "Γύρος του κόσμου", "Τζακ ποτ", "Ιός", "Κρυμμένη εικόνα"}},
+        {"ru", {"Рейтинг", "Правда или вымысел", "Больше или меньше", "Все верные ответы", "Похититель очков", "Вокруг света", "Джекпот", "Вирус", "Скрытая картинка"}},
+        {"uk", {"Рейтинг", "Правда чи вигадка", "Більше чи менше", "Усі правильні відповіді", "Викрадач балів", "Навколо світу", "Джекпот", "Вірус", "Прихована картинка"}},
+        {"tr", {"Sıralama", "Doğru mu yanlış mı", "Daha çok mu daha az mı", "Tüm doğru cevaplar", "Puan hırsızı", "Dünya turu", "Büyük ödül", "Virüs", "Gizli resim"}},
+        {"ja", {"ランキング", "ホントかウソか", "多いのはどっち？", "正解をすべて選ぼう", "ポイント争奪戦", "世界一周", "ジャックポット", "ウイルス", "隠された写真"}},
+        {"zh", {"排行榜", "是真是假", "比大小", "选出所有正确答案", "抢分大战", "环游世界", "累积大奖", "病毒", "神秘图片"}},
+        {"ko", {"순위 맞히기", "진실 혹은 거짓", "어느 쪽이 더 클까?", "정답 모두 고르기", "점수 빼앗기", "세계 일주", "잭팟", "바이러스", "숨겨진 사진"}},
     };
     const auto code = languageCode(language);
     const auto title = names.value(code, names.value(code.section('-', 0, 0), names.value("en")));
+    if (type == "Globetrotter") return QString::fromUtf8(title.globe);
+    if (type == "Rollover") return QString::fromUtf8(title.pot);
+    if (type == "Virus") return QString::fromUtf8(title.virus);
+    if (type == "PicturePerfect") return QString::fromUtf8(title.picture);
     if (type == "AllThatApply")
         return QString::fromUtf8(title.multiple);
     if (type == "PointStealer")
@@ -52,31 +56,31 @@ QString classicTitle(const QString &type, const QString &language) {
 
 QString hostIntroduction(const QString &type, const QString &language) {
     // Spoken instructions follow the question locale, even on a different game slot.
-    static const QStringList modes{"TopRank", "FactOrFiction", "HigherLower", "AllThatApply", "PointStealer"};
+    static const QStringList modes{"TopRank", "FactOrFiction", "HigherLower", "AllThatApply", "PointStealer", "Globetrotter", "Rollover", "Virus", "PicturePerfect"};
     static const QMap<QString, QStringList> lines{
-        {"en", {"Put the answers in order!", "True or false? You decide!", "Pick the right picture to stay in!", "Select every correct answer!", "Buzz on the right picture, then pick a rival!"}},
-        {"pl", {"Ułóżcie odpowiedzi we właściwej kolejności!", "Prawda czy fałsz? Wy decydujecie!", "Wybierzcie właściwy obrazek, żeby zostać w grze!", "Zaznaczcie wszystkie poprawne odpowiedzi!", "Wciśnijcie buzzer przy właściwym obrazku i wybierzcie rywala!"}},
-        {"de", {"Bringt die Antworten in die richtige Reihenfolge!", "Wahr oder falsch? Ihr entscheidet!", "Wählt das richtige Bild, um im Spiel zu bleiben!", "Wählt alle richtigen Antworten!", "Buzzert beim richtigen Bild und wählt einen Gegner!"}},
-        {"fr", {"Classez les réponses dans le bon ordre !", "Vrai ou faux ? À vous de choisir !", "Choisissez la bonne image pour rester en jeu !", "Sélectionnez toutes les bonnes réponses !", "Buzzez sur la bonne image puis choisissez un adversaire !"}},
-        {"es", {"¡Ordenad las respuestas!", "¿Verdadero o falso? ¡Vosotros decidís!", "¡Elegid la imagen correcta para seguir jugando!", "¡Marcad todas las respuestas correctas!", "¡Pulsad al ver la imagen correcta y elegid a un rival!"}},
-        {"it", {"Mettete le risposte in ordine!", "Vero o falso? Decidete voi!", "Scegliete l’immagine giusta per restare in gioco!", "Selezionate tutte le risposte corrette!", "Premete il pulsante sull’immagine giusta e scegliete un rivale!"}},
-        {"pt", {"Ponham as respostas por ordem!", "Verdadeiro ou falso? A escolha é vossa!", "Escolham a imagem certa para continuar em jogo!", "Selecionem todas as respostas certas!", "Carreguem no botão quando virem a imagem certa e escolham um adversário!"}},
-        {"pt-BR", {"Coloquem as respostas na ordem certa!", "Verdade ou mentira? Vocês decidem!", "Escolham a imagem certa para continuar no jogo!", "Marquem todas as respostas certas!", "Apertem o botão na imagem certa e escolham um rival!"}},
-        {"nl", {"Zet de antwoorden in de juiste volgorde!", "Waar of niet waar? Jullie kiezen!", "Kies het juiste plaatje om in het spel te blijven!", "Kies alle juiste antwoorden!", "Druk bij het juiste plaatje en kies een tegenstander!"}},
-        {"sv", {"Lägg svaren i rätt ordning!", "Sant eller falskt? Ni bestämmer!", "Välj rätt bild för att vara kvar!", "Markera alla rätta svar!", "Tryck vid rätt bild och välj en motståndare!"}},
-        {"da", {"Sæt svarene i den rigtige rækkefølge!", "Sandt eller falsk? I bestemmer!", "Vælg det rigtige billede for at blive i spillet!", "Vælg alle de rigtige svar!", "Tryk ved det rigtige billede, og vælg en modstander!"}},
-        {"no", {"Sett svarene i riktig rekkefølge!", "Sant eller usant? Dere bestemmer!", "Velg riktig bilde for å bli med videre!", "Velg alle riktige svar!", "Trykk når du ser riktig bilde, og velg en motstander!"}},
-        {"fi", {"Laittakaa vastaukset oikeaan järjestykseen!", "Totta vai tarua? Te päätätte!", "Valitse oikea kuva, niin pysyt pelissä!", "Valitse kaikki oikeat vastaukset!", "Paina nappia oikean kuvan kohdalla ja valitse vastustaja!"}},
-        {"cs", {"Seřaďte odpovědi ve správném pořadí!", "Pravda, nebo lež? Rozhodněte!", "Vyberte správný obrázek a zůstaňte ve hře!", "Označte všechny správné odpovědi!", "Stiskněte tlačítko u správného obrázku a vyberte soupeře!"}},
-        {"hr", {"Poredajte odgovore ispravnim redom!", "Istina ili laž? Vi odlučujete!", "Odaberite točnu sliku za ostanak u igri!", "Označite sve točne odgovore!", "Pritisnite tipku na točnoj slici i odaberite protivnika!"}},
-        {"hu", {"Tegyétek a válaszokat helyes sorrendbe!", "Igaz vagy hamis? Ti döntötök!", "Válaszd a helyes képet, hogy játékban maradj!", "Jelöld meg az összes helyes választ!", "Nyomd meg a gombot a jó képnél, és válassz ellenfelet!"}},
-        {"el", {"Βάλτε τις απαντήσεις στη σωστή σειρά!", "Σωστό ή λάθος; Εσείς αποφασίζετε!", "Διάλεξε τη σωστή εικόνα για να μείνεις στο παιχνίδι!", "Επιλέξτε όλες τις σωστές απαντήσεις!", "Πάτησε το κουμπί στη σωστή εικόνα και διάλεξε αντίπαλο!"}},
-        {"ru", {"Расставьте ответы по порядку!", "Правда или вымысел? Решать вам!", "Выберите верную картинку, чтобы остаться в игре!", "Отметьте все верные ответы!", "Нажмите кнопку на верной картинке и выберите соперника!"}},
-        {"uk", {"Розташуйте відповіді по порядку!", "Правда чи вигадка? Вирішувати вам!", "Оберіть правильну картинку, щоб залишитися в грі!", "Позначте всі правильні відповіді!", "Натисніть кнопку на правильній картинці й оберіть суперника!"}},
-        {"tr", {"Cevapları doğru sıraya koyun!", "Doğru mu yanlış mı? Siz karar verin!", "Oyunda kalmak için doğru resmi seçin!", "Tüm doğru cevapları işaretleyin!", "Doğru resmi görünce düğmeye basın ve rakibinizi seçin!"}},
-        {"ja", {"答えを正しい順に並べよう！", "本当かウソか、決めてね！", "正しい画像を選んで勝ち残ろう！", "正しい答えを全部選んでね！", "正しい画像が出たらボタンを押して、相手を選ぼう！"}},
-        {"zh", {"请把答案按正确顺序排列！", "是真是假，由你来判断！", "选对图片才能留在场上！", "选出所有正确答案！", "看到正确图片就按下按钮，再选择对手！"}},
-        {"ko", {"정답을 순서대로 나열하세요!", "진실일까요, 거짓일까요?", "정답 사진을 골라야 살아남아요!", "정답을 모두 고르세요!", "정답 사진이 나오면 버튼을 누르고 상대를 고르세요!"}}
+        {"en", {"Put the answers in order!", "True or false? You decide!", "Pick the right picture to stay in!", "Select every correct answer!", "Buzz on the right picture, then pick a rival!", "Answer first to choose the next destination!", "Win the jackpot with a correct answer!", "Identify the picture before you lose your points!", "Reveal the tiles and guess the picture!"}},
+        {"pl", {"Ułóżcie odpowiedzi we właściwej kolejności!", "Prawda czy fałsz? Wy decydujecie!", "Wybierzcie właściwy obrazek, żeby zostać w grze!", "Zaznaczcie wszystkie poprawne odpowiedzi!", "Wciśnijcie buzzer przy właściwym obrazku i wybierzcie rywala!", "Odpowiedz pierwszy i wybierz kolejny cel podróży!", "Odpowiedz poprawnie i zgarnij całą pulę!", "Rozpoznaj obraz, zanim stracisz punkty!", "Odsłaniaj kafelki i odgadnij, co jest na zdjęciu!"}},
+        {"de", {"Bringt die Antworten in die richtige Reihenfolge!", "Wahr oder falsch? Ihr entscheidet!", "Wählt das richtige Bild, um im Spiel zu bleiben!", "Wählt alle richtigen Antworten!", "Buzzert beim richtigen Bild und wählt einen Gegner!", "Antworte zuerst und wähle das nächste Reiseziel!", "Hol dir mit der richtigen Antwort den Jackpot!", "Erkenne das Bild, bevor du Punkte verlierst!", "Decke die Felder auf und errate das Bild!"}},
+        {"fr", {"Classez les réponses dans le bon ordre !", "Vrai ou faux ? À vous de choisir !", "Choisissez la bonne image pour rester en jeu !", "Sélectionnez toutes les bonnes réponses !", "Buzzez sur la bonne image puis choisissez un adversaire !", "Réponds en premier et choisis la prochaine destination !", "Réponds juste pour gagner la cagnotte !", "Reconnais l’image avant de perdre tes points !", "Dévoile les cases et devine l’image !"}},
+        {"es", {"¡Ordenad las respuestas!", "¿Verdadero o falso? ¡Vosotros decidís!", "¡Elegid la imagen correcta para seguir jugando!", "¡Marcad todas las respuestas correctas!", "¡Pulsad al ver la imagen correcta y elegid a un rival!", "¡Responde primero y elige el próximo destino!", "¡Acierta y llévate el bote!", "¡Reconoce la imagen antes de perder tus puntos!", "¡Destapa las casillas y adivina la imagen!"}},
+        {"it", {"Mettete le risposte in ordine!", "Vero o falso? Decidete voi!", "Scegliete l’immagine giusta per restare in gioco!", "Selezionate tutte le risposte corrette!", "Premete il pulsante sull’immagine giusta e scegliete un rivale!", "Rispondi per primo e scegli la prossima meta!", "Rispondi bene e vinci il montepremi!", "Riconosci la foto prima di perdere punti!", "Scopri le tessere e indovina l’immagine!"}},
+        {"pt", {"Ponham as respostas por ordem!", "Verdadeiro ou falso? A escolha é vossa!", "Escolham a imagem certa para continuar em jogo!", "Selecionem todas as respostas certas!", "Carreguem no botão quando virem a imagem certa e escolham um adversário!", "Responde primeiro e escolhe o próximo destino!", "Acerta e ganha o prémio acumulado!", "Identifica a imagem antes de perderes pontos!", "Revela as peças e adivinha a imagem!"}},
+        {"pt-BR", {"Coloquem as respostas na ordem certa!", "Verdade ou mentira? Vocês decidem!", "Escolham a imagem certa para continuar no jogo!", "Marquem todas as respostas certas!", "Apertem o botão na imagem certa e escolham um rival!", "Responda primeiro e escolha o próximo destino!", "Acerte e leve o prêmio acumulado!", "Identifique a imagem antes de perder pontos!", "Revele as peças e adivinhe a imagem!"}},
+        {"nl", {"Zet de antwoorden in de juiste volgorde!", "Waar of niet waar? Jullie kiezen!", "Kies het juiste plaatje om in het spel te blijven!", "Kies alle juiste antwoorden!", "Druk bij het juiste plaatje en kies een tegenstander!", "Antwoord als eerste en kies de volgende bestemming!", "Geef het juiste antwoord en win de jackpot!", "Herken de foto voordat je punten verliest!", "Draai de tegels om en raad de foto!"}},
+        {"sv", {"Lägg svaren i rätt ordning!", "Sant eller falskt? Ni bestämmer!", "Välj rätt bild för att vara kvar!", "Markera alla rätta svar!", "Tryck vid rätt bild och välj en motståndare!", "Svara först och välj nästa resmål!", "Svara rätt och vinn jackpotten!", "Känn igen bilden innan du förlorar poäng!", "Vänd på rutorna och gissa bilden!"}},
+        {"da", {"Sæt svarene i den rigtige rækkefølge!", "Sandt eller falsk? I bestemmer!", "Vælg det rigtige billede for at blive i spillet!", "Vælg alle de rigtige svar!", "Tryk ved det rigtige billede, og vælg en modstander!", "Svar først og vælg næste rejsemål!", "Svar rigtigt og vind puljen!", "Genkend billedet, før du mister point!", "Vend felterne og gæt billedet!"}},
+        {"no", {"Sett svarene i riktig rekkefølge!", "Sant eller usant? Dere bestemmer!", "Velg riktig bilde for å bli med videre!", "Velg alle riktige svar!", "Trykk når du ser riktig bilde, og velg en motstander!", "Svar først og velg neste reisemål!", "Svar riktig og vinn hele potten!", "Kjenn igjen bildet før du mister poeng!", "Snu rutene og gjett bildet!"}},
+        {"fi", {"Laittakaa vastaukset oikeaan järjestykseen!", "Totta vai tarua? Te päätätte!", "Valitse oikea kuva, niin pysyt pelissä!", "Valitse kaikki oikeat vastaukset!", "Paina nappia oikean kuvan kohdalla ja valitse vastustaja!", "Vastaa ensin ja valitse seuraava kohde!", "Vastaa oikein ja voita koko potti!", "Tunnista kuva ennen kuin menetät pisteitä!", "Paljasta ruudut ja arvaa kuva!"}},
+        {"cs", {"Seřaďte odpovědi ve správném pořadí!", "Pravda, nebo lež? Rozhodněte!", "Vyberte správný obrázek a zůstaňte ve hře!", "Označte všechny správné odpovědi!", "Stiskněte tlačítko u správného obrázku a vyberte soupeře!", "Odpověz první a vyber další cíl!", "Odpověz správně a vyhraj celý bank!", "Poznej obrázek, než přijdeš o body!", "Odkrývej políčka a uhodni obrázek!"}},
+        {"hr", {"Poredajte odgovore ispravnim redom!", "Istina ili laž? Vi odlučujete!", "Odaberite točnu sliku za ostanak u igri!", "Označite sve točne odgovore!", "Pritisnite tipku na točnoj slici i odaberite protivnika!", "Odgovori prvi i odaberi sljedeće odredište!", "Odgovori točno i osvoji cijeli iznos!", "Prepoznaj sliku prije nego što izgubiš bodove!", "Otkrij polja i pogodi što je na slici!"}},
+        {"hu", {"Tegyétek a válaszokat helyes sorrendbe!", "Igaz vagy hamis? Ti döntötök!", "Válaszd a helyes képet, hogy játékban maradj!", "Jelöld meg az összes helyes választ!", "Nyomd meg a gombot a jó képnél, és válassz ellenfelet!", "Válaszolj elsőként, és válaszd ki a következő úti célt!", "Válaszolj jól, és vidd el a nyereményt!", "Ismerd fel a képet, mielőtt pontokat veszítesz!", "Fedd fel a mezőket, és találd ki, mi van a képen!"}},
+        {"el", {"Βάλτε τις απαντήσεις στη σωστή σειρά!", "Σωστό ή λάθος; Εσείς αποφασίζετε!", "Διάλεξε τη σωστή εικόνα για να μείνεις στο παιχνίδι!", "Επιλέξτε όλες τις σωστές απαντήσεις!", "Πάτησε το κουμπί στη σωστή εικόνα και διάλεξε αντίπαλο!", "Απάντησε πρώτος και διάλεξε τον επόμενο προορισμό!", "Απάντησε σωστά και κέρδισε το τζακ ποτ!", "Βρες την εικόνα πριν χάσεις βαθμούς!", "Άνοιξε τα πλακίδια και μάντεψε την εικόνα!"}},
+        {"ru", {"Расставьте ответы по порядку!", "Правда или вымысел? Решать вам!", "Выберите верную картинку, чтобы остаться в игре!", "Отметьте все верные ответы!", "Нажмите кнопку на верной картинке и выберите соперника!", "Ответь первым и выбери следующий пункт назначения!", "Ответь правильно и забери весь банк!", "Узнай картинку, пока не потерял очки!", "Открывай клетки и угадай картинку!"}},
+        {"uk", {"Розташуйте відповіді по порядку!", "Правда чи вигадка? Вирішувати вам!", "Оберіть правильну картинку, щоб залишитися в грі!", "Позначте всі правильні відповіді!", "Натисніть кнопку на правильній картинці й оберіть суперника!", "Відповідай першим і обери наступну зупинку!", "Дай правильну відповідь і забери весь банк!", "Упізнай зображення, поки не втратив бали!", "Відкривай клітинки й відгадай зображення!"}},
+        {"tr", {"Cevapları doğru sıraya koyun!", "Doğru mu yanlış mı? Siz karar verin!", "Oyunda kalmak için doğru resmi seçin!", "Tüm doğru cevapları işaretleyin!", "Doğru resmi görünce düğmeye basın ve rakibinizi seçin!", "İlk sen cevapla ve sonraki durağı seç!", "Doğru cevapla ve büyük ödülü kazan!", "Puan kaybetmeden resmi tanı!", "Kareleri aç ve resmi tahmin et!"}},
+        {"ja", {"答えを正しい順に並べよう！", "本当かウソか、決めてね！", "正しい画像を選んで勝ち残ろう！", "正しい答えを全部選んでね！", "正しい画像が出たらボタンを押して、相手を選ぼう！", "一番に正解して次の目的地を選ぼう！", "正解してポイントを総取りしよう！", "ポイントを失う前に写真を当てよう！", "パネルを開けて写真を当てよう！"}},
+        {"zh", {"请把答案按正确顺序排列！", "是真是假，由你来判断！", "选对图片才能留在场上！", "选出所有正确答案！", "看到正确图片就按下按钮，再选择对手！", "抢先答对，选择下一站！", "答对就能赢得全部积分！", "在失去分数之前猜出图片！", "翻开方格，猜猜图里是什么！"}},
+        {"ko", {"정답을 순서대로 나열하세요!", "진실일까요, 거짓일까요?", "정답 사진을 골라야 살아남아요!", "정답을 모두 고르세요!", "정답 사진이 나오면 버튼을 누르고 상대를 고르세요!", "먼저 맞히고 다음 목적지를 고르세요!", "정답을 맞히고 점수를 모두 가져가세요!", "점수를 잃기 전에 사진을 맞히세요!", "칸을 열고 사진을 맞히세요!"}}
     };
     const auto code = languageCode(language);
     const auto line = lines.value(code, lines.value(code.section('-', 0, 0))).value(modes.indexOf(type));
@@ -150,7 +154,28 @@ void drawDisc(QPainter &p, const QString &code, const QColor &tone, double t) {
                 p.drawEllipse(QPoint(x, y), 1, 1);
     p.scale(1.25, 1.25);
     QPainterPath symbol;
-    if (code == "TR") {
+    if (code == "PP") {
+        for (int i = 0; i < 12; ++i)
+            symbol.addRoundedRect(i%4*29-56, i/4*29-42, 25, 25, 3, 3);
+    } else if (code == "GT") {
+        QPainterPath globe;
+        globe.addEllipse(QPointF(), 51, 51);
+        globe.addEllipse(QPointF(), 25, 51);
+        globe.addEllipse(QPointF(), 51, 19);
+        QPainterPathStroker pen;
+        pen.setWidth(6);
+        symbol = pen.createStroke(globe);
+    } else if (code == "RO") {
+        for (int i = 0; i < 4; ++i)
+            symbol.addRoundedRect(-43, -30+i*20, 86, 15, 7, 7);
+        symbol.addEllipse(QPointF(0,-43), 38, 9);
+    } else if (code == "VI") {
+        symbol.addEllipse(QPointF(0,-11), 44, 37);
+        symbol.addEllipse(QPointF(-18,-12), 10, 10);
+        symbol.addEllipse(QPointF(18,-12), 10, 10);
+        for (int i = -1; i <= 1; ++i)
+            symbol.addRoundedRect(i*17-7, 27, 14, 17, 3, 3);
+    } else if (code == "TR") {
         for (int i = -1; i <= 1; ++i) {
             const int h = i == 0 ? 72 : 40 - i * 10;
             symbol.addRoundedRect(i * 35 - 15, 36 - h, 30, h, 4, 4);
@@ -188,7 +213,8 @@ void frames(const QString &path, const QString &code, const QString &name, doubl
     QFile raw(path);
     if (!raw.open(QIODevice::WriteOnly))
         fail(raw.errorString());
-    const QColor tone(code == "TR" ? "#1476ff" : code == "WSO" ? "#00ba79" : "#b449ef");
+    const QColor tone(code == "GT" ? "#009cad" : code == "RO" ? "#ef9415" :
+                      code == "VI" ? "#b12033" : code == "PP" ? "#7245bf" : code == "TR" ? "#1476ff" : code == "WSO" ? "#00ba79" : "#b449ef");
     QFont font("DejaVu Sans");
     font.setPixelSize(57);
     font.setWeight(QFont::Black);
@@ -268,14 +294,16 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
         disc = std::make_unique<DiscImage>(path);
     if (disc && disc->contains("PSP_GAME/PARAM.SFO")) {
         if (explanationsOnly) return a;
-        if (code != "TR")
-            return {};
+        const QString bumper = code == "TR" ? "TRC" : code == "VI" ? "V" :
+                               code == "PP" ? "S" : code == "RO" ? "R" : "";
+        if (bumper.isEmpty()) return {};
+        const int introduction = code == "TR" ? 150 : code == "VI" ? 210 : code == "PP" ? 180 : 200;
         // A numbered SKU can represent different languages on different discs.
         // Match its descriptor, or the importer-selected SKU on older discs.
         QString movie, commentary, music;
         int best = 0;
         for (auto it = disc->files().cbegin(); it != disc->files().cend(); ++it) {
-            if (!it.key().endsWith("/BUMPER_TRC.PMF"))
+            if (!it.key().endsWith("/BUMPER_" + bumper + ".PMF"))
                 continue;
             const auto root = it.key().section('/', 0, 2) + '/';
             if (root != "PSP_GAME/USRDIR/DATA/" && root != "PSP_GAME/USRDIR/DATA2/")
@@ -299,7 +327,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                 best = rank;
                 movie = it.key();
                 commentary = bank;
-                music = root + "MUSIC/BPSP_BL_TRC.VAG";
+                music = root + "MUSIC/BPSP_BL_" + (code == "PP" ? QString("SS") : bumper) + ".VAG";
             }
         }
         if (!movie.isEmpty()) {
@@ -311,9 +339,11 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                 fail(decoded.error);
             a.film = decoded.video;
             if (disc->contains(music))
-                a.music = writeAsset(dir.filePath("tr.vag"), disc->read(music, 16000000));
+                a.music = writeAsset(dir.filePath(code + ".vag"), disc->read(music, 16000000));
             // COMMENTARY.LUA uses 90, a six-digit cue and a three-digit take.
-            for (int cue : {150, 750, 760, 1140, 1150, 1160, 1170, 1180, 1200, 1210, 1230, 1240, 1250}) {
+            QList<int> cues{introduction};
+            if (code == "TR") cues << 750 << 760 << 1140 << 1150 << 1160 << 1170 << 1180 << 1200 << 1210 << 1230 << 1240 << 1250;
+            for (int cue : cues) {
                 for (int take = 0; take < 10; ++take) {
                     const auto id =
                         QStringLiteral("90%1%2").arg(cue, 6, 10, QChar('0')).arg(take, 3, 10, QChar('0'));
@@ -321,13 +351,14 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                     if (!disc->contains(file))
                         continue;
                     a.speech[id] = writeAsset(dir.filePath(id + ".vag"), disc->read(file, 4000000));
-                    if (cue == 150 && a.voice.isEmpty())
+                    if (cue == introduction && a.voice.isEmpty())
                         a.voice = a.speech[id];
                 }
             }
         }
         return a;
     }
+    if (code == "VI" || code == "PP" || code == "RO") return {};
     const auto exists = [&](const QString &file) {
         return disc ? disc->contains(file) : !ps2DiscFile(path, file).isEmpty();
     };
@@ -349,7 +380,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
         const QString prefix = game == "BHW" ? "BHW" : "BQ2";
         const bool interlude = code == "FOF" && (game == "BG2" || game == "MEGAUSA");
         const auto base = game == "BCN" && code == "FOF" ? QString("BZL-RB_") : prefix + "_RB_";
-        const auto movie = "Videos/" + base + code + "_" + locale + ".rsv";
+        const auto movie = "Videos/" + base + (code == "GT" ? "LOOP_" + code : code) + "_" + locale + ".rsv";
         if (!explanationsOnly && !interlude && openPs2Archive(path, pack)->entries.contains(movie)) {
             Question q;
             q.extra["source_archive"] = path;
@@ -369,6 +400,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
         // Original RoundStart scripts request Buzz's intro followed by Rose's rules.
         QStringList ids = code == "TR"    ? QStringList{"351700", "352700"}
                           : code == "WSO" ? QStringList{"351600", "352300"}
+                          : code == "GT"  ? QStringList{"352100", "352600"}
                           : game == "BHW" ? QStringList{"390600", "394700"}
                                           : QStringList{"352000", "390500"};
         // RoundComments_HigherLower and the FactOrFiction round/interlude.
@@ -424,6 +456,8 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
                                 const QByteArray &model,
                                 const QString &ffmpeg, const std::atomic_bool *cancel, const QString &introVoice) {
     const QString code = type == "AllThatApply" ? "ATA" : type == "PointStealer" ? "PS" :
+                         type == "Globetrotter" ? "GT" : type == "Rollover" ? "RO" :
+                         type == "Virus" ? "VI" : type == "PicturePerfect" ? "PP" :
                          type == "TopRank" ? "TR" : type == "HigherLower" ? "WSO" : "FOF";
     QTemporaryDir temp;
     if (!temp.isValid())
@@ -432,7 +466,7 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
     QMap<QString, QString> skuFolders;
     for (const auto &q : questions) {
         const auto path = q.extra["source_archive"].toString();
-        if (q.classicRound() != type)
+        if (q.classicRound() != type && !(type == "Rollover" && q.extra["shared_rollover"].toBool()))
             continue;
         // Brain of the World numbers its regional folders independently on
         // each disc. Reuse the locale selected by the importer for this take.
@@ -481,6 +515,8 @@ ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &
         writer.add("Global/AUDIO/MUSIC/STREAMED/" + result.loop + ".rsf",
                    encodeMusic(selected.music, ffmpeg, cancel));
     }
+    if (selected.voice.isEmpty() && (code == "GT" || code == "RO" || code == "VI" || code == "PP"))
+        return result; // Keep built-in narration when the source has no matching take.
     const auto raw = temp.filePath("frames.bgra"), clip = temp.filePath("intro.mkv");
     const auto voice = selected.voice;
     const auto music = selected.music;

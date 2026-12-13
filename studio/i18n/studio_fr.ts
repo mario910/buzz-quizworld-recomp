@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Un plan de manches personnalisé nécessite un pack .edat. Créez-le dans Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Choisissez une image.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Choisissez une question textuelle.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Indiquez un pays ou une ville.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Les projets font référence aux fichiers médias. La création de packs dans l'
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Compte à rebours final</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Pays ou ville</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Catégorie</translation>
         </message>
     </context>
     <context>

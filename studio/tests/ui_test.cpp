@@ -250,7 +250,8 @@ class UiTest final : public QObject {
         MainWindow window(controller, localization);
         auto *round = find<QComboBox>(window, "questionRound");
         QVERIFY(round);
-        for (const auto *name : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply"}) {
+        for (const auto *name : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply",
+                                 "Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
             const int index = round->findData(QString(name));
             QVERIFY(index > 0);
             round->activated(index);

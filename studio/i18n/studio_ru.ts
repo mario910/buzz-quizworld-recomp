@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Для изменённого плана раундов нужен пакет .edat. Соберите его в Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Выберите изображение.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Выберите текстовый вопрос.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Введите страну или город.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Финальный отсчёт</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Страна или город</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Категория</translation>
         </message>
     </context>
     <context>

@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Een aangepast rondeplan vereist een .edat-pakket. Bouw het in Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Kies een afbeelding.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Kies een tekstvraag.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Voer een land of stad in.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Laatste aftelling</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Land of stad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Categorie</translation>
         </message>
     </context>
     <context>

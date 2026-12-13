@@ -471,6 +471,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>A custom round plan requires an .edat pack. Build it in Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Choose an image.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Choose a text question.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Enter a country or city.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2270,6 +2282,14 @@ Projects link to media files. App-side pack building and portable archives are l
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Final Countdown</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Country or city</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Category</translation>
         </message>
     </context>
     <context>

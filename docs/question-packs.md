@@ -395,15 +395,22 @@ phase pool. Solo and eight-player plans keep their ordinary questions.
 | Top Rank | Enter all four answers in the intended order in Studio. In play, press each coloured button once in the requested sequence. Imported from Mega Quiz, Hollywood, Schools, Master Quiz and Brain of the World. |
 | Fact or Fiction | Choose blue or orange. Studio preserves the truth flag and explanation from the PS2 statement tables. |
 | Higher Lower | Blue selects the left picture and orange selects the right. Studio decodes both Mega Quiz RSV frames into one board and exports it in the question image sheet. A wrong answer or timeout eliminates a player until the next series. |
+| Globetrotter | Choose a destination with a coloured button. Everyone answers. Each correct answer earns 200 and the fastest correct player chooses the next stop. |
+| Rollover | The active player chooses a topic. Each turn adds 200 to the pot. A correct answer wins the pot. A miss or timeout passes it on. |
+| Virus | The target has 12 seconds to recognise a gradually sharpening picture. A correct answer earns 200, with deductions of 20 per second and 75 per distinct wrong guess. Scores stop at zero. |
+| Picture Perfect | A correct trivia answer earns 200 and exposes one of 12 tiles. Buzz in with red, then use a colour to identify the picture for 500. A wrong guess locks that player out of further guesses on that picture. |
+
+These are local multiplayer adaptations. The Quiz World version uses simultaneous
+buzzers for trivia and a shared picture. It has no PSP campaign or solo medals.
 
 The Studio project stores the format in `round_type`. The built archive has
-separate question files with suffixes `t`, `f` and `h`, a route manifest,
+separate question files with suffixes `t`, `f`, `h`, `g`, `r`, `v` and `p`, a route manifest,
 a Lua round controller and `GENERATED/classic.json` for recovering explanations.
 The four-answer file layout reserves the last two fields of binary questions.
 Use a recomp build with the corresponding route support.
 
 On BCES00647 1.02, newly built packs use the Quiz World bumper camera,
-disc and particles for these three rounds. The port temporarily replaces
+disc and particles for these seven rounds. The port temporarily replaces
 the Fastest Finger First icon and restores it when the bumper ends. On
 supported PC overlays the port extrudes a system font into animated 3D
 lettering over the game frame. The name slides up below the upright icon,
@@ -418,21 +425,22 @@ Studio uses the project language to select text and recordings, even
 when a different language slot is needed to install the pack. It prefers
 the selected region, then a recording in the same base language. PSP
 numbered folders use the disc's LOCALE.TXT or the importer's selection.
-If no matching recording exists, classic rounds can still use the
-translated bumper without speech. Explicit Quiz TV media exports report
+The built-in announcement is the default for the four new rounds when
+no local recording matches. Builds with round voices disabled can display
+the translated bumper without speech. Explicit Quiz TV media exports report
 a missing language archive instead of using an unrelated recording.
 
 Without the overlay the game displays a localized 2D caption. If the
 native disc is unavailable the player uses the generated SDI movie.
 Studio still needs FFmpeg and a Quiz World template with an SDI header
-for the soundtrack and fallback video. The stage uses existing blue,
-purple and green themes. The native player panels show each score change.
+for the soundtrack and fallback video. The stage uses existing Quiz World themes. The native player panels show each score change.
 
 Keep the imported source disc available during export. Studio looks for
-localized PS2 Mega, Hollywood and Schools round media or the PSP Top Rank
-movie and music on discs with DATA or DATA2 folders. It stores original
+localized PS2 Mega, Hollywood and Schools round media. PSP discs with DATA
+or DATA2 folders can supply Top Rank, Virus, Picture Perfect and Rollover
+movies, music and host introductions. It stores original
 presentations and available speech takes converted to Quiz World formats
-under `<LANG>/CLASSIC/<TR|FOF|WSO>/<source number>/`. The new disc animation
+under `<LANG>/CLASSIC/<TR|FOF|WSO|GT|RO|VI|PP>/<source number>/`. The new disc animation
 plays with the first matching host take and the round loop. When several
 sources supply the same round, a dedicated movie takes precedence over a
 Mega Quiz interlude. Extra takes, instructions and available Fact or Fiction explanation

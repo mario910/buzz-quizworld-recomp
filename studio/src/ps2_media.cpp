@@ -29,7 +29,7 @@ struct Reference {
 
 Reference reference(const Question &q) {
     static const QRegularExpression container(
-        R"(^(?:([A-Z0-9_]+/[A-Z0-9_]+/(?:VIDEOS|V_[A-Z]{3})\.PAK):(Videos/(pics[0-9]{3}|[0-9]{7}|(?:BQ2_|BHW_|BZL-)RB_(?:WSO|TR|FOF)_[A-Z]{3})\.rsv)|(QVIDEOS\.PAK):(questionvideos/[A-Z0-9_-]+\.ipu)|(QIMAGES\.PAK):(questiondata/[A-Z0-9_-]+\.img))$)",
+        R"(^(?:([A-Z0-9_]+/[A-Z0-9_]+/(?:VIDEOS|V_[A-Z]{3})\.PAK):(Videos/(pics[0-9]{3}|[0-9]{7}|(?:BQ2_|BHW_|BZL-)RB_(?:WSO|TR|FOF|LOOP_GT)_[A-Z]{3})\.rsv)|(QVIDEOS\.PAK):(questionvideos/[A-Z0-9_-]+\.ipu)|(QIMAGES\.PAK):(questiondata/[A-Z0-9_-]+\.img))$)",
         QRegularExpression::CaseInsensitiveOption);
     const auto media = q.translations.isEmpty() ? q.extra["source_media"].toArray()
                                                  : q.localized()["source_media"].toArray();

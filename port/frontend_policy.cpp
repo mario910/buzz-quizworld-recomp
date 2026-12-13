@@ -108,10 +108,11 @@ local function route(info, name, nextRound)
         local kind
         if nextRound then kind = name()
         else kind = IncludeScript('@buzz-port/recall-round', key, '', 'AllThatApply', 'PointStealer',
-                                  'TopRank', 'FactOrFiction', 'HigherLower') end
+                                  'TopRank', 'FactOrFiction', 'HigherLower', 'Globetrotter', 'Rollover', 'Virus', 'PicturePerfect') end
         local ordinary = file
         if kind == 'AllThatApply' or kind == 'PointStealer' or kind == 'TopRank' or
-           kind == 'FactOrFiction' or kind == 'HigherLower' then
+           kind == 'FactOrFiction' or kind == 'HigherLower' or kind == 'Globetrotter' or
+           kind == 'Rollover' or kind == 'Virus' or kind == 'PicturePerfect' then
             if not tried[id] then
                 tried[id] = true
                 IncludeScript('Generated/BuzzRoutes' .. id)
@@ -152,6 +153,16 @@ void no_np_account(ppu_context* c){
 // The buzzer material uses a 512x512 BC1 face. Only the artwork changes,
 // the game's bumper owns the bevel, lights, particles and camera.
 static bool disc_pixel(unsigned kind,int x,int y){
+    const int r=x*x+y*y;
+    if(kind==6) return r<132*132 && (r>116*116 || std::abs(y)<8 || std::abs(std::abs(y)-64)<7 ||
+                           std::abs(x)<7 || std::abs(3*x*x+y*y-14600)<2000);
+    if(kind==7) return (std::abs(x)<115 && y>20 && y<117 && (y-20)%36<25) ||
+                         (r+120*y+3600<68*68 && (r+120*y+3600>51*51 || std::abs(x)<9 || std::abs(y+60)<9));
+    if(kind==8) return (r<81*81 && (x+28)*(x+28)+(y+19)*(y+19)>17*17 &&
+                        (x-25)*(x-25)+(y-26)*(y-26)>21*21) ||
+                        (r<131*131 && (std::min)({std::abs(x),std::abs(y),std::abs(std::abs(x)-std::abs(y))})<(r>111*111?19:10));
+    if(kind==9) return std::abs(x)<146 && std::abs(y)<110 && (x+146)%74<64 && (y+110)%74<64 &&
+                         !(x>76 && y<-40);
     if(kind==1){
         const int ax=std::abs(x);
         return (ax<39 && y>=-115 && y<=100) ||
@@ -180,7 +191,7 @@ static bool disc_pixel(unsigned kind,int x,int y){
     return (dx<29 && y>=-55 && y<=113) || (y>=-122 && y<-28 && dx<(y+122)*.8);
 }
 static void draw_disc(unsigned kind,unsigned char* dst){
-    const int rgb[][3]={{0,0,0},{15,99,220},{152,41,194},{14,168,88},{236,86,10},{12,138,182}};
+    const int rgb[][3]={{0,0,0},{15,99,220},{152,41,194},{14,168,88},{236,86,10},{12,138,182},{0,144,167},{245,151,9},{99,178,35},{124,60,208}};
     for(int y=-256;y<256;y+=4)for(int x=-256;x<256;x+=4){
         const int edge=(x*x+y*y)/470;
         const int glow=(std::max)(0,100-((x+44)*(x+44)+(y+127)*(y+127))/195);
@@ -253,7 +264,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             const uint32_t bits=vm_read32(base+16);
             float seconds;
             memcpy(&seconds,&bits,sizeof(seconds));
-            if(arg && vm_read32(arg+12)<=128)
+            if(arg && vm_read32(arg+12)<=(seconds==35 ? 4096u : 128u))
                 ok=buzz_caption::update(reinterpret_cast<const char*>(vm_base+arg+16),seconds);
         }
         c->gpr[4]=ok;func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
@@ -267,7 +278,9 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             if(arg && vm_read32(arg+12)<=16){
                 const auto* name=reinterpret_cast<const char*>(vm_base+arg+16);
                 kind=!strcmp(name,"TopRank")?1:!strcmp(name,"FactOrFiction")?2:!strcmp(name,"HigherLower")?3:
-                     !strcmp(name,"AllThatApply")?4:!strcmp(name,"PointStealer")?5:0;
+                     !strcmp(name,"AllThatApply")?4:!strcmp(name,"PointStealer")?5:
+                     !strcmp(name,"Globetrotter")?6:!strcmp(name,"Rollover")?7:
+                     !strcmp(name,"Virus")?8:!strcmp(name,"PicturePerfect")?9:0;
             }
         }
         auto call=*c;auto* prev=g_active_ctx;g_active_ctx=&call;
@@ -290,7 +303,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
     }
     if(target!=BuzzFrontendInclude::remember && target!=BuzzFrontendInclude::recall)return false;
     const uint32_t base=vm_read32(L+12),top=vm_read32(L+8);
-    const unsigned argc=target==BuzzFrontendInclude::remember?4:8;
+    const unsigned argc=target==BuzzFrontendInclude::remember?4:(top==base+64?8:12);
     if(top<base || top-base!=argc*8){c->gpr[3]=0;return true;}
     auto arg=[&](unsigned index){
         std::string result;
@@ -310,7 +323,8 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         std::lock_guard<std::mutex> lock(route_mutex);
         if(arg(3)=="first")active_round_pack=0;
         const unsigned slot=kind=="AllThatApply"?4:kind=="PointStealer"?5:
-                            kind=="TopRank"?6:kind=="FactOrFiction"?7:kind=="HigherLower"?8:0;
+                            kind=="TopRank"?6:kind=="FactOrFiction"?7:kind=="HigherLower"?8:kind=="Globetrotter"?9:
+                            kind=="Rollover"?10:kind=="Virus"?11:kind=="PicturePerfect"?12:0;
         if(slot && key.size()>9 && key.compare(0,4,"pack")==0 && key[8]=='/'){
             round_routes[key]=slot;
             active_round_pack=pack_number(key.c_str()+4);
@@ -323,7 +337,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             auto it=round_routes.find(key);if(it!=round_routes.end())result=it->second;
         }
         // Return a string already owned by THIS Lua VM.
-        c->gpr[4]=result;func_0046B3A0(c);drain(c);c->gpr[3]=1;
+        c->gpr[4]=result<=argc?result:3;func_0046B3A0(c);drain(c);c->gpr[3]=1;
     }
     return true;
 }
@@ -332,7 +346,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
 // mount ID (not the DLC number). Only pin Studio scripts and the exact Quiz TV presentation files.
 // The resolver receives a resource-relative filename, without its directory.
 static bool round_media(const char* name){
-    for(const char* file:{"bcl-mx_ata.sdi","bcl-mx_ps.sdi","bcl-mx_tr.sdi","bcl-mx_fof.sdi","bcl-mx_wso.sdi",
+    for(const char* file:{"bcl-mx_ata.sdi","bcl-mx_ps.sdi","bcl-mx_tr.sdi","bcl-mx_fof.sdi","bcl-mx_wso.sdi","bcl-mx_gt.sdi","bcl-mx_ro.sdi","bcl-mx_vi.sdi","bcl-mx_pp.sdi",
                           "bcl-bl_tr.rsf","bcl-bl_fof.rsf","bcl-bl_wso.rsf"})
         if(!strcmp(name,file))return true;
     if(!strcmp(name,"bqc-bl_ata.rsf") || !strcmp(name,"bqc-bl_ata_clock.rsf") ||
@@ -367,6 +381,8 @@ void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_co
         manifest=pack_number(name+sizeof(prefix)-1);
     if(!media && !manifest && strncmp(name,"buzzmod_",8) && strcmp(name,"buzzpointstealerroundstart.clu") &&
        strcmp(name,"buzzallthatapplyroundstart.clu") &&
+       strcmp(name,"buzzclassicglobetrotter.clu") && strcmp(name,"buzzclassicrollover.clu") &&
+       strcmp(name,"buzzclassicvirus.clu") && strcmp(name,"buzzclassicpictureperfect.clu") &&
        strcmp(name,"buzzclassictoprank.clu") &&
        strcmp(name,"buzzclassicfactorfiction.clu") &&
        strcmp(name,"buzzclassichigherlower.clu") &&

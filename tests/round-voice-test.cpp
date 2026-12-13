@@ -33,7 +33,7 @@ int main() {
         buzz_round_apply_volume(block,256,&gain);
         for (auto v:block) assert(v==0);
     }
-    assert(seen.size()==130);
+    assert(seen.size()==234);
     buzz_round_voice(1,"en-GB","");
     assert(std::string(pending.load()->locale)=="en");
     buzz_round_voice(1,"","Wysoko notowani");

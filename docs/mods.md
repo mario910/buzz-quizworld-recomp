@@ -39,7 +39,8 @@ BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 
 ## Built-in rounds and optional recordings
 
-AllThatApply, PointStealer, TopRank, FactOrFiction and HigherLower ship
+AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
+Globetrotter, Rollover, Virus and PicturePerfect ship
 in the recomp. A new pack supplies question data, localized titles and a
 small launcher for each applicable round. No other game or round mod is
 required. An older mixed Studio EDAT can be converted with --mods split.
@@ -104,11 +105,11 @@ language match, then all.
 To add a multiplayer round using ordinary questions, add a rounds array
 such as `["Bonus"]`, write rounds/Bonus/register.lua and supply the
 corresponding start script under rounds/Bonus/local/SCRIPTS/buzzmod_bonus.clu.
-Use a unique type and numeric ID from 25 through 255. For example, a
+Use a unique type and numeric ID from 29 through 255. For example, a
 registration using the host game's existing scoring convention looks like this.
 
 ```lua
-AddRoundType(25, 'Bonus', 'RoundNamePointBuilder', 17, 'BuzzMod_Bonus',
+AddRoundType(29, 'Bonus', 'RoundNamePointBuilder', 17, 'BuzzMod_Bonus',
   'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'Normal', 'Normal',
   RoundThemeTuneNames.PointBuilder, 'Music-Loop-PB', '802442208', 6, 0, 2, 0, 2, 1, 2)
 ```

@@ -20,7 +20,11 @@ const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstar
                                      {"PointStealer", "buzzpointstealerroundstart.clu"},
                                      {"TopRank", "buzzclassictoprank.clu"},
                                      {"FactOrFiction", "buzzclassicfactorfiction.clu"},
-                                     {"HigherLower", "buzzclassichigherlower.clu"}};
+                                     {"HigherLower", "buzzclassichigherlower.clu"},
+                                     {"Globetrotter", "buzzclassicglobetrotter.clu"},
+                                     {"Rollover", "buzzclassicrollover.clu"},
+                                     {"Virus", "buzzclassicvirus.clu"},
+                                     {"PicturePerfect", "buzzclassicpictureperfect.clu"}};
 
 void require(bool ok, const QString &msg) {
     if (!ok)
@@ -159,7 +163,9 @@ QString owner(const QString &key) {
         if (key.contains("/CLASSIC/FOF/") && key.section('/', -1).startsWith('7'))
             return {};
         const auto code = key.section('/', 2, 2);
-        return code == "TR" ? "TopRank" : code == "FOF" ? "FactOrFiction" : "HigherLower";
+        return code == "TR" ? "TopRank" : code == "FOF" ? "FactOrFiction" :
+               code == "GT" ? "Globetrotter" : code == "VI" ? "Virus" :
+               code == "PP" ? "PicturePerfect" : code == "RO" ? "Rollover" : "HigherLower";
     }
     const auto leaf = key.section('/', -1);
     if (key.contains("/SCRIPTS/")) {
@@ -175,6 +181,10 @@ QString owner(const QString &key) {
         return "AllThatApply";
     if (leaf == "BCL-MX_PS.sdi")
         return "PointStealer";
+    if (leaf == "BCL-MX_GT.sdi" || leaf == "BCL-BL_GT.rsf") return "Globetrotter";
+    if (leaf == "BCL-MX_RO.sdi" || leaf == "BCL-BL_RO.rsf") return "Rollover";
+    if (leaf == "BCL-MX_VI.sdi" || leaf == "BCL-BL_VI.rsf") return "Virus";
+    if (leaf == "BCL-MX_PP.sdi" || leaf == "BCL-BL_PP.rsf") return "PicturePerfect";
     if (leaf.startsWith("BCL-"))
         return leaf.contains("_TR.") ? "TopRank" : leaf.contains("_FOF.") ? "FactOrFiction" : "HigherLower";
     if (leaf.startsWith("BQC-") || leaf.startsWith("90239450000") || leaf.startsWith("90239190000"))
@@ -203,7 +213,8 @@ QString split(const QString &source, const QString &out, const QString &content,
     // Normalize those to the same portable launchers produced by new builds.
     lua.replace("'BQC-BL_ATA'", "RoundThemeTuneNames.BoilingPoint");
     lua.replace("'BQC-BL_PS'", "RoundThemeTuneNames.PointStealer");
-    for (auto loop : {"'BCL-BL_TR'", "'BCL-BL_FOF'", "'BCL-BL_WSO'"})
+    for (auto loop : {"'BCL-BL_TR'", "'BCL-BL_FOF'", "'BCL-BL_WSO'", "'BCL-BL_GT'", "'BCL-BL_RO'",
+                      "'BCL-BL_VI'", "'BCL-BL_PP'"})
         lua.replace(loop, "RoundThemeTuneNames.PointBuilder");
     ArchiveWriter packOut(dest);
     QMap<QString, QStringList> media;
@@ -343,6 +354,10 @@ void compose(const QString &base, const QString &src, const QString &dest) {
                                                                    : type == "PointStealer"  ? 21
                                                                    : type == "TopRank"       ? 22
                                                                    : type == "FactOrFiction" ? 23
+                                                                   : type == "Globetrotter"  ? 25
+                                                                   : type == "Rollover"      ? 26
+                                                                   : type == "Virus"         ? 27
+                                                                   : type == "PicturePerfect"? 28
                                                                                              : 24) +
                                                 ",");
                 if (start < 0)
@@ -372,6 +387,12 @@ void compose(const QString &base, const QString &src, const QString &dest) {
     QByteArray launch, registrations = "IncludeScript('RoundThemeNames')\n";
     QStringList supplied;
     QSet<int> roundIds;
+    static const QRegularExpression declaration("AddRoundType\\(\\s*([0-9]+),\\s*'([A-Za-z0-9_]+)'");
+    // Older third-party mods may use 25–28. Accept those IDs only when the
+    // selected pack leaves the corresponding built-in slots free.
+    auto registered = declaration.globalMatch(QString::fromUtf8(plan));
+    while (registered.hasNext())
+        roundIds.insert(registered.next().captured(1).toInt());
     for (const auto &mod : resolve(base, strings(cfg["requires"]), code)) {
         launch += "if not IncludeScript('@buzz-port/mod','" + mod.id.toLatin1() + "') then return end\n";
         for (const auto &key : mod.zip->entries.keys())
@@ -382,7 +403,6 @@ void compose(const QString &base, const QString &src, const QString &dest) {
                 continue;
             const auto prefix = "rounds/" + type + "/";
             auto definition = mod.zip->read(prefix + "register.lua").replace("@PACK@", number);
-            static const QRegularExpression declaration("AddRoundType\\(\\s*([0-9]+),\\s*'([A-Za-z0-9_]+)'");
             const auto match = declaration.match(QString::fromUtf8(definition));
             const int id = match.captured(1).toInt();
             require(match.captured(2) == type && id >= (scripts.contains(type) ? 20 : 25) && id < 256 &&

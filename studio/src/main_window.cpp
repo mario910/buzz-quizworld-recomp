@@ -978,7 +978,8 @@ QWidget *MainWindow::buildEditor() {
     roundCombo = new QComboBox;
     roundCombo->setObjectName("questionRound");
     roundCombo->addItem(T("Automatycznie"), QString());
-    for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower"})
+    for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower",
+                             "Globetrotter", "Rollover", "Virus", "PicturePerfect"})
         roundCombo->addItem(studio::pack::classicTitle(type, i18n.language()), QString(type));
     connect(roundCombo, &QComboBox::activated, this, [this](int i) {
         commitEdits();
@@ -988,7 +989,11 @@ QWidget *MainWindow::buildEditor() {
     factExplanation = new QLineEdit;
     factExplanation->setPlaceholderText(T("Wyjaśnienie po odpowiedzi"));
     connect(factExplanation, &QLineEdit::editingFinished, this, [this] {
-        if (!loading && current()["round_type"] == "FactOrFiction")
+        if (loading) return;
+        const auto mode = current()["round_type"].toString();
+        if (mode == "Globetrotter" || mode == "Rollover")
+            studio.updateCurrent({{"topic", factExplanation->text()}});
+        else if (mode == "FactOrFiction")
             studio.updateCurrent({{"explanation", factExplanation->text()}});
     });
     form->addWidget(factExplanation);
@@ -1050,7 +1055,7 @@ QWidget *MainWindow::buildEditor() {
                 mask |= 1 << v.toInt();
             mask = on ? mask | (1 << i) : mask & ~(1 << i);
             if (on && (!q["answer_images"].toList().isEmpty() ||
-                       q["round_type"] == "FactOrFiction" || q["round_type"] == "HigherLower"))
+                       (!q["round_type"].toString().isEmpty() && q["round_type"] != "AllThatApply")))
                 mask = 1 << i;
             if (mask)
                 studio.updateCurrent({{"correct_mask", mask}});
@@ -1390,9 +1395,13 @@ void MainWindow::refreshSelection() {
     const bool binary = fact || q["round_type"] == "HigherLower";
     const auto kind = q["round_type"].toString();
     roundCombo->setCurrentIndex(std::max(0, roundCombo->findData(kind)));
-    factExplanation->setVisible(fact);
-    factExplanation->setText(q["explanation"].toString());
-    answerHint->setText(rank ? T("Top Rank – ustaw poprawną kolejność")
+    const bool choice = kind == "Globetrotter" || kind == "Rollover";
+    const bool reveal = kind == "Virus" || kind == "PicturePerfect";
+    factExplanation->setVisible(fact || choice);
+    factExplanation->setPlaceholderText(fact ? T("Wyjaśnienie po odpowiedzi") :
+        kind == "Globetrotter" ? T("Kraj lub miasto") : T("Kategoria"));
+    factExplanation->setText(q[choice ? "topic" : "explanation"].toString());
+    answerHint->setText(choice || reveal ? studio::pack::classicTitle(kind, i18n.language()) : rank ? T("Top Rank – ustaw poprawną kolejność")
                              : fact ? T("Fact or Fiction – wybierz jedną odpowiedź")
                              : binary ? T("Higher Lower – A po lewej, B po prawej")
                                       : T("Zaznacz wszystkie poprawne odpowiedzi"));
@@ -1403,7 +1412,7 @@ void MainWindow::refreshSelection() {
         const auto indices = q["correct_indices"].toList();
         const bool correct = q["correct_index"].toInt() == i || indices.contains(i);
         answerRows[i]->setVisible(!binary || i < 2);
-        answerPictures[i]->setVisible(!rank && !binary);
+        answerPictures[i]->setVisible(!rank && !binary && !choice && !reveal);
         correctButtons[i]->setVisible(!rank);
         answerEdits[i]->setToolTip(rank ? T("Top Rank – wpisz odpowiedzi w poprawnej kolejności.")
                                          : q["explanation"].toString());
@@ -3342,7 +3351,9 @@ void MainWindow::openBuild() {
     const auto modes = needs["rounds"].toStringList();
     const auto lang = studio.packLanguage();
     const bool hasTv = modes.contains("AllThatApply") || modes.contains("PointStealer");
-    const bool hasClassic = modes.contains("FactOrFiction") || modes.contains("HigherLower") || modes.contains("TopRank");
+    const bool hasClassic = std::any_of(modes.cbegin(), modes.cend(), [](const QString &type) {
+        return type != "AllThatApply" && type != "PointStealer";
+    });
     auto *mediaToggle = new QCheckBox(T("Głosy i multimedia · %1 rund · %2 pytań bez nagrania")
                                         .arg(modes.size()).arg(needs["missing"].toInt()));
     mediaToggle->setObjectName("buildMediaSetup");

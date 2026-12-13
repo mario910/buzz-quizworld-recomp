@@ -110,12 +110,12 @@ and retain their respective licenses.
 
 ## Synthetic round announcements
 
-The separate audio bank in port/voices/rounds.adpcm contains 130 synthetic
-announcements for five rounds. BuzzRecomp contributors used voice design in
+The separate audio bank in port/voices/rounds.adpcm contains 234 synthetic
+announcements for nine rounds. BuzzRecomp contributors used voice design in
 [k2-fsa OmniVoice](https://huggingface.co/k2-fsa/OmniVoice#license)
 (checkpoint 3fc979d1cd72492cd679c5ac2611e0d7ac047ba1) on the localized
 scripts in studio/src/classic_media.cpp. The first synthesized line in each
-locale supplied the voice for the other four. No game recordings or model
+locale supplied the voice for the other eight. No game recordings or model
 weights are included in this bank. Processing includes level adjustment
 and encoding as mono 24 kHz IMA ADPCM.
 

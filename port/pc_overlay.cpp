@@ -57,7 +57,69 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #include <imgui_impl_vulkan.h>
 #endif
 namespace buzz_caption {
+// Screen-space panel for destination/category choices and trivia. Native
+// avatar bars stay on the right. Text arrives as data, never a format string.
+static void draw_choices(const std::string& data) {
+    std::string field[8];
+    size_t from=0;
+    for(auto& text:field) {
+        const auto end=data.find('\t',from);
+        text=data.substr(from,end-from);
+        if(end==std::string::npos)break;
+        from=end+1;
+    }
+    const auto size=ImGui::GetIO().DisplaySize;
+    const float u=std::min(size.x/1280.f,size.y/720.f);
+    auto point=[&](float x,float y){return ImVec2((size.x-1280*u)*.5f+x*u,(size.y-720*u)*.5f+y*u);};
+    auto* list=ImGui::GetBackgroundDrawList();
+    const auto white=IM_COL32(255,255,255,255);
+    const auto accent=field[0]=="Globetrotter"?IM_COL32(47,234,232,255):
+                      field[0]=="Rollover"?IM_COL32(255,197,58,255):IM_COL32(204,166,255,255);
+    auto print=[&](const std::string& s,float x,float y,float width,float height,float px){
+        auto* font=ImGui::GetFont();
+        float h=px*u;
+        for(int i=0;i<24 && font->CalcTextSizeA(h,FLT_MAX,width*u,s.c_str()).y>height*u;++i) h*=.92f;
+        const auto dims=font->CalcTextSizeA(h,FLT_MAX,width*u,s.c_str());
+        list->AddText(font,h,point(x,y+(height-dims.y/u)*.5f),white,s.c_str(),nullptr,width*u);
+    };
+    list->AddRectFilled(point(64,104),point(996,616),IM_COL32(12,17,50,245),24*u);
+    list->AddRectFilled(point(92,105),point(968,110),accent,2*u);
+    const bool globe=field[0]=="Globetrotter";
+    if(globe) {
+        const float phase=float(ImGui::GetTime()*1.7);
+        auto center=point(158,191);
+        list->AddCircleFilled(center,56*u,IM_COL32(10,119,164,255),48);
+        list->AddCircle(center,56*u,accent,48,2*u);
+        for(int j=-1;j<2;++j){
+            float d=24.f*j,w=std::sqrt(56*56-d*d);
+            list->AddLine(point(158-w,191+d),point(158+w,191+d),accent,u);
+        }
+        for(int j=0;j<4;++j){
+            for(int i=-12;i<=12;++i){
+                float a=i*.1309f;
+                list->PathLineTo(point(158+56*std::cos(a)*std::sin(phase+j*.7854f),191+56*std::sin(a)));
+            }
+            list->PathStroke(accent,0,u);
+        }
+        float x=158+65*std::sin(phase),y=191-37*std::cos(phase);
+        list->AddTriangleFilled(point(x+14,y-7),point(x-12,y+13),point(x-4,y),white);
+        list->AddTriangleFilled(point(x+14,y-7),point(x-16,y-6),point(x-4,y),white);
+    }
+    print(field[1],globe?240:104,131,globe?624:760,126,32);
+    print(field[2],908,152,69,76,38);
+    const ImU32 colors[]={IM_COL32(42,102,246,255),IM_COL32(243,113,21,255),
+                          IM_COL32(35,180,90,255),IM_COL32(247,195,16,255)};
+    for(int j=0;j<4;++j){
+        if(field[4+j].empty())continue;
+        float y=274.f+79*j;
+        bool correct=field[3]==std::to_string(j+1);
+        list->AddRectFilled(point(99,y),point(960,y+68),correct?IM_COL32(19,128,56,255):IM_COL32(40,49,89,255),13*u);
+        list->AddRectFilled(point(99,y),point(121,y+68),colors[j],10*u);
+        print(field[4+j],148,y+3,790,62,28);
+    }
+}
 inline void draw(const Frame& frame){
+    if(frame.seconds==35.f){draw_choices(frame.title);return;}
     static std::string last;
     static Mesh mesh;
     if(frame.title.empty())return;

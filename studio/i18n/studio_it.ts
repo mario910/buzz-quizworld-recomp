@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Un piano dei round personalizzato richiede un pacchetto .edat. Crealo in Studio.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Scegli un’immagine.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Scegli una domanda di testo.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Inserisci un paese o una città.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Conto alla rovescia finale</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Paese o città</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Categoria</translation>
         </message>
     </context>
     <context>

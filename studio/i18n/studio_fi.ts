@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Muokattu kierrossuunnitelma vaatii .edat-paketin. Luo se Studiossa.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Valitse kuva.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Valitse tekstikysymys.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Syötä maa tai kaupunki.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Loppulaskenta</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Maa tai kaupunki</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Luokka</translation>
         </message>
     </context>
     <context>

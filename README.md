@@ -164,17 +164,19 @@ Create your own question packs for **Pack Game** with Buzz! Question Studio, the
 2. Choose a language and review the import. Studio keeps the original categories where available. You can also assign a category to a whole section at once.
 3. Use **Recover game media** to attach supported clips in bulk. Use **Play** on an individual question to check its video, music or narration. Studio can recover the selected clip on demand. **Build Pack** shows which questions are ready and lets you leave out entries that still need attention.
 
-### Play five additional rounds
+### Play nine additional rounds
 
 Build a pack with compatible questions in Question Studio, install it and
 select **Pack Game** in Quiz World. The port includes **Top Rank**, **Fact or
-Fiction**, **Higher Lower**, **All That Apply** and **Point Stealer**.
+Fiction**, **Higher Lower**, **All That Apply**, **Point Stealer**,
+**Globetrotter**, **Rollover**, **Virus** and **Picture Perfect**.
+These rounds use the local two-to-four-player pack plan.
 You can write your own questions without owning another Buzz! game.
-[Authoring guide](docs/question-studio.md#authoring-quiz-tv-question-types) ·
+[Authoring guide](docs/question-studio.md#nine-built-in-multiplayer-rounds) ·
 [Question formats](docs/question-format.md)
 
-Each round has a localized disc intro. The default build includes 130
-synthetic male announcements across 26 language variants (about 5.6 MB).
+Each round has a localized disc intro. The default build includes 234
+synthetic male announcements across 26 language variants (about 9.8 MB).
 Playback uses the question language and needs no Python or model download.
 Rebuild older packs in Studio to record the exact language. Choose **Build
 pack → Voices and media** to replace the announcements with locally generated

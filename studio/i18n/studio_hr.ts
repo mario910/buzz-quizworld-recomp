@@ -404,6 +404,18 @@
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Prilagođeni plan rundi zahtijeva .edat paket. Izradi ga u Studiju.</translation>
         </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Odaberite sliku.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Odaberite tekstualno pitanje.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Unesite državu ili grad.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -1947,6 +1959,14 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <location filename="../src/main_window.cpp" />
             <source>Odliczanie finałowe</source>
             <translation>Završno odbrojavanje</translation>
+        </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Država ili grad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategorija</translation>
         </message>
     </context>
     <context>
