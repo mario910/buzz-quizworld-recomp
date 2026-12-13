@@ -58,6 +58,34 @@ For a native change require:
 5. Default-on only after correctness/render gates and repeatable performance
    benefit or parity. Flat FPS can still accompany useful worker CPU savings.
 
+## Apple M4 Metal depth conversion
+
+The Metal backend packs compatible Z24S8 depth targets into a sampleable
+RGBA8 texture on the GPU. An oversized attachment is cropped to the active
+area. Other reads still use guest memory. To compare the paths, run the
+same executable with `PS3RECOMP_ENG_DEPTH_COLOR=0` and `=1` (default).
+For a separate correctness run use `PS3RECOMP_ENG_DEPTH_COLOR_CHECK=15`.
+That switch forces synchronous readbacks and invalidates timing comparisons.
+
+On a physical M4 running macOS 27.2.1 with Metal SDK fork `2063dd12`,
+15 comparisons of 2560×704 buffers at 150% scale had zero mismatched
+texels. The following measurements used the animated main menu, on then
+off, one game process, full screen, 1920×1080 internal, FSR 1 at 70%
+to 3840×2160, overlay enabled, uncapped, `BUZZ_NO_FMV=1`, no image
+captures and the normal 4 ms idle budget. Use `BUZZ_RENDER_PERF` and take
+the 45–65 s interval after checking that the menu is active. FPS counts
+game frame submissions. The last column is elapsed FIFO processing time,
+including waits.
+
+| Depth conversion | Frames | FPS | p95 frame time | p99 frame time | Mean FIFO time |
+|---|---:|---:|---:|---:|---:|
+| CPU | 599 | 29.94 | 37.54 ms | 44.75 ms | 26.60 ms |
+| Metal | 654 | 32.68 | 35.79 ms | 37.67 ms | 7.69 ms |
+
+Part of the saved time moved to waiting for the guest and presentation.
+The speedup is specific to this scene. Check for other running QA copies
+before measuring. The runtime lock protects only a single game folder.
+
 Internal register/LS diagnostics are optional; the declared job boundary and
 rendered/game behavior define correctness. Unsupported inputs must select the
 whole lift before mutation.

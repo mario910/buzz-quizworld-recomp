@@ -982,13 +982,19 @@ SpuLiftResult liftSpu(const QVector<SpuInstruction> &instructions, const QVector
                    "/* Call once at init to register this image's functions for",
                    " * indirect-branch dispatch (spu_indirect_branch). */",
                    "void " + registration + "(void);", ""});
-    source.append(
-        {"/* Function table */",
-         "typedef struct { uint32_t addr; void (*func)(spu_context*); const char* name; } spu_func_entry;",
-         "static const spu_func_entry spu_function_table[] = {"});
+    source.append({"/* Function table */",
+                   "typedef struct { uint32_t addr; void (*func)(spu_context*); const char* name; } spu_func_entry;"});
+    for (const auto &bound : bounds) {
+        if (!options.interpreterResumes.contains(bound.start)) continue;
+        const auto name = emitter.name(bound.start);
+        source.append({"static void " + name + "_resume(spu_context* ctx) {",
+                       "    ctx->status = SPU_STATUS_RUNNING;", "    " + name + "(ctx);", "}"});
+    }
+    source.append("static const spu_func_entry spu_function_table[] = {");
     for (const auto &bound : bounds) {
         const auto name = emitter.name(bound.start);
-        source.append("    { 0x" + hex(bound.start, 8) + "u, " + name + ", \"" + name + "\" },");
+        const auto target = options.interpreterResumes.contains(bound.start) ? name + "_resume" : name;
+        source.append("    { 0x" + hex(bound.start, 8) + "u, " + target + ", \"" + name + "\" },");
     }
     source.append({"    { 0, NULL, NULL }", "};", "", "void " + registration + "(void) {",
                    "    for (const spu_func_entry* e = spu_function_table; e->func; ++e)",

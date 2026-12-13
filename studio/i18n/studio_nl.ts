@@ -1992,8 +1992,8 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Het pakket bevat te veel verschillende vraagvideo’s.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Een pakket kan maximaal %1 verschillende vraagvideo’s bevatten.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Een vraagvideo moet een videospoor bevatten en mag maximaal 30 seconden duren.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Een vraagvideo moet een videospoor bevatten en mag maximaal %1 seconden duren.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Het pakket bevat te veel verschillende muziekfragmenten.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Geen vrije categorie-ID’s voor dit pakket.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Er wordt al een ander pakket in deze map opgeslagen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Het gekozen pakketnummer is nu in gebruik. Open het bouwvenster opnieuw om een vrij nummer te kiezen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Dit pakket is al geïnstalleerd. Kies een ander nummer of bevestig de vervanging.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>De taal en het nummer van het pakket konden niet worden bepaald.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Het archief gebruikt pakketnummer %1 en hoort op pad %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>De registratie van het pakket komt niet overeen met nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Meer dan één pakket in deze taal gebruikt nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Kies of je een kopie wilt opslaan of het pakket wilt installeren.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <translation>Spelversie</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Uitvoermap</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Map voor opgeslagen pakketten</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Spelruntime — voor installatie</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Bij installatie wordt het pakket in de runtime opgeslagen en wordt een back-up van de vorige versie gemaakt.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Een .edat-kopie opslaan</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <translation>Annuleren</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Bouw .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Bouwen</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Bouwen en installeren</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>In het spel installeren</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <translation>%1 vragen zonder de geselecteerde taal overgeslagen.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Installatie:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopie in het spel</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Kies een pakket om te installeren</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Opgeslagen kopie</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Gebruik een ander nummer voor elk pakket dat je in dezelfde taal in het spel wilt behouden.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Pakket %1 is al geïnstalleerd. De installatie vervangt het en bewaart een reservekopie.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatisch</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio kiest het eerste vrije pakketnummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Geen vrij pakketnummer in de geselecteerde mappen.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Geïnstalleerd pakket vervangen?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Pakket vervangen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Geïnstalleerde pakketten beheren…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Geïnstalleerde pakketten</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Vernieuwen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Speltaal</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Verwijderd pakket herstellen…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Pakket verwijderen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Geïnstalleerde pakketten lezen…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Er zijn geen aangepaste pakketten geïnstalleerd.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Geïnstalleerd pakket verwijderen?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Pakket %1 wordt naar de reservekopieën verplaatst. Start het spel opnieuw om de wijziging toe te passen.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Pakket naar de reservekopieën verplaatst.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Nummercontrole</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Komt overeen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Probleem gevonden</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Gebouwd bestand: </translation>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Dit bestand kan niet worden afgespeeld.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Kloon alleen stemmen waarvoor je toestemming hebt.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>De modelgewichten van OmniVoice zijn bedoeld voor niet-commercieel gebruik. De Higgs Audio 2-tokenizer heeft een eigen licentie.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Ik heb toestemming om deze stem te klonen.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Afhankelijk van je videokaart kan het installatieprogramma ook CUDA- of ROCm-pakketten downloaden.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>OmniVoice opnieuw instellen…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>OmniVoice is gereed (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Het installatieprogramma downloadt enkele GB aan gegevens. Je hebt ook enkele GB vrije schijfruimte nodig.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Studio maakt een eigen Python-omgeving aan, installeert OmniVoice, PyTorch en FFmpeg en downloadt de modelbestanden. Gewone gebruikersrechten volstaan. Na de installatie kun je offline spraak genereren.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>OmniVoice installeren</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>De eerste installatie downloadt enkele GB. Daarna kun je offline spraak genereren.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>OmniVoice-omgeving voorbereiden…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>OmniVoice-pakketten installeren…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>OmniVoice-model downloaden en controleren…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>OmniVoice is gereed.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>De installatie van OmniVoice is geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>OmniVoice kon niet worden geïnstalleerd. Je kunt het opnieuw proberen.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Installatie annuleren…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>OmniVoice wordt al in een ander venster geïnstalleerd.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — lokale voorleesstem</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Python kiezen…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Kies de Python-interpreter waarop OmniVoice is geïnstalleerd.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>OmniVoice heeft een afzonderlijke Python-omgeving nodig. De modelgewichten worden bij het eerste gebruik gedownload.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Geïmporteerde voorleesstem gebruiken</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Voorbeeld geselecteerd uit het geïnstalleerde spel. Controleer het transcript.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Het voorbereide spel heeft geen voorbeeld in deze taal.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Opname kiezen…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Referentieopname</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Transcript van de opname</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Voor te lezen tekst</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Profiel opslaan</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Voorbeeld beluisteren</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Voor vraag genereren</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Ontbrekende opnames aanvullen (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>De verwerking geldt voor het hele project in de geselecteerde taal.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Audiobestanden (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Importeer een vraag met een voorleesstem in de geselecteerde taal.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Controleer of het transcript overeenkomt met de opname.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>De voorleesstem uit het spel kon niet worden gelezen.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Profiel opgeslagen voor deze taal.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Geannuleerd. %1 van %2 opnames opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>%1 van %2 opnames opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Voeg een referentieopname toe en voer het transcript ervan in.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>De referentieopname kon niet worden gelezen.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Het lokale stemprofiel kon niet worden opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Geen opname gevonden voor de geselecteerde vraag.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>De lokale OmniVoice-taak kon niet worden voorbereid.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>OmniVoice kon niet worden gestart.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>OmniVoice kon niet alle opnames genereren. Controleer de installatie en de referentieopname.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Opnames aanvullen (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Media opschalen</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Mediakwaliteit verbeteren</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Mediakwaliteit verbeteren…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Vergroot afbeeldingen en video's met AI op deze computer. Studio vervangt de media in je vragen zodra de verwerking klaar is. Je kunt de wijzigingen ongedaan maken.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Deze vraag</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Laatste import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Hele project</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Bereik</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Afbeeldingen · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Video's</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Videomodel</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Alleen media met een lage resolutie (langste zijde kleiner dan 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Verwerkingsdetails</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Sluiten</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Media verwerken</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Een afbeelding of video toevoegen of herstellen om de kwaliteit te verbeteren.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Afbeeldingen: %1  ·  Video's: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Video verwerken vereist FFmpeg en FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN en model · ongeveer 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR model · ongeveer 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio zal de volgende componenten lokaal downloaden en opslaan.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Downloaden en verwerken</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Annuleren</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Afbreken…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Voorbereiden en verwerken van media…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Bestand %1 van %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Geannuleerd. De vragen behielden hun originele media.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Verbeterd: %1  ·  Overgeslagen: %2  ·  Mislukt: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Lage resolutie · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Kon %1 niet starten.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>De verwerking van de media heeft te lang geduurd.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 kon het bestand niet verwerken.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Kon de modelmap niet maken.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Kon het modelbestand %1 niet downloaden of verifiëren.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Kon de tijdelijke map niet maken.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR vereist dat het model wordt gedownload.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Kon het plaatje niet lezen.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Het model heeft geen geldig plaatje opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>De video is langer dan 120 seconden.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>De video bevat geen frames om te verwerken.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Kon RealBasicVSR niet starten.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Het model heeft niet alle videoframes opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Het model heeft geen geldige video opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Kon de map voor opgeschaalde media niet maken.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Kon de resolutie van het bestand niet lezen.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Kies Python met PyTorch, NumPy en Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Installeer Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Kon de opgeschaalde media niet opslaan.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Kwaliteit van media verbeteren…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Opschalen geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Verbeterde bestanden: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Gebruikt aangrenzende frames om flitsen te verminderen. Videoverwerking duurt meestal langer.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatische instelling is beschikbaar op Windows en Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Een ander Studio-venster stelt momenteel RealBasicVSR in.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Videoverwerkingsbibliotheken installeren…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD grafische kaart</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA grafische kaart</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>RealBasicVSR omgeving kon niet worden ingesteld.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR kon niet op het geselecteerde apparaat worden uitgevoerd.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Download: ongeveer %1 · Geïnstalleerde grootte: ongeveer %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Processor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Processor (CPU) · kleinere installatie</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Locale Python instellen…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Modellen voorbereiden…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Vloeiendere beweging · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Bestaande omgevingen controleren en je grafische kaart…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>RealBasicVSR omgeving (Python, PyTorch, NumPy en Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Studio omgeving klaar. Apparaat: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standaard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio kan een persoonlijke RealBasicVSR omgeving in één stap installeren.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Apparaat</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Mijn eigen Python gebruiken…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Gebruik de OmniVoice omgeving. Apparaat: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Vrije ruimte nodig tijdens installatie: ongeveer %1 (%2 beschikbaar).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Vrije ruimte nodig tijdens installatie: ongeveer %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>De geselecteerde Python kan PyTorch, NumPy en Pillow niet uitvoeren.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Bestaande omgeving gedetecteerd. Apparaat: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Scherpstelt elke frame apart. Een goede startpunt.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Er is niet genoeg vrije schijfruimte voor installatie.</translation>
         </message>
     </context>
 </TS>

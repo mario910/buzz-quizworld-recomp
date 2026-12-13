@@ -138,7 +138,7 @@ inline void geometry_host_publish_call(spu_context& ctx,GeometryCommandAdmission
 inline void emit_geometry_full_commands_host(spu_context& ctx,const GeometryFullCommands& p,
                                             const buzz_geometry_command_functions& functions)
 {
-    GeometryCommandAdmissionScope admission(ctx,p.reservation,p.raw_end,p.relocated_end,0x1380,0x1a68);
+    GeometryCommandAdmissionScope admission(ctx,p.reservation,p.raw_end,p.relocated_end,geometry_image_value(0x1380, 0x1398),geometry_image_value(0x1a68, 0x1a80));
     auto& r=ctx.gpr;const u128 old_stack=r[1],index_record=r[7],facing=r[10];
     const uint32_t offset=index_record._u32[1]&0x1fffffff;
     const uint32_t index_format=spu_ori(spu_andi(spu_shlqbyi(index_record,8),255),16)._u32[0];
@@ -152,7 +152,7 @@ inline void emit_geometry_full_commands_host(spu_context& ctx,const GeometryFull
     r[88]=r[9];r[87]=r[8];r[89]=r[12];r[82]=spu_ceqbi(r[82],0);
     r[1]=spu_ai(old_stack,-240);r[83]=spu_shlqbyi(index_record,4);r[82]=spu_xsbh(r[82]);r[80]=spu_shlqbyi(index_record,8);
     r[4]=spu_ai(r[1],32);spu_ls_write128(&ctx,r[1]._u32[0]+0x30,r[6]);
-    r[6]=r[86];r[7]=spu_il(1);geometry_command_call(ctx,functions.prepare,0x1380);
+    r[6]=r[86];r[7]=spu_il(1);geometry_command_call(ctx,functions.prepare,geometry_image_value(0x1380, 0x1398));
     const uint32_t record=p.reservation.output,mask=r[89]._u32[0]&65535;
     GeometryHostPackets packets{ctx,geometry_job_be32(ctx.ls+record+8)};
     packets.bind(p.format,mask,r[1]._u32[0]+48);
@@ -181,7 +181,7 @@ inline void emit_geometry_full_commands_host(spu_context& ctx,const GeometryFull
     }
     packets.reset(p.format,mask);geometry_job_put32(ctx.ls+record+8,packets.cursor);
     r[4]=spu_ai(r[1],32);r[3]=r[84];r[5]=r[85];r[6]=r[86];r[7]=spu_il(1);
-    geometry_host_publish_call(ctx,admission,0x1a68);
+    geometry_host_publish_call(ctx,admission,geometry_image_value(0x1a68, 0x1a80));
     r[0]=spu_ls_read128(&ctx,p.stack+16);r[1]=spu_ai(r[1],240);
     for(unsigned reg=80;reg<=89;++reg)r[reg]=spu_ls_read128(&ctx,p.stack-(reg-79)*16);
     r[126]=spu_ls_read128(&ctx,p.stack-0xb0);
@@ -190,7 +190,7 @@ inline void emit_geometry_full_commands_host(spu_context& ctx,const GeometryFull
 inline void emit_geometry_position_commands_host(spu_context& ctx,const GeometryPositionCommands& p,
                                                 const buzz_geometry_command_functions& functions)
 {
-    GeometryCommandAdmissionScope admission(ctx,p.reservation,p.raw_end,p.relocated_end,0x368,0x760);
+    GeometryCommandAdmissionScope admission(ctx,p.reservation,p.raw_end,p.relocated_end,geometry_image_value(0x368, 0x6e0),geometry_image_value(0x760, 0xad0));
     auto& r=ctx.gpr;const u128 old_stack=r[1],index_record=r[7],facing=r[10];
     const uint32_t offset=index_record._u32[1]&0x1fffffff;
     const uint32_t index_format=spu_ori(spu_andi(spu_shlqbyi(index_record,8),255),16)._u32[0];
@@ -203,7 +203,7 @@ inline void emit_geometry_position_commands_host(spu_context& ctx,const Geometry
     r[80]=r[8];r[81]=r[9];r[82]=r[3];r[83]=r[10];r[86]=r[4];r[87]=r[5];r[88]=r[12];
     r[5]=r[4];r[1]=spu_ai(old_stack,-224);r[84]=spu_shlqbyi(index_record,8);r[85]=spu_shlqbyi(index_record,4);
     r[4]=spu_ai(r[1],32);spu_ls_write128(&ctx,r[1]._u32[0]+0x30,r[6]);
-    r[6]=r[87];r[7]=spu_il(1);geometry_command_call(ctx,functions.prepare,0x368);
+    r[6]=r[87];r[7]=spu_il(1);geometry_command_call(ctx,functions.prepare,geometry_image_value(0x368, 0x6e0));
     const uint32_t record=p.reservation.output,mask=r[88]._u32[0]&65535;
     GeometryHostPackets packets{ctx,geometry_job_be32(ctx.ls+record+8)};
     packets.bind(p.format,mask,r[1]._u32[0]+48);
@@ -214,7 +214,7 @@ inline void emit_geometry_position_commands_host(spu_context& ctx,const Geometry
     packets.triangles(p.indices,p.leading,offset,index_format);
     packets.reset(p.format,mask);geometry_job_put32(ctx.ls+record+8,packets.cursor);
     r[4]=spu_ai(r[1],32);r[3]=r[82];r[5]=r[86];r[6]=r[87];r[7]=spu_il(1);
-    geometry_host_publish_call(ctx,admission,0x760);
+    geometry_host_publish_call(ctx,admission,geometry_image_value(0x760, 0xad0));
     r[0]=spu_ls_read128(&ctx,p.stack+16);r[1]=spu_ai(r[1],224);
     for(unsigned reg=80;reg<=88;++reg)r[reg]=spu_ls_read128(&ctx,p.stack-(reg-79)*16);
     r[126]=spu_ls_read128(&ctx,p.stack-0xa0);

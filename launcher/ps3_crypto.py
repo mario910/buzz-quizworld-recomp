@@ -55,6 +55,10 @@ def inflate(data, limit):
     return plain
 
 
+class MissingDecryptionKey(ValueError):
+    pass
+
+
 class KeyStore:
     """Private JSON or scetool-format key file; never include values in errors."""
 
@@ -110,7 +114,7 @@ class KeyStore:
     def named_key(self, name, size):
         value = self.named.get(name.lower())
         if value is None or len(value) != size:
-            raise ValueError(f"Private key file is missing {name} ({size} bytes).")
+            raise MissingDecryptionKey(f"Private key file is missing {name} ({size} bytes).")
         return value
 
     def candidates(self, category, kind, revision):
@@ -157,7 +161,7 @@ class CertifiedFile:
                 self.read_metadata(metadata)
                 break
         else:
-            raise ValueError(f"No matching decryption key: category {self.category}, SELF type {self.kind}, revision {self.revision:#06x}. Select a private key file in Prepare.")
+            raise MissingDecryptionKey(f"No matching decryption key: category {self.category}, SELF type {self.kind}, revision {self.revision:#06x}. Select a private key file in Prepare.")
 
     def check_free_npdrm(self):
         controls = part(self.data, self.control_offset, self.control_size)

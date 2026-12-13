@@ -1,4 +1,5 @@
 // Compile with the generated round_audio.inc directory on the include path.
+#undef NDEBUG
 #include "../port/round_voice.cpp"
 #include <cassert>
 #include <cmath>

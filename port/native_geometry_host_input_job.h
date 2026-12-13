@@ -110,6 +110,7 @@ inline bool read_geometry_host_input_recipe(const spu_context& c, const Geometry
         recipe.fields * recipe.blocks_per_field > GeometryHostInputData::capacity)
         return reject("host input SoA capacity");
     auto quad = [&](unsigned at, uint32_t a, uint32_t b, uint32_t d, uint32_t f) {
+        at = geometry_table_lsa(at);
         return geometry_job_be32(c.ls + at) == a && geometry_job_be32(c.ls + at + 4) == b &&
             geometry_job_be32(c.ls + at + 8) == d && geometry_job_be32(c.ls + at + 12) == f;
     };
@@ -141,7 +142,7 @@ inline bool read_geometry_host_input_recipe(const spu_context& c, const Geometry
             }
             return bytes;
         }();
-        if (memcmp(c.ls+0xddf0,selectors.data(),selectors.size()))
+        if (memcmp(c.ls + geometry_table_lsa(0xddf0),selectors.data(),selectors.size()))
             return reject("host unit selector definition");
     }
     output = recipe; if (reason) *reason = nullptr; return true;
@@ -162,6 +163,17 @@ inline bool capture_geometry_host_inputs_phase(const spu_context& c, const Geome
             // Other supported formats admit every payload bit pattern.
             if constexpr(Phase==GeometryHostInputPhase::Attributes)continue;
             if(f.storage!=9)continue;
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+            // Only the low nibble determines whether this deferred field is admissible.
+            unsigned invalid = 0;
+            for (unsigned lane=0; lane<recipe.vertices; ++lane)
+                invalid |= (c.ls[f.source + lane*f.stride + 2] & 12) == 12;
+            if (invalid) {
+                if (reason) *reason="host unsupported unit selector";
+                return false;
+            }
+            continue;
+#endif
         }
         if (f.storage == 3) {
             decode_geometry_host_half_stream(c.ls, f.source, f.stride, f.components, recipe.vertices,
@@ -174,11 +186,19 @@ inline bool capture_geometry_host_inputs_phase(const spu_context& c, const Geome
                 if (f.storage == 2) output = decode_geometry_host_positions8(c.ls + source, active);
                 else {
                     const v8 input = geometry_host_unit_words8(c.ls+source,f.stride,active);
+#if BUZZ_GEOMETRY_MOBILE_KERNELS && defined(__aarch64__)
+                    const v8 selectors = _mm256_and_si256(input,v8_set(15));
+                    if (vmaxvq_u32(vmaxq_u32(selectors.lo,selectors.hi)) > 11) {
+#else
                     if (_mm256_movemask_epi8(_mm256_cmpgt_epi32(_mm256_and_si256(input, v8_set(15)), v8_set(11)))) {
+#endif
                         if (reason) *reason = "host unsupported unit selector"; return false;
                     }
                     if(!capture)continue;
                     output = decode_geometry_host_unit8(input);
+#if BUZZ_GEOMETRY_MOBILE_KERNELS
+                    if (active == 8) continue;
+#endif
                     const v8 mask = _mm256_cmpgt_epi32(v8_set(active), _mm256_setr_epi32(0,1,2,3,4,5,6,7));
                     for (auto& component : output.component) component = _mm256_and_si256(component, mask);
                 }

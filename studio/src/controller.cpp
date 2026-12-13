@@ -8,6 +8,7 @@
 #include "ps3_source.h"
 #include "source_movie.h"
 #include "media_tools.h"
+#include "omnivoice.h"
 #include "project_media.h"
 #include "tts.h"
 #include <QCoreApplication>
@@ -39,6 +40,20 @@ bool textValid(const studio::Question &q) {
     return !q.text.trimmed().isEmpty() && q.correct >= 0 && q.correct < 4 && q.answers.size() == 4 &&
            (q.pictureAnswers() || std::none_of(q.answers.begin(), q.answers.end(),
                                                [](const QString &s) { return s.trimmed().isEmpty(); }));
+}
+studio::Question narrationVariant(const studio::Question &question, const QString &language) {
+    auto translated = question;
+    translated.switchLanguage(language);
+    return translated;
+}
+bool canRecoverNarration(const studio::Question &question) {
+    const auto ref = question.translations.value(question.language).toObject().value("source_speech").toObject();
+    return QFileInfo::exists(ref.value("archive").toString()) &&
+           (studio::hasPs2Narration(question) || studio::hasPspNarration(question));
+}
+bool needsNarration(const studio::Question &question) {
+    return !question.text.trimmed().isEmpty() && !QFileInfo(question.speech).isFile() &&
+           !canRecoverNarration(question);
 }
 bool emptyTranslation(const QJsonObject &value) {
     for (const auto &key : {"question", "image", "speech", "video", "music", "topic", "tts_text"})
@@ -170,11 +185,17 @@ StudioController::StudioController(QObject *parent, const QString &newProjectLan
 StudioController::~StudioController() {
     if (buildCancel_)
         buildCancel_->store(true);
+    if (omniVoiceCancel_)
+        omniVoiceCancel_->store(true);
+    cancelMediaUpscale();
 }
 QVariantMap StudioController::buildSettings() const {
     auto values = studio::suggestBuildSettings(model_.document.language);
-    if (model_.document.packExtra.contains("number"))
-        values["number"] = model_.document.packExtra["number"].toInt();
+    const int number = model_.document.packExtra["number"].toInt();
+    const bool hasNumber = number >= 101 && number <= 9999;
+    values["automaticNumber"] = !hasNumber;
+    if (hasNumber)
+        values["number"] = number;
     if (model_.document.packExtra.contains("category_base"))
         values["categoryBase"] = model_.document.packExtra["category_base"].toInt();
     return values;
@@ -210,10 +231,12 @@ void StudioController::startPackJob(
         const auto result = watcher->result();
         watcher->deleteLater();
         busy_ = false;
+        if (result.categoryBase)
+            rememberBuildSlots(result.number, result.categoryBase);
         buildCancel_.reset();
         lastBuild_ = result.map();
-        lastBuild_["fileUrl"] =
-            result.path.isEmpty() ? QString() : QUrl::fromLocalFile(result.path).toString();
+        const auto file = result.path.isEmpty() ? result.installedPath : result.path;
+        lastBuild_["fileUrl"] = file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
         emit busyChanged();
         emit buildProgressChanged();
         if (result.cancelled) {
@@ -257,22 +280,27 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
         request.modIds << id.trimmed();
     request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
+    request.saveCopy = options.value("saveCopy", true).toBool();
     request.install = install;
     request.skipInvalid = options["skipInvalid"].toBool();
-    const auto before = model_.document.packExtra;
-    auto after = before;
-    after["number"] = request.number;
-    after["category_base"] = request.categoryBase;
-    if (before != after)
-        history_.push(new Command(tr("Ustawienia paczki"), [this, before, after](bool forward) {
-            model_.document.packExtra = forward ? after : before;
-            notifyContent();
-        }));
+    request.automaticNumber = options["automaticNumber"].toBool();
+    request.replaceInstalled = options.value("replaceInstalled", true).toBool();
+    const auto name = options["packName"].toString().trimmed();
+    if (!name.isEmpty()) {
+        setPackTitle(name);
+        request.namedOutput = true;
+    }
+    if (!request.automaticNumber)
+        rememberBuildSlots(request.number, request.categoryBase);
     request.document = model_.document;
     QSettings settings;
-    for (auto it = options.constBegin(); it != options.constEnd(); ++it)
-        if (it.key() != "hostLines" && it.key() != "introVoice" && it.key() != "installOmniVoice" && it.key() != "voiceDevice")
-            settings.setValue("build/" + it.key(), it.value());
+    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg", "splitMods", "classicSource", "mediaSetup", "addons", "quizTvSource", "quizTvRoundMedia", "classicMedia", "narrateMissing"})
+        if (options.contains(key))
+            settings.setValue("build/" + QString::fromLatin1(key), options.value(key));
+    if (!request.automaticNumber) {
+        settings.setValue("build/number", request.number);
+        settings.setValue("build/categoryBase", request.categoryBase);
+    }
     startPackJob([request, setup = options["installOmniVoice"].toString()](const studio::pack::Progress &progress,
                                                                       std::atomic_bool *cancel) {
         if (!setup.isEmpty() && (request.narrateMissing || request.introVoice == "omnivoice")) {
@@ -289,15 +317,27 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
         return studio::buildPack(request, progress, cancel);
     });
 }
-void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId, bool bundledMods) {
+void StudioController::rememberBuildSlots(int number, int categoryBase) {
+    const auto before = model_.document.packExtra;
+    auto after = before;
+    after["number"] = number;
+    after["category_base"] = categoryBase;
+    if (before != after)
+        history_.push(new Command(tr("Ustawienia paczki"), [this, before, after](bool forward) {
+            model_.document.packExtra = forward ? after : before;
+            notifyContent();
+        }));
+}
+void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
+                                   bool replaceInstalled, bool bundledMods) {
     if (busy_ || !source.isLocalFile())
         return;
     const auto root = studio::localPath(runtimeRoot);
     QSettings settings;
     settings.setValue("build/runtimeRoot", root);
     settings.setValue("build/titleId", titleId);
-    startPackJob([source, root, titleId, bundledMods](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
-        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, bundledMods);
+    startPackJob([source, root, titleId, replaceInstalled, bundledMods](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, replaceInstalled, bundledMods);
     });
 }
 void StudioController::cancelBuild() {
@@ -518,7 +558,7 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                         existing.extra["source_category_labels"] = sourceLabels;
                     auto variants = q.translations;
                     variants[q.language] = q.localized();
-                    bool changed = false, attachedMedia = false, savedOrigins = false;
+                    bool changed = false, updatedMedia = false, savedOrigins = false;
                     for (auto it = variants.constBegin(); it != variants.constEnd(); ++it) {
                         if (it.key() == existing.language && emptyTranslation(existing.localized())) {
                             existing.loadLocalized(it.value().toObject());
@@ -548,7 +588,20 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                             const bool recoverable = canRecoverVisual(incoming);
                             const bool hasImage = QFileInfo(incoming.image).isFile();
                             const bool hasVideo = QFileInfo(incoming.video).isFile();
-                            if (recoverable || hasImage || hasVideo) {
+                            const auto oldRefs = current["source_media"].toArray();
+                            const auto oldRef = oldRefs.size() == 1 ? oldRefs.first().toObject() : QJsonObject{};
+                            const auto round = q.extra.value("source_round").toString();
+                            const bool obsoletePictureMarker =
+                                q.id.startsWith("buzz-ps2:") && round.endsWith("_pic", Qt::CaseInsensitive) &&
+                                round == existing.extra.value("source_round").toString() &&
+                                oldRef.size() == 2 && oldRef["type"] == "ps2-picture" && oldRef["missing"] == true &&
+                                imported["source_media"].toArray().isEmpty();
+                            if (obsoletePictureMarker) {
+                                // An older importer inferred a missing picture from the table name.
+                                current.remove("source_media");
+                                existing.translations[it.key()] = current;
+                                updatedMedia = true;
+                            } else if (recoverable || hasImage || hasVideo) {
                                 const auto beforeMedia = current;
                                 current["image"] = hasImage ? incoming.image : QString();
                                 if (hasVideo)
@@ -574,7 +627,7 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                                     existing.translations[it.key()] = current;
                                     if (active)
                                         existing.loadLocalized(current);
-                                    attachedMedia = true;
+                                    updatedMedia = true;
                                 }
                             }
                         }
@@ -596,7 +649,7 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                             existing.translations[it.key()] = current;
                             if (active)
                                 existing.speech = speech;
-                            attachedMedia = true;
+                            updatedMedia = true;
                             ++restoredSpeech;
                         }
                         const auto music = imported["music"].toString();
@@ -610,13 +663,13 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                                 existing.translations[it.key()] = current;
                                 if (active)
                                     existing.music = music;
-                                attachedMedia = true;
+                                updatedMedia = true;
                             }
                         }
                     }
                     if (changed)
                         ++merged;
-                    if (changed || attachedMedia || savedOrigins || refreshedLabels)
+                    if (changed || updatedMedia || savedOrigins || refreshedLabels)
                         ++updated;
                     else
                         ++unchanged;
@@ -1255,6 +1308,121 @@ studio::SourceMediaStatus StudioController::sourceMediaStatus(const QString &lan
     }
     return status;
 }
+QMap<QPair<bool, QString>, QList<QPair<qsizetype, QString>>>
+StudioController::upscaleTargets(studio::UpscaleScope scope, const QString &language) const {
+    QMap<QPair<bool, QString>, QList<QPair<qsizetype, QString>>> targets;
+    for (qsizetype row = 0; row < model_.document.questions.size(); ++row) {
+        const auto &source = model_.document.questions.at(row);
+        if (scope == studio::UpscaleScope::Current && source.id != selected_)
+            continue;
+        if (scope == studio::UpscaleScope::LastImport && !lastImportedQuestions_.contains(source.id))
+            continue;
+        auto languages = source.translations.keys();
+        if (!languages.contains(source.language))
+            languages << source.language;
+        if (scope == studio::UpscaleScope::Current)
+            languages = {source.language};
+        for (const auto &code : languages) {
+            if (scope == studio::UpscaleScope::LastImport && !language.isEmpty() && code != language)
+                continue;
+            auto q = source;
+            q.switchLanguage(code);
+            for (const auto &[video, path] : {qMakePair(false, q.image), qMakePair(true, q.video)}) {
+                if (!path.isEmpty())
+                    targets[{video, path}].append({row, code});
+            }
+        }
+    }
+    return targets;
+}
+
+QVector<studio::UpscaleInput> StudioController::upscaleSources(studio::UpscaleScope scope, const QString &language) const {
+    QVector<studio::UpscaleInput> sources;
+    const auto targets = upscaleTargets(scope, language);
+    for (auto i = targets.cbegin(); i != targets.cend(); ++i)
+        sources.append({i.key().second, i.key().first});
+    return sources;
+}
+
+bool StudioController::startMediaUpscale(studio::UpscaleScope scope, const QString &language,
+                                        const studio::UpscaleOptions &options) {
+    if (busy_)
+        return false;
+    auto targets = upscaleTargets(scope, language);
+    QVector<studio::UpscaleInput> inputs;
+    for (auto i = targets.begin(); i != targets.end();) {
+        if (i.key().first ? !options.videos : !options.images)
+            i = targets.erase(i);
+        else {
+            inputs.append({i.key().second, i.key().first});
+            ++i;
+        }
+    }
+    if (inputs.isEmpty())
+        return false;
+    const auto before = model_.document;
+    const auto ffmpeg = studio::configuredMediaFfmpeg();
+    const auto cancel = upscaleCancel_ = std::make_shared<std::atomic_bool>(false);
+    const QPointer<StudioController> guard(this);
+    auto *dispatcher = QCoreApplication::instance();
+    busy_ = true;
+    setStatus(studio::upscaleText("Poprawianie jakości mediów…"));
+    emit busyChanged();
+    auto *watcher = new QFutureWatcher<studio::UpscaleResult>(this);
+    connect(watcher, &QFutureWatcher<studio::UpscaleResult>::finished, this, [this, watcher, before, targets, cancel] {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        upscaleCancel_.reset();
+        const bool cancelled = result.cancelled || cancel->load();
+        const int processed = cancelled ? 0 : int(result.images.size() + result.videos.size());
+        if (processed) {
+            auto after = before;
+            for (auto i = targets.cbegin(); i != targets.cend(); ++i) {
+                const auto &[video, path] = i.key();
+                const auto replacement = (video ? result.videos : result.images).value(path);
+                if (replacement.isEmpty())
+                    continue;
+                for (const auto &[row, code] : i.value()) {
+                    auto &q = after.questions[row];
+                    const auto active = q.language;
+                    q.switchLanguage(code);
+                    (video ? q.video : q.image) = replacement;
+                    q.translations[code] = q.localized();
+                    q.switchLanguage(active);
+                }
+            }
+            history_.push(new Command(studio::upscaleText("Popraw jakość mediów"), [this, before, after](bool forward) {
+                model_.reset(forward ? after : before);
+                notifyContent();
+            }));
+        }
+        busy_ = false;
+        emit busyChanged();
+        setStatus(cancelled ? studio::upscaleText("Anulowano poprawianie mediów.")
+                            : studio::upscaleText("Poprawione pliki: %1").arg(processed));
+        emit mediaUpscaleFinished(processed, result.skipped, result.failed, cancelled, result.errors);
+    });
+    watcher->setFuture(QtConcurrent::run([inputs, options, ffmpeg, cancel, guard, dispatcher] {
+        return studio::upscaleMedia(inputs, options, ffmpeg, *cancel, [&](int done, int total) {
+            QMetaObject::invokeMethod(dispatcher, [guard, cancel, done, total] {
+                if (guard && guard->upscaleCancel_ == cancel)
+                    emit guard->mediaUpscaleProgress(done, total);
+            }, Qt::QueuedConnection);
+        }, [&](studio::UpscaleStage stage) {
+            QMetaObject::invokeMethod(dispatcher, [guard, cancel, stage] {
+                if (guard && guard->upscaleCancel_ == cancel)
+                    emit guard->mediaUpscaleStage(stage);
+            }, Qt::QueuedConnection);
+        });
+    }));
+    return true;
+}
+
+void StudioController::cancelMediaUpscale() {
+    if (upscaleCancel_)
+        upscaleCancel_->store(true);
+}
+
 bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool latestOnly) {
     if (busy_)
         return false;
@@ -1453,6 +1621,138 @@ void StudioController::generateAudio(const QUrl &destination, const QString &tex
     watcher->setFuture(QtConcurrent::run(
         [text, voice, rate, path] { return studio::synthesizeSpeech(text, voice, rate, path); }));
 }
+
+std::optional<studio::Question> StudioController::omniVoiceQuestion(const QString &language) const {
+    const int row = model_.find(selected_);
+    if (row < 0)
+        return std::nullopt;
+    auto question = narrationVariant(model_.document.questions[row], language);
+    if (question.text.trimmed().isEmpty())
+        return std::nullopt;
+    return question;
+}
+
+std::optional<studio::Question> StudioController::omniVoiceSourceQuestion(const QString &language) const {
+    const auto hasSourceVoice = [](const studio::Question &q) {
+        return !q.text.trimmed().isEmpty() &&
+               (canRecoverNarration(q) || (!q.sourceCategoryPath().isEmpty() && QFileInfo(q.speech).isFile()));
+    };
+    if (const auto selected = omniVoiceQuestion(language); selected && hasSourceVoice(*selected))
+        return selected;
+    std::optional<studio::Question> available, recoverable;
+    for (const auto &question : model_.document.questions) {
+        auto candidate = narrationVariant(question, language);
+        if (!hasSourceVoice(candidate))
+            continue;
+        if (QFileInfo(candidate.speech).isFile()) {
+            if (candidate.text.size() >= 35)
+                return candidate;
+            if (!available)
+                available = std::move(candidate);
+        } else if (!recoverable) {
+            recoverable = std::move(candidate);
+        }
+    }
+    return available ? available : recoverable;
+}
+
+int StudioController::missingNarrationCount(const QString &language) const {
+    const auto &questions = model_.document.questions;
+    return int(std::count_if(questions.cbegin(), questions.cend(), [&](const studio::Question &question) {
+        return needsNarration(narrationVariant(question, language));
+    }));
+}
+
+bool StudioController::startOmniVoice(const QString &language, const studio::VoiceProfile &profile,
+                                      NarrationScope scope, const QString &text) {
+    const auto python = studio::omniVoicePython();
+    if (busy_ || python.isEmpty() || !profile.ready())
+        return false;
+    const auto root = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QDir dir(QDir(root).filePath("omnivoice"));
+    if (root.isEmpty() || !QDir().mkpath(dir.path())) {
+        emit errorOccurred(QCoreApplication::translate("OmniVoice", "Nie można przygotować lokalnego zadania OmniVoice."));
+        return false;
+    }
+    QVector<studio::VoiceJob> jobs;
+    QVector<qsizetype> rows;
+    const auto append = [&](const QString &spoken, qsizetype row) {
+        jobs.append({spoken, dir.filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + ".wav")});
+        rows.append(row);
+    };
+    const auto &questions = model_.document.questions;
+    if (scope == NarrationScope::Missing) {
+        for (qsizetype row = 0; row < questions.size(); ++row) {
+            const auto question = narrationVariant(questions[row], language);
+            if (needsNarration(question))
+                append(question.ttsText.trimmed().isEmpty() ? question.text : question.ttsText, row);
+        }
+    } else if (!text.trimmed().isEmpty()) {
+        if (scope == NarrationScope::Preview)
+            append(text, -1);
+        else if (omniVoiceQuestion(language))
+            append(text, model_.find(selected_));
+    }
+    if (jobs.isEmpty())
+        return false;
+    const auto ffmpeg = studio::configuredMediaFfmpeg();
+    busy_ = true;
+    omniVoiceCancel_ = std::make_shared<std::atomic_bool>(false);
+    const auto cancel = omniVoiceCancel_;
+    setStatus(tr("Generowanie nagrania lektora…"));
+    emit busyChanged();
+    auto *watcher = new QFutureWatcher<studio::VoiceBatch>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, jobs, rows, language, scope] {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        QString preview;
+        if (!result.written.isEmpty()) {
+            if (scope == NarrationScope::Preview) {
+                preview = jobs.front().destination;
+            } else {
+                const auto before = model_.document;
+                auto after = before;
+                for (const auto index : result.written) {
+                    auto &question = after.questions[rows[index]];
+                    const auto active = question.language;
+                    question.switchLanguage(language);
+                    question.speech = jobs[index].destination;
+                    if (scope == NarrationScope::Question)
+                        question.ttsText = jobs[index].text;
+                    question.translations[language] = question.localized();
+                    question.switchLanguage(active);
+                }
+                history_.push(new Command(QCoreApplication::translate("OmniVoice", "Uzupełnij lektora (OmniVoice)"),
+                                          [this, before, after](bool forward) {
+                    model_.reset(forward ? after : before);
+                    notifyContent();
+                }));
+            }
+        }
+        omniVoiceCancel_.reset();
+        busy_ = false;
+        setStatus(tr("Gotowe do tworzenia"));
+        emit busyChanged();
+        emit omniVoiceFinished(preview, int(result.written.size()), int(jobs.size()), result.cancelled, result.errors);
+    });
+    const QPointer<StudioController> guard(this);
+    watcher->setFuture(QtConcurrent::run([python, ffmpeg, language, profile, jobs, cancel, guard] {
+        return studio::generateOmniVoice(python, ffmpeg, language, profile, jobs, cancel.get(), [guard](int done, int total) {
+            if (guard)
+                QMetaObject::invokeMethod(guard.data(), [guard, done, total] {
+                    if (guard)
+                        emit guard->omniVoiceProgress(done, total);
+                }, Qt::QueuedConnection);
+        });
+    }));
+    return true;
+}
+
+void StudioController::cancelOmniVoice() {
+    if (omniVoiceCancel_)
+        omniVoiceCancel_->store(true);
+}
+
 void StudioController::recover() {
     if (recoveryAvailable())
         openFile(QUrl::fromLocalFile(recoveryPath_));

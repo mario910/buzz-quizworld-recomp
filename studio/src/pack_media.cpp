@@ -47,26 +47,28 @@ QByteArray timestamp(int prefix, quint64 value) {
         result.append(char(v));
     return result;
 }
-// Includes the placeholder. The fourth byte of the metadata field is NUL.
-constexpr int maxSheetFrames = 999;
 void asciiCount(QByteArray &bytes, int offset, int value) {
-    auto text = QByteArray::number(value) + '\0';
-    text = text.leftJustified(4, ' ').left(4);
-    bytes.replace(offset, 4, text);
+    const auto text = QByteArray::number(value) + '\0';
+    // Stock CRITAGS count fields have space after the old three-digit value and NUL.
+    const auto width = std::max(qsizetype(4), text.size());
+    bytes.replace(offset, width, text.leftJustified(width, ' '));
 }
+constexpr int SdiSectorBytes = 2048;
+constexpr int MaxPictureFrames = MaxSdiPicturePixels / (640 * 368);
 QByteArray wrapSheet(const QByteArray &source, const QVector<QByteArray> &frames) {
-    check(source, 0, 8192);
+    check(source, 0, 0x50);
+    const auto table = u32(source, 36, true), stream = u32(source, 40, true);
     if (source.mid(64, 8) != "SDIVIDEO" || u32(source, 0x4c, true) != sdiChecksum(source) ||
-        u32(source, 0, true) != 1)
+        u32(source, 0, true) != 1 || table < 0x50 || table >= stream ||
+        stream % SdiSectorBytes || u32(source, 44, true) != stream)
         fail(QCoreApplication::translate("PackBuilder", "Niepoprawny szablon planszy obrazków SDI."));
-    auto header = source.left(2048), packs = source.mid(2048, 6144);
-    const int count = frames.size(), table = u32(header, 36, true);
-    if (count < 1 || table < 0x50 || table > 2048 || count > maxSheetFrames)
+    check(source, stream, 3 * SdiSectorBytes);
+    const int count = frames.size();
+    if (count < 1 || count > MaxPictureFrames)
         fail(QCoreApplication::translate("PackBuilder", "Za dużo obrazków na jednej planszy SDI."));
-    // Like a movie SDI, the frame index can span several 2048-byte sectors.
-    // The picture metadata stores a three-digit frame count plus its terminator.
-    const int headerSize = ((table + 4 * count + 2047) / 2048) * 2048;
-    header.replace(table, 2048 - table, QByteArray(headerSize - table, '\0'));
+    const auto headerSize = ((qint64(table) + 4 * count + SdiSectorBytes - 1) / SdiSectorBytes) * SdiSectorBytes;
+    auto header = source.left(table) + QByteArray(headerSize - table, '\0');
+    auto packs = source.mid(stream, 3 * SdiSectorBytes);
     QVector<int> starts;
     QByteArray video;
     int packNo = 3, maximum = 0, total = 0;
@@ -123,10 +125,10 @@ QByteArray wrapSheet(const QByteArray &source, const QVector<QByteArray> &frames
         packs.replace(oldName, 7, name);
     patch(header, 40, header.size(), 4, true);
     patch(header, 44, header.size(), 4, true);
-    patch(header, 48, headerSize + packs.size() + video.size(), 4, true);
+    patch(header, 48, header.size() + packs.size() + video.size(), 4, true);
     patch(header, 52, count, 4, true);
     for (int i = 0; i < count; ++i)
-        patch(header, table + i * 4, headerSize + starts[i] * 2048, 4, true);
+        patch(header, table + i * 4, header.size() + starts[i] * SdiSectorBytes, 4, true);
     patch(header, 0x4c, sdiChecksum(header), 4, true);
     return header + packs + video;
 }
@@ -147,7 +149,8 @@ void validateSdi(const QByteArray &bytes) {
     }
 }
 namespace {
-constexpr int MoviePackSize = 2048, MovieMaxFrames = 900;
+constexpr int MoviePackSize = 2048, MovieMaxSeconds = 120;
+constexpr int MovieMaxFrames = (MovieMaxSeconds * 30000 + 1000) / 1001;
 constexpr int MovieWidth = 640, MovieHeight = 368, MovieFps = 29970;
 constexpr int AdxPairBytes = 36, AdxPairSamples = 32, AudioChunk = 56 * AdxPairBytes;
 constexpr int MovieHeaderPacks = 4;
@@ -225,7 +228,7 @@ static QByteArray encodeMovieImpl(const QByteArray &templateBytes, const QString
                                  "-frames:v", QString::number(MovieMaxFrames + 1), "-threads", "1",
                                  "-c:v", "mpeg1video", "-pix_fmt", "yuv420p", "-g", "1", "-bf", "0",
                                  "-q:v", "4", "-f", "mpeg1video", esPath},
-             cancel, esPath);
+             cancel, esPath, MaxMovieMediaBytes);
     auto es = readFile(esPath);
     const auto sequence = QByteArray::fromHex("000001b3");
     QVector<qsizetype> frames;
@@ -238,7 +241,7 @@ static QByteArray encodeMovieImpl(const QByteArray &templateBytes, const QString
     const int count = frames.size();
     if (!count || frames.front() != 0 || count > MovieMaxFrames)
         fail(QCoreApplication::translate(
-            "PackBuilder", "Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund."));
+            "PackBuilder", "Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.").arg(MovieMaxSeconds));
     frames << es.size();
     const auto duration = QString::number(count * 1001.0 / 30000, 'f', 6);
     QByteArray audio = introAudio;
@@ -280,7 +283,7 @@ static QByteArray encodeMovieImpl(const QByteArray &templateBytes, const QString
     // SFV tags are informational; update fixed-width counts when the template's
     // layout has the expected field delimiters.
     if (stream.mid(tags + 0x5f, 9) == QByteArray("0V029970\0", 9) &&
-        stream.mid(tags + 0x1a2, 7) == "SFV:SRC" && stream[tags + 0x6b] == '\0') {
+        stream.mid(tags + 0x1a2, 7) == "SFV:SRC") {
         asciiCount(stream, tags + 0x68, count);
         asciiCount(stream, tags + 0x92, count);
         asciiCount(stream, tags + 0x1d5, count);
@@ -552,13 +555,14 @@ QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain
         input.close();
     }
     const int channels = music ? 2 : 1;
+    const qint64 pcmBytes = 48000ll * channels * 2 * 600;
     runMedia(ffmpeg,
              {"-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file,pipe", "-i", inputPath, "-ac",
               QString::number(channels), "-ar", "48000", "-af", QString("volume=%1dB").arg(gain, 0, 'g', 12),
               "-f", "s16le", path},
-             cancel, path);
+             cancel, path, pcmBytes);
     QFile pcm(path);
-    if (!pcm.open(QIODevice::ReadOnly) || pcm.size() > 48000ll * channels * 2 * 600)
+    if (!pcm.open(QIODevice::ReadOnly) || pcm.size() > pcmBytes)
         fail(QCoreApplication::translate("PackBuilder", "Niepoprawny rozmiar nagrania PCM."));
     const auto raw = pcm.readAll();
     const auto encoded = music ? encodeStreamedMusicPcm(raw, cancel) : encodeAtracPcm(raw, cancel);
@@ -604,9 +608,10 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
             QPainter painter(&canvas);
             painter.drawImage((640 - image.width()) / 2, (360 - image.height()) / 2, image);
         }
-        if (framesWritten >= maxSheetFrames)
+        if (framesWritten >= MaxPictureFrames)
             fail(QCoreApplication::translate("PackBuilder",
-                                             "Paczka może zawierać najwyżej %1 różnych obrazków.").arg(maxSheetFrames - 1));
+                                             "Paczka może zawierać najwyżej %1 różnych obrazków.")
+                     .arg(MaxPictureFrames - 1));
         if (!canvas.scaled(640, 368, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                  .save(temp.filePath(QString("f%1.ppm").arg(framesWritten, 5, 10, QLatin1Char('0'))), "PPM"))
             fail(QCoreApplication::translate("PackBuilder", "Nie można zapisać obrazu roboczego."));
@@ -647,7 +652,7 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
     // leave the previous board (or the bare studio) on the video wall.
     // Reuse frame zero so all one-based QAK picture IDs remain unchanged.
     if (trailingFrame) {
-        if (frames.size() < maxSheetFrames)
+        if (frames.size() < MaxPictureFrames)
             frames.append(frames.first());
         else
             frames.last().append(frames.first()); // No spare three-digit index.

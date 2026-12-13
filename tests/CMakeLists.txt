@@ -38,20 +38,65 @@ function(buzz_test name)
     add_test(NAME ${name} COMMAND ${target})
 endfunction()
 
+if(EXISTS "${root}/ps3recomp/include/ps3emu/host_controls.h" AND EXISTS "${root}/port/voices/rounds.adpcm")
+    set(voice_bank "${root}/port/voices/rounds.adpcm")
+    set(voice_embed "${root}/port/voices/embed.cmake")
+    set(voice_include "${CMAKE_CURRENT_BINARY_DIR}/round_audio.inc")
+    add_custom_command(OUTPUT "${voice_include}"
+        COMMAND "${CMAKE_COMMAND}" "-Dinput=${voice_bank}" "-Doutput=${voice_include}" -P "${voice_embed}"
+        DEPENDS "${voice_bank}" "${voice_embed}" VERBATIM)
+    buzz_test(round-voice SOURCES round-voice-test.cpp "${voice_include}"
+        INCLUDES "${root}/ps3recomp/include" "${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+
 buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sessions.cpp)
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)
 buzz_test(buzzer-hid SOURCES buzzer-hid-test.cpp)
+find_package(Threads REQUIRED)
+buzz_test(buzzer-hid-sdl SOURCES buzzer-hid-sdl-test.cpp LIBRARIES Threads::Threads)
+option(BUZZ_TEST_SDL_VIRTUAL "Exercise virtual receivers on an isolated SDL2 desktop" OFF)
+if(BUZZ_TEST_SDL_VIRTUAL AND NOT WIN32 AND NOT ANDROID)
+    find_package(SDL2 2.24 CONFIG REQUIRED)
+    buzz_test(buzzer-sdl-virtual SOURCES buzzer-sdl-virtual-test.cpp
+              ${root}/port/buzzer_input_win32.cpp LIBRARIES buzz_port_settings SDL2::SDL2)
+endif()
+buzz_test(buzzer-protocol SOURCES buzzer-protocol-test.cpp)
 buzz_test(sony-pad SOURCES sony-pad-test.cpp ${root}/port/buzzer_input_config.cpp)
 buzz_test(answer-hints SOURCES answer-hints-test.cpp)
 buzz_test(pc-settings SOURCES pc-settings-test.cpp LIBRARIES buzz_port_settings)
+buzz_test(bc-decode SOURCES bc-decode-test.c)
 if(WIN32)
     buzz_test(buzzer-hid-win32 SOURCES buzzer-hid-win32-test.cpp)
+    buzz_test(buzzer-winusb SOURCES buzzer-winusb-test.cpp LIBRARIES cfgmgr32 advapi32 ole32)
     buzz_test(buzzer-host-menu SOURCES buzzer-host-menu-test.cpp LIBRARIES buzz_port_settings)
 endif()
 
 # Tests of the PS3Recomp SDK host layer need the ps3recomp submodule.
 if(EXISTS "${root}/ps3recomp/libs/system/host_controls.c")
+    if(UNIX)
+        buzz_test(spurs-job-pool SOURCES spurs-job-pool-test.c
+                  ${root}/ps3recomp/runtime/spu/spurs_job_pool.c
+                  ${root}/ps3recomp/runtime/platform/win32_compat.c
+                  INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/runtime
+                  LIBRARIES Threads::Threads)
+        # The test submits jobs inside assert(), including in Release CI.
+        target_compile_options(spurs_job_pool_test PRIVATE -UNDEBUG)
+        add_test(NAME spurs-job-pool-caller COMMAND spurs_job_pool_test)
+        set_tests_properties(spurs-job-pool PROPERTIES
+            ENVIRONMENT "SPURS_POOL_SPIN_US=0;SPURS_POOL_CALLER_HELP=0;SPURS_POOL_HELPERS=0")
+        set_tests_properties(spurs-job-pool-caller PROPERTIES
+            ENVIRONMENT "SPURS_POOL_SPIN_US=0;SPURS_POOL_CALLER_HELP=1;SPURS_POOL_HELPERS=0")
+    endif()
+    if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include("${root}/port/trophy_ids.cmake")
+        buzz_test(trophy-bridge SOURCES trophy-bridge-test.cpp ${root}/port/trophy_bridge.cpp
+            INCLUDES "${CMAKE_CURRENT_BINARY_DIR}" ${root}/port ${root}/ps3recomp/include
+                ${root}/ps3recomp/runtime/ppu ${root}/ps3recomp/libs/network
+                ${root}/ps3recomp/libs/system)
+        add_test(NAME trophy-bridge-standalone COMMAND trophy_bridge_test standalone)
+        set_tests_properties(trophy-bridge trophy-bridge-standalone PROPERTIES TIMEOUT 10)
+    endif()
     buzz_test(game-host-paths SOURCES game-host-paths-test.cpp ${root}/ps3recomp/libs/system/cellGame.c
               INCLUDES ${root}/ps3recomp/include ${root}/ps3recomp/libs/system)
     add_library(buzz_host_controls STATIC ${root}/ps3recomp/libs/system/host_controls.c)

@@ -1,0 +1,36 @@
+# Functions the Android shell calls in the device-built game module.
+# BuzzAndroidGameModule.cmake turns each into an exported ARM64 trampoline
+# that jumps through a slot the shell fills when it loads the module, so any
+# signature forwards unchanged and the shell and module share one address.
+# A missing entry fails the shell link (--no-undefined); an extra one only
+# costs a slot.
+
+# Generated from the game (BuzzPrepare workspace)
+buzz_register_overrides
+ps3_load_prx_modules
+buzz_edge_stats
+buzz_image7_8638_native
+buzz_job_6eba_spu_func_00000BF8
+buzz_job_6eba_spu_func_00000D04
+buzz_job_6eba_spu_func_00002780
+buzz_job_6eba_spu_func_00002C00
+buzz_job_6eba_spu_func_00007118
+buzz_job_6eba_spu_func_00007DF8
+
+# Version-specific port sources (geometry, image 38/39 adapters, job corpus)
+buzz_geometry_report
+buzz_geometry_check_failures
+buzz_geometry_job_mode
+buzz_geometry_job_audit_enabled
+buzz_geometry_job_wrch
+buzz_geometry_job_rdch
+buzz_geometry_job_observe
+buzz_geometry_job_step
+buzz_geometry_job_audit_report
+buzz_geometry_job_audit_failures_for
+buzz_native_job_eligible
+buzz_native_job_is_shadow
+buzz_native_job_input
+buzz_native_job_audit
+buzz_geometry_job_native_fail
+buzz_job_corpus_replay

@@ -61,6 +61,20 @@ int main(int argc, char** argv)
     _set_error_mode(_OUT_TO_STDERR); _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 #endif
     buzz_test_enter_rtz();
+#if defined(__aarch64__) && BUZZ_NEON_CLIP_KERNELS
+    // Probe both signs across every exponent, including the threshold at
+    // 2^28 and the guest's extended encodings. Check each lane independently.
+    for (unsigned exponent = 0; exponent < 256; ++exponent) {
+        for (unsigned sign : {0u, 0x80000000u}) {
+            alignas(32) uint32_t words[] = {0, 1, 2, 3, 0x3fffff, 0x7ffffd, 0x7ffffe, 0x7fffff};
+            for (auto& word : words) word |= sign | (exponent << 23);
+            const v8 result = v8_cflts3(_mm256_load_si256(reinterpret_cast<const v8*>(words)));
+            alignas(32) uint32_t actual[8];
+            _mm256_store_si256(reinterpret_cast<v8*>(actual), result);
+            for (unsigned i = 0; i < 8; ++i) assert(actual[i] == spu__cfl_lane(words[i], 3, 0));
+        }
+    }
+#endif
     auto entry = std::make_unique<spu_context>(), reference = std::make_unique<spu_context>();
     auto before = std::make_unique<uint8_t[]>(sizeof(spu_context));
     auto data = std::make_unique<GeometryHostInputData>(); auto workspace = std::make_unique<GeometryHostSkinWorkspace>();
@@ -76,13 +90,31 @@ int main(int argc, char** argv)
     }
     auto prepare_cull=[&](const GeometryJobEntry& e){
         const char* reason=nullptr;
-        assert(decode_geometry_host_indices(*entry,e,*indices,&reason));
-        assert(cull_geometry_host_triangles(*entry,e,*clips,*indices,&reason));
+        const uint16_t* cached_indices=nullptr;
+        assert(decode_geometry_host_indices(*entry,e,*indices,&reason,
+            BUZZ_GEOMETRY_MOBILE_KERNELS ? &cached_indices : nullptr));
+        assert(cull_geometry_host_triangles(*entry,e,*clips,*indices,&reason,cached_indices));
     };
     bool have_weighted = false, have_object = false;
     unsigned jobs = 0, captured = 0, skinned = 0, objects = 0; uint64_t compared = 0, skinned_vertices = 0, object_vertices = 0;
     std::map<std::string, unsigned> fallback;
     auto compare_original = [&](const GeometryJobEntry& e, const GeometryHostInputRecipe& input, const GeometryHostSkinRecipe& skin) {
+#if defined(__aarch64__) && BUZZ_NEON_CULL_AREA
+        bool bounded = true;
+        for (unsigned component = 0; component < 2; ++component)
+            for (unsigned v = 0; v < e.vertices; ++v)
+                bounded &= (clips->component[component][v] & 0x7fffffffu) <= 0x5d800000u;
+        assert(clips->bounded_area == bounded);
+#endif
+#if defined(__aarch64__) && BUZZ_NEON_CLIP_KERNELS
+        uint32_t union_flags = 0, common_flags = ~0u;
+        for (unsigned v = 0; v < e.vertices; ++v) {
+            union_flags |= clips->component[2][v];
+            common_flags &= clips->component[2][v];
+        }
+        assert(clips->no_vertex_clip_flags == (union_flags == 0));
+        assert(clips->outside_common_plane == (common_flags != 0));
+#endif
         uint64_t values = 0;
         const char* reason = nullptr;
         memcpy(reference.get(), entry.get(), sizeof(*entry)); reference->ls = reference->ls_store;
@@ -281,7 +313,11 @@ int main(int argc, char** argv)
         case 3: e.input[6].size = 0; break;
         case 4: e.input[6].lsa |= 1; break;
         case 5: e.input[4].lsa |= 1; break;
-        case 6: e.input[4].size_flags = UINT32_MAX; break;
+        case 6:
+            // Keep the guest's unsigned sum from wrapping into a valid palette size.
+            e.input[4].size_flags = UINT32_MAX;
+            e.input[5].size_flags = 0;
+            break;
         case 7: {
             // A wholly zero influence must still reject an invalid palette index.
             for (unsigned vertex = 0; vertex < e.vertices; ++vertex) entry->ls[skin.weights + vertex * 8 + 6] = 0;

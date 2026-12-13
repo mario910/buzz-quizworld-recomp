@@ -1992,8 +1992,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Το πακέτο περιέχει υπερβολικά πολλά διαφορετικά βίντεο ερωτήσεων.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Ένα πακέτο μπορεί να περιέχει έως %1 διαφορετικά βίντεο ερωτήσεων.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Το βίντεο μιας ερώτησης πρέπει να περιέχει ροή βίντεο και να διαρκεί έως 30 δευτερόλεπτα.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Το βίντεο μιας ερώτησης πρέπει να περιέχει ροή βίντεο και να διαρκεί έως %1 δευτερόλεπτα.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Το πακέτο περιέχει υπερβολικά πολλά διαφορετικά μουσικά αποσπάσματα.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Δεν υπάρχουν διαθέσιμα αναγνωριστικά κατηγοριών για αυτό το πακέτο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Ένα άλλο πακέτο αποθηκεύεται σε αυτόν τον φάκελο.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Ο επιλεγμένος αριθμός πακέτου χρησιμοποιείται πλέον. Άνοιξε ξανά το παράθυρο δημιουργίας για να επιλέξεις έναν ελεύθερο αριθμό.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Αυτό το πακέτο είναι ήδη εγκατεστημένο. Επίλεξε άλλον αριθμό ή επιβεβαίωσε την αντικατάσταση.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Δεν ήταν δυνατό να προσδιοριστούν η γλώσσα και ο αριθμός του πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Το αρχείο χρησιμοποιεί τον αριθμό πακέτου %1 και πρέπει να βρίσκεται στη διαδρομή %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Η καταχώριση του πακέτου δεν συμφωνεί με τον αριθμό %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Περισσότερα από ένα πακέτα σε αυτή τη γλώσσα χρησιμοποιούν τον αριθμό %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Επίλεξε να αποθηκεύσεις ένα αντίγραφο ή να εγκαταστήσεις το πακέτο.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Έκδοση παιχνιδιού</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Κατάλογος εξόδου</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Φάκελος αποθηκευμένων πακέτων</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Κατάλογος εκτέλεσης παιχνιδιού — για εγκατάσταση</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Η εγκατάσταση αποθηκεύει το πακέτο στον κατάλογο εκτέλεσης και δημιουργεί αντίγραφο ασφαλείας της προηγούμενης έκδοσης.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Αποθήκευση αντιγράφου .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Άκυρο</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Δημιουργία .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Δημιουργία</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Δημιουργία και εγκατάσταση</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Εγκατάσταση στο παιχνίδι</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Παραλείφθηκαν %1 ερωτήσεις χωρίς την επιλεγμένη γλώσσα.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Εγκατάσταση:</translation>
+            <source>Paczka w grze</source>
+            <translation>Αντίγραφο στο παιχνίδι</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Επιλέξτε πακέτο για εγκατάσταση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Αποθηκευμένο αντίγραφο</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Χρησιμοποίησε διαφορετικό αριθμό για κάθε πακέτο που θέλεις να διατηρήσεις στο παιχνίδι στην ίδια γλώσσα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Το πακέτο %1 είναι ήδη εγκατεστημένο. Η εγκατάσταση θα το αντικαταστήσει και θα κρατήσει αντίγραφο ασφαλείας.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Αυτόματα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Το Studio επιλέγει τον πρώτο διαθέσιμο αριθμό πακέτου.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Δεν υπάρχει ελεύθερος αριθμός πακέτου στους επιλεγμένους φακέλους.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Αντικατάσταση εγκατεστημένου πακέτου;</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Αντικατάσταση πακέτου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Διαχείριση εγκατεστημένων πακέτων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Εγκατεστημένα πακέτα</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Ανανέωση</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Γλώσσα παιχνιδιού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Επαναφορά αφαιρεμένου πακέτου…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Αφαίρεση πακέτου</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Ανάγνωση εγκατεστημένων πακέτων…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Δεν έχουν εγκατασταθεί προσαρμοσμένα πακέτα.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Αφαίρεση του εγκατεστημένου πακέτου;</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Το πακέτο %1 θα μετακινηθεί στα αντίγραφα ασφαλείας. Επανεκκίνησε το παιχνίδι για να εφαρμοστεί η αλλαγή.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Το πακέτο μετακινήθηκε στα αντίγραφα ασφαλείας.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Έλεγχος αριθμού</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Συμφωνεί</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Βρέθηκε πρόβλημα</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Zbudowany plik: </source>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Δεν ήταν δυνατή η αναπαραγωγή του αρχείου.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Κλωνοποιήστε μόνο φωνές για τις οποίες έχετε άδεια.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>Τα βάρη του OmniVoice προορίζονται για μη εμπορική χρήση. Ο tokenizer Higgs Audio 2 έχει ξεχωριστή άδεια.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Έχω άδεια να κλωνοποιήσω αυτή τη φωνή.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Ανάλογα με την κάρτα γραφικών, το πρόγραμμα εγκατάστασης μπορεί να κατεβάσει και πακέτα CUDA ή ROCm.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Επαναρύθμιση OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>Το OmniVoice είναι έτοιμο (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Το πρόγραμμα εγκατάστασης θα κατεβάσει αρκετά GB δεδομένων. Χρειάζεστε επίσης αρκετά GB ελεύθερου χώρου στον δίσκο.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Το Studio θα δημιουργήσει δικό του περιβάλλον Python, θα εγκαταστήσει τα OmniVoice, PyTorch και FFmpeg και θα κατεβάσει τα αρχεία του μοντέλου. Αρκούν τα συνήθη δικαιώματα χρήστη. Μετά την εγκατάσταση, η δημιουργία φωνής λειτουργεί εκτός σύνδεσης.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Εγκατάσταση OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>Η πρώτη εγκατάσταση κατεβάζει αρκετά GB. Στη συνέχεια η δημιουργία φωνής λειτουργεί εκτός σύνδεσης.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>Προετοιμασία του περιβάλλοντος OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>Εγκατάσταση πακέτων OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>Λήψη και έλεγχος του μοντέλου OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>Το OmniVoice είναι έτοιμο.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>Η εγκατάσταση του OmniVoice ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>Δεν ήταν δυνατή η εγκατάσταση του OmniVoice. Μπορείτε να δοκιμάσετε ξανά.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Ακύρωση εγκατάστασης…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>Η εγκατάσταση του OmniVoice εκτελείται ήδη σε άλλο παράθυρο.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — τοπική αφήγηση</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Επιλογή Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Επιλέξτε τον διερμηνευτή Python στον οποίο είναι εγκατεστημένο το OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>Το OmniVoice χρησιμοποιεί ξεχωριστό περιβάλλον Python. Τα βάρη του μοντέλου λαμβάνονται κατά την πρώτη χρήση.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Χρήση εισαγόμενης αφήγησης</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Επιλέχθηκε δείγμα από το εγκατεστημένο παιχνίδι. Ελέγξτε τη μεταγραφή.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Δεν υπάρχει δείγμα για αυτή τη γλώσσα στο προετοιμασμένο παιχνίδι.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Επιλογή ηχογράφησης…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Ηχογράφηση αναφοράς</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Μεταγραφή της ηχογράφησης</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Κείμενο προς εκφώνηση</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Αποθήκευση προφίλ</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Ακρόαση δείγματος</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Δημιουργία για την ερώτηση</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Συμπλήρωση αφήγησης που λείπει (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Η μαζική δημιουργία καλύπτει όλο το έργο στην επιλεγμένη γλώσσα.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Αρχεία ήχου (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Εισαγάγετε μια ερώτηση με αφήγηση στην επιλεγμένη γλώσσα.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Ελέγξτε ότι η μεταγραφή αντιστοιχεί στην ηχογράφηση.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της αφήγησης του παιχνιδιού.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Το προφίλ αποθηκεύτηκε για αυτή τη γλώσσα.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Ακυρώθηκε. Αποθηκεύτηκαν %1 από %2 ηχογραφήσεις.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Αποθηκεύτηκαν %1 από %2 ηχογραφήσεις.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Προσθέστε μια ηχογράφηση αναφοράς και εισαγάγετε τη μεταγραφή της.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της ηχογράφησης αναφοράς.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση του τοπικού προφίλ φωνής.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Δεν βρέθηκε αφήγηση για την επιλεγμένη ερώτηση.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία της τοπικής εργασίας OmniVoice.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>Το OmniVoice δεν μπόρεσε να δημιουργήσει όλες τις ηχογραφήσεις. Ελέγξτε την εγκατάσταση και την ηχογράφηση αναφοράς.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Συμπλήρωση αφήγησης (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Μεγέθυνση μέσων</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Βελτίωση ποιότητας μέσων</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Βελτίωση ποιότητας μέσων…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Μεγεθύνετε εικόνες και βίντεο με τεχνητή νοημοσύνη σε αυτόν τον υπολογιστή. Το Studio αντικαθιστά τα πολυμέσα στις ερωτήσεις σας μετά την επεξεργασία. Μπορείτε να αναιρέσετε τις αλλαγές.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Αυτή η ερώτηση</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Τελευταία εισαγωγή</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Το σύνολο του έργου</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Εύρος</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Εικόνες · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Βίντεο</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Μοντέλο βίντεο</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Μόνο χαμηλή ανάλυση (μεγαλύτερη πλευρά κάτω από 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Λεπτομέρειες επεξεργασίας</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Κλείσιμο</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Επεξεργασία μέσων</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Προσθέστε ή ανακτήστε μια εικόνα ή βίντεο για να βελτιωθεί η ποιότητά τους.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Εικόνες: %1  ·  Βίντεο: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Η επεξεργασία βίντεο απαιτεί FFmpeg και FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN και μοντέλο · περίπου 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>Μοντέλο RealBasicVSR · περίπου 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Το Studio θα κατεβάσει και θα αποθηκεύσει τοπικά τα ακόλουθα στοιχεία.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Κατεβάστε και επεξεργαστείτε</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Ακύρωση</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Ακύρωση…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Επεξεργασία και προετοιμασία μέσων…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Αρχείο %1 από %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Ακυρώθηκε. Οι ερωτήσεις διατήρησαν τα αρχικά μέσα.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Βελτιώθηκαν: %1  ·  Παραλείφθηκαν: %2  ·  Απέτυχαν: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Χαμηλής ανάλυσης · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Έληξε το χρονικό όριο επεξεργασίας των πολυμέσων.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 δεν μπόρεσε να επεξεργαστεί το αρχείο.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του φακέλου του μοντέλου.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Δεν ήταν δυνατή η λήψη ή η επαλήθευση του αρχείου μοντέλου %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία του προσωρινού φακέλου.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>Το RealBasicVSR χρειάζεται να κατεβάσει το μοντέλο του.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της εικόνας.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε μια έγκυρη εικόνα.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Το βίντεο ξεπερνά τα 120 δευτερόλεπτα.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Το βίντεο δεν έχει καρέ για επεξεργασία.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση του RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε όλα τα καρέ του βίντεο.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Το μοντέλο δεν αποθήκευσε έγκυρο βίντεο.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Δεν ήταν δυνατή η δημιουργία φακέλου για τα μεγεθυμένα αρχεία.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της ανάλυσης του αρχείου.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Επιλέξτε Python με PyTorch, NumPy και Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Εγκατάσταση Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση των μεγεθυμένων αρχείων.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Βελτίωση ποιότητας μέσων…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Η μεγέθυνση ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Βελτιωμένα αρχεία: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Χρησιμοποιεί γειτονικά καρέ για να μειώσει το τρεμόπαιγμα. Η επεξεργασία βίντεο συνήθως διαρκεί περισσότερο.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Η αυτόματη ρύθμιση διαθέτεται στο Windows και στο Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Ένας άλλος παράθυρος Studio ρυθμίζει ήδη το RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Εγκατάσταση βιβλιοθηκών επεξεργασίας βίντεο…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>Κάρτα γραφικών AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>Κάρτα γραφικών NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Δεν μπόρεσε να ρυθμιστεί το περιβάλλον του RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>Το RealBasicVSR δεν μπόρεσε να τρέξει στο επιλεγμένο συσκευή.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Λήψη: περίπου %1 · Μέγεθος μετά την εγκατάσταση: περίπου %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Επεξεργαστής (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Επεξεργαστής (CPU) · μικρότερη εγκατάσταση</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Ρύθμιση τοπικού Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Προετοιμασία μοντέλων…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Ομαλότερη κίνηση · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Ελέγχω τις υπάρχουσες υποδομές και την κάρτα γραφικών σας…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Υποδομή RealBasicVSR (Python, PyTorch, NumPy και Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Υποδομή Studio έτοιμη. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Τυπική επιλογή · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Η Studio μπορεί να εγκαταστήσει μια ιδιωτική υποδομή RealBasicVSR σε ένα βήμα.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Συσκευή</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Χρησιμοποιώ την προσωπική μου Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Χρησιμοποιώ την υποδομή OmniVoice. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Διαθέσιμο χώρος απαιτείται κατά την εγκατάσταση: περίπου %1 (%2 διαθέσιμος).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Διαθέσιμο χώρος απαιτείται κατά την εγκατάσταση: περίπου %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Η επιλεγμένη Python δεν μπορεί να τρέξει PyTorch, NumPy και Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Εντοπίστηκε υπάρχουση υποδομή. Συσκευή: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Σαφτίζει κάθε πλαίσιο ανεξάρτητα. Μια καλή αρχική σημείωση.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Δεν υπάρχει αρκετός διαθέσιμος χώρος στο δίσκο για εγκατάσταση.</translation>
         </message>
     </context>
 </TS>

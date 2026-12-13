@@ -149,6 +149,13 @@ void buzz_input_set_phone_release(void (*release)(uint32_t mask,bool offline_onl
 // slots map to P1-P4/P5-P8; the second requires the existing eight-player mode.
 void buzz_input_physical_state(unsigned receiver,uint32_t buttons,bool connected);
 bool buzz_input_physical_connected(unsigned receiver);
+#ifndef _WIN32
+bool buzz_input_receivers_ready();
+#ifdef __ANDROID__
+void buzz_input_usb_host(bool available);
+void buzz_input_usb_visibility(bool visible);
+#endif
+#endif
 uint8_t buzz_input_host_physical_buttons(); // OR of handsets, focused menu navigation only
 // Windows RawInput DualShock 4 / DualSense pads (adapter index 0..3), as
 // XInput-style button bits. They share the four gamepad slots with XInput.

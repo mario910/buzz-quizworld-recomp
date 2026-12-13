@@ -18,6 +18,9 @@ class GeometryPipeline {
     const u128 frame, context;
     const u128 palette_input, skin_input, palette_bytes, blend_flag, position_flag, pipeline;
     const u128 command, output_parameters, flags, range;
+    // The 1.02 driver exchanges the two nonvolatile register assignments.
+    static constexpr unsigned vertex_record_reg = geometry_image_value(102, 101);
+    static constexpr unsigned allocation_reg = geometry_image_value(101, 102);
     GeometryOutputLayout output_layout;
     bool cached_output_layout = false;
 #if !defined(BUZZ_GEOMETRY_LS_DRIVER) || defined(BUZZ_GEOMETRY_HOST_NEON)
@@ -27,6 +30,7 @@ class GeometryPipeline {
 
     void call(buzz_geometry_job_fn fn, uint32_t link)
     {
+        link = geometry_image_value(link, link + 0x10);
         ctx.gpr[0] = spu_link(link);
         const int32_t image = ctx.image_id;
         ++ctx.host_depth;
@@ -37,6 +41,7 @@ class GeometryPipeline {
     }
     template<class Function> void call_native(Function function, uint32_t link)
     {
+        link = geometry_image_value(link, link + 0x10);
         ctx.gpr[0] = spu_link(link);
         const int32_t image = ctx.image_id;
         ++ctx.host_depth;
@@ -57,7 +62,7 @@ class GeometryPipeline {
         ctx.gpr[90] = spu_ai(frame, 0x90);
         ctx.gpr[27] = spu_ls_read128(&ctx, setup.entry.context_lsa + 0x24);
         ctx.gpr[3] = spu_andc(ctx.gpr[15], ctx.gpr[65]);
-        ctx.gpr[4] = ctx.gpr[90]; ctx.gpr[5] = ctx.gpr[100]; ctx.gpr[6] = ctx.gpr[102];
+        ctx.gpr[4] = ctx.gpr[90]; ctx.gpr[5] = ctx.gpr[100]; ctx.gpr[6] = ctx.gpr[vertex_record_reg];
         ctx.gpr[7] = spu_ai(frame, 0x30); ctx.gpr[8] = spu_rotqby(ctx.gpr[27], ctx.gpr[80]);
         ctx.gpr[26] = ctx.gpr[66]; ctx.gpr[26]._u32[0] = 0; store(0x30, ctx.gpr[26]);
         ctx.gpr[12] = spu_il(0); ctx.gpr[13] = spu_cwd(frame, 0);
@@ -65,7 +70,7 @@ class GeometryPipeline {
         ctx.gpr[9] = ctx.gpr[3]; ctx.gpr[18] = spu_cwd(frame, 12);
         ctx.gpr[11] = ctx.gpr[5]; ctx.gpr[15] = spu_cwd(frame, 4);
         ctx.gpr[16] = spu_il(0); ctx.gpr[17] = spu_cbd(frame, 4);
-        ctx.gpr[3] = spu_il(0); ctx.gpr[0] = spu_link(0x20c4); ctx.pc = 0x20c4;
+        ctx.gpr[3] = spu_il(0); ctx.gpr[0] = spu_link(geometry_image_value(0x20c4, 0x20d4)); ctx.pc = ctx.gpr[0]._u32[0];
         ctx.gpr[11] = spu_il(0); ctx.gpr[81] = spu_il(0);
     }
     void decode_attributes()
@@ -142,10 +147,10 @@ class GeometryPipeline {
         // Mode 0 ignores the unused metadata capacity records. Its complete
         // nonvolatile values reduce to these constants/selections.
         ctx.gpr[108] = bytes; ctx.gpr[86] = spu_il(0);
-        ctx.gpr[101] = ctx.gpr[94]; ctx.gpr[81] = spu_il(0);
+        ctx.gpr[allocation_reg] = ctx.gpr[94]; ctx.gpr[81] = spu_il(0);
         const u128 ring = spu_rotqbyi(spu_ls_read128(&ctx, 0x1c0), 8); // 2718
-        ctx.gpr[0] = spu_link(0x21f8); ctx.gpr[3] = ring; ctx.pc = 0x21f8;
-        ctx.gpr[4] = ctx.gpr[101]; ctx.gpr[5] = bytes;
+        ctx.gpr[0] = spu_link(geometry_image_value(0x21f8, 0x2208)); ctx.gpr[3] = ring; ctx.pc = ctx.gpr[0]._u32[0];
+        ctx.gpr[4] = ctx.gpr[allocation_reg]; ctx.gpr[5] = bytes;
         ctx.gpr[7] = ring; ctx.gpr[6] = ctx.gpr[90]; ctx.gpr[3] = context;
         call(functions.allocate_output, 0x2210);
         ctx.gpr[94] = spu_ceqbi(ctx.gpr[3], 0); ctx.gpr[103] = spu_xsbh(ctx.gpr[94]);
@@ -172,7 +177,7 @@ class GeometryPipeline {
         } else
 #endif
         call(functions.emit_vertices, 0x2248);
-        ctx.gpr[3] = context; ctx.gpr[4] = ctx.gpr[90]; ctx.gpr[5] = ctx.gpr[102];
+        ctx.gpr[3] = context; ctx.gpr[4] = ctx.gpr[90]; ctx.gpr[5] = ctx.gpr[vertex_record_reg];
         if (buzz_geometry_job_vertex_enabled()) {
             GeometryVertexPublication plan;
             const bool supported = read_geometry_vertex_publication(ctx, plan, cached_output_layout ? &output_layout : nullptr);
@@ -182,7 +187,7 @@ class GeometryPipeline {
         } else call(functions.put_vertices, 0x2258);
 
         ctx.gpr[100] = spu_xsbh(ctx.gpr[95]);
-        ctx.gpr[102] = spu_shlqbyi(flags, 3); ctx.gpr[10] = spu_andi(ctx.gpr[102], 1);
+        ctx.gpr[vertex_record_reg] = spu_shlqbyi(flags, 3); ctx.gpr[10] = spu_andi(ctx.gpr[vertex_record_reg], 1);
         const u128 vertex_record = load(0x40), index_record = load(0x50), index_count = load(0x30);
         ctx.gpr[3] = context; ctx.gpr[4] = output_parameters; ctx.gpr[5] = ctx.gpr[90];
         ctx.gpr[6] = vertex_record; ctx.gpr[7] = index_record; ctx.gpr[8] = index_count;
@@ -204,7 +209,7 @@ public:
 #endif
         )
         : ctx(ctx), functions(functions), setup(setup), frame(ctx.gpr[1]), context(ctx.gpr[82]),
-          palette_input(ctx.gpr[101]), skin_input(ctx.gpr[99]), palette_bytes(spu_a(ctx.gpr[105], ctx.gpr[106])),
+          palette_input(ctx.gpr[allocation_reg]), skin_input(ctx.gpr[99]), palette_bytes(spu_a(ctx.gpr[105], ctx.gpr[106])),
           blend_flag(ctx.gpr[97]), position_flag(ctx.gpr[98]), pipeline(ctx.gpr[103]),
           command(ctx.gpr[92]), output_parameters(ctx.gpr[96]), flags(ctx.gpr[89]), range(ctx.gpr[91])
 #if !defined(BUZZ_GEOMETRY_LS_DRIVER) || defined(BUZZ_GEOMETRY_HOST_NEON)

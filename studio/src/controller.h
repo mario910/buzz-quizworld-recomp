@@ -1,5 +1,6 @@
 #pragma once
 #include "document.h"
+#include "media_upscale.h"
 #include "pack_builder.h"
 #include <QAbstractListModel>
 #include <QFuture>
@@ -13,6 +14,7 @@
 #include <optional>
 
 namespace studio {
+struct VoiceProfile;
 struct ImportedSection {
     QString game;
     QStringList path;
@@ -73,6 +75,7 @@ class StudioController final : public QObject {
     Q_PROPERTY(int buildProgress READ buildProgress NOTIFY buildProgressChanged)
     Q_PROPERTY(QVariantMap lastBuild READ lastBuild NOTIFY buildProgressChanged)
   public:
+    enum class NarrationScope { Preview, Question, Missing };
     explicit StudioController(QObject *parent = nullptr, const QString &newProjectLanguage = QStringLiteral("pl"));
     ~StudioController() override;
     QAbstractItemModel *questions() { return &filter_; }
@@ -108,7 +111,8 @@ class StudioController final : public QObject {
         return url.isLocalFile() ? url.toLocalFile() : QString();
     }
     Q_INVOKABLE void buildPack(const QVariantMap &options, bool install = false);
-    Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId, bool bundledMods = false);
+    Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
+                                bool replaceInstalled = true, bool bundledMods = false);
     Q_INVOKABLE void cancelBuild();
     Q_INVOKABLE void revealFile(const QUrl &url);
     Q_INVOKABLE void newProject(bool example = false, const QString &exampleLanguage = {});
@@ -164,8 +168,17 @@ class StudioController final : public QObject {
     void cancelSourceMediaRecovery();
     bool sourceMediaRecoveryActive() const { return bool(sourceMediaCancel_); }
     int sourceMediaRecoveryPercent() const { return sourceMediaPercent_; }
+    QVector<studio::UpscaleInput> upscaleSources(studio::UpscaleScope scope, const QString &language = {}) const;
+    bool startMediaUpscale(studio::UpscaleScope scope, const QString &language, const studio::UpscaleOptions &options);
+    void cancelMediaUpscale();
     Q_INVOKABLE void generateAudio(const QUrl &destination, const QString &text, const QString &voice,
                                    int rate);
+    std::optional<studio::Question> omniVoiceQuestion(const QString &language) const;
+    std::optional<studio::Question> omniVoiceSourceQuestion(const QString &language) const;
+    int missingNarrationCount(const QString &language) const;
+    bool startOmniVoice(const QString &language, const studio::VoiceProfile &profile,
+                        NarrationScope scope, const QString &text = {});
+    void cancelOmniVoice();
     Q_INVOKABLE void recover();
     // Remembers the user's PS3 .rap license; returns an error message or empty.
     Q_INVOKABLE QString addLicense(const QString &contentId, const QUrl &rap);
@@ -178,9 +191,14 @@ class StudioController final : public QObject {
     void sourceMediaProgress(int done, int total);
     void sourceMediaRecoveryFinished(const QStringList &errors);
     void sourceMediaRecoveryCancelled();
+    void mediaUpscaleProgress(int done, int total);
+    void mediaUpscaleStage(studio::UpscaleStage stage);
+    void mediaUpscaleFinished(int processed, int skipped, int failed, bool cancelled, const QStringList &errors);
     void currentMusicRecovered(const QString &path);
     void currentNarrationRecovered(const QString &path);
     void currentVideoRecovered(const QString &path);
+    void omniVoiceProgress(int done, int total);
+    void omniVoiceFinished(const QString &preview, int written, int total, bool cancelled, const QStringList &errors);
     void mediaFfmpegRequired();
     void historyChanged();
     void busyChanged();
@@ -210,11 +228,16 @@ class StudioController final : public QObject {
     mutable bool voicesLoaded_ = false;
     std::shared_ptr<std::atomic_bool> buildCancel_;
     std::shared_ptr<std::atomic_bool> sourceMediaCancel_;
+    std::shared_ptr<std::atomic_bool> upscaleCancel_;
+    std::shared_ptr<std::atomic_bool> omniVoiceCancel_;
     int sourceMediaPercent_ = 0;
     int buildProgress_ = 0;
+    QMap<QPair<bool, QString>, QList<QPair<qsizetype, QString>>>
+    upscaleTargets(studio::UpscaleScope scope, const QString &language) const;
     QVariantMap lastBuild_;
     void
     startPackJob(std::function<studio::BuildResult(const studio::pack::Progress &, std::atomic_bool *)> job);
+    void rememberBuildSlots(int number, int categoryBase);
     void notifyContent();
     void setStatus(const QString &text);
     void remember(const QString &path);

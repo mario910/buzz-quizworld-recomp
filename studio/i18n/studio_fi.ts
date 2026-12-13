@@ -1992,8 +1992,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Paketti sisältää liian monta erilaista kysymysvideota.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Paketissa voi olla enintään %1 eri kysymysvideota.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Kysymysvideossa on oltava videoraita, ja sen kesto saa olla enintään 30 sekuntia.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Kysymysvideossa on oltava videoraita, ja sen kesto saa olla enintään %1 sekuntia.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Paketissa on liian monta eri musiikkinäytettä.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Tälle paketille ei ole vapaita luokkatunnuksia.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Tähän kansioon tallennetaan parhaillaan toista pakettia.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Valittu pakettinumero on nyt käytössä. Avaa koonti-ikkuna uudelleen ja valitse vapaa numero.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Tämä paketti on jo asennettu. Valitse toinen numero tai vahvista korvaaminen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Paketin kieltä ja numeroa ei voitu selvittää.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Arkisto käyttää pakettinumeroa %1 ja kuuluu polkuun %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Paketin rekisteröinti ei vastaa numeroa %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Useampi kuin yksi paketti tällä kielellä käyttää numeroa %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Valitse kopion tallennus tai paketin asennus.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Pelin versio</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Tulostehakemisto</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Tallennettujen pakettien kansio</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Pelin ajonaikainen hakemisto — asennusta varten</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Asennus tallentaa paketin ajonaikaiseen hakemistoon ja varmuuskopioi edellisen version.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Tallenna .edat-kopio</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Peruuta</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Rakenna .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Kokoa</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Rakenna ja asenna</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Asenna peliin</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Ohitettiin %1 kysymystä ilman valittua kieltä.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Asennus:</translation>
+            <source>Paczka w grze</source>
+            <translation>Pelin kopio</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Valitse asennettava paketti</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Tallennettu kopio</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Käytä eri numeroa jokaiselle paketille, jonka haluat säilyttää pelissä samalla kielellä.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Paketti %1 on jo asennettu. Asennus korvaa sen ja säilyttää varmuuskopion.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automaattinen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio valitsee ensimmäisen vapaan pakettinumeron.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Valituissa kansioissa ei ole vapaita pakettinumeroita.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Korvataanko asennettu paketti?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Korvaa paketti</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Hallitse asennettuja paketteja…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Asennetut paketit</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Päivitä</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Pelin kieli</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Palauta poistettu paketti…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Poista paketti</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Luetaan asennettuja paketteja…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Mukautettuja paketteja ei ole asennettu.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Poistetaanko asennettu paketti?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Paketti %1 siirretään varmuuskopioihin. Käynnistä peli uudelleen, jotta muutos tulee voimaan.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Paketti siirrettiin varmuuskopioihin.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Numeron tarkistus</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Täsmää</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Ongelma havaittu</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Rakennettu tiedosto: </translation>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Tätä tiedostoa ei voitu toistaa.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Kloonaa vain ääniä, joiden kloonaamiseen sinulla on lupa.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>OmniVoicen mallipainot on tarkoitettu ei-kaupalliseen käyttöön. Higgs Audio 2 -tokenisaattorilla on oma lisenssi.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Minulla on lupa kloonata tämä ääni.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Näytönohjaimesta riippuen asennusohjelma voi ladata myös CUDA- tai ROCm-paketteja.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Määritä OmniVoice uudelleen…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>OmniVoice on valmis (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Asennusohjelma lataa useita gigatavuja tietoja. Tarvitset myös useita gigatavuja vapaata levytilaa.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Studio luo oman Python-ympäristön, asentaa OmniVoicen, PyTorchin ja FFmpegin sekä lataa mallitiedostot. Tavalliset käyttöoikeudet riittävät. Asennuksen jälkeen puhetta voi luoda ilman verkkoyhteyttä.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Asenna OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>Ensimmäinen asennus lataa useita gigatavuja. Sen jälkeen puhetta voi luoda ilman verkkoyhteyttä.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>Valmistellaan OmniVoice-ympäristöä…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>Asennetaan OmniVoice-paketteja…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>Ladataan ja tarkistetaan OmniVoice-mallia…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>OmniVoice on valmis.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>OmniVoicen asennus peruttiin.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>OmniVoicen asennus epäonnistui. Voit yrittää uudelleen.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Perutaan asennusta…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>OmniVoicen asennus on jo käynnissä toisessa ikkunassa.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — paikallinen selostus</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Valitse Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Valitse Python-tulkki, johon OmniVoice on asennettu.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>OmniVoice käyttää erillistä Python-ympäristöä. Mallin painot ladataan ensimmäisellä käyttökerralla.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Käytä tuotua selostusta</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Näyte valittiin asennetusta pelistä. Tarkista litterointi.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Valmistellussa pelissä ei ole näytettä tällä kielellä.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Valitse äänite…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Viiteäänite</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Äänitteen litterointi</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Luettava teksti</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Tallenna profiili</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Kuuntele näyte</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Luo kysymykselle</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Täydennä puuttuva selostus (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Eräajo kattaa koko projektin valitulla kielellä.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Äänitiedostot (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Tuo kysymys, jossa on selostus valitulla kielellä.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Tarkista, että litterointi vastaa äänitettä.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Pelin selostusta ei voitu lukea.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Profiili tallennettiin tälle kielelle.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Peruutettu. Tallennettiin %1/%2 äänitettä.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Tallennettiin %1/%2 äänitettä.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Lisää viiteäänite ja syötä sen litterointi.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Viiteäänitettä ei voitu lukea.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Paikallista ääniprofiilia ei voitu tallentaa.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Valitulle kysymykselle ei löytynyt selostusta.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Paikallista OmniVoice-tehtävää ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>OmniVoicea ei voitu käynnistää.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>OmniVoice ei voinut luoda kaikkia äänitteitä. Tarkista asennus ja viiteäänite.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Täydennä selostus (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Median skaalaus</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Paranna median laatua</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Paranna median laatua…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Suurenna kuvia ja videoita tekoälyllä tässä tietokoneessa. Studio korvaa kysymysten mediatiedostot käsittelyn jälkeen. Voit kumota muutokset.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Tämä kysymys</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Viimeisin tuonti</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Koko projekti</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Laajuus</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Kuvat · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videot</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Videomalli</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Vain pieni resoluutio (pidempi sivu alle 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Käsittelyn tiedot</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Sulje</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Käsittele mediat</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Lisää tai palauta kuva tai video, jonka laatua haluat parantaa.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Kuvat: %1  ·  Videot: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Videoiden käsittely vaatii FFmpegin ja FFproben.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN ja malli · noin 46 Mt</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR-malli · noin 148 Mt</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio lataa seuraavat osat ja tallentaa ne paikallisesti.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Lataa ja käsittele</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Peruuta</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Peruutetaan…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Valmistellaan ja käsitellään mediatiedostoja…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Tiedosto %1/%2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Peruutettu. Kysymysten alkuperäiset mediat säilyvät.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Parannettu: %1  ·  Ohitettu: %2  ·  Epäonnistui: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Pieni resoluutio · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Ohjelmaa %1 ei voitu käynnistää.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Median käsittelyn aikaraja ylittyi.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 ei voinut käsitellä tiedostoa.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Mallikansiota ei voitu luoda.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Mallitiedostoa %1 ei voitu ladata tai tarkistaa.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Väliaikaista kansiota ei voitu luoda.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR-malli on ladattava.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Kuvaa ei voitu lukea.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Malli ei tallentanut kelvollista kuvaa.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Video on yli 120 sekuntia pitkä.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Videossa ei ole käsiteltäviä ruutuja.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>RealBasicVSR:ää ei voitu käynnistää.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Malli ei tallentanut kaikkia videoruutuja.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Malli ei tallentanut kelvollista videota.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Skaalattujen mediatiedostojen kansiota ei voitu luoda.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Tiedoston resoluutiota ei voitu lukea.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Valitse Python-ympäristö, jossa on PyTorch, NumPy ja Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Asenna Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Skaalattuja mediatiedostoja ei voitu tallentaa.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Parannetaan median laatua…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Median skaalaus peruutettiin.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Parannettuja tiedostoja: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Hyödyntää vierekkäisiä videoruutuja välkynnän vähentämiseksi. Videoiden käsittely vie yleensä enemmän aikaa.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automaattinen asennus on käytettävissä 64-bittisessä Windowsissa ja Linuxissa.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Toinen Studio-ikkuna asentaa jo RealBasicVSR-ympäristöä.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Asennetaan videonkäsittelykirjastoja…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD-näytönohjain</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA-näytönohjain</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>RealBasicVSR-ympäristöä ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR:ää ei voitu käynnistää valitulla laitteella.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Ladattavaa noin %1 · Koko asennettuna noin %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Suoritin (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Suoritin (CPU) · pienempi asennus</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Valmistellaan paikallista Pythonia…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Valmistellaan malleja…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Tasaisempi liike · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Tarkistetaan valmiit ympäristöt ja näytönohjain…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>RealBasicVSR-ympäristö (Python, PyTorch, NumPy ja Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Studion ympäristö on valmis. Laite: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Vakio · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio voi asentaa oman RealBasicVSR-ympäristön yhdellä napsautuksella.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Laite</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Käytä omaa Pythonia…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Käytetään OmniVoicen ympäristöä. Laite: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Vapaata tilaa tarvitaan asennuksen aikana noin %1 (vapaana %2).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Vapaata tilaa tarvitaan asennuksen aikana noin %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Valittu Python ei pysty käyttämään PyTorchia, NumPyä ja Pillow'ta.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Valmis ympäristö löytyi. Laite: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Terävöittää jokaisen videoruudun erikseen. Hyvä valinta alkuun.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Asennukselle ei ole riittävästi vapaata levytilaa.</translation>
         </message>
     </context>
 </TS>

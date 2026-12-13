@@ -106,7 +106,7 @@ inline bool read_geometry_command_publication(const spu_context& ctx, GeometryCo
     for (unsigned a = 0; a < 4; ++a) for (unsigned b = a + 1; b < 4; ++b)
         if (sizes[a] && sizes[b] && geometry_output_overlap(begins[a], sizes[a], begins[b], sizes[b])) return reject("overlapping command/state spans");
     static constexpr uint8_t shift[] = {12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27};
-    if (memcmp(ctx.ls + 0xcea0, shift, 16)) return reject("unreviewed shift mask");
+    if (memcmp(ctx.ls + geometry_table_lsa(0xcea0), shift, 16)) return reject("unreviewed shift mask");
     if (forecast && p.count == 1) {
         const unsigned semaphore = geometry_job_be32(ctx.ls + p.records + 16) ? 16 : 0;
         if (forecast->raw_end == p.cursor + semaphore && forecast->relocated_end >= forecast->raw_end &&
@@ -203,7 +203,7 @@ inline void publish_geometry_commands(spu_context& ctx, const GeometryCommandPub
     r[7] = spu_il(0); r[16] = geometry_output_quad(ctx, p.record); r[5] = spu_rotqby(r[16], r[18]);
     r[27] = spu_sf(r[5], r[8]);
     if (r[27]._u32[0]) {
-        r[17] = spu_il(0); r[20] = spu_andi(r[27], -4); r[24] = geometry_output_quad(ctx, 0xcea0);
+        r[17] = spu_il(0); r[20] = spu_andi(r[27], -4); r[24] = geometry_output_quad(ctx, geometry_table_lsa(0xcea0));
         r[37] = spu_ila(0x10203); r[21] = spu_fsmbi(0xfff); r[31] = spu_ilhu(0xe003);
         r[9] = r[5]; r[28] = r[27]; r[12] = r[17]; r[31] = spu_iohl(r[31], 0xffff);
         r[11] = r[17]; r[25] = spu_il(8188); r[16] = r[17];
@@ -269,11 +269,11 @@ inline void publish_geometry_commands(spu_context& ctx, const GeometryCommandPub
     r[47] = spu_ceqbi(r[12], 0); r[46] = spu_andi(r[12], 255); r[45] = spu_xsbh(r[47]);
     r[43] = spu_shli(r[46], 4); r[44] = spu_ceqhi(r[45], 0); r[42] = spu_fsm(r[44]);
     r[9] = spu_selb(r[41], r[43], r[42]); r[7] = buzz_geometry_job_rdch(&ctx, SPU_RdMachStat);
-    ctx.int_enable = 0; r[2] = spu_ai(spu_link(0x2960), 8);
+    ctx.int_enable = 0; r[2] = spu_ai(spu_link(geometry_image_value(0x2960, 0x2970)), 8);
     r[22] = geometry_output_quad(ctx, p.record); r[20] = spu_rotqby(r[22], r[18]);
     buzz_geometry_job_wrch(&ctx, MFC_LSA, r[20]); r[40] = r[29]; buzz_geometry_job_wrch(&ctx, MFC_EAL, r[40]);
     buzz_geometry_job_wrch(&ctx, MFC_Size, r[9]); r[39] = geometry_output_quad(ctx, p.context + 0x150);
     buzz_geometry_job_wrch(&ctx, MFC_TagID, r[39]); r[5] = spu_il(34); buzz_geometry_job_wrch(&ctx, MFC_Cmd, r[5]);
-    r[30] = spu_andi(r[7], 1); r[29] = spu_ceqbi(r[30], 0); r[18] = spu_xsbh(r[29]); r[2] = spu_ai(spu_link(0x29a0), 8);
+    r[30] = spu_andi(r[7], 1); r[29] = spu_ceqbi(r[30], 0); r[18] = spu_xsbh(r[29]); r[2] = spu_ai(spu_link(geometry_image_value(0x29a0, 0x29b0)), 8);
 }
 } // namespace buzz

@@ -28,7 +28,7 @@ categories = [
 info = clu.call_script([(("AddPackInfo",), [100, "PACK0100", "PackTitlePk100Pack",
     "PackDescPk100Pack", "p100PackGame1p", "p100PackGame4p", "p100PackGame8p"])])
 header = bytearray(2048)
-for index, value in {0:1, 4:640, 5:368, 6:640*368, 7:25000, 9:0x50, 12:10240, 13:1}.items():
+for index, value in {0:1, 4:640, 5:368, 6:640*368, 7:25000, 9:0x50, 10:2048, 11:2048, 12:10240, 13:1}.items():
     struct.pack_into('>I',header,index*4,value)
 header[64:72] = b'SDIVIDEO'
 struct.pack_into('>I',header,0x50,8192)

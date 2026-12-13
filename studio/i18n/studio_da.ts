@@ -1992,8 +1992,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Pakken indeholder for mange forskellige spørgsmålsvideoer.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>En pakke kan højst indeholde %1 forskellige spørgsmålsvideoer.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>En spørgsmålsvideo skal indeholde et videospor og må højst vare 30 sekunder.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>En spørgsmålsvideo skal indeholde et videospor og må højst vare %1 sekunder.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Pakken indeholder for mange forskellige musikklip.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Der er ingen ledige kategori-id'er til denne pakke.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>En anden pakke er ved at blive gemt i denne mappe.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Det valgte pakkenummer er nu i brug. Åbn byggevinduet igen for at vælge et ledigt nummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Pakken er allerede installeret. Vælg et andet nummer, eller bekræft erstatningen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Pakkens sprog og nummer kunne ikke bestemmes.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Arkivet bruger pakkenummer %1 og hører til på stien %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Pakkens registrering stemmer ikke med nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Flere pakker på dette sprog bruger nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Vælg at gemme en kopi eller installere pakken.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Spilversion</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Outputmappe</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Mappe til gemte pakker</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Spillets runtime — til installation</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Installationen gemmer pakken i runtime og sikkerhedskopierer den tidligere version.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Gem en .edat-kopi</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Annuller</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Byg .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Byg</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Byg og installer</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Installer i spillet</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Sprang %1 spørgsmål uden det valgte sprog over.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Installation:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopi i spillet</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Vælg en pakke, der skal installeres</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Gemt kopi</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Brug et andet nummer til hver pakke, du vil beholde i spillet på samme sprog.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Pakken %1 er allerede installeret. Installationen erstatter den og gemmer en sikkerhedskopi.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatisk</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio vælger det første ledige pakkenummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Der er intet ledigt pakkenummer i de valgte mapper.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Erstat den installerede pakke?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Erstat pakke</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Administrer installerede pakker…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Installerede pakker</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Opdater</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Spilsprog</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Gendan fjernet pakke…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Fjern pakke</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Læser installerede pakker…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Der er ingen brugerdefinerede pakker installeret.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Fjern den installerede pakke?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Pakken %1 flyttes til sikkerhedskopierne. Genstart spillet for at se ændringen.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Pakken er flyttet til sikkerhedskopierne.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Nummerkontrol</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Stemmer</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Problem fundet</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Bygget fil: </translation>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Filen kunne ikke afspilles.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Klon kun stemmer, du har tilladelse til at klone.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>OmniVoice-modellens vægte er til ikke-kommerciel brug. Higgs Audio 2-tokenizeren har en separat licens.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Jeg har tilladelse til at klone denne stemme.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Afhængigt af grafikkortet kan installationsprogrammet også hente CUDA- eller ROCm-pakker.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Konfigurer OmniVoice igen…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>OmniVoice er klar (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Installationsprogrammet henter flere GB data. Du skal også have flere GB ledig diskplads.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Studio opretter sit eget Python-miljø, installerer OmniVoice, PyTorch og FFmpeg og henter modelfilerne. Almindelige brugerrettigheder er tilstrækkelige. Efter installationen kan du generere tale offline.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Installer OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>Første installation henter flere GB. Derefter kan tale genereres offline.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>Klargør OmniVoice-miljøet…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>Installerer OmniVoice-pakker…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>Henter og kontrollerer OmniVoice-modellen…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>OmniVoice er klar.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>Installationen af OmniVoice blev annulleret.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>Kunne ikke installere OmniVoice. Du kan prøve igen.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Annullerer installationen…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>OmniVoice installeres allerede i et andet vindue.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — lokal oplæsning</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Vælg Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Vælg Python-fortolkeren med OmniVoice installeret.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>OmniVoice bruger et separat Python-miljø. Modellens vægte hentes ved første brug.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Brug importeret oplæsning</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Prøven blev valgt fra det installerede spil. Kontrollér transskriptionen.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Der er ingen prøve på dette sprog i det klargjorte spil.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Vælg optagelse…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Referenceoptagelse</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Transskription af optagelsen</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Tekst til oplæsning</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Gem profil</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Lyt til prøve</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Generér til spørgsmålet</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Udfyld manglende oplæsning (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Generering omfatter hele projektet på det valgte sprog.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Lydfiler (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Importér et spørgsmål med oplæsning på det valgte sprog.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Kontrollér, at transskriptionen svarer til optagelsen.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Kunne ikke læse spillets oplæsning.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Profilen er gemt for dette sprog.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Annulleret. %1 af %2 optagelser gemt.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>%1 af %2 optagelser gemt.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Tilføj en referenceoptagelse, og indtast dens transskription.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Kunne ikke læse referenceoptagelsen.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Kunne ikke gemme den lokale stemmeprofil.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Der blev ikke fundet oplæsning til det valgte spørgsmål.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Kunne ikke forberede den lokale OmniVoice-opgave.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>Kunne ikke starte OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>OmniVoice kunne ikke generere alle optagelser. Kontrollér installationen og referenceoptagelsen.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Udfyld oplæsning (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Medieopskalering</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Forbedr mediekvalitet</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Forbedr mediekvalitet…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Upskal billeder og videoer med AI på denne computer. Studio erstatter mediet i dine spørgsmål, når behandlingen er færdig. Du kan angre ændringerne.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Dette spørgsmål</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Sidste import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Hele projektet</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Omfang</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Billeder · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videoer</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Videomodel</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Kun lav opløsning (længste side under 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Behandlingsdetaljer</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Luk</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Behandl medier</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Tilføj eller gendan et billede eller video for at forbedre dets kvalitet.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Billeder: %1  ·  Videoer: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Video-behandling kræver FFmpeg og FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN og model · omkring 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR-model · ca. 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio vil downloade og gemme følgende komponenter lokalt.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Download og behandle</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Annullér</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Annullerer…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Forbereder og behandler medier…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Fil %1 af %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Afbrudt. Spørgsmålene beholdt deres oprindelige medier.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Forbedret: %1  ·  Springet over: %2  ·  Fejlet: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Lav opløsning · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Kunne ikke starte %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Tidsgrænsen for mediebehandlingen blev overskredet.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 kunne ikke behandle filen.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Kunne ikke oprette modelmappen.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Kunne ikke downloade eller verificere modelfilen %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Kunne ikke oprette midlertidig mappe.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR-modellen skal downloades.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Kunne ikke læse billedet.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Modellen kunne ikke gemme et gyldigt billede.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Videoen overstiger 120 sekunder.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Videoen har ingen billeder, der kan behandles.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Kunne ikke starte RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Modellen gemte ikke alle videobilleder.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Modellen gemte ikke en gyldig video.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Kunne ikke oprette mappen til opskalerede medier.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Kunne ikke læse filens oppløsning.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Vælg Python med PyTorch, NumPy og Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Installer Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Kunne ikke gemme opskalerede medier.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Forbedring af mediekvalitet…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Medieopskalering afbrudt.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Forbedrede filer: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Bruger nabonnende rammer for at reducere flim. Videoafvikling tager ofte længere tid.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatisk opstilling er tilgængelig på Windows og Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>En anden Studio-vindue er allerede i opstilling af RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Installerer videoafviklingsbiblioteker…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD-grafikkort</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA-grafikkort</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Kunne ikke opstille RealBasicVSR-omgivelserne.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR kunne ikke køre på det valgte enhed.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Download: omkring %1 · Installeret størrelse: omkring %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Processor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Processor (CPU) · mindre installation</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Opstiller lokal Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Forbereder modeller…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Mere jævn bevægelse · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Tjekker eksisterende miljøer og din grafik-kort …</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>RealBasicVSR miljø (Python, PyTorch, NumPy og Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Studio-miljø klart. Enhed: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio kan installere et privat RealBasicVSR-miljø på én gang.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Enhedsenhed</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Brug min egen Python …</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Bruger OmniVoice-miljø. Enhed: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Ledig plads nødvendig under installation: ca. %1 (%2 tilgængelig).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Ledig plads nødvendig under installation: ca. %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Den valgte Python kan ikke køre PyTorch, NumPy og Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Eksisterende miljø detekteret. Enhed: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Skærper hver frame individuelt. Et godt startpunkt.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Der er ikke nok ledig diskplads til installation.</translation>
         </message>
     </context>
 </TS>

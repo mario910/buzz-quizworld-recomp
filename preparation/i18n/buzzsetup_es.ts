@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Mostrar archivos del juego</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Mostrar registro de actividad</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (incompleto)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>falta</translation>
         </message>
@@ -229,9 +237,9 @@ Instala el cargador de Vulkan y un controlador compatible para tu GPU.</translat
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Mueve la carpeta dist existente para preparar otra copia.</translation>
+Mueve la carpeta del juego existente para preparar otra copia.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Mueve la carpeta dist existente para preparar otra copia.</translation>
             <translation>Elige tu copia del código fuente e inicializa sus submódulos en Opciones avanzadas.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Aparta la carpeta dist incompleta antes de preparar otra copia.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Mueve la carpeta del juego incompleta antes de preparar otra copia.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Código fuente %5 | entorno Python local %6 | cargador de Vulkan %7</translation
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Instala el controlador con Vulkan del fabricante de tu GPU y vuelve a comprobar.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-En Visual Studio Installer, selecciona Desarrollo para el escritorio con C++ y un Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Extrae el ZIP completo de BuzzPrepare antes de ejecutarlo.</translation>
             <translation>Extrae todo el ZIP de BuzzPrepare en una carpeta con permiso de escritura y vuelve a abrir BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Faltan C++ Build Tools o el Windows SDK. En Visual Studio Installer, selecciona Desarrollo para el escritorio con C++ e incluye un Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>En el instalador de Visual Studio 2022, abre «Componentes individuales» y selecciona las herramientas de compilación MSVC v143 para x64/x86 y un SDK de Windows 10 u 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -528,8 +530,32 @@ Extrae el ZIP completo de BuzzPrepare antes de ejecutarlo.</translation>
             <translation>Actualizaciones de PS3 (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Déjalo vacío para el disco original 1.00</translation>
+            <source>Install game update 1.02</source>
+            <translation>Instalar la actualización 1.02 del juego</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>PKG, EBOOT.BIN o EBOOT.elf de la actualización 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Comprobar disco y descargar 1.02</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Primero elige el disco del juego.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>BuzzSetup instalará las dependencias de compilación locales antes de la descarga.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Elige un archivo válido de la actualización 1.02 o desactiva la actualización para usar la versión original del disco.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Comprobando el disco y descargando la actualización 1.02…</translation>
         </message>
         <message>
             <source>Resume session</source>
@@ -650,6 +676,14 @@ Extrae el ZIP completo de BuzzPrepare antes de ejecutarlo.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Escribe tus propias preguntas e instálalas como pack de quiz para este juego.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Abrir carpeta de registros</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>No se pudo abrir la carpeta de registros.</translation>
         </message>
         <message>
             <source>Open game folder</source>

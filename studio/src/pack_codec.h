@@ -40,9 +40,19 @@ struct Category {
     QString name, key;
 };
 QVector<Category> readCategories(const QByteArray &bytes);
-inline constexpr int FirstMovieAsset = 20000, MovieAssetsPerPack = 512;
-inline constexpr int FirstMusicAsset = FirstMovieAsset + (10000 - 101) * MovieAssetsPerPack;
+inline constexpr int FirstMovieAsset = 20000, LegacyMovieAssetsPerPack = 512, MovieAssetsPerPack = 2048;
+inline constexpr int CustomPackSlots = 10000 - 101;
+inline constexpr int FirstMusicAsset = FirstMovieAsset + CustomPackSlots * LegacyMovieAssetsPerPack;
 inline constexpr int MusicAssetsPerPack = 65536;
+// Keep existing movie and music asset IDs stable across installed packs.
+inline constexpr int FirstExtendedMovieAsset = FirstMusicAsset + CustomPackSlots * MusicAssetsPerPack;
+inline constexpr int movieAssetId(int pack, int index) {
+    const int packIndex = pack - 101;
+    if (index < LegacyMovieAssetsPerPack)
+        return FirstMovieAsset + packIndex * LegacyMovieAssetsPerPack + index;
+    return FirstExtendedMovieAsset + packIndex * (MovieAssetsPerPack - LegacyMovieAssetsPerPack) +
+           index - LegacyMovieAssetsPerPack;
+}
 struct RoundQuestion {
     quint32 id = 0, speech = 0;
     QString text, topic;

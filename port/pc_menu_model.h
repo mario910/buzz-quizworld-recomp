@@ -5,9 +5,9 @@
 #include "buzzer_input.h"
 namespace buzz_pc {
 enum class MenuAction {toggle,up,down,left,right,accept,back};
-enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats};
-enum class MenuTab {general,display,graphics,controllers,phones,count};
-inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones"};
+enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats,trophies};
+enum class MenuTab {general,display,graphics,controllers,phones,trophies,count};
+inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones","Trophies"};
 // Same five colours for physical handsets and configured keyboard buzzers.
 inline MenuAction buzzer_menu_action(unsigned button){
     return button==1?MenuAction::accept:button==2?MenuAction::left:
@@ -37,21 +37,21 @@ public:
 };
 // Settings page rows. Display (window/swapchain) size and the internal
 // render resolution are separate rows: one is live, one needs a restart.
-enum SettingsRow {row_volume,row_frame_lock,row_performance_overlay,row_display_mode,row_window_size,row_render_scale,row_upscaler,row_sharpness,row_texture_replace,row_texture_dump,row_texture_auto,row_studio_reflections,row_studio_bloom,row_studio_audience,row_offline,
+enum SettingsRow {row_volume,row_frame_lock,row_performance_overlay,row_display_mode,row_window_size,row_aspect_ratio,row_render_scale,row_upscaler,row_sharpness,row_texture_replace,row_texture_dump,row_texture_auto,row_studio_reflections,row_studio_bloom,row_studio_audience,row_offline,
+    // Android only: the GPU driver belongs with the graphics settings.
+    row_gpu_driver,row_gpu_install,row_gpu_remove,
     row_save,row_return,row_quit,row_settings_count};
-// Cycle a window size through Default (0x0), the presets and, when the
-// current size is none of those, that custom size kept in its place.
-inline Size next_window_size(Size current,int direction){
-    constexpr int presets=int(sizeof(window_presets)/sizeof(window_presets[0]));
-    int index=-1;bool custom=current.width!=0;
-    if(!current.width)index=0;
-    for(int i=0;i<presets;++i)if(window_presets[i].width==current.width&&window_presets[i].height==current.height){index=i+1;custom=false;}
-    const int count=presets+1+(custom?1:0);
-    if(index<0)index=presets+1; // the custom entry sits last
+// Cycle a window size through Default (0x0), the presets of the chosen aspect
+// ratio and, when the current size is none of those, that size kept in its
+// place (a custom size, or a preset of another shape).
+inline Size next_window_size(Size current,int direction,AspectRatio aspect=AspectRatio::wide16x9){
+    Size list[1+sizeof(window_presets)/sizeof(window_presets[0])+1]{};int count=1;
+    for(auto p:window_presets)if(size_aspect_ratio(p)==aspect)list[count++]=p;
+    int index=-1;
+    for(int i=0;i<count;++i)if(list[i].width==current.width&&list[i].height==current.height)index=i;
+    if(index<0){list[count]=current;index=count++;} // the extra entry sits last
     index=((index+direction)%count+count)%count;
-    if(index==0)return {0,0};
-    if(index<=presets)return window_presets[index-1];
-    return current;
+    return list[index];
 }
 inline unsigned next_render_scale(unsigned current,int direction){
     constexpr int presets=int(sizeof(render_scale_presets)/sizeof(render_scale_presets[0]));
@@ -62,36 +62,46 @@ inline unsigned next_render_scale(unsigned current,int direction){
 }
 class MenuModel {
     bool studio_controls_;
+    int trophy_count_;
+    bool mobile_; // Android: no window rows or texture folders; GPU driver rows
     bool opened_=false;
     MenuPage page_=MenuPage::settings;
     MenuTab tab_=MenuTab::general;
     int selection_=0;
     bool tabs_focused_=false;
     inline static constexpr SettingsRow general_rows_[]={row_volume,row_frame_lock,row_performance_overlay,row_offline};
-    inline static constexpr SettingsRow display_rows_[]={row_display_mode,row_window_size,row_render_scale,row_upscaler,row_sharpness};
+    inline static constexpr SettingsRow display_rows_[]={row_display_mode,row_window_size,row_aspect_ratio,row_render_scale,row_upscaler,row_sharpness};
     inline static constexpr SettingsRow graphics_rows_[]={row_texture_replace,row_texture_dump,row_texture_auto,row_studio_reflections,row_studio_bloom,row_studio_audience};
+    inline static constexpr SettingsRow mobile_display_rows_[]={row_render_scale,row_upscaler,row_sharpness};
+    inline static constexpr SettingsRow mobile_graphics_rows_[]={row_gpu_driver,row_gpu_install,row_gpu_remove,row_studio_reflections,row_studio_bloom,row_studio_audience};
 public:
-    explicit MenuModel(bool studio_controls):studio_controls_(studio_controls) {}
+    explicit MenuModel(bool studio_controls,int trophy_count=0,bool mobile=false)
+        :studio_controls_(studio_controls),trophy_count_(trophy_count),mobile_(mobile) {}
+    bool mobile()const{return mobile_;}
     bool open()const{return opened_;}
     MenuPage page()const{return page_;}
     MenuTab tab()const{return tab_;}
-    bool root()const{return page_==MenuPage::settings||page_==MenuPage::controllers||page_==MenuPage::phones;}
+    bool root()const{return page_==MenuPage::settings||page_==MenuPage::controllers||page_==MenuPage::phones||page_==MenuPage::trophies;}
     bool tabs_focused()const{return tabs_focused_;}
     void focus_tabs(){tabs_focused_=true;}
     void enter_options(){tabs_focused_=false;selection_=0;}
     void set_tab(MenuTab tab){
-        tab_=tab;page_=tab==MenuTab::controllers?MenuPage::controllers:tab==MenuTab::phones?MenuPage::phones:MenuPage::settings;
+        tab_=tab;page_=tab==MenuTab::controllers?MenuPage::controllers:tab==MenuTab::phones?MenuPage::phones:
+            tab==MenuTab::trophies?MenuPage::trophies:MenuPage::settings;
         selection_=0;tabs_focused_=true;
     }
+    int tab_count()const{return trophy_count_?int(MenuTab::count):int(MenuTab::trophies);}
     void cycle_tab(int direction){
-        set_tab(MenuTab((int(tab_)+direction+int(MenuTab::count))%int(MenuTab::count)));
+        set_tab(MenuTab((int(tab_)+direction+tab_count())%tab_count()));
     }
     int selection()const{return selection_;}
     int option_rows()const{
-        if(page_==MenuPage::settings)return tab_==MenuTab::display?5:tab_==MenuTab::graphics?(studio_controls_?6:3):4;
-        return page_==MenuPage::controllers?4:page_==MenuPage::phones?5:
+        if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:6):tab_==MenuTab::graphics?(studio_controls_?6:3):4;
+        if(page_==MenuPage::trophies)return trophy_count_;
+        // Mobile: Controls adds the on-screen buzzer row, Quit adds Restart.
+        return page_==MenuPage::controllers?(mobile_?5:4):page_==MenuPage::phones?5:
             page_==MenuPage::bindings?8:
-            page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:2;
+            page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:3;
     }
     int rows()const{return option_rows()+(root()?3:0);}
     // Stable setting/action IDs are separate from the short visible row index.
@@ -100,11 +110,12 @@ public:
         if(root()&&row>=option_rows())return row_save+(row-option_rows());
         if(page_!=MenuPage::settings)return -1;
         if(row<0||row>=option_rows())return -1;
+        if(mobile_)return tab_==MenuTab::display?mobile_display_rows_[row]:tab_==MenuTab::graphics?mobile_graphics_rows_[row]:general_rows_[row];
         return tab_==MenuTab::display?display_rows_[row]:tab_==MenuTab::graphics?graphics_rows_[row]:general_rows_[row];
     }
     void select(int row){selection_=std::clamp(row,0,rows()-1);tabs_focused_=false;}
     void select_setting(SettingsRow setting){
-        for(int tab=0;tab<int(MenuTab::count);++tab){
+        for(int tab=0;tab<tab_count();++tab){
             set_tab(MenuTab(tab));
             for(int row=0;row<rows();++row)if(setting_row(row)==setting){select(row);return;}
         }

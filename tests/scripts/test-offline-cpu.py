@@ -19,10 +19,10 @@ def main():
     parser.add_argument('--corpus', type=Path, help='Complete private image41 capture directory')
     parser.add_argument('--remap-corpus', type=Path, help='Private stream of 10000 RSX remap inputs')
     parser.add_argument('--zlib', type=Path, help='ARM64 Linux libz.a, required with --arm64 --corpus')
-    parser.add_argument('--image39-request-corpus', type=Path, help='Private B39REQ01 descriptor-request captures')
+    parser.add_argument('--image39-request-corpus', type=Path, help='Directory of B39REQ01 captures or a raw C0BC image for synthetic comparisons')
     parser.add_argument('--image39-bounds-corpus', action='append', default=[], type=Path,
                         help='Private Stage F k3 bounds captures; repeat for multiple directories')
-    parser.add_argument('--image39-source', type=Path, help='Original pinned EU100 C0BC translation unit')
+    parser.add_argument('--image39-source', type=Path, help='Original pinned disc or 1.02 C0BC translation unit')
     args = parser.parse_args()
     if (args.image39_request_corpus or args.image39_bounds_corpus) and not args.image39_source:
         parser.error('Image39 captures require --image39-source')
@@ -44,6 +44,9 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='buzz-offline-cpu-') as temp:
         out = Path(temp)
+        permute_flags = [] if args.arm64 else ['-mssse3', '-msse4.1']
+        run([prefix+'g++', '-O2', '-std=c++17', *permute_flags, 'tests/ppu-permute-test.cpp', '-o', out/'permute'])
+        run([*runner, out/'permute'])
         run([prefix+'gcc', '-O2', '-std=gnu17', '-ffunction-sections', '-fdata-sections', *includes,
              'tests/renderer-texture-snapshot-test.c', 'ps3recomp/libs/video/rsx_dispatch.c',
              '-Wl,--gc-sections', '-lm', '-pthread', '-o', out/'texture-snapshot'])
@@ -83,6 +86,7 @@ def main():
                  'tests/image39-descriptor-request-test.cpp', '-o', out/'image39-request'])
             run([*runner, out/'image39-request', args.image39_request_corpus.resolve()])
         for source, name in [('geometry-bounded-position-test.cpp', 'position'),
+                             ('geometry-blend-layout-test.cpp', 'blend-layout'),
                              ('geometry-channel-setup-test.cpp', 'channel-setup'),
                              ('geometry-strict-projection-test.cpp', 'strict-projection'),
                              ('geometry-object-directions-test.cpp', 'directions'),

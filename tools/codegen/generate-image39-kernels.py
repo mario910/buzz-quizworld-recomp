@@ -5,7 +5,7 @@ output, analysis/native-image39/spu_recomp.c). Leaf kernels:
   0x05D0/0x05C0, loop 0x0760/0x0750: fma/fm/shift-heavy arithmetic leaf.
           Job share must be measured on the selected workload; it is not a
           fixed property of this source. The optional native bounds driver
-          admits only the pinned EU 1.00 caller and disjoint bounded inputs.
+          checks the pinned caller and bounded, disjoint inputs for each layout.
 For each, the lifted body is kept as `..._reference` and a wrapper under the
 original name calls buzz_stagef_run(ctx, reference, native, kernel). The
 hook (port/native_image39_kernels.h) is included into this translation unit.
@@ -48,7 +48,7 @@ for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
         raise SystemExit(f"0x{pc} has side effects beyond LS and registers")
     wrapper = ""
     if not included:
-        bounds_profile = 100 if pc == "05C0" else 0
+        bounds_profile = 100 if pc == "05C0" else 102
         wrapper += f'\n#define BUZZ_IMAGE39_BOUNDS_PROFILE {bounds_profile}\n#include "{header}"\n'
         wrapper += ("extern void buzz_stagef_run(spu_context* ctx, void (*reference)(spu_context*),\n"
                     "                            int (*native)(spu_context*), int kernel);\n"
@@ -61,10 +61,14 @@ for pc, native, kernel in sorted(KERNELS, key=lambda k: int(k[0], 16)):
 """
     source = (source[:match.start()] + f"void {name}_reference(spu_context* ctx) {{"
               + body + "\n}\n" + wrapper + source[body_end + 2:])
-# Native command writers (port/native_image39_cmd.h), EU 1.00 only. The
-# lifted entry chunk is kept as _reference; its tail chunks are unchanged.
-SEMANTIC = (("0E10", "buzz_i39_native_0e10"), ("3470", "buzz_i39_native_3470"), ("3530", "buzz_i39_native_3530"),
-            ("3768", "buzz_i39_native_3768"), ("3838", "buzz_i39_native_3838"), ("4308", "buzz_i39_native_4308")) if pc == "05C0" else ()
+# The update keeps the command formats and relinks their LS globals and calls.
+# Preserve each original entry as the fallback for unadmitted contexts.
+writers = (
+    ("0E10", "0E20"), ("3470", "3438"), ("3530", "34F8"),
+    ("3768", "3738"), ("3838", "3808"), ("4308", "42A8"),
+)
+SEMANTIC = [(update if bounds_profile == 102 else disc, "buzz_i39_native_" + disc.lower())
+            for disc, update in writers]
 for spc, native in SEMANTIC:
     name = PREFIX + spc
     match = re.search(rf"(?m)^void {name}\(spu_context\* ctx\) \{{", source)

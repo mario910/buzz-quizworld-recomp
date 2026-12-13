@@ -9,7 +9,7 @@
 #define BUZZ_IMAGE39_NATIVE_REQUEST 0
 #endif
 
-#if BUZZ_IMAGE39_NATIVE_REQUEST && BUZZ_IMAGE39_REQUEST_PROFILE == 100
+#if BUZZ_IMAGE39_NATIVE_REQUEST && (BUZZ_IMAGE39_REQUEST_PROFILE == 100 || BUZZ_IMAGE39_REQUEST_PROFILE == 102)
 #include "spu_pure_loop.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +18,11 @@
 #include <immintrin.h>
 #endif
 
+#if BUZZ_IMAGE39_REQUEST_PROFILE == 102
+enum { request_shuffle = 0x5D10, request_dma_pc = 0x3A80 };
+#else
+enum { request_shuffle = 0x5D90, request_dma_pc = 0x3AB0 };
+#endif
 int buzz_image39_request_mode = 1;
 static int buzz_image39_request_stats;
 static unsigned long long buzz_image39_request_calls, buzz_image39_request_native;
@@ -43,8 +48,8 @@ __attribute__((constructor)) static void buzz_image39_request_init(void)
     const char* stats = getenv("BUZZ_IMAGE39_REQUEST_STATS");
     buzz_image39_request_stats = stats && atoi(stats) != 0;
     if (buzz_image39_request_stats) atexit(buzz_image39_request_report);
-    fprintf(stderr, "[image39-request] enabled=%d stats=%d profile=eu100\n",
-        buzz_image39_request_mode, buzz_image39_request_stats);
+    fprintf(stderr, "[image39-request] enabled=%d stats=%d profile=%d\n",
+        buzz_image39_request_mode, buzz_image39_request_stats, BUZZ_IMAGE39_REQUEST_PROFILE);
 }
 
 typedef struct {
@@ -76,8 +81,13 @@ static int buzz_image39_prepare_request(spu_context* ctx, buzz_image39_request_p
         !buzz_spu_native_request_allowed(ctx)) return 0;
     // These callers consume r3 and rebuild their volatile arguments afterward.
     switch (ctx->gpr[0]._u32[0]) {
+#if BUZZ_IMAGE39_REQUEST_PROFILE == 102
+    case 0x348C: case 0x34B8: case 0x3600: case 0x36C8:
+    case 0x3790: case 0x3920: case 0x393C: case 0x397C: break;
+#else
     case 0x34C4: case 0x34F0: case 0x3630: case 0x36F8:
     case 0x37C0: case 0x3950: case 0x396C: case 0x39AC: break;
+#endif
     default: return 0;
     }
     const unsigned descriptor = ctx->gpr[3]._u32[0];
@@ -100,7 +110,7 @@ static int buzz_image39_prepare_request(spu_context* ctx, buzz_image39_request_p
         buzz_image39_request_overlap(descriptor, 96, stack - 144, 176) ||
         buzz_image39_request_overlap(table._u32[0], table_bytes, stack - 144, 176) ||
         buzz_image39_request_overlap(output, 16, stack - 144, 176) ||
-        buzz_image39_request_overlap(0x5D90, 16, stack - 144, 176)) return 0;
+        buzz_image39_request_overlap(request_shuffle, 16, stack - 144, 176)) return 0;
 
     const u128 tick = spu_ai(spu_ls_read128(ctx, descriptor + 80), 1);
     u128 oldest = tick, oldest_index = spu_il(-1), found = spu_il(-1);
@@ -151,7 +161,7 @@ static int buzz_image39_prepare_request(spu_context* ctx, buzz_image39_request_p
 
     plan->descriptor = descriptor; plan->output = output; plan->table = table._u32[0]; plan->stack = stack;
     plan->tick = tick; plan->used = spu_selb(used, spu_ai(used, 1), room);
-    plan->selected = selected; plan->record = spu_shufb(key, tick, spu_ls_read128(ctx, 0x5D90));
+    plan->selected = selected; plan->record = spu_shufb(key, tick, spu_ls_read128(ctx, request_shuffle));
     // = spu_shufb(key, address, spu_cwd(key, 4)): address with key word 0
     // inserted at word ((key0 + 4) & 12) / 4, without the mask's store/reload.
     plan->output_record = address;
@@ -175,7 +185,7 @@ static int buzz_image39_native_request(spu_context* ctx)
     spu_ls_write128(ctx, plan.table + 16 * plan.selected._u32[0], plan.record);
     spu_ls_write128(ctx, plan.output, plan.output_record);
     if (plan.miss) {
-        ctx->pc = 0x3AB0;
+        ctx->pc = request_dma_pc;
         // Private, noninterruptible context: fill argument registers once. The
         // real command path retains validation, DMA observers, coherency/wakes,
         // tag completion and the MFC engine's state. Diagnostics use the lift.

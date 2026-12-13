@@ -1,0 +1,33 @@
+static inline void ef_broadcast(EventFlagSync* s)
+{
+#ifdef _WIN32
+    WakeAllConditionVariable(&s->cv);
+#else
+    pthread_cond_broadcast(&s->cond);
+#endif
+}
+
+/* Buzz (cmake/BuzzSpursPublishSettle.cmake): signal jobs in flight, counted by
+ * spu_workload_dispatch_job. A signal job publishes a lap with two atomics;
+ * a PPU wait must not act on the first before the second has landed. */
+volatile int g_spurs_publish_inflight;
+
+/* Call with s locked, after reading the flag. Returns 1 when a signal job
+ * was in flight and has since finished: the lock was released meanwhile (the
+ * job's commit hook takes it), so the caller must read the flag again. Gives
+ * up after about 5 ms and returns 0 (proceed as before). */
+static int spurs_publish_settle(EventFlagSync* s)
+{
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);  /* flag read before the count */
+    if (!__atomic_load_n(&g_spurs_publish_inflight, __ATOMIC_SEQ_CST)) return 0;
+    ef_unlock(s);
+    const ULONGLONG start = GetTickCount64();
+    int settled = 0;
+    for (;;) {
+        if (!__atomic_load_n(&g_spurs_publish_inflight, __ATOMIC_SEQ_CST)) { settled = 1; break; }
+        if (GetTickCount64() - start >= 5) break;
+        Sleep(0);
+    }
+    ef_lock(s);
+    return settled;
+}

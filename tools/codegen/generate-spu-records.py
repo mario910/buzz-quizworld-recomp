@@ -88,7 +88,7 @@ def native(region, pc, entry=None):
     if pc in ROTATED:
         for reg in ROTATED[layout]:
             pattern = rf'r{reg} = spu_ls_read128\(ctx, (.+?)\);'
-            local, count = re.subn(pattern, rf'const __m128i raw{reg} = record_quad(ctx, \1);\n        r{reg} = record_vector(_mm_shuffle_epi8(raw{reg}, record_word_order()));', local)
+            local, count = re.subn(pattern, rf'const RecordQuad raw{reg} = record_quad(ctx, \1);\n        r{reg} = record_word_swap(raw{reg});', local)
             if count != 1:
                 raise ValueError('Expected one record load')
             shift = str(ALIGNED[layout][1][reg]) if reg in ALIGNED[layout][1] else r'\1._u32[0]'
@@ -135,17 +135,17 @@ def generate(src, image):
         if pc in ALIGNED:
             bases = ' | '.join(f'ctx->gpr[{n}]._u32[0]' for n in ALIGNED[pc][0])
             guard += f' && (({bases}) & 15u) == 0'
-        isa = '__SSSE3__'
+        isa = 'BUZZ_SPU_RECORDS'
         if pc == '00000998':
-            isa = '__SSE4_1__'
+            isa = 'BUZZ_SPU_RECORD_INSERT'
             guard += ' && ((ctx->gpr[1]._u32[0] | (ctx->gpr[10]._u32[0] + ctx->gpr[9]._u32[0])) & 15u) == 0'
-        code = (f'#if defined({isa}) && !SPU_LS_DEBUG_HOOKS\n'
+        code = (f'#if defined({isa})\n'
                 f'    if ({guard}) {{\n' + native(original, pc, entry) +
                 '    } else\n#endif\n    {\n' + original + '\n    }\n')
         src = src[:m.start()+a] + code + src[m.start()+b:]
     anchor = '#include "spu_helpers.h"'
     assert src.count(anchor) == 1
-    return src.replace(anchor, anchor + '\n#if defined(__SSSE3__) && !SPU_LS_DEBUG_HOOKS\n#pragma push_macro("return")\n#undef return\n#include "native_spu_records.h"\n#pragma pop_macro("return")\n#endif')
+    return src.replace(anchor, anchor + '\n#if (defined(__SSSE3__) || defined(__aarch64__)) && !SPU_LS_DEBUG_HOOKS\n#define BUZZ_SPU_RECORDS 1\n#pragma push_macro("return")\n#undef return\n#include "native_spu_records.h"\n#pragma pop_macro("return")\n#endif')
 
 
 def main():

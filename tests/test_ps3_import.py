@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zlib
 
 from Crypto.Cipher import AES
@@ -348,6 +348,36 @@ class ImportTests(unittest.TestCase):
             self.keyfile.write_text(self.keyfile.read_text() + "\n")
             with self.assertRaisesRegex(ValueError, "Inputs changed"):
                 pipeline.prepare(inputs, self.root, self.logs.append, self.event, build=False, resume=session)
+
+    def test_only_automatic_inputs_that_need_keys_call_the_provider(self):
+        game = self.root / "game"
+        executable = game / "PS3_GAME/USRDIR/EBOOT.BIN"
+        executable.parent.mkdir(parents=True)
+        (game / "PS3_GAME/PARAM.SFO").write_bytes(sfo())
+        wire, expected = certified([b"game executable"])
+        flash = self.root / "dev_flash"
+        atrac = flash / "sys/external/flashATRAC.pic"
+        atrac.parent.mkdir(parents=True)
+        atrac.write_bytes(b"synthetic ATRAC module")
+        firmware = self.firmware()
+        with patch.object(pipeline, "firmware_validator"), patch.object(pipeline, "identify", return_value=PROFILES[0]):
+            for image, firmware_input, supplied, expected_calls in (
+                (wire, firmware, "", 1),            # PUP and SELF share one retrieval.
+                (wire, flash, "", 1),               # An encrypted executable can need keys on its own.
+                (expected, flash, "", 0),           # A decrypted copy uses no key source.
+                (wire, firmware, str(self.keyfile), 0),  # A manual file takes precedence.
+            ):
+                with self.subTest(firmware=firmware_input.name, manual=bool(supplied), calls=expected_calls):
+                    executable.write_bytes(image)
+                    inputs = pipeline.Inputs(str(game), str(firmware_input), supplied)
+                    provider = Mock(return_value=str(self.keyfile))
+                    with patch("subprocess.Popen", side_effect=AssertionError("unexpected external process")):
+                        _, state = pipeline.prepare(inputs, self.root, self.logs.append, self.event,
+                                                    build=False, automatic_keys=provider)
+                        self.assertEqual(provider.call_count, expected_calls)
+                    self.assertEqual(Path(state["paths"]["eboot_elf"]).read_bytes(), expected)
+                    if not supplied:
+                        self.assertIsNone(state["identities"]["keys"])
 
     def test_unsupported_elf_is_not_published_as_completed_stage(self):
         game = self.root / "game"

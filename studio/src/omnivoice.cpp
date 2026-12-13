@@ -175,6 +175,9 @@ SpeechResult omnivoice::installRuntime(const std::atomic_bool &cancel, const std
     return prepare(python);
 }
 
+SpeechResult installOmniVoice(const std::atomic_bool &cancel, const std::function<void(int)> &progress) {
+    return omnivoice::installRuntime(cancel, progress);
+}
 SpeechResult installOmniVoice(const QString &device, const std::atomic_bool &cancel,
                               const std::function<void(int)> &progress) {
     using namespace omnivoice;

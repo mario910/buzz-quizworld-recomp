@@ -6,7 +6,7 @@
 #ifndef BUZZ_IMAGE39_NATIVE_BOUNDS
 #define BUZZ_IMAGE39_NATIVE_BOUNDS 0
 #endif
-#if BUZZ_IMAGE39_NATIVE_BOUNDS && BUZZ_IMAGE39_BOUNDS_PROFILE == 100
+#if BUZZ_IMAGE39_NATIVE_BOUNDS && (BUZZ_IMAGE39_BOUNDS_PROFILE == 100 || BUZZ_IMAGE39_BOUNDS_PROFILE == 102)
 #ifdef __cplusplus
 extern "C" int buzz_image39_bounds(spu_context*);
 #else
@@ -17,7 +17,7 @@ extern int buzz_image39_bounds(spu_context*);
 /* Historical hook name; EU 1.00 uses entry 0x05C0, loop 0x0750. */
 static int buzz_image39_native_05d0(spu_context* ctx)
 {
-#if BUZZ_IMAGE39_NATIVE_BOUNDS && BUZZ_IMAGE39_BOUNDS_PROFILE == 100
+#if BUZZ_IMAGE39_NATIVE_BOUNDS && (BUZZ_IMAGE39_BOUNDS_PROFILE == 100 || BUZZ_IMAGE39_BOUNDS_PROFILE == 102)
     return buzz_image39_bounds(ctx);
 #else
     (void)ctx;

@@ -1,4 +1,6 @@
 param(
+    [switch]$CheckTools,
+    [switch]$OfferBuildTools,
     [string]$CompilerDirectory = '',
     [int]$Jobs = 6,
     [switch]$VulkanExperimental,
@@ -36,10 +38,10 @@ $projectRoot = (Split-Path -Parent $PSScriptRoot)
 
 $ErrorActionPreference = 'Stop'
 if ($NativeImage39Request -and !$NativeImage39) {
-    throw 'NativeImage39Request requires NativeImage39 and the pinned EU 1.00 profile.'
+    throw 'NativeImage39Request requires NativeImage39 and a verified image 39 profile.'
 }
 if ($NativeImage39Bounds -and !$NativeImage39) {
-    throw 'NativeImage39Bounds requires NativeImage39 and the pinned EU 1.00 profile.'
+    throw 'NativeImage39Bounds requires NativeImage39 and a verified image 39 profile.'
 }
 if($ReferenceOnly) {
     if($NativeCompletion -or $NativeImage40 -or $NativeImage39 -or $NativeImage39Request -or $NativeImage39Bounds -or $NativeImage36 -or $NativeImage7 -or $MStreamModules -or $StageF -or $NativeGeometry -or $GeometryIndexCache -or $GeometryHostCommands -or $GeometryZeroVertexPadding -or $SpuJobReturn -or $MergeGeometry -or $FusedGeometry) {
@@ -58,8 +60,10 @@ if (Get-Process -Name BuzzQuizWorldRecomp -ErrorAction SilentlyContinue | Where-
 }
 $toolEnvironment = if($env:BUZZ_TOOL_ENV){$env:BUZZ_TOOL_ENV}else{Join-Path $experimentRoot 'toolenv'}
 $toolScripts = Join-Path $toolEnvironment 'Scripts'
-if (-not (Test-Path -LiteralPath (Join-Path $toolScripts 'python.exe'))) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
-$env:PATH = "$toolScripts;$env:PATH"
+if (-not $CheckTools) {
+    if (-not (Test-Path -LiteralPath (Join-Path $toolScripts 'python.exe'))) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
+    $env:PATH = "$toolScripts;$env:PATH"
+}
 # VsDevCmd.bat runs under cmd.exe, whose 8191-character line limit a duplicated PATH overflows (issue #9).
 $pathSeen = @{}
 $env:PATH = (($env:PATH -split ';') | ForEach-Object { $_.Trim() } | Where-Object {
@@ -74,11 +78,167 @@ foreach ($name in 'SSL_CERT_FILE','SSL_CERT_DIR','REQUESTS_CA_BUNDLE','CURL_CA_B
         Remove-Item -LiteralPath "Env:$name"
     }
 }
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Install Visual Studio 2022 Build Tools with Desktop development with C++ and a Windows SDK.' }
-$vsRoot = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (-not $vsRoot) { throw 'No Visual Studio C++ toolchain found. Install the Desktop development with C++ workload.' }
-& (Join-Path $vsRoot 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+$programFilesX86 = ${env:ProgramFiles(x86)}
+if (-not $programFilesX86) { $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86') }
+$installerDirectory = Join-Path $programFilesX86 'Microsoft Visual Studio/Installer'
+$vswhere = Join-Path $installerDirectory 'vswhere.exe'
+$toolsetHelp = 'Install Visual Studio 2022 Build Tools with MSVC v143 x64/x86 and a Windows 10 or 11 SDK. For Visual Studio 2026, open Individual components in Visual Studio Installer and install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).'
+if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+    $buildToolsUrl = 'https://aka.ms/vs/17/release/vs_buildtools.exe'
+    $installHelp = "Download Visual Studio 2022 Build Tools from $buildToolsUrl. Select 'Desktop development with C++', MSVC v143 x64/x86, and a Windows 10 or 11 SDK. If Visual Studio is already installed, update or repair it in Visual Studio Installer. Then retry preparation."
+    $missingVswhere = "Visual Studio Installer's vswhere.exe is missing from '$vswhere'."
+    Write-Output $missingVswhere
+    $installerExists = Test-Path -LiteralPath (Join-Path $installerDirectory 'setup.exe') -PathType Leaf
+    $winget = Get-Command winget.exe -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue
+    if ($CheckTools -and $OfferBuildTools -and [Environment]::UserInteractive -and -not $installerExists -and $winget) {
+        $kitsRoot = Join-Path $programFilesX86 'Windows Kits/10'
+        $kitsRegistry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')
+        try {
+            $installedRoots = $kitsRegistry.OpenSubKey('SOFTWARE\Microsoft\Windows Kits\Installed Roots')
+            if ($installedRoots) {
+                try {
+                    $registeredRoot = $installedRoots.GetValue('KitsRoot10')
+                    if ($registeredRoot) { $kitsRoot = $registeredRoot }
+                } finally {
+                    $installedRoots.Dispose()
+                }
+            }
+        } finally {
+            $kitsRegistry.Dispose()
+        }
+        $existingSdk = Get-ChildItem -LiteralPath (Join-Path $kitsRoot 'Include') -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending |
+            Where-Object {
+                $version = $_.Name
+                $files = "Include/$version/um/Windows.h", "Include/$version/ucrt/stdio.h",
+                         "Lib/$version/um/x64/kernel32.lib", "Lib/$version/ucrt/x64/ucrt.lib"
+                $missingFiles = $files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $kitsRoot $_) -PathType Leaf) }
+                -not $missingFiles -and @("bin/$version/x64", 'bin/x64').Where({
+                    (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/rc.exe") -PathType Leaf) -and
+                    (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/mt.exe") -PathType Leaf)
+                }, 'First').Count -ne 0
+            } | Select-Object -First 1 -ExpandProperty Name
+
+        $options = '--passive --wait --norestart --nocache --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64'
+        $installing = 'Microsoft C++ Build Tools'
+        if ($existingSdk) {
+            $sdkStatus = "Windows SDK $existingSdk was detected and will be reused."
+        } else {
+            $sdkStatus = 'No usable Windows SDK was detected. WinGet will install Windows 11 SDK (10.0.26100).'
+            $options += ' --add Microsoft.VisualStudio.Component.Windows11SDK.26100'
+            $installing += ' and Windows SDK'
+        }
+        $driveRoots = @($env:SystemRoot, $env:ProgramFiles, $programFilesX86, $kitsRoot, $env:ProgramData, $env:TEMP) |
+            Where-Object { $_ } | ForEach-Object { [IO.Path]::GetPathRoot($_) } | Sort-Object -Unique
+        $diskStatus = foreach ($driveRoot in $driveRoots) {
+            try {
+                $drive = [IO.DriveInfo]::new($driveRoot)
+                '{0}  {1:N1} GiB free' -f $driveRoot, ($drive.AvailableFreeSpace / 1GB)
+            } catch {
+                "$driveRoot  free space unavailable"
+            }
+        }
+        if (-not $diskStatus) { $diskStatus = 'Free space unavailable.' }
+
+        Add-Type -AssemblyName System.Windows.Forms
+        $message = @"
+Windows tools needed to prepare Buzz
+
+- Visual Studio Installer (vswhere.exe) was not found.
+- MSVC v143 x64/x86 could not be verified. WinGet will install it with Visual Studio 2022 Build Tools.
+- $sdkStatus
+
+Allow about 10 GiB of free space for the tool installation. This is a planning estimate. The Microsoft installer determines the actual download and disk usage.
+
+Free space on the installation and temporary drives
+$($diskStatus -join "`n")
+
+Install the required tools now? Windows may ask for administrator approval.
+"@
+        $choice = [Windows.Forms.MessageBox]::Show($message, 'Buzz! Setup',
+            'YesNo', 'Question', 'Button2', 'DefaultDesktopOnly')
+        if ($choice -eq [Windows.Forms.DialogResult]::Yes) {
+            Write-Output "progress 0.03 Installing $installing"
+            $startInfo = [Diagnostics.ProcessStartInfo]::new()
+            $startInfo.FileName = $winget.Source
+            $startInfo.Arguments = 'install --exact --source winget --disable-interactivity --id Microsoft.VisualStudio.2022.BuildTools --override "' + $options + '"'
+            $startInfo.UseShellExecute = $false
+            $startInfo.CreateNoWindow = $true
+            # Give WinGet no interactive input and preserve its inherited output streams in the hidden process.
+            $startInfo.RedirectStandardInput = $true
+            try {
+                $installer = [Diagnostics.Process]::Start($startInfo)
+            } catch {
+                throw "Could not run WinGet: $($_.Exception.Message) $installHelp"
+            }
+            try {
+                $installer.StandardInput.Close()
+                $elapsed = [Diagnostics.Stopwatch]::StartNew()
+                while (-not $installer.WaitForExit(15000)) {
+                    $duration = '{0:hh\:mm\:ss}' -f $elapsed.Elapsed
+                    Write-Output "`nprogress 0.03 Waiting for $installing ($duration elapsed)"
+                }
+                $installerExitCode = $installer.ExitCode
+            } finally {
+                $installer.Dispose()
+            }
+            if ($installerExitCode -ne 0) {
+                throw "WinGet could not complete the build tools installation (exit code $installerExitCode). Restart Windows if the installer requests it. $installHelp"
+            }
+            Write-Output "`nprogress 0.04 Rechecking the Windows C++ build tools and SDK"
+        }
+    }
+    if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { throw $installHelp }
+}
+# The bundled Clang 21 builds with v143. The default MSVC 14.52 headers require Clang 22.
+$vsRoot = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$useSideBySideToolset = -not $vsRoot
+if ($useSideBySideToolset) {
+    $vsRoot = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 -property installationPath
+}
+if (-not $vsRoot) { throw "A compatible MSVC v143 toolset was not found. $toolsetHelp" }
+$sdkRepair = 'In Visual Studio Installer, modify the selected installation and install or repair Windows 11 SDK (10.0.26100) or another Windows 10 or 11 SDK. Then retry preparation.'
+try {
+    if ($useSideBySideToolset) {
+        Import-Module (Join-Path $vsRoot 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+        Enter-VsDevShell -VsInstallPath $vsRoot -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44'
+    } else {
+        & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+    }
+} catch {
+    throw "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message) $toolsetHelp"
+}
+if ($useSideBySideToolset -and ($env:VCToolsVersion -notlike '14.44.*' -or
+    -not $env:VCToolsInstallDir -or -not $env:VCToolsInstallDir.StartsWith($vsRoot + '\', [StringComparison]::OrdinalIgnoreCase))) {
+    throw "Visual Studio at '$vsRoot' did not select its MSVC v143 (14.44) toolset. $toolsetHelp"
+}
+Write-Output "MSVC toolset selected by Visual Studio: $env:VCToolsVersion ($vsRoot)"
+if (-not $env:WindowsSdkDir -or -not $env:WindowsSDKVersion) {
+    throw "Visual Studio at '$vsRoot' did not select a Windows SDK for the x64 build (WindowsSdkDir or WindowsSDKVersion is empty). $sdkRepair"
+}
+$sdkVersion = $env:WindowsSDKVersion.TrimEnd('\', '/')
+$sdkLibVersion = if ($env:WindowsSDKLibVersion) { $env:WindowsSDKLibVersion.TrimEnd('\', '/') } else { $sdkVersion }
+$ucrtRoot = if ($env:UniversalCRTSdkDir) { $env:UniversalCRTSdkDir } else { $env:WindowsSdkDir }
+$ucrtVersion = if ($env:UCRTVersion) { $env:UCRTVersion.TrimEnd('\', '/') } else { $sdkVersion }
+Write-Output "Windows SDK selected by Visual Studio: $sdkVersion ($env:WindowsSdkDir)"
+$sdkFiles = @(
+    (Join-Path $env:WindowsSdkDir "Include/$sdkVersion/um/Windows.h")
+    (Join-Path $env:WindowsSdkDir "Lib/$sdkLibVersion/um/x64/kernel32.lib")
+    (Join-Path $ucrtRoot "Include/$ucrtVersion/ucrt/stdio.h")
+    (Join-Path $ucrtRoot "Lib/$ucrtVersion/ucrt/x64/ucrt.lib")
+)
+$missingSdkItems = @($sdkFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
+foreach ($tool in 'rc.exe', 'mt.exe') {
+    if (-not (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
+        $missingSdkItems += "$tool (missing from the Visual Studio build environment's PATH)"
+    }
+}
+if ($missingSdkItems.Count) {
+    $missing = $missingSdkItems -join "`n  "
+    throw "Visual Studio at '$vsRoot' selected Windows SDK $sdkVersion, but the x64 build is missing:`n  $missing`n$sdkRepair"
+}
+if ($CheckTools) { return }
 if (-not $CompilerDirectory) {
     $CompilerDirectory = & (Join-Path $toolScripts 'python.exe') -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     if ($LASTEXITCODE -or -not $CompilerDirectory) {
@@ -183,6 +343,9 @@ if ($FusedGeometry) {
     if ($LASTEXITCODE) { throw "Fused geometry generation failed: $LASTEXITCODE" }
     $geometryOverride = Join-Path $experimentRoot 'analysis\fused-geometry\spu_recomp.c'
 }
+$updateGeometry = $StageF -and $generation.family -eq 'quizworld-102-verified' -and $DesktopOptimizations -and
+    $VulkanExperimental -and $NativeSpuFloat -and $ResultGuardFP -and $SpuIsa -eq 'avx2' -and
+    -not $SpuLsDebugHooks -and -not $ProducerTrace -and -not $VideoTrace
 if ($StageF) {
     $geometryLift = Join-Path $experimentRoot 'port/spu/buzz_job_6eba/spu_recomp.c'
     $geometryPhase2 = $NativeSpuFloat.IsPresent -and $SpuIsa -in @('avx2','avx512') -and
@@ -200,7 +363,9 @@ if ($StageF) {
         $NativeCompletion -and $NativeImage40 -and $NativeImage39 -and
         $NativeImage36 -and $NativeImage7 -and $MStreamModules
     $geometryGenerator = if ($geometryJobProfile) { 'generate-geometry-phase3.py' } elseif ($geometryPhase2) { 'generate-geometry-phase2.py' } else { 'generate-geometry-stagef.py' }
-    & (Join-Path $toolScripts 'python.exe') (Join-Path $experimentRoot "tools/codegen/$geometryGenerator")
+    $geometryArgs = @()
+    if ($updateGeometry) { $geometryArgs += '--update-host' }
+    & (Join-Path $toolScripts 'python.exe') (Join-Path $experimentRoot "tools/codegen/$geometryGenerator") @geometryArgs
     if ($LASTEXITCODE) { throw "Stage F/geometry generation failed: $LASTEXITCODE" }
     $geometryOverride = Join-Path $experimentRoot $(if ($geometryJobProfile) { 'analysis/native-geometry/phase3/spu_recomp.c' } elseif ($geometryPhase2) { 'analysis/native-geometry/phase2/spu_recomp.c' } else { 'analysis/stagef-geometry/spu_recomp.c' })
 }
@@ -209,7 +374,10 @@ if ($MergeGeometry) {
     if ($LASTEXITCODE) { throw "Merged geometry generation failed: $LASTEXITCODE" }
     $geometryOverride = Join-Path $experimentRoot 'analysis\merged-geometry\spu_recomp.c'
 }
-if ($geometryJobProfile) {
+$updateAnimation = $generation.family -eq 'quizworld-102-verified' -and $DesktopOptimizations -and
+    $VulkanExperimental -and $NativeImage40 -and $NativeSpuFloat -and $ResultGuardFP -and
+    $SpuIsa -eq 'avx2' -and -not $SpuLsDebugHooks -and -not $ProducerTrace -and -not $VideoTrace
+if ($geometryJobProfile -or $updateAnimation) {
     # The same qualified build now includes the whole animation job. Keep
     # every generated adapter/evidence binding immutable across rebuilds.
     $animationAdapter = Join-Path $experimentRoot ('analysis/native-geometry/phase4/runtime-adapter-build-' + [guid]::NewGuid().ToString('N'))
@@ -227,7 +395,7 @@ $configureOptions=@(
     "-DBUZZ_EXPERIMENTAL_VULKAN=$($VulkanExperimental.IsPresent)",
     "-DPORT_HOST_PROFILE_DIR=$hostProfile", "-DPORT_SPU_ISA=$SpuIsa",
     "-DPORT_NATIVE_SPU_FLOAT=$($NativeSpuFloat.IsPresent)", "-DPORT_RTZ_RESULT_GUARD=$($ResultGuardFP.IsPresent)",
-    "-DPORT_NATIVE_JOB_DEFAULTS=$animationJobProfile",
+    "-DPORT_NATIVE_JOB_DEFAULTS=$geometryJobProfile", "-DPORT_ANIMATION_JOB_DEFAULT=$(if ($updateAnimation) { 1 })",
     "-DPORT_NATIVE_JOB_PROFILE=$nativeRuntimeProfile",
     "-DPORT_SPU_LS_DEBUG_HOOKS=$($SpuLsDebugHooks.IsPresent)", "-DPORT_SPU_OPT=$SpuOpt",
     "-DPORT_OPTIMIZE_PPU_HOT_PATHS=$($HotPpu.IsPresent)", "-DPORT_GEOMETRY_SOURCE=$geometryOverride",
@@ -252,7 +420,10 @@ if ($DesktopOptimizations -and !$ProducerTrace -and $generation.family -in @('qu
     $adapterArgs += '--studio'
     if ($completionOverride) { $adapterArgs += @('--completion', $completionOverride) }
 }
+$updateMedia = $desktopVulkan -and $generation.family -eq 'quizworld-102-verified' -and $MStreamModules -and $SpuIsa -in @('avx2','avx512')
 if ($desktopVulkan -and $generation.family -eq 'quizworld-102-verified') { $adapterArgs += '--native-video' }
+if ($updateGeometry) { $adapterArgs += '--update-geometry' }
+if ($updateMedia) { $adapterArgs += '--update-audio' }
 if ($desktopVulkan) { $adapterArgs += '--renderer' }
 if ($optimizedVulkan) { $adapterArgs += '--optimized-vulkan' }
 $optionFile = [IO.Path]::GetTempFileName()
@@ -264,14 +435,14 @@ try {
     Remove-Item -LiteralPath $optionFile
 }
 $configureOptions += @(
-    "-DBUZZ_DMA_DIAGNOSTICS_OPTIN=$desktopVulkan", "-DBUZZ_GEOMETRY_SCALAR_GATHER=$optimizedVulkan",
-    "-DBUZZ_AUDIO_X86_RTZ=$optimizedVulkan", "-DBUZZ_SPU_DIRECT_HOPS=$desktopVulkan",
+    "-DBUZZ_DMA_DIAGNOSTICS_OPTIN=$desktopVulkan", "-DBUZZ_GEOMETRY_SCALAR_GATHER=$($optimizedVulkan -or $updateGeometry)",
+    "-DBUZZ_AUDIO_X86_RTZ=$($optimizedVulkan -or $updateMedia)", "-DBUZZ_SPU_DIRECT_HOPS=$desktopVulkan",
     "-DBUZZ_GEOMETRY_CULL_COMPACT=ON",
-    "-DBUZZ_GEOMETRY_INDEX_CACHE=$($optimizedVulkan -or $GeometryIndexCache)",
-    "-DBUZZ_GEOMETRY_HOST_COMMANDS=$($optimizedVulkan -or $GeometryHostCommands)",
-    "-DBUZZ_GEOMETRY_ZERO_VERTEX_PADDING=$($optimizedVulkan -or $GeometryZeroVertexPadding)",
-    "-DBUZZ_IMAGE39_NATIVE_REQUEST=$($optimizedVulkan -or $NativeImage39Request)",
-    "-DBUZZ_IMAGE39_NATIVE_BOUNDS=$($optimizedVulkan -or $NativeImage39Bounds)"
+    "-DBUZZ_GEOMETRY_INDEX_CACHE=$($optimizedVulkan -or $updateGeometry -or $GeometryIndexCache)",
+    "-DBUZZ_GEOMETRY_HOST_COMMANDS=$($optimizedVulkan -or $updateGeometry -or $GeometryHostCommands)",
+    "-DBUZZ_GEOMETRY_ZERO_VERTEX_PADDING=$($optimizedVulkan -or $updateGeometry -or $GeometryZeroVertexPadding)",
+    "-DBUZZ_IMAGE39_NATIVE_REQUEST=$($optimizedVulkan -or ($updateGeometry -and $NativeImage39) -or $NativeImage39Request)",
+    "-DBUZZ_IMAGE39_NATIVE_BOUNDS=$($optimizedVulkan -or ($updateGeometry -and $NativeImage39) -or $NativeImage39Bounds)"
 )
 & cmake -S $port -B $build -G Ninja @configureOptions
 if ($LASTEXITCODE) { throw "CMake configuration failed: $LASTEXITCODE" }
@@ -292,13 +463,16 @@ if($generation) {
     $renderer=if($VulkanExperimental){'vulkan'}else{'d3d12'}
     $boundRuntimeDefaults=$runtimePlan | ConvertFrom-Json
     $buildManifest=@{family=$generation.family;elf_sha256=$generation.elf_sha256;exe_sha256=(Get-BuzzFileSha256 -Path $expectedExe);renderer=$renderer;standalone=$Standalone.IsPresent;runtime_defaults=$boundRuntimeDefaults}
+    if ($updateGeometry) { $buildManifest.geometry_job_profile='update-host-geometry-v3' }
     if($geometryJobProfile) {
         $buildManifest.geometry_job_profile='host-groups-v1'
     }
     if($animationJobProfile) {
         $buildManifest.animation_job_profile='host-soa-v1'
-        $buildManifest.runtime_defaults=@{}
-        $buildManifest.embedded_runtime_profile=$nativeRuntimeProfile
+        if ($geometryJobProfile) {
+            $buildManifest.runtime_defaults=@{}
+            $buildManifest.embedded_runtime_profile=$nativeRuntimeProfile
+        }
     }
     $buildManifest |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'game-build.json') -Encoding UTF8

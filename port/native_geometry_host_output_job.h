@@ -104,7 +104,7 @@ inline bool read_geometry_host_output_recipe(const spu_context& c, const Geometr
         {0xfffffffb, 0xfffffffe, 0, 0}, {0x3f7fe000, 0x3f7fe000, 0x3f7fc000, 0},
         {0xba000000, 0xba000000, 0xba800000, 0}, {0, 16, 32, 48}, {0, 1, 2, 3}};
     for (unsigned row = 0; row < 5; ++row) for (unsigned lane = 0; lane < 4; ++lane)
-        if (geometry_job_be32(c.ls + 0xcf20 + row * 16 + lane * 4) != canonical[row][lane])
+        if (geometry_job_be32(c.ls + geometry_table_lsa(0xcf20) + row * 16 + lane * 4) != canonical[row][lane])
             return reject("host output codec definition");
     output = recipe; if (reason) *reason = nullptr; return true;
 }

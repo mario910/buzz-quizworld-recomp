@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
             studio::BuildResult result;
             if (mode == "--install-pack")
                 result =
-                    studio::installPack(args[i + 1], option("--runtime"), option("--title-id", "BCES00647"), {}, nullptr, args.contains("--with-mods"));
+                    studio::installPack(args[i + 1], option("--runtime"), option("--title-id", "BCES00647"), {}, nullptr, true, args.contains("--with-mods"));
             else {
                 const auto loaded = studio::loadDocument(args[i + 1], option("--language"));
                 if (!loaded.ok())
@@ -148,6 +148,8 @@ int main(int argc, char **argv) {
     Localization localization(nullptr, uiLanguageOverride(args));
 #ifdef Q_OS_WIN
     QFont interfaceFont(QStringLiteral("Segoe UI"));
+#elif defined(Q_OS_MACOS)
+    QFont interfaceFont(QStringLiteral("Helvetica Neue"));
 #else
     QFont interfaceFont(QStringLiteral("Sans Serif"));
 #endif
@@ -168,8 +170,10 @@ int main(int argc, char **argv) {
             previous(type, context, message);
     });
     StudioController studio(nullptr, localization.language());
-    if (args.contains("--demo") || args.contains("--smoke"))
-        studio.newProject(true);
+    if (args.contains("--demo") || args.contains("--smoke")) {
+        const int demoLanguage = args.indexOf("--demo-language");
+        studio.newProject(true, demoLanguage >= 0 ? args.value(demoLanguage + 1) : QString());
+    }
     const int open = args.indexOf("--open");
     if (open >= 0 && open + 1 < args.size())
         studio.openFile(QUrl::fromLocalFile(args[open + 1]));
@@ -181,6 +185,8 @@ int main(int argc, char **argv) {
         window.setEditorTab(1);
     if (args.contains("--tts"))
         window.openTts();
+    if (args.contains("--show-omnivoice"))
+        window.openOmniVoice();
     if (args.contains("--show-languages"))
         window.openProjectLanguages();
     if (args.contains("--show-categories")) // After --open has loaded the project.

@@ -1992,8 +1992,8 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Paket sadrži previše različitih videozapisa za pitanja.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Paket može sadržavati najviše %1 različitih videozapisa za pitanja.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Videozapis za pitanje mora sadržavati slikovni zapis i trajati najviše 30 sekundi.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Videozapis za pitanje mora sadržavati slikovni zapis i trajati najviše %1 sekundi.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Paket sadrži previše različitih glazbenih isječaka.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Nema slobodnih identifikatora kategorija za ovaj paket.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>U ovu se mapu trenutačno sprema drugi paket.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Odabrani broj paketa sada je zauzet. Ponovno otvori prozor za izradu i odaberi slobodan broj.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Ovaj je paket već instaliran. Odaberi drugi broj ili potvrdi zamjenu.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Nije moguće utvrditi jezik i broj paketa.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Arhiva koristi broj paketa %1 i treba biti na putanji %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Registracija paketa ne odgovara broju %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Više paketa na ovom jeziku koristi broj %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Odaberi spremanje kopije ili instalaciju paketa.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <translation>Verzija igre</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Izlazni direktorij</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Mapa spremljenih paketa</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Runtime igre — za instalaciju</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Instalacija sprema paket u runtime i čuva sigurnosnu kopiju prethodne verzije.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Spremi kopiju .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <translation>Odustani</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Izgradi .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Izradi</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Izgradi i instaliraj</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Instaliraj u igru</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <translation>Preskočeno pitanja bez odabranog jezika: %1.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Instalacija:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopija u igri</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Odaberite paket za instalaciju</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Spremljena kopija</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Koristi različit broj za svaki paket koji želiš zadržati u igri na istom jeziku.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Paket %1 već je instaliran. Instalacija će ga zamijeniti i sačuvati sigurnosnu kopiju.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatski</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio odabire prvi slobodan broj paketa.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Nema slobodnih brojeva paketa u odabranim mapama.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Zamijeniti instalirani paket?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Zamijeni paket</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Upravljaj instaliranim paketima…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Instalirani paketi</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Osvježi</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Jezik igre</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Vrati uklonjeni paket…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Ukloni paket</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Čitanje instaliranih paketa…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Nema instaliranih prilagođenih paketa.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Ukloniti instalirani paket?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Paket %1 premjestit će se u sigurnosne kopije. Ponovno pokreni igru da primijeniš promjenu.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Paket je premješten u sigurnosne kopije.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Provjera broja</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Podudara se</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Pronađen problem</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Izgrađena datoteka: </translation>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Datoteku nije moguće reproducirati.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Kloniraj samo glasove za koje imaš dopuštenje.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>Težine modela OmniVoice namijenjene su nekomercijalnoj upotrebi. Tokenizator Higgs Audio 2 ima zasebnu licencu.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Imam dopuštenje za kloniranje ovog glasa.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Ovisno o grafičkoj kartici, instalacijski program može preuzeti i pakete CUDA ili ROCm.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Ponovno konfiguriraj OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>OmniVoice je spreman (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Instalacijski program preuzet će nekoliko GB podataka. Potrebno je i nekoliko GB slobodnog prostora na disku.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Studio će stvoriti vlastito Python okruženje, instalirati OmniVoice, PyTorch i FFmpeg te preuzeti datoteke modela. Dovoljne su uobičajene korisničke ovlasti. Nakon instalacije glas se može generirati bez internetske veze.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Instaliraj OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>Prva instalacija preuzima nekoliko GB. Nakon toga glas se generira bez internetske veze.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>Priprema okruženja OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>Instaliranje paketa OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>Preuzimanje i provjera modela OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>OmniVoice je spreman.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>Instalacija OmniVoicea je otkazana.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>Nije moguće instalirati OmniVoice. Možeš pokušati ponovo.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Otkazivanje instalacije…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>Instalacija OmniVoicea već je u tijeku u drugom prozoru.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — lokalna naracija</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Odaberi Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Odaberite Pythonov interpreter s instaliranim OmniVoiceom.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>OmniVoice koristi zasebno Pythonovo okruženje. Težine modela preuzimaju se pri prvom korištenju.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Upotrijebi uvezenu naraciju</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Odabran je uzorak iz instalirane igre. Provjerite prijepis.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Pripremljena igra nema uzorak za ovaj jezik.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Odaberi snimku…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Referentna snimka</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Prijepis snimke</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Tekst za čitanje</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Spremi profil</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Poslušaj primjer</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Generiraj za pitanje</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Dopuni naraciju koja nedostaje (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Skupno generiranje obuhvaća cijeli projekt na odabranom jeziku.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Zvučne datoteke (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Uvezite pitanje s naracijom na odabranom jeziku.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Provjerite odgovara li prijepis snimci.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Nije moguće pročitati naraciju iz igre.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Profil za ovaj jezik je spremljen.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Otkazano. Spremljeno je %1 od %2 snimaka.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Spremljeno je %1 od %2 snimaka.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Dodajte referentnu snimku i unesite njezin prijepis.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Nije moguće pročitati referentnu snimku.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Nije moguće spremiti lokalni glasovni profil.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Za odabrano pitanje nije pronađena naracija.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Nije moguće pripremiti lokalni zadatak OmniVoicea.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>Nije moguće pokrenuti OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>OmniVoice nije mogao generirati sve snimke. Provjerite instalaciju i referentnu snimku.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Dopuni naraciju (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Povećavanje medija</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Poboljšaj kvalitetu medija</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Poboljšaj kvalitetu medija…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Povećaj slike i videozapise pomoću umjetne inteligencije na ovom računalu. Studio će nakon obrade zamijeniti medije u pitanjima. Promjene se mogu poništiti.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Ovo pitanje</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Posljednji uvoz</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Cijeli projekt</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Opseg</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Slike · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videozapisi</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Model za videozapise</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Samo niska razlučivost (dulja stranica manja od 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Detalji obrade</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Zatvori</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Obradi medije</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Dodaj ili vrati sliku ili videozapis za poboljšanje kvalitete.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Slike: %1  ·  Videozapisi: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Obrada videa zahtijeva FFmpeg i FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN i model · oko 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR model · oko 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio će preuzeti i spremiti sljedeće komponente lokalno.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Preuzmi i obradi</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Odustani</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Otkazivanje…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Priprema i obrada medija…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Datoteka %1 od %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Poništeno. Pitanja su zadržala originalne medije.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Poboljšano: %1  ·  Preskočeno: %2  ·  Pogreške: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Niska razlučivost · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Nije moguće pokrenuti %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Vrijeme obrade medija je isteklo.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 nije uspio obraditi datoteku.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Nije moguće stvoriti mapu modela.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Nije moguće preuzeti ili provjeriti datoteku modela %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Nije moguće stvoriti privremenu mapu.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR zahtijeva preuzimanje modela.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Nije moguće pročitati sliku.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Model nije spremio važeću sliku.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Video je duži od 120 sekundi.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Videozapis nema sličica za obradu.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Nije moguće pokrenuti RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Model nije spremio sve sličice videozapisa.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Model nije spremio važeći video.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Nije moguće stvoriti mapu za povećane medije.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Nije moguće očitati razlučivost datoteke.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Odaberite Python s PyTorch, NumPy i Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Instalirajte Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Nije moguće spremiti povećane medije.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Poboljšavanje kvalitete medija…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Povećavanje medija je otkazano.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Poboljšane datoteke: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Koristi susjedne okvire za smanjenje treperenja. Obračun video sadržaja često traje duže.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatska postavka dostupna je na Windows i Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Drugi Studio prozor već postavlja RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Instalacija biblioteka za obradu videa…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD grafička kartica</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA grafička kartica</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Nije moguće postaviti okruženje za RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR nije moguće pokrenuti na odabranom uređaju.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Preuzimanje: oko %1 · Instalacijski prostor: oko %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Procesor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Procesor (CPU) · manji instalacijski prostor</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Postavljanje lokalnog Pythona…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Priprema modela…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Glađi pokret · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Provjerava postojeće okruženja i vašu graficku karticu…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Okruženje RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Okruženje Studio spremano. Uređaj: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio može instalirati privatno okruženje RealBasicVSR u jednom koraku.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Uređaj</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Koristit ću svoj Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Koristi se okruženje OmniVoice. Uređaj: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Slobodnog prostora potreban tijekom instalacije: oko %1 (%2 dostupno).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Slobodnog prostora potreban tijekom instalacije: oko %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Odabrani Python ne može pokrenuti PyTorch, NumPy i Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Detektirano postojeće okruženje. Uređaj: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Oštrinje svaku okvirnu slike pojedinačno. Dobro početno mjesto.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Nema dovoljno slobodnog prostora na disku za instalaciju.</translation>
         </message>
     </context>
 </TS>

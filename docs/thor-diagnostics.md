@@ -9,6 +9,271 @@ or driver changes were made. Tests used an application deadline and a separate
 device-local supervisor, stopping at 63 C on any watched CPU/GPU sensor.
 This is a conservative diagnostic threshold, not a manufacturer safety rating.
 
+## 2026-12-06: update 1.02 menu at the 30 FPS cap
+
+First device runs of the 1.02 APK (BCES00647 with its update, branch
+`perf/android-mobile-cpu`), default CPU policy, five red presses to the main menu,
+frame CSV window 54-84 s. Every run used the ordered slot join and native completion
+mode 2; no run blocked on the frame flag 0x701EB380.
+
+| Build and driver | Menu FPS | Median / P95 ms | CPU | Max temp |
+|---|---|---|---|---|
+| mobile-cpu plus settle, lock trim, lean PUT; system Adreno driver | 17.9-18.0 | 39 / 105 | - | - |
+| same, join and settle off at run time | 17.9 | 39 / 106 | - | - |
+| same build; Turnip v26.0.0 R8 | 24.5 | 41 / 51 | - | - |
+| EU 1.00 options without regional PPU, SPU records or the CRI decoder; Turnip | 29.9 | 33.3 / 37.0 | 281% | 93.5 C (61 C start) |
+| unified mobile-cpu (regional PPU chunk 015, SPU records, native CRI decoder); Turnip | 30.00 | 33.3 / 37.0 | 259% | 86.8 C (61.7 C start) |
+| same, plus image 41 binary reuse and the image 7 SIMD layout for 1.02; Turnip | 29.90 | 33.3 / 36.7 | 250% | 91.1 C (82 C start) |
+
+With the system driver the first 30 s after the menu appears took about 102 ms per
+frame: the renderer drain waited about 86 ms per frame off-CPU while
+`gpu_busy_percentage` read 98%. Turnip brings that window to 22-24% GPU busy. The
+EU app had Turnip selected since 2026-11-08; the new application ID started on the
+system driver. The CRI compare mode (`buzzCriMpv=2`, 29.97 FPS) decoded 1,200
+pictures with no slice errors, worst picture 72.5 dB, maximum sample difference 1,
+native 1.0 ms against 7.7 ms per picture, so 1.02 now uses the native decoder like
+1.00.
+
+1.02 against US 1.00, both with the unified profile (simpleperf `cpu-clock`, 300 Hz,
+20 s in the menu window; 269% against 248% process CPU in those profiled runs): the
+1.02 geometry jobs already run the same native host pipeline as 1.00
+(`project/skin/cull_geometry_host_*`). Two 1.00 optimizations were keyed to 1.00
+addresses and accounted for almost all of the gap:
+
+- **Job binary reuse (image 41).** `run_spurs_job_context` was 11.7% of one core
+  against 3.1%: 70% of it copying the 58 KB geometry binary into the local store for
+  every job. On 1.00 the native driver vouches that the binary below 0xE400 stays
+  intact (`spurs_job_binary_clean_below`), so the next job on that lane copies only
+  the top. The 1.02 binary ends 0x180 lower (0xE500 against 0xE680) and so do its
+  globals (constant stores 0xE3F0-0xE420 against 0xE570-0xE5A0); the 1.02 native
+  path now vouches for 0xE280. `SPURS_JOB_BINARY_REUSE_CHECK=1` compared about
+  2 million reused image-41 prefixes in the menu: 0 mismatches. After the change the
+  three geometry lanes are within 1.3 points of US.
+- **Image 7 SIMD conversion.** 1.02 ran `buzz_image7_8638_native` at 8.2% against
+  1.7% for the SIMD path on US. The 1.02 leaf (0x8638) has the same live-in and
+  loop-carried registers, increments, exit test, shuffle tables and 16 stores as
+  the 1.00 leaf (0x86B8), but keeps the U coefficients in r105 and V in r104.
+  Symbolic evaluation of both lifts gives identical stored expressions with r104 and
+  r105 exchanged (and different ones without), so the admission now accepts that
+  order for the 0x8638 layout. The NEON bulk test passes for both layouts on the
+  Thor against each lift's exact oracle (64 full states, 183 rejections each), and
+  in-game compare mode (`buzzCompareImage7=true`, `SPU_DIRECT_HOPS=0`, because a
+  direct-hop reference runs past the loop exit) compared 240,000 calls, all through
+  the SIMD path, with 0 mismatches.
+
+The measured run after both changes started at 82 C (back-to-back runs), so its
+peak temperature does not compare with the 61.7 C start above.
+
+Measured over the same task-snapshot window (45-85 s), that run used 245.3% against
+244.2% for US 1.00. Window placement moves both by several points (US runs range
+241.8-252.0% across windows and runs), so the totals no longer separate the
+versions. The audio threads did not cost more either: in the profiles, 1.02 audio,
+ATRAC and mixer samples were at or below US. One audio leaf still differed:
+
+- **Mixer loop at EU 0x4F24.** The 1.02 lift breaks this loop into 0x4F6C and
+  0x4FF0, with the back-edge in 0x4FF0; the EU lift keeps the back-edge inside
+  0x4F24. The native 1.02 leaf therefore covered only the first half of the body,
+  and every trip left it through the trampoline into the lifted second half
+  (0.49% native plus 0.40% lifted samples, against 0.39% on US). `--update-102`
+  now joins the two functions before localizing the leaf, with exits 0x4F34 and
+  0x5058 (EU 0x4EEC and 0x5010). `tests/scripts/test-audio-mixer-join.sh` compares
+  the original split pieces, chained through their own trampoline, with the joined
+  lift and the native leaf on 4,000 complete states (both exits taken) for the
+  default, `--arm64-local` and `--x86-rtz` kernels; a deliberately broken join
+  fails it. EU/US generator output is byte-identical. In the profiled run that
+  followed (u102h, 29.93 FPS) the leaf took 0.37% and 0x4FF0 no longer appeared.
+  That run measured 239.0% (45-85 s) against 248.4% for the profiled US run, but its
+  little cores ran at 2.02 GHz against 1.31 GHz from a cool start (75.6 C peak), so
+  most of that difference is run conditions; the leaf itself saved about 0.5% of
+  samples, roughly 1.3 points of one core. A remaining split in the PCM conversion
+  (0x8414/0x8488) takes two hops per trip on EU too (0x83EC/0x8400/0x8460) and
+  costs about 0.1% on both.
+
+## 2026-12-06: US 1.00 menu at the 30 FPS cap
+
+First device run of the US 1.00 APK (BCUS98209, `org.buzzrecomp.game.us100`,
+Turnip copied from the EU app, five presses, window 54-84 s): unified mobile-cpu
+profile with regional PPU chunk 014 and the native CRI decoder (about 1.0 ms per
+picture, no blocks). 29.87 FPS, median 33.3 ms, p95 36.2 ms, 244% CPU, maximum
+81.2 C from a 44 C start. US and EU 1.00 share their SPU images, so the SPU
+generators serve both.
+
+## 2026-12-03: EU 1.00 menu at the 30 FPS cap
+
+Branch `perf/android-mobile-cpu` at 092d225 plus the changes below, EU 1.00,
+system Adreno driver, 30 FPS presentation cap, `perf/android-menu.sh` main-menu
+window (30 s, ten seconds after the menu appears). The device supervisor only
+recorded temperatures (no stop threshold); the screen stayed on over USB.
+One run per build; repeated runs of the same build differed by about 0.3 FPS.
+A simpleperf `cpu-clock` profile ran for 20 s inside each window.
+
+| Build | Change | Menu FPS | Median / p95 ms | Max C |
+|---|---|---:|---:|---:|
+| mobile-cpu | branch profile | 19.1, 20.5 | 49.8 / 70.0 | 82 |
+| + renderer bundle | state packets, descriptor writes, draw state, FIFO fast path, index prepare, host commands, zero padding | 22.8, 23.1 | 41.6 / 56.3 | 88 |
+| v2 | drain-loop TLS caching, direct SPU hops | 23.0 | 42.4 / 54.0 | 88 |
+| v3 | native image 40 animation pipeline | 24.9 | 36.8 / 55.9 | 96 |
+| v4 | image 39 native bounds and requests | 26.2 | 35.6 / 54.8 | 85 |
+| v6 | GETLLAR lock trim (neutral, kept) | 26.3 | 35.3 / 52.3 | 83 |
+| v8 | NEON audio kernels actually compiled; prime core in the policy | 28.2 | 34.0 / 47.9 | 88 |
+| v9 | policy waits for the full core set | **30.0** | 33.3 / 38.7 | 95 |
+| v11 | v9 without the prime core (CPUs 3–6, three workers) | **30.0** | 33.2 / 36.9 | 89 |
+| v12 | lean DMA list PUT elements | **29.9** | 33.3 / 37.3 | 89 |
+| v13 | native MPEG-1 picture decoder for the studio monitors | **29.9** | 33.3 / 36.0 | 88 |
+| v16 | v13 corrected (real command fetch) + boot hang fixes | **30.0** | 33.3 / 36.4 | 84 |
+| v17 | non-generated native sources at -O2 (`buzzNativeOptimization=2`) | **29.9** | 33.3 / 36.6 | 86 |
+| v20 | v17 + NEON radix and record kernels (`buzzSpuRecords`, not kept in the profile) | **30.0** | 33.3 / 37.1 | 82 |
+| v21 | v17 + lane-wise NEON gathers and masked loads (not kept) | **30.0** | 33.3 / 36.7 | 82 |
+
+Findings behind the last rows:
+
+- The frame waits on SPU job lists (timeline: the main PPU blocks ~28 ms per
+  46 ms frame in `event_flag_wait@0024F27C`). GPU busy averaged 27%.
+- `port/CMakeLists.txt` replaced every SPU source's definitions and options
+  after the audio block had appended `BUZZ_AUDIO_COMPRESSOR_NEON=1` and
+  `-frounding-math`, so the checked NEON audio kernels never compiled on Android
+  and the adapters ran the generic float helpers. Re-applied after that block;
+  the audio SPU thread fell from about 50% to 34% of a core.
+- The CPU policy accepted the subset the foreground cpuset allowed just after
+  focus (0x38 or 0x58) for the whole session, so ordinary launches used three
+  fast cores. It now waits up to 2 s for the full mask. With the prime core
+  (v9) the work spread over CPUs 3–7; the prime core throttled to about
+  2.0–2.3 GHz and the SoC stayed at 92–95 C.
+- Without the prime core (v11, CPUs 3–6 and three workers) the menu still
+  held 30 FPS with less process CPU (263–272% of one core against 278%).
+  From comparable starting temperatures (62–67 C) the 30 s window averaged
+  81.9 C against 89.4–89.8 C with the prime core, so the policy keeps
+  excluding it. Starting temperature dominates these readings: compare only
+  runs that start alike, and profile in separate runs (simpleperf adds load).
+- DMA list PUT elements now take the lean single-PUT path (same conditions,
+  coherence handling, hooks and observer; diagnostics still use the full
+  path). The CRI MPEG decoder writes every macroblock row with a PUTL (LS
+  0x17F58): that function fell from 21.1% to 15.6% of the decoder's time and
+  process CPU from 272% to 266%. The studio monitors' video was captured
+  afterwards and shows no artifacts. Most of what remains there is the copy
+  itself and the per-PUT waiter notification (`spurs_command_dma_written`,
+  whose fence the PPU word wait depends on).
+- The studio monitors' MPEG-1 video is now decoded natively (v13,
+  `port/native_cri_mpv.h`, written from ISO/IEC 11172-2 with an IEEE 1180
+  integer IDCT). The generated wrapper takes the CRI task's picture command at
+  LS 0x36D0, claims slices through the same lock-line counter and writes the
+  frame directly; anything it does not recognise runs the lifted decoder.
+  Compare mode (`BUZZ_CRI_MPV=2`) decoded 1,200 in-game pictures beside the
+  original: no slice errors, worst picture 72.3 dB PSNR, no sample off by
+  more than one level (IDCT rounding). A picture took 1.25 ms natively against
+  8.5 ms for the lifted decoder. Process CPU at the cap fell from about
+  263–266% to 253% of one core (v16; the 234% first measured for v13 was
+  taken while the repeated-transfer detector described below was
+  throttling the task).
+  The native path must still issue the original's first DMA (the 80-byte
+  command GET into LS 0x29A80) through the MFC. Without it the task's only
+  transfers were its identical context GET/PUT, so the runtime's repeated-
+  transfer detector throttled the task and after 30 s halted it, and the game
+  hung on the task's event flag when a round started. In a single-player
+  round ("Wyzwanie nad krawędzią", seconds 10–60) both decoders hold 30 FPS:
+  213% of one core native against 217% with the lifted decoder (p95 36.6 vs
+  34.8 ms; the round shows little monitor video).
+- Boot hang (guest stops after about 20–40 flips, roughly one Android launch
+  in six to ten): a race in the game's job-list manager, not in the runtime.
+  Each of the 12 job chains signals a lap twice, first its bit in the frame
+  flag (0x701EB380, consumed by the waiter loop at 0x267F00, which drops a
+  bit no slot waits for) and then bit 0 of its own flag (slot + 0x600). The
+  dependency setup (0x269828, under the manager mutex) treats a producer that
+  is still in flight with no pending slot bit as unfinished and registers the
+  consumer on the frame bit. The slot join (0x269C08) consumed the slot bit
+  before taking that mutex and only then cleared the in-flight bytes, so a
+  join preempted in between let a consumer register on a bit that had
+  already been dropped: chain 5 waited for 9 while 9 and 11 waited for 5.
+  There are two such windows. The slot join (0x269C08) consumed the slot bit
+  before taking the manager mutex; the generated completion adapter now
+  joins in order for EU 1.00 (`port/native_join.h`: wait for the slot bit
+  without consuming it, take the mutex, then consume, retire and clear in one
+  critical section; `BUZZ_JOIN_ORDERED=0` restores the original). And the
+  signal job itself publishes the frame bit about 15 us before the slot bit:
+  on a PS3 the PPU waiter is woken by an SPU event long after both, here it
+  polls guest memory and wakes on the first. `buzzSpursPublishSettle`
+  (`cmake/BuzzSpursPublishSettle.cmake`) counts signal jobs in flight and
+  makes EventFlagWait, TryWait and the native busy probe re-read the flag
+  once any in-flight signal job has finished. The join fix alone still hung
+  once in 17 boots. Found with zero-cost counters in the 3 s SPURS dump;
+  per-event tracing hid the race.
+- Debug APKs compiled every source without its own -O flag at -O1: the
+  runtime, port adapters and the native geometry/animation kernels that run
+  on the list workers (37% of all samples). `buzzNativeOptimization=2` raises
+  them to -O2: process CPU 253% -> 243% of one core at the same FPS; the
+  30 s window temperature did not move measurably (76.5 vs 77.0 C from the
+  same start). -O3 was no better (254%) and larger.
+- Chain 0 jobs: the reviewed radix and record kernels of images 2b4b and
+  6874 (`generate-spu-records.py`, x86 only until now) gained a NEON backend
+  and the `buzzSpuRecords` option; the region test passes on the Thor
+  (`tests/test-native-spu-records.py --android`). No measurable gain: job
+  6874, the costliest lifted chain job, stayed at 1.3% of all samples (632
+  vs 602) and process CPU read 250% (v17: 243%). About 80% of that job's
+  time is runtime overhead (libc copies, dynamic TLS, LS accessors, DMA
+  submission), not its own arithmetic, so the option stays off.
+- Runtime overhead after v17 is flat. Of all samples: libc copies about 8%
+  (pool lanes 3.5, RSX 1.3, chain walkers 1.5: job image/input staging and
+  DMA), dynamic TLS 3% spread over dozens of call sites (the largest
+  0.19%), guest-memory accessors about 3% in the PPU threads. The AVX2
+  emulation in `geometry_neon_vectors.h` is real geometry work; rewriting
+  its gathers and masked loads to fill lanes directly (no stack round
+  trip) left their inclusive cost unchanged (2.23% vs 2.33%, v21): the
+  scattered loads themselves dominate. Not kept; the gather cases were
+  added to `tests/geometry-neon-vectors-test.cpp`.
+- Audio mixer (SPU image 1), v22: `generate-audio-compressor.py --arm64-local`
+  localizes the mixer and compressor entries for ARM64 (registers in locals,
+  checked NEON arithmetic under an FPCR RZ+FZ scope) and runs the FFT
+  butterfly loop at 0x5048 natively (`port/native_audio_butterfly.h`).
+  Thor microbenchmarks: 5048 2.75×, 53DC 2.46×, 47B4 3.18×, 8400 15.8×,
+  A504 3.64×, 2FCD8 3.06×. In the game: 30 FPS, 246.6% CPU (v17: 243–250%),
+  audio thread samples −7%, lifted image 1 time halved. Compare, measure and
+  profile runs were all clean. v24 rebuilt this scope after the v23
+  rejection: 29.97 FPS, p95 37.2 ms, 248.7% CPU, 83.2 °C; compare mode 416
+  PASS, 0 MISMATCH; no FIFO resync or freeze in three runs.
+- Image 7 bulk conversion on ARM64, v25: the exact AVX2 YUV→RGBA path
+  (`native_image7_simd.h`) now has a NEON backend with the same admission
+  (pinned coefficient registers, shuffle tables, spans) and the same FMA
+  order. Thor tests (`tests/scripts/test-image7-neon.sh`): all 16,777,216
+  YUV triples against the integer SPU oracle, full synthetic states against
+  the lifted oracle, every guarded byte rejected without mutation. In the
+  game: 29.9 FPS, p95 35.1 ms, 243.8% CPU (v24: 248.7%), spu workload thread
+  19.9% → 16.8% of samples; image-7 compare mode had no mismatches.
+- Ranked index remap on ARM64, v26: `renderer_index_packed_fusion.h` gets
+  NEON versions of the byte-swap/min-max and sparse-rank helpers, so the
+  branch-free rank path (sorted unique vertices) replaces the first-use loop
+  that mispredicts on every new vertex. `BUZZ_INDEX_RANK_CHECK=1`: 1.55
+  million menu draws, 0 bad; 30.0 FPS, 241.4% CPU (v25: 243.8%).
+  `buzz_index_packed_spans` was 11% of the RSX thread.
+- Checked NEON helpers, v28: `buzz_neon_finish` classifies only the result.
+  IEEE add/mul/fma return an infinity or NaN whenever an operand is one, so
+  the separate operand-magnitude maximum selected no extra lanes.
+  `tests/spu-neon-rtz-test.c` checks 96 million lane results (signed zeros,
+  denormals, max-finite, exponent 255) against the exact SPU helpers on the
+  Thor; the localized audio kernels run 11–17% faster. In the game the
+  helper share fell from ~1.8% to 0.7% of samples; 30.0 FPS, 241.1% CPU.
+- Static TLS is not an option for `libmain.so`: bionic refuses to dlopen a
+  library that uses the initial-exec model (probe on the Thor, Android 13),
+  so the ~3% in `tlsdesc_resolver_dynamic` stays spread over its call sites.
+- Rejected (v23): adding the ATRAC entries to `--arm64-local`. The host and
+  Thor tests pass, but 2 of 3 game runs corrupted the RSX command buffer
+  (float words in the FIFO, "FIFO resync", then the 0x701EB380 freeze). It
+  also happened in compare mode (`BUZZ_AUDIO_COMPRESSOR=2`, where the game
+  keeps the reference results) and not with `BUZZ_AUDIO_COMPRESSOR=0` (2 clean
+  runs), so the native ATRAC path has a side effect outside its shadow
+  context, most likely a tail exit reaching lifted code that issues DMA.
+  ATRAC stays on the plain adapters.
+- Rejected: moving the busiest SPU workload threads (audio, image 7, MPEG)
+  to the efficiency cores with taskset: 28.6 FPS and 349% CPU, no cooler.
+- Rejected: fewer job-pool wake-ups (skip broadcasts without sleepers, wake at
+  most one lane per job): process CPU unchanged (280% vs 278%), the lanes really
+  are asleep at each stage boundary.
+- Rejected: polling idle pool lanes for 250 us on 8-CPU phones (no FPS change,
+  ~18% of lane time in clock reads).
+
+Remaining load at the cap is about 2.3 cores. The global lock-line spinlock
+and dynamic TLS each cost about 3% of all samples (v12 profile).
+Gameplay rounds, sustained sessions and audio listening were not checked.
+
 ## Evidence
 
 - The original unrestricted run failed from the user's perspective: about
@@ -569,3 +834,127 @@ access 10%, DMA and lock-line 10%, copies 9%.
 4. The studio itself: the save data with three profiles is staged; the route
    takes about three minutes and the supervisor's 80 C limit has so far
    stopped runs on CPUs 0–4 before it.
+
+## 2026-11-27 offline ARM64 candidate
+
+The mobile-cpu profile targets the measured geometry-worker and audio load.
+The Android reference build also omitted the desktop PPU scene adapter, so its
+graphics menu could not bypass the three studio passes. The candidate binds the
+reviewed EU 1.00 dispatcher at `0x293000` during the build. A mismatched
+dispatcher fails generation before the graphics controls can be enabled.
+
+Targeted Ghidra decompilation of the EU 1.00 executable identified 25 VMX
+permutations in `0x2CACB8` and three in `0x28F930`. The dispatcher has an
+indirect branch at `0x2930A8`; the hash-checked lift supplies its jump table.
+Disassembly of the linked Android candidate shows 4, 3, 3, 25 and 4 ARM64
+`TBL` instructions in `0x2719D0`, `0x28F930`, `0x28D870`, `0x2CACB8`
+and `0x2CF700`, respectively. Host and ARM64/QEMU permutation checks cover
+all 256 selector bytes and overlapping source, control and output registers.
+
+In 800 archived image-41 menu jobs, 95 weighted jobs contained 10,178
+vertices. Of their 1,251 full eight-vertex blocks, 224 had the exact same
+64 weight/index bytes as the preceding block in the same job. Those blocks
+can reuse all 12 blended coefficients. The palette lifetime ends at the job
+boundary. Partial blocks use a bounded copy and check every active bone index.
+
+ARM64/QEMU replay compared 1,768,358 component values in 794 admitted jobs
+with the lifted skin producer. The other six used an unsupported input format.
+All 129 additional floating-point corner cases and 14 rejection cases passed.
+The index-cache oracle passed all 800 jobs, 2,730 mutations and 448 collision
+variants. The blend-table conversion passed an independent byte-order and
+guard-page check in both directions for every active length from zero to eight.
+ARM64/QEMU audio checks passed for 7,200 complete compressor/mixer states and
+1,600 ATRAC states. Both ARM64 debug APKs passed signature, alignment and JNI
+export checks. The mobile-cpu APK has SHA-256
+`517a80ed183440af82af807aa0e823f11e83fb513e9b2ab1ae3fb0730b434bc9`.
+Its matching unstripped `libmain.so` has build ID
+`1b70851e28ef27a081a5a8aa6e01faf590c4547c`. The reference29 control APK has
+SHA-256 `704f902e96fef4981f8703dcf472f3e78533cdeafa80131c3e62492741189285`.
+
+Build both profiles using the [Android build guide](../android/README.md).
+For the device comparison, reuse the same runtime, save, driver, frame cap
+and warm shader cache. Run reference/candidate/candidate/reference in the
+same visible menu and compare frame intervals, worker CPU and temperatures.
+For a separate graphics comparison use the candidate alone and toggle the
+three effects in the same studio scene. Preserve a screenshot outside the
+timing window and check question text, score progression and audio playback.
+Device frame times, thermals and sustained gameplay for this candidate remain
+unmeasured.
+
+## Offline EU 1.00 geometry and SPURS replay
+
+The follow-up to the first mobile-cpu APK used the original big-endian Cell
+SPU job images. Ghidra 11.0.3 decompiled image 41 (`6eba`) at LS PCs
+`0x6188`, `0x6e08` and `0x6ee8`. The cull loop multiplies at `0x6f10`
+and `0x6f20`, subtracts at `0x6f60` and `0x6f70`, and branches back at
+`0x7104`. The audited projection and cull instruction ranges matched the
+saved LS bytes in all 1,200 benchmark captures. Image 36 (`14b4`) loads and
+compares words at `0x15ac` and `0x15b4`. Its `0x0a40` block issues two
+MFC commands at `0x0aa0` and `0x0ab8`. This replay had entry captures for
+image 41. The image-36 search and guest channel commands retain their existing
+implementation. [Ghidra Cell SPU processor revision](https://github.com/aleph-void/GhidraSPU/tree/a2efc11569d4a80511416fadaafdbeed15fc81b0)
+
+The ARM64 comparison used all 800 menu image-41 jobs and 100 evenly spaced
+captures from each of solo-session, multi-session, multi-private and
+multi-verified. Android NDK r30 Clang compiled the kernels at O2 with FP
+contraction disabled. Geometry ran with round-toward-zero and flush-to-zero
+enabled. QEMU 6.2 counted dynamically executed AArch64
+instructions in marked regions, including callees. Tests used the AArch64
+Linux ABI and libc. File reads, inflation, clock calls and fixture setup took
+place outside the counted regions. The figures describe these specific CPU
+stages.
+
+| Stage | Before | Mobile CPU | Change |
+| --- | ---: | ---: | ---: |
+| Projection, including the new XY bound | 36,985,809 | 37,921,306 | +2.53% |
+| Triangle culling | 14,533,220 | 12,614,584 | −13.20% |
+| Projection and culling together | 51,519,029 | 50,535,890 | −1.91% |
+| Final big-endian index output | 1,167,092 | 252,476 | −78.37% |
+| Input DMA list staging | 2,073,195 | 1,863,778 | −10.10% |
+
+Counting projection, culling and index output together gave 4.73% fewer
+instructions on menu jobs, 2.97% fewer on solo and 0.48–1.10% fewer in the
+three multiplayer samples. For projection plus culling alone the multiplayer
+samples used 0.02–0.56% more instructions. The index writer supplied the net
+gain there.
+
+- `buzzNeonCullArea` tracks maximum absolute projected XY over all active
+  vertices. With magnitudes at most 2^60, intermediates fit the ordinary
+  exponent range. ARM64 uses the same subtract/multiply/subtract sequence as
+  the existing bounded desktop path. A larger or extended operand selects
+  checked SPU arithmetic. The projection row includes the cost of this test.
+- `buzzNeonIndexOutput` byte-swaps and interleaves eight complete triangles
+  at a time. The remainder and the final packet padding follow the original
+  producer. The replay checks odd and even destination addresses.
+- `buzzSpursDirectInputs` stages nonempty descriptors in order for the
+  21-entry image-41 list. Of 25,200 slots, 10,130 were nonempty and only 55
+  adjacent pairs qualified for coalescing. This removes lookahead and prefetch
+  on that list. The SDK retains its copy bounds, padding, deferred zeros and
+  handling of all other lists. Independent replay compared the complete
+  256 KiB LS and end cursor for each job in both clear modes and for 7,200
+  generated boundary cases. On x86-64 Linux, the median of five warm-input
+  runs of 300 repetitions per list fell from 32.49 ms to 29.37 ms of thread CPU
+  time. Cold-cache and phone scheduling effects remain unmeasured.
+
+The 1,193 admitted benchmark jobs produced the same 190,224 retained indices
+and all 4,624 padding bytes as the lifted original. Seven jobs followed the
+unsupported input-format path. A subsequent untimed run in full-corpus mode
+exercised all 19,508 entries. The native path admitted 19,399 and matched
+5,280,336 output bytes from the original producer, including 2,617,893
+logical indices and 44,550 padding bytes. All 40 last-group/alignment shapes
+passed, as did the guarded and odd-address output cases. The remaining 109
+entries used unsupported input storage. A negative test now clears the second
+palette length when injecting an oversized first length, so unsigned addition
+cannot turn that fixture into a valid small palette on some captures.
+
+The arm64 debug APK passed v2 signature, 16 KiB
+ZIP alignment and all 11 JNI/SDL export checks. SHA-256 is
+`69b37998d6fe3745aacd00a0908b9d522e27af576b67fc2e573aee5f2d5a5b72`.
+The packaged and unstripped libraries have build ID
+`9d45659a604cee782958d8201ff95f1beea36227`.
+The APK, symbols, private guest disassembly and decompilation, and replay
+evidence are under `analysis/android-mobile-cpu/eu100-geometry-spurs/`.
+
+The next offline pass compared 32 individual changes and the resulting
+profile against this build, including a separate held-out replay.
+[ARM64 geometry and SPURS experiments](android-geometry-spurs-iterations.md)

@@ -99,9 +99,9 @@ QByteArray psmfAudio(const QByteArray &data, qint64 start, qint64 end, double &d
     return oma;
 }
 
-void writeOnce(const QString &file, const QByteArray &bytes) {
+void writeOnce(const QString &file, QByteArrayView bytes) {
     QSaveFile output(file);
-    if (!output.open(QIODevice::WriteOnly) || output.write(bytes) != bytes.size() || !output.commit())
+    if (!output.open(QIODevice::WriteOnly) || output.write(bytes.data(), bytes.size()) != bytes.size() || !output.commit())
         fail(output.errorString());
 }
 } // namespace
@@ -146,7 +146,7 @@ Ps2Media decodeSourceQuestionMedia(const Question &q, const QString &ffmpeg, con
         if (!temp.isValid())
             fail(temp.errorString());
         const auto input = temp.filePath("clip.mpg");
-        writeOnce(input, data.mid(start, size));
+        writeOnce(input, QByteArrayView(data).sliced(start, size));
         const QStringList base{"-nostdin", "-v", "error", "-xerror", "-y", "-protocol_whitelist", "file,pipe"};
         QStringList args = base + QStringList{"-f", "mpeg", "-i", input};
         if (psp) {
@@ -161,7 +161,7 @@ Ps2Media decodeSourceQuestionMedia(const Question &q, const QString &ffmpeg, con
         if (!psp && u32(data, 16, true) == 640 && u32(data, 20, true) == 368)
             args << "-vf" << "scale=640:360,setsar=1";
         args << "-c:v" << "mpeg4" << "-q:v" << "3" << "-c:a" << "aac" << "-b:a" << "128k" << video;
-        runMedia(ffmpeg, args, cancel, video);
+        runMedia(ffmpeg, args, cancel, video, MaxMovieMediaBytes);
         runMedia(ffmpeg, base + QStringList{"-i", video, "-vf", "thumbnail=50", "-frames:v", "1", image}, cancel);
         for (const auto &pair : {qMakePair(video, stem + ".mp4"), qMakePair(image, stem + ".png")})
             if (!QFile::rename(pair.first, pair.second) && QFileInfo(pair.second).size() <= 0)

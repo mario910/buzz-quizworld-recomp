@@ -160,7 +160,12 @@ int main(){try {
     buzz_input_physical_state(0,0,true);poll();
     // Fixture-only startup topology. Public live reconfiguration still rejects
     // count changes; virtual-buzzer tests independently cover two USB devices.
+    buzz_input_lights(1,5);
+    check(buzz_hid::lights[1].get()==0,"Four-player mode keeps receiver two dark");
     config.players=8;buzz_input_physical_state(1,0,true);poll();
+    buzz_input_lights(1,0xa5);
+    check(buzz_hid::lights[1].get()==5,"Second receiver gets only its four light bits");
+    buzz_input_lights(1,0);
     buzz_input_physical_state(1,1u<<19,true);check((poll()&buzz_input::bits(7,16))!=0,"Receiver two reaches player eight");
     buzz_input_physical_state(1,0,false);check((poll()&buzz_input::bits(7,16))==0,"Disconnect discards physical pulses immediately");
     test_keys[32]=true;buzz_input_key(32,1);buzz_input_physical_state(0,1u<<9,true);
@@ -181,6 +186,19 @@ int main(){try {
     buzz_input_remote(7,0,0,true);test_focused=true;
     buzz_input_key(32,1);buzz_input_remote(7,8,8,false);buzz_input_remote(7,0,0,true);
     check((poll()&1)&&!(poll()&buzz_input::bits(7,31)),"Removing a phone cannot release keyboard input");
+    buzz_input_key(32,0);poll();
+    open_join();
+    buzz_input_physical_state(0,0,true);
+    check((buzz_input_pad_slots()&15)==0,"An idle receiver leaves four places free");
+    buzz_input_physical_state(0,1,true);buzz_input_physical_state(0,0,true);
+    check((buzz_input_pad_slots()&15)==1,"Only the handset that joined occupies a phone slot");
+    test_pads[0]=0x100;poll();test_pads[0]=0;
+    check(buzz_input_pad_auto_player(0)==1,"An automatic pad skips the physical player");
+    buzz_input_lights(0,3);test_time+=300;buzz_input_lights(0,15);buzz_input_lights(0,3);
+    close_join();
+    check(!buzz_input_join_open(),"USB player stays claimed after joining");
+    buzz_input_physical_state(0,0,false);
+    check(buzz_input_join_open()&&!(buzz_input_pad_slots()&1),"An unplugged player becomes available");
     buzz_input_enable_menu(false);
     std::cout<<"PASS real Win32 input adapter: synthetic START capture, RB/D-pad, held-key release, legacy START, live remap, focus, hotplug and two HID receivers\n";
     return 0;

@@ -2,15 +2,15 @@
 # Device-local guard + per-thread CPU recorder for bounded Android test runs.
 # Runs on the phone (adb push to /data/local/tmp, started with nohup) so it
 # keeps working if ADB stalls under load.
-#   android-supervisor.sh <limit_C> <deadline_s> <outdir>
-# Stops org.buzzrecomp.game when any CPU/GPU sensor reaches <limit_C> or at
+#   android-supervisor.sh <limit_C> <deadline_s> <outdir> [package]
+# Stops the package (default org.buzzrecomp.game) when any CPU/GPU sensor reaches <limit_C> or at
 # <deadline_s> after start. About every 0.3 s appends "uptime maxtemp pid" and
 # the current frequency (kHz) of each cpufreq policy to temps.txt -- a core
 # that is thermally limited shows here, not in the temperature;
 # about every 3 s writes tasks-<uptime>.txt: raw /proc/<pid>/task/*/stat lines
 # (perf/android-threads.py turns them into per-thread CPU%).
 LIMIT=${1:-63}; DEADLINE=${2:-60}; OUT=${3:-/data/local/tmp/buzz-run}
-PKG=org.buzzrecomp.game
+PKG=${4:-org.buzzrecomp.game}
 mkdir -p "$OUT"; rm -f "$OUT"/*
 ZONES=""
 for z in /sys/class/thermal/thermal_zone*; do

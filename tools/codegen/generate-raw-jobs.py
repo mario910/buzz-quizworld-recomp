@@ -28,7 +28,7 @@ from launcher import paths as buzz_paths
 ELF = buzz_paths.eboot_elf()
 blob = ELF.read_bytes()
 if hashlib.sha256(blob).hexdigest() != buzz_paths.EXPECTED_ELF_SHA256:
-    raise ValueError("Expected the verified BCES00647 update 1.02 ELF")
+    raise ValueError("Expected the verified Quiz World update 1.02 ELF")
 phoff = struct.unpack_from(">Q", blob, 32)[0]
 phsize, phcount = struct.unpack_from(">HH", blob, 54)
 
@@ -81,6 +81,8 @@ captured = [
 # through a register later. Without an entry the runtime interprets them on
 # every visit (found in a menu profile: spu_interp_run_until).
 EXTRA_STARTS = {
+    # Image 34 returns to these indirect targets in the 1.02 menu.
+    "buzz_job_6874": [0x1498, 0x1EC0],
     # ila $r22, 0xB90 at 0xB18 and ila $r75, 0x4E0 at 0x328: continuations after bi/br
     "buzz_job_d2c1": [0x4E0, 0xB90],
     # Indirect-call targets reached through function pointers, observed with
@@ -139,6 +141,22 @@ for index, (name, data, entry, end) in enumerate(inputs, 32):
         debase_includes(source)
         target = dest / filename
         contents = source.read_bytes()
+        if filename == "spu_recomp.c" and name == "buzz_job_6874":
+            # On an indirect lookup these two continuations formerly entered
+            # spu_interp_run_until, which marks the SPU running. Direct
+            # fallthrough from a preceding lifted block has no such effect.
+            marker = b"static const spu_func_entry spu_function_table[] = {"
+            if contents.count(marker) != 1:
+                raise ValueError("Missing Image 34 dispatch table")
+            for pc in EXTRA_STARTS[name]:
+                func = f"{name}_spu_func_{pc:08X}".encode()
+                slot = f"{{ 0x{pc:08X}u, ".encode() + func + b","
+                if contents.count(slot) != 1:
+                    raise ValueError(f"Missing Image 34 continuation {pc:04X}")
+                wrapper = (b"static void " + func + b"_resume(spu_context* ctx) {\n"
+                           b"    ctx->status = SPU_STATUS_RUNNING;\n    " + func + b"(ctx);\n}\n")
+                contents = contents.replace(slot, slot[:-1] + b"_resume,")
+                contents = contents.replace(marker, wrapper + marker)
         if not target.exists() or target.read_bytes() != contents:
             target.write_bytes(contents)
     symbol = f"{name}_spu_func_{entry:08X}"

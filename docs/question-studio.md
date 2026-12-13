@@ -57,6 +57,30 @@ Use **Open** to resume a saved Question Studio project.
 New projects start in the interface language, which follows the system until
 the user chooses another language. The example opens in the selected question language.
 
+## Upscale question media
+
+Choose **Improve media quality** in the import summary after media recovery,
+next to the media in the question editor, or from the main menu. The editor
+shows a low-resolution hint beside the action when applicable. You can skip
+this step and build a pack with the imported media. Upscaling starts when you
+choose **Process media** or confirm **Download and process**. In the panel, select
+a question, the last import, or the whole project across all question
+languages. You can select pictures and videos separately. By default Studio
+selects media whose longer side is under 640 px. It processes shared files
+once, preserves video audio, and applies the replacements as one undoable edit.
+
+Pictures use Real-ESRGAN. Videos offer Real-ESRGAN for frame-by-frame processing
+or RealBasicVSR, which uses neighboring frames to help reduce flicker. Studio
+can reuse Real-ESRGAN from the game prepared by BuzzSetup or download it after
+confirmation. For RealBasicVSR, Studio checks for a usable environment,
+including the OmniVoice environment. If needed, Studio installs a private
+copy of Python and its dependencies on Windows and Linux x64. When a supported
+graphics card is detected, you can choose GPU acceleration or the smaller CPU
+installation. The confirmation shows estimated download size, installed size,
+and free space needed for setup. Video processing needs FFmpeg and FFprobe and
+uses additional temporary disk space. Quiz World exports question videos at
+640 × 368.
+
 ## Implemented
 
 - Three-pane interface in the Buzz! game languages (Polish, English, German, French,
@@ -208,9 +232,15 @@ the user chooses another language. The example opens in the selected question la
 
 1. Select the content language in the header, complete its questions and category
    mappings, and attach images/audio or generate WAV with **Generate speech**.
-2. Click **Build an .edat pack…**. Choose an original Quiz World **PACK0100** PAK
-   from your copy of the game, an output directory, and a custom pack number
-   (default 103). The template determines which language to select in Quiz World.
+2. Click **Build pack**. Choose an original Quiz World **PACK0100** PAK from your
+   copy of the game and enter a **Pack name**.
+   The name is shown in the game and on the saved folder. **Automatic** picks the
+   first free **Pack number** from 101 onward. It checks the saved packs folder
+   when saving and the selected game's packs when a runtime is available. It also
+   picks an available category range. Once a pack is saved or installed, the project keeps its
+   number for future updates. Turn **Automatic** back on to build a separate copy,
+   or choose a number manually. The template determines which language to select
+   in Quiz World.
    For example, you can build Hungarian questions with `POLPACK0100.PAK` and
    select Polish in the game. Questions, answers, attached narration and custom
    category names stay in Hungarian. Built-in category names come from the template.
@@ -220,23 +250,30 @@ the user chooses another language. The example opens in the selected question la
    **Previous question** and **Next question**, then use **Back to build** to
    keep your settings and refresh the counts. Studio checks the template and
    decodes media during the build.
-4. Choose **Build .edat** or select the game's runtime folder (the folder containing
-   `dev_hdd0`) and click **Build and install**. Verify the title ID when you choose
-   a runtime folder manually. The completion dialog shows generated, installed,
-   and backup paths.
+4. Choose **Save an .edat copy**, **Install in game**, or both, then click **Build**.
+   Saving writes to the selected saved packs folder. Installing uses the game's
+   runtime folder (the folder containing `dev_hdd0`). Verify the title ID when you
+   choose a runtime folder manually. The completion dialog shows the copies you
+   selected and any backup.
    Existing packs can also be installed using **… → Install an .edat pack…**.
-5. Restart the game and choose the pack in the quiz-pack game mode.
+   Installing over an existing pack in the same language asks you to confirm the
+   replacement and keeps a backup. An existing `.edat` has its number built in.
+5. Restart the game and choose the pack in the quiz-pack game mode. To start
+   another project in Studio, click **New pack** in the header.
 
-Output is `PACKnnnn/LANGPACKnnnn.edat`. Only the selected language is emitted.
+Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. The game uses
+`PACKnnnn/LANGPACKnnnn.edat` inside its data folder. Only the selected language is emitted.
 Studio skips incomplete questions, invalid category mappings, and questions
 with missing or unreadable media. The build report lists excluded questions
 and their reasons. Select an entry to open the question in the editor. Empty
 translations for the selected language are counted separately. The project keeps
 all questions, and a question can be included after fixing it and rebuilding.
 If every question is excluded, Studio preserves the previous output.
-Images retain their proportions in a 16:9 letterboxed canvas.
-An attached video takes precedence over the still image. For short clips (up to
-30 seconds, with an audio track), FFmpeg supplies the MPEG-1 video and stereo
+Images retain their proportions in a 16:9 letterboxed canvas. Studio supports
+up to 2,278 distinct images per pack.
+An attached video takes precedence over the still image. Studio supports up to
+2,048 distinct clips per pack and up to 120 seconds per clip, within the
+4 GiB ZIP pack size limit. FFmpeg supplies the MPEG-1 video and stereo
 48 kHz ADX audio. Studio writes a native `.sdi` movie using metadata from the
 selected Quiz World `PACK0100` template. A template without a compatible movie
 header reports an error rather than silently substituting a still. The
@@ -250,11 +287,30 @@ In **Advanced settings**, select FFmpeg if it is absent from the application
 directory and PATH. Change the category base if the installer reports a collision:
 custom category IDs must remain disjoint and fit 500..999. Defaults for packs
 101..105 use bases 500, 600, 700, 800, 900. The actual category count also has to fit.
-Supported title IDs are BCES00647, BCES00644, BCES00645 and BCUS98209.
+Supported title IDs are BCES00647, BCES00644, BCES00645, BCES00440 and BCUS98209.
 The installer writes only the selected language's custom pack (number >=101),
 and keeps backups under `runtime/pack-backups/<title>/PACKnnnn/`. Cancelling a
 replacement leaves the prior installed file intact. Builds use a document snapshot;
 edits made while building belong to the next build. Building does not save the project.
+
+## Manage installed packs
+
+Open **… → Manage installed packs…**, or use the same button after installation.
+Select the game runtime and version to see the installed custom packs by name,
+pack number, and language.
+
+The list checks pack numbers automatically when it opens or refreshes. It compares
+the number in the category records and the pack registration with the filename
+and folder. It flags numbers used by multiple packs in the same game language.
+Select a flagged row to see the details.
+
+- **Install an .edat pack…** adds a saved pack to the selected game.
+- **Remove pack** moves the selected language's installed file into the runtime's
+  `pack-backups` folder. Other language versions and saved exports stay in place.
+- **Restore removed pack…** opens the backups folder. Select the removed `.edat`
+  and install it again.
+
+Restart Quiz World after changing installed packs.
 
 ## Custom categories
 
@@ -417,6 +473,54 @@ OneCore/Narrator voices are necessarily exposed through SAPI). Choose a Polish
 voice for Polish questions. Generating WAV neither calls a cloud service nor
 requires an API key. Changing a question later does not regenerate its speech;
 use **Generate speech** again. Undo detaches a generated WAV but keeps the saved file.
+
+### Local voice cloning with OmniVoice
+
+On 64-bit Windows and Linux (x86-64), open **… → OmniVoice…** and click
+**Install OmniVoice…**. Review the download and disk space requirements and
+confirm to start. Studio creates a private Python environment, installs
+OmniVoice, PyTorch and FFmpeg, and downloads the model and speech codec. Allow
+several GB of downloads and disk space on first setup. Installation works with
+standard user permissions. After setup, synthesis runs offline.
+
+Studio selects CUDA for eligible NVIDIA cards and ROCm for eligible AMD GPUs.
+On Windows 11 it uses AMD's ROCm 7.2.1 wheels for compatible Radeon and Ryzen
+devices. On Linux it uses the PyTorch ROCm 6.4 wheel for the GPU architectures
+included in that build and requires access to the AMD kernel driver. The installer
+tests an FP16 operation on the GPU and switches to CPU if GPU setup fails.
+Choose **Reconfigure OmniVoice…** to detect hardware again after changing the
+GPU or its driver. Studio shows the selected backend when setup finishes.
+[Windows Radeon compatibility](https://rocm.docs.amd.com/projects/radeon-ryzen/en/docs-7.2.1/docs/compatibility/compatibilityrad/windows/windows_compatibility.html) ·
+[Linux PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v280)
+
+For an existing environment, use **Choose Python…** with a Python 3.11 or newer
+interpreter that has [OmniVoice 0.2.1](https://github.com/k2-fsa/OmniVoice#installation).
+The OmniVoice code is Apache-2.0. The pretrained weights are for noncommercial
+use under CC BY-NC. The Higgs Audio 2 tokenizer has separate Boson and Meta license
+terms. Studio links both licenses before setup. [Third-party notices](../THIRD_PARTY_NOTICES.md#optional-omnivoice-narration).
+
+1. Select the **Question language**. If you have no saved profile for it,
+   Studio looks for a reference in the game prepared by BuzzSetup. It reads
+   one narrated question in that language. To use a different reference,
+   choose **Use imported narration** or select an audio file.
+   A clean 3–10 second recording works well. Check that the transcript matches
+   what the speaker says and use only voices you have permission to clone.
+   Studio asks for confirmation when you use an imported recording, an audio
+   file or a saved profile. You can use the automatically selected sample
+   directly.
+   The FFmpeg installed with OmniVoice converts game formats such as RSF and
+   WEM and can also encode generated narration when building the pack.
+2. Use **Preview voice** to hear the current text. **Save profile** remembers
+   your choice for that language on this computer and gives it priority over
+   the automatic sample.
+3. Use **Generate for question** for the current question or **Fill missing
+   narration** for every question with text in the selected language. Existing
+   files and narration recoverable from an available game source are kept.
+   Studio uses a question's pronunciation text if it has one.
+
+Batch generation reports progress and can be cancelled. Completed clips are
+attached together as one undoable edit. WAVs become part of the project when
+it is saved or exported, and the normal `.edat` builder encodes them for the game.
 
 `--demo` opens authored sample questions. `--open <file>` opens a library.
 `--inspect <file>` runs a headless importer and reports counts/languages/errors;

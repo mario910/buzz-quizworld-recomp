@@ -8,8 +8,14 @@
 extern "C" { int buzz_geometry_debug = 0; unsigned buzz_geometry_active = 0; }
 
 namespace {
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+// Entry of each bound update family. Zero slots have no update kernel.
+constexpr unsigned pcs[] = {0x9008, 0xB738, 0, 0x7990, 0x4F88, 0xC968,
+                            0, 0, 0x9670, 0x4684, 0, 0, 0};
+#else
 constexpr unsigned pcs[] = {0x92A0, 0xB940, 0x4AB0, 0x7A90, 0x51E0, 0xCB78,
                            0x78A8, 0x9148, 0x97A8, 0x4750, 0x0988, 0x4808, 0x28F0};
+#endif
 constexpr unsigned count = sizeof(pcs) / sizeof(*pcs);
 #ifndef BUZZ_GEOMETRY_AVAILABLE
 #define BUZZ_GEOMETRY_AVAILABLE 0

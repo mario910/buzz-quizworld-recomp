@@ -1,0 +1,11 @@
+    /* Buzz: count signal jobs in flight (cmake/BuzzSpursPublishSettle.cmake). */
+    extern volatile int g_spurs_publish_inflight;
+    static int publish_image = -2;
+    if (publish_image == -2) {
+        const char* e = getenv("SPURS_PUBLISH_IMAGE");
+        publish_image = e ? atoi(e) : 32;
+    }
+    const int publishing = image_id == publish_image;
+    if (publishing) __atomic_add_fetch(&g_spurs_publish_inflight, 1, __ATOMIC_SEQ_CST);
+    int rc = spu_run_spurs_job(fn, image_id, job_ea, job_desc_size);
+    if (publishing) __atomic_sub_fetch(&g_spurs_publish_inflight, 1, __ATOMIC_SEQ_CST);

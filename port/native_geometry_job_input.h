@@ -7,6 +7,10 @@
 #include <cstdint>
 #include <cstring>
 
+#ifndef BUZZ_GEOMETRY_MOBILE_KERNELS
+#define BUZZ_GEOMETRY_MOBILE_KERNELS 0
+#endif
+
 namespace buzz {
 struct GeometryJobInput {
     uint32_t lsa = 0, size = 0, ea = 0, size_flags = 0;
@@ -36,18 +40,52 @@ struct GeometryJobEntry {
     unsigned skin_flavor() const { return config[6] & 15; }
 };
 
+// The update relinks three runs of read-only geometry tables. Callers
+// still validate the table contents against the codec they implement.
+inline constexpr unsigned geometry_table_lsa(unsigned disc_address)
+{
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+    if (disc_address >= 0xcd30 && disc_address < 0xcd70) return disc_address - 0x170;
+    if (disc_address >= 0xcd70 && disc_address < 0xd610) return disc_address - 0x140;
+    if (disc_address >= 0xd650 && disc_address < 0xe500) return disc_address - 0x180;
+#endif
+    return disc_address;
+}
+
+// Linked addresses and register assignments in the two pinned Image 41 layouts.
+inline constexpr unsigned geometry_image_value(unsigned disc, unsigned update)
+{
+#ifdef BUZZ_GEOMETRY_UPDATE_102
+    return update;
+#else
+    return disc;
+#endif
+}
+
 inline uint32_t geometry_job_be32(const uint8_t* bytes)
 {
     return (uint32_t(bytes[0]) << 24) | (uint32_t(bytes[1]) << 16) |
            (uint32_t(bytes[2]) << 8) | bytes[3];
 }
+// The guest defines each shuffle as four big-endian words. Materialize
+// their exact 16 bytes at compile time for a whole-quad comparison.
+template<class Quad, size_t N>
+constexpr auto geometry_codec_bytes(const Quad (&tables)[N])
+{
+    std::array<std::array<uint8_t,16>,N> result{};
+    for (size_t i=0; i<N; ++i)
+        for (unsigned byte=0; byte<16; ++byte)
+            result[i][byte]=uint8_t(tables[i].word[byte/4] >> (24-8*(byte%4)));
+    return result;
+}
+
 inline uint32_t geometry_job_be16(const uint8_t* bytes)
 {
     return (uint32_t(bytes[0]) << 8) | bytes[1];
 }
 
 inline bool read_geometry_job_entry(const spu_context& ctx, GeometryJobEntry& output,
-                                    const char** reason = nullptr)
+                                    const char** reason = nullptr, unsigned binary_bytes = 0xe680)
 {
     auto reject = [&](const char* value) { if (reason) *reason = value; return false; };
     // Specialize the reviewed job-manager ABI. Other layouts keep the lift;
@@ -60,7 +98,7 @@ inline bool read_geometry_job_entry(const spu_context& ctx, GeometryJobEntry& ou
     if ((geometry_job_be32(context + 0x14) >> 28) != 2 ||
         geometry_job_be16(context + 0x18) != 21 || geometry_job_be16(context + 0x1a) != 0 ||
         geometry_job_be16(descriptor + 0x0a) != 21 * 8 || geometry_job_be32(descriptor + 0x24) != 0 ||
-        geometry_job_be16(descriptor + 8) * 16 != 0xe680)
+        geometry_job_be16(descriptor + 8) * 16 != binary_bytes)
         return reject("descriptor/input-list family");
 
     GeometryJobEntry entry;

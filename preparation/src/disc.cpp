@@ -1,4 +1,5 @@
 #include "disc.h"
+#include "crypto.h"
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
@@ -9,6 +10,7 @@
 #include <QStorageInfo>
 #include <QStringDecoder>
 #include <QTemporaryDir>
+#include <algorithm>
 
 namespace prepare {
 namespace {
@@ -43,19 +45,97 @@ QString discName(const QByteArray &bytes, bool joliet) {
     return archivePath(result);
 }
 } // namespace
-DiscImage::DiscImage(const QString &path) : file_(path) {
+QByteArray readDiscKey(const QString &path) {
+    if (path.isEmpty())
+        return {};
+    const auto bytes = readFile(path, 256);
+    if (bytes.size() == 16)
+        return bytes;
+    const auto hex = bytes.trimmed();
+    const auto key = QByteArray::fromHex(hex);
+    require(hex.size() == 32 && key.toHex() == hex.toLower(),
+            "The disc key file must contain 16 raw bytes or 32 hexadecimal digits.");
+    return key;
+}
+
+DiscImage::DiscImage(const QString &path, const QByteArray &key) : file_(path), key_(key) {
     require(QFileInfo(path).isFile(), "Expected a regular game ISO file.");
-    require(file_.open(QIODevice::ReadOnly), "Cannot open game ISO.");
+    require(openInput(file_), "Cannot open game ISO.");
     originalSize_ = file_.size();
     require(originalSize_ >= 18 * qint64(Block) && quint64(originalSize_) <= MaxGame,
             "Game ISO is truncated or exceeds 64 GiB.");
+    if (key_.isEmpty())
+        return;
+
+    require(key_.size() == 16, "Invalid PS3 disc key length.");
+    const auto header = readAt(0, Block);
+    const quint64 plainRanges = be32(header, 0);
+    const auto sectors = quint64(originalSize_) / Block;
+    require(originalSize_ % Block == 0 && plainRanges >= 2 && plainRanges <= (Block - 8) / 8,
+            "Invalid PS3 disc sector table.");
+    quint64 previous = 0;
+    // Plaintext ends are inclusive and encrypted ends are exclusive.
+    for (quint64 i = 0; i < 2 * plainRanges - 1; ++i) {
+        const quint64 end = quint64(be32(header, 12 + 4 * i)) + (i % 2 == 0);
+        require(end > previous && end <= sectors, "Invalid PS3 disc sector boundary.");
+        if (i % 2 != 0)
+            encryptedSectors_.append({previous, end});
+        previous = end;
+    }
+    require(previous == sectors, "PS3 disc sector table does not match the ISO size.");
 }
-QByteArray DiscImage::at(quint64 offset, quint64 size) {
+QByteArray DiscImage::readAt(quint64 offset, quint64 size) {
     require(offset <= quint64(originalSize_) && size <= quint64(originalSize_) - offset && size <= MaxBinary,
             "Invalid ISO extent.");
     require(file_.seek(qint64(offset)), "Cannot seek game ISO.");
     const auto bytes = file_.read(qint64(size));
     require(quint64(bytes.size()) == size, "Truncated game ISO.");
+    return bytes;
+}
+
+QByteArray DiscImage::at(quint64 offset, quint64 size) {
+    require(offset <= quint64(originalSize_) && size <= quint64(originalSize_) - offset && size <= MaxBinary,
+            "Invalid ISO extent.");
+    if (encryptedSectors_.isEmpty() || size == 0)
+        return readAt(offset, size);
+
+    QByteArray bytes(qsizetype(size), Qt::Uninitialized);
+    const quint64 end = offset + size;
+    auto region = std::upper_bound(encryptedSectors_.cbegin(), encryptedSectors_.cend(), offset / Block,
+                                   [](quint64 lba, const auto &range) { return lba < range.second; });
+    quint64 position = offset;
+    for (; region != encryptedSectors_.cend() && region->first * Block < end; ++region) {
+        const auto start = std::max(position, region->first * Block);
+        if (start > position) {
+            bytes.replace(qsizetype(position - offset), qsizetype(start - position), readAt(position, start - position));
+            position = start;
+        }
+        const auto stop = std::min(end, region->second * Block);
+        while (position < stop) {
+            const auto firstLba = position / Block;
+            const auto batchEnd = std::min(stop, (firstLba + 512) * Block);
+            const auto stopLba = (batchEnd + Block - 1) / Block;
+            const auto cipher = readAt(firstLba * Block, (stopLba - firstLba) * Block);
+            // Decrypt all AES blocks at once, then apply each sector's CBC chain.
+            auto plain = aesBlock(cipher, key_, {}, false);
+            auto *decrypted = reinterpret_cast<uchar *>(plain.data());
+            const auto *encrypted = reinterpret_cast<const uchar *>(cipher.constData());
+            for (quint64 lba = firstLba; lba < stopLba; ++lba) {
+                const auto sector = qsizetype((lba - firstLba) * Block);
+                uchar iv[16]{};
+                qToBigEndian(lba, iv + 8);
+                for (qsizetype i = 0; i < 16; ++i)
+                    decrypted[sector + i] ^= iv[i];
+                for (qsizetype i = 16; i < qsizetype(Block); ++i)
+                    decrypted[sector + i] ^= encrypted[sector + i - 16];
+            }
+            bytes.replace(qsizetype(position - offset), qsizetype(batchEnd - position),
+                          plain.constData() + position % Block, qsizetype(batchEnd - position));
+            position = batchEnd;
+        }
+    }
+    if (position < end)
+        bytes.replace(qsizetype(position - offset), qsizetype(end - position), readAt(position, end - position));
     return bytes;
 }
 void DiscImage::verifyUnchanged() const {
@@ -109,9 +189,10 @@ DiscPlan DiscImage::inspect(const Cancel &cancel) {
     for (quint64 sector = 16; sector < 272 && (sector + 1) * Block <= quint64(originalSize_); ++sector) {
         cancelled(cancel);
         const auto descriptor = at(sector * Block, Block);
-        require(descriptor.mid(1, 5) == "CD001" && quint8(descriptor[6]) == 1,
-                "Unsupported ISO descriptor; expected an ISO9660/Joliet bridge.");
         const auto type = quint8(descriptor[0]);
+        // Some dumps write the set terminator with version 0.
+        require(descriptor.mid(1, 5) == "CD001" && (quint8(descriptor[6]) == 1 || type == 255),
+                "Unsupported ISO descriptor; expected an ISO9660/Joliet bridge.");
         if (type == 255) {
             ended = true;
             break;
@@ -227,7 +308,7 @@ DiscPlan DiscImage::inspect(const Cancel &cancel) {
             found = true;
         }
     require(found, "No readable PS3_GAME/PARAM.SFO. The ISO may be encrypted or unsupported.");
-    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCUS98209"}.contains(plan.title),
+    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(plan.title),
             "Unsupported ISO title ID.");
     verifyUnchanged();
     return plan;

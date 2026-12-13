@@ -10,7 +10,8 @@ import tempfile
 import zipfile
 
 
-from preparation_version import base_release, release_revisions
+from preparation_version import source_inventory
+from preparation_tool_bundle import validate_tool_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "BuzzPrepare-windows-x64.zip"
@@ -23,7 +24,8 @@ QT_SOURCES = {
 STUDIO_FILES = ("BuzzQuestionStudio.exe", "imageformats/qjpeg.dll", "imageformats/qgif.dll",
                 "Qt6Multimedia.dll", "Qt6MultimediaWidgets.dll", "multimedia/windowsmediaplugin.dll")
 # Studio was deployed against these; they must be the very files BuzzSetup ships.
-SHARED_QT = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "platforms/qwindows.dll")
+SHARED_QT = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6Widgets.dll",
+             "platforms/qwindows.dll", "tls/qschannelbackend.dll")
 PORT_PATHS = (
     "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
     "Launch-Buzz.sh", "requirements.txt", "cmake", "config", "docs", "launcher", "port", "scripts",
@@ -32,7 +34,7 @@ PORT_PATHS = (
 )
 SUBMODULES = ("ps3recomp", "third_party/zlib")
 WIZARD_FILES = (
-    "BuzzSetup.exe", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6Widgets.dll",
+    "BuzzSetup.exe", "BuzzPrepare.exe", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6Widgets.dll",
     "platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll", "imageformats/qico.dll",
     "tls/qschannelbackend.dll",
     "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
@@ -79,7 +81,8 @@ def studio_files(studio):
     return [(studio / name, name) for name in STUDIO_FILES]
 
 
-def package(qt_sources, output, studio):
+def package(qt_sources, output, studio, native_tools):
+    validate_tool_bundle(native_tools, windows=True)
     sources = {path.name: path for path in qt_sources}
     if set(sources) != set(QT_SOURCES):
         raise ValueError(f"Pass the pinned Qt source archives: {', '.join(sorted(QT_SOURCES))}.")
@@ -94,6 +97,7 @@ def package(qt_sources, output, studio):
     with tempfile.TemporaryDirectory(dir=output) as staging:
         path = Path(staging) / PACKAGE
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("BuzzPrepare/recomplauncher.json", git(ROOT, "show", f"{revision}:recomplauncher.json"))
             files = add_sources(archive, ROOT, revision, paths=PORT_PATHS)
             for module, pin in pins.items():
                 module_root = ROOT / module
@@ -103,12 +107,17 @@ def package(qt_sources, output, studio):
             if len({name.casefold() for name in files}) != len(files):
                 raise ValueError("The source trees contain paths that collide on Windows.")
             archive.writestr("BuzzPrepare/build-files/release-sources.json", json.dumps(
-                {"revision": revision, "base_release": base_release(ROOT), "releases": release_revisions(ROOT),
-                 "submodules": pins, "files": sorted(files)}, indent=2) + "\n")
+                source_inventory(ROOT, revision, pins, files), indent=2) + "\n")
+            for source in sorted(native_tools.rglob("*")):
+                if source.is_file():
+                    name = source.relative_to(native_tools).as_posix()
+                    archive.write(source, f"BuzzPrepare/build-files/native-tools/{name}")
             for name in WIZARD_FILES:
                 archive.write(ROOT / "dist-preparation/bin" / name, f"BuzzPrepare/{name}")
             for source, name in studio_files(studio):
                 archive.write(source, f"BuzzPrepare/{name}")
+            for name in ("LICENSE", "contrib/minizip/LICENSE.Info-Zip"):
+                archive.write(ROOT / "third_party/zlib" / name, f"BuzzPrepare/licenses/zlib/{Path(name).name}")
             for module, dest in (("qtbase", "Qt"), ("qtmultimedia", "QtMultimedia")):
                 prefix = f"{module}-everywhere-src-6.8.3"
                 with tarfile.open(sources[f"{prefix}.tar.xz"], "r:xz") as source:
@@ -130,5 +139,6 @@ if __name__ == "__main__":
     parser.add_argument("--studio", type=Path, default=ROOT / "dist-studio/bin",
                         help="Deployed Question Studio (scripts/build-question-studio.ps1)")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--native-tools", type=Path, required=True, help="Prebuilt native build prerequisites to bundle")
     args = parser.parse_args()
-    package(args.qt_source, args.output, args.studio)
+    package(args.qt_source, args.output, args.studio, args.native_tools)

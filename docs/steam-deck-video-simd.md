@@ -18,7 +18,8 @@ loaded shuffle-table quads. It admits only internal local store, 1–1,024
 iterations, aligned nonwrapping spans, disjoint output rows, and outputs
 disjoint from all inputs and the table region. Every other case retains the
 original native function. Production dispatch requires the pinned `0x86B8`
-layout, the expected generated native callback, an AVX2/FMA build, and disabled
+layout (or the 1.02 `0x8638` layout, whose r104/r105 hold V/U; see
+[Thor diagnostics](thor-diagnostics.md)), the expected generated native callback, an AVX2/FMA build, and disabled
 LS debug hooks. Older wrappers, other layouts, non-AVX2 and diagnostic builds
 retain the original path. `BUZZ_IMAGE7_SIMD=0` disables the new path; eligible
 builds enable it by default. Runtime/FPS qualification here is on Steam Deck.

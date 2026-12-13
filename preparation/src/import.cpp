@@ -110,7 +110,7 @@ QVector<TarEntry> readTar(const QByteArray &bytes, const QString &prefix, const 
 QByteArray firmwareArchive(const QString &path, const KeyStore &keys, const Cancel &cancel) {
     require(QFileInfo(path).isFile(), "Expected a regular firmware PUP file.");
     QFile file(path);
-    require(file.open(QIODevice::ReadOnly), "Cannot open firmware PUP.");
+    require(openInput(file), "Cannot open firmware PUP.");
     const auto size = quint64(file.size());
     require(size >= 0x50 && size <= MaxFirmware, "Firmware PUP is truncated or oversized.");
     auto header = readAt(file, 0, 48);

@@ -11,6 +11,7 @@ struct SpuLiftOptions {
     QString prefix;
     QSet<int> forceIndirect;
     bool trace = false;
+    QSet<int> interpreterResumes;
 };
 struct SpuLiftResult {
     QByteArray header;

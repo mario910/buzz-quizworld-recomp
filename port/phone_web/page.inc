@@ -36,6 +36,6 @@ R"BUZZ(<!doctype html>
   </section>
   <p id="message" role="alert"></p>
   <button id="retry" class="primary" type="button" hidden>Reconnect</button>
-  <p class="network-help">Same Wi-Fi as the PC · No account or app needed<br>Bookmark this page: it works whenever the game runs with phone buzzers on.</p>
+  <p class="network-help">Same Wi-Fi as the game · No account or app needed<br>Bookmark this page: it works whenever the game runs with phone buzzers on.</p>
 </main>
 </body></html>)BUZZ"

@@ -80,6 +80,10 @@
 %2</translation>
         </message>
         <message>
+            <source>Show game files</source>
+            <translation>Afficher les fichiers du jeu</translation>
+        </message>
+        <message>
             <source>Show activity log</source>
             <translation>Afficher le journal d'activité</translation>
         </message>
@@ -182,6 +186,10 @@
             <translation>OK</translation>
         </message>
         <message>
+            <source>%1 (incomplete)</source>
+            <translation>%1 (incomplet)</translation>
+        </message>
+        <message>
             <source>missing</source>
             <translation>manquant</translation>
         </message>
@@ -229,9 +237,9 @@ Installez le chargeur Vulkan et un pilote compatible pour votre GPU.</translatio
         </message>
         <message>
             <source>
-Move the existing dist folder to prepare another copy.</source>
+Move the existing game folder to prepare another copy.</source>
             <translation>
-Déplacez le dossier dist existant pour préparer une autre copie.</translation>
+Déplacez le dossier de jeu existant pour préparer une autre copie.</translation>
         </message>
         <message>
             <source>Repair the build container</source>
@@ -250,8 +258,8 @@ Déplacez le dossier dist existant pour préparer une autre copie.</translation>
             <translation>Choisissez votre copie des sources et initialisez ses sous-modules dans les options avancées.</translation>
         </message>
         <message>
-            <source>Move the incomplete dist folder aside before preparing another copy.</source>
-            <translation>Déplacez le dossier dist incomplet avant de préparer une autre copie.</translation>
+            <source>Move the incomplete game folder aside before preparing another copy.</source>
+            <translation>Déplacez le dossier de jeu incomplet avant de préparer une autre copie.</translation>
         </message>
         <message>
             <source>BuzzSetup needs a writable temporary folder.</source>
@@ -284,12 +292,6 @@ Sources de compilation %5 | environnement Python local %6 | chargeur Vulkan %7</
 Install your GPU vendor’s Vulkan-capable driver, then recheck.</source>
             <translation>
 Installez le pilote compatible Vulkan du fabricant de votre GPU, puis vérifiez à nouveau.</translation>
-        </message>
-        <message>
-            <source>
-In Visual Studio Installer, select Desktop development with C++ and a Windows SDK.</source>
-            <translation>
-Dans Visual Studio Installer, sélectionnez Développement Desktop en C++ et un Windows SDK.</translation>
         </message>
         <message>
             <source>
@@ -340,8 +342,8 @@ Extrayez l'intégralité du ZIP BuzzPrepare avant de l'exécuter.</translation>
             <translation>Extrayez l'intégralité du ZIP BuzzPrepare dans un dossier accessible en écriture et rouvrez BuzzSetup.</translation>
         </message>
         <message>
-            <source>C++ Build Tools or the Windows SDK are missing. In Visual Studio Installer, select Desktop development with C++ and include a Windows SDK.</source>
-            <translation>Les C++ Build Tools ou le Windows SDK sont manquants. Dans Visual Studio Installer, sélectionnez Développement Desktop en C++ et incluez un Windows SDK.</translation>
+            <source>In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 x64/x86 build tools and one Windows 10 or 11 SDK.</source>
+            <translation>Dans le programme d’installation de Visual Studio 2022, ouvrez « Composants individuels » et sélectionnez les outils de génération MSVC v143 pour x64/x86 et un SDK Windows 10 ou 11.</translation>
         </message>
         <message>
             <source>Install 64-bit Python 3.11 or later. If installing manually, add Python to PATH.</source>
@@ -528,8 +530,32 @@ Extrayez l'intégralité du ZIP BuzzPrepare avant de l'exécuter.</translation>
             <translation>Mises à jour PS3 (*.pkg *.bin *.elf)</translation>
         </message>
         <message>
-            <source>Leave empty for the original 1.00 disc</source>
-            <translation>Laissez vide pour le disque d'origine 1.00</translation>
+            <source>Install game update 1.02</source>
+            <translation>Installer la mise à jour 1.02 du jeu</translation>
+        </message>
+        <message>
+            <source>Update 1.02 PKG, EBOOT.BIN or EBOOT.elf</source>
+            <translation>PKG, EBOOT.BIN ou EBOOT.elf de la mise à jour 1.02</translation>
+        </message>
+        <message>
+            <source>Check disc and download 1.02</source>
+            <translation>Vérifier le disque et télécharger la 1.02</translation>
+        </message>
+        <message>
+            <source>Choose your game disc first.</source>
+            <translation>Choisissez d’abord le disque du jeu.</translation>
+        </message>
+        <message>
+            <source>BuzzSetup will install the local build dependencies before downloading.</source>
+            <translation>BuzzSetup installera les dépendances de compilation locales avant le téléchargement.</translation>
+        </message>
+        <message>
+            <source>Choose a valid 1.02 update file or turn off the update to use the original disc.</source>
+            <translation>Choisissez un fichier de mise à jour 1.02 valide ou décochez la mise à jour pour utiliser la version originale du disque.</translation>
+        </message>
+        <message>
+            <source>Checking the disc and downloading update 1.02…</source>
+            <translation>Vérification du disque et téléchargement de la mise à jour 1.02…</translation>
         </message>
         <message>
             <source>Resume session</source>
@@ -650,6 +676,14 @@ Extrayez l'intégralité du ZIP BuzzPrepare avant de l'exécuter.</translation>
         <message>
             <source>Write your own questions and install them as a quiz pack for this game.</source>
             <translation>Écrivez vos propres questions et installez-les sous forme de pack de quiz pour ce jeu.</translation>
+        </message>
+        <message>
+            <source>Open logs folder</source>
+            <translation>Ouvrir le dossier des journaux</translation>
+        </message>
+        <message>
+            <source>Could not open the logs folder.</source>
+            <translation>Impossible d’ouvrir le dossier des journaux.</translation>
         </message>
         <message>
             <source>Open game folder</source>

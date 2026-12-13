@@ -129,6 +129,45 @@ static void vk_swapchain_lost(void)
         set(descriptor_writes_default 0)
     endif()
     set(upload_text "#ifndef BUZZ_VK_DESCRIPTOR_WRITES_DEFAULT\n#define BUZZ_VK_DESCRIPTOR_WRITES_DEFAULT ${descriptor_writes_default}\n#endif\n${upload_text}")
+    # Arm Mali corrupts the first draw of a render pass with too many vertices.
+    buzz_upload_replace("static void vk_batch_copy_slice("
+        "#include \"vulkan_pass_budget.h\"
+
+static void vk_batch_copy_slice(")
+    buzz_upload_replace("        s_batch.pass == rp && s_batch.framebuffer == fb;"
+        "        s_batch.pass == rp && s_batch.framebuffer == fb &&
+        buzz_pass_has_room(vertex_count, vbytes);
+    buzz_pass_add(reuse_pass, vertex_count, vbytes);")
+    # Devices without textureCompressionBC (most Mali GPUs): the SDK refuses BC
+    # textures there. Create RGBA8 images instead and decode at upload.
+    buzz_upload_replace("    u32      block;                  /* bytes per 4x4 block, 0 = not BC     */"
+        "    u32      block;                  /* bytes per 4x4 block, 0 = not BC     */
+    u8       bc_decode;              /* 1-3: BC1-3 decoded to RGBA8 at upload */")
+    buzz_upload_replace("static u32 vk_eng_texture_create_impl("
+        "#include \"vulkan_bc_fallback.h\"
+
+static u32 vk_eng_texture_create_impl(")
+    buzz_upload_replace("    const VkFormat vf = vk_eng_format(fmt, &bpp);
+    const int bc = (fmt == RSX_BE_FMT_BC1"
+        "    const u8 bc_decode = buzz_bc_fallback(fmt);
+    const VkFormat vf = vk_eng_format(bc_decode ? RSX_BE_FMT_R8G8B8A8 : fmt, &bpp);
+    const int bc = !bc_decode && (fmt == RSX_BE_FMT_BC1")
+    buzz_upload_replace("    o->bpp = bc ? 0 : bpp; o->block = bc ? bpp : 0;"
+        "    o->bpp = bc ? 0 : bpp; o->block = bc ? bpp : 0; o->bc_decode = bc_decode;")
+    buzz_upload_replace("    /* A BC row is a row of 4x4 blocks; the engine's `rows` already counts them. */"
+        "    if (o->bc_decode) {
+        src = buzz_bc_texels(o->bc_decode, w, h, src, row_bytes, rows);
+        if (!src) return;
+        row_bytes = w * 4u; rows = h;
+    }
+    /* A BC row is a row of 4x4 blocks; the engine's `rows` already counts them. */")
+    buzz_upload_replace("    const u32 rows = o->block ? (h + 3u) / 4u : h;"
+        "    if (o->bc_decode) {
+        src = buzz_bc_texels(o->bc_decode, w, h, src, row_bytes, (h + 3u) / 4u);
+        if (!src) return;
+        row_bytes = w * 4u;
+    }
+    const u32 rows = o->block ? (h + 3u) / 4u : h;")
     set(upload_output "${CMAKE_CURRENT_BINARY_DIR}/buzz_rsx_vulkan_upload.c")
     buzz_upload_replace("static int vk_batch_flush(void);"
         "static void buzz_uniform_reset(void);\nstatic int vk_batch_flush(void);")

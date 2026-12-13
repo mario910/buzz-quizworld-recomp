@@ -1992,8 +1992,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Das Paket enthält zu viele unterschiedliche Fragevideos.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Ein Paket kann höchstens %1 verschiedene Fragevideos enthalten.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Ein Fragevideo muss eine Videospur enthalten und höchstens 30 Sekunden lang sein.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Ein Fragevideo muss eine Videospur enthalten und höchstens %1 Sekunden lang sein.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Das Paket enthält zu viele verschiedene Musikclips.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Für dieses Paket sind keine freien Kategorie-IDs verfügbar.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>Ein anderes Paket wird gerade in diesem Ordner gespeichert.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Die ausgewählte Paketnummer ist inzwischen belegt. Öffne das Erstellungsfenster erneut, um eine freie Nummer zu wählen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Dieses Paket ist bereits installiert. Wähle eine andere Nummer oder bestätige das Ersetzen.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Sprache und Nummer des Pakets konnten nicht ermittelt werden.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Das Archiv verwendet die Paketnummer %1 und gehört an den Pfad %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Die Paketregistrierung stimmt nicht mit Nummer %1 überein.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Mehrere Pakete in dieser Sprache verwenden Nummer %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Wähle, ob du eine Kopie speichern oder das Paket installieren möchtest.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>Spielversion</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Ausgabeverzeichnis</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Ordner für gespeicherte Pakete</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Spiel-Runtime — für die Installation</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Die Installation speichert das Paket in der Runtime und sichert die vorherige Version.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>.edat-Kopie speichern</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>Abbrechen</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>.edat erstellen</translation>
+            <source>Zbuduj</source>
+            <translation>Erstellen</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Erstellen und installieren</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Im Spiel installieren</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>%1 Fragen ohne die ausgewählte Sprache wurden übersprungen.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Installation:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopie im Spiel</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Zu installierendes Paket auswählen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Gespeicherte Kopie</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Verwende für jedes Paket, das du in derselben Sprache im Spiel behalten möchtest, eine andere Nummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Paket %1 ist bereits installiert. Bei der Installation wird es ersetzt und eine Sicherungskopie erstellt.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automatisch</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio wählt die erste freie Paketnummer.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>In den ausgewählten Ordnern ist keine Paketnummer frei.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Installiertes Paket ersetzen?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Paket ersetzen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Installierte Pakete verwalten…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Installierte Pakete</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Aktualisieren</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Spielsprache</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Entferntes Paket wiederherstellen…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Paket entfernen</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Installierte Pakete werden gelesen…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Es sind keine eigenen Pakete installiert.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Installiertes Paket entfernen?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Das Paket %1 wird in den Sicherungsordner verschoben. Starte das Spiel neu, damit die Änderung wirksam wird.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Paket in den Sicherungsordner verschoben.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Nummernprüfung</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Stimmt überein</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Problem gefunden</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Erstellte Datei: </translation>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Diese Datei konnte nicht abgespielt werden.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Klone nur Stimmen, für die du eine Erlaubnis hast.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>Die OmniVoice-Modellgewichte sind für nichtkommerzielle Nutzung bestimmt. Für den Higgs Audio 2-Tokenizer gilt eine eigene Lizenz.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Ich habe die Erlaubnis, diese Stimme zu klonen.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Je nach Grafikkarte lädt das Installationsprogramm möglicherweise zusätzlich CUDA- oder ROCm-Pakete herunter.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>OmniVoice neu konfigurieren…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>OmniVoice ist bereit (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Das Installationsprogramm lädt mehrere GB an Daten herunter. Es werden außerdem mehrere GB freier Speicherplatz benötigt.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Studio richtet eine eigene Python-Umgebung ein, installiert OmniVoice, PyTorch und FFmpeg und lädt die Modelldateien herunter. Normale Benutzerrechte genügen. Danach ist die Spracherzeugung offline möglich.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>OmniVoice installieren</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>Bei der ersten Einrichtung werden mehrere GB heruntergeladen. Danach funktioniert die Spracherzeugung offline.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>OmniVoice-Umgebung wird vorbereitet…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>OmniVoice-Pakete werden installiert…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>OmniVoice-Modell wird heruntergeladen und geprüft…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>OmniVoice ist bereit.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>Die OmniVoice-Installation wurde abgebrochen.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>OmniVoice konnte nicht installiert werden. Du kannst es erneut versuchen.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Installation wird abgebrochen…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>OmniVoice wird bereits in einem anderen Fenster installiert.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — lokale Sprachausgabe</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Python auswählen…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Wähle den Python-Interpreter aus, in dem OmniVoice installiert ist.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>OmniVoice benötigt eine eigene Python-Umgebung. Die Modellgewichte werden bei der ersten Verwendung heruntergeladen.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Importierte Sprachausgabe verwenden</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Beispiel aus dem installierten Spiel ausgewählt. Prüfe das Transkript.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>Im vorbereiteten Spiel gibt es kein Beispiel für diese Sprache.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Aufnahme auswählen…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Referenzaufnahme</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Transkript der Aufnahme</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Vorlesetext</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Profil speichern</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Stimme anhören</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Für Frage erzeugen</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Fehlende Sprachausgabe ergänzen (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Die Stapelverarbeitung gilt für das gesamte Projekt in der ausgewählten Sprache.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Audiodateien (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Importiere eine Frage mit Sprachausgabe in der ausgewählten Sprache.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Prüfe, ob das Transkript mit der Aufnahme übereinstimmt.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Die Sprachausgabe des Spiels konnte nicht gelesen werden.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Profil für diese Sprache gespeichert.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Abgebrochen. %1 von %2 Aufnahmen gespeichert.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>%1 von %2 Aufnahmen gespeichert.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Füge eine Referenzaufnahme hinzu und gib ihr Transkript ein.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Die Referenzaufnahme konnte nicht gelesen werden.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Das lokale Stimmprofil konnte nicht gespeichert werden.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>Für die ausgewählte Frage wurde keine Sprachausgabe gefunden.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Die lokale OmniVoice-Aufgabe konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>OmniVoice konnte nicht gestartet werden.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>OmniVoice konnte nicht alle Aufnahmen erzeugen. Prüfe die Installation und die Referenzaufnahme.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Sprachausgabe ergänzen (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Medien hochskalieren</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Medienqualität verbessern</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Medienqualität verbessern…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Skaliere Bilder und Videos mit KI auf diesem Computer hoch. Studio ersetzt die Medien in deinen Fragen nach der Verarbeitung. Du kannst die Änderungen rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Diese Frage</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Letzter Import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Gesamtes Projekt</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Umfang</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Bilder · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videos</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Videomodell</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Nur niedrige Auflösung (längste Seite unter 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Verarbeitungsdetails</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Medien verarbeiten</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Ein Bild oder Video hinzufügen oder wiederherstellen, um dessen Qualität zu verbessern.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Bilder: %1  ·  Videos: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Video-Verarbeitung erfordert FFmpeg und FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN und Modell · ca. 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR-Modell · ca. 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio wird die folgenden Komponenten lokal herunterladen und speichern.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Herunterladen und verarbeiten</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Abbrechen…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Medien werden vorbereitet und verarbeitet…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Datei %1 von %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Abgebrochen. Die Fragen behalten ihre ursprünglichen Medien.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Verbessert: %1  ·  Übersprungen: %2  ·  Fehlgeschlagen: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Niedrige Auflösung · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Konnte %1 nicht starten.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Zeitlimit für die Medienverarbeitung überschritten.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 konnte die Datei nicht verarbeiten.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Der Modellordner konnte nicht erstellt werden.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Konnte das Modell-Datei %1 nicht herunterladen oder überprüfen.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Konnte den temporären Ordner nicht erstellen.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR benötigt sein Modell zum Herunterladen.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Konnte das Bild nicht lesen.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Das Modell konnte ein gültiges Bild nicht speichern.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Das Video überschreitet 120 Sekunden.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Das Video hat keine Rahmen zum Verarbeiten.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Konnte RealBasicVSR nicht starten.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Das Modell konnte nicht alle Video-Frames speichern.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Das Modell konnte ein gültiges Video nicht speichern.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Konnte den Ordner für hochskalierte Medien nicht erstellen.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Konnte die Datei-Auflösung nicht lesen.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Python mit PyTorch, NumPy und Pillow auswählen.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Real-ESRGAN installieren.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Konnte die hochskalierte Medien nicht speichern.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Qualität der Medien verbessern…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Medien-Hochskalierung abgebrochen.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Verbesserte Dateien: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Nutzung benachbarter Frames zur Reduktion von Flimmern. Videoverarbeitung dauert in der Regel länger.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatische Einrichtung ist auf Windows und Linux x64 verfügbar.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Ein weiteres Studio-Fenster setzt bereits RealBasicVSR ein.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Installation von Videoverarbeitungsbibliotheken…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>AMD Grafikkarte</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>NVIDIA Grafikkarte</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>RealBasicVSR-Umgebung konnte nicht eingerichtet werden.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR konnte nicht auf dem ausgewählten Gerät gestartet werden.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Download: ca. %1 · Installationsgröße: ca. %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Prozessor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Prozessor (CPU) · kleinerer Installationsumfang</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Einrichtung lokaler Python…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Vorbereitung von Modellen…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Flüssigere Bewegung · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Existierende Umgebungen und Ihre Grafikkarte prüfen…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>RealBasicVSR-Umgebung (Python, PyTorch, NumPy und Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Studio-Umgebung bereit. Gerät: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standard · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio kann eine private RealBasicVSR-Umgebung in einem Schritt installieren.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Gerät</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Mein eigenes Python verwenden…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Die OmniVoice-Umgebung wird verwendet. Gerät: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Freier Speicherplatz während der Installation: ca. %1 (%2 verfügbar).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Freier Speicherplatz während der Installation: ca. %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Das ausgewählte Python kann PyTorch, NumPy und Pillow nicht ausführen.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Eine vorhandene Umgebung erkannt. Gerät: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Schärft jedes Bild einzeln. Ein guter Ausgangspunkt.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Es ist nicht genügend freier Speicherplatz für die Installation vorhanden.</translation>
         </message>
     </context>
 </TS>

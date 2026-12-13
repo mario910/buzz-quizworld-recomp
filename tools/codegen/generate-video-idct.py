@@ -46,7 +46,38 @@ void {name}(spu_context* ctx) {{
 '''
     out = root / 'analysis/native-video-idct'
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'spu_recomp.c').write_text(source[:start] + f'void {name}_reference(spu_context* ctx) {{' + body + '\n}\n' + wrapper + source[end:])
+    generated = source[:start] + f'void {name}_reference(spu_context* ctx) {{' + body + '\n}\n' + wrapper + source[end:]
+    # One LS function runs one picture command for the task loop (one call
+    # site). native_cri_mpv.cpp may handle a decode command natively; anything
+    # else runs the lifted function unchanged. EU/US 1.00 share the image at
+    # 0x80A080; 1.02 relinks the same task (layout 1 in native_cri_mpv.cpp).
+    pictures = {
+        'spu_0007_at_0080A080': ('000036D0', 0x404C, 0x3714, 0x29A80, 0x285D0, 0x29A00, 0x32B10, 0),
+        'spu_0007_at_007F1E80': ('00003700', 0x407C, 0x3744, 0x29200, 0x27C70, 0x29180, 0x32420, 1),
+    }
+    if image in pictures:
+        entry_pc, return_pc, link, command, pointer_value, pointer_slot, arg_save, layout = pictures[image]
+        picture = image + '_spu_func_' + entry_pc
+        picture_marker = f'void {picture}(spu_context* ctx) {{'
+        call = f'{picture}(ctx); spu_drain_call(ctx, 0x{return_pc:X});'
+        start_picture = generated.find(picture_marker)
+        entry = generated[start_picture:generated.find('\n}', start_picture)]
+        expected = (f'ctx->gpr[2] = spu_ila(0x{pointer_value:X});', 'ctx->gpr[4] = spu_ori(ctx->gpr[3], 0);',
+                    f'ctx->gpr[3] = spu_ila(0x{command:X});', f'spu_ls_write128(ctx, 0x{arg_save:X}, ctx->gpr[5]);',
+                    'ctx->gpr[5] = spu_il(80);', f'spu_ls_write128(ctx, 0x{pointer_slot:X}, ctx->gpr[2]);',
+                    f'ctx->gpr[0] = spu_link(0x{link:X});', f'ctx->gpr[2] = spu_ls_read128(ctx, 0x{command:X});',
+                    'ctx->gpr[4] = spu_ceqi(ctx->gpr[2], 2);')
+        if generated.count(picture_marker) != 1 or generated.count(call) != 1 or \
+           any(line not in entry for line in expected):
+            raise SystemExit('Picture command entry changed; re-audit before generation')
+        generated = generated.replace(picture_marker, f'''extern int buzz_cri_mpv_picture(spu_context*, void (*)(spu_context*), int);
+void {picture}_reference(spu_context* ctx);
+void {picture}(spu_context* ctx) {{
+    if (buzz_cri_mpv_picture(ctx, {picture}_reference, {layout})) SPU_RET(ctx);
+    {picture}_reference(ctx);
+}}
+void {picture}_reference(spu_context* ctx) {{''')
+    (out / 'spu_recomp.c').write_text(generated)
     native = '#if defined(__aarch64__)\n#include "spu_neon_rtz.h"\n#include "native_video_idct_neon.h"\n#endif\n'
     # This leaf has no stores, callbacks, branches or suspension points before
     # its one tail exit. Keep intermediate registers local; only the final bank

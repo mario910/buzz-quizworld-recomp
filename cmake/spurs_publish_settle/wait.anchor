@@ -1,0 +1,8 @@
+        if (mode == CELL_SPURS_EVENT_FLAG_AND) {
+            if ((current & pattern) == pattern)
+                break;
+        } else {
+            /* OR mode: any requested bit set */
+            if ((current & pattern) != 0)
+                break;
+        }

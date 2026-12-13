@@ -1,11 +1,15 @@
 #pragma once
 #include "spu_context.h"
 
-// Exact bulk conversion for the pinned 0x86B8 image-7 leaf. Call only inside
+// Exact bulk conversion (AVX2 or NEON) for the pinned image-7 leaf (0x86B8 in 1.00, 0x8638 in 1.02). Call only inside
 // buzz_spu_scoped_rtz, after the generated wrapper has proved the layout.
 // Admission is read-only; false leaves all guest state unchanged.
-#if defined(__AVX2__) && defined(__FMA__) && !SPU_LS_DEBUG_HOOKS
+#if ((defined(__AVX2__) && defined(__FMA__)) || defined(__aarch64__)) && !SPU_LS_DEBUG_HOOKS
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#else
 #include <immintrin.h>
+#endif
 #include <cstring>
 #include <cstdint>
 
@@ -13,6 +17,51 @@ extern "C" void buzz_image7_8638_native(spu_context*);
 
 namespace buzz_image7_simd {
 
+static constexpr uint32_t color_u[3] = {0, 0xbec8b439, 0x40011687};
+static constexpr uint32_t color_v[3] = {0x3fcc49ba, 0xbf5020c5, 0};
+static constexpr uint32_t color_y = 0x3f94fdf4;
+
+#if defined(__aarch64__)
+inline float32x4_t color_constant(uint32_t bits)
+{
+    return vreinterpretq_f32_u32(vdupq_n_u32(bits));
+}
+
+// Same operations, order and clamp as the AVX2 color8, four lanes at a time.
+inline uint32x4_t color4(float32x4_t y, float32x4_t u, float32x4_t v)
+{
+    y = vsubq_f32(y, vdupq_n_f32(16));
+    u = vsubq_f32(u, vdupq_n_f32(128));
+    v = vsubq_f32(v, vdupq_n_f32(128));
+    uint32x4_t result = vdupq_n_u32(0xff000000u);
+    for (unsigned k = 0; k < 3; ++k) {
+        // Preserve the original U, V, Y FMA order under RZ+FZ.
+        float32x4_t a = vfmaq_f32(vdupq_n_f32(.5f), u, color_constant(color_u[k]));
+        a = vfmaq_f32(a, v, color_constant(color_v[k]));
+        a = vfmaq_f32(a, y, color_constant(color_y));
+        a = vminq_f32(vmaxq_f32(a, vdupq_n_f32(0)), vdupq_n_f32(255));
+        // Equivalent to the top byte of SPU CFLTU 149 for every YUV byte triple.
+        const uint32x4_t integer = vreinterpretq_u32_s32(vcvtq_s32_f32(a));
+        result = vorrq_u32(result, vshlq_u32(integer, vdupq_n_s32(int(k * 8))));
+    }
+    return result;
+}
+
+// Eight pixels: luma bytes y[0..7], chroma bytes u/v[0..3] each used twice.
+inline void convert8(const uint8_t* yp, const uint8_t* up, const uint8_t* vp, uint8_t* out)
+{
+    const uint16x8_t y16 = vmovl_u8(vld1_u8(yp));
+    uint32_t uw, vw;
+    memcpy(&uw, up, 4);
+    memcpy(&vw, vp, 4);
+    const uint8x8_t ub = vreinterpret_u8_u32(vdup_n_u32(uw)), vb = vreinterpret_u8_u32(vdup_n_u32(vw));
+    const uint16x8_t u16 = vmovl_u8(vzip1_u8(ub, ub)), v16 = vmovl_u8(vzip1_u8(vb, vb));
+    const auto lo = [](uint16x8_t x) { return vcvtq_f32_u32(vmovl_u16(vget_low_u16(x))); };
+    const auto hi = [](uint16x8_t x) { return vcvtq_f32_u32(vmovl_high_u16(x)); };
+    vst1q_u32(reinterpret_cast<uint32_t*>(out), color4(lo(y16), lo(u16), lo(v16)));
+    vst1q_u32(reinterpret_cast<uint32_t*>(out + 16), color4(hi(y16), hi(u16), hi(v16)));
+}
+#else
 inline __m256 color_constant(uint32_t bits)
 {
     return _mm256_castsi256_ps(_mm256_set1_epi32(bits));
@@ -23,14 +72,12 @@ inline __m256i color8(__m256 y, __m256 u, __m256 v)
     y = _mm256_sub_ps(y, _mm256_set1_ps(16));
     u = _mm256_sub_ps(u, _mm256_set1_ps(128));
     v = _mm256_sub_ps(v, _mm256_set1_ps(128));
-    const uint32_t cu[3] = {0, 0xbec8b439, 0x40011687};
-    const uint32_t cv[3] = {0x3fcc49ba, 0xbf5020c5, 0};
     __m256i result = _mm256_set1_epi32(0xff000000);
     for (unsigned k = 0; k < 3; ++k) {
         // Preserve the original U, V, Y FMA order under RTZ/FTZ/DAZ.
-        __m256 a = _mm256_fmadd_ps(u, color_constant(cu[k]), _mm256_set1_ps(.5f));
-        a = _mm256_fmadd_ps(v, color_constant(cv[k]), a);
-        a = _mm256_fmadd_ps(y, color_constant(0x3f94fdf4), a);
+        __m256 a = _mm256_fmadd_ps(u, color_constant(color_u[k]), _mm256_set1_ps(.5f));
+        a = _mm256_fmadd_ps(v, color_constant(color_v[k]), a);
+        a = _mm256_fmadd_ps(y, color_constant(color_y), a);
         a = _mm256_min_ps(_mm256_max_ps(a, _mm256_setzero_ps()), _mm256_set1_ps(255));
         // Equivalent to the top byte of SPU CFLTU 149 for every YUV byte triple.
         const __m256i integer = _mm256_cvttps_epi32(a);
@@ -53,7 +100,17 @@ inline __m256 chroma8(const uint8_t* p)
     return _mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_unpacklo_epi8(b, b)));
 }
 
-inline bool try_convert(spu_context* c)
+inline void convert8(const uint8_t* yp, const uint8_t* up, const uint8_t* vp, uint8_t* out)
+{
+    _mm256_storeu_si256(reinterpret_cast<__m256i*>(out), color8(bytes8(yp), chroma8(up), chroma8(vp)));
+}
+#endif
+
+// update_layout: the 1.02 leaf (0x8638) keeps the U coefficients in r105 and
+// the V coefficients in r104, and uses them swapped throughout; with r104 and
+// r105 exchanged, its 16 stored values and pointer updates are the same
+// expressions as the 1.00 leaf's (symbolic comparison of both lifts).
+inline bool try_convert(spu_context* c, bool update_layout = false)
 {
     if (c->ls != c->ls_store) return false;
     // Exact packing, scale, offset and color coefficients, including unused lanes.
@@ -64,6 +121,15 @@ inline bool try_convert(spu_context* c)
         {0x43000000u, 0x43000000u, 0x43000000u, 0x43000000u},
         {0x00000000u, 0xbec8b439u, 0x40011687u, 0x3f800000u},
         {0x3fcc49bau, 0xbf5020c5u, 0x00000000u, 0x3f800000u},
+        {0x3f000000u, 0x3f000000u, 0x3f000000u, 0x00000000u},
+    };
+    static constexpr uint32_t update_registers[7][4] = {
+        {0x00000000u, 0x00000000u, 0x65d55555u, 0x55555555u},
+        {0x3f94fdf4u, 0x3f94fdf4u, 0x3f94fdf4u, 0x3f800000u},
+        {0x41800000u, 0x41800000u, 0x41800000u, 0x41800000u},
+        {0x43000000u, 0x43000000u, 0x43000000u, 0x43000000u},
+        {0x3fcc49bau, 0xbf5020c5u, 0x00000000u, 0x3f800000u},
+        {0x00000000u, 0xbec8b439u, 0x40011687u, 0x3f800000u},
         {0x3f000000u, 0x3f000000u, 0x3f000000u, 0x00000000u},
     };
     // Every shuffle quad read by the original leaf, in host LS byte order.
@@ -111,7 +177,7 @@ inline bool try_convert(spu_context* c)
         {0, 0, 0, 31, 0, 0, 0, 31, 0, 0, 0, 31, 0, 0, 0, 8},
     };
     static_assert(sizeof tables / sizeof tables[0] == sizeof table_addresses / sizeof table_addresses[0]);
-    if (memcmp(&c->gpr[100], registers, sizeof registers)) return false;
+    if (memcmp(&c->gpr[100], update_layout ? update_registers : registers, sizeof registers)) return false;
     for (unsigned i = 0; i < sizeof(table_addresses) / sizeof(table_addresses[0]); ++i)
         if (memcmp(c->ls + table_addresses[i], tables[i], 16)) return false;
 
@@ -148,14 +214,11 @@ inline bool try_convert(spu_context* c)
     // Earlier iterations carry only registers 107..111; the leaf has no channels.
     for (unsigned iteration = 0; iteration + 1 < count; ++iteration) {
         for (unsigned x = 0; x < 32; x += 8) {
-            const auto u = chroma8(c->ls + input[2].base + iteration * 16 + x / 2);
-            const auto v = chroma8(c->ls + input[3].base + iteration * 16 + x / 2);
-            for (unsigned row = 0; row < 2; ++row) {
-                const auto y = bytes8(c->ls + input[row].base + iteration * 32 + x);
-                const auto packed = color8(y, u, v);
-                _mm256_storeu_si256(reinterpret_cast<__m256i*>(
-                    c->ls + output[row].base + iteration * 128 + x * 4), packed);
-            }
+            const uint8_t* u = c->ls + input[2].base + iteration * 16 + x / 2;
+            const uint8_t* v = c->ls + input[3].base + iteration * 16 + x / 2;
+            for (unsigned row = 0; row < 2; ++row)
+                convert8(c->ls + input[row].base + iteration * 32 + x, u, v,
+                         c->ls + output[row].base + iteration * 128 + x * 4);
         }
     }
     const unsigned done = count - 1;
@@ -173,6 +236,6 @@ inline bool try_convert(spu_context* c)
 } // namespace buzz_image7_simd
 #else
 namespace buzz_image7_simd {
-inline bool try_convert(spu_context*) { return false; }
+inline bool try_convert(spu_context*, bool = false) { return false; }
 } // namespace buzz_image7_simd
 #endif

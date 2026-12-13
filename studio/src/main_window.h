@@ -23,6 +23,7 @@ class StudioController;
 namespace studio {
 struct BuildQuestionIssue;
 struct FfmpegInstallation;
+enum class UpscaleScope;
 }
 
 // Qt Widgets interface of Buzz! Question Studio (the same Qt modules as
@@ -37,6 +38,7 @@ class MainWindow final : public QMainWindow {
     Q_INVOKABLE void openBuild();
     void openMods();
     Q_INVOKABLE void openTts();
+    void openOmniVoice();
     Q_INVOKABLE void openProjectLanguages();
     // The project's own subjects and subcategories, named per content language.
     Q_INVOKABLE void openPackCategories();
@@ -64,6 +66,8 @@ class MainWindow final : public QMainWindow {
     QVariantMap reviewBuildOptions;
     QStringList reviewQuestionIds;
     QString reviewLanguage;
+    QString probedVideo, videoProbeTool;
+    QSize imageResolution, videoResolution;
     int reviewIndex = -1;
     // Widgets of the current build (recreated on language changes).
     QWidget *overlay = nullptr;
@@ -97,6 +101,9 @@ class MainWindow final : public QMainWindow {
     QLabel *buildReviewTitle = nullptr, *buildReviewReason = nullptr;
     QPushButton *previousReviewButton = nullptr, *nextReviewButton = nullptr;
     QProgressBar *overlayProgress = nullptr;
+    QWidget *mediaUpscaleRow = nullptr;
+    QLabel *mediaUpscaleHint = nullptr;
+    QPushButton *mediaUpscaleButton = nullptr;
 
     void buildUi();
     QWidget *buildHeader();
@@ -113,6 +120,7 @@ class MainWindow final : public QMainWindow {
     void applyFilter();
     // Runs the action now, or after asking to save unsaved changes.
     void guard(const std::function<void()> &action);
+    void newPack();
     void save(const std::function<void()> &done = {});
     void saveAs(const std::function<void()> &done = {});
     void chooseProject();
@@ -129,12 +137,15 @@ class MainWindow final : public QMainWindow {
     int nextReviewIndex(int index, int direction) const;
     void moveBuildReview(int direction);
     void clearBuildReview();
-    void openInstall(const QString &source);
+    void openInstalledPacks();
+    void openInstall(const QString &source, const QString &runtimeRoot = {}, const QString &titleId = {});
     void renamePack();
     QString languageLabel(const QString &code) const;
     void confirmDelete();
     void showAbout();
     void recoverSourceMedia();
+    void openMediaUpscale(studio::UpscaleScope scope, const QString &language, QWidget *parent);
+    void refreshUpscaleHint();
     void previewMedia(const char *field, const QString &title, bool video = false);
     void playMedia(const QString &path, const QString &title, bool video = false);
     bool chooseMediaFfmpeg(QWidget *parent = nullptr);

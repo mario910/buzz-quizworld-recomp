@@ -10,14 +10,15 @@ bool operator==(const Preferences& a,const Preferences& b) {
         a.fullscreen==b.fullscreen && a.offline==b.offline && a.renderer==b.renderer &&
         a.phone_buzzers==b.phone_buzzers && a.phone_port==b.phone_port &&
         a.window_width==b.window_width && a.window_height==b.window_height && a.render_scale==b.render_scale &&
-        a.upscaler==b.upscaler && a.fsr_sharpness==b.fsr_sharpness &&
+        a.upscaler==b.upscaler && a.fsr_sharpness==b.fsr_sharpness && a.aspect_ratio==b.aspect_ratio &&
         a.texture_replace==b.texture_replace && a.texture_dump==b.texture_dump &&
         a.texture_auto_upscale==b.texture_auto_upscale && a.performance_overlay==b.performance_overlay && a.studio_effects==b.studio_effects && a.button_hints==b.button_hints;
 }
 namespace {
 // Keys a version-1 file may not carry, and the startup fallback drops.
 constexpr const char* v2_keys[]={"window_width","window_height","render_scale","upscale_filter","fsr_sharpness",
-                                 "texture_replace","texture_dump","texture_auto_upscale","performance_overlay","studio_effects","button_hints"};
+                                 "texture_replace","texture_dump","texture_auto_upscale","performance_overlay","studio_effects","button_hints",
+                                 "aspect_ratio"};
 bool is_v2_key(const std::string& key){for(const char* k:v2_keys)if(key==k)return true;return false;}
 }
 bool valid_window_size(unsigned w,unsigned h) {
@@ -34,6 +35,7 @@ bool validate(const Preferences& p,std::string& error) {
     else if(p.upscaler!=Upscaler::bilinear&&p.upscaler!=Upscaler::fsr1)error="Invalid upscaling filter";
     else if(p.studio_effects && *p.studio_effects > buzz::all_studio_effects)error="Invalid studio effects";
     else if(p.fsr_sharpness>100)error="FSR sharpness must be 0-100";
+    else if(p.aspect_ratio!=AspectRatio::wide16x9&&p.aspect_ratio!=AspectRatio::ultrawide21x9&&p.aspect_ratio!=AspectRatio::super32x9)error="Aspect ratio must be 16:9, 21:9 or 32:9";
     else {error.clear();return true;}
     return false;
 }
@@ -44,7 +46,8 @@ std::string serialize(const Preferences& p) {
     // Version 2 only adds display and texture pack keys. Defaults keep writing
     // the exact version-1 file, so older builds sharing it still load it.
     const bool display=p.window_width||p.window_height||p.render_scale!=100||p.upscaler!=Upscaler::bilinear||p.fsr_sharpness!=80||
-                       !p.texture_replace||p.texture_dump||p.texture_auto_upscale||p.performance_overlay||p.studio_effects.has_value()||!p.button_hints;
+                       !p.texture_replace||p.texture_dump||p.texture_auto_upscale||p.performance_overlay||p.studio_effects.has_value()||!p.button_hints||
+                       p.aspect_ratio!=AspectRatio::wide16x9;
     s<<"# Buzz PC preferences v"<<(display?2:1)<<". Restart-only options are not live switches.\n"
       <<"version="<<(display?2:1)<<"\nvolume="<<p.volume_percent<<"\nfps_limit="<<p.fps_limit
       <<"\nfullscreen="<<p.fullscreen<<"\noffline="<<p.offline<<"\nrenderer="<<renderer
@@ -56,6 +59,7 @@ std::string serialize(const Preferences& p) {
     if(p.studio_effects)s<<"studio_effects="<<*p.studio_effects<<'\n';
     if(p.performance_overlay)s<<"performance_overlay=1\n";
     if(!p.button_hints)s<<"button_hints=0\n";
+    if(p.aspect_ratio!=AspectRatio::wide16x9)s<<"aspect_ratio="<<aspect_ratio_name(p.aspect_ratio)<<'\n';
     return s.str();
 }
 bool parse(const std::string& text,Preferences& output,std::string& error) {
@@ -91,6 +95,12 @@ bool parse(const std::string& text,Preferences& output,std::string& error) {
         else if(key=="render_scale") {if(!number()||n<min_render_scale||n>max_render_scale)return fail();p.render_scale=n;}
         else if(key=="upscale_filter") {if(value=="bilinear")p.upscaler=Upscaler::bilinear;else if(value=="fsr1")p.upscaler=Upscaler::fsr1;else return fail();}
         else if(key=="fsr_sharpness") {if(!number()||n>100)return fail();p.fsr_sharpness=n;}
+        else if(key=="aspect_ratio") {
+            if(value=="16:9")p.aspect_ratio=AspectRatio::wide16x9;
+            else if(value=="21:9")p.aspect_ratio=AspectRatio::ultrawide21x9;
+            else if(value=="32:9")p.aspect_ratio=AspectRatio::super32x9;
+            else return fail();
+        }
         else return fail();
     }
     if(!seen.count("version")){error="PC preferences require version=1 or 2";return false;}
@@ -136,6 +146,7 @@ Change State::apply(const Preferences& p) {
     if(active_.offline!=p.offline)restart|=network_restart;
     if(active_.renderer!=p.renderer)restart|=renderer_restart;
     if(active_.render_scale!=p.render_scale)restart|=resolution_restart;
+    if(active_.aspect_ratio!=p.aspect_ratio)restart|=aspect_restart;
     if(active_.texture_replace!=p.texture_replace||active_.texture_dump!=p.texture_dump||
        active_.texture_auto_upscale!=p.texture_auto_upscale)restart|=texture_restart;
     return {true,restart,revision_,{}};

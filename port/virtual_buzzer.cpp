@@ -6,6 +6,7 @@
 #include "buzzer_protocol.h"
 #include "buzzer_script.h"
 #include "buzzer_input.h"
+#include "buzzer_led.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
 #include <array>
@@ -27,7 +28,7 @@ extern PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 #ifdef BUZZ_EXPERIMENTAL_VULKAN
 void rsx_vulkan_set_key_handler(void (*)(uint32_t,int));
 #define buzz_set_host_key_handler rsx_vulkan_set_key_handler
-#else
+#elif defined(_WIN32)
 void rsx_d3d12_set_key_handler(void (*)(uint32_t,int));
 #define buzz_set_host_key_handler rsx_d3d12_set_key_handler
 #endif
@@ -64,6 +65,8 @@ uint64_t script_start=0;
 const char* test_input_path=nullptr;
 buzz_usb::TestMailbox test_mailbox;
 uint64_t test_input_next_poll=0;
+std::atomic<bool> worker_stopping{false};
+std::thread buzzer_worker;
 
 uint64_t now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -163,7 +166,7 @@ uint32_t control_response(const Transfer& t)
 
 void worker()
 {
-    for (;;) {
+    while (!worker_stopping.load(std::memory_order_relaxed)) {
         if (online && attach_pending.exchange(false)) {
             uint32_t ops;
             { std::lock_guard lock(state_mutex); ops=ldd; }
@@ -208,9 +211,22 @@ void worker()
     }
 }
 
+void stop_worker()
+{
+    worker_stopping.store(true, std::memory_order_relaxed);
+    if (!buzzer_worker.joinable())
+        return;
+    // A guest callback can request process exit from the worker itself.
+    if (buzzer_worker.get_id() == std::this_thread::get_id())
+        buzzer_worker.detach();
+    else
+        buzzer_worker.join();
+}
+
 void init(ppu_context* c) { online=true;result(c,0); }
 void end(ppu_context* c) {
     online=false;attach_pending=false;
+    for(auto& lights:buzz_hid::lights)lights.set(0);
     { std::lock_guard lock(state_mutex);transfers.clear();pipes.fill(0);receivers={};ldd=0; }
     result(c,0);
 }
@@ -228,7 +244,10 @@ void register_ldd(ppu_context* c) {
 }
 void unregister_ldd(ppu_context* c) {
     std::lock_guard lock(state_mutex);
-    if ((uint32_t)c->gpr[3]==ldd) {receivers={};attach_pending=false;ldd=0;transfers.clear();pipes.fill(0);}
+    if ((uint32_t)c->gpr[3]==ldd) {
+        receivers={};attach_pending=false;ldd=0;transfers.clear();pipes.fill(0);
+        for(auto& lights:buzz_hid::lights)lights.set(0);
+    }
     result(c,0);
 }
 void scan(ppu_context* c) {
@@ -322,6 +341,12 @@ void buzz_register_virtual_buzzer()
         }
         script_start=now_ms();
     }
+    // Register after static initialization so exit joins the worker before
+    // destroying the callback map and transfer queue.
+    if (std::atexit(stop_worker) != 0) {
+        fprintf(stderr, "[buzzer] could not register worker shutdown; adapter disabled\n");
+        return;
+    }
     struct Hook {uint32_t nid;const char* name;void(*fn)(ppu_context*);};
     const Hook hooks[]={
         {0xD0E766FE,"init",init},{0x35F22AC3,"end",end},
@@ -334,6 +359,8 @@ void buzz_register_virtual_buzzer()
     };
     for (const auto& h:hooks) ps3_hle_register_ctx(h.nid,h.name,h.fn);
     fprintf(stderr,"[buzzer] virtual USB 054C:1000 enabled, %u receiver(s); mapping via input router\n",receiver_count);
+#ifdef buzz_set_host_key_handler
     buzz_set_host_key_handler(buzz_input_key);
-    std::thread(worker).detach();
+#endif
+    buzzer_worker = std::thread(worker);
 }

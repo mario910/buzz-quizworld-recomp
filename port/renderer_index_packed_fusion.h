@@ -17,9 +17,31 @@ typedef struct {
 
 typedef struct { const u8* bytes; u32 count; } buzz_index_span;
 
-#if defined(__x86_64__)
-#include <immintrin.h>
+#if defined(__x86_64__) || defined(__aarch64__)
 #define BUZZ_INDEX_RANK_SIMD 1
+#if defined(__aarch64__)
+#include <arm_neon.h>
+/* Big-endian u16 indices -> native u16, with min and max (NEON). */
+static void buzz_index_swap_minmax(const u8* src,u32 n,u16* dst,u32* lo_out,u32* hi_out)
+{
+    uint16x8_t vmin=vdupq_n_u16(0xFFFF),vmax=vdupq_n_u16(0);
+    u32 i=0;
+    for(;i+8<=n;i+=8) {
+        const uint16x8_t v=vreinterpretq_u16_u8(vrev16q_u8(vld1q_u8(src+2u*i)));
+        vst1q_u16(dst+i,v);
+        vmin=vminq_u16(vmin,v);vmax=vmaxq_u16(vmax,v);
+    }
+    u32 lo=vminvq_u16(vmin),hi=vmaxvq_u16(vmax);
+    if(n<8){lo=65535;hi=0;}
+    for(;i<n;++i) {
+        const u32 index=((u32)src[2*i]<<8)|src[2*i+1];
+        dst[i]=(u16)index;lo=index<lo?index:lo;hi=index>hi?index:hi;
+    }
+    if(*lo_out>lo)*lo_out=lo;
+    if(*hi_out<hi)*hi_out=hi;
+}
+#else
+#include <immintrin.h>
 /* Big-endian u16 indices -> native u16, with min and max. The Deck's Zen 2
  * always has SSSE3/SSE4.1; the build baseline is SSE2, so only this helper
  * is compiled for them. */
@@ -47,6 +69,7 @@ static void buzz_index_swap_minmax(const u8* src,u32 n,u16* dst,u32* lo_out,u32*
     if(*lo_out>lo)*lo_out=lo;
     if(*hi_out<hi)*hi_out=hi;
 }
+#endif
 
 /* Per four memberships, prefix gives the sorted ordinal within the group
  * and offset lists the selected vertices in order. */
@@ -69,6 +92,52 @@ static const struct { u8 prefix[4], offset[4], count; } buzz_rank_group[16] = {
     {{0,1,2,3},{0,1,2,3},4},
 };
 
+#if defined(__aarch64__)
+static u32 buzz_index_sparse_ranks(u8* mark, u32 range, u32 lo, u32 base,
+                                  u32* rank, rsx_vertex_ref* output, u32 count)
+{
+    u32 unique = 0, k = 0;
+    static const uint8_t weights[16] = {1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
+    const uint8x16_t bit = vld1q_u8(weights), zero = vdupq_n_u8(0);
+    const uint32x4_t bases = vdupq_n_u32(base);
+    /* Same grouping and overlapping four-wide stores as the SSE4.1 version. */
+    for (; k + 16 <= range && unique + 16 <= count; k += 16) {
+        const uint8x16_t set = vandq_u8(vcgtq_u8(vld1q_u8(mark + k), zero), bit);
+        unsigned mask = (unsigned)vaddv_u8(vget_low_u8(set)) | ((unsigned)vaddv_u8(vget_high_u8(set)) << 8);
+        vst1q_u8(mark + k, zero);
+        if (!mask) continue;
+        if (mask == 0xffff) {
+            for (unsigned j=0;j<16;++j) {
+                rank[k+j]=unique+j;
+                output[unique+j]=(rsx_vertex_ref){lo+k+j,base};
+            }
+            unique+=16;
+            continue;
+        }
+        for (unsigned g = 0; g < 16; g += 4, mask >>= 4) {
+            unsigned m = mask & 15;
+            if (!m) continue;
+            uint32_t word;
+            memcpy(&word, buzz_rank_group[m].prefix, 4);
+            const uint32x4_t prefix = vmovl_u16(vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(word)))));
+            vst1q_u32(rank + k + g, vaddq_u32(prefix, vdupq_n_u32(unique)));
+            memcpy(&word, buzz_rank_group[m].offset, 4);
+            const uint32x4_t offsets = vmovl_u16(vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(word)))));
+            const uint32x4x2_t refs = {{vaddq_u32(offsets, vdupq_n_u32(lo+k+g)), bases}};
+            vst2q_u32((uint32_t*)(output+unique), refs);
+            unique += buzz_rank_group[m].count;
+        }
+    }
+    for (; k < range; ++k) {
+        if (mark[k]) {
+            mark[k] = 0;
+            rank[k] = unique;
+            output[unique++] = (rsx_vertex_ref){lo + k, base};
+        }
+    }
+    return unique;
+}
+#else
 __attribute__((target("sse4.1")))
 static u32 buzz_index_sparse_ranks(u8* mark, u32 range, u32 lo, u32 base,
                                   u32* rank, rsx_vertex_ref* output, u32 count)
@@ -111,6 +180,7 @@ static u32 buzz_index_sparse_ranks(u8* mark, u32 range, u32 lo, u32 base,
     }
     return unique;
 }
+#endif
 #endif
 
 typedef struct {

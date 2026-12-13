@@ -1,0 +1,8 @@
+static inline void ef_broadcast(EventFlagSync* s)
+{
+#ifdef _WIN32
+    WakeAllConditionVariable(&s->cv);
+#else
+    pthread_cond_broadcast(&s->cond);
+#endif
+}

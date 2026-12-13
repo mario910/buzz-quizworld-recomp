@@ -10,8 +10,15 @@ set(dma_input "${PS3RECOMP_DIR}/runtime/spu/spu_dma.h")
 file(READ "${dma_input}" dma_text)
 string(REPLACE "\r\n" "\n" dma_text "${dma_text}")
 string(SHA256 dma_hash "${dma_text}")
-if(NOT dma_hash STREQUAL "fc3738627f635e12c93a69c732dfbff87d1a67333ad5a9f3fbcde3746c8b64f4")
-    message(FATAL_ERROR "DMA diagnostic adapter requires the pinned DMA header")
+set(dma_sdk_watch "")
+if(dma_hash STREQUAL "40bf6007f0d43d997375f9104f194a4d64e86d5152adf79f0043ddc8e306ff16")
+    # Keep both opt-in switches on SDKs that gate the full scan themselves.
+    set(dma_sdk_watch [=[ || getenv("SPU_POISON_DMA_WATCH")]=])
+    string(REPLACE "          if (hitregion || s_poison_watch)\n"
+        "          if (hitregion || s_poison_watch || buzz_dma_poison_scan_enabled)\n"
+        dma_text "${dma_text}")
+elseif(NOT dma_hash STREQUAL "fc3738627f635e12c93a69c732dfbff87d1a67333ad5a9f3fbcde3746c8b64f4")
+    message(FATAL_ERROR "DMA diagnostic adapter requires a supported SDK DMA header")
 endif()
 set(dma_anchor "        { uint32_t e = (uint32_t)ea;\n          int hitregion =")
 string(FIND "${dma_text}" "${dma_anchor}" dma_at)
@@ -23,9 +30,10 @@ set(dma_preamble [=[
 static int buzz_dma_poison_scan_enabled;
 __attribute__((constructor)) static void buzz_dma_poison_scan_init(void) {
     const char* value = getenv("BUZZ_DMA_POISON_SCAN");
-    buzz_dma_poison_scan_enabled = value && value[0] && strcmp(value,"0");
+    buzz_dma_poison_scan_enabled = (value && value[0] && strcmp(value,"0"))@dma_sdk_watch@;
 }
 ]=])
+string(CONFIGURE "${dma_preamble}" dma_preamble @ONLY)
 string(REPLACE "${dma_anchor}" "        if (buzz_dma_poison_scan_enabled) { uint32_t e = (uint32_t)ea;\n          int hitregion =" dma_text "${dma_text}")
 set(dma_directory "${CMAKE_CURRENT_BINARY_DIR}/buzz_dma_diagnostics")
 file(MAKE_DIRECTORY "${dma_directory}")

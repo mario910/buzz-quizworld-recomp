@@ -9,6 +9,11 @@ audio_compiler_flags=
 if [ "${2:-}" = --x86-rtz ]; then
     audio_generator_flags=--x86-rtz
     audio_compiler_flags='-mavx2 -mfma -frounding-math -DBUZZ_AUDIO_TEST_X86_RTZ=1'
+elif [ "${2:-}" = --arm64-local ]; then
+    # The ARM64 kernel set with exact software arithmetic on the host. On a
+    # device, build the same sources with -DBUZZ_AUDIO_COMPRESSOR_NEON=1.
+    audio_generator_flags=--arm64-local
+    audio_compiler_flags='-DBUZZ_AUDIO_TEST_ARM_LOCAL=1'
 fi
 out=$(mktemp -d)
 trap 'rm -f -- "$out/test" "$out/wrapper" "$out/atrac"; rmdir -- "$out"' EXIT

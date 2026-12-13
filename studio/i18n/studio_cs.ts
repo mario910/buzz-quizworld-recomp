@@ -1992,8 +1992,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
-            <source>Paczka zawiera za dużo różnych filmów do pytań.</source>
-            <translation>Balíček obsahuje příliš mnoho různých videí k otázkám.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych filmów do pytań.</source>
+            <translation>Balíček může obsahovat nejvýše %1 různých videí k otázkám.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2008,8 +2008,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
-            <source>Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund.</source>
-            <translation>Video k otázce musí obsahovat obrazovou stopu a smí trvat nejvýše 30 sekund.</translation>
+            <source>Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.</source>
+            <translation>Video k otázce musí obsahovat obrazovou stopu a smí trvat nejvýše %1 sekund.</translation>
         </message>
         <message>
             <location filename="../src/pack_media.cpp" />
@@ -2429,6 +2429,51 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <source>Paczka zawiera za dużo różnych klipów muzycznych.</source>
             <translation>Balíček obsahuje příliš mnoho různých hudebních ukázek.</translation>
         </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Brak wolnych identyfikatorów kategorii dla tej paczki.</source>
+            <translation>Pro tento balíček nejsou volná ID kategorií.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Trwa zapisywanie innej paczki w tym katalogu.</source>
+            <translation>V této složce se ukládá jiný balíček.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybrany numer paczki został zajęty. Otwórz ponownie okno budowania, aby wybrać wolny numer.</source>
+            <translation>Vybrané číslo balíčku je již obsazené. Znovu otevřete okno sestavení a vyberte volné číslo.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie.</source>
+            <translation>Tento balíček je již nainstalovaný. Vyberte jiné číslo nebo potvrďte nahrazení.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Nie udało się ustalić języka i numeru paczki.</source>
+            <translation>Jazyk a číslo balíčku se nepodařilo zjistit.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Archiwum ma numer %1 i powinno znajdować się pod ścieżką %2.</source>
+            <translation>Archiv používá číslo balíčku %1 a patří do umístění %2.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wewnętrzna rejestracja paczki nie zgadza się z numerem %1.</source>
+            <translation>Registrace balíčku neodpovídá číslu %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Więcej niż jedna paczka w tym języku używa numeru %1.</source>
+            <translation>Více balíčků v tomto jazyce používá číslo %1.</translation>
+        </message>
+        <message>
+            <location filename="../src/pack_builder.cpp" />
+            <source>Wybierz zapis kopii lub instalację paczki.</source>
+            <translation>Zvolte, zda chcete uložit kopii nebo nainstalovat balíček.</translation>
+        </message>
     </context>
     <context>
         <name>PackDialogs</name>
@@ -2535,16 +2580,12 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Verze hry</translation>
         </message>
         <message>
-            <source>Katalog gotowych paczek</source>
-            <translation>Výstupní adresář</translation>
+            <source>Katalog zapisanych paczek</source>
+            <translation>Složka uložených balíčků</translation>
         </message>
         <message>
-            <source>Środowisko gry (runtime) — do instalacji</source>
-            <translation>Runtime hry — pro instalaci</translation>
-        </message>
-        <message>
-            <source>Instalacja zapisze paczkę w runtime i zachowa kopię poprzedniej wersji.</source>
-            <translation>Instalace uloží sadu do runtime a zazálohuje předchozí verzi.</translation>
+            <source>Zapisz kopię .edat</source>
+            <translation>Uložit kopii .edat</translation>
         </message>
         <message>
             <source>Ustawienia zaawansowane</source>
@@ -2567,12 +2608,12 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Zrušit</translation>
         </message>
         <message>
-            <source>Zbuduj .edat</source>
-            <translation>Sestavit .edat</translation>
+            <source>Zbuduj</source>
+            <translation>Sestavit</translation>
         </message>
         <message>
-            <source>Zbuduj i zainstaluj</source>
-            <translation>Sestavit a nainstalovat</translation>
+            <source>Zainstaluj w grze</source>
+            <translation>Nainstalovat do hry</translation>
         </message>
         <message>
             <source>Zainstaluj paczkę</source>
@@ -2607,8 +2648,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Přeskočeno otázek bez vybraného jazyka: %1.</translation>
         </message>
         <message>
-            <source>Instalacja:</source>
-            <translation>Instalace:</translation>
+            <source>Paczka w grze</source>
+            <translation>Kopie ve hře</translation>
         </message>
         <message>
             <source>Kopia poprzedniej wersji:</source>
@@ -2649,6 +2690,116 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         <message>
             <source>Wybierz paczkę do instalacji</source>
             <translation>Vyberte sadu k instalaci</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zapisana paczka</source>
+            <translation>Uložená kopie</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wybierz inny numer dla każdej paczki, którą chcesz mieć w grze w tym samym języku.</source>
+            <translation>Každému balíčku, který chcete ve hře ponechat ve stejném jazyce, přiřaďte jiné číslo.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 jest już zainstalowana. Instalacja zastąpi ją i utworzy kopię zapasową.</source>
+            <translation>Balíček %1 je již nainstalovaný. Instalace jej nahradí a vytvoří zálohu.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Automatycznie</source>
+            <translation>Automaticky</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Studio wybiera pierwszy wolny numer paczki.</source>
+            <translation>Studio vybere první volné číslo balíčku.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak wolnego numeru paczki w wybranych folderach.</source>
+            <translation>Ve vybraných složkách není volné číslo balíčku.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąpić zainstalowaną paczkę?</source>
+            <translation>Nahradit nainstalovaný balíček?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zastąp paczkę</source>
+            <translation>Nahradit balíček</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zarządzaj zainstalowanymi paczkami…</source>
+            <translation>Spravovat nainstalované balíčky…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zainstalowane paczki</source>
+            <translation>Nainstalované balíčky</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odśwież</source>
+            <translation>Obnovit seznam</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Język gry</source>
+            <translation>Jazyk hry</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Przywróć usuniętą paczkę…</source>
+            <translation>Obnovit odebraný balíček…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usuń paczkę</source>
+            <translation>Odebrat balíček</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Odczytywanie zainstalowanych paczek…</source>
+            <translation>Načítání nainstalovaných balíčků…</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Brak zainstalowanych własnych paczek.</source>
+            <translation>Nejsou nainstalovány žádné vlastní balíčky.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Usunąć zainstalowaną paczkę?</source>
+            <translation>Odebrat nainstalovaný balíček?</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka %1 zostanie przeniesiona do kopii zapasowych. Uruchom grę ponownie.</source>
+            <translation>Balíček %1 bude přesunut do záloh. Změna se projeví po restartu hry.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Paczka przeniesiona do kopii zapasowych.</source>
+            <translation>Balíček byl přesunut do záloh.</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Sprawdzenie numeru</source>
+            <translation>Kontrola čísla</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Zgodny</source>
+            <translation>Souhlasí</translation>
+        </message>
+        <message>
+            <location filename="../src/main_window.cpp" />
+            <source>Wykryto problem</source>
+            <translation>Nalezen problém</translation>
         </message>
     </context>
     <context>
@@ -3471,6 +3622,524 @@ Sestavený soubor: </translation>
         <message>
             <source>Nie udało się odtworzyć tego pliku.</source>
             <translation>Tento soubor se nepodařilo přehrát.</translation>
+        </message>
+    </context>
+    <context>
+        <name>OmniVoice</name>
+        <message>
+            <source>Klonuj tylko głosy, na których klonowanie masz zgodę.</source>
+            <translation>Klonujte pouze hlasy, které máte svolení klonovat.</translation>
+        </message>
+        <message>
+            <source>Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.</source>
+            <translation>Váhy modelu OmniVoice jsou určeny pro nekomerční použití. Tokenizátor Higgs Audio 2 má vlastní licenci.</translation>
+        </message>
+        <message>
+            <source>Mam zgodę na klonowanie tego głosu.</source>
+            <translation>Mám svolení klonovat tento hlas.</translation>
+        </message>
+        <message>
+            <source>W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.</source>
+            <translation>Podle grafické karty může instalátor stáhnout také balíčky CUDA nebo ROCm.</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj ponownie OmniVoice…</source>
+            <translation>Znovu nastavit OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy (%1).</source>
+            <translation>OmniVoice je připraven (%1).</translation>
+        </message>
+        <message>
+            <source>Instalator pobierze kilka GB danych. Potrzebujesz też kilku GB wolnego miejsca na dysku.</source>
+            <translation>Instalátor stáhne několik GB dat. Na disku potřebujete také několik GB volného místa.</translation>
+        </message>
+        <message>
+            <source>Studio utworzy własne środowisko Python, zainstaluje OmniVoice, PyTorch i FFmpeg oraz pobierze pliki modelu. Wystarczą zwykłe uprawnienia użytkownika. Po instalacji generowanie działa offline.</source>
+            <translation>Studio vytvoří vlastní prostředí Pythonu, nainstaluje OmniVoice, PyTorch a FFmpeg a stáhne soubory modelu. Stačí běžná uživatelská oprávnění. Po instalaci funguje generování hlasu offline.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj OmniVoice</source>
+            <translation>Nainstalovat OmniVoice</translation>
+        </message>
+        <message>
+            <source>Pierwsza instalacja pobierze kilka GB. Potem generowanie działa offline.</source>
+            <translation>První instalace stáhne několik GB. Poté lze generovat hlas offline.</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie środowiska OmniVoice…</source>
+            <translation>Příprava prostředí OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Instalowanie pakietów OmniVoice…</source>
+            <translation>Instalace balíčků OmniVoice…</translation>
+        </message>
+        <message>
+            <source>Pobieranie i sprawdzanie modelu OmniVoice…</source>
+            <translation>Stahování a kontrola modelu OmniVoice…</translation>
+        </message>
+        <message>
+            <source>OmniVoice jest gotowy.</source>
+            <translation>OmniVoice je připraven.</translation>
+        </message>
+        <message>
+            <source>Anulowano instalację OmniVoice.</source>
+            <translation>Instalace OmniVoice byla zrušena.</translation>
+        </message>
+        <message>
+            <source>Nie udało się zainstalować OmniVoice. Możesz spróbować ponownie.</source>
+            <translation>OmniVoice se nepodařilo nainstalovat. Zkuste to znovu.</translation>
+        </message>
+        <message>
+            <source>Anulowanie instalacji…</source>
+            <translation>Rušení instalace…</translation>
+        </message>
+        <message>
+            <source>Instalacja OmniVoice już trwa w innym oknie.</source>
+            <translation>Instalace OmniVoice již probíhá v jiném okně.</translation>
+        </message>
+        <message>
+            <source>OmniVoice — lokalny lektor</source>
+            <translation>OmniVoice — místní hlasový doprovod</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Vybrat Python…</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python z zainstalowanym OmniVoice.</source>
+            <translation>Vyberte interpret Pythonu s nainstalovaným OmniVoice.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga osobnego środowiska Python. Przy pierwszym użyciu pobierze wagi modelu.</source>
+            <translation>OmniVoice používá samostatné prostředí Pythonu. Při prvním použití stáhne váhy modelu.</translation>
+        </message>
+        <message>
+            <source>Użyj lektora z importu</source>
+            <translation>Použít hlas z importu</translation>
+        </message>
+        <message>
+            <source>Wybrano próbkę z zainstalowanej gry. Sprawdź transkrypcję.</source>
+            <translation>Byla vybrána ukázka z nainstalované hry. Zkontrolujte přepis.</translation>
+        </message>
+        <message>
+            <source>Brak próbki w przygotowanej grze dla tego języka.</source>
+            <translation>V připravené hře není ukázka pro tento jazyk.</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie…</source>
+            <translation>Vybrat nahrávku…</translation>
+        </message>
+        <message>
+            <source>Nagranie referencyjne</source>
+            <translation>Referenční nahrávka</translation>
+        </message>
+        <message>
+            <source>Transkrypcja nagrania</source>
+            <translation>Přepis nahrávky</translation>
+        </message>
+        <message>
+            <source>Tekst do przeczytania</source>
+            <translation>Text k přečtení</translation>
+        </message>
+        <message>
+            <source>Zapisz profil</source>
+            <translation>Uložit profil</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Poslechnout ukázku</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Vygenerovat pro otázku</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Doplnit chybějící hlas (%1)</translation>
+        </message>
+        <message>
+            <source>Uzupełnianie dotyczy pytań z całego projektu w wybranym języku.</source>
+            <translation>Hromadné generování platí pro celý projekt ve vybraném jazyce.</translation>
+        </message>
+        <message>
+            <source>Pliki audio (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</source>
+            <translation>Zvukové soubory (*.wav *.flac *.mp3 *.ogg *.m4a *.rsf *.wem *.at3)</translation>
+        </message>
+        <message>
+            <source>Zaimportuj pytanie z lektorem w wybranym języku.</source>
+            <translation>Importujte otázku s hlasovým doprovodem ve vybraném jazyce.</translation>
+        </message>
+        <message>
+            <source>Sprawdź, czy transkrypcja odpowiada nagraniu.</source>
+            <translation>Zkontrolujte, zda přepis odpovídá nahrávce.</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać lektora z gry.</source>
+            <translation>Hlas ze hry se nepodařilo načíst.</translation>
+        </message>
+        <message>
+            <source>Zapisano profil dla tego języka.</source>
+            <translation>Profil pro tento jazyk byl uložen.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Zrušeno. Uloženo %1 z %2 nahrávek.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Uloženo %1 z %2 nahrávek.</translation>
+        </message>
+        <message>
+            <source>Dodaj nagranie referencyjne i wpisz jego transkrypcję.</source>
+            <translation>Přidejte referenční nahrávku a zadejte její přepis.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać nagrania referencyjnego.</source>
+            <translation>Referenční nahrávku nelze načíst.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać lokalnego profilu lektora.</source>
+            <translation>Místní hlasový profil nelze uložit.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono lektora wybranego pytania.</source>
+            <translation>U vybrané otázky nebyla nalezena hlasová nahrávka.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania OmniVoice.</source>
+            <translation>Místní úlohu OmniVoice nelze připravit.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić OmniVoice.</source>
+            <translation>OmniVoice nelze spustit.</translation>
+        </message>
+        <message>
+            <source>OmniVoice nie wygenerował wszystkich nagrań. Sprawdź instalację i nagranie referencyjne.</source>
+            <translation>OmniVoice nevytvořil všechny nahrávky. Zkontrolujte instalaci a referenční nahrávku.</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (OmniVoice)</source>
+            <translation>Doplnit hlas (OmniVoice)</translation>
+        </message>
+    </context>
+    <context>
+        <name>MediaUpscale</name>
+        <message>
+            <source>Upscaling mediów</source>
+            <translation>Zvětšování médií</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów</source>
+            <translation>Zlepšit kvalitu médií</translation>
+        </message>
+        <message>
+            <source>Popraw jakość mediów…</source>
+            <translation>Zlepšit kvalitu médií…</translation>
+        </message>
+        <message>
+            <source>Powiększ obrazki i filmy za pomocą AI na tym komputerze. Po zakończeniu Studio podmieni pliki w pytaniach. Zmianę możesz cofnąć.</source>
+            <translation>Zvětšete obrázky a videa pomocí AI na tomto počítači. Studio nahradí média ve vašich otázkách po dokončení zpracování. Můžete zrušit změny.</translation>
+        </message>
+        <message>
+            <source>To pytanie</source>
+            <translation>Tato otázka</translation>
+        </message>
+        <message>
+            <source>Ostatni import</source>
+            <translation>Poslední import</translation>
+        </message>
+        <message>
+            <source>Cały projekt</source>
+            <translation>Celý projekt</translation>
+        </message>
+        <message>
+            <source>Zakres</source>
+            <translation>Rozsah</translation>
+        </message>
+        <message>
+            <source>Obrazki · Real-ESRGAN</source>
+            <translation>Obrázky · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Filmy</source>
+            <translation>Videa</translation>
+        </message>
+        <message>
+            <source>Silnik dla filmów</source>
+            <translation>Model pro video</translation>
+        </message>
+        <message>
+            <source>Tylko niska rozdzielczość (dłuższy bok poniżej 640 px)</source>
+            <translation>Pouze nízkorozlišená média (delší strana pod 640 px)</translation>
+        </message>
+        <message>
+            <source>Szczegóły przetwarzania</source>
+            <translation>Detaily zpracování</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Zavřít</translation>
+        </message>
+        <message>
+            <source>Przetwórz media</source>
+            <translation>Zpracovat média</translation>
+        </message>
+        <message>
+            <source>Dodaj lub odzyskaj obrazek albo film, aby poprawić jego jakość.</source>
+            <translation>Přidejte nebo obnovte obrázek nebo video pro zlepšení jeho kvality.</translation>
+        </message>
+        <message>
+            <source>Obrazki: %1  ·  Filmy: %2</source>
+            <translation>Obrázky: %1  ·  Videa: %2</translation>
+        </message>
+        <message>
+            <source>Przetwarzanie filmów wymaga FFmpeg i FFprobe.</source>
+            <translation>Zpracování videa vyžaduje FFmpeg a FFprobe.</translation>
+        </message>
+        <message>
+            <source>Real-ESRGAN i model · około 46 MB</source>
+            <translation>Real-ESRGAN a model · přibližně 46 MB</translation>
+        </message>
+        <message>
+            <source>Model RealBasicVSR · około 148 MB</source>
+            <translation>RealBasicVSR model · přibližně 148 MB</translation>
+        </message>
+        <message>
+            <source>Studio pobierze i zapisze lokalnie następujące składniki.</source>
+            <translation>Studio stáhne a uloží následující komponenty místně.</translation>
+        </message>
+        <message>
+            <source>Pobierz i przetwórz</source>
+            <translation>Stáhnout a zpracovat</translation>
+        </message>
+        <message>
+            <source>Anuluj</source>
+            <translation>Zrušit</translation>
+        </message>
+        <message>
+            <source>Anulowanie…</source>
+            <translation>Zrušení…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie i przetwarzanie mediów…</source>
+            <translation>Příprava a zpracování médií…</translation>
+        </message>
+        <message>
+            <source>Plik %1 z %2</source>
+            <translation>Soubor %1 z %2</translation>
+        </message>
+        <message>
+            <source>Anulowano. Pytania zachowały dotychczasowe media.</source>
+            <translation>Zrušeno. Otázky zachovaly původní média.</translation>
+        </message>
+        <message>
+            <source>Poprawione: %1  ·  Pominięte: %2  ·  Błędy: %3</source>
+            <translation>Zlepšeno: %1  ·  Přeskočeno: %2  ·  Selhalo: %3</translation>
+        </message>
+        <message>
+            <source>Niska rozdzielczość · %1 × %2 px</source>
+            <translation>Nízké rozlišení · %1 × %2 px</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić narzędzia %1.</source>
+            <translation>Nelze spustit %1.</translation>
+        </message>
+        <message>
+            <source>Przekroczono czas przetwarzania mediów.</source>
+            <translation>Časový limit zpracování médií vypršel.</translation>
+        </message>
+        <message>
+            <source>Narzędzie %1 nie przetworzyło pliku.</source>
+            <translation>%1 nemohl zpracovat soubor.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu silnika.</source>
+            <translation>Nelze vytvořit složku s modely.</translation>
+        </message>
+        <message>
+            <source>Nie udało się pobrać lub zweryfikować pliku silnika: %1.</source>
+            <translation>Nelze stáhnout nebo ověřit soubor modelu %1.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu tymczasowego.</source>
+            <translation>Nelze vytvořit dočasnou složku.</translation>
+        </message>
+        <message>
+            <source>RealBasicVSR wymaga pobrania modelu.</source>
+            <translation>RealBasicVSR potřebuje stáhnout model.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać obrazka.</source>
+            <translation>Nelze přečíst obrázek.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego obrazu.</source>
+            <translation>Model neuložil platný obrázek.</translation>
+        </message>
+        <message>
+            <source>Film przekracza 120 sekund.</source>
+            <translation>Video přesahuje 120 sekund.</translation>
+        </message>
+        <message>
+            <source>Film nie zawiera klatek do przetworzenia.</source>
+            <translation>Video nemá žádné snímky k zpracování.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić RealBasicVSR.</source>
+            <translation>Nelze spustit RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał wszystkich klatek filmu.</source>
+            <translation>Model neuložil všechny snímky videa.</translation>
+        </message>
+        <message>
+            <source>Silnik nie zapisał poprawnego filmu.</source>
+            <translation>Model neuložil platné video.</translation>
+        </message>
+        <message>
+            <source>Nie można utworzyć folderu dla poprawionych mediów.</source>
+            <translation>Nelze vytvořit složku pro zvětšená média.</translation>
+        </message>
+        <message>
+            <source>Nie można odczytać rozdzielczości pliku.</source>
+            <translation>Nelze přečíst rozlišení souboru.</translation>
+        </message>
+        <message>
+            <source>Wybierz Python z PyTorch, NumPy i Pillow.</source>
+            <translation>Vyberte Python s PyTorchem, NumPy a Pillow.</translation>
+        </message>
+        <message>
+            <source>Zainstaluj Real-ESRGAN.</source>
+            <translation>Nainstalujte Real-ESRGAN.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać poprawionych mediów.</source>
+            <translation>Nelze uložit zvětšená média.</translation>
+        </message>
+        <message>
+            <source>Poprawianie jakości mediów…</source>
+            <translation>Zlepšování kvality médií…</translation>
+        </message>
+        <message>
+            <source>Anulowano poprawianie mediów.</source>
+            <translation>Zvětšování médií zrušeno.</translation>
+        </message>
+        <message>
+            <source>Poprawione pliki: %1</source>
+            <translation>Zlepšené soubory: %1</translation>
+        </message>
+        <message>
+            <source>Analizuje sąsiednie klatki, żeby ograniczyć migotanie. Przetwarzanie zwykle trwa dłużej.</source>
+            <translation>Používá sousední snímky k snížení plesně. Zpracování videa obvykle trvá déle.</translation>
+        </message>
+        <message>
+            <source>Automatyczna instalacja jest dostępna na Windows i Linuksie x64.</source>
+            <translation>Automatická nastavení je dostupná pro Windows a Linux x64.</translation>
+        </message>
+        <message>
+            <source>Inne okno Studio już instaluje środowisko RealBasicVSR.</source>
+            <translation>Jiné okno Studio již nastavuje RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Instalowanie bibliotek do przetwarzania filmu…</source>
+            <translation>Instalace knihovny pro zpracování videa…</translation>
+        </message>
+        <message>
+            <source>Karta graficzna AMD</source>
+            <translation>GPU od AMD</translation>
+        </message>
+        <message>
+            <source>Karta graficzna NVIDIA</source>
+            <translation>GPU od NVIDIA</translation>
+        </message>
+        <message>
+            <source>Nie udało się przygotować środowiska RealBasicVSR.</source>
+            <translation>Nelze nastavit prostředí RealBasicVSR.</translation>
+        </message>
+        <message>
+            <source>Nie udało się uruchomić RealBasicVSR na wybranym urządzeniu.</source>
+            <translation>RealBasicVSR nelze spustit na vybraném zařízení.</translation>
+        </message>
+        <message>
+            <source>Pobieranie: ok. %1 · Po instalacji: ok. %2</source>
+            <translation>Stahování: přibližně %1 · Velikost instalace: přibližně %2</translation>
+        </message>
+        <message>
+            <source>Procesor</source>
+            <translation>Procesor (CPU)</translation>
+        </message>
+        <message>
+            <source>Procesor · mniejsza instalacja</source>
+            <translation>Procesor (CPU) · menší instalace</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie lokalnego Pythona…</source>
+            <translation>Nastavování lokálního Pythonu…</translation>
+        </message>
+        <message>
+            <source>Przygotowywanie modeli…</source>
+            <translation>Příprava modelů…</translation>
+        </message>
+        <message>
+            <source>Spójniejszy ruch · RealBasicVSR</source>
+            <translation>Plynulejší pohyb · RealBasicVSR</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie gotowych środowisk i karty graficznej…</source>
+            <translation>Zjišťuji existující prostředí a vaši grafickou kartu…</translation>
+        </message>
+        <message>
+            <source>Środowisko RealBasicVSR (Python, PyTorch, NumPy i Pillow) · %1</source>
+            <translation>Prostředí RealBasicVSR (Python, PyTorch, NumPy a Pillow) · %1</translation>
+        </message>
+        <message>
+            <source>Środowisko Studio gotowe. Urządzenie: %1.</source>
+            <translation>Prostředí Studio je připraveno. Zařízení: %1.</translation>
+        </message>
+        <message>
+            <source>Standardowa · Real-ESRGAN</source>
+            <translation>Standardní · Real-ESRGAN</translation>
+        </message>
+        <message>
+            <source>Studio może zainstalować prywatne środowisko RealBasicVSR jednym kliknięciem.</source>
+            <translation>Studio může nainstalovat soukromé prostředí RealBasicVSR za jednu vteřinu.</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Zařízení</translation>
+        </message>
+        <message>
+            <source>Użyj własnego Pythona…</source>
+            <translation>Použít svůj vlastní Python…</translation>
+        </message>
+        <message>
+            <source>Użyje środowiska OmniVoice. Urządzenie: %1.</source>
+            <translation>Použití prostředí OmniVoice. Zařízení: %1.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1 (dostępne: %2).</source>
+            <translation>Volný prostor potřebný během nastavení: přibližně %1 (%2 dostupný).</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce potrzebne na instalację: ok. %1.</source>
+            <translation>Volný prostor potřebný během nastavení: přibližně %1.</translation>
+        </message>
+        <message>
+            <source>Wybrany Python nie uruchamia PyTorch, NumPy i Pillow.</source>
+            <translation>Vybraný Python nemůže spustit PyTorch, NumPy a Pillow.</translation>
+        </message>
+        <message>
+            <source>Wykryto gotowe środowisko. Urządzenie: %1.</source>
+            <translation>Detekováno stávající prostředí. Zařízení: %1.</translation>
+        </message>
+        <message>
+            <source>Wyostrza każdą klatkę osobno. Dobry wybór na początek.</source>
+            <translation>Zpříčistňuje každý snímek samostatně. Dobrý začátek.</translation>
+        </message>
+        <message>
+            <source>Za mało wolnego miejsca na instalację środowiska.</source>
+            <translation>Není dostatečně volné místo na disk pro nastavení.</translation>
         </message>
     </context>
 </TS>

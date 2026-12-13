@@ -20,6 +20,15 @@ int main(int argc,char** argv){try {
         std::string line;std::getline(std::cin,line);return 0;
     }
     std::atomic<unsigned> held{0},edges{0},releases{0};Server server;std::string error;unsigned port=0;
+    // Rapidly toggling the setting must also stop a newly created listener
+    // that has not accepted a single connection.
+    for(unsigned i=0;i<8;++i) {
+        unsigned candidate=18730;
+        while(candidate<18750 && !server.start(candidate,4,[](unsigned,uint8_t,uint8_t,bool){},error))++candidate;
+        check(candidate<18750);
+        server.stop();
+        check(!server.status().running);
+    }
     for(unsigned i=18730;i<18750;++i)if(server.start(i,8,[&](unsigned p,uint8_t h,uint8_t b,bool r){if(p==7){held=h;if(b)++edges;if(r)++releases;}},error)){port=i;break;}
     check(port!=0);const auto status=server.status();check(status.running&&!status.urls.empty());
     Server competing;std::string conflict;

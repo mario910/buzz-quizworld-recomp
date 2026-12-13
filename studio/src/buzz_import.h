@@ -17,6 +17,8 @@ struct BuzzPack {
     QString identity; // Keys the media cache; changes when the source changes.
     QString language; // Editor code from the file name, or empty when unknown.
     QString sourcePath; // ISO, package or PARAM.SFO used to reopen the pack.
+    QString mediaGroup; // Identifies localized archives of the same numbered PS3 pack.
+    QString mediaLocale; // Folder prefix from the PS3 file name, even for disc images.
 };
 // Read-only parsing: retail Lua bytecode is never executed.
 LoadResult importBuzz(const QString &path, const QString &language = {}, bool extractSpeech = true);
@@ -26,6 +28,8 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &langua
 BuzzPack buzzFilePack(const QString &path);
 SourceLanguages buzzLanguages(const QString &path);
 QStringList buzzArchiveLanguages(pack::Archive &archive);
+QString buzzPackTitle(pack::Archive &archive, const QString &language, int number);
+bool buzzPackRegisters(pack::Archive &archive, const QString &language, int number, const QString &folder);
 bool hasBuzzSourcePicture(const Question &question);
 int recoverBuzzPictures(QVector<Question> &questions, const QString &ffmpeg, QStringList &warnings,
                        const std::atomic_bool *cancel);

@@ -21,8 +21,8 @@ from pathlib import Path
 
 PACK = 2048
 PES_PAYLOAD = PACK - 12 - 6        # pack header 12, PES header 6 -> 2030-byte PES
-DATA_START = 0x800
 WIDTH, HEIGHT = 640, 368
+MAX_PICTURE_FRAMES = 512 * 1024 * 1024 // (WIDTH * HEIGHT)
 DISPLAY_WIDTH, DISPLAY_HEIGHT = 640, 360   # 16:9 scene; stored video rows are 368
 TICKS_PER_FRAME = 3600             # 90 kHz / 25 fps
 MUX_RATE = 0x040F39                # units of 50 B/s, from the shipped sheets
@@ -139,13 +139,20 @@ def encode_frames(images, quality=2):
 
 def _put_count(buf, off, value, width=4):
     s = str(value).encode() + b"\0"
-    buf[off:off + width] = s.ljust(width, b" ")[:width]
+    width = max(width, len(s))
+    buf[off:off + width] = s.ljust(width, b" ")
 
 
 def build_picture_sheet(template, images, name="pics004", quality=2):
     t = Path(template).read_bytes()
     check(t)
-    head_packs = bytearray(t[DATA_START:DATA_START + 3 * PACK])
+    index_off, template_start, template_copy = struct.unpack_from(">3I", t, 36)
+    if not 0 < len(images) <= MAX_PICTURE_FRAMES:
+        raise ValueError(f"picture sheet must contain between 1 and {MAX_PICTURE_FRAMES} frames")
+    if (not 0x50 <= index_off < template_start or template_start % PACK or
+            template_start != template_copy or template_start + 3 * PACK > len(t)):
+        raise ValueError("invalid picture sheet template offsets")
+    head_packs = bytearray(t[template_start:template_start + 3 * PACK])
     frames = encode_frames(images, quality)
     n = len(frames)
     video, starts = _video_packs(frames, 3)
@@ -162,21 +169,15 @@ def build_picture_sheet(template, images, name="pics004", quality=2):
         _put_count(head_packs, tags + off, n)
     _put_count(head_packs, tags + 0xE6, n - 1)
     nm = name.encode()
-    i = head_packs.find(t[DATA_START + tags + 0x1B0:DATA_START + tags + 0x1B8][:4], tags)
     if b"pics" in head_packs[tags + 0x1B0:tags + 0x1C0]:
         j = head_packs.find(b"pics", tags + 0x1B0)
         head_packs[j:j + 7] = nm[:7]
 
     body = bytes(head_packs) + video
-    size = DATA_START + len(body)
-    head = bytearray(t[:DATA_START])
-    struct.pack_into(">I", head, 12 * 4, size)
-    struct.pack_into(">I", head, 13 * 4, n)
-    index_off = struct.unpack_from(">I", head, 9 * 4)[0]
-    if index_off + 4 * n > DATA_START:
-        raise ValueError(f"too many pictures for one sheet (max {(DATA_START - index_off) // 4})")
-    head[index_off:DATA_START] = bytes(DATA_START - index_off)
-    struct.pack_into(f">{n}I", head, index_off, *(DATA_START + s * PACK for s in starts))
+    stream_start = (index_off + 4 * n + PACK - 1) // PACK * PACK
+    head = bytearray(t[:index_off]) + bytes(stream_start - index_off)
+    struct.pack_into(">4I", head, 40, stream_start, stream_start, stream_start + len(body), n)
+    struct.pack_into(f">{n}I", head, index_off, *(stream_start + s * PACK for s in starts))
     struct.pack_into(">I", head, 0x4C, header_checksum(head))
     out = bytes(head) + body
     check(out)
