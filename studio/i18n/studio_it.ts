@@ -2001,8 +2001,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>La base delle categorie è in conflitto con il modello del gioco.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Un pacchetto può contenere al massimo 427 immagini distinte.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Un pacchetto può contenere al massimo %1 immagini distinte.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

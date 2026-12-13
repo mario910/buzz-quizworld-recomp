@@ -173,8 +173,10 @@ Picture-sheet stream: a CRI Sofdec MPEG-1 system stream, 2048-byte packs (mux ra
   raster back to 16:9; fitting directly to 640×368 would leave a 2.2% stretch.
 
 Picture questions: slot = frame index; **frame 0 is a "Missing Picture" placeholder** [C:
-slot 1 decodes to the printing-press photo used by the printing questions]. The index area
-0x50..0x800 limits a sheet to 428 frames.
+slot 1 decodes to the printing-press photo used by the printing questions]. Studio extends the index in 2048-byte sectors when it no longer fits
+the first one. Offsets at 0x28 and 0x2c and the absolute frame offsets move with
+the end of the header. The three-digit count in the embedded metadata limits
+the writer to 999 frames including the placeholder.
 
 Movie questions use QAK media type 2, slot 0, and
 `QUESTIONASSETS/VIDEO/{1000000 + asset}.sdi`. The Studio builder emits MPEG-1

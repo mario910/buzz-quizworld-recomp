@@ -2001,8 +2001,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Η βάση κατηγοριών συγκρούεται με το πρότυπο του παιχνιδιού.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Ένα πακέτο μπορεί να περιέχει έως 427 διαφορετικές εικόνες.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Ένα πακέτο μπορεί να περιέχει έως %1 διαφορετικές εικόνες.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

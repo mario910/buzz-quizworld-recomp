@@ -2001,8 +2001,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Základ kategorií koliduje se šablonou hry.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Sada může obsahovat nejvýše 427 různých obrázků.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Sada může obsahovat nejvýše %1 různých obrázků.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

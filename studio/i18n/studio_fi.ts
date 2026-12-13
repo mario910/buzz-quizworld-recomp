@@ -2001,8 +2001,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Kategorioiden perusarvo on ristiriidassa pelin mallin kanssa.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Paketti voi sisältää enintään 427 eri kuvaa.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Paketti voi sisältää enintään %1 eri kuvaa.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

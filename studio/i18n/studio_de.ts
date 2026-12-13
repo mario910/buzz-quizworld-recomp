@@ -2001,8 +2001,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>Die Kategoriebasis kollidiert mit der Spielvorlage.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Ein Paket kann höchstens 427 verschiedene Bilder enthalten.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Ein Paket kann höchstens %1 verschiedene Bilder enthalten.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

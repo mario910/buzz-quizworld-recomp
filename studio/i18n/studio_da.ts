@@ -2001,8 +2001,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Kategoribasen er i konflikt med spilskabelonen.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>En pakke kan højst indeholde 427 forskellige billeder.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>En pakke kan højst indeholde %1 forskellige billeder.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

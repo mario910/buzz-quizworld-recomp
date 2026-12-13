@@ -2001,8 +2001,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
             <translation>Kategoribasen krockar med spelmallen.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Ett paket kan innehålla högst 427 olika bilder.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Ett paket kan innehålla högst %1 olika bilder.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

@@ -2001,8 +2001,8 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <translation>Baza kategorija kosi se s predloškom igre.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Paket može sadržavati najviše 427 različitih slika.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Paket može sadržavati najviše %1 različitih slika.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

@@ -2001,8 +2001,8 @@ Les projets font référence aux fichiers médias. La création de packs dans l'
             <translation>La base des catégories entre en conflit avec le modèle du jeu.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Un pack peut contenir au maximum 427 images distinctes.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Un pack peut contenir au maximum %1 images distinctes.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

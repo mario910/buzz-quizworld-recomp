@@ -2001,8 +2001,8 @@ Prosjekter lenker til mediefiler. Bygging av pakker i programmet og flyttbare ar
             <translation>Kategoribasen er i konflikt med spillmalen.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>En pakke kan inneholde høyst 427 ulike bilder.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>En pakke kan inneholde høyst %1 ulike bilder.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

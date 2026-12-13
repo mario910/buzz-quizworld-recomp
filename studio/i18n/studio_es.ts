@@ -2001,8 +2001,8 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
             <translation>La base de categorías entra en conflicto con la plantilla del juego.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Un pack puede contener como máximo 427 imágenes distintas.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Un pack puede contener como máximo %1 imágenes distintas.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

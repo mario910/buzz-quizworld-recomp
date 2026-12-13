@@ -2001,8 +2001,8 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <translation>De categoriebasis conflicteert met het spelsjabloon.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Een pakket kan maximaal 427 verschillende afbeeldingen bevatten.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Een pakket kan maximaal %1 verschillende afbeeldingen bevatten.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

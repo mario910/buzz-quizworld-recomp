@@ -47,6 +47,8 @@ QByteArray timestamp(int prefix, quint64 value) {
         result.append(char(v));
     return result;
 }
+// Includes the placeholder. The fourth byte of the metadata field is NUL.
+constexpr int maxSheetFrames = 999;
 void asciiCount(QByteArray &bytes, int offset, int value) {
     auto text = QByteArray::number(value) + '\0';
     text = text.leftJustified(4, ' ').left(4);
@@ -59,8 +61,12 @@ QByteArray wrapSheet(const QByteArray &source, const QVector<QByteArray> &frames
         fail(QCoreApplication::translate("PackBuilder", "Niepoprawny szablon planszy obrazków SDI."));
     auto header = source.left(2048), packs = source.mid(2048, 6144);
     const int count = frames.size(), table = u32(header, 36, true);
-    if (count < 1 || table < 0x50 || table + 4 * count > 2048)
+    if (count < 1 || table < 0x50 || table > 2048 || count > maxSheetFrames)
         fail(QCoreApplication::translate("PackBuilder", "Za dużo obrazków na jednej planszy SDI."));
+    // Like a movie SDI, the frame index can span several 2048-byte sectors.
+    // The picture metadata stores a three-digit frame count plus its terminator.
+    const int headerSize = ((table + 4 * count + 2047) / 2048) * 2048;
+    header.replace(table, 2048 - table, QByteArray(headerSize - table, '\0'));
     QVector<int> starts;
     QByteArray video;
     int packNo = 3, maximum = 0, total = 0;
@@ -117,11 +123,10 @@ QByteArray wrapSheet(const QByteArray &source, const QVector<QByteArray> &frames
         packs.replace(oldName, 7, name);
     patch(header, 40, header.size(), 4, true);
     patch(header, 44, header.size(), 4, true);
-    patch(header, 48, 2048 + packs.size() + video.size(), 4, true);
+    patch(header, 48, headerSize + packs.size() + video.size(), 4, true);
     patch(header, 52, count, 4, true);
-    header.replace(table, 2048 - table, QByteArray(2048 - table, '\0'));
     for (int i = 0; i < count; ++i)
-        patch(header, table + i * 4, 2048 + starts[i] * 2048, 4, true);
+        patch(header, table + i * 4, headerSize + starts[i] * 2048, 4, true);
     patch(header, 0x4c, sdiChecksum(header), 4, true);
     return header + packs + video;
 }
@@ -599,9 +604,9 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
             QPainter painter(&canvas);
             painter.drawImage((640 - image.width()) / 2, (360 - image.height()) / 2, image);
         }
-        if (framesWritten > 427)
+        if (framesWritten >= maxSheetFrames)
             fail(QCoreApplication::translate("PackBuilder",
-                                             "Paczka może zawierać najwyżej 427 różnych obrazków."));
+                                             "Paczka może zawierać najwyżej %1 różnych obrazków.").arg(maxSheetFrames - 1));
         if (!canvas.scaled(640, 368, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                  .save(temp.filePath(QString("f%1.ppm").arg(framesWritten, 5, 10, QLatin1Char('0'))), "PPM"))
             fail(QCoreApplication::translate("PackBuilder", "Nie można zapisać obrazu roboczego."));

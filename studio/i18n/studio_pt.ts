@@ -2001,8 +2001,8 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
             <translation>A base de categorias entra em conflito com o modelo do jogo.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Um pacote pode conter no máximo 427 imagens distintas.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Um pacote pode conter no máximo %1 imagens distintas.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

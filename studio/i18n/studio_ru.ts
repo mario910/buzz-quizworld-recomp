@@ -2001,8 +2001,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>База категорий конфликтует с шаблоном игры.</translation>
         </message>
         <message>
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>Пакет может содержать не более 427 разных изображений.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>Пакет может содержать не более %1 разных изображений.</translation>
         </message>
         <message>
             <source>Tworzenie planszy obrazków…</source>

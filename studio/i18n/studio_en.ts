@@ -2356,8 +2356,8 @@ Projects link to media files. App-side pack building and portable archives are l
         <message>
             <location filename="../src/pack_builder.cpp" line="365" />
             <location filename="../src/pack_media.cpp" line="254" />
-            <source>Paczka może zawierać najwyżej 427 różnych obrazków.</source>
-            <translation>A pack can contain at most 427 distinct images.</translation>
+            <source>Paczka może zawierać najwyżej %1 różnych obrazków.</source>
+            <translation>A pack can contain at most %1 distinct images.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" line="369" />
