@@ -304,6 +304,13 @@ bool Question::allThatApply() const {
 }
 QStringList Question::problems() const {
     QStringList out;
+    const auto classic = classicRound();
+    if (!classic.isEmpty()) {
+        if (pictureAnswers() || multipleCorrect() || correct > (classic == "TopRank" ? 0 : 1))
+            out << QCoreApplication::translate("Document", "Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.");
+        if (classic == "HigherLower" && (image.isEmpty() || !video.isEmpty()))
+            out << QCoreApplication::translate("Document", "Higher Lower wymaga obrazu z parą zdjęć.");
+    }
     if (text.trimmed().isEmpty())
         out << QCoreApplication::translate("Document", "Wpisz treść pytania.");
     if (pictureAnswers()) {
@@ -1117,10 +1124,10 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
                                                 "Eksport do buzzpack nie obsługuje kategorii własnych. "
                                                 "Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
-            if (q.allThatApply() || q.pictureAnswers())
+            if (q.allThatApply() || q.pictureAnswers() || !q.classicRound().isEmpty())
                 throw std::runtime_error(
                     QCoreApplication::translate("Document",
-                                                "Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi "
+                                                "Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi "
                                                 "ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
             if (q.subjectId == 0 || q.categoryId == 0 || !q.problems().isEmpty())

@@ -1,3 +1,4 @@
+#include <QJsonDocument>
 #include "buzz_import.h"
 #include "ps2_media.h"
 #include "psp_media.h"
@@ -449,6 +450,18 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
         const bool studioAllThatApply = base.section('/', -1).startsWith(QString("p%1a_").arg(pack)) &&
             archive.entries.contains(language + QString("/SCRIPTS/GENERATED/buzzroutes%1.clu")
                                                     .arg(pack, 4, 10, QLatin1Char('0')));
+        const auto metadata = language + "/SCRIPTS/GENERATED/classic.json";
+        QString classic;
+        QJsonObject explanations;
+        if (archive.entries.contains(metadata)) {
+            const auto prefix = base.section('/', -1).section('_', 0, 0);
+            const auto stem = QString("p%1").arg(pack);
+            if (prefix == stem + "t") classic = "TopRank";
+            if (prefix == stem + "f") classic = "FactOrFiction";
+            if (prefix == stem + "h") classic = "HigherLower";
+            if (classic == "FactOrFiction")
+                explanations = QJsonDocument::fromJson(archive.read(metadata)).object();
+        }
         const auto sectionKey = roundSubjects.value(base.section('/', -1).toCaseFolded());
         QString roundParentKey;
         QJsonArray roundCategory;
@@ -542,6 +555,11 @@ void importArchive(Archive &archive, const BuzzPack &source, const QString &sele
             q.extra["source_archive"] = source.label;
             q.extra["source_question_id"] = double(original);
             q.extra["source_round"] = base;
+            if (!classic.isEmpty()) {
+                q.extra["round_type"] = classic;
+                if (classic == "FactOrFiction")
+                    q.extra["explanation"] = explanations.value(QString::number(original)).toString();
+            }
             if (studioAllThatApply || base.endsWith("_allthatapply", Qt::CaseInsensitive))
                 q.extra["round_type"] = "AllThatApply";
             q.difficulty = std::clamp(int(quint8(b[p + 30])), 1, 3);

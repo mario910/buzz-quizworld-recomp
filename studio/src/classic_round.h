@@ -1,0 +1,188 @@
+#pragma once
+
+// Compiled by Quiz World in the pack's Lua environment. Keep the title's
+// stage, asset loader, question tabs, avatar scores and round transitions.
+constexpr char classicScript[] = R"lua(
+IncludeScript('PointsBuilderRoundPS3')
+local play = startScript
+local eliminated, step = {}, 0
+local function label(x,y,value)
+  local h = Text.PlaceCustomTextAt(x,y,330,170,1,ClipboardTextFontName,value)
+  Text.SetTextHorizontalJustification('Left',h)
+  Text.SetTextColour('White',h)
+  return h
+end
+
+local function collect(rank, limit, timer)
+  local players, held = {}, {}
+  local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
+  local pending = 0
+  for i=1,count do
+    if not eliminated[i] and not HasContestantLeftGame(i) then
+      players[i] = {order={}, used={}}
+      if rank then players[i].progress = label(165,225+i*32,GetContestantName(i)..'  -') end
+      held[i] = {}
+      pending = pending + 1
+      for b=1,4 do held[i][b] = IsButtonPressed(i-1,b) end
+    end
+  end
+  local start = GetTimeNow()
+  local left = limit + 1
+  while pending > 0 and GetTimeDifferenceSecondsNow(start) < limit do
+    local remaining = math.ceil(limit-GetTimeDifferenceSecondsNow(start))
+    if left ~= remaining then
+      Text.SetTextString(tostring(remaining),timer)
+      left = remaining
+    end
+    coroutine.yield()
+    for i,p in pairs(players) do
+      if not p.time then
+        for b=1,rank and 4 or 2 do
+          local down = IsButtonPressed(i-1,b)
+          if down and not held[i][b] and not p.used[b] then
+            p.used[b] = true
+            table.insert(p.order,b)
+            if rank then Text.SetTextString(GetContestantName(i)..'  '..table.concat(p.order,' '),p.progress) end
+            if not rank or #p.order == 4 then
+              p.time = GetTimeDifferenceSecondsNow(start)
+              pending = pending - 1
+            end
+            break
+          end
+          held[i][b] = down
+        end
+      end
+    end
+  end
+  return players
+end
+
+local function judge(mode)
+  local rank = mode == 'TopRank'
+  local compare = mode == 'HigherLower'
+  local note = mode == 'FactOrFiction' and solutions[Text.DEBUGGetQuestionText()] or ''
+  local key = {IsAnswerCorrect(1) and 1 or 2}
+  if rank then
+    for i=1,4 do key[i] = GetShuffledAnswerIndex(i) end
+  end
+  local title = label(165,compare and 105 or 125,rank and 'Top Rank' or compare and 'Higher Lower' or 'Fact or Fiction')
+  local timer = label(305,410,' ')
+  local players = collect(rank,rank and 30 or 15,timer)
+  Text.RemoveText(timer)
+  BuzzerSounds.SetToNoButtons()
+  Text.RemoveText(title)
+  local fastest, survivors = 31, 0
+  for i,p in pairs(players) do
+    if p.progress then Text.RemoveText(p.progress) end
+    p.hits = 0
+    for j,b in ipairs(p.order) do
+      if b == key[j] then p.hits = p.hits + 1 end
+    end
+    if p.hits == #key then
+      fastest = math.min(fastest,p.time)
+      survivors = survivors + 1
+    elseif compare then eliminated[i] = true end
+  end
+  if compare then step = step + 1 end
+  local result = {}
+  for i,p in pairs(players) do
+    local points = 0
+    if rank then
+      points = 50*p.hits
+      if p.hits == 4 and p.time == fastest then points = points + 50 end
+    elseif p.hits == 1 then
+      points = compare and ({50,75,100,150})[step] or 100
+    end
+    SetContestantIterationScore(i,points)
+    result[i] = label(165,265+i*32,GetContestantName(i)..'  '..table.concat(p.order,' ')..'   +'..points)
+  end
+  if survivors == 0 or step == 4 then eliminated,step = {},0 end
+  UI_AvatarInterface.SynchronizeAllScores()
+  UI_AvatarInterface.UpdateRankings()
+  local answer = rank and table.concat(key,' > ') or Text.DEBUGGetAnswerText(key[1])
+  local reveal = label(165,compare and 105 or 125,answer..'  '..note)
+  WaitSeconds(note == '' and 3 or 6)
+  Text.RemoveText(reveal)
+  for _,h in pairs(result) do Text.RemoveText(h) end
+end
+
+function RunIteration()
+  OpenIteration()
+  local first = GetRoundIterationNumber() == 1
+  if first then
+    CacheQuestionForCurrentIteration()
+    AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
+    AssetPresentation.PrepareForFirstIteration()
+  end
+  SetQuestionForCurrentIteration()
+  if mode ~= 'TopRank' then GetNumberOfAnswers = function() return 2 end end
+  QuestionTabSupport.PrepareQuestion()
+  AnswerBarSupport.PrepareAnswers()
+  AssetPresentation.LoadResourceForIteration()
+  if AssetPresentation.GetCurrentAssetType() == 'picture' then
+    CameraAngles.SetAssetCameras()
+  else
+    CameraAngles.AnimateNonAssetCamerasForRoundThatDoesNotHaveAssets()
+  end
+  local speech = LoadQuestionSpeech()
+  Wait.UntilNoOneIsSpeaking()
+  if first then
+    StartRoundBackgroundMusicPlaying()
+    UI_AvatarInterface.IntroduceAllAvatars(true)
+    WaitSeconds(1.5)
+  end
+  AssetPresentation.PreQuestionSpeechPresentation()
+  local voice = QuestionTabSupport.PresentQuestion(speech,true,nil,nil)
+  if voice then Wait.ForSpeechToFinish(voice) end
+  if not voice then
+    while not HasTeletypeQuestionTextFinished() do coroutine.yield() end
+  end
+  AssetPresentation.PostQuestionSpeechPresentation()
+  AnswerBarSupport.PresentAnswers(0.5)
+  BuzzerSounds.SetToAnswerButtonsOnly()
+  judge(mode)
+  if IsLastRoundIteration() then
+    AssetPresentation.ChooseAssetForNextIteration('null')
+  else
+    CacheQuestionForNextIteration()
+    AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
+  end
+  QuestionTabSupport.WithdrawQuestion(0.5)
+  AnswerBarSupport.WithdrawAnswers(0.35)
+  AssetPresentation.ClosedownCurrentAsset()
+  if mode == 'HigherLower' and not IsLastRoundIteration() then
+    -- The outgoing shader schedules Video.SetScreensToWide on a timer.
+    -- Finish that transition before switching to the next picture.
+    WaitSeconds(Animation.GetDuration('SHADER_ANIM_JUMBOTRON_ASSET_OFF') + 0.1)
+  end
+  if IsLastRoundIteration() and CurrentRoundMayContainAssets() then
+    Host.DisableIdling()
+    Host.SetToDefaultPosition()
+    Mix_Studio.RotatePodiumsToFaceAudience()
+    Host.RotateStageOut()
+    CameraAngles.ReturnFromAssetCamera()
+  end
+  CloseIteration()
+end
+
+function startScript()
+  local env = getfenv(play)
+  local factory = setmetatable({coroutine = {create = function(fn) return fn end}}, {__index = env})
+  setfenv(play, factory)
+  play()
+  setfenv(play, env)
+  local loop = setfenv(assert(factory.coroutineScript), env)
+  coroutineScript = coroutine.create(function()
+    DoStandardPreIntroMultiplayerRoundSetup(nil, GetCurrentRoundInGame()==1)
+    GLOBAL_RoundName = 'PointsBuilder'
+    ResumePauseMenuOverUnsafePeriod()
+    DoBriefRoundIntroduction()
+    CameraAngles.InitCameraAngles()
+    DoStandardPostIntroMultiplayerRoundSetup()
+    if CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
+    -- RoundEnd leaves the big monitor active after a score presentation.
+    Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
+    loop()
+  end)
+end
+)lua";

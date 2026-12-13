@@ -100,9 +100,11 @@ local function route(info, name, nextRound)
         local key = string.lower(pack .. '/' .. file)
         local kind
         if nextRound then kind = name()
-        else kind = IncludeScript('@buzz-port/recall-round', key, '', 'AllThatApply', 'PointStealer') end
+        else kind = IncludeScript('@buzz-port/recall-round', key, '', 'AllThatApply', 'PointStealer',
+                                  'TopRank', 'FactOrFiction', 'HigherLower') end
         local ordinary = file
-        if kind == 'AllThatApply' or kind == 'PointStealer' then
+        if kind == 'AllThatApply' or kind == 'PointStealer' or kind == 'TopRank' or
+           kind == 'FactOrFiction' or kind == 'HigherLower' then
             if not tried[id] then
                 tried[id] = true
                 IncludeScript('Generated/BuzzRoutes' .. id)
@@ -144,7 +146,7 @@ bool buzz_frontend_needs_include(){return script_memory!=0;}
 bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude target){
     if(target!=BuzzFrontendInclude::remember && target!=BuzzFrontendInclude::recall)return false;
     const uint32_t base=vm_read32(L+12),top=vm_read32(L+8);
-    const unsigned argc=target==BuzzFrontendInclude::remember?4:5;
+    const unsigned argc=target==BuzzFrontendInclude::remember?4:8;
     if(top<base || top-base!=argc*8){c->gpr[3]=0;return true;}
     auto arg=[&](unsigned index){
         std::string result;
@@ -163,9 +165,10 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         const auto kind=arg(2);
         std::lock_guard<std::mutex> lock(route_mutex);
         if(arg(3)=="first")active_round_pack=0;
-        if(key.size()>9 && key.compare(0,4,"pack")==0 && key[8]=='/' &&
-           (kind=="AllThatApply" || kind=="PointStealer")){
-            round_routes[key]=kind=="AllThatApply"?4:5;
+        const unsigned slot=kind=="AllThatApply"?4:kind=="PointStealer"?5:
+                            kind=="TopRank"?6:kind=="FactOrFiction"?7:kind=="HigherLower"?8:0;
+        if(slot && key.size()>9 && key.compare(0,4,"pack")==0 && key[8]=='/'){
+            round_routes[key]=slot;
             active_round_pack=pack_number(key.c_str()+4);
         }
         else round_routes.erase(key);
@@ -217,6 +220,9 @@ void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_co
         manifest=pack_number(name+sizeof(prefix)-1);
     if(!media && !manifest && strcmp(name,"buzzpointstealerroundstart.clu") &&
        strcmp(name,"buzzallthatapplyroundstart.clu") &&
+       strcmp(name,"buzzclassictoprank.clu") &&
+       strcmp(name,"buzzclassicfactorfiction.clu") &&
+       strcmp(name,"buzzclassichigherlower.clu") &&
        strcmp(name,"buzzqtvpointstealerroundstart.clu") &&
        strcmp(name,"buzzqtvpointstealerround.clu")){resolve(c);return;}
     uint32_t mount=0xffff;

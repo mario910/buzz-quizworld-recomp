@@ -23,18 +23,20 @@ namespace {
 using namespace pack;
 QString tr(const char *text) { return QCoreApplication::translate("LegacyImport", text); }
 
-QString firstInOrderPrompt(const QString &language) {
-    static const QMap<QString, QString> prompts = {
-        {"pl", "Co jest pierwsze w tej kolejności?"}, {"en", "Which comes first in this order?"},
-        {"cs", "Co je v tomto pořadí první?"}, {"da", "Hvad kommer først i denne rækkefølge?"},
-        {"de", "Was kommt in dieser Reihenfolge zuerst?"}, {"el", "Τι έρχεται πρώτο σε αυτή τη σειρά;"},
-        {"es", "¿Qué va primero en este orden?"}, {"fi", "Mikä tulee tässä järjestyksessä ensin?"},
-        {"fr", "Quel élément vient en premier dans cet ordre ?"}, {"hr", "Što je prvo u ovom redoslijedu?"},
-        {"it", "Quale viene per primo in questo ordine?"}, {"nl", "Wat komt eerst in deze volgorde?"},
-        {"no", "Hva kommer først i denne rekkefølgen?"}, {"pt", "Qual vem primeiro nesta ordem?"},
-        {"ru", "Что идёт первым в этом порядке?"}, {"sv", "Vad kommer först i den här ordningen?"},
-    };
-    return prompts.value(language.section('-', 0, 0));
+// Two playable choices. The two unused slots keep the four-column editor
+// and the Quiz World question format compatible with older projects.
+QStringList binaryLabels(const QString &language, bool comparison) {
+    if (comparison)
+        return {"A", "B", "—", "···"};
+    static const QMap<QString, QStringList> labels{
+        {"pl", {"PRAWDA", "FAŁSZ"}}, {"en", {"TRUE", "FALSE"}}, {"de", {"WAHR", "FALSCH"}},
+        {"fr", {"VRAI", "FAUX"}}, {"es", {"VERDADERO", "FALSO"}}, {"it", {"VERO", "FALSO"}},
+        {"nl", {"WAAR", "ONWAAR"}}, {"pt", {"VERDADEIRO", "FALSO"}}, {"cs", {"PRAVDA", "NEPRAVDA"}},
+        {"fi", {"TOTTA", "TARUA"}}, {"sv", {"SANT", "FALSKT"}}, {"da", {"SANDT", "FALSK"}},
+        {"no", {"SANT", "USANT"}}, {"ru", {"ПРАВДА", "ЛОЖЬ"}}, {"hr", {"ISTINA", "LAŽ"}},
+        {"el", {"ΣΩΣΤΟ", "ΛΑΘΟΣ"}}};
+    auto choices = labels.value(language.section('-', 0, 0), labels.value("en"));
+    return choices << "—" << "···";
 }
 
 enum class Kind { Ps2Rounds, Ps2Sports, Ps2Music, PspQuestions, PspBundle, PspMusic };
@@ -603,7 +605,7 @@ struct Collector {
                 const auto entry = ref["entry"].toString();
                 if (!container.isEmpty() || !entry.isEmpty()) {
                     auto key = QStringList{ref["type"].toString(), container, QString::number(ref["frame"].toInt(-1)),
-                                           ref["pack"].toString(), entry};
+                                           ref["pack"].toString(), entry, QString::number(ref["other_frame"].toInt(-1))};
                     for (const auto &extra : ref["additional_entries"].toArray())
                         key << extra.toString();
                     keys << key.join('\n');
@@ -615,7 +617,7 @@ struct Collector {
     }
 
     bool add(Question q, bool hasMedia) {
-        const auto key = (q.text + '\n' + q.answers.join('\n')).simplified().toCaseFolded();
+        const auto key = (q.extra["round_type"].toString() + '\n' + q.text + '\n' + q.answers.join('\n')).simplified().toCaseFolded();
         const auto mediaKey = ps2MediaKey(q);
         auto &matches = byText[key];
         qsizetype match = -1;
@@ -897,6 +899,44 @@ QHash<quint32, QJsonObject> bigQuizMedia(const QByteArray &rri, const QString &f
     return resources;
 }
 
+// Hollywood's ADT omits the truth flag and even joins consecutive rows.
+// The companion QAK holds the type (5/6) and indexes the statement and
+// explanation in the UTF-16 STR. Schools also stores four blank answer rows.
+bool importFacts(Source &source, const Set &set, Collector &c, const QString &table,
+                 const QByteArray &data, const QByteArray &strings, const Category &category) {
+    if (data.size() < 16 || u16(data, 0) != 0xfffe || u32(data, 4) != 1000 || strings.size() % 2)
+        return false;
+    const qint64 dir = u32(data, 12);
+    check(data, dir, 16);
+    const qint64 offset = u32(data, dir + 8);
+    const int count = u16(data, dir + 12);
+    if (!count || u16(data, dir + 14) != 1)
+        return false;
+    check(data, offset, count * 36);
+    const auto lines = QString::fromUtf16(reinterpret_cast<const char16_t *>(strings.constData()),
+                                          strings.size() / 2).split('\n');
+    const int stride = quint8(data[offset + 35]) == 4 ? 6 : 2;
+    for (int i = 0; i < count; ++i) {
+        const auto row = offset + 36 * i;
+        const int type = quint8(data[row + 26]);
+        const int index = u16(data, row + 16) * stride;
+        const auto text = lines.value(index).trimmed();
+        if ((type != 5 && type != 6) || text.isEmpty()) {
+            ++c.unsupported;
+            continue;
+        }
+        const auto id = u32(data, row);
+        auto q = makeQuestion(QString("buzz-ps2:%1:%2:%3:%4").arg(source.serial, set.code, table).arg(id),
+                              set.code, source.game, text, binaryLabels(set.code, false),
+                              table.endsWith("_hard") ? 3 : table.endsWith("_easy") ? 1 : 2, category);
+        q.correct = type - 5;
+        finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", double(id)},
+                   {"round_type", "FactOrFiction"}, {"explanation", lines.value(index + 1).trimmed()}}, {});
+        c.add(q, false);
+    }
+    return true;
+}
+
 void importTable(Source &source, const Set &set, Collector &c, const QString &table, const QByteArray &bytes,
                  const Category &category, const QHash<quint32, QJsonObject> &resources,
                  const QHash<quint32, QJsonObject> &mediaByAsset) {
@@ -904,12 +944,12 @@ void importTable(Source &source, const Set &set, Collector &c, const QString &ta
     if (rows.isEmpty() || rows[0].value(0).trimmed() != "Id" || rows[0].size() < 4)
         return; // Not a question table (e.g. namedCharMap).
     const auto lower = table.toLower();
-    const bool special = lower.contains("factfiction") || lower.contains("toprank") || lower.contains("compare");
+    const bool ranking = lower.contains("toprank") || lower.endsWith("_order");
+    const bool special = lower.contains("factfiction") || ranking || lower.contains("compare");
     const auto answerColumn = rows[0].value(3).trimmed().toLower();
-    const bool ordered = lower.contains("toprank") &&
-        (answerColumn == "first" || answerColumn == "1st" || answerColumn == "first answer");
-    const auto prompt = ordered ? firstInOrderPrompt(set.code) : QString();
-    if (special && prompt.isEmpty() && answerColumn != "right answer" && answerColumn != "correct answer") {
+    const bool ordered = ranking &&
+        (answerColumn == "first" || answerColumn == "1st" || answerColumn == "first answer" || answerColumn == "right answer");
+    if (special && !ordered && answerColumn != "right answer" && answerColumn != "correct answer") {
         c.unsupported += rows.size() - 1;
         return;
     }
@@ -942,7 +982,7 @@ void importTable(Source &source, const Set &set, Collector &c, const QString &ta
             continue;
         }
         if (ordered)
-            q.text += '\n' + prompt;
+            q.extra["round_type"] = "TopRank";
         QJsonArray media;
         const auto resource = row[1].trimmed();
         if (!resource.isEmpty() && resource.compare("non-asset", Qt::CaseInsensitive) != 0) {
@@ -961,7 +1001,7 @@ void importTable(Source &source, const Set &set, Collector &c, const QString &ta
             media << ref;
         }
         finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", id}}, media);
-        if (c.add(q, !media.isEmpty()) && special)
+        if (c.add(q, !media.isEmpty()) && special && !ordered)
             ++c.adapted;
     }
 }
@@ -1014,6 +1054,22 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                 }
         return frame;
     };
+    // Comparison-only rows are absent from the ordinary question patch.
+    // Polish PICS001 has placeholder frames 314 and 316. Matching decoded
+    // image hashes by resource key with the European disc gives +0 through
+    // ID 394 and +2 from ID 401 through the album covers. ID 397 lies
+    // between the two placeholders. Preserve the later +3 patch above.
+    const auto comparisonFrame = [&](int id) {
+        bool corrected = false;
+        int frame = pictureFrame(id, corrected);
+        if (fixPolishPictures && frame >= 0 && !corrected) {
+            if (id == 397)
+                ++frame;
+            else if (id >= 401 && id <= 3363)
+                frame += 2;
+        }
+        return frame;
+    };
     const auto folder = rriName.section('/', 0, 1);
     auto locale = QFileInfo(set.primary).baseName().toUpper().section("ROUND", 0, 0);
     if (locale == "INE" || locale == "INF")
@@ -1029,6 +1085,11 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                 const auto qak = it.key().left(it.key().size() - 3) + "qak";
                 if (rounds.entries.contains(qak)) {
                     try {
+                        const auto str = it.key().left(it.key().size() - 3) + "str";
+                        if (table.contains("factfiction", Qt::CaseInsensitive) && rounds.entries.contains(str) &&
+                            importFacts(source, set, c, table, rounds.read(qak), rounds.read(str),
+                                        ps2Category(hollywood ? 18 : 0)))
+                            continue;
                         resources = qakMedia(rounds.read(qak), it.key().section('/', 0, 1), source.path);
                     } catch (const std::exception &e) {
                         c.out.warnings << qak + ": " + QString::fromUtf8(e.what());
@@ -1055,7 +1116,7 @@ void importPs2(Source &source, const Set &set, Collector &c) {
             const auto records = package.read(e.key());
             const auto roundName = table.toLower();
             const bool special = roundName == "qcompare" || roundName == "qfactfiction";
-            if (roundName == "qorderaat" || (special && records.size() % 28 != 0)) {
+            if ((special || roundName == "qorderaat") && records.size() % 28 != 0) {
                 c.unsupported += records.size() / 28;
                 continue;
             }
@@ -1086,6 +1147,17 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                     const int ref = u16(records, r + 18 + i * 2);
                     text << (ref >= 1 && ref <= strings.size() ? strings[ref - 1].trimmed() : QString());
                 }
+                const int type = quint8(records[r + 7]);
+                const bool ordered = roundName == "qorderaat" && type == 3;
+                const bool fact = roundName == "qfactfiction" && (type == 5 || type == 6);
+                const bool pair = roundName == "qcompare" && type == 4;
+                // Comparison answers index rri.dat, never the Huffman strings.
+                if (pair || fact)
+                    text = QStringList{text.first()} + binaryLabels(set.code, pair);
+                if (roundName == "qorderaat" && !ordered) {
+                    ++c.unsupported;
+                    continue;
+                }
                 if (special)
                     while (text.size() > 1 && text.last().isEmpty())
                         text.removeLast();
@@ -1105,7 +1177,28 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                     continue;
                 }
                 QJsonArray media;
-                if (mediaId != 0x7fff) {
+                if (ordered)
+                    q.extra["round_type"] = "TopRank";
+                if (fact) {
+                    q.extra["round_type"] = "FactOrFiction";
+                    q.correct = type - 5;
+                    q.extra["explanation"] = strings.value(int(u16(records, r + 16)) - 1).trimmed();
+                }
+                if (pair) {
+                    q.extra["round_type"] = "HigherLower";
+                    q.correct = int(u16(records, r) % 2);
+                    const int a = u16(records, r + 20 + 2 * q.correct);
+                    const int b = u16(records, r + 22 - 2 * q.correct);
+                    const int left = comparisonFrame(a), right = comparisonFrame(b);
+                    if (left < 0 || right < 0 || left == right) {
+                        ++c.unsupported;
+                        continue;
+                    }
+                    media << QJsonObject{{"type", "ps2-picture"}, {"archive", source.path},
+                                         {"container", videos + "pics001.rsv"}, {"frame", left},
+                                         {"other_frame", right}, {"aspect", int(u16(rri, mediaRecord(a) + 6))},
+                                         {"other_aspect", int(u16(rri, mediaRecord(b) + 6))}};
+                } else if (mediaId != 0x7fff) {
                     QJsonObject reference{{"type", kind}, {"asset", mediaId}};
                     bool corrected = false;
                     if (QString(kind) == "ps2-picture")
@@ -1139,7 +1232,7 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                 }
                 finish(q, {{"source_archive", source.path}, {"source_round", table}, {"source_question_id", r / 28}},
                        media);
-                if (c.add(q, !media.isEmpty()) && special)
+                if (c.add(q, !media.isEmpty()) && special && !fact && !pair && !ordered)
                     ++c.adapted;
             }
         }
@@ -1229,14 +1322,15 @@ void importPsp(Source &source, const Set &set, Collector &c) {
         fail(tr("Nieobsługiwany format MERGED.QDB."));
     const auto count = u32(qdb, 8);
     check(qdb, 16, qint64(count) * 24);
-    const auto orderPrompt = firstInOrderPrompt(set.code);
     for (quint32 i = 0; i < count; ++i) {
         const int p = 16 + int(i) * 24;
         const int category = u16(qdb, p + 6), flags = u16(qdb, p + 20), level = quint8(qdb[p + 22]);
-        const bool ordered = category == 345;
+        // Master Quiz uses category 345. Brain of the World stores the
+        // same four-answer permutation in category zero, with mode 3.
+        const bool ordered = quint8(qdb[p + 23]) == 3 && (category == 345 || category == 0);
         // The ordering rows store the answers in order and use mode 3.
         // Party challenges (346) have no answer key.
-        if (category == 346 || (ordered && (quint8(qdb[p + 23]) != 3 || orderPrompt.isEmpty()))) {
+        if (category == 346 || (category == 345 && !ordered)) {
             ++c.unsupported;
             continue;
         }
@@ -1254,7 +1348,7 @@ void importPsp(Source &source, const Set &set, Collector &c) {
             QStringLiteral("buzz-psp:%1:%2:%3")
                 .arg(source.serial.isEmpty() ? QStringLiteral("disc") : source.serial, set.code)
                 .arg(id),
-            set.code, source.game, ordered ? text[0] + '\n' + orderPrompt : text[0], text.mid(1), level >> 4,
+            set.code, source.game, text[0], text.mid(1), level >> 4,
             pspCategory(category));
         QJsonArray media;
         if (flags) {
@@ -1268,9 +1362,10 @@ void importPsp(Source &source, const Set &set, Collector &c) {
             ref["asset"] = int(asset);
             media << ref;
         }
+        if (ordered)
+            q.extra["round_type"] = "TopRank";
         finishPsp(q, source, set, id, media);
-        if (c.add(q, !media.isEmpty()) && ordered)
-            ++c.adapted;
+        c.add(q, !media.isEmpty());
     }
 }
 } // namespace

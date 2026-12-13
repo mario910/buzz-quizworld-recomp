@@ -82,6 +82,7 @@ class MainWindow final : public QMainWindow {
     QList<QLineEdit *> answerEdits;
     QList<QCheckBox *> correctButtons;
     QList<QPushButton *> answerPictures, removeAnswerPictures;
+    QLabel *answerHint = nullptr;
     QList<QFrame *> answerRows;
     QPlainTextEdit *questionText = nullptr;
     QComboBox *subjectCombo = nullptr, *difficultyCombo = nullptr, *subCombo = nullptr;

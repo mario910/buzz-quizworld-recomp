@@ -150,6 +150,53 @@ class RoundFileRoutingTest(unittest.TestCase):
           Video.SetNextFrame(0,3); assert(#frames==3 and frames[3]==3)
         """)
 
+    def test_classic_input_and_scoring(self):
+        source = (Path(__file__).resolve().parents[1] / "studio/src/classic_round.h").read_text(encoding="utf-8")
+        script = re.search(r'R"lua\((.*?)\)lua";', source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute("""
+          local function noop() end
+          IncludeScript, startScript = noop, noop
+          ShowCountdownTimer, StopCountdownTimer, HideCountdownTimer = noop, noop, noop
+          UpdateRankings, WaitSeconds = noop, noop
+          UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop}
+          BuzzerSounds = {SetToNoButtons=noop}
+          Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
+                  SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
+          function IsAnswerCorrect(i) return i==2 end
+          function Text.DEBUGGetQuestionText() return "Q" end
+          function Text.DEBUGGetAnswerText(i) return tostring(i) end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame() return false end
+          function GetContestantName(i) return tostring(i) end
+          function GetTimeNow() return now end
+          function GetTimeDifferenceSecondsNow(t) return now-t end
+          function IsButtonPressed(i,b) return input[i+1][now] == b end
+          function SetContestantIterationScore(i,v) scores[i]=v end
+          function GetShuffledAnswerIndex(i) return ({3,1,2,4})[i] end
+          solutions = {Q="why"}
+        """)
+        lua.execute(script + """
+          function run(kind,a,b)
+            scores,now,input={},0,{a,b}
+            local task=coroutine.create(function() judge(kind) end)
+            while coroutine.status(task)~="dead" do
+              assert(coroutine.resume(task))
+              now=now+1
+              assert(now<40)
+            end
+          end
+          run('TopRank',{3,1,2,4},{3,3,2,1,4})
+          assert(scores[1]==250 and scores[2]==100)
+          run('FactOrFiction',{3,2},{})
+          assert(scores[1]==100 and scores[2]==0)
+          for i,points in ipairs({50,75,100,150,50}) do
+            run('HigherLower',{2},{i==1 and 1 or 2})
+            assert(scores[1]==points)
+            assert((scores[2] or 0)==(i==5 and 50 or 0))
+          end
+        """)
+
     def test_new_round_environment_unloads_the_actual_preload(self):
         source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
         chunk = re.search(r'round_packages_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
@@ -168,7 +215,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                 else:
                     self.assertEqual(name, 'Generated/BuzzRoutes0150')
                     lua.execute("lookups=lookups+1; BuzzPackRoundFiles={['pack0150/subject']="
-                                "{AllThatApply='multi',PointStealer='pics'}}")
+                                "{AllThatApply='multi',PointStealer='pics',TopRank='t',FactOrFiction='f',HigherLower='h'}}")
 
             env.IncludeScript = include
             lua.execute("""
@@ -195,6 +242,11 @@ class RoundFileRoutingTest(unittest.TestCase):
         self.assertEqual(third.GetCurrentRoundPackageInfo(1), ('pics', 'PACK0150'))
         self.assertEqual(third.GetNextRoundPackageInfo(1), ('subject', 'PACK0150'))
         self.assertEqual(third.GetCurrentRoundPackageInfo(1), ('subject', 'PACK0150'))
+        for kind, file in [('TopRank', 't'), ('FactOrFiction', 'f'), ('HigherLower', 'h')]:
+            loading = state('PACK0150', kind)
+            self.assertEqual(loading.GetNextRoundPackageInfo(1), (file, 'PACK0150'))
+            unloading = state('PACK0150', 'PointBuilder')
+            self.assertEqual(unloading.GetCurrentRoundPackageInfo(1), (file, 'PACK0150'))
         stock = state('PACK0100', 'PointBuilder')
         self.assertEqual(stock.GetNextRoundPackageInfo(1), ('subject', 'PACK0100'))
         self.assertEqual(stock.lookups, 0)

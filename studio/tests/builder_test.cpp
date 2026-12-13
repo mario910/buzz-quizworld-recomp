@@ -631,6 +631,45 @@ class BuilderTest final : public QObject {
         QVERIFY(header != encoded.header);
         QCOMPARE(studio::decodeHuffman(header, encoded.stream), strings);
     }
+    void importsClassicPs2KeysAndBothFrames() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        Entries round;
+        const auto add = [&](const QString &name, const QStringList &text, int type) {
+            const auto encoded = encodeHuffman(text);
+            auto record = ps2Record(0x7fff, 22, 1);
+            record[7] = char(type);
+            record[16] = 2;
+            round << qMakePair(name + ".rnd", record) << qMakePair(name + ".hdr", encoded.header)
+                  << qMakePair(name + ".hst", encoded.stream);
+        };
+        add("qcompare", {"Które jest wyższe?"}, 4);
+        add("qfactfiction", {"Czy dwa jest większe od trzech?", "Dwa jest mniejsze."}, 6);
+        add("qorderaat", {"Od najmniejszej", "1", "2", "3", "4"}, 3);
+        writeArchive(temp.filePath("round.pkg"), round);
+        QByteArray rri;
+        put(rri, 4, 4);
+        for (int id = 0; id < 4; ++id) {
+            put(rri, id, 2);
+            put(rri, 100 + id, 2);
+            put(rri, 0, 4);
+        }
+        const auto pak = temp.filePath("POLROUND.PAK");
+        writeArchive(pak, {{"BG2/SK_POL/Rounds/POL/TEST_ROUND.pkg", bytes(temp.filePath("round.pkg"))},
+                           {"BG2/SK_POL/Rounds/rri.dat", rri}});
+        const auto result = studio::importLegacy(pak);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QMap<QString, studio::Question> found;
+        for (const auto &q : result.document.questions)
+            found[q.classicRound()] = q;
+        QCOMPARE(found["TopRank"].answers, QStringList({"1", "2", "3", "4"}));
+        QCOMPARE(found["FactOrFiction"].correct, 1);
+        QCOMPARE(found["FactOrFiction"].extra["explanation"].toString(), QString("Dwa jest mniejsze."));
+        const auto media = found["HigherLower"].sourceMedia();
+        QCOMPARE(media.size(), 1);
+        QCOMPARE(media.first().toObject()["frame"].toInt(), 102);
+        QCOMPARE(media.first().toObject()["other_frame"].toInt(), 103);
+    }
     void importsPs2AndPspDiscsAndFiles() {
         QTemporaryDir temp;
         // PS2 Mega Quiz style round package (.rnd + Huffman text) inside POLROUND.PAK.
@@ -674,7 +713,7 @@ class BuilderTest final : public QObject {
             QCOMPARE(r.document.language, QString("pl"));
             QCOMPARE(r.document.questions.size(), 5);
             QCOMPARE(r.duplicates, 2);
-            QVERIFY(r.warnings.contains(studio::adaptedAnswersWarning(2)));
+            QVERIFY(r.warnings.contains(studio::adaptedAnswersWarning(1)));
             QVERIFY(r.warnings.contains(studio::unsupportedAnswersWarning(1)));
             QMap<QString, studio::Question> byText;
             for (const auto &q : r.document.questions)
@@ -698,7 +737,8 @@ class BuilderTest final : public QObject {
             QCOMPARE(comparison.answers.size(), 4);
             QCOMPARE(comparison.answers[comparison.correct], QString("Słoń"));
             QVERIFY(comparison.problems().isEmpty());
-            const auto ordered = byText["Ustaw w kolejności\nCo jest pierwsze w tej kolejności?"];
+            const auto ordered = byText["Ustaw w kolejności"];
+            QCOMPARE(ordered.classicRound(), QString("TopRank"));
             QCOMPARE(ordered.answers.value(ordered.correct), QString("A"));
         };
         checkPs2(studio::importLegacy(temp.filePath("POLROUND.PAK")));
@@ -773,8 +813,8 @@ class BuilderTest final : public QObject {
         QCOMPARE(pspPicture.size(), QSize(2, 1));
         QCOMPARE(pspPicture.pixel(0, 0), qRgba(64, 128, 255, 255));
         QCOMPARE(pspPicture.pixel(1, 0), qRgba(0, 0, 0, 0));
-        QCOMPARE(psp.document.questions[2].text, QString("Który klub wygrał?\nCo jest pierwsze w tej kolejności?"));
-        QVERIFY(psp.warnings.contains(studio::adaptedAnswersWarning(1)));
+        QCOMPARE(psp.document.questions[2].text, QString("Który klub wygrał?"));
+        QCOMPARE(psp.document.questions[2].classicRound(), QString("TopRank"));
 
         // PSP Quiz World: per-language 1 MB bundle in a numbered .FLZ file.
         QByteArray bundle(0x100000, 'U');
@@ -1307,6 +1347,108 @@ class BuilderTest final : public QObject {
             "AddGamePlanDesignPhase(2, 0)\nAddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n"));
         QVERIFY(readLua(mixedPack.read(gen + "addpackinfo.clu")).constants
                     .contains(QVariant(QString("p151QtvPackGame4p"))));
+    }
+    void localPolishMegaQuizRoundTrip() {
+        const auto disc = qEnvironmentVariable("BUZZ_TEST_POLISH_MEGA_ISO");
+        const auto model = qEnvironmentVariable("BUZZ_TEST_POLISH_QW_TEMPLATE");
+        if (disc.isEmpty() || model.isEmpty())
+            QSKIP("Requires the user's Polish Mega Quiz ISO and Quiz World template");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        req.templatePath = model;
+        req.document = {};
+        req.document.title = "Mega Quiz";
+        req.document.language = "pl";
+        const auto imported = studio::importLegacy(disc, "pl");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        int ordinary = 0;
+        QMap<QString, int> counts;
+        for (auto q : imported.document.questions) {
+            if (!q.problems().isEmpty())
+                continue;
+            if (q.classicRound().isEmpty()) {
+                if (!q.sourceMedia().isEmpty() || ordinary >= 48)
+                    continue;
+                ++ordinary;
+            }
+            q.subjectId = 175;
+            q.categoryId = 216;
+            req.document.questions << q;
+            ++counts[q.classicRound()];
+        }
+        QVERIFY(counts["TopRank"] > 400);
+        QVERIFY(counts["FactOrFiction"] > 40);
+        QVERIFY(counts["HigherLower"] > 700);
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QVERIFY(result.pictures > 427);
+        Archive pack(result.path);
+        const auto sheet = pack.read("POL/QUESTIONASSETS/VIDEO/pics001.sdi");
+        validateSdi(sheet);
+        QVERIFY(qFromBigEndian<quint32>(sheet.constData() + 40) > 2048);
+        const auto decoded = studio::importBuzz(result.path, "pl", true);
+        QVERIFY2(decoded.ok(), qPrintable(decoded.error));
+        for (const auto &q : decoded.document.questions) {
+            if (q.classicRound() == "HigherLower")
+                QVERIFY(!q.image.isEmpty() && !QImage(q.image).isNull());
+            --counts[q.classicRound()];
+        }
+        for (const auto count : counts)
+            QCOMPARE(count, 0);
+    }
+    void classicRoundsSurviveBuildAndImport() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        auto q = req.document.questions.first();
+        req.document.questions = {q};
+        q.id = "rank";
+        q.extra["round_type"] = "TopRank";
+        q.text = "Sort these numbers";
+        q.answers = {"One", "Two", "Three", "Four"};
+        q.correct = 0;
+        req.document.questions << q;
+        q.id = "fact";
+        q.extra["round_type"] = "FactOrFiction";
+        q.text = "The sun is a planet";
+        q.extra["explanation"] = "It's a star.";
+        q.answers = {"True", "False", "—", "···"};
+        q.correct = 1;
+        req.document.questions << q;
+        q.id = "compare";
+        q.extra["round_type"] = "HigherLower";
+        q.extra.remove("explanation");
+        q.text = "Which is taller?";
+        q.answers = {"A", "B", "—", "···"};
+        q.image = temp.filePath("pair.png");
+        QImage board(640, 368, QImage::Format_RGB32);
+        board.fill(Qt::blue);
+        QVERIFY(board.save(q.image));
+        req.document.questions << q;
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.rounds, 4);
+        Archive archive(result.path);
+        const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        const auto imported = studio::importBuzz(result.path, "en", true);
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QMap<QString, studio::Question> found;
+        for (const auto &item : imported.document.questions)
+            found[item.classicRound()] = item;
+        for (const auto &item : req.document.questions) {
+            const auto type = item.classicRound();
+            if (type.isEmpty()) continue;
+            QVERIFY(types.contains("AddGamePlanDesignRound('" + type.toUtf8() + "', 0)"));
+            const auto start = "BuzzClassic" + type;
+            QVERIFY(types.contains(start.toUtf8()));
+            const auto script = archive.read("ENG/SCRIPTS/" + start.toLower() + ".clu");
+            QVERIFY(script.contains("local mode = '" + type.toUtf8() + "'"));
+            QCOMPARE(found.value(type).answers, item.answers);
+            QCOMPARE(found.value(type).correct, item.correct);
+        }
+        QCOMPARE(found["FactOrFiction"].extra["explanation"].toString(), QString("It's a star."));
+        QVERIFY(!found["HigherLower"].image.isEmpty());
     }
     void buildsAllThatApplyQuestionsIntoTheirOwnRound() {
         QTemporaryDir temp;

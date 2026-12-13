@@ -74,8 +74,9 @@ int main(){
     assert(select_include("@buzz-port/remember-round")==Target::remember);
     assert(select_include("@buzz-port/recall-round")==Target::recall);
     const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind){
-        const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer"};
-        unsigned count=operation==Target::remember?4:5;
+        const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer",
+                            "TopRank","FactOrFiction","HigherLower"};
+        unsigned count=operation==Target::remember?4:8;
         const uint32_t base=L+0x80;
         write32(L+12,base);write32(L+8,base+count*8);
         for(unsigned i=0;i<count;++i){
@@ -91,6 +92,12 @@ int main(){
     };
     route(0x40000,Target::remember,"pack0150/q","PointStealer");
     assert(route(0x50000,Target::recall,"pack0150/q","")==5);
+    route(0x40000,Target::remember,"pack0150/q","TopRank");
+    assert(route(0x50000,Target::recall,"pack0150/q","")==6);
+    route(0x40000,Target::remember,"pack0150/q","FactOrFiction");
+    assert(route(0x50000,Target::recall,"pack0150/q","")==7);
+    route(0x40000,Target::remember,"pack0150/q","HigherLower");
+    assert(route(0x50000,Target::recall,"pack0150/q","")==8);
     // The internal mount ID is assigned by the game, NOT the DLC number.
     const uint32_t h=0x70000;
     auto resolve=[&](const char* path,unsigned filter,unsigned type,unsigned selected){
@@ -108,6 +115,9 @@ int main(){
     assert(resolve("Generated/BuzzRoutes0150.clu",0xffff,6,4097)==0xffff);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,4097)==4097);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==4097&&vm_read32(h+0x504)==0xffff);
+    assert(resolve("BuzzClassicTopRank.clu",0xffff,6,4097)==4097);
+    assert(resolve("BuzzClassicFactOrFiction.clu",0xffff,6,4097)==4097);
+    assert(resolve("BuzzClassicHigherLower.clu",0xffff,6,4097)==4097);
     assert(resolve("BuzzAllThatApplyRoundStart.clu",312,6,312)==312);
     assert(resolve("BQC-MX_music_ATA.sdi",0xffff,15,4097)==4097);
     assert(resolve("BQC-MX_Default_PS.sdi",0xffff,15,4097)==4097);

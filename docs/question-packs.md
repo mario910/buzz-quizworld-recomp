@@ -388,13 +388,44 @@ filename alone is inconclusive because some discs include unused scripts.
 
 Check `Scripts/RoundSetup.clu` inside the PS2 `SCRIPTS.PAK` and the
 `RT_*` entries in `DATA/SCRIPTS/GAME.LUA` on PSP. Names here are internal
-identifiers. Studio can import some of the data without implementing its
-round rules. For example, `legacy_import.cpp` can turn an ordered Top Rank
-question into a question asking for the first item. The original interaction
-requires ranking the entire list. Picture Perfect reveals tiles of a single
-image, whereas Quiz TV Point Stealer cycles through separate answer images.
+identifiers. Picture Perfect reveals tiles of a single image, whereas Quiz TV
+Point Stealer cycles through separate answer images.
+
+### Classic local rounds
+
+Import a supported PS2 or PSP source, map its categories, and build an EDAT.
+Keep ordinary text questions for the finale in every selected subject. Choose
+the pack from the two-to-four-player menu. A format present in all subjects
+gets a fixed slot. Formats available in only some subjects join the first
+phase pool. Solo and eight-player plans keep their ordinary questions.
+
+| Format | Input and data |
+| --- | --- |
+| Top Rank | Enter all four answers in the intended order in Studio. In play, press each coloured button once in the requested sequence. Imported from Mega Quiz, Hollywood, Schools, Master Quiz and Brain of the World. |
+| Fact or Fiction | Choose blue or orange. Studio preserves the truth flag and explanation from the PS2 statement tables. |
+| Higher Lower | Blue selects the left picture and orange selects the right. Studio decodes both Mega Quiz RSV frames into one board and exports it in the question image sheet. A wrong answer or timeout eliminates a player until the next series. |
+
+The Studio project stores the format in `round_type`. The built archive has
+separate question files with suffixes `t`, `f` and `h`, a route manifest,
+a Lua round controller and `GENERATED/classic.json` for recovering explanations.
+The four-answer file layout reserves the last two fields of binary questions.
+Use a recomp build with the corresponding route support.
+
+The controller uses Quiz World's stage and presentation assets. The original
+PS2 and PSP intro sequences, voiceovers and scoring engines are not included.
+Top Rank uses 50 points per correct placement plus 50 for the fastest perfect
+sequence. Fact or Fiction awards 100 points. These are port scoring choices.
+Higher Lower uses the four Mega Quiz values of 50, 75, 100 and 150. Quiz World
+selects the pairs from the subject pool, so the sequence can differ from the
+original disc. Check the pictures in Studio when using Polish Mega Quiz.
+Its media table has known frame offsets and only some ranges are corrected.
 
 ## Limitations and debugging
+
+For the full comparison sheet test, set `BUZZ_TEST_POLISH_MEGA_ISO` to
+the Mega Quiz ISO and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's
+`PACK0100/POLPACK0100.PAK`. Run `studio_builder_test localPolishMegaQuizRoundTrip`
+to build and decode a sheet spanning several index sectors.
 
 To reproduce the Polish retail import test locally, set
 `BUZZ_TEST_POLISH_QUIZTV_USRDIR` to Quiz TV's extracted `PS3_GAME/USRDIR`

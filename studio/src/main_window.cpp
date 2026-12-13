@@ -924,7 +924,8 @@ QWidget *MainWindow::buildEditor() {
     form->addLayout(subRow);
     auto *answersHead = new QHBoxLayout;
     answersHead->addWidget(label(T("ODPOWIEDZI"), "caption"), 1);
-    answersHead->addWidget(label(T("Zaznacz wszystkie poprawne odpowiedzi"), "faint"));
+    answerHint = label({}, "faint");
+    answersHead->addWidget(answerHint);
     form->addLayout(answersHead);
     for (int i = 0; i < 4; ++i) {
         auto *row = new QFrame;
@@ -978,7 +979,8 @@ QWidget *MainWindow::buildEditor() {
             for (const auto &v : q["correct_indices"].toList())
                 mask |= 1 << v.toInt();
             mask = on ? mask | (1 << i) : mask & ~(1 << i);
-            if (on && !q["answer_images"].toList().isEmpty())
+            if (on && (!q["answer_images"].toList().isEmpty() ||
+                       q["round_type"] == "FactOrFiction" || q["round_type"] == "HigherLower"))
                 mask = 1 << i;
             if (mask)
                 studio.updateCurrent({{"correct_mask", mask}});
@@ -1289,19 +1291,31 @@ void MainWindow::refreshSelection() {
     if (questionText->toPlainText() != question)
         questionText->setPlainText(question);
     const auto answers = q["answers"].toList();
+    const bool rank = q["round_type"] == "TopRank";
+    const bool fact = q["round_type"] == "FactOrFiction";
+    const bool binary = fact || q["round_type"] == "HigherLower";
+    answerHint->setText(rank ? T("Top Rank – ustaw poprawną kolejność")
+                             : fact ? T("Fact or Fiction – wybierz jedną odpowiedź")
+                             : binary ? T("Higher Lower – A po lewej, B po prawej")
+                                      : T("Zaznacz wszystkie poprawne odpowiedzi"));
     for (int i = 0; i < 4; ++i) {
         const auto text = answers.value(i).toString();
         if (answerEdits[i]->text() != text)
             answerEdits[i]->setText(text);
         const auto indices = q["correct_indices"].toList();
         const bool correct = q["correct_index"].toInt() == i || indices.contains(i);
+        answerRows[i]->setVisible(!binary || i < 2);
+        answerPictures[i]->setVisible(!rank && !binary);
+        correctButtons[i]->setVisible(!rank);
+        answerEdits[i]->setToolTip(rank ? T("Top Rank – wpisz odpowiedzi w poprawnej kolejności.")
+                                         : q["explanation"].toString());
         correctButtons[i]->setChecked(correct);
         const auto path = q["answer_images"].toList().value(i).toString();
         answerPictures[i]->setIcon(path.isEmpty() ? QIcon() : QIcon(path));
         answerPictures[i]->setText(path.isEmpty() ? T("+ obrazek") : QString());
         answerPictures[i]->setToolTip(path.isEmpty() ? T("Wybierz obrazek") : path);
         removeAnswerPictures[i]->setVisible(!path.isEmpty());
-        answerRows[i]->setProperty("correct", correct);
+        answerRows[i]->setProperty("correct", !rank && correct);
         restyle(answerRows[i]);
     }
     // Quiz World subjects, then the project's own.

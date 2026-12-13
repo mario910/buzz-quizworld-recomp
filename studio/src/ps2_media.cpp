@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QJsonArray>
 #include <QMap>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -22,6 +23,7 @@ struct Reference {
     QString archive, path, entry;
     int frame = -1;
     bool video = false;
+    int other = -1, aspect = 0, otherAspect = 0;
 };
 
 Reference reference(const Question &q) {
@@ -47,7 +49,8 @@ Reference reference(const Question &q) {
         const auto pathGroup = match.capturedStart(1) >= 0 ? 1 : video ? 4 : 6;
         const auto archive = ref["archive"].toString(q.extra["source_archive"].toString());
         if (!archive.isEmpty())
-            return {archive, match.captured(pathGroup), match.captured(pathGroup + 1), frame, video};
+            return {archive, match.captured(pathGroup), match.captured(pathGroup + 1), frame, video,
+                    ref["other_frame"].toInt(-1), ref["aspect"].toInt(), ref["other_aspect"].toInt()};
     }
     return {};
 }
@@ -471,11 +474,13 @@ int importPs2Pictures(QVector<Question> &questions, const QString &ffmpeg, QStri
             continue;
         const auto ref = reference(question);
         if (ref.entry.isEmpty() || ref.video ||
-            (!includeMegaQuiz && ref.path.startsWith("BG2/", Qt::CaseInsensitive)))
+            (!includeMegaQuiz && ref.other < 0 && ref.path.startsWith("BG2/", Qt::CaseInsensitive)))
             continue;
         const auto key = ref.archive + '\n' + ref.path + ':' + ref.entry;
         refs[key] = ref;
         sheets[key][ref.frame] << i;
+        if (ref.other >= 0)
+            sheets[key][ref.other] << i;
     }
     if (sheets.isEmpty())
         return 0;
@@ -597,7 +602,40 @@ int importPs2Pictures(QVector<Question> &questions, const QString &ffmpeg, QStri
                     continue;
                 for (const auto row : i.value()) {
                     auto &q = questions[row];
-                    q.image = path;
+                    const auto pair = reference(q);
+                    if (pair.other >= 0) {
+                        if (pair.frame != i.key() || quint32(pair.other) >= frameCount)
+                            continue;
+                        const auto composite = cache.filePath(QString("board-%1-%2-%3-%4.png")
+                                .arg(pair.frame).arg(pair.other).arg(pair.aspect).arg(pair.otherAspect));
+                        if (QFileInfo(composite).size() <= 0) {
+                            QImage left(path), right(image(pair.other));
+                            if (left.isNull() || right.isNull())
+                                continue;
+                            QImage board(640, 360, QImage::Format_RGB32);
+                            board.fill(Qt::black);
+                            QPainter painter(&board);
+                            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+                            for (int side : {0, 1}) {
+                                const auto &pic = side ? right : left;
+                                QRect box(side * 320, 0, 320, 360);
+                                painter.fillRect(box, side ? QColor(232, 108, 12) : QColor(10, 78, 221));
+                                // Both PS2 shapes occupy a 320x240 raster. The game
+                                // displays comparison portraits at 2:3 and album covers at 1:1.
+                                const int aspect = side ? pair.otherAspect : pair.aspect;
+                                const QSize display = aspect == 2 ? QSize(2, 3) : aspect == 3 ? QSize(1, 1) : pic.size();
+                                QRect fit(QPoint(), display.scaled(304, 336, Qt::KeepAspectRatio));
+                                fit.moveCenter(box.center());
+                                painter.drawImage(fit, pic);
+                            }
+                            painter.end();
+                            QSaveFile file(composite);
+                            if (!file.open(QIODevice::WriteOnly) || !board.save(&file, "PNG") || !file.commit())
+                                fail(file.errorString());
+                        }
+                        q.image = composite;
+                    } else
+                        q.image = path;
                     q.translations[q.language] = q.localized();
                     ++imported;
                 }
@@ -615,6 +653,14 @@ Ps2Media decodePs2Media(const Question &question, const QString &ffmpeg, const s
     try {
         checkCancelled(cancel);
         const auto ref = reference(question);
+        if (ref.other >= 0) {
+            QVector<Question> pair{question};
+            pair.first().image.clear();
+            QStringList errors;
+            if (importPs2Pictures(pair, ffmpeg, errors, cancel, true) != 1)
+                fail(errors.isEmpty() ? QStringLiteral("Missing comparison picture") : errors.first());
+            return {pair.first().image, {}, {}};
+        }
         if (ref.entry.isEmpty())
             fail(QCoreApplication::translate(
                 "MediaTools", "Pytanie nie ma obsługiwanego odwołania do mediów PS2. "
