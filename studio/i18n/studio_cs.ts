@@ -853,8 +853,8 @@
             <translation>OmniVoice · Úvody v jazyce otázek</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Bez generovaných úvodů</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Vestavěná ohlášení kol</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

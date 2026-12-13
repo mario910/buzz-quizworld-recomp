@@ -271,7 +271,7 @@ function startScript()
     ResumePauseMenuOverUnsafePeriod()
     local theme = mode == 'PointStealer' and 'PointStealerMix' or mode == 'TopRank' and 'FastestFingerFirst' or
                   mode == 'HigherLower' and 'Eliminator' or 'OnTheSpot'
-    playBumper(theme,mode,titleKey,titleText,movie)
+    playBumper(theme,mode,titleKey,titleText,movie,locale)
     DoBriefRoundIntroduction()
     SetTheme.SetNewTheme(theme,true)
     CameraAngles.InitCameraAngles()
@@ -286,14 +286,14 @@ end
 
 // Shared by the classic and Quiz TV round entry points.
 constexpr char roundBumperScript[] = R"lua(
-local function playBumper(theme,mode,titleKey,titleText,movie)
+local function playBumper(theme,mode,titleKey,titleText,movie,locale)
   local native = false
   if RoundBumpers and SetTheme and SetTheme.BrandingPanels then
     IncludeScript('RoundBumperOverlays')
     local r = RoundBumperOverlays.Rounds.default.FastestFingerFirst
     SetTheme.BrandingPanels.Add()
     RoundBumpers.Initialise(r.model,r.anim,titleKey,r.buttonTexture,r.centreDiscAnim,r.textAnim,0,1)
-    native = IncludeScript('@buzz-port/disc',mode)
+    native = IncludeScript('@buzz-port/disc',mode,movie == '' and (locale or '') or false,titleText)
     if not native then
       RoundBumpers.EndRoundBumpers()
       SetTheme.BrandingPanels.Remove()
@@ -355,7 +355,7 @@ end
 
 // Only the localized title, per-question data and optional movie are pack-specific.
 constexpr char builtinPrelude[] = R"lua(
-function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia)
+function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia,locale)
 local titleText = Text.GetTextFromNamedString(titleKey)
 local function alias(t,to,from)
   if type(t)=='table' and t[to]==nil then t[to]=t[from] end
@@ -434,7 +434,7 @@ local function playQuizTvIntro()
     movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
   end
   local title = Text and Text.GetTextFromNamedString(titleKey)
-  return playBumper(studio,round,titleKey,title,movie)
+  return playBumper(studio,round,titleKey,title,movie,locale)
 end
 local originalIntro = DoRoundIntroduction
 if originalIntro then

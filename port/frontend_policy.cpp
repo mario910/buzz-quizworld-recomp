@@ -13,6 +13,9 @@
 #include <map>
 #include <mutex>
 #include <string>
+#ifdef BUZZ_ROUND_VOICES
+void buzz_round_voice(unsigned, const std::string&, const std::string&);
+#endif
 
 extern "C" {
 void ppu_register_function(uint64_t,void(*)(ppu_context*));
@@ -259,7 +262,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
         const auto slot=base+8;
         unsigned kind=0;
-        if(top==base+16 && vm_read32(slot+4)==4){
+        if((top==base+16 || top==base+32) && vm_read32(slot+4)==4){
             const auto arg=vm_read32(slot);
             if(arg && vm_read32(arg+12)<=16){
                 const auto* name=reinterpret_cast<const char*>(vm_base+arg+16);
@@ -270,6 +273,18 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         auto call=*c;auto* prev=g_active_ctx;g_active_ctx=&call;
         buzz_caption::update("",0);
         const bool ok=classic_disc(&call,kind);
+#ifdef BUZZ_ROUND_VOICES
+        if(!kind) buzz_round_voice(0,{}, {});
+        else if(ok && top==base+32 && vm_read32(base+20)==4){
+            auto text=[](uint32_t pos)->std::string{
+                if(vm_read32(pos+4)!=4)return {};
+                auto arg=vm_read32(pos);
+                if(!arg || vm_read32(arg+12)>128)return {};
+                return std::string(reinterpret_cast<const char*>(vm_base+arg+16),vm_read32(arg+12));
+            };
+            buzz_round_voice(kind,text(base+16),text(base+24));
+        }
+#endif
         g_active_ctx=prev;
         c->gpr[4]=ok;func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
     }

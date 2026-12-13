@@ -853,8 +853,8 @@
             <translation>OmniVoice · Najave na jeziku pitanja</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Bez generiranih najava</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ugrađene najave rundi</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

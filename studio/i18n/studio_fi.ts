@@ -853,8 +853,8 @@
             <translation>OmniVoice · Esittelyt kysymysten kielellä</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Ei luotuja esittelyjä</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Sisäänrakennetut kierrosesittelyt</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

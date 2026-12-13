@@ -515,7 +515,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
 }
 // The port owns all five implementations. Only data varies between packs.
 QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFiles> &files,
-                        const QByteArray &solutions, const QString &movie, bool original) {
+                        const QByteArray &solutions, const QString &movie, bool original, const QString &locale) {
     QByteArray lua = "local themes = {\n";
     if (type == AllThatApplyType || type == PictureAnswersType) {
         for (const auto &f : files)
@@ -527,7 +527,7 @@ QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFi
     lua += "IncludeScript('@buzz-port/rounds')\n";
     lua += "BuzzStartRound('" + type.toLatin1() + "','BC" + QByteArray::number(number) + "_" +
            type.toLatin1() + "',solutions,themes,'" + movie.toLatin1() + "'," +
-           (original ? "true" : "false") + ")\n";
+           (original ? "true" : "false") + ",'" + languageCode(locale).toLatin1() + "')\n";
     return lua;
 }
 QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QString> &games,
@@ -1379,15 +1379,15 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 const auto scriptName = QString("/SCRIPTS/buzzclassic%1.clu").arg(type.toLower());
                 const auto notes = type == "FactOrFiction" ? reveal : QByteArray();
                 entries << qMakePair(language + scriptName,
-                                     builtinStart(type, request.number, files, notes, media.value(type).movie, false));
+                                     builtinStart(type, request.number, files, notes, media.value(type).movie, false, code));
             }
         }
         if (hasAllThatApply)
             entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu",
-                                 builtinStart(AllThatApplyType, request.number, files, {}, media.value(AllThatApplyType).movie, request.includeQuizTvRoundMedia));
+                                 builtinStart(AllThatApplyType, request.number, files, {}, media.value(AllThatApplyType).movie, request.includeQuizTvRoundMedia, code));
         if (!pictureAnswerQuestions.isEmpty())
             entries << qMakePair(language + "/SCRIPTS/" + PictureRoundWrapper.toLower() + ".clu",
-                                 builtinStart(PictureAnswersType, request.number, files, {}, media.value(PictureAnswersType).movie, request.includeQuizTvRoundMedia));
+                                 builtinStart(PictureAnswersType, request.number, files, {}, media.value(PictureAnswersType).movie, request.includeQuizTvRoundMedia, code));
         registration << Call{{"IncludeScript"}, {"Generated/AddPackInfo"}};
         entries << qMakePair(language + "/SCRIPTS/register.clu", script(registration));
         const auto named = language + "/NAMEDTEXT/default";

@@ -50,7 +50,9 @@ For CLI builds, --split-mods lets the pack use separately installed
 presentations. In Studio this is enabled by default. To export recordings,
 select the relevant option in Advanced settings or pass the flags below.
 The source EDAT always uses Quiz World music and disc animations if the
-optional mod is missing or disabled.
+optional mod is missing or disabled. The native bumpers play the built-in
+synthetic announcements in the question language unless the port was built
+with -DBUZZ_ROUND_VOICES=OFF. A movie with custom audio takes precedence.
 
 | ID | CLI option | Local source |
 | --- | --- | --- |

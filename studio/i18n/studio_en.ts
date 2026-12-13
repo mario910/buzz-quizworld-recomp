@@ -996,8 +996,8 @@
             <translation>OmniVoice · Intros in the question language</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · No generated intros</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Built-in round announcements</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

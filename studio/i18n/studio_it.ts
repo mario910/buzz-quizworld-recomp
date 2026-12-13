@@ -853,8 +853,8 @@
             <translation>OmniVoice · Annunci nella lingua delle domande</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Senza annunci generati</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Annunci di turno integrati</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

@@ -229,7 +229,7 @@ QString split(const QString &source, const QString &out, const QString &content,
             data += "IncludeScript('@buzz-port/rounds')\nBuzzStartRound('" + type.toLatin1() + "','BC" +
                     num.toLatin1() + "_" + type.toLatin1() + "',";
             data += provider(type) == tv ? "{},themes," : "solutions,{},";
-            data += "--@presentation\n'',false)\n";
+            data += "--@presentation\n'',false,'" + code.toLatin1() + "')\n";
             packOut.add(key, data);
         } else {
             const auto id = (type == "common" ? tv : provider(type)) + ".media";
@@ -365,7 +365,7 @@ void compose(const QString &base, const QString &src, const QString &dest) {
                         if (!movies.contains("BQC-MX_" + theme + suffix))
                             bytes.replace("] = '" + theme + "',", "] = 'Default',");
                 }
-                bytes.replace("--@presentation\n'',false)", presentation[type] + ")");
+                bytes.replace("--@presentation\n'',false", presentation[type]);
             }
             put(key, bytes);
         }

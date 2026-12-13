@@ -853,8 +853,8 @@
             <translation>OmniVoice · Presentaciones en el idioma de las preguntas</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Sin presentaciones generadas</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Presentaciones de ronda integradas</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

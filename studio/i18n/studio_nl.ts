@@ -853,8 +853,8 @@
             <translation>OmniVoice · Intro’s in de taal van de vragen</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Geen gegenereerde intro’s</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ingebouwde rondeaankondigingen</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

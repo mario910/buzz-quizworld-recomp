@@ -576,6 +576,16 @@ Use the recovery action for missing pictures, movies and music while the source
 is still available. Open **Build pack → Voices and media** from the summary,
 or **Intros, music and question voices** below the editor.
 
+- **Built-in round announcements** plays the synthetic male voice bundled
+  with the port during each of the five native round bumpers. The question
+  language selects the voice. British English uses the English set.
+  Rebuild older packs to store the exact locale. For packs without a locale,
+  the port matches the translated title, falls back to the base language for
+  regional variants and skips announcements if the language is ambiguous.
+  Playback requires no downloads, Python or additional game discs.
+  Original media and Studio-generated intro movies take priority. Review
+  [audio credits and terms](../THIRD_PARTY_NOTICES.md#synthetic-round-announcements)
+  before redistributing builds.
 - **Intro scripts** prepares a localized title and a short instruction for each
   built-in round present in the project. You can edit them, or regenerate the
   defaults. Saved edits and the intro voice selection are shared by projects

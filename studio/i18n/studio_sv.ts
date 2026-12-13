@@ -853,8 +853,8 @@
             <translation>OmniVoice · Intron på frågornas språk</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Inga genererade intron</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Inbyggda rundpresentationer</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

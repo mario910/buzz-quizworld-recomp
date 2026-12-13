@@ -2827,7 +2827,7 @@ void MainWindow::openBuild() {
     mediaCol->addWidget(state);
     auto *voice = new QComboBox;
     voice->setObjectName("roundNarration");
-    voice->addItem(T("Quiz World · bez generowania zapowiedzi"), QString());
+    voice->addItem(T("Wbudowane zapowiedzi rund"), QString());
     voice->addItem(T("OmniVoice · zapowiedzi w języku pytań") + " (" + lang + ")", "omnivoice");
     const auto voiceKey = "build/introVoice/" + lang;
     if (!modes.isEmpty())

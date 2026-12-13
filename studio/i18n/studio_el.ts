@@ -853,8 +853,8 @@
             <translation>OmniVoice · Εισαγωγές στη γλώσσα των ερωτήσεων</translation>
         </message>
         <message>
-            <source>Quiz World · bez generowania zapowiedzi</source>
-            <translation>Quiz World · Χωρίς δημιουργία εισαγωγών</translation>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ενσωματωμένες αναγγελίες γύρων</translation>
         </message>
         <message>
             <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>

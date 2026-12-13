@@ -101,17 +101,24 @@ class RoundFileRoutingTest(unittest.TestCase):
         shared = re.search(r'(local function playBumper.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
         adapter = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
         for suffix, name in (("ATA", "AllThatApply"), ("PS", "PointStealer")):
-            for media in (True, False):
-                with self.subTest(name=name, media=media):
+            for media, movie in ((True, None), (False, None), (False, "BCL-MX_custom.sdi")):
+                with self.subTest(name=name, media=media, movie=movie):
                     lua = LuaRuntime()
                     lua.globals().suffix = suffix
                     lua.globals().expected = name
                     lua.globals().withMedia = media
+                    lua.globals().ownMovie = movie
                     lua.execute("""
                       local function noop() end
                       titleKey, themes, time = "BC150_" .. expected, {}, 0
-                      function IncludeScript(key, value, elapsed)
+                      locale = "pt-BR"
+                      function IncludeScript(key, value, elapsed, title)
                         if key == "@buzz-port/disc" then
+                          if value ~= "" then
+                            assert(title == "localized")
+                            if withMedia or ownMovie then assert(elapsed == false)
+                            else assert(elapsed == locale) end
+                          end
                           assert(value == expected or value == "")
                           borrowed = value ~= ""
                           return true
@@ -131,7 +138,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                       ModelAnimation = {StartAnimation=noop}
                       Text = {GetTextFromNamedString=function(k) assert(k == titleKey); return "localized" end}
                       Video = {SetScreensToFmv=error, SetScreensToOff=error,
-                        OpenStreamLocalised=function(i,m) assert(m=="BQC-MX_Default_"..suffix..".sdi"); opened=true end,
+                        OpenStreamLocalised=function(i,m) assert(m==(ownMovie or "BQC-MX_Default_"..suffix..".sdi")); opened=true end,
                         PlayStream=noop, IsStreamDisplaying=function() return true end,
                         IsStreamPlaying=function() return time < 3 end, IsStreamErrored=noop,
                         CloseStream=function() closed=true end}
@@ -150,7 +157,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                         assert(time<10)
                       end
                       assert(time>=6 and not borrowed and caption=="" and brief)
-                      assert((opened and closed or false) == withMedia)
+                      assert((opened and closed or false) == (withMedia or ownMovie ~= nil))
                     """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
