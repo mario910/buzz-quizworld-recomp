@@ -1,7 +1,9 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
+#include "round_caption.h"
 #include "../ps3recomp/runtime/memory/vm.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -142,8 +144,99 @@ void no_np_account(ppu_context* c){
     static bool logged=false;if(!logged){logged=true;fprintf(stderr,"[frontend] offline: Network.HasUserNpAccount=false (normal no-account boot path)\n");}
 }
 }
+// The buzzer material uses a 512x512 BC1 face. Only the artwork changes,
+// the game's bumper owns the bevel, lights, particles and camera.
+static bool disc_pixel(unsigned kind,int x,int y){
+    if(kind==1){
+        const int ax=std::abs(x);
+        return (ax<39 && y>=-115 && y<=100) ||
+               (ax>=51 && ax<=129 && y>=(x<0?-50:0) && y<=100);
+    }
+    if(kind==2){
+        if(x>0) return std::abs(y)<72 && std::abs(x-85)<72 &&
+                       std::abs(std::abs(x-85)-std::abs(y))<25;
+        return x>=-167 && x<-4 && std::abs(y-(x<-99?x+148:-1.35*(x+99)+49))<28;
+    }
+    if(x>0){x=-x;y=-y;}
+    const int dx=std::abs(x+85);
+    return (dx<29 && y>=-55 && y<=113) || (y>=-122 && y<-28 && dx<(y+122)*.8);
+}
+static void draw_disc(unsigned kind,unsigned char* dst){
+    const int rgb[][3]={{0,0,0},{15,99,220},{152,41,194},{14,168,88}};
+    for(int y=-256;y<256;y+=4)for(int x=-256;x<256;x+=4){
+        const int edge=(x*x+y*y)/470;
+        const int glow=(std::max)(0,100-((x+44)*(x+44)+(y+127)*(y+127))/195);
+        auto channel=[&](int i){return (std::min)(255,rgb[kind][i]*(280-edge)/256+glow);};
+        const unsigned color=(channel(0)>>3)<<11 | (channel(1)>>2)<<5 | (channel(2)>>3);
+        *dst++=255;*dst++=255;*dst++=static_cast<unsigned char>(color);*dst++=static_cast<unsigned char>(color>>8);
+        for(int j=0;j<4;j++){
+            unsigned mask=0;
+            for(int i=0;i<4;i++)
+                if(!disc_pixel(kind,x+i,y+j))mask|=1u<<(2*i);
+            *dst++=static_cast<unsigned char>(mask);
+        }
+    }
+}
+// BCES00647 1.02: use the same texture lookup as the bumper at 0x8bfa0.
+// Only borrow the FF face between Initialise and EndRoundBumpers. Never
+// retain a guest address across scene changes or modify an on-disk asset.
+static bool classic_disc(ppu_context* call,unsigned kind){
+    if(uint32_t(call->gpr[2])!=0x855c28 || vm_read32(0x840960)!=0x16892c)return false;
+    constexpr uint32_t face=0x0bd9d0fe; // BZ9_RB_ROUNDICON_FF.GTF
+    call->gpr[3]=face;call->gpr[4]=1;call->gpr[5]=0;
+    func_002C51E0(call);drain(call);
+    const uint32_t tex=uint32_t(call->gpr[3]);
+    if(!tex || vm_read32(tex+4)!=face || vm_read32(tex+32)!=0x86010200 ||
+       vm_read32(tex+40)!=0x02000200 || vm_read32(tex+44)!=0x00010000)return false;
+    const auto offset=vm_read32(tex+52);
+    if(!offset || offset>0x0ffe0000 || offset!=vm_read32(tex+16))return false;
+    auto* data=vm_base+0xc0000000u+offset;
+    static unsigned char original[131072],replacement[131072];
+    static bool borrowed=false;
+    const bool ours=borrowed && !memcmp(data,replacement,sizeof(replacement));
+    if(!kind){
+        if(ours)memcpy(data,original,sizeof(original));
+        borrowed=false;
+        return ours;
+    }
+    if(!ours)memcpy(original,data,sizeof(original));
+    draw_disc(kind,replacement);
+    memcpy(data,replacement,sizeof(replacement));
+    borrowed=true;
+    return true;
+}
 bool buzz_frontend_needs_include(){return script_memory!=0;}
 bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude target){
+    if(target==BuzzFrontendInclude::caption){
+        const auto base=vm_read32(L+12),top=vm_read32(L+8);
+        bool ok=false;
+        if(top==base+24 && vm_read32(base+12)==4 && vm_read32(base+20)==3){
+            const auto arg=vm_read32(base+8);
+            const uint32_t bits=vm_read32(base+16);
+            float seconds;
+            memcpy(&seconds,&bits,sizeof(seconds));
+            if(arg && vm_read32(arg+12)<=128)
+                ok=buzz_caption::update(reinterpret_cast<const char*>(vm_base+arg+16),seconds);
+        }
+        c->gpr[4]=ok;func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
+    }
+    if(target==BuzzFrontendInclude::disc){
+        const auto base=vm_read32(L+12),top=vm_read32(L+8);
+        const auto slot=base+8;
+        unsigned kind=0;
+        if(top==base+16 && vm_read32(slot+4)==4){
+            const auto arg=vm_read32(slot);
+            if(arg && vm_read32(arg+12)<=16){
+                const auto* name=reinterpret_cast<const char*>(vm_base+arg+16);
+                kind=!strcmp(name,"TopRank")?1:!strcmp(name,"FactOrFiction")?2:!strcmp(name,"HigherLower")?3:0;
+            }
+        }
+        auto call=*c;auto* prev=g_active_ctx;g_active_ctx=&call;
+        buzz_caption::update("",0);
+        const bool ok=classic_disc(&call,kind);
+        g_active_ctx=prev;
+        c->gpr[4]=ok;func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
+    }
     if(target!=BuzzFrontendInclude::remember && target!=BuzzFrontendInclude::recall)return false;
     const uint32_t base=vm_read32(L+12),top=vm_read32(L+8);
     const unsigned argc=target==BuzzFrontendInclude::remember?4:8;
@@ -257,6 +350,8 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
+    if(!strcmp(name,"@buzz-port/caption"))return Target::caption;
+    if(!strcmp(name,"@buzz-port/disc"))return Target::disc;
     if(!strcmp(name,"@buzz-port/remember-round"))return Target::remember;
     if(!strcmp(name,"@buzz-port/recall-round"))return Target::recall;
     if(!strcmp(leaf,"roundpackagefunctions")||!strcmp(leaf,"roundpackagefunctions.clu")||

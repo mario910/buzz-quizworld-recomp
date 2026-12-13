@@ -411,10 +411,21 @@ a Lua round controller and `GENERATED/classic.json` for recovering explanations.
 The four-answer file layout reserves the last two fields of binary questions.
 Use a recomp build with the corresponding route support.
 
-Studio renders a spinning disc, icon and English or Polish title into a local
-SDI movie for each of the three rounds. This requires FFmpeg and a Quiz World
-template with an SDI movie header. The stage uses existing blue, purple and
-green Quiz World themes. The native player panels show each score change.
+On BCES00647 1.02, newly built packs use the Quiz World bumper camera,
+disc and particles for these three rounds. The port temporarily replaces
+the Fastest Finger First icon and restores it when the bumper ends. On
+supported PC overlays the port extrudes a system font into animated 3D
+lettering over the game frame. The name slides up below the upright icon,
+then flies in diagonally as the disc tilts. Both stages use the pack string
+`BC<pack number>_<round type>` in the selected language. A translation
+does not require another icon or animation. Studio currently supplies
+English and Polish names through `classicTitle`.
+
+Without the overlay the game displays a localized 2D caption. If the
+native disc is unavailable the player uses the generated SDI movie.
+Studio still needs FFmpeg and a Quiz World template with an SDI header
+for the soundtrack and fallback video. The stage uses existing blue,
+purple and green themes. The native player panels show each score change.
 
 Keep the imported source disc available during export. Studio looks for
 localized PS2 Mega, Hollywood and Schools round media or the PSP Top Rank

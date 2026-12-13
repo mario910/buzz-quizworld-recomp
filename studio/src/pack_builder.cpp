@@ -508,14 +508,14 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         if (!classic.contains(name))
             continue;
         lua += QStringLiteral(
-            "AddRoundType(%1, '%2', 'RoundName%2', 17, 'BuzzClassic%2',\n"
+            "AddRoundType(%1, '%2', 'BC%7_%2', 17, 'BuzzClassic%2',\n"
             "  '%3', '%4', 'PointsBased', 'Normal', 'Normal',\n"
             "  %6, 'Music-Loop-PB', '802442208', %5, 0, 2, 0, 2, 1, 2)\n")
                    .arg(id).arg(name, name == "HigherLower" ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
                                 name == "TopRank" ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
                    .arg(name == "HigherLower" ? 8 : 6)
                    .arg(media.value(name).loop.isEmpty() ? "RoundThemeTuneNames.PointBuilder" :
-                        "'" + media.value(name).loop + "'");
+                        "'" + media.value(name).loop + "'").arg(number);
         (classic.value(name) == subjects ? fixed : optional) << name;
     }
     // Keep the retail six-round structure without redefining the shared DLC
@@ -1525,7 +1525,9 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                                         {"HigherLower", "PointBuilder"}}) +
                                      "local mode = '" + type.toUtf8() + "'\nlocal solutions = {\n" +
                                      notes + "}\nlocal movie = '" + media.value(type).movie.toLatin1() +
-                                     "'\nlocal titleText = '" + classicTitle(type, language).toUtf8() + "'\n" + classicScript);
+                                     "'\nlocal titleKey = 'BC" +
+                                     QByteArray::number(request.number) + "_" + type.toLatin1() +
+                                     "'\nlocal titleText = Text.GetTextFromNamedString(titleKey)\n" + classicScript);
             }
         }
         if (hasAllThatApply)
@@ -1558,7 +1560,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         extra << ownTexts;
         for (const auto &type : classic.keys()) {
             const QString title = classicTitle(type, language);
-            extra << qMakePair(QString("RoundName") + type, title);
+            extra << qMakePair(QString("BC%1_").arg(request.number) + type, title);
         }
         for (const auto &item : extra) {
             const auto hash = qint32(crc32(item.first.toUtf8()) ^ 0xffffffffu ^ 0xfabcdef7u);

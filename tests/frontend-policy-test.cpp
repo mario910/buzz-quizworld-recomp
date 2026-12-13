@@ -4,6 +4,9 @@
 #include "../port/recompiled/ppu_recomp.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include "../port/frontend_policy.h"
+#include "../port/round_caption.h"
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "../port/round_caption_mesh.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -25,6 +28,10 @@ static std::map<uint64_t,void(*)(ppu_context*)> hooks;
 extern "C" void ppu_register_function(uint64_t pc,void(*fn)(ppu_context*)){hooks[pc]=fn;}
 static int top=7,load_status=0,call_status=0,pushed=-1,calls=0;
 static const char* chunk_name=nullptr;
+void func_002C51E0(ppu_context* c){
+    assert(c==g_active_ctx && c->gpr[3]==0x0bd9d0fe);
+    c->gpr[3]=0x36000;
+}
 void func_0046B8F8(ppu_context* c){pushed=int(c->gpr[4]);}
 void func_0046B388(ppu_context* c){c->gpr[3]=top;}
 void func_0046B3A0(ppu_context* c){top=int(c->gpr[4]);}
@@ -50,7 +57,20 @@ void func_0047CD10(ppu_context* c){
 }
 void func_0046C3F0(ppu_context* c){assert(top==8&&c->gpr[4]==0&&c->gpr[5]==0&&c->gpr[6]==0);++calls;if(!call_status)--top;c->gpr[3]=call_status;}
 int main(){
-    vm_base=static_cast<uint8_t*>(VirtualAlloc(nullptr,0x1000000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));assert(vm_base);
+    buzz_caption::Mesh mesh;
+    for(const auto* title:{"Top Rank","Wysoko notowani","Fakt czy fikcja","Fact or Fiction",
+                           "Przegrany odpada","Higher Lower",u8"\u017b\u00f3\u0142\u0107"}){
+        assert(mesh.build(title));
+        for(auto f:mesh.front){
+            assert(f.a.y<f.d.y);
+            assert(std::isfinite(f.a.x) && std::isfinite(f.b.x));
+        }
+    }
+    assert(!mesh.build("") && !mesh.build("\xc4"));
+    vm_base=static_cast<uint8_t*>(VirtualAlloc(nullptr,0xc0030000,MEM_RESERVE,PAGE_READWRITE));assert(vm_base);
+    assert(VirtualAlloc(vm_base,0x1000000,MEM_COMMIT,PAGE_READWRITE));
+    auto* face=vm_base+0xc0010000u;
+    assert(VirtualAlloc(face,131072,MEM_COMMIT,PAGE_READWRITE));
     g_vm_stack_alloc.next_addr=0xa00000;g_vm_stack_alloc.region_end=0xc00000;
     write32(0x833098,0x6e5980);write32(0x83f008,0x12b760);
     write32(0x10000+12,0x20000);write32(0x10000+8,0x20008);write32(0x20000,0x30000);write32(0x20004,4);
@@ -73,6 +93,37 @@ int main(){
     assert(select_include("QuizSupportCode_RoundChoice.clu")==Target::round_packages);
     assert(select_include("@buzz-port/remember-round")==Target::remember);
     assert(select_include("@buzz-port/recall-round")==Target::recall);
+    assert(select_include("@buzz-port/disc")==Target::disc);
+    assert(select_include("@buzz-port/caption")==Target::caption);
+    {
+        ppu_context guest{};
+        write32(0x10008,0x20010);write32(0x20008,0x34000);write32(0x2000c,4);
+        write32(0x3400c,7);memcpy(vm_base+0x34010,"TopRank",8);
+        auto invoke=[&](Target operation){
+            guest.gpr[3]=0x10000;
+            assert(buzz_frontend_route_call(&guest,0x10000,operation));
+            assert(guest.gpr[3]==1);
+            return pushed;
+        };
+        assert(!invoke(Target::disc));
+        guest.gpr[2]=0x855c28;write32(0x840960,0x16892c);
+        write32(0x36004,0x0bd9d0fe);write32(0x36020,0x86010200);
+        write32(0x36028,0x02000200);write32(0x3602c,0x00010000);
+        write32(0x36010,0x10000);write32(0x36034,0x10000);
+        memset(face,42,131072);
+        assert(invoke(Target::disc) && face[0]==255);
+        assert(invoke(Target::disc));
+        write32(0x10008,0x20018);write32(0x20010,0x40600000);write32(0x20014,3);
+        assert(!invoke(Target::caption));
+        buzz_caption::available=true;
+        assert(invoke(Target::caption));
+        auto frame=buzz_caption::snapshot();
+        assert(frame.title=="TopRank" && frame.seconds==3.5f);
+        write32(0x10008,0x20010);write32(0x3400c,0);vm_base[0x34010]=0;
+        assert(invoke(Target::disc) && buzz_caption::snapshot().title.empty());
+        for(unsigned i=0;i<131072;i++)assert(face[i]==42);
+        write32(0x10008,0x20008);
+    }
     const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind){
         const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer",
                             "TopRank","FactOrFiction","HigherLower"};

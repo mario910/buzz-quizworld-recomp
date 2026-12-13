@@ -94,7 +94,7 @@ def rebind_host(work, elf, imports, toc, entries, us=False):
     source = (work / "port/frontend_policy.cpp").read_text()
     push_boolean = "func_0047E1B8" if us else "func_0047E590"
     lua_api = disc_lua_api(elf, entries)
-    replacements = {**lua_api, "func_0046B8F8": push_boolean,
+    replacements = {**lua_api, "func_002C51E0(call)": "call->gpr[3]=0", "func_0046B8F8": push_boolean,
                     "0x833098": hex(account["reference"]), "0x6e5980": hex(account["string"]),
                     "0x83f008": hex(account["opd"]), "0x12b760": hex(account["code"])}
     for old, new in replacements.items():
@@ -266,7 +266,8 @@ def main():
     if not args.in_place and not args.resume:
         copy_sources(ROOT, work)
     elif not args.in_place:
-        for filename in ("frontend_policy.cpp", "boot_trace.cpp", "edge_decompress.cpp", "video_queue.cpp", "stubs.cpp",
+        for filename in ("frontend_policy.cpp", "frontend_policy.h", "round_caption.h",
+                         "pc_overlay.cpp", "round_caption_mesh.h", "boot_trace.cpp", "edge_decompress.cpp", "video_queue.cpp", "stubs.cpp",
                          "virtual_buzzer.cpp", "native_stagef.cpp", "native_image36.cpp"):
             shutil.copy2(ROOT / "port" / filename, work / "port" / filename)
         for filename in ("runtime/ppu/ppu_tls_image.h", "runtime/ppu/ppu_loader.cpp"):

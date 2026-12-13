@@ -1494,6 +1494,14 @@ class BuilderTest final : public QObject {
             QVERIFY(types.contains(start.toUtf8()));
             const auto script = archive.read("ENG/SCRIPTS/" + start.toLower() + ".clu");
             QVERIFY(script.contains("local mode = '" + type.toUtf8() + "'"));
+            const auto key = "BC" + QByteArray::number(req.number) + "_" + type.toUtf8();
+            QVERIFY(types.contains("'" + key + "'"));
+            QVERIFY(script.contains("local titleKey = '" + key + "'"));
+            QVERIFY(script.contains("Text.GetTextFromNamedString(titleKey)"));
+            QVERIFY(script.contains("RoundBumpers.Initialise(r.model,r.anim,titleKey,"));
+            QVERIFY(script.contains("IncludeScript('@buzz-port/disc',mode)"));
+            QVERIFY(script.contains("IncludeScript('@buzz-port/caption',titleText,elapsed)"));
+            QVERIFY(script.contains("IncludeScript('@buzz-port/disc','')"));
             QCOMPARE(found.value(type).answers, item.answers);
             QCOMPARE(found.value(type).correct, item.correct);
         }
