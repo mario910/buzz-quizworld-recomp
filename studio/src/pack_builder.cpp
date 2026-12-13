@@ -438,7 +438,7 @@ int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &l
             const auto tail = QString("_%1_%2.sdi").arg(QString::fromLatin1(theme), it.key());
             const auto prefix = language + "/VIDEO/BQC-";
             const auto film = sourcePak->read(films.value((prefix + "RB" + tail).toLower()));
-            writer.add(prefix + "MX" + tail, quizTvMovie(film, adx, model));
+            writer.add(prefix + "MX" + tail, quizTvMovie(film, adx, model, ffmpeg, cancel));
         }
     }
     return copied;

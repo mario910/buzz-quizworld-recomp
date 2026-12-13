@@ -15,7 +15,8 @@ QByteArray encodeStreamedMusicPcm(const QByteArray &pcm, const std::atomic_bool 
 QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::atomic_bool *cancel);
 QByteArray silentSpeech();
 QByteArray unwrapWem(const QByteArray &bytes);
-QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model);
+QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model,
+                       const QString &ffmpeg, const std::atomic_bool *cancel);
 QByteArray quizTvIntroMusic(const QByteArray &bed, const QByteArray &voice, const QString &ffmpeg,
                             const std::atomic_bool *cancel);
 QByteArray previewAudioWave(const QString &path);

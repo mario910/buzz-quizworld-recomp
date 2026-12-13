@@ -195,8 +195,8 @@ bool isMovieTemplate(const QByteArray &bytes) {
            bytes.mid(start + 3 * MoviePackSize + 0x12, 7) == "CRITAGS";
 }
 
-QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
-                       const std::atomic_bool *cancel) {
+static QByteArray encodeMovieImpl(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
+                                  const std::atomic_bool *cancel, const QByteArray &introAudio) {
     if (!isMovieTemplate(templateBytes))
         fail(QCoreApplication::translate(
             "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
@@ -206,15 +206,17 @@ QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, c
     const auto esPath = temporary.filePath("video.m1v"), adxPath = temporary.filePath("audio.adx");
     const auto input = QStringList{"-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file,pipe",
                                    "-i", QFileInfo(source).absoluteFilePath()};
+    // The Quiz TV studio wall is a 1280x368 canvas. Its MPEG-1 aspect code
+    // describes neither the canvas nor the fullscreen Quiz World viewport.
+    // Halve both axes, then centre it within a stock 640x368 movie.
+    const QString filter = !introAudio.isEmpty()
+        ? "scale=640:184:flags=lanczos,setsar=1,pad=640:368:0:92"
+        : "fps=30000/1001:start_time=0:eof_action=pass,"
+          "scale='max(2,2*trunc(min(640,368*dar)/2))':"
+          "'max(2,2*trunc(min(368,640/dar)/2))',setsar=1,"
+          "pad=640:368:(ow-iw)/2:(oh-ih)/2";
     runMedia(ffmpeg,
-             input + QStringList{"-map", "0:v:0", "-an", "-sn",
-                                 // Compute square-pixel dimensions from the display aspect ratio.
-                                 // This also works on FFmpeg versions without scale=reset_sar.
-                                 // Resample before scaling so fps sees the input frame durations.
-                                 "-vf", "fps=30000/1001:start_time=0:eof_action=pass,"
-                                        "scale='max(2,2*trunc(min(640,368*dar)/2))':"
-                                        "'max(2,2*trunc(min(368,640/dar)/2))',setsar=1,"
-                                        "pad=640:368:(ow-iw)/2:(oh-ih)/2",
+             input + QStringList{"-map", "0:v:0", "-an", "-sn", "-vf", filter,
                                  "-frames:v", QString::number(MovieMaxFrames + 1), "-threads", "1",
                                  "-c:v", "mpeg1video", "-pix_fmt", "yuv420p", "-g", "1", "-bf", "0",
                                  "-q:v", "4", "-f", "mpeg1video", esPath},
@@ -234,22 +236,27 @@ QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, c
             "PackBuilder", "Film do pytania musi zawierać obraz i trwać najwyżej 30 sekund."));
     frames << es.size();
     const auto duration = QString::number(count * 1001.0 / 30000, 'f', 6);
-    // Raw ADX has no timestamps. Bake any initial audio offset into the samples before muxing.
-    const QStringList adx{"-t", duration, "-ar", "48000", "-ac", "2", "-c:a", "adpcm_adx", "-f", "adx", adxPath};
-    try {
-        runMedia(ffmpeg, input + QStringList{"-map", "0:a:0", "-vn", "-sn", "-af",
-                                              "aresample=48000:async=1:first_pts=0,apad"} + adx,
-                 cancel, adxPath);
-    } catch (const std::runtime_error &e) {
-        checkCancelled(cancel);
-        if (!QByteArray(e.what()).contains("matches no streams"))
-            throw;
-        // Some discs, including Sports Quiz, keep narration in separate files.
-        // Quiz World's movie container still expects an ADX stream.
-        runMedia(ffmpeg, QStringList{"-nostdin", "-v", "error", "-y", "-f", "lavfi",
-                                    "-i", "anullsrc=r=48000:cl=stereo"} + adx, cancel, adxPath);
+    QByteArray audio = introAudio;
+    if (audio.isEmpty()) {
+        // Raw ADX has no timestamps. Bake any initial audio offset into the samples before muxing.
+        const QStringList adx{"-t", duration, "-ar", "48000", "-ac", "2", "-c:a", "adpcm_adx", "-f", "adx", adxPath};
+        try {
+            runMedia(ffmpeg, input + QStringList{"-map", "0:a:0", "-vn", "-sn", "-af",
+                                                  "aresample=48000:async=1:first_pts=0,apad"} + adx,
+                     cancel, adxPath);
+        } catch (const std::runtime_error &e) {
+            checkCancelled(cancel);
+            if (!QByteArray(e.what()).contains("matches no streams"))
+                throw;
+            // Some discs, including Sports Quiz, keep narration in separate files.
+            // Quiz World's movie container still expects an ADX stream.
+            runMedia(ffmpeg, QStringList{"-nostdin", "-v", "error", "-y", "-f", "lavfi",
+                                        "-i", "anullsrc=r=48000:cl=stereo"} + adx, cancel, adxPath);
+        }
+        audio = readFile(adxPath);
+    } else if (count != 300) {
+        fail(QStringLiteral("Expected 300 frames in the Quiz TV intro"));
     }
-    const auto audio = readFile(adxPath);
     check(audio, 0, 20);
     const int adxHeader = u16(audio, 2, true) + 4;
     if (u16(audio, 0, true) != 0x8000 || adxHeader != AdxPairBytes ||
@@ -461,53 +468,25 @@ QByteArray quizTvIntroMusic(const QByteArray &bed, const QByteArray &voice, cons
                       "-f", "adx", out}, cancel, out);
     return readFile(out);
 }
-// Insert ADX packets into the silent Quiz TV movie. Keep the original video
-// PES payloads and timestamps. The QW music channel can still be occupied by
-// the previous round when the film starts, so play both streams on FMV 0.
-QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model) {
+QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
+                       const std::atomic_bool *cancel) {
+    return encodeMovieImpl(templateBytes, source, ffmpeg, cancel, {});
+}
+
+QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model,
+                       const QString &ffmpeg, const std::atomic_bool *cancel) {
     validateSdi(film);
-    const int block = MoviePackSize;
-    const auto count = u32(film, 52, true);
-    if (!isMovieTemplate(model) || count != 300 || u32(film, 28, true) != MovieFps ||
-        u32(film, 36, true) != 80 || u32(film, 40, true) != block ||
-        u32(film, 80, true) != 4 * block || film.size() % block ||
-        film.mid(film.size() - block, 4) != QByteArray::fromHex("000001b9"))
+    if (u32(film, 16, true) != 1280 || u32(film, 20, true) != MovieHeight ||
+        u32(film, 28, true) != MovieFps || u32(film, 52, true) != 300 || audio.isEmpty())
         fail(QStringLiteral("Unsupported Quiz TV intro SDI layout"));
-    const int base = u32(model, 40, true);
-    auto header = film.left(block);
-    header.replace(4, 8, model.mid(4, 8));
-    header.replace(56, 8, model.mid(56, 8));
-    auto stream = model.mid(base, block) + film.mid(block, 3 * block);
-    const auto mux = u32(stream, 8, true) & 0xffffff;
-    // Use the template's audio descriptor, retaining the film's video metadata.
-    const int info = 2 * block;
-    stream.replace(info + 0xb0, 2, model.mid(base + info + 0xb0, 2));
-    stream.replace(info + 0xb8, 4, stream.mid(info + 0xbc, 4));
-    stream.replace(info + 0x200, 64, model.mid(base + info + 0x200, 64));
-    const auto end = int(film.size()) - block;
-    int a = 0;
-    for (unsigned i = 0; i < count; ++i) {
-        const int first = u32(film, 80 + 4 * i, true);
-        const int next = i + 1 == count ? end : int(u32(film, 84 + 4 * i, true));
-        if (first < 4 * block || first >= next || next > end || first % block || next % block)
-            fail(QStringLiteral("Invalid Quiz TV frame index"));
-        while (a < audio.size()) {
-            const quint64 pts = quint64(a / AdxPairBytes) * AdxPairSamples * 90000 / 48000;
-            if (pts > i * 3003ull && i + 1 < count)
-                break;
-            const int len = std::min(AudioChunk, int(audio.size() - a));
-            appendMoviePes(stream, 0xc0, QByteArray::fromHex("4004") + timestamp(0x20, pts),
-                           QByteArrayView(audio).sliced(a, len), mux);
-            a += len;
-        }
-        patch(header, 80 + i * 4, block + stream.size(), 4, true);
-        for (int p = first; p < next; p += block)
-            appendMoviePack(stream, film.mid(p + 12, block - 12), mux);
-    }
-    stream += film.right(block);
-    patch(header, 48, block + stream.size(), 4, true);
-    patch(header, 76, sdiChecksum(header), 4, true);
-    return header + stream;
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        throw MediaEnvironmentError(temp.errorString());
+    QFile source(temp.filePath("intro.sdi"));
+    if (!source.open(QIODevice::WriteOnly) || source.write(film) != film.size())
+        fail(source.errorString());
+    source.close();
+    return encodeMovieImpl(model, source.fileName(), ffmpeg, cancel, audio);
 }
 namespace {
 QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain, bool music,

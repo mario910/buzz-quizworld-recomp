@@ -1399,15 +1399,17 @@ class BuilderTest final : public QObject {
             files << qMakePair(QString("ENG/QUESTIONASSETS/VIDEO/1000001.sdi"), model);
             req.templatePath = temp.filePath("with-video.pak");
             writeArchive(req.templatePath, files);
-            auto syntheticSdi = model.left(2048) + model.mid(4096);
-            for (int i = 0; i < 300; ++i) {
-                patch(syntheticSdi, 80 + 4 * i, syntheticSdi.size(), 4, true);
-                syntheticSdi += QByteArray::fromHex("000001ba").leftJustified(2048, 0);
-            }
-            syntheticSdi += QByteArray::fromHex("000001b9").leftJustified(2048, 0);
+            const auto syntheticClip = temp.filePath("wall.mpg");
+            runMedia(req.ffmpeg, {"-v", "error", "-f", "lavfi", "-i", "color=white:s=1280x368:r=30000/1001",
+                                  "-frames:v", "300", "-c:v", "mpeg1video", "-f", "mpeg", syntheticClip}, nullptr);
+            auto syntheticSdi = model.left(2048);
+            syntheticSdi += bytes(syntheticClip);
+            patch(syntheticSdi, 16, 1280, 4, true);
             patch(syntheticSdi, 48, syntheticSdi.size(), 4, true);
             patch(syntheticSdi, 52, 300, 4, true);
             syntheticSdi.replace(56, 8, QByteArray(8, 0));
+            for (int i = 0; i < 300; ++i)
+                patch(syntheticSdi, 80 + 4 * i, 2048, 4, true);
             patch(syntheticSdi, 76, crc32(syntheticSdi.left(76)) ^ 0xffffffffu ^ 0xfabcdef7u, 4, true);
             for (const auto *theme : {"Default", "Knowledge", "Lifestyle", "music", "sports", "TVCinema"})
                 media << qMakePair(QString("ENG/VIDEO/BQC-RB_%1_ATA.sdi").arg(theme), syntheticSdi);
@@ -1430,7 +1432,16 @@ class BuilderTest final : public QObject {
             const auto intro = dlc.read("ENG/VIDEO/BQC-MX_Default_ATA.sdi");
             validateSdi(intro);
             QCOMPARE(u32(intro, 8, true), 2u);
-            QCOMPARE(intro.mid(5 * 2048 + 12, 4), QByteArray::fromHex("000001c0"));
+            QVERIFY(isMovieTemplate(intro));
+            const auto movie = temp.filePath("intro.sdi");
+            const auto gray = temp.filePath("frame.gray");
+            QVERIFY(write(movie, intro));
+            runMedia(req.ffmpeg, {"-v", "error", "-i", movie, "-frames:v", "1", "-pix_fmt", "gray",
+                                  "-f", "rawvideo", gray}, nullptr);
+            const auto frame = bytes(gray);
+            QCOMPARE(frame.size(), 640 * 368);
+            for (int y : {0, 90, 94, 274, 278, 367})
+                QCOMPARE(quint8(frame.at(y * 640 + 320)) > 128, y >= 92 && y < 276);
             QVERIFY(!dlc.entries.contains("ENG/VIDEO/BQC-MX_Default_PS.sdi"));
             const QString wrapper = "ENG/SCRIPTS/buzzallthatapplyroundstart.clu";
             QVERIFY(!archive.read(wrapper).contains("OpenStreamLocalised"));

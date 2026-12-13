@@ -355,14 +355,15 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   Stealer track. Studio copies only resources for included types. With both
   types enabled this means 18 unmodified files. For the selected themes
   and Default, Studio also builds playable `BQC-MX_*.sdi` copies. FFmpeg mixes
-  the host voice and music bed to stereo ADX. Studio interleaves it with
-  the original video packets without re-encoding the picture. This avoids
-  contention with the previous round's music. This path expects the 300-frame
+  the host voice and music bed to stereo ADX. Studio scales the entire
+  1280×368 studio wall to 640×184 and centres it in a 640×368 movie with
+  black bars above and below. The copy contains its own audio to avoid
+  contention with the previous round's music. This path expects 300-frame
   Quiz TV films and a Quiz World template with a stereo movie header.
+  Rebuild existing packs to get the corrected proportions.
   The generated start scripts play the subject's localised SDI full screen
   on FMV stream 0 and use Quiz World's brief round setup afterwards.
-  The wide Quiz TV studio display has different proportions. The script
-  falls back to the standard intro on video failure or timeout (5 seconds
+  The script falls back to the standard intro on video failure or timeout (5 seconds
   to start, 45 seconds total). Round registrations select `BQC-BL_ATA`
   and `BQC-BL_PS`. The recomp pins wildcard lookups for the films
   and round loops to the DLC mount selected for the scripts.
@@ -370,6 +371,28 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
   movies or music in each subject. With only media questions, Final
   Countdown can stall on an empty question. Speech is allowed.
   Keep EDATs containing retail assets local.
+
+## Other round formats outside the Quiz World PS3 plan
+
+The following examples were checked against the source games' round
+registrations or setup scripts and Quiz World's `roundtypes.clu`. A script
+filename alone is inconclusive because some discs include unused scripts.
+
+| Source | Examples in the source game |
+| --- | --- |
+| PS2 Mega Quiz (Poland) | HigherLower, Globetrotter, TopRank |
+| PS2 Hollywood Quiz (Poland) | FactOrFiction, TopRank, Rollover |
+| PS2 Schools Quiz (Europe) | FactOrFiction, TopRank |
+| PS2 Pop Quiz (Europe) | NameThatBand, WallOfSound, VideoStars |
+| PSP Master Quiz (Europe, En/Pl) and Brain of the World (Europe) | TopRank, PicturePerfect, Virus, Rollover |
+
+Check `Scripts/RoundSetup.clu` inside the PS2 `SCRIPTS.PAK` and the
+`RT_*` entries in `DATA/SCRIPTS/GAME.LUA` on PSP. Names here are internal
+identifiers. Studio can import some of the data without implementing its
+round rules. For example, `legacy_import.cpp` can turn an ordered Top Rank
+question into a question asking for the first item. The original interaction
+requires ranking the entire list. Picture Perfect reveals tiles of a single
+image, whereas Quiz TV Point Stealer cycles through separate answer images.
 
 ## Limitations and debugging
 
