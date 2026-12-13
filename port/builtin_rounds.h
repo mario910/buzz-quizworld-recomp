@@ -149,12 +149,10 @@ local function judge(mode)
   if rank then
     for i=1,4 do key[i] = GetShuffledAnswerIndex(i) end
   end
-  local title = label(165,compare and 358 or 125,titleText)
   local timer = label(305,410,' ')
   local players = collect(rank,rank and 30 or 15,timer)
   Text.RemoveText(timer)
   BuzzerSounds.SetToNoButtons()
-  Text.RemoveText(title)
   local fastest, survivors = 31, 0
   for i,p in pairs(players) do
     if p.progress then Text.RemoveText(p.progress) end
@@ -180,10 +178,15 @@ local function judge(mode)
     UI_AvatarInterface.DoBuzzingFlipOn(i,points,'+')
   end
   if survivors == 0 or step == 4 then eliminated,step = {},0 end
-  local answer = rank and table.concat(key,' > ') or Text.DEBUGGetAnswerText(key[1])
-  local reveal = label(165,compare and 358 or 125,answer..'  '..note)
+  local reveal
+  if rank then
+    reveal = label(165,125,table.concat(key,' > '))
+  else
+    AnswerBarSupport.CustomHighlightBarXofY(key[1],2)
+    if note~='' then reveal=label(165,125,note) end
+  end
   WaitSeconds(note == '' and 3 or 6)
-  Text.RemoveText(reveal)
+  if reveal then Text.RemoveText(reveal) end
   for i in pairs(players) do UI_AvatarInterface.DoBuzzingFlipOff(i) end
   WaitSeconds(0.35)
   UI_AvatarInterface.SynchronizeAllScores()
@@ -227,35 +230,49 @@ local function edges(ids,lo,hi)
     return pressed
   end
 end
-local fallback={}
-local function clearBoard()
-  IncludeScript('@buzz-port/caption','',0)
-  for _,h in ipairs(fallback) do Text.RemoveText(h) end
-  fallback={}
+-- Use the same tab and coloured bars for a menu, a trivia card and the
+-- active QAK question. Withdraw the old set before replacing its text.
+local function withdrawCard(count)
+  BuzzerSounds.SetToNoButtons()
+  QuestionTabSupport.WithdrawQuestion(0.5)
+  AnswerBarSupport.WithdrawCustomAnswers(0.35,count)
+  WaitSeconds(0.25)
 end
-local function board(title,items,seconds,mark)
-  if IncludeScript('@buzz-port/caption',table.concat({mode,title,tostring(seconds or ''),tostring(mark or 0),
-       items[1] or '',items[2] or '',items[3] or '',items[4] or ''},'\t'),35) then return end
-  clearBoard()
-  local x=mode=='PicturePerfect' and 155 or 100
-  fallback[1]=label(x,125,title..'  '..tostring(seconds or ''))
-  for j,value in ipairs(items) do
-    local h=label(x,170+j*45,tostring(j)..'. '..value)
-    if mark and mark~=j then Text.SetTextString(' ',h) end
-    fallback[j+1]=h
+local function presentCard(title,items)
+  if items then
+    QuestionTabSupport.PrepareQuestionTabWithTextString(title)
+    AnswerBarSupport.PrepareAnswerBarsWithTextString(items)
+  else
+    QuestionTabSupport.PrepareQuestion()
+    AnswerBarSupport.PrepareAnswers()
+  end
+  QuestionTabSupport.PresentQuestionTabWithNamedText()
+  QuestionTabSupport.ForceShowContentsOfQuestionTab()
+  AnswerBarSupport.PresentCustomAnswers(0.25,items and #items or 4)
+  WaitSeconds(0.3)
+end
+local function countdown()
+  local handle=label(305,410,' ')
+  local last
+  return function(n)
+    if not n then Text.RemoveText(handle)
+    elseif last~=n then Text.SetTextString(tostring(n),handle);last=n end
   end
 end
 local function choose(id,options,header)
+  presentCard(GetContestantName(id)..'   '..header,options)
+  local timer=countdown()
   local pressed=edges({id},1,#options)
   BuzzerSounds.SetToAnswerButtonsOnly()
-  local start,left=GetTimeNow(),-1
+  local start=GetTimeNow()
   while GetTimeDifferenceSecondsNow(start)<8 and not HasContestantLeftGame(id) do
     local n=math.ceil(8-GetTimeDifferenceSecondsNow(start))
-    if n~=left then board(GetContestantName(id)..'   '..header,options,n); left=n end
+    timer(n)
     coroutine.yield()
-    for b=1,#options do if pressed(id,b) then clearBoard();return b end end
+    for b=1,#options do if pressed(id,b) then timer();withdrawCard(#options);return b end end
   end
-  clearBoard()
+  timer()
+  withdrawCard(#options)
   return 1
 end
 local function loadDeck()
@@ -284,13 +301,15 @@ local function playCard(q,ids,header,limit)
     options[i]=q[b+2]
     if b==q[7] then key=i end
   end
+  presentCard(header..'   '..q[2],options)
+  local timer=countdown()
   local pressed=edges(ids,1,4)
   local answers,fastest,pending={},nil,#ids
-  local start,left=GetTimeNow(),-1
+  local start=GetTimeNow()
   BuzzerSounds.SetToAnswerButtonsOnly()
   while pending>0 and GetTimeDifferenceSecondsNow(start)<limit do
     local n=math.ceil(limit-GetTimeDifferenceSecondsNow(start))
-    if n~=left then board(header..'   '..q[2],options,n);left=n end
+    timer(n)
     coroutine.yield()
     for _,i in ipairs(ids) do
       if not answers[i] then
@@ -305,9 +324,11 @@ local function playCard(q,ids,header,limit)
       end
     end
   end
-  board(header..'   '..q[2],options,'',key)
+  timer()
+  BuzzerSounds.SetToNoButtons()
+  AnswerBarSupport.CustomHighlightBarXofY(key,4)
   WaitSeconds(1.6)
-  clearBoard()
+  withdrawCard(4)
   return fastest,answers,key
 end
 local function settle(scores)
@@ -397,21 +418,43 @@ local function virusTurn(base)
   Text.RemoveText(status)
   frameAt(base,12)
   local points=(solved and 200 or 0)-math.min(12,math.floor(GetTimeDifferenceSecondsNow(start)))*20-loss
-  local answer=label(140,365,Text.DEBUGGetAnswerText(key))
+  AnswerBarSupport.CustomHighlightBarXofY(key,4)
   settle({[id]=math.max(-GetContestantTotalPointsForGame(id),points)})
-  Text.RemoveText(answer)
+end
+local function presentCurrentQuestion(speech)
+  local voice=QuestionTabSupport.PresentQuestion(speech,true,nil,nil)
+  if voice then
+    Wait.ForSpeechToFinish(voice)
+  else
+    while not HasTeletypeQuestionTextFinished() do coroutine.yield() end
+  end
 end
 local function tileTurn(base)
   local ids=roster()
   local scores,locked={},{}
   local key=GetCorrectAnswerIndex()
   local winner
+  local pictureVisible,firstPicture=false,true
+  local function showPicture()
+    if pictureVisible then return end
+    if firstPicture then
+      QuestionTabSupport.PrepareQuestion()
+      AnswerBarSupport.PrepareAnswers()
+      presentCurrentQuestion(LoadQuestionSpeech())
+      AnswerBarSupport.PresentAnswers(0.35)
+      firstPicture=false
+    else
+      presentCard()
+    end
+    pictureVisible=true
+  end
   local function guess(stage)
+    showPicture()
     local pressed=edges(ids,0,4)
     BuzzerSounds.SetToAllButtons()
     local since=GetTimeNow()
     local player
-    local cue=label(150,365,'BUZZ!   +'..(500))
+    local cue=label(150,365,'BUZZ!   +500')
     while not player and GetTimeDifferenceSecondsNow(since)<(stage==12 and 6 or 3.5) do
       coroutine.yield()
       for _,i in ipairs(ids) do
@@ -435,6 +478,7 @@ local function tileTurn(base)
   for attempt=1,12 do
     loadDeck()
     if #deck==0 then break end
+    if pictureVisible then withdrawCard(4);pictureVisible=false end
     local fast,answers,right=playCard(table.remove(deck),ids,titleText,8)
     for _,i in ipairs(ids) do scores[i]=(scores[i] or 0)+(answers[i]==right and 200 or 0) end
     if fast then
@@ -454,9 +498,9 @@ local function tileTurn(base)
       if not locked[i] and not HasContestantLeftGame(i) then guess(12);break end
     end
   end
-  local answer=label(140,365,Text.DEBUGGetAnswerText(key))
+  showPicture()
+  AnswerBarSupport.CustomHighlightBarXofY(key,4)
   settle(scores)
-  Text.RemoveText(answer)
 end
 
 function RunIteration()
@@ -479,17 +523,21 @@ function RunIteration()
     CloseIteration()
     return
   end
-  local reveal = mode == 'Virus' or mode == 'PicturePerfect'
+  local tiles = mode == 'PicturePerfect'
+  local reveal = mode == 'Virus' or tiles
   if not pictures and not reveal and mode ~= 'TopRank' then GetNumberOfAnswers = function() return 2 end end
-  QuestionTabSupport.PrepareQuestion()
-  if not pictures then AnswerBarSupport.PrepareAnswers() end
+  if not tiles then
+    QuestionTabSupport.PrepareQuestion()
+    if not pictures then AnswerBarSupport.PrepareAnswers() end
+  end
   AssetPresentation.LoadResourceForIteration()
   if AssetPresentation.GetCurrentAssetType() == 'picture' then
     CameraAngles.SetAssetCameras()
   else
     CameraAngles.AnimateNonAssetCamerasForRoundThatDoesNotHaveAssets()
   end
-  local speech = LoadQuestionSpeech()
+  local speech
+  if not tiles then speech=LoadQuestionSpeech() end
   Wait.UntilNoOneIsSpeaking()
   if first then
     StartRoundBackgroundMusicPlaying()
@@ -497,22 +545,19 @@ function RunIteration()
     WaitSeconds(1.5)
   end
   if not pictures then AssetPresentation.PreQuestionSpeechPresentation() end
-  local voice = QuestionTabSupport.PresentQuestion(speech,true,nil,nil)
-  if voice then Wait.ForSpeechToFinish(voice) end
-  if not voice then
-    while not HasTeletypeQuestionTextFinished() do coroutine.yield() end
-  end
+  if not tiles then presentCurrentQuestion(speech) end
   AssetPresentation.PostQuestionSpeechPresentation()
   local thief
   if pictures then
     AssetPresentation.PreQuestionSpeechPresentation()
     thief = pictureQuiz(0,assetStrategyPicture.StaticPictureFrameIndex)
+  elseif tiles then
+    tileTurn(assetStrategyPicture.StaticPictureFrameIndex)
   else
     AnswerBarSupport.PresentAnswers(0.5)
     BuzzerSounds.SetToAnswerButtonsOnly()
-    if reveal then
-      local base=assetStrategyPicture.StaticPictureFrameIndex
-      if mode=='Virus' then virusTurn(base) else tileTurn(base) end
+    if mode=='Virus' then
+      virusTurn(assetStrategyPicture.StaticPictureFrameIndex)
     else
       judge(mode)
     end

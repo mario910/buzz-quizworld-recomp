@@ -231,6 +231,33 @@ class RoundFileRoutingTest(unittest.TestCase):
                               SynchronizeAllScores=noop,UpdateRankings=noop}
           BuzzerSounds={SetToNoButtons=noop,SetToAllButtons=noop,SetToAnswerButtonsOnly=noop}
           Text={RemoveText=noop,SetTextString=noop,DEBUGGetAnswerText=tostring}
+          local active,prepared,bars
+          local function prepare(title)
+            assert(not active and not bars, 'two question sets')
+            prepared=title
+          end
+          local function display()
+            assert(prepared and not active)
+            active,prepared=prepared,nil
+          end
+          local function showAnswers(_,n)
+            assert(active and not bars)
+            bars=n or 4
+          end
+          LoadQuestionSpeech=noop
+          HasTeletypeQuestionTextFinished=function() return true end
+          QuestionTabSupport={
+            PrepareQuestionTabWithTextString=prepare,
+            PrepareQuestion=function() prepare('image') end,
+            PresentQuestionTabWithNamedText=display,PresentQuestion=display,
+            ForceShowContentsOfQuestionTab=noop,
+            WithdrawQuestion=function() assert(active);active=nil end}
+          AnswerBarSupport={
+            PrepareAnswerBarsWithTextString=function(items) assert(prepared and #items<=4) end,
+            PrepareAnswers=function() assert(prepared=='image') end,
+            PresentCustomAnswers=showAnswers,PresentAnswers=showAnswers,
+            CustomHighlightBarXofY=function(i,n) assert(i>=1 and i<=n and bars==n) end,
+            WithdrawCustomAnswers=function(_,n) assert(bars==n);bars=nil end}
           label=noop
           Video={SetNextFrame=function(_,n) frame=n end}
           Wait={ForVideoFrameToBeShown=function(n) assert(frame==n) end}
@@ -261,6 +288,10 @@ class RoundFileRoutingTest(unittest.TestCase):
             until coroutine.status(co)=='dead'
           end
           mode='Globetrotter'
+          run(function() assert(choose(1,{'A','B'},'City')==2) end,{{2}})
+          assert(not active and not bars)
+          run(function() assert(choose(1,{'A','B','C'},'City')==1) end,{})
+          assert(not active and not bars)
           run(choiceTurn,{{1,2}})
           assert(scores[1]==0 and scores[2]==200 and pilot==2)
           seats={}
@@ -270,14 +301,26 @@ class RoundFileRoutingTest(unittest.TestCase):
           run(choiceTurn,{{1,2}})
           assert(pot==0 and scores[2]==400)
           mode='Virus'
+          presentCard()
           pilot=1
           run(virusTurn,{{3,1},{3,3}})
           assert(scores[1]==nil and scores[2]==125 and frame==112)
           run(virusTurn,{})
           assert(scores[1]==-100 and frame==112)
+          withdrawCard(4)
           mode='PicturePerfect'
           run(tileTurn,{{2,2},{0,1},{3,1}})
           assert(scores[1]==700 and scores[2]==200 and frame==112)
+          assert(active=='image')
+          withdrawCard(4)
+          -- Skip the first chance to solve, then return to the picture.
+          run(tileTurn,{[1]={2,2},[37]={2,2},[38]={1,0},[39]={1,3}})
+          assert(active=='image' and scores[2]==900)
+          withdrawCard(4)
+          -- A full sequence of timed-out trivia cards still opens the final guess.
+          run(tileTurn,{})
+          assert(active=='image' and bars==4 and frame==112)
+          assert(scores[1]==0 and scores[2]==0)
         """)
 
     def test_picture_cycle_locks_misses_and_accepts_one_buzzer(self):
@@ -328,6 +371,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
           Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
                   SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
+          AnswerBarSupport={CustomHighlightBarXofY=function(i,n) assert(i==2 and n==2) end}
           function IsAnswerCorrect(i) return i==2 end
           function Text.DEBUGGetQuestionText() return "Q" end
           function Text.DEBUGGetAnswerText(i) return tostring(i) end

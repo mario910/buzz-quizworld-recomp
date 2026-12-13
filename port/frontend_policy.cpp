@@ -264,7 +264,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             const uint32_t bits=vm_read32(base+16);
             float seconds;
             memcpy(&seconds,&bits,sizeof(seconds));
-            if(arg && vm_read32(arg+12)<=(seconds==35 ? 4096u : 128u))
+            if(arg && vm_read32(arg+12)<=128u)
                 ok=buzz_caption::update(reinterpret_cast<const char*>(vm_base+arg+16),seconds);
         }
         c->gpr[4]=ok;func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;

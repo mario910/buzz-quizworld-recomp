@@ -400,6 +400,12 @@ phase pool. Solo and eight-player plans keep their ordinary questions.
 | Virus | The target has 12 seconds to recognise a gradually sharpening picture. A correct answer earns 200, with deductions of 20 per second and 75 per distinct wrong guess. Scores stop at zero. |
 | Picture Perfect | A correct trivia answer earns 200 and exposes one of 12 tiles. Buzz in with red, then use a colour to identify the picture for 500. A wrong guess locks that player out of further guesses on that picture. |
 
+Quiz World displays one question and one set of answer bars at a time.
+In Picture Perfect, wait for the picture question and the BUZZ! prompt
+before pressing red. If nobody buzzes, the picture stays partly revealed
+and the next trivia question replaces the picture question. In Rollover
+and Globetrotter the same bars switch from topic selection to answers.
+
 These are local multiplayer adaptations. The Quiz World version uses simultaneous
 buzzers for trivia and a shared picture. It has no PSP campaign or solo medals.
 
