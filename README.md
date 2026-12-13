@@ -164,6 +164,29 @@ Create your own question packs for **Pack Game** with Buzz! Question Studio, the
 2. Choose a language and review the import. Studio keeps the original categories where available. You can also assign a category to a whole section at once.
 3. Use **Recover game media** to attach supported clips in bulk. Use **Play** on an individual question to check its video, music or narration. Studio can recover the selected clip on demand. **Build Pack** shows which questions are ready and lets you leave out entries that still need attention.
 
+### Play nine additional rounds
+
+Build a pack with compatible questions in Question Studio, install it and
+select **Pack Game** in Quiz World. The port includes **Top Rank**, **Fact or
+Fiction**, **Higher Lower**, **All That Apply**, **Point Stealer**,
+**Globetrotter**, **Rollover**, **Virus** and **Picture Perfect**.
+These rounds use the local two-to-four-player pack plan.
+You can write your own questions without owning another Buzz! game.
+[Authoring guide](docs/question-studio.md#nine-built-in-multiplayer-rounds) ·
+[Question formats](docs/question-format.md)
+
+Each round has a localized disc intro. The default build includes 234
+synthetic male announcements across 26 language variants (about 9.8 MB).
+Playback uses the question language and needs no Python or model download.
+Rebuild older packs in Studio to record the exact language. Choose **Build
+pack → Voices and media** to replace the announcements with locally generated
+narration or import supported original media from a disc you own.
+
+Install trusted `.buzzmod` add-ons through **Mods** in BuzzSetup or Question
+Studio. Use **ADD-ONS** in the game's PC menu to change settings, then restart.
+Mods can run Lua scripts. Keep imported game files and voice samples local.
+[Mod installation and authoring](docs/mods.md)
+
 ### Game editions tested for question import
 
 | Platform | Tested sources |
@@ -177,7 +200,7 @@ Media and languages vary by edition. *Brain Bender* on PSP was also checked and 
 
 ### Generate narration offline
 
-Choose **… → OmniVoice…** to add optional local text-to-speech. Studio installs the OmniVoice 0.2.1 package and downloads the multilingual `k2-fsa/OmniVoice` checkpoint and its Higgs Audio 2 tokenizer when you confirm setup. The first install needs several GB. You can preview a voice, narrate one question, or fill missing narration for a language in one pass. When the installed game has a matching voice, Studio can select a reference recording for you.
+Choose **… → OmniVoice…** to add optional local text-to-speech. Studio installs the OmniVoice 0.2.1 package and downloads the multilingual `k2-fsa/OmniVoice` checkpoint and its Higgs Audio 2 tokenizer when you confirm setup. When building a pack, choose CPU (about 7.3 GB) or GPU (about 11.5 GB on NVIDIA) on first use. These Windows estimates include the shared model. Allow extra temporary space during setup. You can preview a voice, narrate one question, or fill missing narration for a language in one pass. When the installed game has a matching voice, Studio can select a reference recording for you.
 
 The OmniVoice code is Apache-2.0. The downloaded model weights are licensed for noncommercial use under CC BY-NC, and the tokenizer has separate Boson and Meta terms. The weights and reference recordings stay outside the BuzzSetup release. Clone only voices you have permission to use. [OmniVoice model card](https://huggingface.co/k2-fsa/OmniVoice#license) · [Question Studio setup](docs/question-studio.md#local-voice-cloning-with-omnivoice) · [Third-party notices](THIRD_PARTY_NOTICES.md#optional-omnivoice-narration).
 
@@ -248,4 +271,4 @@ Thanks to Ned Heller / sp00nznet and the PS3Recomp contributors, and to the FFmp
 
 Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Rights Reserved. Built with Meta Llama 3. [Tokenizer license](https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE) · [Meta Llama 3 license](https://www.llama.com/llama3/license/).
 
-Buzz! and PlayStation are trademarks of their respective owners. This is an unofficial project independent of Sony and Relentless Software. The repository's MIT license covers its source code. Your locally built game contains material under separate licenses. [Third-party notices](THIRD_PARTY_NOTICES.md).
+Buzz! and PlayStation are trademarks of their respective owners. This is an unofficial project independent of Sony and Relentless Software. The repository's [MIT license](LICENSE) covers its source code. The [synthetic announcement bank](THIRD_PARTY_NOTICES.md#synthetic-round-announcements) has a separate CC BY-NC 4.0 license to the extent the contributors hold rights in it. Credit the contributors, identify changes and use the audio only for noncommercial purposes. To build without the bank, configure the port with `-DBUZZ_ROUND_VOICES=OFF` and omit `port/voices/rounds.adpcm` from source bundles. Your locally built game contains material under separate licenses. [Third-party notices](THIRD_PARTY_NOTICES.md).

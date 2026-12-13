@@ -1,0 +1,466 @@
+"""Lua 5.1 contract for the recomp's pack-file hook (optional: pip install lupa).
+
+No game files, extracted scripts or compiled guest functions are required.
+"""
+from pathlib import Path
+import re
+import unittest
+
+try:
+    from lupa.lua51 import LuaRuntime
+except ImportError:
+    LuaRuntime = None
+
+
+@unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
+class RoundFileRoutingTest(unittest.TestCase):
+    def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
+        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
+        chunk = re.search(r'pack_design_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute("Menu={Callbacks={SetGameLaunch=function(item,args,x) return args[1],args[2],args[3],x end}}")
+        lua.execute(chunk)
+        lua.execute("wrapped=Menu.Callbacks.SetGameLaunch")
+        lua.execute(chunk)
+        lua.execute("assert(wrapped==Menu.Callbacks.SetGameLaunch)")
+        lua.execute("""
+            local launch = Menu.Callbacks.SetGameLaunch
+            for _, game in ipairs({'p150QtvPackGame4p', 'p151QtvPackGame4p', 'p150PackGame4p',
+                                   'AllPacksGame4p', 'p150QtvPackGame8p'}) do
+                local args = {'GAMEPLAN_PACK_4P', game, false}
+                local plan, actual, flag, extra = launch(1,args,true)
+                local n = string.match(game,'^p(%d+)QtvPackGame4p$')
+                assert(plan == (n and ('GAMEPLAN_BUZZ_QTV_'..n) or args[1]))
+                assert(actual==game and flag==false and extra and args[1]=='GAMEPLAN_PACK_4P')
+                args[1]='GAMEPLAN_SOFA_SOFA'
+                assert(launch(1,args)==args[1])
+            end
+        """)
+        lua.execute("Menu.Callbacks.SetGameLaunch=function(_,args) return args[1] end")
+        lua.execute(chunk)
+        lua.execute("assert(Menu.Callbacks.SetGameLaunch(1,{'GAMEPLAN_PACK_4P','p152QtvPackGame4p'})=='GAMEPLAN_BUZZ_QTV_152')")
+
+    def test_quiz_tv_intro_plays_once_and_falls_back_on_error_or_timeout(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        bridge = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', source, re.S)[1]
+        header = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        shared = re.search(r'(local function playBumper.*?)[)]lua"', header, re.S)[1]
+        bridge = shared + "\n" + bridge
+        for mode in ("play", "error", "timeout", "missing", "stalled"):
+            with self.subTest(mode=mode):
+                lua = LuaRuntime()
+                lua.globals().mode = mode
+                lua.execute("""
+                  themes = {p150_music='music'}
+                  suffix, withMedia = 'PS', true
+                  tick, fallback, brief = 0, 0, 0
+                  function GetTimeNow() return tick end
+                  function GetTimeDifferenceSecondsNow(t) return tick-t end
+                  function GetCurrentRoundPackageInfo(i) assert(i==1); return 'P150_MUSIC' end
+                  function DoRoundIntroduction(name, id)
+                    assert(name=='PointStealer' and id==17)
+                    fallback = fallback+1
+                  end
+                  original = DoRoundIntroduction
+                  function DoBriefRoundIntroduction() brief=brief+1 end
+                  function ResumePauseMenuOverUnsafePeriod() resumed=true end
+                  CameraAngles = {InitCameraAngles=function() ready=true end}
+                  if mode~='missing' then
+                    Video = {
+                      SetScreensToFmv=function() fmv=true end,
+                      OpenStreamLocalised=function(i, movie)
+                        assert(fmv and i==0 and movie=='BQC-MX_music_PS.sdi')
+                      end,
+                      PlayStream=function(i) assert(i==0) end,
+                      IsStreamDisplaying=function() return mode~='timeout' and tick>=1 end,
+                      IsStreamPlaying=function() return mode=='stalled' or tick<3 end,
+                      IsStreamErrored=function() return mode=='error' end,
+                      CloseStream=function(i) assert(i==0); closed=true end,
+                      SetScreensToOff=function() assert(closed); fmv=false end}
+                  end
+                """)
+                lua.execute(bridge)
+                lua.execute("""
+                  local co = coroutine.create(function() DoRoundIntroduction('PointStealer', 17) end)
+                  while coroutine.status(co)~='dead' do
+                    assert(coroutine.resume(co))
+                    tick=tick+1
+                    assert(tick<50)
+                  end
+                  assert(DoRoundIntroduction==original and not fmv)
+                  assert(closed or mode=='missing')
+                  if mode=='play' then
+                    assert(brief==1 and fallback==0 and ready and resumed and tick==4)
+                  else
+                    assert(brief==0 and fallback==1)
+                  end
+                """)
+
+    def test_quiz_tv_discs_with_and_without_recordings(self):
+        src = Path(__file__).resolve().parents[1] / "port"
+        shared = re.search(r'(local function playBumper.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
+        adapter = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
+        for suffix, name in (("ATA", "AllThatApply"), ("PS", "PointStealer")):
+            for media, movie in ((True, None), (False, None), (False, "BCL-MX_custom.sdi")):
+                with self.subTest(name=name, media=media, movie=movie):
+                    lua = LuaRuntime()
+                    lua.globals().suffix = suffix
+                    lua.globals().expected = name
+                    lua.globals().withMedia = media
+                    lua.globals().ownMovie = movie
+                    lua.execute("""
+                      local function noop() end
+                      titleKey, themes, time = "BC150_" .. expected, {}, 0
+                      locale = "pt-BR"
+                      function IncludeScript(key, value, elapsed, title)
+                        if key == "@buzz-port/disc" then
+                          if value ~= "" then
+                            assert(title == "localized")
+                            if withMedia or ownMovie then assert(elapsed == false)
+                            else assert(elapsed == locale) end
+                          end
+                          assert(value == expected or value == "")
+                          borrowed = value ~= ""
+                          return true
+                        elseif key == "@buzz-port/caption" then
+                          assert(borrowed and (value == "localized" or value == ""))
+                          caption = value
+                          return true
+                        end
+                      end
+                      RoundBumperOverlays = {Rounds={default={FastestFingerFirst={}}}}
+                      RoundBumpers = {Initialise=function(_,_,k) assert(k == titleKey) end,
+                        StartRoundBumper=noop, ResetBumpers=noop, EndRoundBumpers=function() ended=true end}
+                      SetTheme = {BrandingPanels={Add=noop,Remove=noop},SetNewTheme=noop}
+                      Scene3d = {RemoveModelFromGroup=noop}
+                      Icon = {SetCurrentScene2d=noop}
+                      Mix_Studio = {SetCamera=noop}
+                      ModelAnimation = {StartAnimation=noop}
+                      Text = {GetTextFromNamedString=function(k) assert(k == titleKey); return "localized" end}
+                      Video = {SetScreensToFmv=error, SetScreensToOff=error,
+                        OpenStreamLocalised=function(i,m) assert(m==(ownMovie or "BQC-MX_Default_"..suffix..".sdi")); opened=true end,
+                        PlayStream=noop, IsStreamDisplaying=function() return true end,
+                        IsStreamPlaying=function() return time < 3 end, IsStreamErrored=noop,
+                        CloseStream=function() closed=true end}
+                      function GetTimeNow() return time end
+                      function GetTimeDifferenceSecondsNow(t) return time-t end
+                      WaitSeconds, DoRoundIntroduction, ResumePauseMenuOverUnsafePeriod = noop, error, noop
+                      function DoBriefRoundIntroduction() assert(ended); brief=true end
+                      CameraAngles={InitCameraAngles=noop}
+                    """)
+                    lua.execute(shared + "\n" + adapter)
+                    lua.execute("""
+                      local co = coroutine.create(function() DoRoundIntroduction(expected) end)
+                      while coroutine.status(co) ~= "dead" do
+                        assert(coroutine.resume(co))
+                        time=time+1
+                        assert(time<10)
+                      end
+                      assert(time>=6 and not borrowed and caption=="" and brief)
+                      assert((opened and closed or false) == (withMedia or ownMovie ~= nil))
+                    """)
+
+    def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        bridge = re.search(r"(local function stealPoints.*?)-- One press", source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute("""
+          steals, reveals, analyses = 0, 0, 0
+          refreshes = 0
+          UI_AvatarInterface = {SynchronizeAllScores=function()
+            assert(not visible and steals == refreshes + 1)
+            refreshes = refreshes + 1
+          end}
+          function ShowResultsScreen(show) reveals = reveals + 1; return show end
+          function IncludeScript(name)
+            assert(name=='QuizSupportCode_PointStealer')
+            PointStealer = {
+              DoPointStealingInterfaceFlashFloorLightInSeatOrder=function(p) assert(p==2) end,
+              DisplayQuestionBarWithPointStealingText=function(p) assert(p==2); visible=true end,
+              RunPointStealingJudgement=function(seat, speech)
+                assert(seat==4 and speech==nil and disabled and visible); steals=steals+1
+              end,
+              HideQuestionBarWithPointStealingText=function() visible=false end,
+              turnOffSpecificRiserFloor=function(p) assert(p==1) end}
+          end
+          function GetActiveContestantIndex() return target end
+          function GetContestantTotalPointsForGame(p) return totals[p] end
+          function GetContestantIterationScore(p) return scores[p] end
+          function SetContestantIterationScore(p,n)
+            assert(scores[p]==0)
+            scores[p]=n
+            totals[p]=totals[p]+n
+          end
+          function HasContestantLeftGame() return false end
+          function UI_AvatarInterface.DoStealingSequence(a,b)
+            assert(a==2 and b==1 and scores[a]==-scores[b])
+          end
+          function UI_AvatarInterface.UpdateRankings() end
+          function GetContestantSeatIndex(p) assert(p==2); return 4 end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function DisableTauntingForAllContestants() disabled=true end
+          function EnableTauntingForAllContestants() disabled=false end
+          function ReAnalyseIterationForComments() analyses=analyses+1 end
+        """)
+        lua.execute(bridge + """
+          function SetActiveContestantIndex(i) assert(i==2) end
+          stealPoints(nil)
+          assert(steals==0 and refreshes==0)
+          target,totals,scores=1,{100,200},{0,0}
+          stealPoints(2)
+          assert(steals==1 and refreshes==1 and not disabled)
+          assert(totals[1]==0 and totals[2]==300)
+          totals,scores={800,100},{0,0}
+          stealPoints(2)
+          assert(totals[1]==500 and totals[2]==400)
+          -- If the guest already awarded a transfer, don't score twice.
+          stealPoints(2)
+          assert(totals[1]==500 and totals[2]==400)
+          target,scores=2,{0,0}
+          stealPoints(2)
+          assert(totals[1]==500 and totals[2]==400)
+        """)
+
+    def test_choice_and_reveal_scoring(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = source[source.index("local pilot, pot"):source.index("function RunIteration()")]
+        lua = LuaRuntime()
+        lua.execute(script + """
+          local function noop() end
+          UI_AvatarInterface={DoBuzzingFlipOn=noop,DoBuzzingFlipOff=noop,
+                              SynchronizeAllScores=noop,UpdateRankings=noop}
+          BuzzerSounds={SetToNoButtons=noop,SetToAllButtons=noop,SetToAnswerButtonsOnly=noop}
+          Text={RemoveText=noop,SetTextString=noop,DEBUGGetAnswerText=tostring}
+          local active,prepared,bars
+          local function prepare(title)
+            assert(not active and not bars, 'two question sets')
+            prepared=title
+          end
+          local function display()
+            assert(prepared and not active)
+            active,prepared=prepared,nil
+          end
+          local function showAnswers(_,n)
+            assert(active and not bars)
+            bars=n or 4
+          end
+          LoadQuestionSpeech=noop
+          HasTeletypeQuestionTextFinished=function() return true end
+          QuestionTabSupport={
+            PrepareQuestionTabWithTextString=prepare,
+            PrepareQuestion=function() prepare('image') end,
+            PresentQuestionTabWithNamedText=display,PresentQuestion=display,
+            ForceShowContentsOfQuestionTab=noop,
+            WithdrawQuestion=function() assert(active);active=nil end}
+          AnswerBarSupport={
+            PrepareAnswerBarsWithTextString=function(items) assert(prepared and #items<=4) end,
+            PrepareAnswers=function() assert(prepared=='image') end,
+            PresentCustomAnswers=showAnswers,PresentAnswers=showAnswers,
+            CustomHighlightBarXofY=function(i,n) assert(i>=1 and i<=n and bars==n) end,
+            WithdrawCustomAnswers=function(_,n) assert(bars==n);bars=nil end}
+          label=noop
+          Video={SetNextFrame=function(_,n) frame=n end}
+          Wait={ForVideoFrameToBeShown=function(n) assert(frame==n) end}
+          WaitSeconds=noop
+          IncludeScript=function() return true end
+          function GetCurrentRoundPackageInfo() return 'CITIES' end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame() return false end
+          function GetContestantTotalPointsForGame(i) return i*100 end
+          function SetContestantIterationScore(i,n) scores[i]=n end
+          GetContestantName=tostring
+          GetCorrectAnswerIndex=function() return 3 end
+          math.random=function(n) return n end
+          titleText='test'
+          solutions={cities={{'Berlin','?','a','b','c','d',2}}}
+          local tick,events
+          function GetTimeNow() return tick end
+          function GetTimeDifferenceSecondsNow(t) return (tick-t)/10 end
+          function IsButtonPressed(i,b) return events[tick] and events[tick][i+1]==b or false end
+          local function run(fn,presses)
+            tick,events,scores=0,presses,{}
+            local co=coroutine.create(fn)
+            repeat
+              local ok,msg=coroutine.resume(co,100)
+              assert(ok,msg)
+              tick=tick+1
+              assert(tick<1500)
+            until coroutine.status(co)=='dead'
+          end
+          mode='Globetrotter'
+          run(function() assert(choose(1,{'A','B'},'City')==2) end,{{2}})
+          assert(not active and not bars)
+          run(function() assert(choose(1,{'A','B','C'},'City')==1) end,{})
+          assert(not active and not bars)
+          run(choiceTurn,{{1,2}})
+          assert(scores[1]==0 and scores[2]==200 and pilot==2)
+          seats={}
+          mode='Rollover'
+          run(choiceTurn,{{1,2}})
+          assert(pot==200 and scores[1]==0 and scores[2]==nil)
+          run(choiceTurn,{{1,2}})
+          assert(pot==0 and scores[2]==400)
+          mode='Virus'
+          presentCard()
+          pilot=1
+          run(virusTurn,{{3,1},{3,3}})
+          assert(scores[1]==nil and scores[2]==125 and frame==112)
+          run(virusTurn,{})
+          assert(scores[1]==-100 and frame==112)
+          withdrawCard(4)
+          mode='PicturePerfect'
+          run(tileTurn,{{2,2},{0,1},{3,1}})
+          assert(scores[1]==700 and scores[2]==200 and frame==112)
+          assert(active=='image')
+          withdrawCard(4)
+          -- Skip the first chance to solve, then return to the picture.
+          run(tileTurn,{[1]={2,2},[37]={2,2},[38]={1,0},[39]={1,3}})
+          assert(active=='image' and scores[2]==900)
+          withdrawCard(4)
+          -- A full sequence of timed-out trivia cards still opens the final guess.
+          run(tileTurn,{})
+          assert(active=='image' and bars==4 and frame==112)
+          assert(scores[1]==0 and scores[2]==0)
+        """)
+
+    def test_picture_cycle_locks_misses_and_accepts_one_buzzer(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = re.search(r"(local function pictureQuiz.*?)local function judge", source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute(script + """
+          local function noop() end
+          UI_AvatarInterface = {DoBuzzingFlipOn=noop, DoBuzzingFlipOff=noop}
+          BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame() return false end
+          function GetCorrectAnswerIndex() return 2 end
+          math.random=function() return 1 end
+          Video={SetNextFrame=function(stream,f) assert(stream==0) frame=f end,
+                 GetCurrentFrame=function() return frame end}
+          Wait={ForVideoFrameToBeShown=function(n) assert(n==frame) end}
+          assetStrategyPicture={PreQuestionSpeechPresentation=noop}
+          WaitSeconds=noop
+          function GetTimeNow() return now end
+          function GetTimeDifferenceSecondsNow(t) return now-t end
+          function IsButtonPressed(i,b)
+            assert(b==0)
+            return i==0 and now==1 or now==3
+          end
+          now=0
+          local play=coroutine.create(function() winner=pictureQuiz(0,51) end)
+          while coroutine.status(play) ~= 'dead' do
+            assert(coroutine.resume(play))
+            now=now+1
+            assert(now<25)
+          end
+          assert(winner==2 and frame==53)
+        """)
+
+    def test_classic_input_and_scoring(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = re.search(r'R"lua\((.*?)\)lua";', source, re.S)[1]
+        lua = LuaRuntime()
+        lua.execute("""
+          local function noop() end
+          IncludeScript, startScript = noop, noop
+          ShowCountdownTimer, StopCountdownTimer, HideCountdownTimer = noop, noop, noop
+          UpdateRankings, WaitSeconds = noop, noop
+          UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop,
+            DoBuzzingFlipOn=function(i,n,sign) assert(sign=='+' and scores[i]==n) panels[i]=n end,
+            DoBuzzingFlipOff=function(i) assert(panels[i]==scores[i]) panels[i]=nil end}
+          BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
+          Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
+                  SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
+          AnswerBarSupport={CustomHighlightBarXofY=function(i,n) assert(i==2 and n==2) end}
+          function IsAnswerCorrect(i) return i==2 end
+          function Text.DEBUGGetQuestionText() return "Q" end
+          function Text.DEBUGGetAnswerText(i) return tostring(i) end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame() return false end
+          function GetContestantName(i) return tostring(i) end
+          function GetTimeNow() return now end
+          function GetTimeDifferenceSecondsNow(t) return now-t end
+          function IsButtonPressed(i,b) return input[i+1][now] == b end
+          function SetContestantIterationScore(i,v) scores[i]=v end
+          function GetShuffledAnswerIndex(i) return ({3,1,2,4})[i] end
+          solutions = {Q="why"}
+        """)
+        lua.execute(script + """
+          function run(kind,a,b)
+            scores,panels,now,input={},{},0,{a,b}
+            local task=coroutine.create(function() judge(kind) end)
+            while coroutine.status(task)~="dead" do
+              assert(coroutine.resume(task))
+              now=now+1
+              assert(now<40)
+            end
+            assert(next(panels)==nil)
+          end
+          run('TopRank',{3,1,2,4},{3,3,2,1,4})
+          assert(scores[1]==250 and scores[2]==100)
+          run('FactOrFiction',{3,2},{})
+          assert(scores[1]==100 and scores[2]==0)
+          for i,points in ipairs({50,75,100,150,50}) do
+            run('HigherLower',{2},{i==1 and 1 or 2})
+            assert(scores[1]==points)
+            assert((scores[2] or 0)==(i==5 and 50 or 0))
+          end
+        """)
+
+    def test_new_round_environment_unloads_the_actual_preload(self):
+        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
+        chunk = re.search(r'round_packages_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
+        remembered = {}
+
+        def state(pack, kind):
+            lua = LuaRuntime(unpack_returned_tuples=True)
+            env = lua.globals()
+            env.pack, env.kind = pack, kind
+
+            def include(name, *args):
+                if name == '@buzz-port/remember-round':
+                    remembered[args[0]] = args[1]
+                elif name == '@buzz-port/recall-round':
+                    return remembered.get(args[0], '')
+                else:
+                    self.assertEqual(name, 'Generated/BuzzRoutes0150')
+                    lua.execute("lookups=lookups+1; BuzzPackRoundFiles={['pack0150/subject']="
+                                "{AllThatApply='multi',PointStealer='pics',TopRank='t',FactOrFiction='f',HigherLower='h'}}")
+
+            env.IncludeScript = include
+            lua.execute("""
+              lookups=0
+              function GetCurrentRoundPackageInfo() return 'subject', pack end
+              GetNextRoundPackageInfo=GetCurrentRoundPackageInfo
+              function GetNextRoundName() return kind end
+              function GetCurrentRoundName() error('not a reliable unload identity') end
+            """)
+            lua.execute(chunk)
+            lua.execute('original=GetCurrentRoundPackageInfo')
+            lua.execute(chunk)
+            lua.execute('assert(original==GetCurrentRoundPackageInfo)')
+            return env
+
+        first = state('PACK0150', 'AllThatApply')
+        for _ in range(2):
+            self.assertEqual(first.GetNextRoundPackageInfo(1), ('multi', 'PACK0150'))
+        self.assertEqual(first.lookups, 1)
+        second = state('PACK0150', 'PointStealer')
+        self.assertEqual(second.GetCurrentRoundPackageInfo(1), ('multi', 'PACK0150'))
+        self.assertEqual(second.GetNextRoundPackageInfo(1), ('pics', 'PACK0150'))
+        third = state('PACK0150', 'PointBuilder')
+        self.assertEqual(third.GetCurrentRoundPackageInfo(1), ('pics', 'PACK0150'))
+        self.assertEqual(third.GetNextRoundPackageInfo(1), ('subject', 'PACK0150'))
+        self.assertEqual(third.GetCurrentRoundPackageInfo(1), ('subject', 'PACK0150'))
+        for kind, file in [('TopRank', 't'), ('FactOrFiction', 'f'), ('HigherLower', 'h')]:
+            loading = state('PACK0150', kind)
+            self.assertEqual(loading.GetNextRoundPackageInfo(1), (file, 'PACK0150'))
+            unloading = state('PACK0150', 'PointBuilder')
+            self.assertEqual(unloading.GetCurrentRoundPackageInfo(1), (file, 'PACK0150'))
+        stock = state('PACK0100', 'PointBuilder')
+        self.assertEqual(stock.GetNextRoundPackageInfo(1), ('subject', 'PACK0100'))
+        self.assertEqual(stock.lookups, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

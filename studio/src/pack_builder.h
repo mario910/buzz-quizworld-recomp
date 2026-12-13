@@ -7,7 +7,15 @@ namespace studio {
 struct BuildRequest {
     Document document;
     QString templatePath, outputDirectory, ffmpeg, runtimeRoot, titleId = "BCES00647";
+    // The user's own Buzz! Quiz TV copy (disc image, extracted disc folder or its
+    // GAME/GLOBALSCRIPTS.PAK). Used only for optional original media.
+    QString quizTvSource, introVoice, classicSource;
+    QVariantMap hostLines;
+    bool narrateMissing = false;
+    bool includeQuizTvRoundMedia = false, includeClassicMedia = false;
     int number = 103, categoryBase = 700;
+    bool splitMods = false;
+    QStringList modIds;
     bool saveCopy = true;
     bool install = false;
     bool skipInvalid = false;
@@ -20,6 +28,7 @@ struct BuildResult {
     int number = 0, questions = 0, skipped = 0, rounds = 0, categories = 0, pictures = 0, movies = 0;
     int categoryBase = 0;
     bool cancelled = false;
+    int quizTvRoundMediaFiles = 0;
     QVariantList excluded;
     bool ok() const { return error.isEmpty(); }
     QVariantMap map() const;
@@ -46,7 +55,7 @@ BuildResult buildPack(const BuildRequest &request, const pack::Progress &progres
                       std::atomic_bool *cancel = nullptr);
 BuildResult installPack(const QString &source, const QString &runtimeRoot, const QString &titleId,
                         const pack::Progress &progress = {}, std::atomic_bool *cancel = nullptr,
-                        bool replaceInstalled = true);
+                        bool replaceInstalled = true, bool bundledMods = false);
 InstalledPackList installedPacks(const QString &runtimeRoot, const QString &titleId);
 // Moves one installed language variant to a backup with its original EDAT filename.
 QString removeInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName,

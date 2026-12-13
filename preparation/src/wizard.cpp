@@ -238,6 +238,7 @@ class Wizard final : public QWidget {
     QPushButton *vsDownload{}, *recheckSystem{}, *containerSetup{};
     QPushButton *macChooseSources{}, *macDependenciesInstall{};
     QPushButton* questionStudio{};
+    QPushButton* modManager{};
     QPushButton* downloadKeysButton{};
     QPushButton* downloadUpdateButton{};
     QLabel* updateHint{};
@@ -377,7 +378,7 @@ class Wizard final : public QWidget {
                     return QFileInfo(candidate).absoluteFilePath();
         return {};
     }
-    void openQuestionStudio() {
+    void openQuestionStudio(bool mods = false) {
         const auto program = questionStudioExe();
         if (program.isEmpty()) return;
         QProcess studio;
@@ -392,6 +393,7 @@ class Wizard final : public QWidget {
             args << "--studio";
         else if (QFileInfo(gameExe()).isFile())
             args << "--game-dir" << QDir::toNativeSeparators(gameDir());
+        if (mods) args << "--show-mods";
         studio.setArguments(args);
         studio.setWorkingDirectory(QFileInfo(program).absolutePath());
         if (!studio.startDetached()) {
@@ -508,6 +510,7 @@ class Wizard final : public QWidget {
             T("Set up the build tools and local build dependencies in Advanced options."));
         addToSteam->setVisible(ready && linuxHost && !steam::accountConfigDirs().isEmpty());
         questionStudio->setVisible(!questionStudioExe().isEmpty());
+        modManager->setVisible(!questionStudioExe().isEmpty());
         prepare->setVisible(!ready);
         upscaler.setVisible(!ready);
         installUpscalerButton->setVisible(ready && QFileInfo(nativeWorker()).isExecutable());
@@ -1638,6 +1641,8 @@ public:
         questionStudio = button(*actions, T("Question Studio"), [this] { openQuestionStudio(); });
         questionStudio->setToolTip(T("Write your own questions and install them as a quiz pack for this game."));
         questionStudio->hide();
+        modManager = button(*actions, T("Mods"), [this] { openQuestionStudio(true); });
+        modManager->hide();
         addToSteam = button(*actions, T("Add to Steam"), [this] { addSteamShortcut(); });
         addToSteam->hide();
         openGame = button(*actions, T("Open game folder"), [this] {

@@ -47,6 +47,22 @@ class UiTest final : public QObject {
         QCoreApplication::setApplicationName("UiTests");
         QStandardPaths::setTestModeEnabled(true);
     }
+    void quizTvMessagesShipInEveryInterfaceLanguage() {
+        for (const auto &language : Localization::languages()) {
+            if (language.first == "pl")
+                continue; // Source language; no separate QM.
+            QTranslator catalog;
+            QVERIFY2(catalog.load(":/i18n/studio_" + language.first + ".qm"), qPrintable(language.first));
+            QVERIFY(!catalog.translate("Main", "Usuń obrazek").isEmpty());
+            QVERIFY(!catalog.translate("Document", "Przypisz cztery obrazki odpowiedzi.").isEmpty());
+            QVERIFY(catalog.translate("Document", "Lista poprawnych odpowiedzi musi zawierać correct_index.")
+                        .contains("correct_index"));
+            QVERIFY(catalog.translate("BuzzImport", "Zaimportowano %1 pytań z obrazkami w odpowiedziach.")
+                        .contains("%1"));
+            QVERIFY(catalog.translate("PackBuilder", "Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.")
+                        .contains("%1"));
+        }
+    }
     void interfaceLanguageFollowsTheSystemAndIsRemembered() {
         QCOMPARE(Localization::defaultLanguage(QLocale(QLocale::Polish)), QString("pl"));
         QCOMPARE(Localization::defaultLanguage(QLocale(QLocale::English)), QString("en"));
@@ -227,6 +243,96 @@ class UiTest final : public QObject {
         QVERIFY(controller.saveFile(QUrl::fromLocalFile(path)));
         QCOMPARE(studio::loadDocument(path).document.roundPlans(), expected);
     }
+    void choosesBuiltInRoundsAndNarrator() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        auto *round = find<QComboBox>(window, "questionRound");
+        QVERIFY(round);
+        for (const auto *name : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply",
+                                 "Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
+            const int index = round->findData(QString(name));
+            QVERIFY(index > 0);
+            round->activated(index);
+            QCOMPARE(controller.current()["round_type"].toString(), QString(name));
+            if (QString(name) == "PointStealer")
+                QCOMPARE(controller.current()["answer_images"].toList().size(), 4);
+            controller.undo();
+            QVERIFY(controller.current()["round_type"].toString().isEmpty());
+        }
+        round->activated(round->findData("TopRank"));
+        QCOMPARE(controller.mediaNeeds()["rounds"].toStringList(), QStringList{"TopRank"});
+        auto *setup = find<QPushButton>(window, "mediaSetupButton");
+        QVERIFY(setup);
+        setup->click();
+        auto *media = find<QCheckBox>(window, "buildMediaSetup");
+        QVERIFY(media && media->isChecked());
+        auto *lines = find<QPushButton>(window, "hostScripts");
+        QVERIFY(lines && lines->isEnabled());
+        QTimer::singleShot(0, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            auto *line = find<QLineEdit>(*dialog, "hostLineTopRank");
+            dialog->reject();
+            QVERIFY(line && line->text().size() > 15);
+        });
+        lines->click();
+        auto *narrator = find<QComboBox>(window, "roundNarration");
+        QVERIFY(narrator);
+        QCOMPARE(narrator->count(), 2);
+        QCOMPARE(narrator->itemData(1).toString(), QString("omnivoice"));
+        auto *device = find<QPushButton>(window, "omniVoiceDevice");
+        QVERIFY(device);
+        if (!device->isHidden()) {
+            for (bool accept : {true, false}) {
+                QTimer::singleShot(0, [&] {
+                    auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                    if (!dialog) return;
+                    auto *choices = find<QComboBox>(*dialog, "voiceDeviceChoice");
+                    if (!choices) { dialog->reject(); return; }
+                    choices->setCurrentIndex(accept ? 1 : 0);
+                    dialog->done(accept ? QDialog::Accepted : QDialog::Rejected);
+                    QCOMPARE(choices->itemData(0).toString(), QString("cpu"));
+                    QCOMPARE(choices->itemData(1).toString(), QString("gpu"));
+                    for (int i : {0, 1}) QVERIFY(choices->itemText(i).contains("GB"));
+                });
+                device->click();
+                QCOMPARE(device->property("device").toString(), QString("gpu"));
+            }
+        }
+    }
+    void editsMultipleAndPictureAnswers() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        auto *a = find<QCheckBox>(window, "correctAnswer0");
+        auto *b = find<QCheckBox>(window, "correctAnswer1");
+        QVERIFY(a && b && a->isChecked());
+        b->click();
+        QCOMPARE(controller.current()["correct_indices"].toList().size(), 2);
+        QVERIFY(a->isChecked() && b->isChecked());
+        a->click();
+        QCOMPARE(controller.current()["correct_index"].toInt(), 1);
+        QVERIFY(!controller.current().contains("correct_indices"));
+        b->click(); // The last correct answer cannot be removed.
+        QVERIFY(b->isChecked());
+        QTemporaryDir temp;
+        const auto file = temp.filePath("answer.png");
+        QImage image(12, 12, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(file));
+        controller.updateCurrent({{"answer_images", QStringList{file, file, file, file}}});
+        for (int i = 0; i < 4; ++i) {
+            auto *picture = window.findChild<QPushButton *>(QString("answerPicture%1").arg(i));
+            QVERIFY(picture && !picture->icon().isNull());
+        }
+        a->click(); // Picture answers always select a single correct slot.
+        QVERIFY(a->isChecked() && !b->isChecked());
+        controller.undo();
+        QVERIFY(!a->isChecked() && b->isChecked());
+    }
     void opensOptionalOmniVoiceInTheQuestionLanguage() {
         QSettings().remove("omnivoice");
         Localization localization(nullptr, "en");
@@ -265,6 +371,10 @@ class UiTest final : public QObject {
                 QVERIFY(confirmation->informativeText().contains(item));
             QVERIFY(confirmation->informativeText().contains("noncommercial"));
             QVERIFY(confirmation->informativeText().contains("audio_tokenizer/LICENSE"));
+            QStringList devices;
+            for (auto *b : confirmation->buttons())
+                if (b->text().contains("GB")) devices << b->text().section(' ', 0, 0);
+            QVERIFY(devices.contains("CPU") && devices.contains("GPU"));
             QCOMPARE(confirmation->defaultButton()->text(), QString("Cancel"));
             QCOMPARE(confirmation->escapeButton(), confirmation->defaultButton());
             QVERIFY(!progress->isVisible());
@@ -616,6 +726,9 @@ class UiTest final : public QObject {
         find<QCheckBox>(*build, "automaticPackNumber")->setChecked(false);
         find<QSpinBox>(*build, "buildPackNumber")->setValue(415);
         find<QCheckBox>(*build, "buildAdvanced")->setChecked(true);
+        QVERIFY(!find<QCheckBox>(*build, "buildQuizTvRoundMedia")->isChecked());
+        find<QCheckBox>(*build, "buildQuizTvRoundMedia")->setChecked(true);
+        find<QLineEdit>(*build, "buildQuizTvSource")->setText("example-quiz-tv.iso");
         find<QSpinBox>(*build, "buildCategoryBase")->setValue(732);
         QVERIFY(build->height() <= window.height() - 48);
         auto *counter = find<QPushButton>(*build, "reviewBuildIssues");
@@ -669,6 +782,8 @@ class UiTest final : public QObject {
         QCOMPARE(find<QSpinBox>(*build, "buildPackNumber")->value(), 415);
         QCOMPARE(find<QSpinBox>(*build, "buildCategoryBase")->value(), 732);
         QVERIFY(find<QCheckBox>(*build, "buildAdvanced")->isChecked());
+        QVERIFY(find<QCheckBox>(*build, "buildQuizTvRoundMedia")->isChecked());
+        QCOMPARE(find<QLineEdit>(*build, "buildQuizTvSource")->text(), QStringLiteral("example-quiz-tv.iso"));
         counter = find<QPushButton>(*build, "reviewBuildIssues");
         QTRY_VERIFY(counter->isVisible());
         QCOMPARE(counter->text(), QString("Needs fixes: 1"));

@@ -1,4 +1,6 @@
 #include "controller.h"
+#include "omnivoice.h"
+#include "mods.h"
 #include "localization.h"
 #include "main_window.h"
 #include <QFile>
@@ -24,7 +26,7 @@ static QString uiLanguageOverride(const QStringList &args) {
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         const QByteArray mode(argv[i]);
-        if ((mode == "--build" || mode == "--install-pack") && i + 1 < argc) {
+        if ((mode == "--install-omnivoice" || mode == "--build" || mode == "--install-pack" || mode == "--mods") && i + 1 < argc) {
             // QImageReader's SVG plugin needs a font database, including in CLI builds.
 #ifndef Q_OS_WIN
             if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && qEnvironmentVariableIsEmpty("DISPLAY") &&
@@ -40,10 +42,36 @@ int main(int argc, char **argv) {
                 const int at = args.indexOf(key);
                 return at >= 0 && at + 1 < args.size() ? args[at + 1] : fallback;
             };
+            if (mode == "--install-omnivoice") {
+                const auto result = studio::installOmniVoice(args[i+1], std::atomic_bool(false), [](int) {});
+                const QJsonObject response{{"ok", result.ok()}, {"error", result.error}, {"python", result.path},
+                                           {"backend", studio::managedOmniVoiceBackend()}};
+                const auto data = QJsonDocument(response).toJson();
+                std::fwrite(data.constData(), 1, size_t(data.size()), stdout);
+                return result.ok() ? 0 : 1;
+            }
+            if (mode == "--mods") {
+                QJsonObject response;
+                const auto action = args[i+1], root = option("--runtime"), path = option("--file");
+                try {
+                    if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));
+                    else {
+                        if (action == "install") studio::mods::install(root, path);
+                        else if (action == "uninstall") studio::mods::uninstall(root, option("--id"));
+                        else if (action == "enable" || action == "disable") studio::mods::enable(root, option("--id"), action=="enable");
+                        else if (action != "list") throw std::runtime_error("unknown mod command");
+                        response["mods"] = studio::mods::list(root);
+                    }
+                    response["ok"] = true;
+                } catch (const std::exception &e) { response["error"] = QString::fromUtf8(e.what()); }
+                const auto data = QJsonDocument(response).toJson();
+                std::fwrite(data.constData(), 1, size_t(data.size()), stdout);
+                return response["ok"].toBool() ? 0 : 1;
+            }
             studio::BuildResult result;
             if (mode == "--install-pack")
                 result =
-                    studio::installPack(args[i + 1], option("--runtime"), option("--title-id", "BCES00647"));
+                    studio::installPack(args[i + 1], option("--runtime"), option("--title-id", "BCES00647"), {}, nullptr, true, args.contains("--with-mods"));
             else {
                 const auto loaded = studio::loadDocument(args[i + 1], option("--language"));
                 if (!loaded.ok())
@@ -63,6 +91,14 @@ int main(int argc, char **argv) {
                                    500 + (request.number - 101) * 100)))
                             .toInt();
                     request.runtimeRoot = option("--runtime");
+                    request.includeClassicMedia = args.contains("--classic-round-media");
+                    request.introVoice = option("--intro-voice");
+                    request.narrateMissing = args.contains("--narrate-missing");
+                    request.classicSource = option("--classic-source");
+                    request.splitMods = args.contains("--split-mods");
+                    request.modIds = option("--addons").split(',', Qt::SkipEmptyParts);
+                    request.quizTvSource = option("--quiztv");
+                    request.includeQuizTvRoundMedia = args.contains("--quiztv-round-media");
                     request.titleId = option("--title-id", "BCES00647");
                     request.install = args.contains("--install");
                     result = studio::buildPack(request);
@@ -155,6 +191,8 @@ int main(int argc, char **argv) {
         window.openProjectLanguages();
     if (args.contains("--show-categories")) // After --open has loaded the project.
         QTimer::singleShot(600, &window, [&window] { window.openPackCategories(); });
+    if (args.contains("--show-mods"))
+        window.openMods();
     if (args.contains("--show-build"))
         window.openBuild();
     const int shot = args.indexOf("--screenshot");

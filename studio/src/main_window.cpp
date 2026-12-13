@@ -1,3 +1,6 @@
+#include "classic_media.h"
+#include "omnivoice.h"
+#include "mods.h"
 #include "main_window.h"
 #include "controller.h"
 #include "import_wizard.h"
@@ -38,10 +41,10 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPlainTextEdit>
+#include <QStorageInfo>
 #include <QProgressBar>
 #include <QProcess>
 #include <QPushButton>
-#include <QRadioButton>
 #include <QScrollArea>
 #include <QSet>
 #include <QSettings>
@@ -338,6 +341,7 @@ class PreviewWidget final : public QWidget {
         p.drawText(textRect, Qt::TextWordWrap, text);
         qreal y = used.bottom() + 18;
         const auto answers = q["answers"].toList();
+        const auto pictures = q["answer_images"].toList();
         const qreal answerHeight = 50, gap = 10;
         const qreal answersTop = area.bottom() - 4 * answerHeight - 3 * gap;
         const auto image = q["image"].toString();
@@ -363,6 +367,11 @@ class PreviewWidget final : public QWidget {
             p.fillPath(path, answerColors[i].darker(360));
             p.setPen(answerColors[i]);
             p.drawPath(path);
+            if (!pictures.value(i).toString().isEmpty()) {
+                const auto icon = QIcon(pictures.value(i).toString());
+                icon.paint(&p, box.adjusted(8, 3, -8, -3).toRect(), Qt::AlignCenter);
+                continue;
+            }
             p.setPen(QColor("#F5F3FF"));
             p.drawText(box.adjusted(16, 0, -16, 0), Qt::AlignVCenter | Qt::TextWordWrap,
                        answers.value(i).toString());
@@ -516,6 +525,8 @@ void MainWindow::buildUi() {
     busyDisabled.clear();
     answerEdits.clear();
     correctButtons.clear();
+    answerPictures.clear();
+    removeAnswerPictures.clear();
     answerRows.clear();
     auto *root = new QWidget;
     root->setObjectName("root");
@@ -599,6 +610,7 @@ QWidget *MainWindow::buildHeader() {
     connect(buildButton, &QPushButton::clicked, this, &MainWindow::openBuild);
     auto *more = button(QStringLiteral("···"));
     auto *menu = new QMenu(more);
+    menu->addAction(T("Mods…"), this, &MainWindow::openMods);
     auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::openBuild);
     menu->addAction(P("Zarządzaj zainstalowanymi paczkami…"), this, &MainWindow::openInstalledPacks)
         ->setObjectName("manageInstalledPacks");
@@ -963,11 +975,33 @@ QWidget *MainWindow::buildEditor() {
     });
     subRow->addWidget(subCombo, 1);
     form->addLayout(subRow);
+    roundCombo = new QComboBox;
+    roundCombo->setObjectName("questionRound");
+    roundCombo->addItem(T("Automatycznie"), QString());
+    for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower",
+                             "Globetrotter", "Rollover", "Virus", "PicturePerfect"})
+        roundCombo->addItem(studio::pack::classicTitle(type, i18n.language()), QString(type));
+    connect(roundCombo, &QComboBox::activated, this, [this](int i) {
+        commitEdits();
+        studio.updateCurrent({{"round_type", roundCombo->itemData(i)}});
+    });
+    subRow->addWidget(roundCombo);
+    factExplanation = new QLineEdit;
+    factExplanation->setPlaceholderText(T("Wyjaśnienie po odpowiedzi"));
+    connect(factExplanation, &QLineEdit::editingFinished, this, [this] {
+        if (loading) return;
+        const auto mode = current()["round_type"].toString();
+        if (mode == "Globetrotter" || mode == "Rollover")
+            studio.updateCurrent({{"topic", factExplanation->text()}});
+        else if (mode == "FactOrFiction")
+            studio.updateCurrent({{"explanation", factExplanation->text()}});
+    });
+    form->addWidget(factExplanation);
     auto *answersHead = new QHBoxLayout;
     answersHead->addWidget(label(T("ODPOWIEDZI"), "caption"), 1);
-    answersHead->addWidget(label(T("Zaznacz poprawną"), "faint"));
+    answerHint = label({}, "faint");
+    answersHead->addWidget(answerHint);
     form->addLayout(answersHead);
-    auto *correctGroup = new QButtonGroup(body);
     for (int i = 0; i < 4; ++i) {
         auto *row = new QFrame;
         row->setObjectName("answer");
@@ -990,12 +1024,43 @@ QWidget *MainWindow::buildEditor() {
                 studio.updateCurrent({{"answer_index", i}, {"answer_text", edit->text()}});
         });
         line->addWidget(edit, 1);
-        auto *radio = new QRadioButton;
-        radio->setToolTip(T("Poprawna odpowiedź"));
-        correctGroup->addButton(radio, i);
-        connect(radio, &QRadioButton::clicked, this, [this, i] {
+        auto *picture = button(T("+ obrazek"), "quiet");
+        picture->setObjectName(QString("answerPicture%1").arg(i));
+        picture->setIconSize(QSize(54, 32));
+        connect(picture, &QPushButton::clicked, this, [this, i] {
             commitEdits();
-            studio.updateCurrent({{"correct_index", i}});
+            const auto file = QFileDialog::getOpenFileName(this, T("Wybierz obrazek"), {},
+                                                           T("Obrazki (*.png *.jpg *.jpeg *.bmp *.gif)"));
+            if (!file.isEmpty())
+                studio.updateCurrent({{"answer_image_index", i}, {"answer_image", file}});
+        });
+        line->addWidget(picture);
+        answerPictures << picture;
+        auto *removePicture = button(QStringLiteral("×"), "quiet");
+        removePicture->setToolTip(T("Usuń obrazek"));
+        connect(removePicture, &QPushButton::clicked, this, [this, i] {
+            commitEdits();
+            studio.updateCurrent({{"answer_image_index", i}, {"answer_image", QString()}});
+        });
+        line->addWidget(removePicture);
+        removeAnswerPictures << removePicture;
+        auto *radio = new QCheckBox;
+        radio->setObjectName(QString("correctAnswer%1").arg(i));
+        radio->setToolTip(T("Poprawna odpowiedź"));
+        connect(radio, &QCheckBox::clicked, this, [this, i](bool on) {
+            commitEdits();
+            const auto q = current();
+            int mask = 1 << q["correct_index"].toInt();
+            for (const auto &v : q["correct_indices"].toList())
+                mask |= 1 << v.toInt();
+            mask = on ? mask | (1 << i) : mask & ~(1 << i);
+            if (on && (!q["answer_images"].toList().isEmpty() ||
+                       (!q["round_type"].toString().isEmpty() && q["round_type"] != "AllThatApply")))
+                mask = 1 << i;
+            if (mask)
+                studio.updateCurrent({{"correct_mask", mask}});
+            else
+                correctButtons[i]->setChecked(true);
         });
         line->addWidget(radio);
         answerEdits << edit;
@@ -1153,6 +1218,14 @@ QWidget *MainWindow::buildEditor() {
     emptyCol->addStretch();
     editorPages->addWidget(emptyState);
     col->addWidget(editorPages, 1);
+    mediaSetupButton = button(T("Zapowiedzi, muzyka i głosy pytań…"), "quiet");
+    mediaSetupButton->setObjectName("mediaSetupButton");
+    col->addWidget(mediaSetupButton);
+    connect(mediaSetupButton, &QPushButton::clicked, this, [this] {
+        openBuild();
+        for (auto *setup : findChildren<QCheckBox *>("buildMediaSetup"))
+            if (setup->isVisible()) setup->setChecked(true);
+    });
     warningBar = new QFrame;
     warningBar->setObjectName("warningBar");
     warningBar->setFixedHeight(44);
@@ -1278,6 +1351,7 @@ void MainWindow::refreshContent() {
     if (needsMedia)
         recoverMediaButton->setText(studio.hasRecoverableSourceMedia() ? T("Odzyskaj media z gry")
                                                                       : T("Pytania wymagające mediów"));
+    mediaSetupButton->setVisible(studio.totalCount() > 0);
     buildButton->setEnabled(!studio.busy() && studio.totalCount() > 0);
     refreshFilterButtons();
     refreshHistory();
@@ -1316,13 +1390,39 @@ void MainWindow::refreshSelection() {
     if (questionText->toPlainText() != question)
         questionText->setPlainText(question);
     const auto answers = q["answers"].toList();
+    const bool rank = q["round_type"] == "TopRank";
+    const bool fact = q["round_type"] == "FactOrFiction";
+    const bool binary = fact || q["round_type"] == "HigherLower";
+    const auto kind = q["round_type"].toString();
+    roundCombo->setCurrentIndex(std::max(0, roundCombo->findData(kind)));
+    const bool choice = kind == "Globetrotter" || kind == "Rollover";
+    const bool reveal = kind == "Virus" || kind == "PicturePerfect";
+    factExplanation->setVisible(fact || choice);
+    factExplanation->setPlaceholderText(fact ? T("Wyjaśnienie po odpowiedzi") :
+        kind == "Globetrotter" ? T("Kraj lub miasto") : T("Kategoria"));
+    factExplanation->setText(q[choice ? "topic" : "explanation"].toString());
+    answerHint->setText(choice || reveal ? studio::pack::classicTitle(kind, i18n.language()) : rank ? T("Top Rank – ustaw poprawną kolejność")
+                             : fact ? T("Fact or Fiction – wybierz jedną odpowiedź")
+                             : binary ? T("Higher Lower – A po lewej, B po prawej")
+                                      : T("Zaznacz wszystkie poprawne odpowiedzi"));
     for (int i = 0; i < 4; ++i) {
         const auto text = answers.value(i).toString();
         if (answerEdits[i]->text() != text)
             answerEdits[i]->setText(text);
-        const bool correct = q["correct_index"].toInt() == i;
+        const auto indices = q["correct_indices"].toList();
+        const bool correct = q["correct_index"].toInt() == i || indices.contains(i);
+        answerRows[i]->setVisible(!binary || i < 2);
+        answerPictures[i]->setVisible(!rank && !binary && !choice && !reveal);
+        correctButtons[i]->setVisible(!rank);
+        answerEdits[i]->setToolTip(rank ? T("Top Rank – wpisz odpowiedzi w poprawnej kolejności.")
+                                         : q["explanation"].toString());
         correctButtons[i]->setChecked(correct);
-        answerRows[i]->setProperty("correct", correct);
+        const auto path = q["answer_images"].toList().value(i).toString();
+        answerPictures[i]->setIcon(path.isEmpty() ? QIcon() : QIcon(path));
+        answerPictures[i]->setText(path.isEmpty() ? T("+ obrazek") : QString());
+        answerPictures[i]->setToolTip(path.isEmpty() ? T("Wybierz obrazek") : path);
+        removeAnswerPictures[i]->setVisible(!path.isEmpty());
+        answerRows[i]->setProperty("correct", !rank && correct);
         restyle(answerRows[i]);
     }
     // Quiz World subjects, then the project's own.
@@ -1432,6 +1532,7 @@ void MainWindow::refreshBusy() {
     overlayCancel->setVisible(studio.buildActive() || recovering);
     for (auto *b : busyDisabled)
         b->setEnabled(!busy);
+    mediaSetupButton->setEnabled(!busy);
     buildButton->setEnabled(!busy && studio.totalCount() > 0);
     editorPages->setEnabled(!busy);
     refreshHistory();
@@ -1558,7 +1659,13 @@ void MainWindow::openImportWizard(const QString &sourcePath, bool preferAppend) 
         }
         studio.recoverSourceMedia(language, true);
     });
-    connect(wizard, &ImportWizard::buildPackRequested, this, &MainWindow::openBuild);
+    connect(wizard, &ImportWizard::buildPackRequested, this, [this] {
+        const auto needs = studio.mediaNeeds();
+        if (needs["missing"].toInt() || !needs["rounds"].toStringList().isEmpty())
+            mediaSetupButton->click();
+        else
+            openBuild();
+    });
     showDialog(wizard);
 }
 
@@ -2513,6 +2620,18 @@ void MainWindow::openRoundPlans() {
     list->setFocus();
 }
 
+static QString voiceLicenseText() {
+    const auto V = [](const char *text) { return QCoreApplication::translate("OmniVoice", text); };
+    return V("Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.")
+        .toHtmlEscaped() + QStringLiteral(
+        " <a href=\"https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/README.md#license\">OmniVoice</a>"
+        " · <a href=\"https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE\">Higgs Audio 2</a>");
+}
+
+static QString voiceDeviceSize(const QString &device) {
+    return device.toUpper() + " ≈ " + QLocale().toString(device == "cpu" ? 7.3 : 11.5, 'f', 1) + " GB";
+}
+
 void MainWindow::openOmniVoice() {
     if (studio.busy())
         return;
@@ -2548,10 +2667,7 @@ void MainWindow::openOmniVoice() {
     setup->setWordWrap(true);
     form->insertRow(0, install, setup);
 
-    const auto licenseText = V("Wagi OmniVoice są przeznaczone do użytku niekomercyjnego. Tokenizer Higgs Audio 2 ma osobną licencję.")
-        .toHtmlEscaped() + QStringLiteral(
-        " <a href=\"https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/README.md#license\">OmniVoice</a>"
-        " · <a href=\"https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE\">Higgs Audio 2</a>");
+    const auto licenseText = voiceLicenseText();
     auto *licenseNotice = label(licenseText + "<br>" +
         V("Klonuj tylko głosy, na których klonowanie masz zgodę.").toHtmlEscaped(), "muted");
     licenseNotice->setTextFormat(Qt::RichText);
@@ -2651,7 +2767,7 @@ void MainWindow::openOmniVoice() {
         close->setVisible(!*work);
     };
     connect(python, &QLineEdit::textChanged, dialog, update);
-    const auto startInstall = [=] {
+    const auto startInstall = [=](const QString &device) {
         *work = *installing = true;
         stopInstall->store(false);
         const auto step = std::make_shared<std::atomic_int>(0);
@@ -2703,8 +2819,8 @@ void MainWindow::openOmniVoice() {
             }
             update();
         });
-        watcher->setFuture(QtConcurrent::run([stopInstall, step] {
-            return studio::installOmniVoice(*stopInstall, [step](int stage) { step->store(stage); });
+        watcher->setFuture(QtConcurrent::run([stopInstall, step, device] {
+            return studio::installOmniVoice(device, *stopInstall, [step](int stage) { step->store(stage); });
         }));
     };
     connect(install, &QPushButton::clicked, dialog, [=] {
@@ -2720,13 +2836,14 @@ void MainWindow::openOmniVoice() {
             "</p><p>" + V("W zależności od karty graficznej instalator może też pobrać pakiety CUDA lub ROCm.").toHtmlEscaped() +
             "</p><p>" + licenseText + "</p>");
         auto *cancelSetup = confirmation->addButton(T("Anuluj"), QMessageBox::RejectRole);
-        auto *proceed = confirmation->addButton(V("Zainstaluj OmniVoice"), QMessageBox::AcceptRole);
+        auto *cpu = confirmation->addButton(voiceDeviceSize("cpu"), QMessageBox::AcceptRole);
+        auto *gpu = confirmation->addButton(voiceDeviceSize("gpu"), QMessageBox::AcceptRole);
         confirmation->setDefaultButton(cancelSetup);
         confirmation->setEscapeButton(cancelSetup);
         confirmation->setAttribute(Qt::WA_DeleteOnClose);
         connect(confirmation, &QMessageBox::buttonClicked, dialog, [=](QAbstractButton *chosen) {
-            if (chosen == proceed)
-                startInstall();
+            if (chosen == cpu || chosen == gpu)
+                startInstall(chosen == cpu ? "cpu" : "gpu");
         });
         confirmation->open();
     });
@@ -2977,6 +3094,95 @@ void MainWindow::openTts() {
     showDialog(dialog);
 }
 
+void MainWindow::openMods() {
+    modsDialog(this, studio.buildSettings()["runtimeRoot"].toString())->open();
+}
+
+QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
+    auto *dialog = new QDialog(parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(T("Mods"));
+    dialog->resize(760, 420);
+    auto *col = new QVBoxLayout(dialog);
+    auto *root = pathRow(col, P("Środowisko gry (runtime)"), "modsRuntime", [dialog](QLineEdit *edit) {
+        const auto folder = QFileDialog::getExistingDirectory(dialog, "Runtime", edit->text());
+        if (!folder.isEmpty())
+            edit->setText(folder);
+    });
+    root->setText(runtime);
+    auto *list = new QListWidget;
+    col->addWidget(list);
+    auto *status = label({}, "muted");
+    status->setWordWrap(true);
+    col->addWidget(status);
+    auto *actions = new QHBoxLayout;
+    col->addLayout(actions);
+    const auto refresh = [=] {
+        list->clear();
+        try {
+            for (auto entry : studio::mods::list(root->text())) {
+                const auto mod = entry.toObject();
+                auto *item = new QListWidgetItem(
+                    (mod["enabled"].toBool() ? T("Enabled") : T("Disabled")) + "   " +
+                    mod["name"].toString() + "   " + mod["version"].toString() + "   " +
+                    mod["language"].toString("all") + "   ·   " + mod["id"].toString() + "\n" +
+                    mod["rounds"].toVariant().toStringList().join(", "), list);
+                item->setData(Qt::UserRole, mod);
+            }
+            status->setText(T("Restart the game after changes. Disabling a mod also hides packs that require it."));
+        } catch (const std::exception &e) {
+            status->setText(QString::fromUtf8(e.what()));
+        }
+    };
+    connect(root, &QLineEdit::textChanged, dialog, refresh);
+    const auto action = [=](QString text, std::function<void()> run) {
+        auto *b = button(text);
+        actions->addWidget(b);
+        connect(b, &QPushButton::clicked, dialog, [=] {
+            try {
+                run();
+                refresh();
+            } catch (const std::exception &e) {
+                QMessageBox::warning(dialog, "Mods", QString::fromUtf8(e.what()));
+            }
+        });
+    };
+    for (bool folder : {false, true})
+        action(folder ? T("Install folder…") : T("Install .buzzmod…"), [=] {
+            const auto path = folder ? QFileDialog::getExistingDirectory(dialog, "Mods")
+                                     : QFileDialog::getOpenFileName(dialog, "Mods", {}, "BuzzMod (*.buzzmod)");
+            if (!path.isEmpty() && QMessageBox::question(dialog, "Mods",
+                    T("Mods run Lua code and may replace installed files. Install only from a trusted source. Continue?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+                studio::mods::install(root->text(), path);
+        });
+    action(T("Enable / disable"), [=] {
+        if (auto *item = list->currentItem()) {
+            const auto mod = item->data(Qt::UserRole).toJsonObject();
+            studio::mods::enable(root->text(), mod["id"].toString(), !mod["enabled"].toBool());
+        }
+    });
+    action(T("Uninstall"), [=] {
+        if (auto *item = list->currentItem()) {
+            const auto id = item->data(Qt::UserRole).toJsonObject()["id"].toString();
+            if (QMessageBox::question(dialog, "Mods", T("Remove all language versions of %1?").arg(id),
+                                      QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+                studio::mods::uninstall(root->text(), id);
+        }
+    });
+    action(T("Split old pack…"), [=] {
+        const auto path = QFileDialog::getOpenFileName(dialog, "Studio", {}, "EDAT (*.edat)");
+        if (path.isEmpty()) return;
+        const auto out = QFileDialog::getExistingDirectory(dialog, T("Choose an empty export folder"));
+        if (out.isEmpty()) return;
+        if (!QDir(out).isEmpty()) throw std::runtime_error("Choose an empty export folder");
+        const auto result = studio::mods::split(path, out, {});
+        QMessageBox::information(dialog, "Mods", result + "\n" + out + "/mods");
+    });
+    refresh();
+    return dialog;
+}
+
 void MainWindow::openBuild() {
     commitEdits();
     if (studio.busy() || studio.totalCount() == 0)
@@ -3141,12 +3347,279 @@ void MainWindow::openBuild() {
     auto *ffmpeg = pathRow(advancedCol, P("Silnik mediów (FFmpeg)"), "buildFfmpeg",
                            browseFile(P("Wybierz FFmpeg"), {}));
     ffmpeg->setText(values["ffmpeg"].toString());
-    advancedBox->hide();
-    connect(advanced, &QCheckBox::toggled, dialog, [dialog, advancedBox](bool on) {
-        advancedBox->setVisible(on);
+    const auto needs = studio.mediaNeeds();
+    const auto modes = needs["rounds"].toStringList();
+    const auto lang = studio.packLanguage();
+    const bool hasTv = modes.contains("AllThatApply") || modes.contains("PointStealer");
+    const bool hasClassic = std::any_of(modes.cbegin(), modes.cend(), [](const QString &type) {
+        return type != "AllThatApply" && type != "PointStealer";
+    });
+    auto *mediaToggle = new QCheckBox(T("Głosy i multimedia · %1 rund · %2 pytań bez nagrania")
+                                        .arg(modes.size()).arg(needs["missing"].toInt()));
+    mediaToggle->setObjectName("buildMediaSetup");
+    col->insertWidget(col->indexOf(advanced), mediaToggle);
+    auto *mediaScroll = new QScrollArea;
+    mediaScroll->setWidgetResizable(true);
+    mediaScroll->setFrameShape(QFrame::NoFrame);
+    mediaScroll->setMaximumHeight(220);
+    auto *mediaBox = new QWidget;
+    auto *mediaCol = new QVBoxLayout(mediaBox);
+    mediaCol->setContentsMargins(0, 0, 10, 0);
+    mediaScroll->setWidget(mediaBox);
+    mediaScroll->hide();
+    col->insertWidget(col->indexOf(advanced), mediaScroll);
+    connect(mediaToggle, &QCheckBox::toggled, dialog, [=](bool on) {
+        if (on) advanced->setChecked(false);
+        mediaScroll->setVisible(on);
         dialog->adjustSize();
     });
-    col->addWidget(advancedBox);
+    connect(advanced, &QCheckBox::toggled, dialog, [=](bool on) {
+        if (on) mediaToggle->setChecked(false);
+    });
+    auto *state = label({}, "muted");
+    state->setWordWrap(true);
+    state->setObjectName("roundMediaStatus");
+    mediaCol->addWidget(state);
+    auto *voice = new QComboBox;
+    voice->setObjectName("roundNarration");
+    voice->addItem(T("Wbudowane zapowiedzi rund"), QString());
+    voice->addItem(T("OmniVoice · zapowiedzi w języku pytań") + " (" + lang + ")", "omnivoice");
+    const auto voiceKey = "build/introVoice/" + lang;
+    if (!modes.isEmpty())
+        voice->setCurrentIndex(std::max(0, voice->findData(values.value("introVoice", QSettings().value(voiceKey)))));
+    voice->setEnabled(!modes.isEmpty());
+    auto *speechRow = new QHBoxLayout;
+    speechRow->addWidget(voice, 1);
+    auto *editLines = button(T("Teksty zapowiedzi…"));
+    editLines->setObjectName("hostScripts");
+    editLines->setEnabled(!modes.isEmpty());
+    speechRow->addWidget(editLines);
+    mediaCol->addLayout(speechRow);
+    auto *questions = new QCheckBox(T("OmniVoice · wygeneruj tylko brakujące nagrania pytań"));
+    questions->setObjectName("narrateMissing");
+    questions->setEnabled(needs["missing"].toInt() > 0);
+    questions->setChecked(questions->isEnabled() && values["narrateMissing"].toBool());
+    mediaCol->addWidget(questions);
+    const auto currentPython = studio::omniVoicePython();
+    const auto managed = studio::managedOmniVoicePython();
+    const auto backend = studio::managedOmniVoiceBackend();
+    const QString activeDevice = managed.isEmpty() || managed != currentPython || backend.isEmpty()
+                                 ? QString() : backend == "cpu" ? "cpu" : "gpu";
+    const auto deviceName = [](const QString &id) {
+        return id == "gpu" ? QStringLiteral("GPU · NVIDIA CUDA / AMD ROCm") : QStringLiteral("CPU");
+    };
+    auto *deviceButton = button({}, "quiet");
+    deviceButton->setObjectName("omniVoiceDevice");
+    deviceButton->setVisible(studio::canInstallOmniVoice() && (currentPython.isEmpty() || currentPython == managed));
+    mediaCol->addWidget(deviceButton, 0, Qt::AlignLeft);
+    const auto showDevice = [=](const QString &id) {
+        deviceButton->setText("OmniVoice · " + (id.isEmpty() ? QString("CPU / GPU") : deviceName(id)) + "…");
+        deviceButton->setProperty("device", id);
+    };
+    showDevice(values.value("voiceDevice", activeDevice).toString());
+    const auto chooseDevice = [=] {
+        QDialog chooser(dialog);
+        chooser.setObjectName("omniVoiceSetup");
+        chooser.setWindowTitle("OmniVoice · CPU / GPU");
+        chooser.setFixedWidth(530);
+        auto *layout = new QVBoxLayout(&chooser);
+        auto *description = label(T("Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.").arg(QLocale().toString(3.27, 'f', 2)));
+        description->setWordWrap(true);
+        layout->addWidget(description);
+        layout->addWidget(label(voiceDeviceSize("cpu") + "    ·    " + voiceDeviceSize("gpu") + " (NVIDIA CUDA)"));
+        auto *terms = label(voiceLicenseText(), "muted");
+        terms->setWordWrap(true);
+        terms->setOpenExternalLinks(true);
+        layout->addWidget(terms);
+        auto *devices = new QComboBox;
+        devices->setObjectName("voiceDeviceChoice");
+        for (const QString &id : {QString("cpu"), QString("gpu")}) {
+            const auto size = QLocale().toString(id == "cpu" ? 7.3 : 11.5, 'f', 1);
+            devices->addItem(deviceName(id) + "   ≈ " + size + " GB" + (activeDevice == id ? "   ✓" : ""), id);
+        }
+        devices->setCurrentIndex(std::max(0, devices->findData(deviceButton->property("device"))));
+        layout->addWidget(devices);
+        auto *note = label(T("Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego."), "muted");
+        note->setWordWrap(true);
+        layout->addWidget(note);
+        const QStorageInfo disk(QDir::homePath());
+        if (disk.isValid() && disk.isReady())
+            layout->addWidget(label(T("Wolne miejsce na %1 · %2 GB").arg(disk.rootPath(),
+                QLocale().toString(disk.bytesAvailable() / 1e9, 'f', 1)), "muted"));
+        auto *actions = new QDialogButtonBox(QDialogButtonBox::Cancel);
+        auto *use = actions->addButton(T("Użyj przy generowaniu"), QDialogButtonBox::AcceptRole);
+        use->setObjectName("acceptVoiceDevice");
+        connect(actions, &QDialogButtonBox::accepted, &chooser, &QDialog::accept);
+        connect(actions, &QDialogButtonBox::rejected, &chooser, &QDialog::reject);
+        layout->addWidget(actions);
+        if (chooser.exec() != QDialog::Accepted) return false;
+        showDevice(devices->currentData().toString());
+        return true;
+    };
+    connect(deviceButton, &QPushButton::clicked, dialog, chooseDevice);
+    auto *profile = button(T("Dodaj próbkę głosu dla języka %1…").arg(lang), "quiet");
+    profile->setObjectName("hostVoiceProfile");
+    mediaCol->addWidget(profile, 0, Qt::AlignLeft);
+    auto *splitMods = new QCheckBox(T("Korzystaj z opcjonalnych modów audio i wideo"));
+    splitMods->setChecked(values.value("splitMods", true).toBool());
+    auto *modActions = new QHBoxLayout;
+    modActions->addWidget(splitMods, 1);
+    auto *manageMods = button(T("Mods…"));
+    manageMods->setObjectName("mediaMods");
+    modActions->addWidget(manageMods);
+    mediaCol->addLayout(modActions);
+    auto *roundMedia = new QCheckBox(P("Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)"));
+    roundMedia->setObjectName("buildQuizTvRoundMedia");
+    roundMedia->setChecked(values["quizTvRoundMedia"].toBool());
+    mediaCol->addWidget(roundMedia);
+    auto *tvBox = new QWidget;
+    auto *tvLayout = new QVBoxLayout(tvBox);
+    tvLayout->setContentsMargins(0, 0, 0, 0);
+    mediaCol->addWidget(tvBox);
+    tvBox->setVisible(hasTv);
+    auto *quizTv = pathRow(tvLayout, "Buzz! Quiz TV (ISO / GLOBALSCRIPTS.PAK)", "buildQuizTvSource",
+                           browseFile("Buzz! Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)"));
+    quizTv->setText(reviewOptions.isEmpty() && !needs["tv"].toString().isEmpty()
+                    ? needs["tv"].toString() : values["quizTvSource"].toString());
+    auto *legacyMedia = new QCheckBox(T("Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod"));
+    legacyMedia->setObjectName("buildClassicMedia");
+    legacyMedia->setChecked(values["classicMedia"].toBool());
+    mediaCol->addWidget(legacyMedia);
+    auto *classicBox = new QWidget;
+    auto *classicLayout = new QVBoxLayout(classicBox);
+    classicLayout->setContentsMargins(0, 0, 0, 0);
+    mediaCol->addWidget(classicBox);
+    classicBox->setVisible(hasClassic);
+    auto *classicPath = pathRow(classicLayout, T("Brakujące źródło klasycznych rund (ISO)"), "buildClassicSource",
+                                browseFile("Buzz!", "ISO (*.iso *.ISO)"));
+    classicPath->setText(values.value("classicSource", needs["classic"]).toString());
+    roundMedia->setVisible(hasTv);
+    legacyMedia->setVisible(hasClassic);
+    const auto refreshMedia = [=] {
+        QStringList status;
+        if (!modes.isEmpty()) status << T("Dyski i muzyka Quiz World są wbudowane.");
+        const auto modStatus = [&](const QString &id) {
+            if (runtime->text().isEmpty()) return T("wybierz runtime");
+            const auto base = QDir(runtime->text()).filePath("mods/" + id);
+            if (!QFileInfo(base + "." + lang + ".buzzmod").isFile() && !QFileInfo(base + ".all.buzzmod").isFile())
+                return T("brak dodatku");
+            return QFileInfo::exists(base + "/disabled") ? T("wyłączony") : T("zainstalowany");
+        };
+        if (hasTv) status << "Quiz TV · " + modStatus("buzz.quiz-tv.media");
+        if (hasClassic) status << T("Klasyczne rundy · ") + modStatus("buzz.classic-rounds.media");
+        status << (studio::omniVoicePython().isEmpty() ? T("OmniVoice wymaga instalacji.") : T("OmniVoice gotowy."));
+        status << (studio::omniVoiceProfile(lang).ready() ? T("Zapisano próbkę głosu.")
+                   : T("Studio poszuka głosu w PACK0100 dla języka %1.").arg(lang));
+        state->setText(status.join("  "));
+    };
+    connect(runtime, &QLineEdit::textChanged, dialog, refreshMedia);
+    refreshMedia();
+    connect(manageMods, &QPushButton::clicked, dialog, [=] {
+        auto *manager = modsDialog(dialog, runtime->text());
+        connect(manager, &QDialog::finished, dialog, [=] {
+            runtime->setText(manager->findChild<QLineEdit *>("modsRuntime")->text());
+            refreshMedia();
+        });
+        manager->open();
+    });
+    connect(profile, &QPushButton::clicked, dialog, [=] {
+        const auto path = QFileDialog::getOpenFileName(dialog, T("Próbka głosu"), {}, "Audio (*.wav *.mp3 *.flac *.rsf *.ogg)");
+        if (path.isEmpty()) return;
+        const auto text = QInputDialog::getMultiLineText(dialog, lang, T("Dokładny tekst nagrania"));
+        if (text.trimmed().isEmpty()) return;
+        const auto result = studio::saveOmniVoiceProfile(lang, {path, text});
+        if (!result.ok()) QMessageBox::warning(dialog, "OmniVoice", result.error);
+        refreshMedia();
+    });
+    const auto lineKey = "build/hostLines/" + lang;
+    dialog->setProperty("hostLines", values.value("hostLines", QSettings().value(lineKey)));
+    connect(editLines, &QPushButton::clicked, dialog, [=] {
+        QDialog editor(dialog);
+        editor.setWindowTitle(T("Teksty prowadzącego · %1").arg(lang));
+        editor.setMinimumWidth(580);
+        auto *form = new QFormLayout(&editor);
+        auto lines = dialog->property("hostLines").toMap();
+        QMap<QString, QLineEdit *> fields;
+        for (const auto &mode : modes) {
+            auto *field = new QLineEdit(lines.value(mode, studio::pack::hostIntroduction(mode, lang)).toString());
+            field->setObjectName("hostLine" + mode);
+            fields.insert(mode, field);
+            form->addRow(studio::pack::classicTitle(mode, lang), field);
+        }
+        auto *reset = button(T("Wygeneruj teksty od nowa"));
+        form->addRow(reset);
+        connect(reset, &QPushButton::clicked, &editor, [=] {
+            for (const auto &mode : modes) fields[mode]->setText(studio::pack::hostIntroduction(mode, lang));
+        });
+        auto *actions = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+        form->addRow(actions);
+        connect(actions, &QDialogButtonBox::accepted, &editor, &QDialog::accept);
+        connect(actions, &QDialogButtonBox::rejected, &editor, &QDialog::reject);
+        if (!editor.exec()) return;
+        for (const auto &mode : modes) {
+            const auto line = fields[mode]->text().trimmed();
+            if (line.isEmpty() || line == studio::pack::hostIntroduction(mode, lang)) lines.remove(mode);
+            else lines[mode] = line;
+        }
+        dialog->setProperty("hostLines", lines);
+        QSettings().setValue(lineKey, lines);
+        voice->setCurrentIndex(1);
+    });
+    const auto updateVoice = [=] {
+        const bool original = !voice->currentIndex();
+        for (auto *widget : {roundMedia, legacyMedia, splitMods}) widget->setEnabled(original);
+        tvBox->setEnabled(original);
+        classicBox->setEnabled(original);
+        manageMods->setEnabled(original);
+    };
+    connect(voice, &QComboBox::currentIndexChanged, dialog, updateVoice);
+    updateVoice();
+    auto *addons = new QLineEdit(values["addons"].toString());
+    addons->setPlaceholderText(T("Additional round mod IDs, separated by commas"));
+    auto *addonRow = new QHBoxLayout;
+    addonRow->addWidget(addons);
+    auto *chooseMod = button(T("Mods…"));
+    addonRow->addWidget(chooseMod);
+    advancedCol->addLayout(addonRow);
+    connect(chooseMod, &QPushButton::clicked, dialog, [=] {
+        try {
+            QStringList choices;
+            for (const auto &row : studio::mods::list(runtime->text())) {
+                const auto mod = row.toObject();
+                const auto id = mod["id"].toString();
+                const auto lang = mod["language"].toString("all");
+                if (!mod["enabled"].toBool() || mod["rounds"].toArray().isEmpty() ||
+                    (lang != "all" && lang != studio.packLanguage()) ||
+                    id == "buzz.quiz-tv" || id == "buzz.classic-rounds")
+                    continue; // Built-ins follow the questions automatically.
+                choices << id + "  ·  " + mod["name"].toString();
+            }
+            if (choices.isEmpty()) {
+                QMessageBox::information(dialog, T("Mods"), T("No extra round mods available for this language."));
+                return;
+            }
+            const auto selected = QInputDialog::getItem(dialog, T("Mods"), T("Add a round mod"), choices, 0, false);
+            const auto id = selected.section("  ·  ", 0, 0);
+            auto ids = addons->text().split(',', Qt::SkipEmptyParts);
+            if (!id.isEmpty() && !ids.contains(id)) {
+                ids << id;
+                addons->setText(ids.join(','));
+            }
+        } catch (const std::exception &e) {
+            QMessageBox::warning(dialog, "Mods", QString::fromUtf8(e.what()));
+        }
+    });
+    auto *advancedScroll = new QScrollArea;
+    advancedScroll->setWidgetResizable(true);
+    advancedScroll->setFrameShape(QFrame::NoFrame);
+    advancedScroll->setWidget(advancedBox);
+    advancedScroll->setMaximumHeight(165);
+    advancedScroll->hide();
+    connect(advanced, &QCheckBox::toggled, dialog, [dialog, advancedScroll](bool on) {
+        advancedScroll->setVisible(on);
+        dialog->adjustSize();
+    });
+    col->addWidget(advancedScroll);
     connect(number, &QSpinBox::valueChanged, base, [automatic, base](int value) {
         if (!automatic->isChecked() && value >= 101 && value <= 105)
             base->setValue(500 + (value - 101) * 100);
@@ -3225,6 +3698,11 @@ void MainWindow::openBuild() {
                            {"categoryBase", base->value()},
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
+                           {"splitMods", splitMods->isChecked()}, {"classicSource", classicPath->text()},
+                           {"voiceDevice", deviceButton->property("device")}, {"hostLines", dialog->property("hostLines")}, {"narrateMissing", questions->isChecked()},
+                           {"mediaSetup", mediaToggle->isChecked()}, {"addons", addons->text()},
+                           {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isEnabled() && roundMedia->isChecked()},
+                           {"introVoice", voice->currentData()}, {"classicMedia", legacyMedia->isEnabled() && legacyMedia->isChecked()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true},
                            {"automaticNumber", automatic->isChecked()},
                            {"saveCopy", saveCopy->isChecked()}, {"install", installInGame->isChecked()}};
@@ -3260,17 +3738,60 @@ void MainWindow::openBuild() {
             : std::optional<bool>(false);
         if (!replace.has_value())
             return;
-        if (ffmpeg->text().isEmpty() && studio.packNeedsFfmpeg()) {
+        const bool synth = voice->currentIndex() || questions->isChecked();
+        if (roundMedia->isEnabled() && roundMedia->isChecked() && hasTv && !QFileInfo::exists(quizTv->text())) {
+            mediaToggle->setChecked(true);
+            browseFile("Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)")(quizTv);
+            if (!QFileInfo::exists(quizTv->text())) return;
+        }
+        if (legacyMedia->isEnabled() && legacyMedia->isChecked() && hasClassic && !QFileInfo::exists(classicPath->text())) {
+            mediaToggle->setChecked(true);
+            browseFile("Buzz!", "ISO (*.iso *.ISO)")(classicPath);
+            if (!QFileInfo::exists(classicPath->text())) return;
+        }
+        if (synth && currentPython.isEmpty()) {
+            if (!studio::canInstallOmniVoice()) {
+                QMessageBox::warning(dialog, "OmniVoice", T("Instalacja automatyczna wymaga Windows lub Linux x86-64."));
+                return;
+            }
+            if (deviceButton->property("device").toString().isEmpty() && !chooseDevice()) return;
+        }
+        const auto device = deviceButton->property("device").toString();
+        const bool setup = synth && !device.isEmpty() && device != activeDevice;
+        // The managed environment includes FFmpeg.
+        if (!setup && ffmpeg->text().isEmpty() && (studio.packNeedsFfmpeg() || synth ||
+            roundMedia->isChecked() || legacyMedia->isChecked())) {
             if (studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg())
                 return;
             ffmpeg->setText(studio::configuredMediaFfmpeg());
         }
         auto options = readOptions();
+        if (!hasTv) options["quizTvRoundMedia"] = false;
+        if (!hasClassic) options["classicMedia"] = false;
+        if (synth && !studio::omniVoiceProfile(lang).ready()) {
+            bool available = false;
+            const QStringList roots{QFileInfo(templatePath->text()).absolutePath(),
+                                    QDir(runtime->text()).filePath("disc/PS3_GAME/USRDIR/PACK0100")};
+            for (const auto &root : roots)
+                for (const auto &file : QDir(root).entryList({"*PACK0100.PAK"}, QDir::Files))
+                    available |= studio::mediaLanguageRank(lang, file.left(3)) > 0;
+            if (!available && !studio::mediaLanguageRank(lang, QFileInfo(templatePath->text()).fileName().left(3))) {
+                mediaToggle->setChecked(true);
+                if (QMessageBox::question(dialog, "OmniVoice",
+                        T("Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?").arg(lang)) != QMessageBox::Yes)
+                    return;
+                profile->click();
+                if (!studio::omniVoiceProfile(lang).ready()) return;
+            }
+        }
+        if (setup) options["installOmniVoice"] = device;
         options["replaceInstalled"] = *replace;
         dialog->accept();
+        if (!modes.isEmpty()) QSettings().setValue(voiceKey, voice->currentData());
         studio.buildPack(options, install);
     });
     advanced->setChecked(values["advanced"].toBool());
+    mediaToggle->setChecked(values["mediaSetup"].toBool() || (voice->currentIndex() > 0 && !advanced->isChecked()));
     showDialog(dialog);
 }
 
@@ -3492,6 +4013,8 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
                        "muted");
     note->setWordWrap(true);
     col->addWidget(note);
+    auto *bundled = new QCheckBox(T("I trust the bundled Lua scripts. Install accompanying mods."));
+    col->addWidget(bundled);
     auto *installWarning = label({}, "installWarning");
     installWarning->setWordWrap(true);
     col->addWidget(installWarning);
@@ -3514,7 +4037,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
         if (!replace.has_value())
             return;
         dialog->accept();
-        studio.installPack(QUrl::fromLocalFile(source), runtime->text(), title->currentText(), *replace);
+        studio.installPack(QUrl::fromLocalFile(source), runtime->text(), title->currentText(), *replace, bundled->isChecked());
     });
     buttons->addWidget(cancel);
     buttons->addWidget(install);

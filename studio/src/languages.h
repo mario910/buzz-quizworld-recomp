@@ -5,6 +5,9 @@
 
 namespace studio {
 QString languageCode(const QString &value);
+int mediaLanguageRank(const QString &requested, const QString &available);
+QStringList mediaLanguageFolders(const QString &requested);
+QString legacyLanguageCode(const QString &folder);
 QString languageName(const QString &code);
 QString preferredLanguage(const QStringList &available);
 QVariantList languageChoices(const QStringList &codes = {});

@@ -50,9 +50,78 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #include <imgui_impl_sdl2.h>
 #endif
 #include <imgui.h>
+#include "round_caption.h"
+#include "mod_catalog.h"
+#include "round_caption_mesh.h"
 #ifdef BUZZ_EXPERIMENTAL_VULKAN
 #include <imgui_impl_vulkan.h>
 #endif
+namespace buzz_caption {
+inline void draw(const Frame& frame){
+    static std::string last;
+    static Mesh mesh;
+    if(frame.title.empty())return;
+    if(last!=frame.title){
+        last=frame.title;
+        if(!mesh.build(last)){mesh={};reject(last);return;}
+    }
+    if(frame.seconds<1.17f || frame.seconds>=5.96f || mesh.front.empty())return;
+    // The title first slides in below the upright icon. Clear the screen
+    // as the disc tips back, before the diagonal lettering flies in.
+    const bool upright=frame.seconds<2.55f;
+    const auto size=ImGui::GetIO().DisplaySize;
+    float fit=std::min(size.x/1280,size.y/720);
+    float t=std::clamp((frame.seconds-2.1f)/1.35f,0.f,1.f);
+    // The retail disc leaves before the voice stream finishes.
+    float leave=std::clamp((frame.seconds-5.45f)/.51f,0.f,1.f);
+    float fly=(1-t)*(1-t)+leave*leave;
+    float yaw=.19f+.87f*fly,roll=.31f+.3f*fly;
+    float scale=std::min(810.f/mesh.width,124.f/mesh.height);
+    if(upright)scale=std::min(540.f/mesh.width,67.f/mesh.height);
+    float depth=mesh.height*scale*(upright?.16f:.32f);
+    // Place the baseline on the lower half of the 16:9 disc shot.
+    // Rotate the solid about its centre, then dolly it into the frame.
+    auto project=[&](Point p,float z){
+        float x=(p.x-mesh.width*.5f)*scale,y=(p.y-mesh.top-mesh.height*.5f)*scale;
+        if(upright){
+            float enter=std::max(0.f,(1.65f-frame.seconds)/.48f);
+            float exit=std::max(0.f,(frame.seconds-2.17f)/.38f);
+            return ImVec2(size.x*.5f+fit*(x+z*.2f),
+                          size.y*.5f+fit*(y+z*.7f+235+185*(enter*enter+exit*exit)));
+        }
+        float u=x*cosf(yaw)+z*sinf(yaw),v=y+z*.63f;
+        float k=fit*1500/(1500+x*sinf(yaw)+z+fly*900);
+        return ImVec2(size.x*.5f+k*(u*cosf(roll)+v*sinf(roll)+fly*1700),
+                      size.y*.5f+fit*38+k*(v*cosf(roll)-u*sinf(roll)-fly*560));
+    };
+    auto* out=ImGui::GetBackgroundDrawList();
+    const auto uv=ImGui::GetFontTexUvWhitePixel();
+    auto quad=[&](ImVec2 a,ImVec2 b,ImVec2 c,ImVec2 d,ImU32 col){
+        out->PrimReserve(6,4);
+        out->PrimQuadUV(a,b,c,d,uv,uv,uv,uv,col);
+    };
+    for(const auto& f:mesh.front)
+        quad(project(f.a,depth),project(f.b,depth),project(f.c,depth),project(f.d,depth),IM_COL32(10,12,22,255));
+    for(auto e:mesh.outline){
+        auto a=project(e.a,0),b=project(e.b,0);
+        auto c=project(e.b,depth),d=project(e.a,depth);
+        float dx=b.x-a.x,dy=b.y-a.y;
+        float light=std::abs(dy)/(std::hypot(dx,dy)+.01f);
+        int l=int(27+light*50);
+        quad(a,b,c,d,IM_COL32(l,l+4,l+12,255));
+    }
+    for(auto e:mesh.outline)
+        out->AddLine(project(e.a,0),project(e.b,0),IM_COL32(35,42,63,255),fit*6);
+    for(auto e:mesh.outline)
+        out->AddLine(project(e.a,0),project(e.b,0),IM_COL32(154,165,184,255),fit*3);
+    for(const auto& f:mesh.front){
+        float v=(f.a.y-mesh.top)/mesh.height;
+        int l=int(255-46*v+18*std::max(0.f,1-std::abs(v-.6f)*8));
+        quad(project(f.a,0),project(f.b,0),project(f.c,0),project(f.d,0),IM_COL32(l,l,std::min(l+5,255),255));
+    }
+}
+}
+
 // The in-game XMB sends MENU_OPEN, DRAWING_BEGIN on opening and DRAWING_END,
 // MENU_CLOSE on closing, to every registered sysutil callback. Buzz handles
 // only DRAWING_BEGIN/END (it pauses); the menu pair is sent as hardware would.
@@ -772,6 +841,40 @@ float menu_scale(float height) {
     }
     return ui_scale;
 }
+void draw_addons(float ui, ImVec2 p, float width){
+    if(buzz_mods::catalog.empty())return;
+    static std::string error;
+    ImGui::SetCursorScreenPos(ImVec2(p.x+width-148*ui,p.y+12*ui));
+    if(ImGui::Button("ADD-ONS",ImVec2(130*ui,38*ui)))ImGui::OpenPopup("Add-ons");
+    ImGui::SetNextWindowSizeConstraints(ImVec2(360*ui,0),ImVec2(650*ui,500*ui));
+    if(!ImGui::BeginPopup("Add-ons"))return;
+    ImGui::TextDisabled("Changes apply on restart");
+    for(const auto& [id,mod]:buzz_mods::catalog){
+        ImGui::PushID(id.c_str());
+        const auto root=buzz_mods::folder(id);
+        std::error_code ec;
+        bool enabled=!std::filesystem::exists(root/"disabled",ec);
+        if(ImGui::Checkbox(mod.name.c_str(),&enabled)){
+            if(enabled)std::filesystem::remove(root/"disabled",ec);
+            else if(!(std::ofstream(root/"disabled")<<"1"))error="Could not disable "+id;
+            if(ec)error=ec.message();
+        }
+        ImGui::TextDisabled("%s   %s   %s",id.c_str(),mod.version.c_str(),mod.active?"active":"inactive");
+        for(const auto& opt:mod.settings){
+            auto path=root/("setting-"+opt.key);
+            bool value=opt.value;
+            std::ifstream f(path);
+            if(f)value=f.get()=='1';
+            f.close();
+            if(ImGui::Checkbox(opt.label.c_str(),&value) && !(std::ofstream(path)<<int(value)))
+                error="Could not save "+opt.key;
+        }
+        ImGui::Separator();
+        ImGui::PopID();
+    }
+    ImGui::TextUnformatted(error.c_str());
+    ImGui::EndPopup();
+}
 // Touch: a drag scrolls the list under the finger instead of pressing the
 // row it started on. ImGui scrolls only by wheel or scrollbar by itself.
 bool touch_dragged(){
@@ -869,6 +972,7 @@ void draw_menu() {
     if(menu.tab()==buzz_pc::MenuTab::phones)phone_status=buzz_phone::host().status();
     ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+(header-ImGui::GetFontSize())*.5f));
     ImGui::TextUnformatted(menu.page()==buzz_pc::MenuPage::trophies?"BUZZ!  /  TROPHIES":mobile_ui?"BUZZ!  /  SETTINGS":"BUZZ!  /  PC SETTINGS");
+    draw_addons(ui,p,available.x);
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+header+14*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
     // handset navigation. No ImGui tab-bar focus or keyboard-only shortcuts.
@@ -1176,6 +1280,8 @@ void draw(const ps3_host_overlay_frame* frame) {
     const bool show_performance=buzz_pc_performance_overlay_enabled();
     if(!show_performance)performance_sample.reset();
     const bool show_hints=button_hints_visible();
+    buzz_caption::available=true;
+    const auto caption=buzz_caption::snapshot();
 #ifdef BUZZ_PC_TROPHIES
     const auto now=menu_ticks();
     const auto* trophy=trophy_toast.update(buzz_trophies::progress,now);
@@ -1183,10 +1289,11 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     constexpr bool show_trophy=false;
 #endif
-    if(!menu.open()&&!show_performance&&!show_hints&&!show_trophy)return;
-    if(!initialized&&!init(*frame)){release_resources();failed=true;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+    if(!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty())return;
+    if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
     const auto draw_widgets=[&]{
         ImGui::NewFrame();
+        buzz_caption::draw(caption);
         if(menu.open())draw_menu();
         if(show_hints)draw_button_hints(*frame);
         if(show_performance)draw_performance(*frame);

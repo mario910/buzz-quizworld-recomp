@@ -107,3 +107,23 @@ Both use the BSD 2-Clause license, copyright (c) 2021 Billy Laws.
 Their complete license is included in the Android application's assets as
 `licenses/libadrenotools.txt`. Imported GPU drivers are separate packages
 and retain their respective licenses.
+
+## Synthetic round announcements
+
+The separate audio bank in port/voices/rounds.adpcm contains 234 synthetic
+announcements for nine rounds. BuzzRecomp contributors used voice design in
+[k2-fsa OmniVoice](https://huggingface.co/k2-fsa/OmniVoice#license)
+(checkpoint 3fc979d1cd72492cd679c5ac2611e0d7ac047ba1) on the localized
+scripts in studio/src/classic_media.cpp. The first synthesized line in each
+locale supplied the voice for the other eight. No game recordings or model
+weights are included in this bank. Processing includes level adjustment
+and encoding as mono 24 kHz IMA ADPCM.
+
+The authors identify the model as CC BY-NC and do not specify a separate
+output license. This project distributes the bank for noncommercial use
+with attribution. To the extent the contributors hold rights in the bank,
+they offer it under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+Retain this credit and indicate changes. The MIT license for the source code
+does not cover this asset. To omit the recordings from an executable,
+configure the port with -DBUZZ_ROUND_VOICES=OFF. Omit the bank itself
+from any source distribution that cannot include noncommercial material.

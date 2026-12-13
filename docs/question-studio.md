@@ -1,5 +1,7 @@
 # Buzz! Question Studio
 
+See [Mods and separate round exports](mods.md) for installing, creating and migrating extensions.
+
 Native C++17 / Qt Widgets desktop editor for Windows and Linux. Version 0.3 adds
 native Quiz World EDAT building and installation, using the selected content language.
 It builds independently of the game, PS3 SDK and generated game code, and uses
@@ -136,8 +138,12 @@ uses additional temporary disk space. Quiz World exports question videos at
   Use **With music** to see all questions that use a music clip, including
   questions still waiting for recovery. **Play** beside music, narration or
   video opens a player in Studio. Previews of RSF and WEM use FFmpeg.
-  Multiple correct text answers can become one correct combination. Picture
-  answers and questions without a usable answer set are skipped with a count.
+  Quiz TV questions with four text answers keep all their correct choices.
+  Four-picture questions with one correct picture keep their answer order and
+  picture-sheet references. Other unsupported answer sets (such as a mix of
+  text and pictures) are skipped and counted in the import summary. See
+  [Authoring Quiz TV question types](#authoring-quiz-tv-question-types) for
+  editing, recovering missing images and playing these questions in a pack.
 - PS3 sources are read in place without unpacking the whole disc or package:
   - Decrypted disc images (`.iso`) of Quiz TV, Quiz World, Brain of..., and The Ultimate Music Quiz: every
     `PS3_GAME/USRDIR/PACKnnnn/<LANG>PACKnnnn.PAK` in the chosen language is
@@ -335,6 +341,9 @@ pack's usual question count for that round. Some rounds can end early under
 their normal rules. Each mode needs at least one round.
 **Restore defaults** resets the selected mode. Studio saves the plans in the
 project and uses them when building an `.edat` pack.
+The four-player **Play a pack** menu uses the game's shared pack design
+instead of that embedded round list. Editing the list does not force a
+particular first round in this menu.
 
 ## Project format
 
@@ -596,6 +605,142 @@ v7 byte-for-byte. Linux also built a real KiP WEM/image sample with system FFmpe
 A background/muted game boot opened the new pack from the test runtime. Full
 round progression with players/buzzers has not been retested for this generated
 pack; earlier v7 gameplay verification is not a new Studio gameplay test.
+
+## Nine built-in multiplayer rounds
+
+Use the round selector next to the subcategory to choose a question type.
+Automatic selection recognizes multiple answers and sets of four pictures.
+For Top Rank, enter answers in the correct order. Fact or Fiction accepts
+two answers and an optional explanation. Higher Lower uses a single image
+with the A and B choices side by side. These rounds use the same compatible
+Quiz World template as ordinary questions.
+
+### Globetrotter, Rollover, Virus and Picture Perfect
+
+Each question needs four answers and one correct choice. Keep ordinary text
+questions in each subject for the finale and Picture Perfect trivia.
+
+* For **Globetrotter**, enter the country or city in the field below the
+  selector. Use several destinations per subject to let players choose.
+* For **Rollover**, enter the topic players see when picking a category.
+  An empty field uses the category name. Both choice rounds use text cards.
+* For **Virus** and **Picture Perfect**, add one image to the question.
+  Studio creates 12 intermediate frames plus the final picture. Large sets
+  may require separate packs because the image sheet has a frame limit.
+  Use an image with recognisable details at different resolutions.
+
+Mega Quiz locations use the country names from the source language table.
+Master Quiz and Brain of the World picture records with mode 7 or 15 select
+Virus or Picture Perfect. Recover the images before building. Shared PSP
+text questions can supply Rollover and the ordinary plan in the same pack.
+Explicit Rollover questions replace that shared deck.
+
+## Authoring Quiz TV question types
+
+For an **All That Apply** question, enter four answers and tick every correct
+one. To turn it back into an ordinary question, leave only one tick. At least
+one answer must stay selected.
+
+For **picture answers**, choose an image beside each of A–D, then select the
+one correct slot. The preview shows the four images; the × beside a thumbnail
+removes that image. Assign all four before building. Save or export a
+`.buzzproject` to carry the images with the project.
+If Quiz TV answer images were not decoded at import time or are missing on disk,
+use the bulk media recovery action with the original source available. It fills
+only missing answer slots and preserves any pictures you replaced yourself.
+
+Keep ordinary single-correct text questions in each subject too: the opening
+round and the finale need them. To play these rounds, rebuild the pack in
+Question Studio and install it in a matching recomp build. In
+**Play a game → Quiz Pack game**, select your pack
+by name (not **Play all packs**) and join with two to four buzzers. Point
+Builder comes first: ordinary questions there are expected. If every subject
+in the pack has multi-answer questions, round three is **All That Apply** and
+round four is **Stop the Clock** (**Zatrzymaj zegar** in Polish), using
+ordinary questions again.
+If every subject has picture-answer questions, round five is **Point Stealer**.
+With partial subject coverage the corresponding type is a candidate, not a
+guaranteed round. Final Countdown remains the finale.
+
+A Quiz TV All That Apply question stays in this round even when only one
+answer is correct. Reimport the disc or rebuild from the original project
+to recover these questions from older exports.
+
+In All That Apply, press each colour you want to select; press it again to
+deselect. When time runs out, each selected correct answer adds 100 points
+and each selected wrong answer subtracts 100. Unselected answers have no effect.
+Two correct choices and one wrong choice earn 100 points. A single wrong choice
+costs 100 points. In Point Stealer, press the
+red Buzz button while the correct picture is on screen. When asked whom to
+steal from, press the colour of the rival's lit podium on that same buzzer.
+If the native judgement selects a rival without awarding points, the
+built-in round transfers up to 300 points, limited to the rival's balance.
+The colours follow **studio seat order**, not scoreboard rank: blue, orange,
+green, yellow for seats one through four.
+
+**Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
+your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste
+the disc root). This source is optional for picture answers.
+To include the original round intro films and music, tick **Copy round videos
+and music from Quiz TV (local use only)**. It is unchecked by default.
+Build with FFmpeg and the matching language PAK available. Studio copies the
+original films, music and host lines to a .buzzmod file and mixes narration with the intro
+music for playback. The pack requests the Quiz TV
+theme music and plays the subject's intro film through Quiz World's movie player.
+If the stream fails or times out, the script requests the standard introduction.
+For a mixed pack, include ordinary questions with one correct answer and
+no pictures, movies or music in every subject for Final Countdown.
+Use a matching recomp build for the DLC media lookup. Keep packs containing
+retail recordings local.
+
+### Voices and media
+
+The import summary shows the new round types and questions without recordings.
+Use the recovery action for missing pictures, movies and music while the source
+is still available. Open **Build pack → Voices and media** from the summary,
+or **Intros, music and question voices** below the editor.
+
+- **Built-in round announcements** plays the synthetic male voice bundled
+  with the port during each of the five native round bumpers. The question
+  language selects the voice. British English uses the English set.
+  Rebuild older packs to store the exact locale. For packs without a locale,
+  the port matches the translated title, falls back to the base language for
+  regional variants and skips announcements if the language is ambiguous.
+  Playback requires no downloads, Python or additional game discs.
+  Original media and Studio-generated intro movies take priority. Review
+  [audio credits and terms](../THIRD_PARTY_NOTICES.md#synthetic-round-announcements)
+  before redistributing builds.
+- **Intro scripts** prepares a localized title and a short instruction for each
+  built-in round present in the project. You can edit them, or regenerate the
+  defaults. Saved edits and the intro voice selection are shared by projects
+  in that question language. The game language slot can be different.
+- **OmniVoice** uses a matching host sample and transcript from Quiz World.
+  If that language is unavailable, supply an authorized recording and its
+  exact transcript. On first use, choose CPU or GPU before generating.
+  Studio installs a private Python, libraries and the shared model (3.27 GB).
+  Measured Windows totals are about 7.3 GB for CPU, 11.5 GB for NVIDIA CUDA
+  and 15.4 GB for both. Allow extra space for downloads and temporary files.
+  Use the OmniVoice button to switch devices, or run
+  `BuzzQuestionStudio --install-omnivoice cpu` or `--install-omnivoice gpu`.
+  GPU setup checks the accelerator and reports failure without switching to CPU.
+  Playback needs no Python. Review the [model license](https://huggingface.co/k2-fsa/OmniVoice#license)
+  and permissions for any reference voice before sharing recordings.
+  No system voice is substituted. Switch project languages to build other variants.
+- **Fill missing question recordings only** is independent of the intro setting.
+  Studio keeps existing recordings, attempts supported source recovery, then
+  uses the narration override or the question text. Generated speech goes into
+  the exported pack. Studio caches the WAV files locally by language, reference
+  audio, transcript and script. The project keeps its original file references.
+- **Mods** opens the selected runtime’s manager. Studio suggests original
+  disc paths from the imported questions where possible. Select original
+  media export to extract a mod, then use **Build and install** to deploy
+  the pack and its bundled media. Leave original media off to use Quiz World
+  music without another game. See [round media and voice setup](mods.md).
+
+For command-line builds use `--intro-voice omnivoice` for round scripts and
+`--narrate-missing` for questions without recordings. Both switches are optional.
+Use `--classic-source PATH` with `--classic-round-media` to supply a missing
+classic disc path. Do not combine original intro export with generated intros.
 
 ## Dependencies
 

@@ -26,26 +26,23 @@ else()
     target_link_libraries(studio_core PRIVATE OpenSSL::Crypto)
 endif()
 target_include_directories(studio_core PUBLIC src)
-add_library(studio_build STATIC src/pack_format.h src/pack_codec.h src/pack_codec.cpp
-    src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp)
-target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui)
-add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp src/tts.h
-    src/omnivoice.cpp src/omnivoice.h src/omnivoice_runtime.cpp src/omnivoice_runtime.h
-    src/python_setup.cpp src/python_setup.h
-    src/media_upscale.cpp src/media_upscale.h
-    src/media_upscale_runtime.cpp src/media_upscale_runtime.h
+add_library(studio_build STATIC src/omnivoice.cpp src/omnivoice.h src/omnivoice_runtime.cpp src/omnivoice_runtime.h
+    src/python_setup.cpp src/python_setup.h src/tts.cpp src/tts.h src/pack_format.h src/pack_codec.h src/pack_codec.cpp
+    src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/mods.cpp src/mods.h src/classic_media.cpp src/classic_media.h)
+target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui PRIVATE Qt6::Network)
+qt_add_resources(studio_build studio_tts PREFIX "/tts"
+    BASE "resources" FILES resources/omnivoice.py)
+add_library(studio_app STATIC src/controller.cpp src/controller.h src/media_upscale.cpp src/media_upscale.h src/media_upscale_runtime.cpp src/media_upscale_runtime.h
     src/localization.cpp src/localization.h)
 file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
 qt_add_translation(studio_translations ${studio_catalogs})
 qt_add_resources(studio_app studio_translations PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${studio_translations})
-qt_add_resources(studio_app studio_tts PREFIX "/tts"
-    BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/omnivoice.py)
 qt_add_resources(studio_app studio_upscale PREFIX "/upscale"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/realbasicvsr.py)
 target_link_libraries(studio_app PUBLIC studio_build Qt6::Gui Qt6::Concurrent PRIVATE Qt6::Network)
 if(WIN32)
-    target_link_libraries(studio_app PRIVATE sapi ole32 dxgi)
+    target_link_libraries(studio_build PRIVATE sapi ole32 dxgi)
 endif()
 set(studio_ui src/main_window.cpp src/main_window.h src/import_wizard.cpp src/import_wizard.h
     src/media_preview.cpp src/media_preview.h src/media_upscale_dialog.cpp src/media_upscale_dialog.h)
@@ -83,7 +80,7 @@ if(BUILD_TESTING)
     add_executable(studio_builder_test tests/builder_test.cpp)
     target_link_libraries(studio_builder_test PRIVATE studio_build Qt6::Test ZLIB::ZLIBSTATIC)
     add_test(NAME studio-builder COMMAND studio_builder_test)
-    set_tests_properties(studio-builder PROPERTIES TIMEOUT 120)
+    set_tests_properties(studio-builder PROPERTIES TIMEOUT 300 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_executable(studio_ps2_media_test tests/ps2_media_test.cpp)
     target_link_libraries(studio_ps2_media_test PRIVATE studio_build Qt6::Test)
     add_test(NAME studio-ps2-media COMMAND studio_ps2_media_test)

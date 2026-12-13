@@ -149,7 +149,7 @@ class DocumentTest final : public QObject {
         QVERIFY(!result.ok());
         QVERIFY(result.document.questions.isEmpty());
     }
-    void importsQuizTvAndAdaptsMultipleAnswers() {
+    void importsQuizTvMultipleCorrectAnswers() {
         const auto path = QFINDTESTDATA("fixtures/native-quiztv.pak");
         QVERIFY(!path.isEmpty());
         auto result = studio::importBuzz(path);
@@ -162,14 +162,41 @@ class DocumentTest final : public QObject {
         QCOMPARE(q.correct, 0);
         QCOMPARE(q.subjectId, 235);
         QCOMPARE(q.categoryId, 237);
-        const auto &converted = result.document.questions[1];
-        QCOMPARE(converted.id, QString("buzz:1002:991:3"));
-        QCOMPARE(converted.answers[converted.correct], QString("A + B"));
-        QVERIFY(converted.text.endsWith("Wybierz pełny zestaw poprawnych odpowiedzi."));
-        QVERIFY(converted.problems().isEmpty());
+        // Quiz TV "all that apply": four answers, two correct, kept as they are.
+        const auto &multiple = result.document.questions[1];
+        QCOMPARE(multiple.id, QString("buzz:1002:991:3"));
+        QCOMPARE(multiple.answers, (QStringList{"A", "B", "C", "D"}));
+        QVERIFY(multiple.multipleCorrect());
+        QCOMPARE(multiple.correctMask, 0b0011);
+        QCOMPARE(multiple.correct, 0);
+        QCOMPARE(multiple.text, QString::fromUtf8("Która litera jest pierwsza?"));
+        QVERIFY(multiple.problems().isEmpty());
+        // Round trip through the project format.
+        auto document = result.document;
+        const auto reloaded = studio::parseJson(studio::serialize(document));
+        QVERIFY2(reloaded.ok(), qPrintable(reloaded.error));
+        QCOMPARE(reloaded.document.questions[1].correctMask, 0b0011);
+        // The picture-answer question has no picture sheet reference, so it is skipped.
         QCOMPARE(result.warnings.size(), 2);
-        QCOMPARE(result.warnings[0], studio::adaptedAnswersWarning(1));
-        QVERIFY(result.warnings[1].contains(QString::fromUtf8("Odpowiedzi obrazkowe: 1")));
+        QVERIFY(result.warnings[0].contains(QString::fromUtf8("Odpowiedzi obrazkowe: 1")));
+        QVERIFY(result.warnings[1].startsWith(QString::fromUtf8("Zaimportowano 1 pytań z kilkoma")));
+    }
+    void correctAnswerMasks() {
+        auto q = studio::newQuestion();
+        q.answers = QStringList{"A", "B", "C", "D"};
+        q.setCorrectAnswers(0b0100);
+        QVERIFY(!q.multipleCorrect());
+        QCOMPARE(q.correct, 2);
+        QCOMPARE(q.writtenAnswerOrder(), (QVector<int>{2, 0, 1, 3}));
+        q.setCorrectAnswers(0b1010);
+        QVERIFY(q.multipleCorrect());
+        QCOMPARE(q.correct, 1);
+        QVERIFY(q.isCorrect(3) && !q.isCorrect(0));
+        QCOMPARE(q.writtenAnswerOrder(), (QVector<int>{0, 1, 2, 3}));
+        const auto localized = q.localized();
+        QCOMPARE(localized["correct_indices"].toArray(), (QJsonArray{1, 3}));
+        q.setCorrectAnswers(0b0010);
+        QVERIFY(!q.localized().contains("correct_indices"));
     }
     void retainsAndEditsEveryKipLanguage() {
         auto q = validQuestion();

@@ -158,6 +158,8 @@ ImportWizard::ImportWizard(StudioController &studio, bool preferAppend,
     summary_ = textLabel();
     summaryNote_ = textLabel({}, "muted");
     mediaSummary_ = textLabel({}, "accent");
+    hostSummary_ = textLabel({}, "muted");
+    hostSummary_->setObjectName("hostSummary");
     mediaResult_ = textLabel({}, "accent");
     mediaResult_->hide();
     warningsLabel_ = textLabel(mainText("Uwagi importu"), "muted");
@@ -172,6 +174,7 @@ ImportWizard::ImportWizard(StudioController &studio, bool preferAppend,
     summaryColumn->addWidget(assignCategories_, 0, Qt::AlignLeft);
     connect(assignCategories_, &QPushButton::clicked, this, &ImportWizard::assignCategoriesRequested);
     summaryColumn->addWidget(mediaSummary_);
+    summaryColumn->addWidget(hostSummary_);
     summaryColumn->addWidget(mediaResult_);
     upscale_ = new QPushButton(studio::upscaleText("Popraw jakość mediów…"));
     upscale_->setObjectName("upscaleImportedMedia");
@@ -388,7 +391,7 @@ void ImportWizard::copyReport() const {
     if (!importError_.isEmpty()) {
         report << importError_;
     } else {
-        for (const auto &text : {summary_->text(), mediaSummary_->text(), mediaResult_->text(), warnings_->toPlainText()})
+        for (const auto &text : {summary_->text(), mediaSummary_->text(), hostSummary_->text(), mediaResult_->text(), warnings_->toPlainText()})
             if (!text.isEmpty())
                 report << text;
     }
@@ -466,6 +469,16 @@ void ImportWizard::updateMediaSummary() {
         text << tr("Pytania z brakującym klipem muzycznym: %1").arg(media.musicMissing);
     if (media.unavailable)
         text << tr("Pytania z brakującym lub nieobsługiwanym obrazem albo filmem: %1").arg(media.unavailable);
+    QStringList hints;
+    const auto needs = studio_.mediaNeeds(mediaLanguage(), true);
+    const auto rounds = needs["rounds"].toStringList();
+    if (!rounds.isEmpty())
+        hints << tr("Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.").arg(rounds.size());
+    if (needs["missing"].toInt())
+        hints << tr("Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.")
+                    .arg(needs["missing"].toInt());
+    hostSummary_->setText(hints.join('\n'));
+    hostSummary_->setVisible(!hints.isEmpty());
     mediaSummary_->setText(text.join('\n'));
     mediaSummary_->setVisible(!text.isEmpty());
 }

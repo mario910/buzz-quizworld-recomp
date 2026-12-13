@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Δεν βρέθηκε το φύλλο με τις εικόνες των απαντήσεων.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Εισαγόμενες ερωτήσεις με πολλές σωστές απαντήσεις: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Εισαγόμενες ερωτήσεις με εικόνες ως απαντήσεις: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Ερωτήσεις που παραλείφθηκαν (%1). Απαντήσεις με εικόνες: %2. Χωρίς σωστή απάντηση: %3. Πλήθος απαντήσεων εκτός 2–4: %4. Δεν ήταν δυνατό να σχηματιστούν τέσσερις διαφορετικές απαντήσεις: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Η μορφή buzzpack δεν υποστηρίζει πολλές σωστές απαντήσεις ή εικόνες ως απαντήσεις. Δημιουργήστε ένα πακέτο .edat στο Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Η λίστα σωστών απαντήσεων πρέπει να περιλαμβάνει το correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Επιλέξτε και τις τέσσερις εικόνες απαντήσεων.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Μια ερώτηση με εικόνες ως απαντήσεις πρέπει να έχει ακριβώς μία σωστή απάντηση.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Μια ερώτηση με εικόνες ως απαντήσεις δεν μπορεί να έχει και δική της εικόνα ή βίντεο.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Απαιτούνται τέσσερις εικόνες απαντήσεων.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Ερωτήσεις χωρίς κατηγορία παιχνιδιού: %1. Λείπει το αρχικό όνομα ή δεν υπάρχει χώρος για άλλες κατηγορίες.</translation>
@@ -367,6 +403,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Για τροποποιημένο πρόγραμμα γύρων απαιτείται πακέτο .edat. Δημιουργήστε το στο Studio.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Επιλέξτε εικόνα.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Επιλέξτε ερώτηση κειμένου.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Εισαγάγετε χώρα ή πόλη.</translation>
         </message>
     </context>
     <context>
@@ -700,6 +748,138 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Το Studio θα εγκαταστήσει την Python και τις βιβλιοθήκες. Το κοινό μοντέλο καταλαμβάνει %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Εκτιμήσεις για Windows. Η εγκατάσταση απαιτεί προσωρινά επιπλέον χώρο.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Διαθέσιμος χώρος στο %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Χρήση κατά τη δημιουργία</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Δεν βρέθηκε συμβατή GPU. Επιλέξτε CPU ή ελέγξτε το πρόγραμμα οδήγησης.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Η αυτόματη εγκατάσταση απαιτεί Windows ή Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Δεν βρέθηκε PACK0100 για %1. Προσθήκη δείγματος φωνής;</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Εισαγωγές, μουσική και φωνές…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Νέα δημιουργία κειμένων</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Κείμενα παρουσιαστή · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Ακριβής μεταγραφή</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Δείγμα φωνής</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Το Studio θα αναζητήσει φωνή για %1 στο PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Το δείγμα φωνής αποθηκεύτηκε.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Έτοιμο.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Απαιτείται εγκατάσταση.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Κλασικοί γύροι · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>εγκατεστημένη</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>ανενεργή</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>λείπει η προσθήκη</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>επιλέξτε περιβάλλον</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Οι δίσκοι και η μουσική του Quiz World περιλαμβάνονται.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Πηγή κλασικών γύρων που λείπει (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Εξαγωγή αρχικών πολυμέσων κλασικών γύρων ως προσθήκης</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Χρήση προαιρετικών προσθηκών ήχου και βίντεο</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Προσθήκη δείγματος φωνής για %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Μόνο για ερωτήσεις χωρίς ηχογράφηση</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Κείμενα εισαγωγών…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Εισαγωγές στη γλώσσα των ερωτήσεων</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ενσωματωμένες αναγγελίες γύρων</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Φωνές και πολυμέσα · Γύροι (%1) · Ερωτήσεις χωρίς φωνή (%2)</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Αφαίρεση εικόνας</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Επιλέξτε όλες τις σωστές απαντήσεις</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -1780,9 +1960,41 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Odliczanie finałowe</source>
             <translation>Τελική αντίστροφη μέτρηση</translation>
         </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Χώρα ή πόλη</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Κατηγορία</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Για τον τελικό, προσθέστε στην κατηγορία %1 ερωτήσεις με μία σωστή απάντηση, χωρίς εικόνες, βίντεο ή μουσική.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Το αρχείο %1 δεν βρέθηκε στο αντίγραφό σας του Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Ένα πακέτο μπορεί να περιέχει έως 85 ερωτήσεις με εικόνες ως απαντήσεις.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Οι εικόνες ως απαντήσεις απαιτούν τα σενάρια του γύρου από το αντίγραφό σας του Buzz! Quiz TV. Επιλέξτε εικόνα δίσκου, φάκελο αποσυμπιεσμένου δίσκου ή το αρχείο GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Δημιουργία φύλλου εικόνων απαντήσεων…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Το επιλεγμένο αντίγραφο του Buzz! Quiz TV δεν περιέχει τα σενάρια του γύρου Point Stealer.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
@@ -2285,6 +2497,10 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Αντιγραφή βίντεο και μουσικής των γύρων από το Quiz TV (μόνο για τοπική χρήση)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3204,6 +3420,14 @@ Zbudowany plik: </source>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Ερωτήσεις χωρίς φωνή (%1). Το OmniVoice μπορεί να τις διαβάσει κατά την εξαγωγή.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Ενσωματωμένοι γύροι (%1). Προσθέστε εισαγωγές και μουσική κατά τη δημιουργία του πακέτου.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

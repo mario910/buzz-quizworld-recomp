@@ -259,7 +259,250 @@ can select a subcategory, and the native round lookup needs a record for that
 exact ID. Missing records leave zero choices and can repeatedly select the
 first round. Each category record references its containing subject file.
 
+## Quiz TV round types in a pack
+
+Question Studio keeps Quiz TV questions with several correct answers ("all that
+apply") and with picture answers, and builds them into rounds of their own.
+The Polish Quiz TV music pack includes 77 All That Apply questions. Ten have
+only one correct answer. Studio preserves the original round for these questions,
+including when reimporting a Studio pack with a matching route manifest. Rebuild
+from the original project or disc if an earlier export mixed them into ordinary
+rounds.
+
+Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs):
+
+- **The pack game plan.** The menu starts a pack game with
+  `SetGameLaunch('GAMEPLAN_PACK_4P', <pack 4p game>)`. That design comes from
+  `gameplans.clu`; a pack's own `AddGamePlanRounds` calls do not change it.
+  Studio gives each new mixed-format pack its own six-round design. The recomp
+  selects it only for that pack's multiplayer menu entry; it does not replace
+  the shared design for other DLC or "All Packs". Point Builder opens the game
+  and Final Countdown closes it. If every subject has multi-answer questions,
+  round three is All That Apply. If every subject has picture answers, round
+  five is Point Stealer. Otherwise the supported type joins the corresponding
+  phase's candidate pool instead of taking a guaranteed slot. Rebuild older
+  exports to get a pack-specific plan.
+- **Two-player eligibility.** The planner removes a round when its minimum
+  exceeds the contestant count, even if the design names the round explicitly.
+  In EU 1.02 the sixteenth argument to `AddRoundType` becomes the minimum
+  at offset `0xec`. The imported picture round sets it to two; the stock
+  three-player minimum for PointStealerMix would skip the round in a duel.
+- **Lua source in a pack.** A pack `.clu` may be Lua source; the title compiles it.
+  Pack scripts (`<LANG>/SCRIPTS/name.clu`) are found by name during a game too.
+- **All that apply.** Quiz World still ships `AllThatApplyRoundStart`,
+  `AllThatApplyRound` and the natives they use, but registers no such type. The
+  pack calls `AddRoundType(20, 'AllThatApply', …)` and starts the round through its
+  own `BuzzAllThatApplyRoundStart`, which supplies three helpers Quiz World
+  dropped. `SetTheme.Resources`, `Mix_Studio_Lighting.CutsceneNames` and
+  `RoundBumperOverlays.Rounds` are keyed by round type and the title stops on a
+  missing key, so the script aliases `AllThatApply` to `BoilingPoint`, again
+  after every `IncludeScript` (each round reloads those scripts).
+  Verified: the round starts, plays its questions and the game moves on.
+  In a two-player mixed-pack test (fixed first round), the judgement opened for
+  12 seconds and the game recorded one answer for player 1 and two for player 2.
+  Registering separate QAKs with `AddRoundNew` alone is insufficient: the
+  pack frontend still asks for the selected subject's ordinary file. A
+  two-player run confirmed that routing the preload to the dedicated QAK
+  displays the intended multi-correct question. The stock reveal nevertheless
+  reported zero after selecting two correct options. Its scoring depends on
+  avatar mini-answer icons as well as the contestant's recorded choices.
+  Use the native selection parity (pressing a colour twice deselects it)
+  for the reveal's participation checks, not the presence of an animated
+  icon. The original reveal awards +100/-100 per selected correct/wrong
+  choice. Do not call its setter a second time: it adds to the round total.
+- **Transition between rounds.** `RoundEnd` runs in a new Lua environment.
+  The executable's include hook installs matching current/next file lookups
+  there; the DLC supplies a data-only `Generated/BuzzRoutesNNNN` script.
+  A Lua global or type metatable is not shared reliably between the frontend
+  and this script. The recomp remembers which variant was selected for each
+  pack/subject, so the new VM can resolve it without replaying pack registration.
+  Resolving the QAK alone is not enough: the game's ordinary wildcard lookup
+  can also miss a round script in a mounted DLC. The recomp records the mount
+  that supplied the route manifest and looks up the four Studio round scripts
+  there. This also distinguishes two installed packs using the same script names.
+  Two-player EU 1.02 tests reached the next round in both orders. A shortened
+  three-round match reached the winner sequence; selecting both correct answers
+  or only one gave the two players 200 and 100 points respectively.
+  Rebuild the executable for this fix;
+  rebuild older packs if they do not have a route manifest.
+- **Picture answers.** A Quiz TV question row stores the picture sheet at +20
+  (2 = `pics002.sdi`) and a group at +22; each group is five frames: an overview,
+  then the pictures of answers 1–4 (frame 0 is the placeholder). Answer rows point
+  at media rows (flag 2). The recomp runs the picture cycle on the Quiz World asset
+  stream. Contestants buzz on an image and each has one attempt. The winner
+  chooses a rival through Quiz World's native point transfer interface.
+  No Quiz TV scripts are needed.
+- **Optional round presentation (local builds).** Pass `--quiztv <source>
+  --quiztv-round-media` to copy the matching Quiz TV round intros and music
+  into the optional media mod. This reads the matching language PAK directly from
+  a disc dump or ISO (a selected GLOBALSCRIPTS.PAK needs its sibling language
+  PAK). Studio does not modify either disc. The option is off by default.
+  The Polish source supplies six themed films and a host narration per
+  round, a shared music bed, two All That Apply music files and one Point
+  Stealer track. Studio copies only resources for included types. With both
+  types enabled this means 18 unmodified files. For the selected themes
+  and Default, Studio also builds playable `BQC-MX_*.sdi` copies. FFmpeg mixes
+  the host voice and music bed to stereo ADX. Studio scales the entire
+  1280×368 studio wall to 640×184 and centres it in a 640×368 movie with
+  black bars above and below. The copy contains its own audio to avoid
+  contention with the previous round's music. This path expects 300-frame
+  Quiz TV films and a Quiz World template with a stereo movie header.
+  Rebuild existing packs to enable the Quiz World disc introduction.
+  All That Apply uses a checklist and Point Stealer a moving point token.
+  Both display the translated name under the icon before the 3D title flies
+  in. The disc also works without the optional Quiz TV recordings.
+  With recordings enabled, stream 0 supplies the localized voice and music
+  while the native camera stays on the disc. If the disc is unavailable,
+  the script plays the subject's SDI full screen. If neither presentation
+  works, it returns to the standard intro (5 seconds to start a video,
+  45 seconds total). Round registrations select `BQC-BL_ATA`
+  and `BQC-BL_PS`. The recomp pins wildcard lookups for the films
+  and round loops to the DLC mount selected for the scripts.
+  Mixed plans require ordinary single-answer questions without pictures,
+  movies or music in each subject. With only media questions, Final
+  Countdown can stall on an empty question. Speech is allowed.
+  Keep EDATs containing retail assets local.
+
+## Other round formats outside the Quiz World PS3 plan
+
+The following examples were checked against the source games' round
+registrations or setup scripts and Quiz World's `roundtypes.clu`. A script
+filename alone is inconclusive because some discs include unused scripts.
+
+| Source | Examples in the source game |
+| --- | --- |
+| PS2 Mega Quiz (Poland) | HigherLower, Globetrotter, TopRank |
+| PS2 Hollywood Quiz (Poland) | FactOrFiction, TopRank, Rollover |
+| PS2 Schools Quiz (Europe) | FactOrFiction, TopRank |
+| PS2 Pop Quiz (Europe) | NameThatBand, WallOfSound, VideoStars |
+| PSP Master Quiz (Europe, En/Pl) and Brain of the World (Europe) | TopRank, PicturePerfect, Virus, Rollover |
+
+Check `Scripts/RoundSetup.clu` inside the PS2 `SCRIPTS.PAK` and the
+`RT_*` entries in `DATA/SCRIPTS/GAME.LUA` on PSP. Names here are internal
+identifiers. Picture Perfect reveals tiles of a single image, whereas Quiz TV
+Point Stealer cycles through separate answer images.
+
+### Classic local rounds
+
+Import a supported PS2 or PSP source, map its categories, and build an EDAT.
+Keep ordinary text questions for the finale in every selected subject. Choose
+the pack from the two-to-four-player menu. A format present in all subjects
+gets a fixed slot. Formats available in only some subjects join the first
+phase pool. Solo and eight-player plans keep their ordinary questions.
+
+| Format | Input and data |
+| --- | --- |
+| Top Rank | Enter all four answers in the intended order in Studio. In play, press each coloured button once in the requested sequence. Imported from Mega Quiz, Hollywood, Schools, Master Quiz and Brain of the World. |
+| Fact or Fiction | Choose blue or orange. Studio preserves the truth flag and explanation from the PS2 statement tables. |
+| Higher Lower | Blue selects the left picture and orange selects the right. Studio decodes both Mega Quiz RSV frames into one board and exports it in the question image sheet. A wrong answer or timeout eliminates a player until the next series. |
+| Globetrotter | Choose a destination with a coloured button. Everyone answers. Each correct answer earns 200 and the fastest correct player chooses the next stop. |
+| Rollover | The active player chooses a topic. Each turn adds 200 to the pot. A correct answer wins the pot. A miss or timeout passes it on. |
+| Virus | The target has 12 seconds to recognise a gradually sharpening picture. A correct answer earns 200, with deductions of 20 per second and 75 per distinct wrong guess. Scores stop at zero. |
+| Picture Perfect | A correct trivia answer earns 200 and exposes one of 12 tiles. Buzz in with red, then use a colour to identify the picture for 500. A wrong guess locks that player out of further guesses on that picture. |
+
+Quiz World displays one question and one set of answer bars at a time.
+In Picture Perfect, wait for the picture question and the BUZZ! prompt
+before pressing red. If nobody buzzes, the picture stays partly revealed
+and the next trivia question replaces the picture question. In Rollover
+and Globetrotter the same bars switch from topic selection to answers.
+
+These are local multiplayer adaptations. The Quiz World version uses simultaneous
+buzzers for trivia and a shared picture. It has no PSP campaign or solo medals.
+
+The Studio project stores the format in `round_type`. The built archive has
+separate question files with suffixes `t`, `f`, `h`, `g`, `r`, `v` and `p`, a route manifest,
+a Lua round controller and `GENERATED/classic.json` for recovering explanations.
+The four-answer file layout reserves the last two fields of binary questions.
+Use a recomp build with the corresponding route support.
+
+On BCES00647 1.02, newly built packs use the Quiz World bumper camera,
+disc and particles for these seven rounds. The port temporarily replaces
+the Fastest Finger First icon and restores it when the bumper ends. On
+supported PC overlays the port extrudes a system font into animated 3D
+lettering over the game frame. The name slides up below the upright icon,
+then flies in diagonally as the disc tilts. Both stages use the pack string
+`BC<pack number>_<round type>` in the selected language. A translation
+does not require another icon or animation. Studio supplies names for
+all languages in its language picker and Croatian through `classicTitle`.
+These are project translations. The overlay needs a system font covering
+the title, including a CJK font for Chinese, Japanese or Korean.
+
+Studio uses the project language to select text and recordings, even
+when a different language slot is needed to install the pack. It prefers
+the selected region, then a recording in the same base language. PSP
+numbered folders use the disc's LOCALE.TXT or the importer's selection.
+The built-in announcement is the default for the four new rounds when
+no local recording matches. Builds with round voices disabled can display
+the translated bumper without speech. Explicit Quiz TV media exports report
+a missing language archive instead of using an unrelated recording.
+
+Without the overlay the game displays a localized 2D caption. If the
+native disc is unavailable the player uses the generated SDI movie.
+Studio still needs FFmpeg and a Quiz World template with an SDI header
+for the soundtrack and fallback video. The stage uses existing Quiz World themes. The native player panels show each score change.
+
+Keep the imported source disc available during export. Studio looks for
+localized PS2 Mega, Hollywood and Schools round media. PSP discs with DATA
+or DATA2 folders can supply Top Rank, Virus, Picture Perfect and Rollover
+movies, music and host introductions. It stores original
+presentations and available speech takes converted to Quiz World formats
+under `<LANG>/CLASSIC/<TR|FOF|WSO|GT|RO|VI|PP>/<source number>/`. The new disc animation
+plays with the first matching host take and the round loop. When several
+sources supply the same round, a dedicated movie takes precedence over a
+Mega Quiz interlude. Extra takes, instructions and available Fact or Fiction explanation
+recordings are kept in the archive. Schools Quiz has no dedicated Fact or
+Fiction music loop on the tested European disc, so its round uses the
+Quiz World music fallback. The game does not replay the original reaction scripts.
+
+Reimport PS2 questions to pick up question narration references for all three
+rounds. User-supplied speech takes priority. Higher Lower uses the RRI sound
+bank and the QQI take number. Missing takes leave the question text playable.
+
+Top Rank uses 50 points per correct placement plus 50 for the fastest perfect
+sequence. Fact or Fiction awards 100 points. These are port scoring choices.
+Higher Lower uses the four Mega Quiz values of 50, 75, 100 and 150. Quiz World
+selects the pairs from the subject pool, so the sequence can differ from the
+original disc. Check the pictures in Studio when using Polish Mega Quiz.
+Its media table has known frame offsets and only some ranges are corrected.
+
 ## Limitations and debugging
+
+For the full comparison sheet test, set `BUZZ_TEST_POLISH_MEGA_ISO` to
+the Mega Quiz ISO and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's
+`PACK0100/POLPACK0100.PAK`. Run `studio_builder_test localPolishMegaQuizRoundTrip`
+to build and decode a sheet spanning several index sectors.
+
+To reproduce the Polish retail import test locally, set
+`BUZZ_TEST_POLISH_QUIZTV_USRDIR` to Quiz TV's extracted `PS3_GAME/USRDIR`
+and `BUZZ_TEST_POLISH_QW_TEMPLATE` to Quiz World's `PACK0100/POLPACK0100.PAK`.
+Run `studio_builder_test localPolishQuizTvRoundTrip` with Qt and FFmpeg on
+the path. It imports the music pack, selects 48 ordinary (including 40 text-only), 12 All That Apply
+and 12 picture-answer questions, edits and reopens the project, then builds
+and installs it into a temporary runtime. It compares all 18 exported round
+media files byte for byte with the language PAK. To keep that runtime for a match
+on the standard pack plan, set `BUZZ_TEST_KEEP_LOCAL_PACK=1`. The test does
+not install into your game. Do not publish the generated pack or project.
+
+To check the playable pack (EU 1.00, US 1.00 or EU 1.02), build against a
+template for the installed game's language and use an isolated runtime:
+
+1. Choose **Quiz Pack game** and select the pack **by name**, not the combined
+   pool. Join with two buzzers. Keep the full plan and default question counts.
+2. In round three, select two correct answers on one buzzer and one correct
+   answer on the other. Check the two score changes independently. On another
+   question select two correct answers, then toggle a wrong answer on and
+   back off. Expect +200. Leaving the wrong answer selected gives +100.
+   A wrong answer alone gives −100. Round four should return to ordinary
+   questions (**Stop the Clock** in US English, **Zatrzymaj zegar** in
+   Polish; internal round ID `TriggerFinger`), not repeat All That Apply.
+3. In round five, compare the overview and rotating pictures with the four
+   answers in Studio. Buzz red on the correct picture, then use that same
+   handset to select the other player's podium colour. Compare scores **by
+   player name**, since their positions can swap. The amount lost must equal
+   the amount gained, visible before the next question, not just in the finale.
+4. Continue through the next picture question, Final Countdown, winner and
+   postgame menu. A successful export, one correctly drawn question or a
+   successful shortened round is not a full match check.
 
 Buzz defaults to `PS3_CAMERA=0` and skips the PS Eye photo scene.
 With the virtual camera explicitly enabled, custom-pack games can still stall

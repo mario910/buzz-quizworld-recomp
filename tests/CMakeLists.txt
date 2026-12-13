@@ -38,6 +38,17 @@ function(buzz_test name)
     add_test(NAME ${name} COMMAND ${target})
 endfunction()
 
+if(EXISTS "${root}/ps3recomp/include/ps3emu/host_controls.h" AND EXISTS "${root}/port/voices/rounds.adpcm")
+    set(voice_bank "${root}/port/voices/rounds.adpcm")
+    set(voice_embed "${root}/port/voices/embed.cmake")
+    set(voice_include "${CMAKE_CURRENT_BINARY_DIR}/round_audio.inc")
+    add_custom_command(OUTPUT "${voice_include}"
+        COMMAND "${CMAKE_COMMAND}" "-Dinput=${voice_bank}" "-Doutput=${voice_include}" -P "${voice_embed}"
+        DEPENDS "${voice_bank}" "${voice_embed}" VERBATIM)
+    buzz_test(round-voice SOURCES round-voice-test.cpp "${voice_include}"
+        INCLUDES "${root}/ps3recomp/include" "${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+
 buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sessions.cpp)
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)

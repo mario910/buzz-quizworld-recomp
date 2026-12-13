@@ -1,0 +1,793 @@
+#pragma once
+
+// Built into the port. Run on the title's Lua thread so we keep the
+// stage, asset loader, question tabs, avatar scores and round transitions.
+constexpr char classicScript[] = R"lua(
+IncludeScript('PointsBuilderRoundPS3')
+local play = startScript
+local eliminated, step = {}, 0
+local function label(x,y,value)
+  local h = Text.PlaceCustomTextAt(x,y,330,170,1,ClipboardTextFontName,value)
+  Text.SetTextHorizontalJustification('Left',h)
+  Text.SetTextColour('White',h)
+  return h
+end
+
+local function collect(rank, limit, timer)
+  local players, held = {}, {}
+  local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
+  local pending = 0
+  for i=1,count do
+    if not eliminated[i] and not HasContestantLeftGame(i) then
+      players[i] = {order={}, used={}}
+      if rank then players[i].progress = label(165,225+i*32,GetContestantName(i)..'  -') end
+      held[i] = {}
+      pending = pending + 1
+      for b=1,4 do held[i][b] = IsButtonPressed(i-1,b) end
+    end
+  end
+  local start = GetTimeNow()
+  local left = limit + 1
+  while pending > 0 and GetTimeDifferenceSecondsNow(start) < limit do
+    local remaining = math.ceil(limit-GetTimeDifferenceSecondsNow(start))
+    if left ~= remaining then
+      Text.SetTextString(tostring(remaining),timer)
+      left = remaining
+    end
+    coroutine.yield()
+    for i,p in pairs(players) do
+      if not p.time then
+        for b=1,rank and 4 or 2 do
+          local down = IsButtonPressed(i-1,b)
+          if down and not held[i][b] and not p.used[b] then
+            p.used[b] = true
+            table.insert(p.order,b)
+            if rank then Text.SetTextString(GetContestantName(i)..'  '..table.concat(p.order,' '),p.progress) end
+            if not rank or #p.order == 4 then
+              p.time = GetTimeDifferenceSecondsNow(start)
+              pending = pending - 1
+            end
+            break
+          end
+          held[i][b] = down
+        end
+      end
+    end
+  end
+  return players
+end
+
+local function stealPoints(thief)
+  if not thief then return end
+  if not PointStealer then IncludeScript('QuizSupportCode_PointStealer') end
+  SetActiveContestantIndex(thief)
+  DisableTauntingForAllContestants()
+  -- Native judgement transfers the points. Use QW's choice UI but not
+  -- its full Mix-round results choreography on the Quiz TV scene.
+  PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
+  PointStealer.DisplayQuestionBarWithPointStealingText(thief)
+  local before = GetContestantTotalPointsForGame(thief)
+  PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
+  local target = GetActiveContestantIndex()
+  PointStealer.HideQuestionBarWithPointStealingText()
+  -- The picture buzzer bypasses Mix's answer judgement. In that case
+  -- selecting a victim changes the active player but awards no points.
+  if target and target > 0 and target ~= thief and not HasContestantLeftGame(target) then
+    if GetContestantTotalPointsForGame(thief) == before and
+       GetContestantIterationScore(thief) == 0 and GetContestantIterationScore(target) == 0 then
+      local amount = math.min(300, GetContestantTotalPointsForGame(target))
+      if amount > 0 then
+        SetContestantIterationScore(target,-amount)
+        SetContestantIterationScore(thief,amount)
+      end
+    end
+    if GetContestantIterationScore(thief) > 0 then
+      UI_AvatarInterface.DoStealingSequence(thief,target)
+    end
+  end
+  UI_AvatarInterface.SynchronizeAllScores()
+  UI_AvatarInterface.UpdateRankings()
+  for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+    if i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
+  end
+  EnableTauntingForAllContestants()
+end
+
+-- One press per player. Frame 0 of each group is the overview. Commit the
+-- next choice only once the video wall has actually displayed that frame.
+local function pictureQuiz(stream, base)
+  local held, locked, pending = {}, {}, 0
+  local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
+  for i=1,count do
+    locked[i] = HasContestantLeftGame(i)
+    if not locked[i] then pending = pending + 1 end
+    held[i] = IsButtonPressed(i-1,0)
+  end
+  BuzzerSounds.SetToAllButtons()
+  WaitSeconds(1)
+  local correct = GetCorrectAnswerIndex()
+  local function show(index)
+    Video.SetNextFrame(stream,base+index)
+    Wait.ForVideoFrameToBeShown(base+index)
+  end
+  local first = math.random(4)
+  local winner
+  for n=0,7 do
+    local current = (first+n-1)%4+1
+    show(current)
+    local since = GetTimeNow()
+    while GetTimeDifferenceSecondsNow(since) < 1.8 do
+      coroutine.yield()
+      for i=1,count do
+        local down = IsButtonPressed(i-1,0)
+        if down and not held[i] and not locked[i] then
+          locked[i] = true
+          pending = pending - 1
+          if current == correct then winner = i; break end
+          UI_AvatarInterface.DoBuzzingFlipOn(i,0,'+')
+        end
+        held[i] = down
+      end
+      if winner or pending == 0 then break end
+    end
+    if winner or pending == 0 then break end
+  end
+  BuzzerSounds.SetToNoButtons()
+  show(correct)
+  WaitSeconds(2)
+  for i=1,count do
+    if locked[i] and i ~= winner and not HasContestantLeftGame(i) then UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  end
+  return winner
+end
+
+local function judge(mode)
+  local rank = mode == 'TopRank'
+  local compare = mode == 'HigherLower'
+  local note = mode == 'FactOrFiction' and solutions[Text.DEBUGGetQuestionText()] or ''
+  local key = {IsAnswerCorrect(1) and 1 or 2}
+  if rank then
+    for i=1,4 do key[i] = GetShuffledAnswerIndex(i) end
+  end
+  local timer = label(305,410,' ')
+  local players = collect(rank,rank and 30 or 15,timer)
+  Text.RemoveText(timer)
+  BuzzerSounds.SetToNoButtons()
+  local fastest, survivors = 31, 0
+  for i,p in pairs(players) do
+    if p.progress then Text.RemoveText(p.progress) end
+    p.hits = 0
+    for j,b in ipairs(p.order) do
+      if b == key[j] then p.hits = p.hits + 1 end
+    end
+    if p.hits == #key then
+      fastest = math.min(fastest,p.time)
+      survivors = survivors + 1
+    elseif compare then eliminated[i] = true end
+  end
+  if compare then step = step + 1 end
+  for i,p in pairs(players) do
+    local points = 0
+    if rank then
+      points = 50*p.hits
+      if p.hits == 4 and p.time == fastest then points = points + 50 end
+    elseif p.hits == 1 then
+      points = compare and ({50,75,100,150})[step] or 100
+    end
+    SetContestantIterationScore(i,points)
+    UI_AvatarInterface.DoBuzzingFlipOn(i,points,'+')
+  end
+  if survivors == 0 or step == 4 then eliminated,step = {},0 end
+  local reveal
+  if rank then
+    reveal = label(165,125,table.concat(key,' > '))
+  else
+    AnswerBarSupport.CustomHighlightBarXofY(key[1],2)
+    if note~='' then reveal=label(165,125,note) end
+  end
+  WaitSeconds(note == '' and 3 or 6)
+  if reveal then Text.RemoveText(reveal) end
+  for i in pairs(players) do UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  WaitSeconds(0.35)
+  UI_AvatarInterface.SynchronizeAllScores()
+  UI_AvatarInterface.UpdateRankings()
+end
+
+-- Choice and reveal rounds share edge-triggered input. Only the active
+-- contestant can spend a turn. In open play the first correct edge wins.
+local pilot, pot, seats, deck, sourceDeck = nil, 0, {}, {}, {}
+local function roster()
+  local ids = {}
+  for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+    if not HasContestantLeftGame(i) then table.insert(ids,i) end
+  end
+  return ids
+end
+local function nextSeat()
+  if #seats == 0 then
+    seats = roster()
+    table.sort(seats,function(a,b)
+      local x,y=GetContestantTotalPointsForGame(a),GetContestantTotalPointsForGame(b)
+      return x<y or (x==y and a<b)
+    end)
+  end
+  while #seats>0 do
+    local id = table.remove(seats,1)
+    if not HasContestantLeftGame(id) then return id end
+  end
+  return roster()[1]
+end
+local function edges(ids,lo,hi)
+  local held={}
+  for _,i in ipairs(ids) do
+    held[i]={}
+    for b=lo,hi do held[i][b]=IsButtonPressed(i-1,b) end
+  end
+  return function(i,b)
+    local down=IsButtonPressed(i-1,b)
+    local pressed=down and not held[i][b]
+    held[i][b]=down
+    return pressed
+  end
+end
+-- Use the same tab and coloured bars for a menu, a trivia card and the
+-- active QAK question. Withdraw the old set before replacing its text.
+local function withdrawCard(count)
+  BuzzerSounds.SetToNoButtons()
+  QuestionTabSupport.WithdrawQuestion(0.5)
+  AnswerBarSupport.WithdrawCustomAnswers(0.35,count)
+  WaitSeconds(0.25)
+end
+local function presentCard(title,items)
+  if items then
+    QuestionTabSupport.PrepareQuestionTabWithTextString(title)
+    AnswerBarSupport.PrepareAnswerBarsWithTextString(items)
+  else
+    QuestionTabSupport.PrepareQuestion()
+    AnswerBarSupport.PrepareAnswers()
+  end
+  QuestionTabSupport.PresentQuestionTabWithNamedText()
+  QuestionTabSupport.ForceShowContentsOfQuestionTab()
+  AnswerBarSupport.PresentCustomAnswers(0.25,items and #items or 4)
+  WaitSeconds(0.3)
+end
+local function countdown()
+  local handle=label(305,410,' ')
+  local last
+  return function(n)
+    if not n then Text.RemoveText(handle)
+    elseif last~=n then Text.SetTextString(tostring(n),handle);last=n end
+  end
+end
+local function choose(id,options,header)
+  presentCard(GetContestantName(id)..'   '..header,options)
+  local timer=countdown()
+  local pressed=edges({id},1,#options)
+  BuzzerSounds.SetToAnswerButtonsOnly()
+  local start=GetTimeNow()
+  while GetTimeDifferenceSecondsNow(start)<8 and not HasContestantLeftGame(id) do
+    local n=math.ceil(8-GetTimeDifferenceSecondsNow(start))
+    timer(n)
+    coroutine.yield()
+    for b=1,#options do if pressed(id,b) then timer();withdrawCard(#options);return b end end
+  end
+  timer()
+  withdrawCard(#options)
+  return 1
+end
+local function loadDeck()
+  if #sourceDeck==0 then
+    local file=GetCurrentRoundPackageInfo(1)
+    sourceDeck=solutions[string.lower(file or '')] or {}
+    if #sourceDeck==0 then
+      for _,group in pairs(solutions) do
+        for _,q in ipairs(group) do table.insert(sourceDeck,q) end
+      end
+    end
+  end
+  if #deck==0 then
+    for j,q in ipairs(sourceDeck) do
+      local k=math.random(j)
+      deck[j]=deck[k]
+      deck[k]=q
+    end
+  end
+end
+local function playCard(q,ids,header,limit)
+  local order={1,2,3,4}
+  for j=4,2,-1 do local k=math.random(j);order[k],order[j]=order[j],order[k] end
+  local options,key={},1
+  for i,b in ipairs(order) do
+    options[i]=q[b+2]
+    if b==q[7] then key=i end
+  end
+  presentCard(header..'   '..q[2],options)
+  local timer=countdown()
+  local pressed=edges(ids,1,4)
+  local answers,fastest,pending={},nil,#ids
+  local start=GetTimeNow()
+  BuzzerSounds.SetToAnswerButtonsOnly()
+  while pending>0 and GetTimeDifferenceSecondsNow(start)<limit do
+    local n=math.ceil(limit-GetTimeDifferenceSecondsNow(start))
+    timer(n)
+    coroutine.yield()
+    for _,i in ipairs(ids) do
+      if not answers[i] then
+        for b=1,4 do
+          if pressed(i,b) then
+            answers[i]=b
+            pending=pending-1
+            if b==key and not fastest then fastest=i end
+            break
+          end
+        end
+      end
+    end
+  end
+  timer()
+  BuzzerSounds.SetToNoButtons()
+  AnswerBarSupport.CustomHighlightBarXofY(key,4)
+  WaitSeconds(1.6)
+  withdrawCard(4)
+  return fastest,answers,key
+end
+local function settle(scores)
+  BuzzerSounds.SetToNoButtons()
+  for i,p in pairs(scores) do
+    SetContestantIterationScore(i,p)
+    UI_AvatarInterface.DoBuzzingFlipOn(i,math.abs(p),p<0 and '-' or '+')
+  end
+  WaitSeconds(1.5)
+  for i in pairs(scores) do UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  WaitSeconds(.35)
+  UI_AvatarInterface.SynchronizeAllScores()
+  UI_AvatarInterface.UpdateRankings()
+end
+local function choiceTurn()
+  loadDeck()
+  if #deck==0 then return end
+  local world=mode=='Globetrotter'
+  local id=world and pilot or nextSeat()
+  if not id or HasContestantLeftGame(id) then id=nextSeat() end
+  if not id then return end
+  local places,indices={},{}
+  for j,q in ipairs(deck) do
+    local name=q[1]~='' and q[1] or titleText
+    if not indices[name] then
+      table.insert(places,name)
+      indices[name]=j
+      if #places==4 then break end
+    end
+  end
+  local title=world and titleText or titleText..'  +'..(pot+200)
+  local k=#places>1 and choose(id,places,title) or 1
+  local place=places[k]
+  local q=table.remove(deck,indices[place])
+  local ids=world and roster() or {id}
+  local header=world and place or GetContestantName(id)..'  +'..(pot+200)..'  '..place
+  local fastest,answers,key=playCard(q,ids,header,15)
+  local scores={}
+  if world then
+    for _,i in ipairs(ids) do scores[i]=answers[i]==key and 200 or 0 end
+    pilot=fastest
+  else
+    pot=pot+200
+    scores[id]=fastest and pot or 0
+    if fastest then pot=0 end
+  end
+  settle(scores)
+end
+local function frameAt(base,n)
+  Video.SetNextFrame(0,base+n)
+  Wait.ForVideoFrameToBeShown(base+n)
+end
+local function virusTurn(base)
+  local ids=roster()
+  local giver=pilot or ids[1]
+  if not giver or HasContestantLeftGame(giver) then giver=ids[1] end
+  if not giver then return end
+  local targets,names={},{}
+  for _,i in ipairs(ids) do
+    if i~=giver then table.insert(targets,i);table.insert(names,GetContestantName(i)) end
+  end
+  local id=#targets>1 and targets[choose(giver,names,titleText)] or targets[1] or giver
+  pilot=id
+  local pressed=edges({id},1,4)
+  local key=GetCorrectAnswerIndex()
+  local start,stage,loss,solved=GetTimeNow(),-1,0,false
+  local status=label(140,365,GetContestantName(id))
+  BuzzerSounds.SetToAnswerButtonsOnly()
+  local tried={}
+  while not solved and GetTimeDifferenceSecondsNow(start)<12 do
+    local elapsed=math.floor(GetTimeDifferenceSecondsNow(start))
+    if stage~=elapsed then
+      stage=elapsed
+      -- Keep polling buzzers while the next frame is decoded.
+      Video.SetNextFrame(0,base+math.min(11,stage))
+      Text.SetTextString(GetContestantName(id)..'   '..(12-stage)..' s    -'..(stage*20+loss),status)
+    end
+    coroutine.yield()
+    for b=1,4 do
+      if not tried[b] and pressed(id,b) then
+        tried[b]=true
+        if b==key then solved=true; break end
+        loss=loss+75
+      end
+    end
+  end
+  Text.RemoveText(status)
+  frameAt(base,12)
+  local points=(solved and 200 or 0)-math.min(12,math.floor(GetTimeDifferenceSecondsNow(start)))*20-loss
+  AnswerBarSupport.CustomHighlightBarXofY(key,4)
+  settle({[id]=math.max(-GetContestantTotalPointsForGame(id),points)})
+end
+local function presentCurrentQuestion(speech)
+  local voice=QuestionTabSupport.PresentQuestion(speech,true,nil,nil)
+  if voice then
+    Wait.ForSpeechToFinish(voice)
+  else
+    while not HasTeletypeQuestionTextFinished() do coroutine.yield() end
+  end
+end
+local function tileTurn(base)
+  local ids=roster()
+  local scores,locked={},{}
+  local key=GetCorrectAnswerIndex()
+  local winner
+  local pictureVisible,firstPicture=false,true
+  local function showPicture()
+    if pictureVisible then return end
+    if firstPicture then
+      QuestionTabSupport.PrepareQuestion()
+      AnswerBarSupport.PrepareAnswers()
+      presentCurrentQuestion(LoadQuestionSpeech())
+      AnswerBarSupport.PresentAnswers(0.35)
+      firstPicture=false
+    else
+      presentCard()
+    end
+    pictureVisible=true
+  end
+  local function guess(stage)
+    showPicture()
+    local pressed=edges(ids,0,4)
+    BuzzerSounds.SetToAllButtons()
+    local since=GetTimeNow()
+    local player
+    local cue=label(150,365,'BUZZ!   +500')
+    while not player and GetTimeDifferenceSecondsNow(since)<(stage==12 and 6 or 3.5) do
+      coroutine.yield()
+      for _,i in ipairs(ids) do
+        if not locked[i] and not HasContestantLeftGame(i) and pressed(i,0) then player=i; break end
+      end
+    end
+    Text.RemoveText(cue)
+    if not player then return end
+    local name=label(150,365,GetContestantName(player)..'   5 s')
+    since=GetTimeNow()
+    local b
+    while not b and GetTimeDifferenceSecondsNow(since)<5 do
+      coroutine.yield()
+      for j=1,4 do if pressed(player,j) then b=j;break end end
+    end
+    Text.RemoveText(name)
+    if b==key then winner=player;scores[player]=(scores[player] or 0)+500
+    else locked[player]=true end
+  end
+  local stage=0
+  for attempt=1,12 do
+    loadDeck()
+    if #deck==0 then break end
+    if pictureVisible then withdrawCard(4);pictureVisible=false end
+    local fast,answers,right=playCard(table.remove(deck),ids,titleText,8)
+    for _,i in ipairs(ids) do scores[i]=(scores[i] or 0)+(answers[i]==right and 200 or 0) end
+    if fast then
+      stage=stage+1
+      frameAt(base,stage)
+      guess(stage)
+      local available=false
+      for _,i in ipairs(ids) do
+        if not locked[i] and not HasContestantLeftGame(i) then available=true end
+      end
+      if winner or stage==12 or not available then break end
+    end
+  end
+  frameAt(base,12)
+  if not winner and stage<12 then
+    for _,i in ipairs(ids) do
+      if not locked[i] and not HasContestantLeftGame(i) then guess(12);break end
+    end
+  end
+  showPicture()
+  AnswerBarSupport.CustomHighlightBarXofY(key,4)
+  settle(scores)
+end
+
+function RunIteration()
+  OpenIteration()
+  local first = GetRoundIterationNumber() == 1
+  if first then
+    CacheQuestionForCurrentIteration()
+    AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
+    AssetPresentation.PrepareForFirstIteration()
+  end
+  SetQuestionForCurrentIteration()
+  local pictures = mode == 'PointStealer'
+  if mode == 'Globetrotter' or mode == 'Rollover' then
+    if first then
+      StartRoundBackgroundMusicPlaying()
+      UI_AvatarInterface.IntroduceAllAvatars(true)
+    end
+    choiceTurn()
+    if not IsLastRoundIteration() then CacheQuestionForNextIteration() end
+    CloseIteration()
+    return
+  end
+  local tiles = mode == 'PicturePerfect'
+  local reveal = mode == 'Virus' or tiles
+  if not pictures and not reveal and mode ~= 'TopRank' then GetNumberOfAnswers = function() return 2 end end
+  if not tiles then
+    QuestionTabSupport.PrepareQuestion()
+    if not pictures then AnswerBarSupport.PrepareAnswers() end
+  end
+  AssetPresentation.LoadResourceForIteration()
+  if AssetPresentation.GetCurrentAssetType() == 'picture' then
+    CameraAngles.SetAssetCameras()
+  else
+    CameraAngles.AnimateNonAssetCamerasForRoundThatDoesNotHaveAssets()
+  end
+  local speech
+  if not tiles then speech=LoadQuestionSpeech() end
+  Wait.UntilNoOneIsSpeaking()
+  if first then
+    StartRoundBackgroundMusicPlaying()
+    UI_AvatarInterface.IntroduceAllAvatars(true)
+    WaitSeconds(1.5)
+  end
+  if not pictures then AssetPresentation.PreQuestionSpeechPresentation() end
+  if not tiles then presentCurrentQuestion(speech) end
+  AssetPresentation.PostQuestionSpeechPresentation()
+  local thief
+  if pictures then
+    AssetPresentation.PreQuestionSpeechPresentation()
+    thief = pictureQuiz(0,assetStrategyPicture.StaticPictureFrameIndex)
+  elseif tiles then
+    tileTurn(assetStrategyPicture.StaticPictureFrameIndex)
+  else
+    AnswerBarSupport.PresentAnswers(0.5)
+    BuzzerSounds.SetToAnswerButtonsOnly()
+    if mode=='Virus' then
+      virusTurn(assetStrategyPicture.StaticPictureFrameIndex)
+    else
+      judge(mode)
+    end
+  end
+  if IsLastRoundIteration() then
+    AssetPresentation.ChooseAssetForNextIteration('null')
+  else
+    CacheQuestionForNextIteration()
+    AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
+  end
+  QuestionTabSupport.WithdrawQuestion(0.5)
+  if not pictures then AnswerBarSupport.WithdrawAnswers(0.35) end
+  AssetPresentation.ClosedownCurrentAsset()
+  if pictures then stealPoints(thief) end
+  if (pictures or reveal or mode == 'HigherLower') and not IsLastRoundIteration() then
+    -- The outgoing shader schedules Video.SetScreensToWide on a timer.
+    -- Finish that transition before switching to the next picture.
+    WaitSeconds(Animation.GetDuration('SHADER_ANIM_JUMBOTRON_ASSET_OFF') + 0.1)
+  end
+  if IsLastRoundIteration() and (pictures or CurrentRoundMayContainAssets()) then
+    Host.DisableIdling()
+    Host.SetToDefaultPosition()
+    Mix_Studio.RotatePodiumsToFaceAudience()
+    Host.RotateStageOut()
+    CameraAngles.ReturnFromAssetCamera()
+  end
+  CloseIteration()
+end
+
+function startScript()
+  local env = getfenv(play)
+  local factory = setmetatable({coroutine = {create = function(fn) return fn end}}, {__index = env})
+  setfenv(play, factory)
+  play()
+  setfenv(play, env)
+  local loop = setfenv(assert(factory.coroutineScript), env)
+  coroutineScript = coroutine.create(function()
+    -- The host mounts the default pics001 sheet unless the round requests pics002.
+    DoStandardPreIntroMultiplayerRoundSetup(mode == 'PointStealer' and 'pics002' or nil, GetCurrentRoundInGame()==1)
+    GLOBAL_RoundName = 'PointsBuilder'
+    ResumePauseMenuOverUnsafePeriod()
+    local theme = mode == 'PointStealer' and 'PointStealerMix' or mode == 'TopRank' and 'FastestFingerFirst' or
+                  mode == 'HigherLower' and 'Eliminator' or mode == 'Globetrotter' and 'PointBuilder' or
+                  mode == 'Rollover' and 'PieFight' or mode == 'Virus' and 'BoilingPoint' or
+                  mode == 'PicturePerfect' and 'FastestFingerFirst' or 'OnTheSpot'
+    playBumper(theme,mode,titleKey,titleText,movie,locale)
+    DoBriefRoundIntroduction()
+    SetTheme.SetNewTheme(theme,true)
+    CameraAngles.InitCameraAngles()
+    DoStandardPostIntroMultiplayerRoundSetup()
+    if mode == 'PointStealer' or CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
+    -- RoundEnd leaves the big monitor active after a score presentation.
+    Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
+    loop()
+  end)
+end
+)lua";
+
+// Shared by the classic and Quiz TV round entry points.
+constexpr char roundBumperScript[] = R"lua(
+local function playBumper(theme,mode,titleKey,titleText,movie,locale)
+  local native = false
+  if RoundBumpers and SetTheme and SetTheme.BrandingPanels then
+    IncludeScript('RoundBumperOverlays')
+    local r = RoundBumperOverlays.Rounds.default.FastestFingerFirst
+    SetTheme.BrandingPanels.Add()
+    RoundBumpers.Initialise(r.model,r.anim,titleKey,r.buttonTexture,r.centreDiscAnim,r.textAnim,0,1)
+    native = IncludeScript('@buzz-port/disc',mode,movie == '' and (locale or '') or false,titleText)
+    if not native then
+      RoundBumpers.EndRoundBumpers()
+      SetTheme.BrandingPanels.Remove()
+    else
+      SetTheme.SetNewTheme(theme,false)
+      RoundBumpers.StartRoundBumper()
+      -- The retail caption is modelled geometry. Keep the disc and the
+      -- particle pass. The translated title has its own animation.
+      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP',r.model)
+      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP','MO.RB_TEXT_DUMMY')
+      Mix_Studio.SetCamera('CA.CAM_RB_TITLE_CAM_A')
+      ModelAnimation.StartAnimation('CA.CAM_RB_TITLE_CAM_A','CA.CAM_RB_TITLE_CAM_A.RB_TITLE_CAM_A.ANIM')
+      ModelAnimation.StartAnimation('CAM_RB_TITLE_CAM_A','CAM_RB_TITLE_CAM_A.AN.RB_TITLE_CAM_A')
+      Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
+    end
+  end
+  if not native and movie == '' then return false end
+  local caption, played
+  local start = GetTimeNow()
+  local function tick()
+    local elapsed = GetTimeDifferenceSecondsNow(start)
+    -- ShowAndScrollRoundBumperModelText uses the retail category, which
+    -- is unrelated to these imported questions. Show the pack title instead.
+    if native and not caption and not IncludeScript('@buzz-port/caption',titleText,elapsed) then
+      caption = Text.PlaceCustomTextAt(0,365,640,80,2,ClipboardTextFontName,titleText)
+      Text.SetTextHorizontalJustification('Centre',caption)
+      Text.SetTextColour('White',caption)
+    end
+    coroutine.yield()
+  end
+  if movie ~= '' then
+    -- The SDI carries the localized voice mix. Only the fallback needs video.
+    if not native then Video.SetScreensToFmv() end
+    Video.OpenStreamLocalised(0, movie)
+    Video.PlayStream(0)
+    local shown = false
+    while not Video.IsStreamErrored(0) do
+      if Video.IsStreamDisplaying(0) then shown = true end
+      if shown and not Video.IsStreamPlaying(0) then break end
+      if GetTimeDifferenceSecondsNow(start) > (shown and 45 or 5) then shown = false break end
+      tick()
+    end
+    played = shown and not Video.IsStreamErrored(0)
+    Video.CloseStream(0)
+    if not native then Video.SetScreensToOff() end
+  end
+  if native then
+    while GetTimeDifferenceSecondsNow(start) < 6 do tick() end
+    if caption then Text.RemoveText(caption) else IncludeScript('@buzz-port/caption','',0) end
+    WaitSeconds(RoundBumpers.ResetBumpers())
+    IncludeScript('@buzz-port/disc','')
+    RoundBumpers.EndRoundBumpers()
+    SetTheme.BrandingPanels.Remove()
+  end
+  return native or played
+end
+)lua";
+
+
+// Only the localized title, per-question data and optional movie are pack-specific.
+constexpr char builtinPrelude[] = R"lua(
+function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia,locale)
+local titleText = Text.GetTextFromNamedString(titleKey)
+local function alias(t,to,from)
+  if type(t)=='table' and t[to]==nil then t[to]=t[from] end
+end
+function BuzzAliasRoundTables()
+  for name,like in pairs({AllThatApply='BoilingPoint',PointStealer='PointStealerMix',
+                          Globetrotter='PointBuilder',Rollover='PointBuilder',Virus='PointBuilder',PicturePerfect='PointBuilder',
+                          TopRank='PointBuilder',HigherLower='PointBuilder',FactOrFiction='PointBuilder'}) do
+    if SetTheme then alias(SetTheme.Resources,name,like) end
+    if Mix_Studio_Lighting then
+      alias(Mix_Studio_Lighting.CutsceneNames,name,like)
+      alias(Mix_Studio_Lighting.CutsceneNames,name..'Intro',like..'Intro')
+    end
+    if RoundBumperOverlays then alias(RoundBumperOverlays.Rounds,name,like) end
+  end
+  if mode ~= 'AllThatApply' then return end
+  alias(Wait,'ForJudgementEnd_DisplayingTimesForTopRank','ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes')
+  -- The old reveal gates its scoring on animated mini-answer icons. A QW
+  -- avatar with no icons can still have a valid native buzzer selection.
+  local ui = UI_AvatarInterface
+  if ui and ui.DoCumulativeScoringOnMultipleAnswers and
+      ui.DoCumulativeScoringOnMultipleAnswers ~= BuzzScoringReveal then
+    local reveal = ui.DoCumulativeScoringOnMultipleAnswers
+    BuzzScoringReveal = function(...)
+      local counts = {}
+      for i = 1, GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+        if not HasContestantLeftGame(i) then
+          local count = 0
+          for j = 1, GetNumberOfAnswers() do
+            if DidContestantPickAnswerButtonX(i, j) then count = count + 1 end
+          end
+          counts[i] = count
+        end
+      end
+      -- Keep the original reveal, avatar update and running-total commit
+      -- together. SetContestantIterationScore ADDS to the round total:
+      -- writing a "corrected" score after the reveal can award it twice.
+      local gave = ContestantGaveAnswer
+      local icons = AvatarInteraction.GetNumberOfMiniAnswers
+      ContestantGaveAnswer = function(i) return (counts[i] or 0) > 0 or gave(i) end
+      AvatarInteraction.GetNumberOfMiniAnswers = function(i)
+        return math.max(counts[i] or 0, icons(i))
+      end
+      reveal(...)
+      AvatarInteraction.GetNumberOfMiniAnswers = icons
+      ContestantGaveAnswer = gave
+    end
+    ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
+  end
+end
+BuzzAliasRoundTables()
+if not BuzzIncludeHooked then
+  BuzzIncludeHooked = true
+  local include = IncludeScript
+  IncludeScript = function(name,...)
+    local result = {include(name,...)}
+    BuzzAliasRoundTables()
+    return unpack(result)
+  end
+end
+if mode == 'PointStealer' and withMedia then
+  local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+  movie = 'BQC-MX_'..(themes[string.lower(file or '')] or 'Default')..'_PS.sdi'
+end
+if mode == 'AllThatApply' then
+local suffix, ownMovie = 'ATA',movie
+local function playQuizTvIntro()
+  local multiple = suffix == 'ATA'
+  local round = multiple and 'AllThatApply' or 'PointStealer'
+  local studio = multiple and 'BoilingPoint' or 'PointStealerMix'
+  local movie = ownMovie or ''
+  if withMedia and Video and Video.SetScreensToFmv and Video.SetScreensToOff and
+     Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
+     Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored then
+    local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+    local theme = themes[string.lower(file or '')] or 'Default'
+    movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
+  end
+  local title = Text and Text.GetTextFromNamedString(titleKey)
+  return playBumper(studio,round,titleKey,title,movie,locale)
+end
+local originalIntro = DoRoundIntroduction
+if originalIntro then
+  DoRoundIntroduction = function(name, ...)
+    DoRoundIntroduction = originalIntro
+    if not (DoBriefRoundIntroduction and ResumePauseMenuOverUnsafePeriod and playQuizTvIntro()) then
+      return originalIntro(name, ...)
+    end
+    GLOBAL_RoundName = name
+    ResumePauseMenuOverUnsafePeriod()
+    DoBriefRoundIntroduction()
+    CameraAngles.InitCameraAngles()
+  end
+end
+)lua";
+constexpr char builtinDispatch[] = R"lua(
+  if AmDoingSofaVsSofaGame == nil then AmDoingSofaVsSofaGame = function() return false end end
+  if CurrentRoundMayContainAssets == nil then CurrentRoundMayContainAssets = function() return false end end
+  IncludeScript('QuizSupportCode_Wait')
+  IncludeScript('AllThatApplyRoundStart')
+  return
+end
+)lua";

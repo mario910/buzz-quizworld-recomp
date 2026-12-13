@@ -112,7 +112,7 @@ class StudioController final : public QObject {
     }
     Q_INVOKABLE void buildPack(const QVariantMap &options, bool install = false);
     Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
-                                bool replaceInstalled = true);
+                                bool replaceInstalled = true, bool bundledMods = false);
     Q_INVOKABLE void cancelBuild();
     Q_INVOKABLE void revealFile(const QUrl &url);
     Q_INVOKABLE void newProject(bool example = false, const QString &exampleLanguage = {});
@@ -157,6 +157,7 @@ class StudioController final : public QObject {
     void recoverCurrentMusic(bool narration = false);
     bool hasUnresolvedSourceMedia() const;
     bool hasRecoverableSourceMedia() const;
+    QVariantMap mediaNeeds(const QString &language = {}, bool latestOnly = false) const;
     QVariantList unresolvedMediaQuestions() const;
     studio::SourceMediaStatus sourceMediaStatus(const QString &language = {}, bool latestOnly = false) const;
     bool packNeedsFfmpeg() const;

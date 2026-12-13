@@ -658,6 +658,8 @@ foreach(host_name stubs boot_trace frontend_policy video_queue edge_decompress)
         endif()
     endif()
 endforeach()
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzRoundResources.cmake")
+buzz_wrap_round_resources("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/round-resources")
 set(game_sources
     main.cpp
     cpu_isa_gate.cpp
@@ -712,6 +714,21 @@ else()
             "${PS3RECOMP_DIR}/libs/network"
             "${PS3RECOMP_DIR}/libs/system")
     endif()
+endif()
+option(BUZZ_ROUND_VOICES "Include noncommercial synthetic round announcements" ON)
+if(BUZZ_ROUND_VOICES)
+    set(bank "${CMAKE_CURRENT_SOURCE_DIR}/voices/rounds.adpcm")
+    set(embed "${CMAKE_CURRENT_SOURCE_DIR}/voices/embed.cmake")
+    set(encoded "${CMAKE_CURRENT_BINARY_DIR}/round_audio.inc")
+    add_custom_command(OUTPUT "${encoded}"
+        COMMAND "${CMAKE_COMMAND}" "-Dinput=${bank}" "-Doutput=${encoded}" -P "${embed}"
+        DEPENDS "${bank}" "${embed}" VERBATIM)
+    target_sources(${PROJECT_NAME} PRIVATE round_voice.cpp "${encoded}")
+    set_property(SOURCE round_voice.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
+    set_property(SOURCE "${host_frontend_policy}" APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_ROUND_VOICES=1)
+    # Interpose only on the final stereo mix before master volume.
+    set_property(SOURCE "${PS3RECOMP_DIR}/libs/audio/cellAudio.c" TARGET_DIRECTORY ps3recomp_runtime
+        APPEND PROPERTY COMPILE_DEFINITIONS ps3_host_apply_volume=buzz_round_apply_volume)
 endif()
 if(WIN32)
     enable_language(RC)
@@ -1350,6 +1367,15 @@ install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPgo.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuDirectHops.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzNativeImage38.cmake")
+if(buzz_round_wrapped)
+    # Preserve options applied by the hot-TU profiles to the original path.
+    foreach(prop COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)
+        get_source_file_property(extra "${buzz_round_original}" ${prop})
+        if(extra)
+            set_property(SOURCE "${buzz_round_wrapped}" APPEND PROPERTY ${prop} ${extra})
+        endif()
+    endforeach()
+endif()
 # Last: patches whichever spu_channels copy the modules above selected.
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuAtomicLock.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuListPutLean.cmake")
