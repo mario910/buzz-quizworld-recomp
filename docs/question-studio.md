@@ -569,9 +569,36 @@ no pictures, movies or music in every subject for Final Countdown.
 Use a matching recomp build for the DLC media lookup. Keep packs containing
 retail recordings local.
 
-Select OmniVoice in the advanced build settings for synthetic introductions
-using the Quiz World host in the question language. Studio remembers the
-choice for each language. See [round media and voice setup](mods.md).
+### Voices and media
+
+The import summary shows the new round types and questions without recordings.
+Use the recovery action for missing pictures, movies and music while the source
+is still available. Open **Build pack → Voices and media** from the summary,
+or **Intros, music and question voices** below the editor.
+
+- **Intro scripts** prepares a localized title and a short instruction for each
+  built-in round present in the project. You can edit them, or regenerate the
+  defaults. Saved edits and the intro voice selection are shared by projects
+  in that question language. The game language slot can be different.
+- **OmniVoice** uses a matching host sample and transcript from Quiz World.
+  If that language is unavailable, supply an authorized recording and its
+  exact transcript. The first setup can download several GB. No system
+  voice is substituted. Switch project languages to build other variants.
+- **Fill missing question recordings only** is independent of the intro setting.
+  Studio keeps existing recordings, attempts supported source recovery, then
+  uses the narration override or the question text. Generated speech goes into
+  the exported pack. Studio caches the WAV files locally by language, reference
+  audio, transcript and script. The project keeps its original file references.
+- **Mods** opens the selected runtime’s manager. Studio suggests original
+  disc paths from the imported questions where possible. Select original
+  media export to extract a mod, then use **Build and install** to deploy
+  the pack and its bundled media. Leave original media off to use Quiz World
+  music without another game. See [round media and voice setup](mods.md).
+
+For command-line builds use `--intro-voice omnivoice` for round scripts and
+`--narrate-missing` for questions without recordings. Both switches are optional.
+Use `--classic-source PATH` with `--classic-round-media` to supply a missing
+classic disc path. Do not combine original intro export with generated intros.
 
 ## Dependencies
 

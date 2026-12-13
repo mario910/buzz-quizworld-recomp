@@ -153,6 +153,7 @@ class StudioController final : public QObject {
     void recoverCurrentMusic(bool narration = false);
     bool hasUnresolvedSourceMedia() const;
     bool hasRecoverableSourceMedia() const;
+    QVariantMap mediaNeeds(const QString &language = {}, bool latestOnly = false) const;
     QVariantList unresolvedMediaQuestions() const;
     studio::SourceMediaStatus sourceMediaStatus(const QString &language = {}, bool latestOnly = false) const;
     bool packNeedsFfmpeg() const;

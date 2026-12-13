@@ -737,6 +737,110 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca.</source>
+            <translation>OmniVoice en het stemmodel lokaal downloaden en installeren? Hiervoor is meerdere GB schijfruimte nodig.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Geen PACK0100 voor %1. Stemvoorbeeld toevoegen?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Intro’s, muziek en stemmen…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Teksten opnieuw maken</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Presentatorteksten · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Exacte transcriptie</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Stemvoorbeeld</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio zoekt in PACK0100 naar een stem voor %1.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Stemvoorbeeld opgeslagen.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Gereed.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Installatie vereist.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassieke rondes · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>geïnstalleerd</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>uitgeschakeld</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod ontbreekt</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>runtime kiezen</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Discs en muziek van Quiz World zijn ingebouwd.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Ontbrekende bron voor klassieke rondes (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Originele media voor klassieke rondes als mod exporteren</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Optionele audio- en videomods gebruiken</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Stemvoorbeeld voor %1 toevoegen…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Alleen ontbrekende vraagopnames maken</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Introteksten…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Intro’s in de taal van de vragen</translation>
+        </message>
+        <message>
+            <source>Quiz World · bez generowania zapowiedzi</source>
+            <translation>Quiz World · Geen gegenereerde intro’s</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Stemmen en media · %1 rondes · %2 vragen zonder stem</translation>
+        </message>
+        <message>
             <source>Usuń obrazek</source>
             <translation>Afbeelding verwijderen</translation>
         </message>
@@ -3125,6 +3229,14 @@ Gebouwd bestand: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Vragen zonder stem (%1). OmniVoice kan ze bij de export inspreken.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Ingebouwde rondes (%1). Voeg intro’s en muziek toe bij het bouwen.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

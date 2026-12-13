@@ -737,6 +737,110 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca.</source>
+            <translation>Transferir e instalar o OmniVoice e o modelo de voz localmente? São necessários vários GB de espaço.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Não foi encontrado PACK0100 para %1. Adicionar uma amostra?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Introduções, música e vozes…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Voltar a gerar textos</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Textos do apresentador · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Transcrição exata</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Amostra de voz</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>O Studio vai procurar uma voz para %1 em PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Amostra de voz guardada.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Pronto.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Instalação necessária.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Rondas clássicas · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>instalado</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>desativado</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod em falta</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>escolher ambiente</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Os discos e a música do Quiz World estão incluídos.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Fonte em falta para rondas clássicas (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Exportar os conteúdos originais das rondas clássicas como mod</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Usar mods opcionais de áudio e vídeo</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Adicionar amostra de voz para %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Gerar apenas as vozes em falta</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Textos das introduções…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Introduções no idioma das perguntas</translation>
+        </message>
+        <message>
+            <source>Quiz World · bez generowania zapowiedzi</source>
+            <translation>Quiz World · Sem introduções geradas</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Vozes e multimédia · %1 rondas · %2 perguntas sem voz</translation>
+        </message>
+        <message>
             <source>Usuń obrazek</source>
             <translation>Remover imagem</translation>
         </message>
@@ -3125,6 +3229,14 @@ Ficheiro criado: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Perguntas sem voz (%1). O OmniVoice pode lê-las ao exportar.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Rondas integradas (%1). Adicione introduções e música ao criar o pacote.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

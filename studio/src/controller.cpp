@@ -21,6 +21,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUndoCommand>
@@ -248,6 +249,9 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
     request.includeClassicMedia = options["classicMedia"].toBool();
     request.introVoice = options["introVoice"].toString();
+    request.hostLines = options["hostLines"].toMap();
+    request.narrateMissing = options["narrateMissing"].toBool();
+    request.classicSource = studio::localPath(options["classicSource"].toString());
     request.splitMods = options["splitMods"].toBool();
     for (const auto &id : options["addons"].toString().split(',', Qt::SkipEmptyParts))
         request.modIds << id.trimmed();
@@ -267,10 +271,11 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.document = model_.document;
     QSettings settings;
     for (auto it = options.constBegin(); it != options.constEnd(); ++it)
-        settings.setValue("build/" + it.key(), it.value());
+        if (it.key() != "hostLines" && it.key() != "introVoice" && it.key() != "installOmniVoice")
+            settings.setValue("build/" + it.key(), it.value());
     startPackJob([request, setup = options["installOmniVoice"].toBool()](const studio::pack::Progress &progress,
                                                                       std::atomic_bool *cancel) {
-        if (setup && request.introVoice == "omnivoice" && studio::omniVoicePython().isEmpty()) {
+        if (setup && (request.narrateMissing || request.introVoice == "omnivoice") && studio::omniVoicePython().isEmpty()) {
             const auto result = studio::installOmniVoice(*cancel, [&](int step) {
                 progress(step, QString("OmniVoice · %1/3").arg(step + 1));
             });
@@ -1155,6 +1160,47 @@ bool StudioController::hasUnresolvedSourceMedia() const {
     return std::any_of(model_.document.questions.cbegin(), model_.document.questions.cend(),
                        [](const auto &q) { return q.hasUnresolvedSourceMedia(); });
 }
+QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnly) const {
+    QStringList rounds;
+    QString tv, classic;
+    int missing = 0;
+    QSet<QString> checked;
+    static const QRegularExpression inner(":(?:PS3_GAME|USRDIR)/", QRegularExpression::CaseInsensitiveOption);
+    for (auto q : model_.document.questions) {
+        if (latestOnly && !lastImportedQuestions_.contains(q.id)) continue;
+        if (!language.isEmpty() && q.language != language) q.switchLanguage(language);
+        if ((q.speech.isEmpty() || !QFileInfo(q.speech).isFile()) && (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
+            ++missing;
+        const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" : q.classicRound();
+        if (type.isEmpty()) continue;
+        if (!rounds.contains(type)) rounds << type;
+        const bool legacy = !q.classicRound().isEmpty();
+        if (legacy ? !classic.isEmpty() : !tv.isEmpty() || q.source != "Buzz! Quiz TV") continue;
+        auto path = q.translations.value(q.language).toObject()["source_archive"].toString(
+            q.extra["source_archive"].toString());
+        if (path.isEmpty() || checked.contains(path)) continue;
+        checked.insert(path);
+        const auto split = inner.match(path).capturedStart();
+        if (split >= 0) path.truncate(split);
+        if (!QFileInfo::exists(path)) continue;
+        if (legacy) {
+            if (QFileInfo(path).isDir() || path.endsWith(".iso", Qt::CaseInsensitive)) classic = path;
+        } else if (path.endsWith(".iso", Qt::CaseInsensitive)) {
+            tv = path;
+        } else {
+            auto dir = QFileInfo(path).absoluteDir();
+            for (int i = 0; i < 6; ++i) {
+                if (QFileInfo(dir.filePath("GAME/GLOBALSCRIPTS.PAK")).isFile()) {
+                    tv = dir.filePath("GAME/GLOBALSCRIPTS.PAK");
+                    break;
+                }
+                if (!dir.cdUp()) break;
+            }
+        }
+    }
+    return {{"rounds", rounds}, {"missing", missing}, {"tv", tv}, {"classic", classic}};
+}
+
 bool StudioController::hasRecoverableSourceMedia() const {
     const auto &questions = model_.document.questions;
     return std::any_of(questions.cbegin(), questions.cend(), [](const auto &question) {

@@ -217,30 +217,36 @@ SpeechResult omniVoiceReference(const Question &question) {
     return {{}, T("Nie znaleziono lektora wybranego pytania.")};
 }
 
-VoiceProfile omniVoiceInstalledProfile(const QString &language, const QString &pack) {
+VoiceProfile omniVoiceInstalledProfile(const QString &language, const QString &pack, const QString &runtimeRoot) {
     const auto targetLanguage = languageCode(language);
     if (targetLanguage.isEmpty())
         return {};
     // Use the particular game selected by BuzzSetup even when another runtime is remembered.
     const auto game = gameDirectory();
-    const auto runtime = game.isEmpty() ? suggestBuildSettings(targetLanguage).value("runtimeRoot").toString()
+    const auto runtime = !runtimeRoot.isEmpty() ? runtimeRoot : game.isEmpty() ? suggestBuildSettings(targetLanguage).value("runtimeRoot").toString()
                                         : QDir(game).filePath("runtime");
-    if (pack.isEmpty() && runtime.isEmpty())
-        return {};
-    const auto disc = QDir(runtime).filePath("disc/PS3_GAME/PARAM.SFO");
-    if (pack.isEmpty() && !QFileInfo(disc).isFile())
-        return {};
-    const auto root = QDir(runtime).filePath("disc/PS3_GAME/USRDIR/PACK0100");
-    QVector<BuzzPack> packs;
-    if (!pack.isEmpty()) packs << buzzFilePack(pack);
-    for (const auto &path : QDir(root).entryList({"*PACK0100.PAK"}, QDir::Files))
-        if (languageCode(path.left(3)) == targetLanguage)
-            packs << buzzFilePack(QDir(root).filePath(path));
-    const auto result = importBuzzPacks(packs, targetLanguage, false, "Quiz World", true);
-    if (!result.ok() || result.document.questions.isEmpty())
-        return {};
-    const auto &question = result.document.questions.first();
-    return {question.speech, question.text};
+    QStringList roots;
+    if (!pack.isEmpty()) roots << QFileInfo(pack).absolutePath();
+    if (!runtime.isEmpty()) roots << QDir(runtime).filePath("disc/PS3_GAME/USRDIR/PACK0100");
+    roots.removeDuplicates();
+    QStringList candidates;
+    if (!pack.isEmpty()) candidates << pack;
+    for (const auto &root : roots)
+        for (const auto &name : QDir(root).entryList({"*PACK0100.PAK"}, QDir::Files))
+            candidates << QDir(root).filePath(name);
+    candidates.removeDuplicates();
+    for (int rank = 3; rank > 0; --rank) {
+        for (const auto &path : candidates) {
+            const auto code = languageCode(QFileInfo(path).fileName().left(3));
+            if (mediaLanguageRank(targetLanguage, code) != rank) continue;
+            const auto result = importBuzzPacks({buzzFilePack(path)}, code, false, "Quiz World", true);
+            if (!result.ok() || result.document.questions.isEmpty()) continue;
+            const auto &q = result.document.questions.first();
+            VoiceProfile profile{q.speech, q.text};
+            if (profile.ready()) return profile;
+        }
+    }
+    return {};
 }
 
 VoiceBatch generateOmniVoice(const QString &python, const QString &ffmpeg, const QString &language,

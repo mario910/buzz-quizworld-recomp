@@ -1459,6 +1459,26 @@ class BuilderTest final : public QObject {
         QVERIFY(!pack.entries.contains("POL/CLASSIC/TR/1/90001500000.rsf"));
     }
 
+    void hostScriptsFollowContentLanguage() {
+        QStringList codes{"hr", "en-US", "en-IE", "en-AU"};
+        for (const auto &item : studio::languageChoices())
+            codes << item.toMap().value("code").toString();
+        for (const auto &code : codes) {
+            QSet<QString> scripts;
+            for (const auto *mode : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply"}) {
+                const auto line = hostIntroduction(mode, code);
+                const auto title = classicTitle(mode, code);
+                QVERIFY2(line.startsWith(title) && line.size() > title.size() + 6, qPrintable(code));
+                if (!code.startsWith("en")) QVERIFY(line != hostIntroduction(mode, "en"));
+                scripts.insert(line);
+            }
+            QCOMPARE(scripts.size(), 5);
+        }
+        QCOMPARE(hostIntroduction("PointStealer", "CZE"), hostIntroduction("PointStealer", "cs"));
+        QVERIFY(hostIntroduction("TopRank", "pt-BR") != hostIntroduction("TopRank", "pt"));
+        QVERIFY(hostIntroduction("UnknownMode", "pl").isEmpty());
+        QVERIFY(hostIntroduction("TopRank", "xx").isEmpty());
+    }
     void classicLanguagesUseContentInsteadOfTemplateSlot() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());

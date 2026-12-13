@@ -1150,6 +1150,14 @@ QWidget *MainWindow::buildEditor() {
     emptyCol->addStretch();
     editorPages->addWidget(emptyState);
     col->addWidget(editorPages, 1);
+    mediaSetupButton = button(T("Zapowiedzi, muzyka i głosy pytań…"), "quiet");
+    mediaSetupButton->setObjectName("mediaSetupButton");
+    col->addWidget(mediaSetupButton);
+    connect(mediaSetupButton, &QPushButton::clicked, this, [this] {
+        openBuild();
+        for (auto *setup : findChildren<QCheckBox *>("buildMediaSetup"))
+            if (setup->isVisible()) setup->setChecked(true);
+    });
     warningBar = new QFrame;
     warningBar->setObjectName("warningBar");
     warningBar->setFixedHeight(44);
@@ -1274,6 +1282,7 @@ void MainWindow::refreshContent() {
     if (needsMedia)
         recoverMediaButton->setText(studio.hasRecoverableSourceMedia() ? T("Odzyskaj media z gry")
                                                                       : T("Pytania wymagające mediów"));
+    mediaSetupButton->setVisible(studio.totalCount() > 0);
     buildButton->setEnabled(!studio.busy() && studio.totalCount() > 0);
     refreshFilterButtons();
     refreshHistory();
@@ -1423,6 +1432,7 @@ void MainWindow::refreshBusy() {
     overlayCancel->setVisible(studio.buildActive() || recovering);
     for (auto *b : busyDisabled)
         b->setEnabled(!busy);
+    mediaSetupButton->setEnabled(!busy);
     buildButton->setEnabled(!busy && studio.totalCount() > 0);
     editorPages->setEnabled(!busy);
     refreshHistory();
@@ -1542,7 +1552,13 @@ void MainWindow::openImportWizard(const QString &sourcePath, bool preferAppend) 
         }
         studio.recoverSourceMedia(language, true);
     });
-    connect(wizard, &ImportWizard::buildPackRequested, this, &MainWindow::openBuild);
+    connect(wizard, &ImportWizard::buildPackRequested, this, [this] {
+        const auto needs = studio.mediaNeeds();
+        if (needs["missing"].toInt() || !needs["rounds"].toStringList().isEmpty())
+            mediaSetupButton->click();
+        else
+            openBuild();
+    });
     showDialog(wizard);
 }
 
@@ -2571,7 +2587,11 @@ void MainWindow::openTts() {
 }
 
 void MainWindow::openMods() {
-    auto *dialog = new QDialog(this);
+    modsDialog(this, studio.buildSettings()["runtimeRoot"].toString())->open();
+}
+
+QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
+    auto *dialog = new QDialog(parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->setWindowTitle(T("Mods"));
     dialog->resize(760, 420);
@@ -2581,7 +2601,7 @@ void MainWindow::openMods() {
         if (!folder.isEmpty())
             edit->setText(folder);
     });
-    root->setText(studio.buildSettings()["runtimeRoot"].toString());
+    root->setText(runtime);
     auto *list = new QListWidget;
     col->addWidget(list);
     auto *status = label({}, "muted");
@@ -2652,7 +2672,7 @@ void MainWindow::openMods() {
         QMessageBox::information(dialog, "Mods", result + "\n" + out + "/mods");
     });
     refresh();
-    dialog->open();
+    return dialog;
 }
 
 void MainWindow::openBuild() {
@@ -2773,34 +2793,174 @@ void MainWindow::openBuild() {
     auto *ffmpeg = pathRow(advancedCol, P("Silnik mediów (FFmpeg)"), "buildFfmpeg",
                            browseFile(P("Wybierz FFmpeg"), {}));
     ffmpeg->setText(values["ffmpeg"].toString());
-    auto *quizTv = pathRow(advancedCol, "Buzz! Quiz TV (ISO / GLOBALSCRIPTS.PAK)", "buildQuizTvSource",
-                           browseFile("Buzz! Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)"));
-    quizTv->setText(values["quizTvSource"].toString());
-    auto *roundMedia = new QCheckBox(P("Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)"));
-    roundMedia->setObjectName("buildQuizTvRoundMedia");
-    roundMedia->setChecked(values["quizTvRoundMedia"].toBool());
-    advancedCol->addWidget(roundMedia);
-    auto *legacyMedia = new QCheckBox(T("Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod"));
-    legacyMedia->setChecked(values["classicMedia"].toBool());
-    advancedCol->addWidget(legacyMedia);
+    const auto needs = studio.mediaNeeds();
+    const auto modes = needs["rounds"].toStringList();
+    const auto lang = studio.packLanguage();
+    const bool hasTv = modes.contains("AllThatApply") || modes.contains("PointStealer");
+    const bool hasClassic = modes.contains("FactOrFiction") || modes.contains("HigherLower") || modes.contains("TopRank");
+    auto *mediaToggle = new QCheckBox(T("Głosy i multimedia · %1 rund · %2 pytań bez nagrania")
+                                        .arg(modes.size()).arg(needs["missing"].toInt()));
+    mediaToggle->setObjectName("buildMediaSetup");
+    col->insertWidget(col->indexOf(advanced), mediaToggle);
+    auto *mediaScroll = new QScrollArea;
+    mediaScroll->setWidgetResizable(true);
+    mediaScroll->setFrameShape(QFrame::NoFrame);
+    mediaScroll->setMaximumHeight(220);
+    auto *mediaBox = new QWidget;
+    auto *mediaCol = new QVBoxLayout(mediaBox);
+    mediaCol->setContentsMargins(0, 0, 10, 0);
+    mediaScroll->setWidget(mediaBox);
+    mediaScroll->hide();
+    col->insertWidget(col->indexOf(advanced), mediaScroll);
+    connect(mediaToggle, &QCheckBox::toggled, dialog, [=](bool on) {
+        if (on) advanced->setChecked(false);
+        mediaScroll->setVisible(on);
+        dialog->adjustSize();
+    });
+    connect(advanced, &QCheckBox::toggled, dialog, [=](bool on) {
+        if (on) mediaToggle->setChecked(false);
+    });
+    auto *state = label({}, "muted");
+    state->setWordWrap(true);
+    state->setObjectName("roundMediaStatus");
+    mediaCol->addWidget(state);
     auto *voice = new QComboBox;
     voice->setObjectName("roundNarration");
     voice->addItem(T("Quiz World · bez generowania zapowiedzi"), QString());
-    voice->addItem(T("OmniVoice · zapowiedzi w języku pytań") + " (" + studio.packLanguage() + ")", "omnivoice");
-    const auto voiceKey = "build/introVoice/" + studio.packLanguage();
-    voice->setCurrentIndex(std::max(0, voice->findData(values.value("introVoice", QSettings().value(voiceKey)))));
+    voice->addItem(T("OmniVoice · zapowiedzi w języku pytań") + " (" + lang + ")", "omnivoice");
+    const auto voiceKey = "build/introVoice/" + lang;
+    if (!modes.isEmpty())
+        voice->setCurrentIndex(std::max(0, voice->findData(values.value("introVoice", QSettings().value(voiceKey)))));
+    voice->setEnabled(!modes.isEmpty());
+    auto *speechRow = new QHBoxLayout;
+    speechRow->addWidget(voice, 1);
+    auto *editLines = button(T("Teksty zapowiedzi…"));
+    editLines->setObjectName("hostScripts");
+    editLines->setEnabled(!modes.isEmpty());
+    speechRow->addWidget(editLines);
+    mediaCol->addLayout(speechRow);
+    auto *questions = new QCheckBox(T("OmniVoice · wygeneruj tylko brakujące nagrania pytań"));
+    questions->setObjectName("narrateMissing");
+    questions->setEnabled(needs["missing"].toInt() > 0);
+    questions->setChecked(questions->isEnabled() && values["narrateMissing"].toBool());
+    mediaCol->addWidget(questions);
+    auto *profile = button(T("Dodaj próbkę głosu dla języka %1…").arg(lang), "quiet");
+    profile->setObjectName("hostVoiceProfile");
+    mediaCol->addWidget(profile, 0, Qt::AlignLeft);
+    auto *splitMods = new QCheckBox(T("Korzystaj z opcjonalnych modów audio i wideo"));
+    splitMods->setChecked(values.value("splitMods", true).toBool());
+    auto *modActions = new QHBoxLayout;
+    modActions->addWidget(splitMods, 1);
+    auto *manageMods = button(T("Mods…"));
+    manageMods->setObjectName("mediaMods");
+    modActions->addWidget(manageMods);
+    mediaCol->addLayout(modActions);
+    auto *roundMedia = new QCheckBox(P("Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)"));
+    roundMedia->setObjectName("buildQuizTvRoundMedia");
+    roundMedia->setChecked(values["quizTvRoundMedia"].toBool());
+    mediaCol->addWidget(roundMedia);
+    auto *tvBox = new QWidget;
+    auto *tvLayout = new QVBoxLayout(tvBox);
+    tvLayout->setContentsMargins(0, 0, 0, 0);
+    mediaCol->addWidget(tvBox);
+    tvBox->setVisible(hasTv);
+    auto *quizTv = pathRow(tvLayout, "Buzz! Quiz TV (ISO / GLOBALSCRIPTS.PAK)", "buildQuizTvSource",
+                           browseFile("Buzz! Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)"));
+    quizTv->setText(reviewOptions.isEmpty() && !needs["tv"].toString().isEmpty()
+                    ? needs["tv"].toString() : values["quizTvSource"].toString());
+    auto *legacyMedia = new QCheckBox(T("Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod"));
+    legacyMedia->setObjectName("buildClassicMedia");
+    legacyMedia->setChecked(values["classicMedia"].toBool());
+    mediaCol->addWidget(legacyMedia);
+    auto *classicBox = new QWidget;
+    auto *classicLayout = new QVBoxLayout(classicBox);
+    classicLayout->setContentsMargins(0, 0, 0, 0);
+    mediaCol->addWidget(classicBox);
+    classicBox->setVisible(hasClassic);
+    auto *classicPath = pathRow(classicLayout, T("Brakujące źródło klasycznych rund (ISO)"), "buildClassicSource",
+                                browseFile("Buzz!", "ISO (*.iso *.ISO)"));
+    classicPath->setText(values.value("classicSource", needs["classic"]).toString());
+    roundMedia->setVisible(hasTv);
+    legacyMedia->setVisible(hasClassic);
+    const auto refreshMedia = [=] {
+        QStringList status;
+        if (!modes.isEmpty()) status << T("Dyski i muzyka Quiz World są wbudowane.");
+        const auto modStatus = [&](const QString &id) {
+            if (runtime->text().isEmpty()) return T("wybierz runtime");
+            const auto base = QDir(runtime->text()).filePath("mods/" + id);
+            if (!QFileInfo(base + "." + lang + ".buzzmod").isFile() && !QFileInfo(base + ".all.buzzmod").isFile())
+                return T("brak dodatku");
+            return QFileInfo::exists(base + "/disabled") ? T("wyłączony") : T("zainstalowany");
+        };
+        if (hasTv) status << "Quiz TV · " + modStatus("buzz.quiz-tv.media");
+        if (hasClassic) status << T("Klasyczne rundy · ") + modStatus("buzz.classic-rounds.media");
+        status << (studio::omniVoicePython().isEmpty() ? T("OmniVoice wymaga instalacji.") : T("OmniVoice gotowy."));
+        status << (studio::omniVoiceProfile(lang).ready() ? T("Zapisano próbkę głosu.")
+                   : T("Studio poszuka głosu w PACK0100 dla języka %1.").arg(lang));
+        state->setText(status.join("  "));
+    };
+    connect(runtime, &QLineEdit::textChanged, dialog, refreshMedia);
+    refreshMedia();
+    connect(manageMods, &QPushButton::clicked, dialog, [=] {
+        auto *manager = modsDialog(dialog, runtime->text());
+        connect(manager, &QDialog::finished, dialog, [=] {
+            runtime->setText(manager->findChild<QLineEdit *>("modsRuntime")->text());
+            refreshMedia();
+        });
+        manager->open();
+    });
+    connect(profile, &QPushButton::clicked, dialog, [=] {
+        const auto path = QFileDialog::getOpenFileName(dialog, T("Próbka głosu"), {}, "Audio (*.wav *.mp3 *.flac *.rsf *.ogg)");
+        if (path.isEmpty()) return;
+        const auto text = QInputDialog::getMultiLineText(dialog, lang, T("Dokładny tekst nagrania"));
+        if (text.trimmed().isEmpty()) return;
+        const auto result = studio::saveOmniVoiceProfile(lang, {path, text});
+        if (!result.ok()) QMessageBox::warning(dialog, "OmniVoice", result.error);
+        refreshMedia();
+    });
+    const auto lineKey = "build/hostLines/" + lang;
+    dialog->setProperty("hostLines", values.value("hostLines", QSettings().value(lineKey)));
+    connect(editLines, &QPushButton::clicked, dialog, [=] {
+        QDialog editor(dialog);
+        editor.setWindowTitle(T("Teksty prowadzącego · %1").arg(lang));
+        editor.setMinimumWidth(580);
+        auto *form = new QFormLayout(&editor);
+        auto lines = dialog->property("hostLines").toMap();
+        QMap<QString, QLineEdit *> fields;
+        for (const auto &mode : modes) {
+            auto *field = new QLineEdit(lines.value(mode, studio::pack::hostIntroduction(mode, lang)).toString());
+            field->setObjectName("hostLine" + mode);
+            fields.insert(mode, field);
+            form->addRow(studio::pack::classicTitle(mode, lang), field);
+        }
+        auto *reset = button(T("Wygeneruj teksty od nowa"));
+        form->addRow(reset);
+        connect(reset, &QPushButton::clicked, &editor, [=] {
+            for (const auto &mode : modes) fields[mode]->setText(studio::pack::hostIntroduction(mode, lang));
+        });
+        auto *actions = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+        form->addRow(actions);
+        connect(actions, &QDialogButtonBox::accepted, &editor, &QDialog::accept);
+        connect(actions, &QDialogButtonBox::rejected, &editor, &QDialog::reject);
+        if (!editor.exec()) return;
+        for (const auto &mode : modes) {
+            const auto line = fields[mode]->text().trimmed();
+            if (line.isEmpty() || line == studio::pack::hostIntroduction(mode, lang)) lines.remove(mode);
+            else lines[mode] = line;
+        }
+        dialog->setProperty("hostLines", lines);
+        QSettings().setValue(lineKey, lines);
+        voice->setCurrentIndex(1);
+    });
     const auto updateVoice = [=] {
-        roundMedia->setEnabled(!voice->currentIndex());
-        legacyMedia->setEnabled(!voice->currentIndex());
-        quizTv->setEnabled(!voice->currentIndex());
-        QSettings().setValue(voiceKey, voice->currentData());
+        const bool original = !voice->currentIndex();
+        for (auto *widget : {roundMedia, legacyMedia, splitMods}) widget->setEnabled(original);
+        tvBox->setEnabled(original);
+        classicBox->setEnabled(original);
+        manageMods->setEnabled(original);
     };
     connect(voice, &QComboBox::currentIndexChanged, dialog, updateVoice);
     updateVoice();
-    advancedCol->addWidget(voice);
-    auto *splitMods = new QCheckBox(T("Korzystaj z opcjonalnych modów audio i wideo"));
-    splitMods->setChecked(values.value("splitMods", true).toBool());
-    advancedCol->addWidget(splitMods);
     auto *addons = new QLineEdit(values["addons"].toString());
     addons->setPlaceholderText(T("Additional round mod IDs, separated by commas"));
     auto *addonRow = new QHBoxLayout;
@@ -2873,7 +3033,9 @@ void MainWindow::openBuild() {
         return QVariantMap{{"number", number->value()},         {"categoryBase", base->value()},
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
-                           {"splitMods", splitMods->isChecked()}, {"addons", addons->text()},
+                           {"splitMods", splitMods->isChecked()}, {"classicSource", classicPath->text()},
+                           {"hostLines", dialog->property("hostLines")}, {"narrateMissing", questions->isChecked()},
+                           {"mediaSetup", mediaToggle->isChecked()}, {"addons", addons->text()},
                            {"quizTvSource", quizTv->text()},      {"quizTvRoundMedia", roundMedia->isEnabled() && roundMedia->isChecked()},
                            {"introVoice", voice->currentData()}, {"classicMedia", legacyMedia->isEnabled() && legacyMedia->isChecked()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true}};
@@ -2899,13 +3061,43 @@ void MainWindow::openBuild() {
     });
     checker->setFuture(studio.checkBuildReadiness());
     auto start = [=](bool install) {
-        if (ffmpeg->text().isEmpty() && studio.packNeedsFfmpeg()) {
+        const bool synth = voice->currentIndex() || questions->isChecked();
+        if (roundMedia->isEnabled() && roundMedia->isChecked() && hasTv && !QFileInfo::exists(quizTv->text())) {
+            mediaToggle->setChecked(true);
+            browseFile("Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)")(quizTv);
+            if (!QFileInfo::exists(quizTv->text())) return;
+        }
+        if (legacyMedia->isEnabled() && legacyMedia->isChecked() && hasClassic && !QFileInfo::exists(classicPath->text())) {
+            mediaToggle->setChecked(true);
+            browseFile("Buzz!", "ISO (*.iso *.ISO)")(classicPath);
+            if (!QFileInfo::exists(classicPath->text())) return;
+        }
+        if (ffmpeg->text().isEmpty() && (studio.packNeedsFfmpeg() || synth ||
+            roundMedia->isChecked() || legacyMedia->isChecked())) {
             if (studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg())
                 return;
             ffmpeg->setText(studio::configuredMediaFfmpeg());
         }
         auto options = readOptions();
-        if (voice->currentIndex() && studio::omniVoicePython().isEmpty()) {
+        if (!hasTv) options["quizTvRoundMedia"] = false;
+        if (!hasClassic) options["classicMedia"] = false;
+        if (synth && !studio::omniVoiceProfile(lang).ready()) {
+            bool available = false;
+            const QStringList roots{QFileInfo(templatePath->text()).absolutePath(),
+                                    QDir(runtime->text()).filePath("disc/PS3_GAME/USRDIR/PACK0100")};
+            for (const auto &root : roots)
+                for (const auto &file : QDir(root).entryList({"*PACK0100.PAK"}, QDir::Files))
+                    available |= studio::mediaLanguageRank(lang, file.left(3)) > 0;
+            if (!available && !studio::mediaLanguageRank(lang, QFileInfo(templatePath->text()).fileName().left(3))) {
+                mediaToggle->setChecked(true);
+                if (QMessageBox::question(dialog, "OmniVoice",
+                        T("Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?").arg(lang)) != QMessageBox::Yes)
+                    return;
+                profile->click();
+                if (!studio::omniVoiceProfile(lang).ready()) return;
+            }
+        }
+        if (synth && studio::omniVoicePython().isEmpty()) {
             if (QMessageBox::question(dialog, "OmniVoice",
                     T("Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca."),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
@@ -2913,11 +3105,13 @@ void MainWindow::openBuild() {
             options["installOmniVoice"] = true;
         }
         dialog->accept();
+        if (!modes.isEmpty()) QSettings().setValue(voiceKey, voice->currentData());
         studio.buildPack(options, install);
     };
     connect(buildOnly, &QPushButton::clicked, dialog, [start] { start(false); });
     connect(buildInstall, &QPushButton::clicked, dialog, [start] { start(true); });
     advanced->setChecked(values["advanced"].toBool());
+    mediaToggle->setChecked(values["mediaSetup"].toBool() || (voice->currentIndex() > 0 && !advanced->isChecked()));
     showDialog(dialog);
 }
 

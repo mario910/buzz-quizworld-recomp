@@ -408,11 +408,12 @@ bool hasPs2Music(const Question &question) {
     });
 }
 
-void recoverClassicNarrations(QVector<Question> &questions, const std::atomic_bool *cancel) {
+void recoverClassicNarrations(QVector<Question> &questions, const std::atomic_bool *cancel, bool fillMissing) {
     // One central directory per disc and locale, even for large question sets.
     std::map<QPair<QString, QString>, std::unique_ptr<Archive>> opened;
     for (auto &q : questions) {
-        if (q.classicRound().isEmpty() || !q.speech.isEmpty())
+        const bool standard = fillMissing && hasPs2Narration(q);
+        if ((!standard && q.classicRound().isEmpty()) || !q.speech.isEmpty())
             continue;
         const auto ref = q.localized()["source_speech"].toObject();
         const auto source = ref["archive"].toString();
@@ -420,14 +421,21 @@ void recoverClassicNarrations(QVector<Question> &questions, const std::atomic_bo
         const auto name = ref["entry"].toString();
         static const QRegularExpression allowedPack(R"(^([A-Z]{3})/\1SPEAK\.PAK$)");
         static const QRegularExpression allowedName(R"(^Sound/6[0-9]{9}\.vgp$)");
-        if (!allowedPack.match(pack).hasMatch() || !allowedName.match(name).hasMatch() ||
+        if ((!standard && (!allowedPack.match(pack).hasMatch() || !allowedName.match(name).hasMatch())) ||
             !QFileInfo::exists(source))
             continue;
         checkCancelled(cancel);
-        auto &archive = opened[{source, pack}];
-        if (!archive)
-            archive = openPs2Archive(source, pack);
-        q.speech = ps2RoundAudio(*archive, name);
+        try {
+            auto &archive = opened[{source, pack}];
+            if (!archive)
+                archive = openPs2Archive(source, pack);
+            q.speech = standard ? saveVgp({readAsset(*archive, name)}) : ps2RoundAudio(*archive, name);
+        } catch (const std::runtime_error &) {
+            checkCancelled(cancel);
+            if (!fillMissing || (q.text.trimmed().isEmpty() && q.ttsText.trimmed().isEmpty()))
+                throw;
+            // Keep the text eligible for local narration when the source is unreadable.
+        }
     }
 }
 

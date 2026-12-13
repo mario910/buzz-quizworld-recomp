@@ -737,6 +737,110 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca.</source>
+            <translation>Stáhnout a nainstalovat OmniVoice a hlasový model do počítače? Vyžaduje několik GB místa.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>PACK0100 pro %1 nenalezen. Přidat ukázku hlasu?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Úvody, hudba a čtení otázek…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Znovu vygenerovat texty</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Texty moderátora · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Přesný přepis</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Ukázka hlasu</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio vyhledá hlas pro %1 v PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Ukázka hlasu uložena.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Připraveno.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Vyžaduje instalaci.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klasická kola · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>nainstalováno</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>vypnuto</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod chybí</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>vyberte prostředí hry</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Disky a hudba z Quiz World jsou součástí hry.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Chybějící zdroj klasických kol (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Exportovat původní média klasických kol jako mod</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Použít volitelné zvukové a obrazové mody</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Přidat ukázku hlasu pro %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Doplnit pouze chybějící nahrávky otázek</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Texty úvodů…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Úvody v jazyce otázek</translation>
+        </message>
+        <message>
+            <source>Quiz World · bez generowania zapowiedzi</source>
+            <translation>Quiz World · Bez generovaných úvodů</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Hlasy a média · Kola (%1) · Otázky bez nahrávky (%2)</translation>
+        </message>
+        <message>
             <source>Usuń obrazek</source>
             <translation>Odebrat obrázek</translation>
         </message>
@@ -3125,6 +3229,14 @@ Sestavený soubor: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Otázky bez hlasu (%1). OmniVoice je může namluvit při exportu.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Vestavěná kola (%1). Úvody a hudbu lze přidat při sestavení balíčku.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

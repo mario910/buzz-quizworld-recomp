@@ -9,7 +9,9 @@ struct BuildRequest {
     QString templatePath, outputDirectory, ffmpeg, runtimeRoot, titleId = "BCES00647";
     // The user's own Buzz! Quiz TV copy (disc image, extracted disc folder or its
     // GAME/GLOBALSCRIPTS.PAK). Used only for optional original media.
-    QString quizTvSource, introVoice;
+    QString quizTvSource, introVoice, classicSource;
+    QVariantMap hostLines;
+    bool narrateMissing = false;
     bool includeQuizTvRoundMedia = false, includeClassicMedia = false;
     int number = 103, categoryBase = 700;
     bool splitMods = false;

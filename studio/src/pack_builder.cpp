@@ -759,6 +759,9 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 if (!cats.contains(q.categoryId) || cats[q.categoryId].parent != q.subjectId)
                     q.categoryId = keys.value(q.extra["source_category_key"].toString());
             }
+            if (request.narrateMissing && !q.speech.isEmpty() && !QFileInfo(q.speech).isFile() &&
+                (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
+                q.speech.clear();
             if (const auto problem = buildContentProblem(q); !problem.isEmpty()) {
                 exclude(q, problem);
                 continue;
@@ -780,17 +783,76 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             fail(QCoreApplication::translate("PackBuilder",
                                              "Wzmocnienie nagrań musi mieścić się w zakresie −24…24 dB."));
         report(5, QCoreApplication::translate("PackBuilder", "Kodowanie nagrań…"));
-        recoverClassicNarrations(questions, cancel);
+        recoverClassicNarrations(questions, cancel, request.narrateMissing);
         const auto sourceNarrationErrors = recoverPspNarrationsForBuild(questions, cancel);
         if (!sourceNarrationErrors.isEmpty()) {
             questions.removeIf([&](const Question &q) {
                 const auto error = sourceNarrationErrors.constFind(q.id);
-                if (error == sourceNarrationErrors.constEnd())
+                if (error == sourceNarrationErrors.constEnd() ||
+                    (request.narrateMissing && q.speech.isEmpty() &&
+                     (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty())))
                     return false;
                 exclude(q, *error);
                 return true;
             });
             requireQuestions(questions);
+        }
+        // Cache by the actual reference, transcript, locale and spoken line.
+        // Generated files are local to Studio and never replace project recordings.
+        VoiceProfile host;
+        QString referenceKey;
+        const auto narrate = [&](const QStringList &lines, int stage) {
+            QStringList files;
+            if (lines.isEmpty()) return files;
+            if (referenceKey.isEmpty()) {
+                host = omniVoiceInstalledProfile(code, request.templatePath, request.runtimeRoot);
+                if (!host.ready()) host = omniVoiceProfile(code);
+                if (!host.ready()) fail("OmniVoice: no Quiz World recording or saved profile for " + code);
+                referenceKey = digestFile(host.recording) + "/" + code + "/" + host.transcript;
+            }
+            const auto root = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+            const auto dir = QDir(root).filePath("host-voice-v1");
+            if (root.isEmpty() || !QDir().mkpath(dir)) fail("Cannot create OmniVoice cache");
+            QSet<QString> queued;
+            QVector<VoiceJob> jobs;
+            for (const auto &line : lines) {
+                if (line.trimmed().isEmpty()) fail("Missing host text for " + code);
+                const auto key = QCryptographicHash::hash((referenceKey + QChar(0) + line).toUtf8(),
+                                                          QCryptographicHash::Sha256).toHex();
+                const auto path = QDir(dir).filePath(QString::fromLatin1(key) + ".wav");
+                files << path;
+                if (queued.contains(path)) continue;
+                QFile cached(path);
+                if (cached.open(QIODevice::ReadOnly) && cached.size() > 44) {
+                    const auto header = cached.read(12);
+                    if (header.startsWith("RIFF") && header.endsWith("WAVE") &&
+                        quint64(u32(header, 4, false)) + 8 == quint64(cached.size()))
+                        continue;
+                }
+                queued.insert(path);
+                jobs << VoiceJob{line, path};
+            }
+            if (!jobs.isEmpty()) {
+                const auto batch = generateOmniVoice(omniVoicePython(), ffmpeg, code, host, jobs, cancel,
+                    [&](int done, int total) { report(stage, QString("OmniVoice %1/%2").arg(done).arg(total)); });
+                checkCancelled(cancel);
+                if (batch.written.size() != jobs.size()) fail("OmniVoice: " + batch.errors.join("\n"));
+            }
+            return files;
+        };
+        if (request.narrateMissing) {
+            QStringList lines;
+            QVector<int> indices;
+            for (int i = 0; i < questions.size(); ++i) {
+                const auto &q = questions.at(i);
+                if (!q.speech.isEmpty()) continue;
+                const auto line = q.ttsText.trimmed().isEmpty() ? q.text.trimmed() : q.ttsText.trimmed();
+                if (line.isEmpty()) continue;
+                indices << i;
+                lines << line;
+            }
+            const auto files = narrate(lines, 5);
+            for (int i = 0; i < indices.size(); ++i) questions[indices[i]].speech = files[i];
         }
         const auto pending = std::as_const(questions).constData();
         const int questionCount = questions.size();
@@ -1268,30 +1330,25 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         if (!introTypes.isEmpty() && !ffmpeg.isEmpty()) {
             const auto model = movieHeaderSource(archive, language, cancel, false);
             if (!model.isEmpty() && qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
-                QTemporaryDir voiceFiles;
-                QVector<VoiceJob> jobs;
+                QMap<QString, QString> voices;
                 if (!request.introVoice.isEmpty()) {
-                    if (request.introVoice != "omnivoice" || !voiceFiles.isValid())
-                        fail("Select OmniVoice for round introductions");
-                    auto profile = omniVoiceInstalledProfile(code, request.templatePath);
-                    if (!profile.ready()) profile = omniVoiceProfile(code);
-                    if (!profile.ready()) fail("OmniVoice: no matching host recording for " + code);
-                    for (const auto &type : introTypes) {
-                        auto line = classicTitle(type, code) + "!";
-                        if (code == "pl") line = "Pora na rundę " + line + " Przygotujcie buzzery!";
-                        if (code == "en") line = "Time for " + line + " Get those buzzers ready!";
-                        jobs << VoiceJob{line, voiceFiles.filePath(type + ".wav")};
-                    }
-                    const auto batch = generateOmniVoice(omniVoicePython(), ffmpeg, code, profile, jobs, cancel,
-                        [&](int done, int total) { report(84, QString("OmniVoice %1/%2").arg(done).arg(total)); });
-                    checkCancelled(cancel);
-                    if (batch.written.size() != jobs.size())
-                        fail("OmniVoice: " + batch.errors.join("\n"));
+                    if (request.introVoice != "omnivoice") fail("Select OmniVoice for round introductions");
+                    QStringList lines;
+                    for (const auto &type : introTypes)
+                        lines << request.hostLines.value(type, hostIntroduction(type, code)).toString().trimmed();
+                    const auto files = narrate(lines, 84);
+                    for (int i = 0; i < introTypes.size(); ++i) voices.insert(introTypes[i], files[i]);
+                }
+                auto mediaQuestions = questions;
+                if (request.includeClassicMedia && !request.classicSource.isEmpty()) {
+                    for (auto &q : mediaQuestions)
+                        if (!q.classicRound().isEmpty() && !QFileInfo::exists(q.extra["source_archive"].toString()))
+                            q.extra["source_archive"] = request.classicSource;
                 }
                 for (const auto &type : introTypes) {
                     report(85, classicTitle(type, code));
-                    media[type] = exportClassicMedia(writer, questions, type, language, code, model, ffmpeg, cancel,
-                        jobs.isEmpty() ? QString() : voiceFiles.filePath(type + ".wav"));
+                    media[type] = exportClassicMedia(writer, mediaQuestions, type, language, code, model, ffmpeg, cancel,
+                                                     voices.value(type));
                 }
             }
         }

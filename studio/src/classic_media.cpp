@@ -50,6 +50,44 @@ QString classicTitle(const QString &type, const QString &language) {
     return QString::fromUtf8(type == "TopRank" ? title.rank : type == "HigherLower" ? title.higher : title.fact);
 }
 
+QString hostIntroduction(const QString &type, const QString &language) {
+    // Spoken instructions follow the question locale, even on a different game slot.
+    static const QStringList modes{"TopRank", "FactOrFiction", "HigherLower", "AllThatApply", "PointStealer"};
+    static const QMap<QString, QStringList> lines{
+        {"en", {"Put the answers in order!", "True or false? You decide!", "Pick the right picture to stay in!", "Select every correct answer!", "Buzz on the right picture, then pick a rival!"}},
+        {"pl", {"Ułóżcie odpowiedzi we właściwej kolejności!", "Prawda czy fałsz? Wy decydujecie!", "Wybierzcie właściwy obrazek, żeby zostać w grze!", "Zaznaczcie wszystkie poprawne odpowiedzi!", "Wciśnijcie buzzer przy właściwym obrazku i wybierzcie rywala!"}},
+        {"de", {"Bringt die Antworten in die richtige Reihenfolge!", "Wahr oder falsch? Ihr entscheidet!", "Wählt das richtige Bild, um im Spiel zu bleiben!", "Wählt alle richtigen Antworten!", "Buzzert beim richtigen Bild und wählt einen Gegner!"}},
+        {"fr", {"Classez les réponses dans le bon ordre !", "Vrai ou faux ? À vous de choisir !", "Choisissez la bonne image pour rester en jeu !", "Sélectionnez toutes les bonnes réponses !", "Buzzez sur la bonne image puis choisissez un adversaire !"}},
+        {"es", {"¡Ordenad las respuestas!", "¿Verdadero o falso? ¡Vosotros decidís!", "¡Elegid la imagen correcta para seguir jugando!", "¡Marcad todas las respuestas correctas!", "¡Pulsad al ver la imagen correcta y elegid a un rival!"}},
+        {"it", {"Mettete le risposte in ordine!", "Vero o falso? Decidete voi!", "Scegliete l’immagine giusta per restare in gioco!", "Selezionate tutte le risposte corrette!", "Premete il pulsante sull’immagine giusta e scegliete un rivale!"}},
+        {"pt", {"Ponham as respostas por ordem!", "Verdadeiro ou falso? A escolha é vossa!", "Escolham a imagem certa para continuar em jogo!", "Selecionem todas as respostas certas!", "Carreguem no botão quando virem a imagem certa e escolham um adversário!"}},
+        {"pt-BR", {"Coloquem as respostas na ordem certa!", "Verdade ou mentira? Vocês decidem!", "Escolham a imagem certa para continuar no jogo!", "Marquem todas as respostas certas!", "Apertem o botão na imagem certa e escolham um rival!"}},
+        {"nl", {"Zet de antwoorden in de juiste volgorde!", "Waar of niet waar? Jullie kiezen!", "Kies het juiste plaatje om in het spel te blijven!", "Kies alle juiste antwoorden!", "Druk bij het juiste plaatje en kies een tegenstander!"}},
+        {"sv", {"Lägg svaren i rätt ordning!", "Sant eller falskt? Ni bestämmer!", "Välj rätt bild för att vara kvar!", "Markera alla rätta svar!", "Tryck vid rätt bild och välj en motståndare!"}},
+        {"da", {"Sæt svarene i den rigtige rækkefølge!", "Sandt eller falsk? I bestemmer!", "Vælg det rigtige billede for at blive i spillet!", "Vælg alle de rigtige svar!", "Tryk ved det rigtige billede, og vælg en modstander!"}},
+        {"no", {"Sett svarene i riktig rekkefølge!", "Sant eller usant? Dere bestemmer!", "Velg riktig bilde for å bli med videre!", "Velg alle riktige svar!", "Trykk når du ser riktig bilde, og velg en motstander!"}},
+        {"fi", {"Laittakaa vastaukset oikeaan järjestykseen!", "Totta vai tarua? Te päätätte!", "Valitse oikea kuva, niin pysyt pelissä!", "Valitse kaikki oikeat vastaukset!", "Paina nappia oikean kuvan kohdalla ja valitse vastustaja!"}},
+        {"cs", {"Seřaďte odpovědi ve správném pořadí!", "Pravda, nebo lež? Rozhodněte!", "Vyberte správný obrázek a zůstaňte ve hře!", "Označte všechny správné odpovědi!", "Stiskněte tlačítko u správného obrázku a vyberte soupeře!"}},
+        {"hr", {"Poredajte odgovore ispravnim redom!", "Istina ili laž? Vi odlučujete!", "Odaberite točnu sliku za ostanak u igri!", "Označite sve točne odgovore!", "Pritisnite tipku na točnoj slici i odaberite protivnika!"}},
+        {"hu", {"Tegyétek a válaszokat helyes sorrendbe!", "Igaz vagy hamis? Ti döntötök!", "Válaszd a helyes képet, hogy játékban maradj!", "Jelöld meg az összes helyes választ!", "Nyomd meg a gombot a jó képnél, és válassz ellenfelet!"}},
+        {"el", {"Βάλτε τις απαντήσεις στη σωστή σειρά!", "Σωστό ή λάθος; Εσείς αποφασίζετε!", "Διάλεξε τη σωστή εικόνα για να μείνεις στο παιχνίδι!", "Επιλέξτε όλες τις σωστές απαντήσεις!", "Πάτησε το κουμπί στη σωστή εικόνα και διάλεξε αντίπαλο!"}},
+        {"ru", {"Расставьте ответы по порядку!", "Правда или вымысел? Решать вам!", "Выберите верную картинку, чтобы остаться в игре!", "Отметьте все верные ответы!", "Нажмите кнопку на верной картинке и выберите соперника!"}},
+        {"uk", {"Розташуйте відповіді по порядку!", "Правда чи вигадка? Вирішувати вам!", "Оберіть правильну картинку, щоб залишитися в грі!", "Позначте всі правильні відповіді!", "Натисніть кнопку на правильній картинці й оберіть суперника!"}},
+        {"tr", {"Cevapları doğru sıraya koyun!", "Doğru mu yanlış mı? Siz karar verin!", "Oyunda kalmak için doğru resmi seçin!", "Tüm doğru cevapları işaretleyin!", "Doğru resmi görünce düğmeye basın ve rakibinizi seçin!"}},
+        {"ja", {"答えを正しい順に並べよう！", "本当かウソか、決めてね！", "正しい画像を選んで勝ち残ろう！", "正しい答えを全部選んでね！", "正しい画像が出たらボタンを押して、相手を選ぼう！"}},
+        {"zh", {"请把答案按正确顺序排列！", "是真是假，由你来判断！", "选对图片才能留在场上！", "选出所有正确答案！", "看到正确图片就按下按钮，再选择对手！"}},
+        {"ko", {"정답을 순서대로 나열하세요!", "진실일까요, 거짓일까요?", "정답 사진을 골라야 살아남아요!", "정답을 모두 고르세요!", "정답 사진이 나오면 버튼을 누르고 상대를 고르세요!"}}
+    };
+    const auto code = languageCode(language);
+    const auto line = lines.value(code, lines.value(code.section('-', 0, 0))).value(modes.indexOf(type));
+    if (line.isEmpty())
+        return {};
+    auto title = classicTitle(type, code);
+    if (!title.endsWith('?') && !title.endsWith("？"))
+        title += "!";
+    return title + " " + line;
+}
+
 namespace {
 // Draw into a movie-sized surface. Baking the motion at export time keeps
 // the console's fixed 3D lettering and original theme resources untouched.

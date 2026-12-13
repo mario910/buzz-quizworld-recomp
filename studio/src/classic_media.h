@@ -8,6 +8,7 @@ struct ClassicMedia {
     QString loop, movie;
 };
 QString classicTitle(const QString &type, const QString &language);
+QString hostIntroduction(const QString &type, const QString &language);
 ClassicMedia exportClassicMedia(ArchiveWriter &writer, const QVector<Question> &questions,
                                 const QString &type, const QString &language, const QString &contentCode,
                                 const QByteArray &model,

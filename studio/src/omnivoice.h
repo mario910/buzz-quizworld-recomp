@@ -28,7 +28,7 @@ SpeechResult installOmniVoice(const std::atomic_bool &cancel, const std::functio
 VoiceProfile omniVoiceProfile(const QString &language);
 SpeechResult saveOmniVoiceProfile(const QString &language, const VoiceProfile &profile);
 SpeechResult omniVoiceReference(const Question &question);
-VoiceProfile omniVoiceInstalledProfile(const QString &language, const QString &pack = {});
+VoiceProfile omniVoiceInstalledProfile(const QString &language, const QString &pack = {}, const QString &runtimeRoot = {});
 VoiceBatch generateOmniVoice(const QString &python, const QString &ffmpeg, const QString &language,
                              const VoiceProfile &profile, const QVector<VoiceJob> &jobs,
                              const std::atomic_bool *cancel, const std::function<void(int, int)> &progress);

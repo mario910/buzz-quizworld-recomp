@@ -737,6 +737,110 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pobrać i zainstalować lokalny silnik OmniVoice oraz model głosu? Wymaga kilku GB miejsca.</source>
+            <translation>Vil du laste ned og installere OmniVoice og stemmemodellen lokalt? Det krever flere GB ledig plass.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Ingen PACK0100 for %1. Legge til stemmeprøve?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Introer, musikk og opplesing…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Lag tekstene på nytt</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Programledertekster · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Nøyaktig transkripsjon</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Stemmeprøve</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio ser etter en stemme for %1 i PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Stemmeprøve lagret.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Klar.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Krever installasjon.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassiske runder · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>installert</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>deaktivert</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>modd mangler</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>velg spillmiljø</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Plater og musikk fra Quiz World er inkludert.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Manglende kilde for klassiske runder (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Eksporter originale medier for klassiske runder som en modd</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Bruk valgfrie lyd- og videomodder</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Legg til stemmeprøve for %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Lag bare manglende opptak av spørsmål</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Introtekster…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Introer på språket til spørsmålene</translation>
+        </message>
+        <message>
+            <source>Quiz World · bez generowania zapowiedzi</source>
+            <translation>Quiz World · Ingen genererte introer</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Stemmer og medier · %1 runder · %2 spørsmål uten stemme</translation>
+        </message>
+        <message>
             <source>Usuń obrazek</source>
             <translation>Fjern bilde</translation>
         </message>
@@ -3125,6 +3229,14 @@ Bygget fil: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Spørsmål uten stemme (%1). OmniVoice kan lese dem opp ved eksport.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Innebygde runder (%1). Legg til introer og musikk når du lager pakken.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

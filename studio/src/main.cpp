@@ -84,6 +84,8 @@ int main(int argc, char **argv) {
                     request.runtimeRoot = option("--runtime");
                     request.includeClassicMedia = args.contains("--classic-round-media");
                     request.introVoice = option("--intro-voice");
+                    request.narrateMissing = args.contains("--narrate-missing");
+                    request.classicSource = option("--classic-source");
                     request.splitMods = args.contains("--split-mods");
                     request.modIds = option("--addons").split(',', Qt::SkipEmptyParts);
                     request.quizTvSource = option("--quiztv");

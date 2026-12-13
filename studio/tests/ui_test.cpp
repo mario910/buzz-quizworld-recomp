@@ -189,7 +189,23 @@ class UiTest final : public QObject {
             controller.undo();
             QVERIFY(controller.current()["round_type"].toString().isEmpty());
         }
-        window.openBuild();
+        round->activated(round->findData("TopRank"));
+        QCOMPARE(controller.mediaNeeds()["rounds"].toStringList(), QStringList{"TopRank"});
+        auto *setup = find<QPushButton>(window, "mediaSetupButton");
+        QVERIFY(setup);
+        setup->click();
+        auto *media = find<QCheckBox>(window, "buildMediaSetup");
+        QVERIFY(media && media->isChecked());
+        auto *lines = find<QPushButton>(window, "hostScripts");
+        QVERIFY(lines && lines->isEnabled());
+        QTimer::singleShot(0, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            auto *line = find<QLineEdit>(*dialog, "hostLineTopRank");
+            dialog->reject();
+            QVERIFY(line && line->text().size() > 15);
+        });
+        lines->click();
         auto *narrator = find<QComboBox>(window, "roundNarration");
         QVERIFY(narrator);
         QCOMPARE(narrator->count(), 2);

@@ -59,7 +59,7 @@ optional mod is missing or disabled.
 
 Use --intro-voice omnivoice for locally generated round introductions.
 Studio selects a Quiz World question and matching transcript in the requested
-language from PACK0100 or the selected runtime, then falls back to the saved
+language from PACK0100, its sibling packs or the selected runtime, then falls back to the saved
 language profile. It sends a batch to the local OmniVoice worker. This needs
 FFmpeg, a video template and an installed model. The first setup can require
 a large download. The generated introductions travel in the question pack.

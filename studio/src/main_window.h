@@ -51,6 +51,7 @@ class MainWindow final : public QMainWindow {
     void resizeEvent(QResizeEvent *event) override;
 
   private:
+    QDialog *modsDialog(QWidget *parent, const QString &runtime);
     StudioController &studio;
     Localization &i18n;
     QString categoryFilter, kindFilter;
@@ -74,7 +75,7 @@ class MainWindow final : public QMainWindow {
     QPushButton *languageButton = nullptr, *clearButton = nullptr, *undoButton = nullptr, *redoButton = nullptr,
                 *imageRemove = nullptr, *speechPlay = nullptr, *speechRemove = nullptr, *videoPlay = nullptr,
                 *videoRemove = nullptr, *musicPlay = nullptr, *overlayCancel = nullptr,
-                *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
+                *mediaSetupButton = nullptr, *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
                 *importWarningsButton = nullptr, *recoverMediaButton = nullptr;
     QList<QPushButton *> filterButtons, tabButtons, busyDisabled;
     QListWidget *categories = nullptr;
