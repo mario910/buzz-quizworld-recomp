@@ -14,12 +14,11 @@ Release packages (BuzzSetup) include Question Studio:
 - **Linux:** select **Question Studio** in BuzzSetup, run `./Question-Studio.sh`
   from the extracted package, or `BuzzSetup-x86_64.AppImage --studio`.
 
-When BuzzSetup opens Studio for a prepared game, it passes that folder as
-`--game-dir <dist>`. The build dialog proposes that copy's `runtime`, reads the
-title ID from its disc's `PARAM.SFO`, and suggests a PACK0100 template from that
-disc. It prefers the question language, then English, then another available language.
-Installation works before the game's first start. The interface uses the same
-colours and controls as BuzzSetup.
+When you open Studio from BuzzSetup, it uses the prepared Quiz World copy
+passed with `--game-dir`. When you open Studio directly, it checks saved paths
+and looks for a prepared game in the release folder, including `game/` and
+`recompdata/game/`. It also checks `RECOMPLAUNCHER_DATA/game/` when the launcher
+sets that location. You can build and install before the game's first start.
 
 ## Import questions
 
@@ -226,8 +225,12 @@ uses additional temporary disk space. Quiz World exports question videos at
 
 1. Select the content language in the header, complete its questions and category
    mappings, and attach images/audio or generate WAV with **Generate speech**.
-2. Click **Build pack**. Choose an original Quiz World **PACK0100** PAK from your
-   copy of the game and enter a **Pack name**.
+2. Click **Build pack** and enter a **Pack name**. Studio fills in the Quiz World
+   template, runtime and game version when it finds your prepared game. It prefers
+   a template in the question language, then English, then another available language.
+   If the template is blank, choose an original file such as `ENGPACK0100.PAK`
+   in `runtime/disc/PS3_GAME/USRDIR/PACK0100/` inside your Quiz World game folder.
+   Use this template even when you imported questions from another game.
    The name is shown in the game and on the saved folder. **Automatic** picks the
    first free **Pack number** from 101 onward. It checks the saved packs folder
    when saving and the selected game's packs when a runtime is available. It also
@@ -245,9 +248,10 @@ uses additional temporary disk space. Quiz World exports question videos at
    keep your settings and refresh the counts. Studio checks the template and
    decodes media during the build.
 4. Choose **Save an .edat copy**, **Install in game**, or both, then click **Build**.
-   Saving writes to the selected saved packs folder. Installing uses the game's
-   runtime folder (the folder containing `dev_hdd0`). Verify the title ID when you
-   choose a runtime folder manually. The completion dialog shows the copies you
+   To save only, leave **Install in game** unchecked. You can leave **Game runtime**
+   blank. To install, check the game version and choose the folder containing
+   `EBOOT.elf` and `disc/` if needed. This is usually `game/runtime/` or
+   `recompdata/game/runtime/`. The completion dialog shows the copies you
    selected and any backup.
    Existing packs can also be installed using **… → Install an .edat pack…**.
    Installing over an existing pack in the same language asks you to confirm the

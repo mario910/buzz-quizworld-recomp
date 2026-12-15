@@ -1306,7 +1306,7 @@ void setGameDirectory(const QString &directory) {
     configuredGameDirectory() = directory.isEmpty() ? QString() : QDir(directory).absolutePath();
 }
 QString gameDirectory() { return configuredGameDirectory(); }
-QVariantMap suggestBuildSettings(const QString &language) {
+QVariantMap suggestBuildSettings(const QString &language, const QString &applicationDir) {
     QSettings settings;
     QVariantMap options{{"number", settings.value("build/number", 103)},
                         {"categoryBase", settings.value("build/categoryBase", 700)},
@@ -1343,27 +1343,36 @@ QVariantMap suggestBuildSettings(const QString &language) {
             gameTemplateFound = fromGame;
         }
     };
-    // The game BuzzSetup started us for wins over remembered settings.
+    const auto useRuntime = [&](const QDir &runtime) {
+        options["runtimeRoot"] = runtime.absolutePath();
+        offerTemplates(runtime.filePath("disc/PS3_GAME/USRDIR/PACK0100"), true);
+    };
+    // An explicit BuzzSetup launch takes precedence over remembered paths.
     const auto game = gameDirectory();
-    if (!game.isEmpty()) {
-        const QDir runtime(QDir(game).filePath("runtime"));
-        if (usableRuntime(runtime)) {
-            options["runtimeRoot"] = runtime.absolutePath();
-            offerTemplates(runtime.filePath("disc/PS3_GAME/USRDIR/PACK0100"), true);
-        }
+    if (!game.isEmpty() && usableRuntime(QDir(game + "/runtime")))
+        useRuntime(QDir(game + "/runtime"));
+    else if (!options["runtimeRoot"].toString().isEmpty() && options["templatePath"].toString().isEmpty())
+        useRuntime(QDir(options["runtimeRoot"].toString()));
+
+    const auto launcherData = qEnvironmentVariable("RECOMPLAUNCHER_DATA");
+    if (options["runtimeRoot"].toString().isEmpty() && QDir::isAbsolutePath(launcherData)) {
+        const QDir runtime(QDir(launcherData).filePath("game/runtime"));
+        if (preparedRuntime(runtime))
+            useRuntime(runtime);
     }
-    QDir base(QCoreApplication::applicationDirPath());
+    QDir base(applicationDir.isEmpty() ? QCoreApplication::applicationDirPath() : applicationDir);
     for (int i = 0; i < 4; ++i, base.cdUp()) {
-        // Developer checkout (runtime/), prepared copy (dist/runtime) and the
-        // release package (build-files/dist/runtime).
-        for (const auto &relative : {QStringLiteral("runtime"), QStringLiteral("dist/runtime"),
+        // Managed and standalone releases, developer checkout and older packages.
+        for (const auto &relative : {QStringLiteral("recompdata/game/runtime"), QStringLiteral("game/runtime"),
+                                     QStringLiteral("runtime"), QStringLiteral("dist/runtime"),
                                      QStringLiteral("build-files/dist/runtime")}) {
             const QDir runtime(base.filePath(relative));
-            if (relative == "runtime" ? !QDir(runtime.filePath("dev_hdd0")).exists() : !preparedRuntime(runtime))
+            if (relative == "runtime" ? !usableRuntime(runtime) : !preparedRuntime(runtime))
                 continue;
             if (options["runtimeRoot"].toString().isEmpty())
-                options["runtimeRoot"] = runtime.absolutePath();
-            offerTemplates(runtime.filePath("disc/PS3_GAME/USRDIR/PACK0100"), false);
+                useRuntime(runtime);
+            else
+                offerTemplates(runtime.filePath("disc/PS3_GAME/USRDIR/PACK0100"), false);
         }
         QFile config(base.filePath("buzz-paths.json"));
         if (!config.open(QIODevice::ReadOnly))

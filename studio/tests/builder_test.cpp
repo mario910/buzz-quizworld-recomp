@@ -17,6 +17,7 @@
 #include <QCryptographicHash>
 #include <QMessageAuthenticationCode>
 #include <QSettings>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtEndian>
@@ -1754,6 +1755,47 @@ class BuilderTest final : public QObject {
         QVERIFY2(next.ok(), qPrintable(next.error));
         QVERIFY(next.categoryBase != saved.categoryBase);
         QVERIFY(QFileInfo::exists(saved.path));
+    }
+    void standaloneStudioFindsPreparedGame_data() {
+        QTest::addColumn<QString>("location");
+        QTest::newRow("portable") << QStringLiteral("game");
+        QTest::newRow("managed") << QStringLiteral("recompdata/game");
+        QTest::newRow("launcher override") << QStringLiteral("custom/game");
+        QTest::newRow("legacy") << QStringLiteral("build-files/dist");
+        QTest::newRow("remembered runtime") << QStringLiteral("elsewhere");
+    }
+    void standaloneStudioFindsPreparedGame() {
+        QFETCH(QString, location);
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto previous = qgetenv("RECOMPLAUNCHER_DATA");
+        const auto cleanup = qScopeGuard([previous] {
+            if (previous.isNull())
+                qunsetenv("RECOMPLAUNCHER_DATA");
+            else
+                qputenv("RECOMPLAUNCHER_DATA", previous);
+            QSettings().remove("build");
+        });
+        qunsetenv("RECOMPLAUNCHER_DATA");
+        QSettings().remove("build");
+        const auto bin = temp.filePath("BuzzPrepare/bin");
+        QVERIFY(QDir().mkpath(bin));
+        const auto runtime = temp.filePath(location + "/runtime");
+        const auto disc = runtime + "/disc/PS3_GAME";
+        const auto packs = disc + "/USRDIR/PACK0100";
+        QVERIFY(QDir().mkpath(packs));
+        QVERIFY(write(runtime + "/EBOOT.elf", "elf"));
+        QVERIFY(write(disc + "/PARAM.SFO", paramSfo("BCUS98209", "TITLE_ID")));
+        QVERIFY(write(packs + "/ENGPACK0100.PAK", "english"));
+        QVERIFY(write(packs + "/POLPACK0100.PAK", "polish"));
+        if (location == "custom/game")
+            qputenv("RECOMPLAUNCHER_DATA", temp.filePath("custom").toLocal8Bit());
+        if (location == "elsewhere")
+            QSettings().setValue("build/runtimeRoot", runtime);
+        const auto values = studio::suggestBuildSettings("pl", bin);
+        QCOMPARE(values["runtimeRoot"].toString(), runtime);
+        QCOMPARE(values["templatePath"].toString(), packs + "/POLPACK0100.PAK");
+        QCOMPARE(values["titleId"].toString(), QString("BCUS98209"));
     }
     void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart_data() {
         QTest::addColumn<QString>("titleId");
