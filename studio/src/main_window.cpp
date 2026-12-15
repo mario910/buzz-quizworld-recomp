@@ -3463,6 +3463,7 @@ void MainWindow::openInstalledPacks() {
 }
 
 void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, const QString &titleId) {
+    const auto installName = studio::installFileName(source);
     const auto values = studio.buildSettings();
     auto *dialog = new QDialog(this);
     dialog->setObjectName("installPackDialog");
@@ -3496,7 +3497,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
     installWarning->setWordWrap(true);
     col->addWidget(installWarning);
     const auto refreshInstallWarning = [=] {
-        updateInstallWarning(installWarning, runtime->text(), title->currentText(), QFileInfo(source).fileName());
+        updateInstallWarning(installWarning, runtime->text(), title->currentText(), installName);
     };
     connect(runtime, &QLineEdit::textChanged, dialog, refreshInstallWarning);
     connect(title, &QComboBox::currentTextChanged, dialog, refreshInstallWarning);
@@ -3510,7 +3511,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
     connect(runtime, &QLineEdit::textChanged, install, [install](const QString &t) { install->setEnabled(!t.isEmpty()); });
     connect(install, &QPushButton::clicked, dialog, [=] {
         const auto replace = confirmPackReplacement(dialog, runtime->text(), title->currentText(),
-                                                    QFileInfo(source).fileName());
+                                                    installName);
         if (!replace.has_value())
             return;
         dialog->accept();

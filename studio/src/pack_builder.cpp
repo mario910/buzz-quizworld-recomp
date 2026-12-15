@@ -352,6 +352,24 @@ QVector<Category> customPackCategories(Archive &archive, const QString &language
     validateCustomPackCategories(categories, number);
     return categories;
 }
+struct PackIdentity {
+    QString language;
+    int number;
+    QVector<Category> categories;
+};
+PackIdentity identifyPack(Archive &archive) {
+    const auto slotsFound = categoryLanguageSlots(archive);
+    static const QRegularExpression languagePattern("^[A-Z]{3}$");
+    if (slotsFound.size() != 1 || !languagePattern.match(slotsFound.first()).hasMatch())
+        fail(QCoreApplication::translate("PackBuilder", "Nie udało się ustalić języka i numeru paczki."));
+    const auto language = slotsFound.first();
+    const auto categories = validatedCategories(archive, language);
+    const int number = categories.isEmpty() ? 0 : categories.first().pack;
+    if (number < 101 || number > 9999 || !buzzPackRegisters(archive, language, number, directoryName(number)))
+        fail(QCoreApplication::translate("PackBuilder", "Niepoprawny numer paczki w bazie pytań."));
+    validateCustomPackCategories(categories, number);
+    return {language, number, categories};
+}
 QRegularExpressionMatch matchPackFileName(const QString &fileName) {
     static const QRegularExpression pattern("^([A-Z]{3})PACK([0-9]{4})\\.edat$");
     return pattern.match(fileName);
@@ -490,6 +508,15 @@ QString templateLanguageSlot(const QString &path, const QString &contentLanguage
 }
 QString packFileName(const QString &languageSlot, int number) {
     return languageSlot + directoryName(number) + ".edat";
+}
+QString installFileName(const QString &source) {
+    try {
+        Archive archive(source);
+        const auto info = identifyPack(archive);
+        return packFileName(info.language, info.number);
+    } catch (const std::exception &) {
+        return {}; // installPack reports the validation error in the worker.
+    }
 }
 InstalledPackList installedPacks(const QString &runtimeRoot, const QString &titleId) {
     InstalledPackList result;
@@ -1207,24 +1234,16 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
             fail(QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0."));
         QLockFile lock(QDir(root).filePath(installLockName));
         lockInstallDirectory(lock);
-        const auto fileName = QFileInfo(source).fileName();
-        const auto match = matchPackFileName(fileName);
-        if (!match.hasMatch())
-            fail(QCoreApplication::translate("PackBuilder",
-                                             "Nazwa paczki musi mieć postać LANGPACKnnnn.edat."));
-        const auto language = match.captured(1);
-        const int number = match.captured(2).toInt();
-        if (number < 101)
-            fail(QCoreApplication::translate("PackBuilder",
-                                             "Instalator obsługuje własne paczki o numerach od 101."));
+        Archive archive(source);
+        const auto [language, number, categories] = identifyPack(archive);
+        const auto fileName = packFileName(language, number);
         result.language = language;
         result.number = number;
         if (progress)
             progress(94, QCoreApplication::translate("PackBuilder",
                                                      "Sprawdzanie kolizji z zainstalowanymi paczkami…"));
         result.sha256 = digestFile(source);
-        Archive archive(source);
-        const auto categories = customPackCategories(archive, language, number);
+
         QSet<int> categoryIds;
         QSet<QString> categoryNames;
         for (const auto &c : categories) {
@@ -1278,6 +1297,12 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
                 fail(QCoreApplication::translate("PackBuilder",
                     "Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie."));
             const auto oldHash = digestFile(destination);
+            if (oldHash == result.sha256) {
+                result.installedPath = destination;
+                result.questions = imported.document.questions.size();
+                result.categories = categories.size();
+                return result;
+            }
             const auto backups = packBackupDirectory(root, titleId, number);
             const auto backup = checkedPath(
                     root, QDir(backups).filePath(fileName + "." +

@@ -53,6 +53,7 @@ QString removeInstalledPack(const QString &runtimeRoot, const QString &titleId, 
                             QString *error);
 QString defaultFfmpeg();
 QString templateLanguageSlot(const QString &path, const QString &contentLanguage);
+QString installFileName(const QString &source);
 QString packFileName(const QString &languageSlot, int number);
 bool hasInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName);
 int nextAvailablePackNumber(const QString &outputDirectory, const QString &runtimeRoot,

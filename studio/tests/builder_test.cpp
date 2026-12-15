@@ -10,6 +10,9 @@
 #include "languages.h"
 #include "pack_codec.h"
 #include <zlib.h>
+#include "question_pack_relocate.h"
+#include "question_pack_ids.h"
+#include <sstream>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -1804,6 +1807,96 @@ class BuilderTest final : public QObject {
         QVERIFY(QDir().mkpath(temp.filePath("empty")));
         QVERIFY(!studio::installPack(built.path, temp.filePath("empty"), "BCES00647").ok());
         QVERIFY(!QFileInfo::exists(temp.filePath("empty/dev_hdd0")));
+    }
+    void packNumbersFollowContentAcrossRestarts() {
+        using namespace pack_ids;
+        const Identity special{"DEU", std::string(64, 'a')}, regular{"DEU", std::string(64, 'b')};
+        const Identity other{"DEU", std::string(64, 'c')}, added{"DEU", std::string(64, 'd')};
+        const Identity english{"ENG", std::string(64, 'e')};
+        std::vector<Request> first{{special, 101}, {regular, 101}, {other, 102}};
+        assign(first, {}, {});
+        History history;
+        for (const auto &req : first)
+            remember(history, req.key, req.assigned);
+        QCOMPARE(history.at(regular), 103u);
+        std::stringstream file;
+        file << "broken row\nDEU\t" << added.sha256 << "\t100\n";
+        pack_ids::write(file, history);
+        const auto saved = read(file);
+        QVERIFY(saved == history);
+        // A new pack sorts first, and the original pair swap order.
+        std::vector<Request> second{{added, 103}, {regular, 101}, {special, 101}, {other, 102}, {english, 103}};
+        assign(second, {}, saved);
+        QCOMPARE(second[0].assigned, 104u);
+        QCOMPARE(second[1].assigned, 103u);
+        QCOMPARE(second[2].assigned, 101u);
+        QCOMPARE(second[3].assigned, 102u);
+        QCOMPARE(second[4].assigned, 103u);
+        std::vector<Request> alone{{regular, 101}};
+        assign(alone, {}, saved);
+        QCOMPARE(alone[0].assigned, 103u);
+        std::vector<Request> installed{{regular, 101}, {special, 101}, {other, 102}};
+        assign(installed, {{"DEU", {103}}}, saved);
+        QCOMPARE(installed[0].assigned, 104u);
+        remember(history, added, 103);
+        QVERIFY(!history.count(regular));
+        QCOMPARE(history.at(added), 103u);
+    }
+    void relocatePackPreservesQuestionsAndResolvesCategories() {
+        QTemporaryDir temp;
+        const auto built = studio::buildPack(request(temp.filePath("out")));
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto original = bytes(built.path);
+        const auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
+        QVERIFY(studio::installPack(built.path, runtime, "BCES00647").ok());
+
+        // Exercise both changes in ID width and the big/little endian databases.
+        QString input = built.path;
+        unsigned old = 103;
+        unsigned category = 500;
+        for (unsigned number : {1001u, 101u}) {
+            relocation::Mapping mapping{old, number, {}, {}};
+            Archive archive(input);
+            const auto script = archive.read("ENG/SCRIPTS/GENERATED/questioncategories.clu");
+            for (auto id : relocation::Chunk(script.toStdString()).categories(old))
+                mapping.cats[id] = category++;
+            const auto output = temp.filePath(QString("Copy %1.edat").arg(number));
+            auto zip = unzOpen(QFile::encodeName(input).constData());
+            QVERIFY(zip);
+            relocation::copyArchive(zip, mapping, output.toStdU16String());
+            unzClose(zip);
+            const auto result = studio::installPack(output, runtime, "BCES00647");
+            QVERIFY2(result.ok(), qPrintable(result.error));
+            QCOMPARE(result.number, int(number));
+            QCOMPARE(result.questions, built.questions);
+            QCOMPARE(result.categories, built.categories);
+            input = output;
+            old = number;
+        }
+        const auto installed = studio::installedPacks(runtime, "BCES00647");
+        QCOMPARE(installed.packs.size(), 3);
+        for (const auto &pack : installed.packs) {
+            QVERIFY(pack.verificationIssues.isEmpty());
+            QCOMPARE(pack.title, QString("Owned fixture"));
+        }
+        QCOMPARE(bytes(built.path), original);
+    }
+    void installRenamedPackUsesArchiveIdentity() {
+        QTemporaryDir temp;
+        const auto built = studio::buildPack(request(temp.filePath("out")));
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto renamed = temp.filePath("My quiz 2026.edat");
+        QVERIFY(QFile::copy(built.path, renamed));
+        const auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
+        QCOMPARE(studio::installFileName(renamed), QFileInfo(built.path).fileName());
+        const auto installed = studio::installPack(renamed, runtime, "BCES00647");
+        QVERIFY2(installed.ok(), qPrintable(installed.error));
+        QCOMPARE(QFileInfo(installed.installedPath).fileName(), QFileInfo(built.path).fileName());
+        QCOMPARE(bytes(installed.installedPath), bytes(renamed));
+        const auto duplicate = studio::installPack(built.path, runtime, "BCES00647");
+        QVERIFY(duplicate.ok() && duplicate.backupPath.isEmpty());
     }
     void installerRejectsCorruptSourceAndSymlinkTargets() {
         QTemporaryDir temp;
