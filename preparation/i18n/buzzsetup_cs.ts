@@ -330,6 +330,10 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
             <translation>Nainstalovat C++ Build Tools a Windows SDK</translation>
         </message>
         <message>
+            <source>Install Windows SDK</source>
+            <translation>Nainstalovat Windows SDK</translation>
+        </message>
+        <message>
             <source>Open Visual Studio Installer</source>
             <translation>Otevřít Visual Studio Installer</translation>
         </message>

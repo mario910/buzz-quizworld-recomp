@@ -894,7 +894,9 @@ class Wizard final : public QWidget {
                                     mark(sources), mark(vulkan)));
         if (supported && !vulkan) status.setText(status.text() + T("\nInstall your GPU vendor’s Vulkan-capable driver, then recheck."));
         const bool needsBuildTools = supported && !(compiler && windowsSdkReady);
-        canInstallWindowsTools = needsBuildTools && !hasVswhere && vsInstaller.isEmpty() &&
+        const bool canInstallSdk = compiler && !windowsSdkReady;
+        const bool canInstallToolset = !hasVswhere && vsInstaller.isEmpty();
+        canInstallWindowsTools = needsBuildTools && (canInstallToolset || canInstallSdk) &&
             !winget.isEmpty() && !powershell.isEmpty() && dir.exists("scripts/build-windows.ps1");
         const auto componentHelp = T("In Visual Studio 2022 Installer, open Individual components and select the MSVC v143 "
                                      "x64/x86 build tools and one Windows 10 or 11 SDK.");
@@ -910,8 +912,11 @@ class Wizard final : public QWidget {
         pythonInstall->setEnabled(needsPython);
         submodules->setVisible(!bundled);
         gitInstall->setEnabled(supported && !winget.isEmpty() && git.isEmpty());
-        vsInstall->setText(vsInstaller.isEmpty() ? T("Install C++ Build Tools and Windows SDK")
-                                                 : T("Open Visual Studio Installer"));
+        if (canInstallWindowsTools && canInstallSdk)
+            vsInstall->setText(T("Install Windows SDK"));
+        else
+            vsInstall->setText(vsInstaller.isEmpty() ? T("Install C++ Build Tools and Windows SDK")
+                                                     : T("Open Visual Studio Installer"));
         vsInstall->setEnabled(needsBuildTools && (canInstallWindowsTools || !vsInstaller.isEmpty()));
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
         setup->setEnabled(!nativeToolsReady && supported && sources && basePython && !powershell.isEmpty());

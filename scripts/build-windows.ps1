@@ -83,42 +83,104 @@ if (-not $programFilesX86) { $programFilesX86 = [Environment]::GetFolderPath('Pr
 $installerDirectory = Join-Path $programFilesX86 'Microsoft Visual Studio/Installer'
 $vswhere = Join-Path $installerDirectory 'vswhere.exe'
 $toolsetHelp = 'Install Visual Studio 2022 Build Tools with MSVC v143 x64/x86 and a Windows 10 or 11 SDK. For Visual Studio 2026, open Individual components in Visual Studio Installer and install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).'
+
+function Get-WindowsKitsRoot {
+    $kitsRoot = Join-Path $programFilesX86 'Windows Kits/10'
+    $kitsRegistry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')
+    try {
+        $installedRoots = $kitsRegistry.OpenSubKey('SOFTWARE\Microsoft\Windows Kits\Installed Roots')
+        if ($installedRoots) {
+            try {
+                $registeredRoot = $installedRoots.GetValue('KitsRoot10')
+                if ($registeredRoot) { $kitsRoot = $registeredRoot }
+            } finally {
+                $installedRoots.Dispose()
+            }
+        }
+    } finally {
+        $kitsRegistry.Dispose()
+    }
+    return $kitsRoot
+}
+
+function Test-WindowsSdkTool($kitsRoot, $version, $tool) {
+    return (Test-Path -LiteralPath (Join-Path $kitsRoot "bin/$version/x64/$tool") -PathType Leaf) -or
+           (Test-Path -LiteralPath (Join-Path $kitsRoot "bin/x64/$tool") -PathType Leaf)
+}
+
+function Find-CompleteWindowsSdk($kitsRoot) {
+    Get-ChildItem -LiteralPath (Join-Path $kitsRoot 'Include') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' } |
+        Sort-Object { [version]$_.Name } -Descending |
+        Where-Object {
+            $version = $_.Name
+            $files = "Include/$version/um/Windows.h", "Include/$version/ucrt/stdio.h",
+                     "Lib/$version/um/x64/kernel32.lib", "Lib/$version/ucrt/x64/ucrt.lib"
+            $missingFiles = $files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $kitsRoot $_) -PathType Leaf) }
+            -not $missingFiles -and @("bin/$version/x64", 'bin/x64').Where({
+                (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/rc.exe") -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/mt.exe") -PathType Leaf)
+            }, 'First').Count -ne 0
+        } | Select-Object -First 1 -ExpandProperty Name
+}
+
+function Get-InstallDiskStatus($kitsRoot) {
+    $driveRoots = @($env:SystemRoot, $env:ProgramFiles, $programFilesX86, $kitsRoot, $env:ProgramData, $env:TEMP) |
+        Where-Object { $_ } | ForEach-Object { [IO.Path]::GetPathRoot($_) } | Sort-Object -Unique
+    $diskStatus = foreach ($driveRoot in $driveRoots) {
+        try {
+            $drive = [IO.DriveInfo]::new($driveRoot)
+            '{0}  {1:N1} GiB free' -f $driveRoot, ($drive.AvailableFreeSpace / 1GB)
+        } catch {
+            "$driveRoot  free space unavailable"
+        }
+    }
+    if (-not $diskStatus) { $diskStatus = 'Free space unavailable.' }
+    return $diskStatus
+}
+
+function Invoke-ToolInstall($installing, $arguments, $installHelp) {
+    Write-Output "progress 0.03 Installing $installing"
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $winget.Source
+    $startInfo.Arguments = "install --exact --source winget --disable-interactivity --id $arguments"
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    # Give WinGet no interactive input and preserve its inherited output streams in the hidden process.
+    $startInfo.RedirectStandardInput = $true
+    try {
+        $installer = [Diagnostics.Process]::Start($startInfo)
+    } catch {
+        throw "Could not run WinGet: $($_.Exception.Message) $installHelp"
+    }
+    try {
+        $installer.StandardInput.Close()
+        $elapsed = [Diagnostics.Stopwatch]::StartNew()
+        while (-not $installer.WaitForExit(15000)) {
+            $duration = '{0:hh\:mm\:ss}' -f $elapsed.Elapsed
+            Write-Output "`nprogress 0.03 Waiting for $installing ($duration elapsed)"
+        }
+        $installerExitCode = $installer.ExitCode
+    } finally {
+        $installer.Dispose()
+    }
+    if ($installerExitCode -ne 0) {
+        throw "WinGet could not complete installation of $installing (exit code $installerExitCode). Restart Windows if the installer requests it. $installHelp"
+    }
+}
+
+$canOfferTools = $CheckTools -and $OfferBuildTools -and [Environment]::UserInteractive
+$winget = if ($canOfferTools) { Get-Command winget.exe -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue }
+
 if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
     $buildToolsUrl = 'https://aka.ms/vs/17/release/vs_buildtools.exe'
     $installHelp = "Download Visual Studio 2022 Build Tools from $buildToolsUrl. Select 'Desktop development with C++', MSVC v143 x64/x86, and a Windows 10 or 11 SDK. If Visual Studio is already installed, update or repair it in Visual Studio Installer. Then retry preparation."
     $missingVswhere = "Visual Studio Installer's vswhere.exe is missing from '$vswhere'."
     Write-Output $missingVswhere
     $installerExists = Test-Path -LiteralPath (Join-Path $installerDirectory 'setup.exe') -PathType Leaf
-    $winget = Get-Command winget.exe -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue
-    if ($CheckTools -and $OfferBuildTools -and [Environment]::UserInteractive -and -not $installerExists -and $winget) {
-        $kitsRoot = Join-Path $programFilesX86 'Windows Kits/10'
-        $kitsRegistry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32')
-        try {
-            $installedRoots = $kitsRegistry.OpenSubKey('SOFTWARE\Microsoft\Windows Kits\Installed Roots')
-            if ($installedRoots) {
-                try {
-                    $registeredRoot = $installedRoots.GetValue('KitsRoot10')
-                    if ($registeredRoot) { $kitsRoot = $registeredRoot }
-                } finally {
-                    $installedRoots.Dispose()
-                }
-            }
-        } finally {
-            $kitsRegistry.Dispose()
-        }
-        $existingSdk = Get-ChildItem -LiteralPath (Join-Path $kitsRoot 'Include') -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' } |
-            Sort-Object { [version]$_.Name } -Descending |
-            Where-Object {
-                $version = $_.Name
-                $files = "Include/$version/um/Windows.h", "Include/$version/ucrt/stdio.h",
-                         "Lib/$version/um/x64/kernel32.lib", "Lib/$version/ucrt/x64/ucrt.lib"
-                $missingFiles = $files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $kitsRoot $_) -PathType Leaf) }
-                -not $missingFiles -and @("bin/$version/x64", 'bin/x64').Where({
-                    (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/rc.exe") -PathType Leaf) -and
-                    (Test-Path -LiteralPath (Join-Path $kitsRoot "$_/mt.exe") -PathType Leaf)
-                }, 'First').Count -ne 0
-            } | Select-Object -First 1 -ExpandProperty Name
+    if (-not $installerExists -and $winget) {
+        $kitsRoot = Get-WindowsKitsRoot
+        $existingSdk = Find-CompleteWindowsSdk $kitsRoot
 
         $options = '--passive --wait --norestart --nocache --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64'
         $installing = 'Microsoft C++ Build Tools'
@@ -129,17 +191,7 @@ if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
             $options += ' --add Microsoft.VisualStudio.Component.Windows11SDK.26100'
             $installing += ' and Windows SDK'
         }
-        $driveRoots = @($env:SystemRoot, $env:ProgramFiles, $programFilesX86, $kitsRoot, $env:ProgramData, $env:TEMP) |
-            Where-Object { $_ } | ForEach-Object { [IO.Path]::GetPathRoot($_) } | Sort-Object -Unique
-        $diskStatus = foreach ($driveRoot in $driveRoots) {
-            try {
-                $drive = [IO.DriveInfo]::new($driveRoot)
-                '{0}  {1:N1} GiB free' -f $driveRoot, ($drive.AvailableFreeSpace / 1GB)
-            } catch {
-                "$driveRoot  free space unavailable"
-            }
-        }
-        if (-not $diskStatus) { $diskStatus = 'Free space unavailable.' }
+        $diskStatus = Get-InstallDiskStatus $kitsRoot
 
         Add-Type -AssemblyName System.Windows.Forms
         $message = @"
@@ -159,33 +211,7 @@ Install the required tools now? Windows may ask for administrator approval.
         $choice = [Windows.Forms.MessageBox]::Show($message, 'Buzz! Setup',
             'YesNo', 'Question', 'Button2', 'DefaultDesktopOnly')
         if ($choice -eq [Windows.Forms.DialogResult]::Yes) {
-            Write-Output "progress 0.03 Installing $installing"
-            $startInfo = [Diagnostics.ProcessStartInfo]::new()
-            $startInfo.FileName = $winget.Source
-            $startInfo.Arguments = 'install --exact --source winget --disable-interactivity --id Microsoft.VisualStudio.2022.BuildTools --override "' + $options + '"'
-            $startInfo.UseShellExecute = $false
-            $startInfo.CreateNoWindow = $true
-            # Give WinGet no interactive input and preserve its inherited output streams in the hidden process.
-            $startInfo.RedirectStandardInput = $true
-            try {
-                $installer = [Diagnostics.Process]::Start($startInfo)
-            } catch {
-                throw "Could not run WinGet: $($_.Exception.Message) $installHelp"
-            }
-            try {
-                $installer.StandardInput.Close()
-                $elapsed = [Diagnostics.Stopwatch]::StartNew()
-                while (-not $installer.WaitForExit(15000)) {
-                    $duration = '{0:hh\:mm\:ss}' -f $elapsed.Elapsed
-                    Write-Output "`nprogress 0.03 Waiting for $installing ($duration elapsed)"
-                }
-                $installerExitCode = $installer.ExitCode
-            } finally {
-                $installer.Dispose()
-            }
-            if ($installerExitCode -ne 0) {
-                throw "WinGet could not complete the build tools installation (exit code $installerExitCode). Restart Windows if the installer requests it. $installHelp"
-            }
+            Invoke-ToolInstall $installing ('Microsoft.VisualStudio.2022.BuildTools --override "' + $options + '"') $installHelp
             Write-Output "`nprogress 0.04 Rechecking the Windows C++ build tools and SDK"
         }
     }
@@ -199,45 +225,130 @@ if ($useSideBySideToolset) {
 }
 if (-not $vsRoot) { throw "A compatible MSVC v143 toolset was not found. $toolsetHelp" }
 $sdkRepair = 'In Visual Studio Installer, modify the selected installation and install or repair Windows 11 SDK (10.0.26100) or another Windows 10 or 11 SDK. Then retry preparation.'
-try {
-    if ($useSideBySideToolset) {
+function Get-WindowsSdkProblem {
+    if (-not $env:WindowsSdkDir -or -not $env:WindowsSDKVersion) {
+        return "Visual Studio at '$vsRoot' did not select a Windows SDK for the x64 build (WindowsSdkDir or WindowsSDKVersion is empty)."
+    }
+    $sdkVersion = $env:WindowsSDKVersion.TrimEnd('\', '/')
+    $sdkLibVersion = if ($env:WindowsSDKLibVersion) { $env:WindowsSDKLibVersion.TrimEnd('\', '/') } else { $sdkVersion }
+    $ucrtRoot = if ($env:UniversalCRTSdkDir) { $env:UniversalCRTSdkDir } else { $env:WindowsSdkDir }
+    $ucrtVersion = if ($env:UCRTVersion) { $env:UCRTVersion.TrimEnd('\', '/') } else { $sdkVersion }
+    $sdkFiles = @(
+        (Join-Path $env:WindowsSdkDir "Include/$sdkVersion/um/Windows.h")
+        (Join-Path $env:WindowsSdkDir "Lib/$sdkLibVersion/um/x64/kernel32.lib")
+        (Join-Path $ucrtRoot "Include/$ucrtVersion/ucrt/stdio.h")
+        (Join-Path $ucrtRoot "Lib/$ucrtVersion/ucrt/x64/ucrt.lib")
+    )
+    $missing = @($sdkFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
+    foreach ($tool in 'rc.exe', 'mt.exe') {
+        if (-not (Test-WindowsSdkTool $env:WindowsSdkDir $sdkVersion $tool)) {
+            $missing += "$tool (missing from the selected Windows SDK's x64 tools)"
+        } elseif (-not (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
+            $missing += "$tool (missing from the Visual Studio build environment's PATH)"
+        }
+    }
+    if ($missing.Count) {
+        return "Visual Studio at '$vsRoot' selected incomplete Windows SDK $sdkVersion. The x64 build is missing:`n  $($missing -join "`n  ")"
+    }
+}
+
+# VsDevShell mutates PATH, INCLUDE, LIB and SDK variables. Each retry must start from the same environment.
+$originalEnvironment = [Environment]::GetEnvironmentVariables('Process')
+function Reset-BuildEnvironment {
+    foreach ($name in [Environment]::GetEnvironmentVariables('Process').Keys) {
+        if (-not $originalEnvironment.Contains($name)) {
+            [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+        }
+    }
+    foreach ($name in $originalEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($name, $originalEnvironment[$name], 'Process')
+    }
+}
+
+function Initialize-BuildEnvironment($sdkOverride) {
+    if ($useSideBySideToolset -or $sdkOverride) {
+        $devArguments = @()
+        if ($useSideBySideToolset) { $devArguments += '-vcvars_ver=14.44' }
+        if ($sdkOverride) { $devArguments += "-winsdk=$sdkOverride" }
         Import-Module (Join-Path $vsRoot 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
-        Enter-VsDevShell -VsInstallPath $vsRoot -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44'
+        Enter-VsDevShell -VsInstallPath $vsRoot -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments ($devArguments -join ' ')
     } else {
         & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
     }
-} catch {
-    throw "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message) $toolsetHelp"
 }
-if ($useSideBySideToolset -and ($env:VCToolsVersion -notlike '14.44.*' -or
-    -not $env:VCToolsInstallDir -or -not $env:VCToolsInstallDir.StartsWith($vsRoot + '\', [StringComparison]::OrdinalIgnoreCase))) {
-    throw "Visual Studio at '$vsRoot' did not select its MSVC v143 (14.44) toolset. $toolsetHelp"
+
+$installedSdk = $false
+$sdkOverride = $null
+while ($true) {
+    $shellFailure = $null
+    try {
+        Initialize-BuildEnvironment $sdkOverride
+    } catch {
+        $shellFailure = "Could not initialize the x64 build environment from '$vsRoot': $($_.Exception.Message)"
+    }
+    $sdkProblem = Get-WindowsSdkProblem
+    if (-not $shellFailure) {
+        if ($useSideBySideToolset -and ($env:VCToolsVersion -notlike '14.44.*' -or
+            -not $env:VCToolsInstallDir -or -not $env:VCToolsInstallDir.StartsWith($vsRoot + '\', [StringComparison]::OrdinalIgnoreCase))) {
+            throw "Visual Studio at '$vsRoot' did not select its MSVC v143 (14.44) toolset. $toolsetHelp"
+        }
+        if (-not $sdkProblem) { break }
+    } elseif (-not $sdkProblem) {
+        throw "$shellFailure $toolsetHelp"
+    }
+
+    $kitsRoot = if ($env:WindowsSdkDir) { $env:WindowsSdkDir } else { Get-WindowsKitsRoot }
+    $completeSdk = Find-CompleteWindowsSdk $kitsRoot
+    if ($completeSdk -and -not $sdkOverride) {
+        Write-Output $sdkProblem
+        Write-Output "Retrying the build environment with Windows SDK $completeSdk"
+        $sdkOverride = $completeSdk
+        Reset-BuildEnvironment
+        continue
+    }
+
+    if ($shellFailure) { Write-Output $shellFailure }
+    if ($installedSdk) { throw "Windows SDK installation finished, but the SDK check still failed. $sdkProblem $sdkRepair" }
+    if (-not $winget -or $completeSdk) { throw "$sdkProblem $sdkRepair" }
+
+    # The standalone 26100 package requires Windows 11 24H2. Install a supported SDK
+    # side by side when an incomplete 26100 SDK is already on disk.
+    $sdkBuild = '26100'
+    if ([Environment]::OSVersion.Version.Build -lt 26100 -or
+        ($env:WindowsSDKVersion -like '10.0.26100.*') -or
+        (@('Include', 'Lib', 'bin').Where({ Test-Path -LiteralPath (Join-Path $kitsRoot "$_/10.0.26100.0") }, 'First').Count -ne 0)) {
+        $sdkBuild = '22621'
+    }
+    $diskStatus = Get-InstallDiskStatus $kitsRoot
+    $sdkName = "Windows 11 SDK (10.0.$sdkBuild)"
+    Write-Output $sdkProblem
+    Add-Type -AssemblyName System.Windows.Forms
+    $message = @"
+Windows SDK needed to prepare Buzz
+
+$sdkProblem
+
+MSVC v143 is already installed. WinGet will install the x64 desktop C++ components of $sdkName alongside any existing SDKs. Buzz will check the x64 SDK again when installation finishes.
+
+Allow about 5 GiB of free space. This is a planning estimate. The Microsoft installer determines the actual download and disk usage.
+
+Free space on the installation and temporary drives
+$($diskStatus -join "`n")
+
+Install the Windows SDK now? Windows may ask for administrator approval.
+"@
+    $choice = [Windows.Forms.MessageBox]::Show($message, 'Buzz! Setup',
+        'YesNo', 'Question', 'Button2', 'DefaultDesktopOnly')
+    if ($choice -ne [Windows.Forms.DialogResult]::Yes) { throw "$sdkProblem $sdkRepair" }
+
+    Reset-BuildEnvironment
+    Invoke-ToolInstall $sdkName ('Microsoft.WindowsSDK.10.0.' + $sdkBuild + ' --no-upgrade --override "/q /norestart /features OptionId.DesktopCPPx64"') $sdkRepair
+    Write-Output "`nprogress 0.04 Rechecking the Windows C++ build tools and SDK"
+    $installedSdk = $true
+    $sdkOverride = $null
 }
 Write-Output "MSVC toolset selected by Visual Studio: $env:VCToolsVersion ($vsRoot)"
-if (-not $env:WindowsSdkDir -or -not $env:WindowsSDKVersion) {
-    throw "Visual Studio at '$vsRoot' did not select a Windows SDK for the x64 build (WindowsSdkDir or WindowsSDKVersion is empty). $sdkRepair"
-}
-$sdkVersion = $env:WindowsSDKVersion.TrimEnd('\', '/')
-$sdkLibVersion = if ($env:WindowsSDKLibVersion) { $env:WindowsSDKLibVersion.TrimEnd('\', '/') } else { $sdkVersion }
-$ucrtRoot = if ($env:UniversalCRTSdkDir) { $env:UniversalCRTSdkDir } else { $env:WindowsSdkDir }
-$ucrtVersion = if ($env:UCRTVersion) { $env:UCRTVersion.TrimEnd('\', '/') } else { $sdkVersion }
-Write-Output "Windows SDK selected by Visual Studio: $sdkVersion ($env:WindowsSdkDir)"
-$sdkFiles = @(
-    (Join-Path $env:WindowsSdkDir "Include/$sdkVersion/um/Windows.h")
-    (Join-Path $env:WindowsSdkDir "Lib/$sdkLibVersion/um/x64/kernel32.lib")
-    (Join-Path $ucrtRoot "Include/$ucrtVersion/ucrt/stdio.h")
-    (Join-Path $ucrtRoot "Lib/$ucrtVersion/ucrt/x64/ucrt.lib")
-)
-$missingSdkItems = @($sdkFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
-foreach ($tool in 'rc.exe', 'mt.exe') {
-    if (-not (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
-        $missingSdkItems += "$tool (missing from the Visual Studio build environment's PATH)"
-    }
-}
-if ($missingSdkItems.Count) {
-    $missing = $missingSdkItems -join "`n  "
-    throw "Visual Studio at '$vsRoot' selected Windows SDK $sdkVersion, but the x64 build is missing:`n  $missing`n$sdkRepair"
-}
+Write-Output "Windows SDK selected by Visual Studio: $($env:WindowsSDKVersion.TrimEnd('\', '/')) ($env:WindowsSdkDir)"
 if ($CheckTools) { return }
 if (-not $CompilerDirectory) {
     $CompilerDirectory = & (Join-Path $toolScripts 'python.exe') -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
