@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Ugyldig sprogliste for spørgsmålet.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Spørgsmål uden spilkategori: %1. Det oprindelige navn mangler, eller der er ikke plads til flere kategorier.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Spørgsmålets tilgængelighed</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Delte medier…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Brug den aktuelle fil i alle versioner</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Fjern den delte fil »%1«</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Tilgængelighed: alle versioner</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Tilgængelighed: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (delt fil)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Alle versioner, også fremtidige</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Spørgsmålets tilgængelighed</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Delte medier</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Ungültige Sprachliste für die Frage.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Fragen ohne Spielkategorie: %1. Der ursprüngliche Name fehlt oder es ist kein Platz für weitere Kategorien.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Verfügbarkeit der Frage</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Gemeinsame Medien…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Aktuelle Datei in allen Versionen verwenden</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Gemeinsame Datei „%1“ entfernen</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Verfügbarkeit: alle Versionen</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Verfügbarkeit: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (gemeinsame Datei)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Alle Versionen, auch zukünftige</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Verfügbarkeit der Frage</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Gemeinsame Medien</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

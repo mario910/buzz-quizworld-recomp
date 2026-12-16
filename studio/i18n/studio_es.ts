@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Lista de idiomas de la pregunta no válida.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Preguntas sin categoría del juego: %1. Falta el nombre original o no hay espacio para más categorías.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Disponibilidad de la pregunta</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Multimedia compartida…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Usar el archivo actual en todas las versiones</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Quitar el archivo compartido «%1»</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Disponibilidad: todas las versiones</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Disponibilidad: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (archivo compartido)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Todas las versiones, incluidas las futuras</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Disponibilidad de la pregunta</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Multimedia compartida</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

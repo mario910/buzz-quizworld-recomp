@@ -1570,6 +1570,10 @@ class BuilderTest final : public QObject {
         auto &missingTranslation = append("no-language");
         missingTranslation.switchLanguage("fr");
         missingTranslation.translations.remove("en");
+        missingTranslation.sharedMedia["image"] = temp.filePath("shared.png");
+        auto &regional = append("not-for-this-language");
+        regional.includedLanguages = {"pl"};
+        regional.image = temp.filePath("also-missing.png");
 
         const auto readiness = studio::checkBuildReadiness(req.document);
         QCOMPARE(readiness.ready, 2); // The invalid RSF is detected when build reads the file.
@@ -2099,8 +2103,7 @@ class BuilderTest final : public QObject {
         portrait.fill(Qt::white);
         const auto imagePath = temp.filePath("portrait.png");
         QVERIFY(portrait.save(imagePath));
-        req.document.questions[0].speech = audioPath;
-        req.document.questions[0].image = imagePath;
+        req.document.questions[0].sharedMedia = {{"speech", audioPath}, {"image", imagePath}};
         auto broken = req.document.questions[0];
         broken.id = "broken-image";
         broken.image = temp.filePath("broken.png");

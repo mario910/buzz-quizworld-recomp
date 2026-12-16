@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Neplatný seznam jazyků otázky.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Otázky bez herní kategorie: %1. Chybí původní název nebo místo pro další kategorie.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Dostupnost otázky</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Sdílená média…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Použít aktuální soubor ve všech verzích</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Odebrat sdílený soubor „%1“</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Dostupnost: všechny verze</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Dostupnost: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (sdílený soubor)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Všechny verze včetně budoucích</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Dostupnost otázky</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Sdílená média</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

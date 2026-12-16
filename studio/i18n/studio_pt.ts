@@ -200,6 +200,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Lista de idiomas da pergunta inválida.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Perguntas sem categoria do jogo: %1. Falta o nome original ou não há espaço para mais categorias.</translation>
@@ -700,6 +704,38 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Disponibilidade da pergunta</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Multimédia partilhada…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Usar o ficheiro atual em todas as versões</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Remover o ficheiro partilhado «%1»</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Disponibilidade: todas as versões</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Disponibilidade: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (ficheiro partilhado)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Todas as versões, incluindo futuras</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>WIDEO</source>
@@ -2647,6 +2683,14 @@ Os projetos fazem ligação a ficheiros multimédia. A criação de pacotes na a
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Disponibilidade da pergunta</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Multimédia partilhada</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

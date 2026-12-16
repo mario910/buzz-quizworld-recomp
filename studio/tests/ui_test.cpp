@@ -66,6 +66,39 @@ class UiTest final : public QObject {
         QCOMPARE(QSettings().value("interfaceLanguage").toString(), chosen);
         QSettings().remove("interfaceLanguage");
     }
+    void editsRegionalAvailabilityFromTheQuestionEditor() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.setPackLanguage("en-US");
+        controller.setPackLanguage("pl");
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        window.show();
+        auto *availability = find<QPushButton>(window, "questionLanguages");
+        QVERIFY(availability && availability->isVisible());
+        QCOMPARE(availability->text(), QString("Availability: all versions"));
+        availability->click();
+        auto *dialog = find<QDialog>(window, "questionAvailabilityDialog");
+        QVERIFY(dialog && dialog->isVisible());
+        auto *all = dialog->findChild<QCheckBox *>();
+        auto *list = dialog->findChild<QListWidget *>();
+        QVERIFY(all && list);
+        QCOMPARE(list->count(), 2);
+        QVERIFY(!list->isEnabled());
+        all->setChecked(false);
+        QVERIFY(list->isEnabled());
+        for (auto *button : dialog->findChildren<QPushButton *>())
+            if (button->text() == "Save")
+                button->click();
+        QCOMPARE(availability->text(), QString("Availability: pl"));
+        controller.setPackLanguage("en-US");
+        QCOMPARE(controller.visibleCount(), 0);
+        controller.setPackLanguage("pl");
+        QCOMPARE(controller.visibleCount(), 1);
+        QVERIFY(availability->isVisible());
+    }
+
     void offersMediaUpscalingForLowResolutionQuestions() {
         Localization localization(nullptr, "en");
         StudioController controller;
@@ -399,7 +432,8 @@ class UiTest final : public QObject {
         auto *dialog = find<QDialog>(window, "projectLanguageDialog");
         QVERIFY(dialog);
         auto *combo = find<QComboBox>(*dialog, "projectLanguageCombo");
-        QCOMPARE(combo->count(), Localization::languages().size());
+        QCOMPARE(combo->count(), Localization::languages().size() + 1);
+        QVERIFY(combo->findData("en-US") >= 0);
         QCOMPARE(combo->currentData().toString(), QString("en"));
         dialog->accept();
         QTRY_VERIFY(!find<QDialog>(window, "projectLanguageDialog"));

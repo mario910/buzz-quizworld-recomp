@@ -276,6 +276,14 @@ bool Question::hasUnresolvedVisualMedia() const {
 bool Question::hasUnresolvedSourceMedia() const {
     return hasUnresolvedMusic() || hasUnresolvedVisualMedia();
 }
+bool Question::includedIn(const QString &code) const {
+    return includedLanguages.isEmpty() || includedLanguages.contains(code);
+}
+void Question::resolveSharedMedia() {
+    for (const auto &[field, member] : mediaFields)
+        if ((this->*member).isEmpty())
+            (this->*member) = sharedMedia.value(field).toString();
+}
 QStringList Question::problems() const {
     QStringList out;
     if (text.trimmed().isEmpty())
@@ -329,6 +337,9 @@ QJsonObject Question::localized(const QString &baseDir) const {
 }
 QStringList Question::languages() const {
     auto codes = translations.keys();
+    for (const auto &code : includedLanguages)
+        if (!codes.contains(code))
+            codes << code;
     if (!codes.contains(language))
         codes << language;
     codes.sort();
@@ -395,6 +406,16 @@ QJsonObject Question::json(const QString &baseDir) const {
     }
     variants[language] = active;
     o["translations"] = variants;
+    o.remove("included_languages");
+    o.remove("shared_media");
+    if (!includedLanguages.isEmpty())
+        o["included_languages"] = QJsonArray::fromStringList(includedLanguages);
+    if (!sharedMedia.isEmpty()) {
+        auto paths = sharedMedia;
+        for (auto it = paths.begin(); it != paths.end(); ++it)
+            it.value() = persistedPath(it.value().toString(), baseDir);
+        o["shared_media"] = paths;
+    }
     o["language"] = language;
     o["id"] = id;
     o["difficulty"] = difficulty;
@@ -713,7 +734,8 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
         if (root.contains("format") && root["format"].toString() != "buzz-question-studio")
             throw std::runtime_error(
                 QCoreApplication::translate("Document", "Nieznany format projektu.").toStdString());
-        if (root.contains("format") && root["version"].toInt() != 1 && root["version"].toInt() != 2)
+        const int version = root["version"].toInt();
+        if (root.contains("format") && (version < 1 || version > 3))
             throw std::runtime_error(
                 QCoreApplication::translate("Document",
                                             "Ta wersja projektu nie jest obsługiwana. Zaktualizuj aplikację.")
@@ -852,6 +874,27 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
                 else if (q.source == "Buzz! Quiz World")
                     q.id = "buzz:1003:" + q.id.mid(5);
             }
+            if (version == 3 && root.contains("format")) {
+                if (o.contains("included_languages") && !o["included_languages"].isArray())
+                    throw std::runtime_error(
+                        QCoreApplication::translate("Document", "Niepoprawna lista języków pytania.").toStdString());
+                for (const auto &value : o["included_languages"].toArray()) {
+                    const auto code = languageCode(value.toString());
+                    if (code.isEmpty() || q.includedLanguages.contains(code))
+                        throw std::runtime_error(
+                            QCoreApplication::translate("Document", "Niepoprawna lista języków pytania.").toStdString());
+                    q.includedLanguages << code;
+                    availableCodes.insert(code);
+                }
+                const auto shared = o["shared_media"].toObject();
+                for (const auto &media : Question::mediaFields) {
+                    const auto path = localPath(shared[media.first].toString(), baseDir);
+                    if (!path.isEmpty())
+                        q.sharedMedia[media.first] = path;
+                }
+            }
+            q.extra.remove("included_languages");
+            q.extra.remove("shared_media");
             q.extra.remove("translations");
             q.extra.remove("source_languages");
             for (auto it = variants.constBegin(); it != variants.constEnd(); ++it) {
@@ -893,7 +936,8 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
                     ++skipped;
                     continue;
                 }
-                ++missing;
+                if (q.includedIn(targetLanguage))
+                    ++missing;
             }
             q.switchLanguage(targetLanguage);
             addQuestion(out, std::move(q), ids, i + 1);
@@ -991,8 +1035,16 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
     pack["languages"] = QJsonArray::fromStringList(legacy ? QStringList{doc.language} : doc.languages());
     root["pack"] = pack;
     QJsonArray questions;
-    for (const auto &q : doc.questions) {
+    bool multilingualFields = false;
+    for (auto q : doc.questions) {
+        if (legacy && !q.includedIn(doc.language))
+            continue;
+        if (legacy) {
+            q.switchLanguage(doc.language);
+            q.resolveSharedMedia();
+        }
         auto o = q.json(baseDir);
+        multilingualFields |= !q.includedLanguages.isEmpty() || !q.sharedMedia.isEmpty();
         if (legacy) {
             if (!q.music.isEmpty() || !q.sourceMusic().isEmpty())
                 throw std::runtime_error(
@@ -1028,6 +1080,8 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
             o.remove("correct_index");
             o.remove("correct");
             o.remove("translations");
+            o.remove("included_languages");
+            o.remove("shared_media");
         }
         questions << o;
     }
@@ -1037,7 +1091,7 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
         root.remove("version");
     } else {
         root["format"] = "buzz-question-studio";
-        root["version"] = 2;
+        root["version"] = multilingualFields ? 3 : 2;
     }
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }

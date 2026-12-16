@@ -694,6 +694,44 @@ class ControllerTest final : public QObject {
         c.addQuestion();
         QCOMPARE(c.current()["language"].toString(), QString("pl"));
     }
+    void editsAvailabilityAndOverridesSharedMediaInTheActiveLanguage() {
+        StudioController c;
+        c.newProject(false);
+        c.addQuestion();
+        const auto regional = c.current()["id"].toString();
+        c.updateCurrent({{"question", "Wigilia"}});
+        c.setQuestionLanguages({"pl"});
+        QCOMPARE(c.current()["included_languages"].toStringList(), QStringList{"pl"});
+
+        c.addQuestion();
+        const auto common = c.current()["id"].toString();
+        QTemporaryDir temp;
+        const auto image = temp.filePath("tree.png");
+        const auto override = temp.filePath("ornament.png");
+        const auto polishSpeech = temp.filePath("voice-pl.wav");
+        const auto englishSpeech = temp.filePath("voice-en-US.wav");
+        c.updateCurrent({{"image", image}, {"speech", polishSpeech}});
+        c.setSharedMedia("image", true);
+        c.setPackLanguage("en-US");
+        QCOMPARE(c.visibleCount(), 1);
+        QCOMPARE(c.current()["id"].toString(), common);
+        QCOMPARE(c.current()["image"].toString(), image);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        c.select(regional);
+        QCOMPARE(c.current()["id"].toString(), common);
+        c.updateCurrent({{"image", override}});
+        QCOMPARE(c.current()["image"].toString(), override);
+        c.undo();
+        QCOMPARE(c.current()["image"].toString(), image);
+        c.updateCurrent({{"speech", englishSpeech}});
+        c.setPackLanguage("pl");
+        QCOMPARE(c.current()["speech"].toString(), polishSpeech);
+        c.select(regional);
+        QCOMPARE(c.current()["question"].toString(), QString("Wigilia"));
+        c.setPackLanguage("en-US");
+        QCOMPARE(c.current()["speech"].toString(), englishSpeech);
+    }
+
     void importLanguageProbeCanBeCancelledWithoutChangingProject() {
         StudioController c;
         c.newProject(true);
