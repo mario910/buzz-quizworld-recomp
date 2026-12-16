@@ -781,6 +781,8 @@ class ControllerTest final : public QObject {
         options["templatePath"] = QFINDTESTDATA("fixtures/build-template.pak");
         options["outputDirectory"] = temp.filePath("packs");
         options["runtimeRoot"] = temp.filePath("runtime");
+        options["titleId"] = "BCES00647";
+        options["automaticNumber"] = false;
         options["number"] = 103;
         options["categoryBase"] = 700;
         QSignalSpy done(&c, &StudioController::packFinished);
@@ -797,7 +799,26 @@ class ControllerTest final : public QObject {
         c.installPack(QUrl::fromLocalFile(generated), temp.filePath("runtime"), "BCES00647");
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
         QCOMPARE(done.count(), 2);
-        QVERIFY(QFileInfo::exists(c.lastBuild()["backupPath"].toString()));
+        QCOMPARE(errors.count(), 0);
+        QCOMPARE(c.lastBuild()["installedPath"].toString(), installed);
+        QVERIFY(c.lastBuild()["backupPath"].toString().isEmpty());
+
+        // Reinstalling identical bytes is a no-op. Only a changed pack needs a backup.
+        QFile original(installed);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        const auto previous = original.readAll();
+        original.close();
+        options["packName"] = "Revised quiz";
+        c.buildPack(options, true);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
+        QCOMPARE(errors.count(), 0);
+        QCOMPARE(done.count(), 3);
+        QCOMPARE(c.lastBuild()["installedPath"].toString(), installed);
+        QFile backup(c.lastBuild()["backupPath"].toString());
+        QVERIFY(backup.open(QIODevice::ReadOnly));
+        QCOMPARE(backup.readAll(), previous);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        QVERIFY(original.readAll() != previous);
         // Keep the job queued until cancellation; a tiny fixture may otherwise
         // finish before the calling thread gets scheduled again.
         auto *pool = QThreadPool::globalInstance();
@@ -820,7 +841,7 @@ class ControllerTest final : public QObject {
         QVERIFY(queued);
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
         QCOMPARE(errors.count(), 0);
-        QCOMPARE(done.count(), 2);
+        QCOMPARE(done.count(), 3);
         QVERIFY(c.lastBuild()["cancelled"].toBool());
         QVERIFY(QFileInfo::exists(installed));
     }
