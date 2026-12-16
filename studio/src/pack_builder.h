@@ -58,7 +58,7 @@ QString packFileName(const QString &languageSlot, int number);
 bool hasInstalledPack(const QString &runtimeRoot, const QString &titleId, const QString &fileName);
 int nextAvailablePackNumber(const QString &outputDirectory, const QString &runtimeRoot,
                             const QString &titleId, const QString &languageSlot);
-QVariantMap suggestBuildSettings(const QString &language);
+QVariantMap suggestBuildSettings(const QString &language, const QString &applicationDir = {});
 // A game folder prepared by BuzzSetup (the folder with BuzzQuizWorldRecomp and
 // runtime/). Its runtime and PACK0100 templates take precedence in suggestions.
 void setGameDirectory(const QString &directory);

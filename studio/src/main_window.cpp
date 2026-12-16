@@ -3129,6 +3129,7 @@ void MainWindow::openBuild() {
     slotNote->setWordWrap(true);
     slotNote->hide();
     col->addWidget(slotNote);
+    templatePath->setPlaceholderText(QDir::toNativeSeparators("…/runtime/disc/PS3_GAME/USRDIR/PACK0100/ENGPACK0100.PAK"));
     templatePath->setText(values["templatePath"].toString());
     auto *nameRow = new QHBoxLayout;
     auto *nameLabel = label(T("Nazwa paczki"), "muted");
@@ -3179,6 +3180,7 @@ void MainWindow::openBuild() {
     output->setText(values["outputDirectory"].toString());
     auto *runtime = pathRow(col, P("Środowisko gry (runtime)"), "buildRuntimePath",
                             browseFolder(P("Wybierz środowisko gry (runtime)")), installInGame);
+    runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(values["runtimeRoot"].toString());
     auto *installWarning = label({}, "buildInstallWarning");
     installWarning->setWordWrap(true);
@@ -3374,6 +3376,7 @@ void MainWindow::openInstalledPacks() {
         if (!folder.isEmpty())
             edit->setText(QDir::toNativeSeparators(folder));
     });
+    runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(values["runtimeRoot"].toString());
     auto *target = new QHBoxLayout;
     target->addWidget(label(P("Wersja gry"), "muted"));
@@ -3564,6 +3567,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
         if (!folder.isEmpty())
             edit->setText(QDir::toNativeSeparators(folder));
     });
+    runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(runtimeRoot.isEmpty() ? values["runtimeRoot"].toString() : QDir::toNativeSeparators(runtimeRoot));
     auto *row = new QHBoxLayout;
     row->addWidget(label(P("Wersja gry"), "muted"));
