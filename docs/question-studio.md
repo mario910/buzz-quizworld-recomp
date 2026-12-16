@@ -255,7 +255,10 @@ uses additional temporary disk space. Quiz World exports question videos at
 5. Restart the game and choose the pack in the quiz-pack game mode. To start
    another project in Studio, click **New pack** in the header.
 
-Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. The game uses
+Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. You can rename the exported
+`.edat` file before installing it. Studio reads the language and number from
+the archive. Renaming a file does not renumber the pack or change its in-game title.
+The game uses
 `PACKnnnn/LANGPACKnnnn.edat` inside its data folder. Only the selected language is emitted.
 Studio skips incomplete questions, invalid category mappings, and questions
 with missing or unreadable media. The build report lists excluded questions

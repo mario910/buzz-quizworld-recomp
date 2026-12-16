@@ -509,6 +509,41 @@ QMap<int, int> mergeCustomCategories(Document &into, const QVector<CustomCategor
     return remap;
 }
 
+static QString categorySourceKey(const QString &game, const QStringList &path) {
+    auto array = QJsonArray::fromStringList(path);
+    array.prepend(game);
+    return QString::fromLatin1(QCryptographicHash::hash(
+        QJsonDocument(array).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
+}
+
+// Older projects used the interface language for generated PS2/PSP labels.
+// Match by provenance, since the user may have reassigned or renamed a category.
+static void refreshLegacyLabels(Document &document) {
+    QHash<QString, CustomCategory *> generated;
+    for (auto &category : document.categories)
+        if (!category.sourceKey.isEmpty() && category.names.value(document.language) == category.sourceName)
+            generated.insert(category.sourceKey, &category);
+    for (auto &q : document.questions) {
+        if (!q.id.startsWith("buzz-ps2:") && !q.id.startsWith("buzz-psp:"))
+            continue;
+        const auto section = q.extra.value("source_section_key").toString();
+        const auto path = q.extra.value("source_category_path").toArray();
+        if (section.isEmpty() || path.size() != 1 || !q.translations.contains(document.language))
+            continue;
+        const auto label = gameCategoryName(section, document.language);
+        if (label == path.first().toString())
+            continue;
+        for (const auto &identity : {QStringList{section}, QStringList{section, QString()}}) {
+            auto *category = generated.take(categorySourceKey(q.source, identity));
+            if (category && category->sourceName == path.first().toString()) {
+                category->names[document.language] = label;
+                category->sourceName = label;
+            }
+        }
+        q.extra["source_category_path"] = QJsonArray{label};
+    }
+}
+
 int retainGameCategories(Document &document, qsizetype firstQuestion, const QString &sourceLanguage,
                          QStringList &warnings) {
     QHash<QString, int> bySource;
@@ -517,12 +552,6 @@ int retainGameCategories(Document &document, qsizetype firstQuestion, const QStr
             bySource.insert(category.sourceKey, category.id);
     int nextId = nextCustomCategoryId(document);
     int kept = 0, unmapped = 0;
-    const auto key = [](const QString &game, const QStringList &path) {
-        auto array = QJsonArray::fromStringList(path);
-        array.prepend(game);
-        return QString::fromLatin1(QCryptographicHash::hash(
-            QJsonDocument(array).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
-    };
     const auto validName = [](const QString &originalName) {
         // Game packs use BMP text and the Studio category editor caps names at 40 characters.
         QString name;
@@ -592,11 +621,11 @@ int retainGameCategories(Document &document, qsizetype firstQuestion, const QStr
         if (path.size() > 1)
             if (const auto value = question.extra.value("source_category_key").toString(); !value.isEmpty())
                 identity[1] = value;
-        const auto subjectKey = key(question.source, identity.first(1));
+        const auto subjectKey = categorySourceKey(question.source, identity.first(1));
         auto childIdentity = identity;
         if (childIdentity.size() == 1)
             childIdentity << QString();
-        const auto childKey = key(question.source, childIdentity);
+        const auto childKey = categorySourceKey(question.source, childIdentity);
         const int needed = !bySource.contains(subjectKey) + !bySource.contains(childKey);
         const auto subjectName = validName(path.first());
         const auto childName = validName(path.size() > 1 ? path.mid(1).join(" / ") : path.first());
@@ -950,6 +979,7 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
         out.document.title = out.document.titles.value(targetLanguage).toString(out.document.title);
         out.document.description =
             out.document.descriptions.value(targetLanguage).toString(out.document.description);
+        refreshLegacyLabels(out.document);
         out.document.refreshCategoryNames();
         if (skipped)
             out.warnings << QCoreApplication::translate("Document", "Pominięto %1 pytań bez wersji %2.")

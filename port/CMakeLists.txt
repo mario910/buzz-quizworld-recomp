@@ -381,7 +381,7 @@ endif()
 set(PS3RECOMP_SCAFFOLD
     "${PS3RECOMP_DIR}/runtime/ppu/ppu_loader.cpp"
     "${PS3RECOMP_DIR}/runtime/ppu/ppu_hle.cpp"
-    "${PS3RECOMP_DIR}/runtime/ppu/ppu_fs.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/question_pack_fs.cpp"
     "${PS3RECOMP_DIR}/runtime/ppu/ppu_sysprx.cpp"
 )
 
@@ -1223,6 +1223,22 @@ if(PORT_IMAGE7_SOURCE OR BUZZ_ANDROID_SHELL_ONLY)
 endif()
 set_source_files_properties(${host_edge_decompress} job_corpus.cpp PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib;${CMAKE_BINARY_DIR}/zlib")
+if(BUZZ_STANDALONE AND NOT ANDROID)
+    if(WIN32)
+        target_link_libraries(${PROJECT_NAME} PRIVATE bcrypt)
+    elseif(NOT APPLE)
+        find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+        target_link_libraries(${PROJECT_NAME} PRIVATE OpenSSL::Crypto)
+    endif()
+endif()
+set(pack_zip "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/contrib/minizip")
+target_sources(${PROJECT_NAME} PRIVATE "${pack_zip}/unzip.c" "${pack_zip}/ioapi.c")
+if(WIN32)
+    target_sources(${PROJECT_NAME} PRIVATE "${pack_zip}/iowin32.c")
+endif()
+set_source_files_properties(question_pack_fs.cpp "${pack_zip}/unzip.c" "${pack_zip}/ioapi.c"
+    "${pack_zip}/iowin32.c" PROPERTIES INCLUDE_DIRECTORIES
+    "${pack_zip};${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib;${CMAKE_BINARY_DIR}/zlib")
 target_link_libraries(${PROJECT_NAME} PRIVATE $<LINK_ONLY:zlibstatic>)
 
 # The runtime is C++, and on Apple also Objective-C. Letting CMake infer the

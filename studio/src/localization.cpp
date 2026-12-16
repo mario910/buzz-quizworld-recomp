@@ -1,10 +1,10 @@
 #include "localization.h"
+#include "languages.h"
 #include <QCoreApplication>
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QSettings>
 
-static void initializeTranslations() { Q_INIT_RESOURCE(studio_translations); }
 // Interface languages of the Buzz! games, in their own names. Polish is the source.
 const QVector<QPair<QString, QString>> &Localization::languages() {
     static const QVector<QPair<QString, QString>> list = {
@@ -28,7 +28,7 @@ QString Localization::defaultLanguage(const QLocale &system) {
     return supported(code) ? code : QStringLiteral("en");
 }
 Localization::Localization(QObject *parent, const QString &initialLanguage) : QObject(parent) {
-    initializeTranslations();
+    studio::initializeTranslations();
     auto selected = initialLanguage.isEmpty() ? QSettings().value("interfaceLanguage").toString() : initialLanguage;
     if (!supported(selected))
         selected = defaultLanguage(QLocale::system());

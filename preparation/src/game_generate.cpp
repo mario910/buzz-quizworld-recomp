@@ -209,6 +209,70 @@ void bindDiscHost(const QByteArray &bytes, const ElfImage &elf, const PpuAnalysi
     write("stubs.cpp", stubs);
 }
 
+// These sites are in the three hash-verified executables accepted by identify().
+// Keep the original loader and selector, including their pack enablement checks.
+void adaptSoloPacks(const QDir &dir, const QString &family, const Cancel &cancel) {
+    struct Sites {
+        QByteArray registerFile, rankedReturn, assignTypes, singleChoice;
+    };
+    const auto sites = family == "quizworld-eu100" ? Sites{"001419B0", "0010E44C", "0010E35C", "0010E4C8"} :
+                       family == "quizworld-us100" ? Sites{"00141828", "0010E28C", "0010E19C", "0010E308"} :
+                                                    Sites{"0015569C", "0010DA24", "0010D938", "0010DAA4"};
+    const auto fileBranch = "    if (((ctx->cr >> 1) & 1)) { goto loc_" + sites.registerFile + "; }\n";
+    const auto rankedCall = "    ctx->lr = 0x" + sites.rankedReturn + "u; func_";
+    bool fileDone = false, rankDone = false;
+    for (const auto &name : dir.entryList({"ppu_recomp_*.cpp"}, QDir::Files, QDir::Name)) {
+        cancelled(cancel);
+        const auto path = dir.filePath(name);
+        auto source = readFile(path);
+        bool changed = false;
+        if (source.contains(fileBranch)) {
+            require(!fileDone && source.count(fileBranch) == 1, "Ambiguous AddRoundFile branch.");
+            // PackageData.AddRoundFile: r24 is the registration result, r26 the
+            // resolved pack ID and r22 the local round-file index. The native
+            // solo loader joins enabled categories to files by (pack, index).
+            // Preserve the disc and official DLC paths for IDs 1..100.
+            QByteArray registration = R"cpp(    {
+        const uint32_t pack = (uint32_t)ctx->gpr[26];
+        const int32_t roundFile = (int32_t)ctx->gpr[22];
+        const bool registered = (uint8_t)ctx->gpr[24] != 0;
+        if (registered && pack > 100 && pack <= 9999 && roundFile > 0 &&
+            vm_read32(ctx->gpr[1] + 0xB0) != 0)
+            goto loc_@register;
+    }
+)cpp";
+            source.replace(fileBranch, fileBranch + registration.replace("@register", sites.registerFile));
+            fileDone = changed = true;
+        }
+        const auto call = source.indexOf(rankedCall);
+        if (call >= 0) {
+            const auto next = source.indexOf('\n', call) + 1;
+            require(!rankDone && source.count(rankedCall) == 1 &&
+                    source.mid(next).startsWith("    goto loc_" + sites.assignTypes + ";") &&
+                    source.contains("loc_" + sites.singleChoice + ": ;"), "Unexpected solo round selector.");
+            // No ranked category has a registered round. Reuse the game's
+            // single-choice path (r0 = index) before it assigns the type.
+            QByteArray fallback = R"cpp(    if ((ctx->gpr[23] == 18 || ctx->gpr[23] == 19) &&
+        vm_read32(ctx->gpr[1] + 0x80) == vm_read32(ctx->gpr[1] + 0x84)) {
+        const uint32_t first = vm_read32(ctx->gpr[20] + 0x78);
+        if (first && vm_read32(ctx->gpr[20] + 0x7C) > first && vm_read32(first + 4) == 100) {
+            fprintf(stderr, "[solo] No matching challenge categories. Using the disc round.\n");
+            ctx->gpr[0] = 0;
+            goto loc_@single;
+        }
+    }
+)cpp";
+            source.insert(next, fallback.replace("@single", sites.singleChoice));
+            rankDone = changed = true;
+        }
+        if (changed)
+            atomicWrite(dir.path(), path, source, cancel);
+        if (fileDone && rankDone)
+            return;
+    }
+    fail("Missing solo pack registration or selection code.");
+}
+
 void canonicalUsImages(QDir images, const Cancel &cancel) {
     struct Alias { quint32 actual, canonical; const char *digest; };
     const Alias aliases[]{
@@ -256,6 +320,7 @@ QJsonObject generateGameSources(const QByteArray &executable, const QString &tit
     if (log)
         log("Generate PPU sources.");
     const auto ppu = emitPpuProgram(elf, output.filePath("port/recompiled"), false, cancel, codeEnd);
+    adaptSoloPacks(QDir(output.filePath("port/recompiled")), family, cancel);
     if (log)
         log("Generate embedded SPU, job, and MultiStream sources.");
     const auto images = output.filePath("analysis/spu-images"), spu = output.filePath("port/spu");

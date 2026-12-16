@@ -167,6 +167,8 @@ uint32_t ppu_load_elf(const char* path);      /* ELF -> guest RAM, returns entry
 void     ppu_recomp_register(void);           /* generated: lifted table -> address map */
 void     ppu_hle_init(void);                  /* firmware import NID -> HLE handler */
 void     ppu_sysprx_register(void);           /* boot-critical CRT (sys_initialize_tls, ...) */
+void     buzz_register_question_packs(void);
+void     buzz_cleanup_question_packs(void);
 void     ppu_fs_register(void);               /* cellFs over the real game directory */
 void     lv2_init_syscalls(void);             /* the lv2 syscall table */
 int      ppu_run(uint32_t entry_opd, uint32_t stack_top);
@@ -502,6 +504,7 @@ extern "C" int __llvm_profile_write_file(void);
     if (__llvm_profile_write_file() != 0)
         fprintf(stderr, "[pgo] Failed to write training profile.\n");
 #endif
+    buzz_cleanup_question_packs();
     std::_Exit(status);
 #else
     exit(status);
@@ -1489,6 +1492,7 @@ int main(int argc, char** argv)
     buzz_register_trophy_bridge();
 #endif
     ppu_sysprx_register();   /* boot-critical CRT */
+    buzz_register_question_packs();
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */
     if(!buzz_pc_runtime_init())return 1;

@@ -477,9 +477,9 @@ gradle -p android -PbuzzGameModule=true -PbuzzToolchain=/var/tmp/buzz-toolchain 
   preparation keeps saves (`dev_hdd0/home`), trophies, `pc-settings.ini`,
   `input-settings.ini`, phone pairings and custom question packs.
 - **Question packs** (right-hand side) installs Question Studio packs
-  (`LANGPACKnnnn.edat`, numbers 101 and up) into
+  (`any-name.edat`, numbers 101 and up) into
   `dev_hdd0/game/<title>/USRDIR/PACKnnnn/` and removes them. Like Studio's
-  installer it checks the name, the stored ZIP, the pack's scripts and the
+  installer it checks the stored ZIP, the pack's scripts and the
   pack number and language in every question database, and asks before
   replacing an installed pack. It does not compare category ranges; Studio
   assigns distinct ones. Encrypted Store packs (NPD) still need Studio on PC.

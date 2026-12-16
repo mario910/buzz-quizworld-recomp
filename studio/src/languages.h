@@ -4,6 +4,8 @@
 #include <QVariantList>
 
 namespace studio {
+void initializeTranslations();
+QString gameCategoryName(const QString &source, const QString &language);
 QString languageCode(const QString &value);
 QString languageName(const QString &code);
 QString preferredLanguage(const QStringList &available);
