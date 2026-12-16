@@ -23,7 +23,9 @@ public class VsWhere {
 }
 "@ -OutputAssembly (Join-Path $installer 'vswhere.exe') -OutputType ConsoleApplication
 @('param([string]$Arch, [string]$HostArch, [switch]$SkipAutomaticLocation)',
-  'Remove-Item Env:WindowsSdkDir, Env:WindowsSDKVersion -ErrorAction SilentlyContinue') |
+  # Keep SDK recovery inside the empty fixture instead of discovering the runner's installed kits.
+  '$env:WindowsSdkDir = $PSScriptRoot',
+  'Remove-Item Env:WindowsSDKVersion -ErrorAction SilentlyContinue') |
     Set-Content -LiteralPath (Join-Path $dev 'Launch-VsDevShell.ps1')
 
 $previousProgramFiles = ${env:ProgramFiles(x86)}
