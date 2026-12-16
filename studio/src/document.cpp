@@ -1080,9 +1080,7 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
                 throw std::runtime_error(
                     QCoreApplication::translate("Document", "Eksport JSON pomija klipy muzyczne. Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
-            const auto media =
-                q.translations.isEmpty() ? q.extra["source_media"] : q.localized()["source_media"];
-            if (!media.toArray().isEmpty() && q.image.isEmpty())
+            if (q.image.isEmpty() && !q.sourceMedia().isEmpty())
                 throw std::runtime_error(
                     QCoreApplication::translate(
                         "Document",

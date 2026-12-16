@@ -273,6 +273,21 @@ class DocumentTest final : public QObject {
         QCOMPARE(exported["pack"].toObject()["language"].toString(), QString("en"));
         QCOMPARE(QJsonDocument::fromJson(studio::serialize(loaded.document)).object()["version"].toInt(), 2);
     }
+    void legacyExportChecksOnlyTheActiveTranslationForUnconvertedMedia() {
+        auto loaded = parse(validQuestion());
+        QVERIFY(loaded.ok());
+        auto &doc = loaded.document;
+        auto &q = doc.questions[0];
+        auto active = q.localized();
+        active["source_media"] = QJsonArray{QJsonObject{{"type", 2}, {"file", "POL/image.sdi"}}};
+        q.translations[q.language] = active;
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(doc, {}, true), std::runtime_error);
+        doc.switchLanguage("en");
+        doc.questions[0].text = "Question?";
+        doc.questions[0].answers = QStringList{"A", "B", "C", "D"};
+        const auto json = QJsonDocument::fromJson(studio::serialize(doc, {}, true)).object();
+        QCOMPARE(json["questions"].toArray().size(), 1);
+    }
     void legacyMediaStaysWithItsOriginalLanguageAfterReload() {
         auto q = validQuestion();
         const QJsonArray media{QJsonObject{{"type", 1}, {"file", "POL/only-polish.sdi"}}};
