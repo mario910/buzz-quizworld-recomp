@@ -37,7 +37,7 @@ add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp sr
     src/localization.cpp src/localization.h)
 file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
 qt_add_translation(studio_translations ${studio_catalogs})
-qt_add_resources(studio_app studio_translations PREFIX "/i18n"
+qt_add_resources(studio_core studio_translations PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${studio_translations})
 qt_add_resources(studio_app studio_tts PREFIX "/tts"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/omnivoice.py)

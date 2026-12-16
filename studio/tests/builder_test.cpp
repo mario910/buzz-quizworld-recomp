@@ -22,6 +22,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QtEndian>
 #include <QtTest>
 #include <cmath>
@@ -503,6 +504,43 @@ class BuilderTest final : public QObject {
         header += encoded.header.right(2);
         QVERIFY(header != encoded.header);
         QCOMPARE(studio::decodeHuffman(header, encoded.stream), strings);
+    }
+    void legacyCategoriesFollowContentLanguage() {
+        QTemporaryDir temp;
+        const auto text = encodeHuffman({"Was ist das?", "A", "B", "C", "D"});
+        writeArchive(temp.filePath("round.pkg"), {{"qe_Test.rnd", ps2Record(0x7fff, 20, 1)},
+                                                  {"qe_Test.hdr", text.header}, {"qe_Test.hst", text.stream}});
+        const auto path = temp.filePath("DEUROUND.PAK");
+        writeArchive(path, {{"BG2/SK_DEU/Rounds/DEU/TEST_ROUND.pkg", bytes(temp.filePath("round.pkg"))}});
+        studio::initializeTranslations();
+        QTranslator ui;
+        QVERIFY(ui.load(":/i18n/studio_en.qm"));
+        QVERIFY(QCoreApplication::installTranslator(&ui));
+        auto loaded = studio::importLegacy(path);
+        QCoreApplication::removeTranslator(&ui);
+        QVERIFY2(loaded.ok(), qPrintable(loaded.error));
+        auto &doc = loaded.document;
+        QCOMPARE(doc.questions.size(), 1);
+        auto &q = doc.questions.first();
+        QCOMPARE(q.category, QString("Kurioses"));
+        QCOMPARE(q.sourceCategoryPath(), QStringList{"Kurioses"});
+        QCOMPARE(studio::gameCategoryName("Historia", "de-DE"), QString("Geschichte"));
+        QCOMPARE(studio::gameCategoryName("Historia", "pl"), QString("Historia"));
+        QCOMPARE(studio::gameCategoryName("Historia", "en-US"), QString("History"));
+        QStringList warnings;
+        studio::retainGameCategories(doc, 0, doc.language, warnings);
+        QCOMPARE(doc.categories.size(), 2);
+        // Simulate an older project with a manual subcategory name.
+        q.extra["source_category_path"] = QJsonArray{"Ciekawostki"};
+        for (auto &c : doc.categories) {
+            QCOMPARE(c.name("de"), QString("Kurioses"));
+            c.sourceName = "Ciekawostki";
+            c.names["de"] = c.parent ? "Eigener Name" : "Ciekawostki";
+        }
+        const auto reopened = studio::parseJson(studio::serialize(doc));
+        QVERIFY2(reopened.ok(), qPrintable(reopened.error));
+        QCOMPARE(reopened.document.categoryLabel(q.subjectId), QString("Kurioses"));
+        QCOMPARE(reopened.document.categoryLabel(q.categoryId), QString("Eigener Name"));
     }
     void importsPs2AndPspDiscsAndFiles() {
         QTemporaryDir temp;
