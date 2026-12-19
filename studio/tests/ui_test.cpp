@@ -20,6 +20,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProgressBar>
@@ -163,6 +164,46 @@ class UiTest final : public QObject {
         localization.setLanguage("de");
         QTRY_COMPARE(find<QPushButton>(*window.centralWidget(), "upscaleQuestionMedia")->text(),
                      QString("Medienqualität verbessern…"));
+    }
+    void editsAdditionalCategoriesFromQuestionEditor() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        window.show();
+        auto *add = find<QPushButton>(window, "addAlsoInCategory");
+        QVERIFY(add && add->menu());
+        auto *menu = add->menu();
+        menu->aboutToShow();
+        QAction *choice = nullptr;
+        for (auto *root : menu->actions()) {
+            if (!root->menu())
+                continue;
+            for (auto *item : root->menu()->actions())
+                if (item->isEnabled()) {
+                    choice = item;
+                    break;
+                }
+            if (choice)
+                break;
+        }
+        QVERIFY(choice);
+        choice->trigger();
+        const auto pairs = controller.current()["also_in"].toList();
+        QCOMPARE(pairs.size(), 1);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QPushButton *remove = nullptr;
+        for (auto *button : window.findChildren<QPushButton *>())
+            if (button->text().endsWith(QStringLiteral("  ×"))) {
+                remove = button;
+                break;
+            }
+        QVERIFY(remove);
+        remove->click();
+        QVERIFY(controller.current()["also_in"].toList().isEmpty());
+        controller.undo();
+        QCOMPARE(controller.current()["also_in"].toList(), pairs);
     }
     void editsIndependentRoundPlansAndSavesTheProject() {
         Localization localization(nullptr, "en");

@@ -1119,7 +1119,7 @@ void StudioController::setPackCategories(const QVariantList &list) {
     }));
 }
 int StudioController::addPackSubject(const QVariantMap &names) {
-    if (busy_ || model_.document.categories.size() > 97)
+    if (busy_ || model_.document.categories.size() + 2 > studio::maxPackCategories)
         return 0;
     auto list = packCategories();
     const int subject = studio::nextCustomCategoryId(model_.document);

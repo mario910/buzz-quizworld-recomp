@@ -336,8 +336,10 @@ them.
 Use **Also in → + Category** to list a question under additional subjects
 or subcategories. The editor keeps one question across translations. Each
 pack copy shares its speech ID, including for questions without narration.
-The game retries a repeated draw up to 12 times with the same media type.
-Small pools can still yield repeats.
+The game tracks these IDs across rounds and retries a repeated draw up to
+12 times, accepting replacements of the same media type. A round can still
+repeat a question when its available pool is small, even if the pack has
+unused questions elsewhere.
 
 ## Round plans
 
@@ -354,6 +356,8 @@ Multiplayer plans support 11 round types for 2–4 players and 10 for 5–8
 pictures, music or video and reveal answers gradually over ten seconds.
 Keep at least one type selected. Rebuild and reinstall an older pack to
 include these settings. No additional launcher or mod installation is needed.
+After selecting a custom pack in the game, choose **2–4** or **5–8** players.
+The second option requires two connected buzzer receivers.
 
 ## Project format
 

@@ -43,7 +43,7 @@ function CreateRoundQuestionPlan() resources = {} end
 function AddRoundQuestionPlanOrder(_, op, kind)
     if op == "QUORDER_ADDPREFERREDRESOURCETYPE" then table.insert(resources, kind) end
 end
-function StoreRoundQuestionPlan() assert(#resources == 8) end
+function StoreRoundQuestionPlan() assert(#resources >= 8 and #resources % 8 == 0) end
 local completed = 0
 AnswerBarSupport = {
     PresentAnswers = function(time, style) return style or time end,
@@ -86,6 +86,57 @@ index, round = 1, "PointBuilder"
 assert(BuzzRoundFix.currentSettings() == 1)
 index = 2
 assert(BuzzRoundFix.currentSettings() == 4)
+
+-- Each resource subset, with and without gradual reveal, on both launch paths.
+-- The original round script handles its default resource set.
+local types = {"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot",
+    "PassTheBomb", "PieFight", "Eliminator", "BoilingPoint", "BetIt", "PointStealerMix", "FinalCountdown"}
+local textOnly = {PassTheBomb=true, PieFight=true, Eliminator=true, BoilingPoint=true,
+    OnTheSpot=true, FinalCountdown=true}
+local resourceBits = {[0]=1, [1]=4, [2]=8, [3]=2}
+for _, mode in ipairs({"4p", "8p"}) do
+    local name = "p104PackGame" .. mode
+    local plan, entries = {}, {}
+    for _, kind in ipairs(types) do
+        if mode == "4p" or kind ~= "PassTheBomb" then
+            for flags = 1, 31 do
+                if flags ~= 16 then
+                    table.insert(plan, kind .. "=" .. flags)
+                    table.insert(entries, {kind, flags})
+                end
+            end
+        end
+    end
+    _G["BuzzRoundFix_" .. name] = table.concat(plan, ",")
+    install("register_plan")
+    for i, entry in ipairs(entries) do AddGamePlanRounds(name, entry[1], i) end
+    Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_" .. mode:upper(), name})
+    for i, entry in ipairs(entries) do
+        index, round = i, entry[1]
+        local flags = entry[2]
+        assert(BuzzRoundFix.currentSettings() == flags)
+        local original = IncludeScript
+        local path = GetRoundQuestionPlanScriptName()
+        assert(limit == index)
+        if flags % 16 == (textOnly[round] and 1 or 15) then
+            assert(IncludeScript == original)
+        else
+            IncludeScript(path)
+            assert(IncludeScript == original)
+            local counts = {}
+            for _, kind in ipairs(resources) do counts[kind] = (counts[kind] or 0) + 1 end
+            for kind, bit in pairs(resourceBits) do
+                assert((counts[kind] or 0) == (math.floor(flags / bit) % 2) * 8)
+            end
+        end
+        local gradual = round == "PieFight" or round == "Eliminator"
+        local style = AnswerBarSupport.PresentAnswers(0.5, gradual and "RevealText" or nil)
+        assert(style == (flags >= 16 and "RevealText" or 0.5))
+        AnswerBarSupport.WithdrawAnswers()
+    end
+end
+index, round = 2, "PointBuilder"
+Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_4P", game})
 
 local id, step, draws, resource = "6010300001", 1, 0, 0
 function PrepareForAndStartGame() end

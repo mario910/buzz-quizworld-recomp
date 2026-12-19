@@ -1570,6 +1570,15 @@ class BuilderTest final : public QObject {
         QStringList warnings;
         studio::retainGameCategories(req.document, 0, "en", warnings);
         QCOMPARE(req.document.categories.size(), 499);
+        studio::RoundPlans plans;
+        int perCategory = 0;
+        for (const auto &mode : {QString("1p"), QString("4p"), QString("8p")}) {
+            for (const auto &type : studio::roundTypesForMode(mode)) {
+                plans[mode].append({type});
+                ++perCategory;
+            }
+        }
+        req.document.setRoundPlans(plans);
         req.categoryBase = 500;
         const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
@@ -1581,7 +1590,24 @@ class BuilderTest final : public QObject {
             mapping.cats[i] = i + 1;
         const auto script = archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu");
         const auto moved = mapping.script(script.toStdString());
-        QVERIFY(!moved.empty());
+        const auto roundIds = [](const std::string &data) {
+            QVector<int> ids;
+            relocation::Chunk(data).arguments([&](std::string_view fn, unsigned arg, float value) {
+                if (fn == "AddRoundNew" && arg == 1)
+                    ids.append(int(value));
+                return value;
+            });
+            return ids;
+        };
+        const auto before = roundIds(script.toStdString());
+        const auto after = roundIds(moved);
+        QCOMPARE(before.size(), 499 * perCategory);
+        QCOMPARE(after.size(), before.size());
+        QCOMPARE(QSet<int>(after.begin(), after.end()).size(), after.size());
+        for (int i = 0; i < before.size(); ++i) {
+            // First 700 slots move with the pack. Other slots move with the category.
+            QCOMPARE(after[i], before[i] + (i < 700 ? 1000 : 32));
+        }
         req.categoryBase = 502;
         QVERIFY(!studio::buildPack(req).ok());
         req.document.categories.append({50000, 0, QJsonObject{{"en", "Extra"}}});

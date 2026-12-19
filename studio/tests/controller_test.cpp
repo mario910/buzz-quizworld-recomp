@@ -412,6 +412,23 @@ class ControllerTest final : public QObject {
         c.select(edited.questions[0].id);
         QVERIFY(c.current()["speech"].toString().isEmpty());
     }
+    void addingSubjectNeedsSpaceForItsFirstSubcategory() {
+        StudioController c;
+        c.newProject(false);
+        QVariantList list;
+        for (int i = 0; i < studio::maxPackCategories - 2; ++i)
+            list << QVariantMap{{"id", 10001 + i}, {"parent", i ? 10001 : 0},
+                                {"names", QVariantMap{{"pl", QString::number(i)}}}};
+        c.setPackCategories(list);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories - 2);
+        QVERIFY(c.addPackSubject({{"pl", "Nowy"}}) > 0);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories);
+        c.undo();
+        list << QVariantMap{{"id", 10999}, {"parent", 10001}};
+        c.setPackCategories(list);
+        QCOMPARE(c.addPackSubject({{"pl", "Za duży"}}), 0);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories - 1);
+    }
     void customCategoriesAreEditedRemovedAndUndone() {
         StudioController c;
         c.newProject(true);
