@@ -6,6 +6,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <map>
+#include <mutex>
+#include <set>
+#include <string>
 
 extern "C" {
 void ppu_register_function(uint64_t,void(*)(ppu_context*));
@@ -87,31 +91,37 @@ local function rounds(game)
     M.parsed[game] = {data = data, list = list}
     return list
 end
--- The current round's settings from the pack, or nil (then the game's own settings apply).
-local function packSettings(round)
-    local list = rounds(M.game)
-    if not list and type(GetCurrentGamePlanName) == 'function' then list = rounds(GetCurrentGamePlanName()) end
-    if not list or round == '' then return nil end
-    if type(GetCurrentRoundInGame) == 'function' then
-        local index = GetCurrentRoundInGame()
-        if type(index) == 'number' then
-            -- Remember the index base even for consecutive rounds of the same type.
-            if index == 0 then M.offset = 1 end
-            if M.offset == nil and index == 1 and list[1] and list[1].type == round then M.offset = 0 end
-            local at = index + (M.offset or 1)
-            if list[at] and list[at].type == round then return list[at].flags end
-            if list[index] and list[index].type == round then return list[index].flags end
+-- Registration, menu and gameplay can run in separate Lua environments.
+-- The port consumes @buzz/ messages locally, before file resolution.
+local bridge = IncludeScript
+local function registerPlan()
+    local add = AddGamePlanRounds
+    if type(add) ~= 'function' then return end
+    if add == M.add then add = M.original end
+    M.original = add
+    local positions = {}
+    M.add = function(game, kind, count, ...)
+        if type(game) == 'string' and string.find(game, '^p%d+PackGame[48]p$') then
+            local index = (positions[game] or 0) + 1
+            positions[game] = index
+            local list = rounds(game)
+            local entry = list and list[index]
+            local flags = entry and entry.type == lower(kind) and entry.flags or defaults(lower(kind))
+            bridge('@buzz/add/' .. lower(game) .. '/' .. index .. '/' .. lower(kind), flags, count or 0)
         end
+        return add(game, kind, count, ...)
     end
-    for _, entry in ipairs(list) do
-        if entry.type == round then return entry.flags end
-    end
-    return nil
+    AddGamePlanRounds = M.add
 end
+M.registerPlan = registerPlan
 M.currentSettings = function()
     local round = currentRound()
-    local flags = packSettings(round)
-    return flags, round
+    if round == '' or type(GetCurrentRoundInGame) ~= 'function' then return nil, round end
+    local index = GetCurrentRoundInGame()
+    if type(index) ~= 'number' then return nil, round end
+    local flags, count = bridge('@buzz/round/' .. index .. '/' .. round, 0)
+    if flags and flags > 0 then return flags, round, count end
+    return nil, round
 end
 
 local function installPackGamePlan()
@@ -121,16 +131,17 @@ local function installPackGamePlan()
     -- Already ours, or the menu callbacks were loaded again (then wrap the new one).
     if type(launch) ~= 'function' or launch == M.launch then return end
     M.launch = function(context, params, flag)
-        M.game, M.offset = nil, nil
+        local game = ""
         local name = type(params) == 'table' and params[2]
         local first, last, number
         if type(name) == 'string' then first, last, number = string.find(name, '^p(%d+)PackGame') end
         if number and tonumber(number) >= 101 then
-            M.game = params[2]
+            game = lower(name)
             if params[1] == 'GAMEPLAN_PACK_4P' or params[1] == 'GAMEPLAN_PACK_8P' then
                 params = {'GAMEPLAN_DEFAULT', params[2], params[3]}
             end
         end
+        bridge("@buzz/start/" .. game)
         return launch(context, params, flag)
     end
     callbacks.SetGameLaunch = M.launch
@@ -178,7 +189,10 @@ local function installQuestionPlans()
        or type(StoreRoundQuestionPlan) ~= 'function' then return end
     M.planName = function(...)
         local name = planName(...)
-        local flags, round = M.currentSettings()
+        local flags, round, count = M.currentSettings()
+        if count and count > 0 and type(SetNumberOfRoundIterations) == 'function' then
+            SetNumberOfRoundIterations(count)
+        end
         if flags and flags % GRADUAL ~= defaults(round) % GRADUAL and type(IncludeScript) == 'function' then
             -- Replace only the next include, of this plan, with the stored plan.
             local includeScript = IncludeScript
@@ -246,11 +260,12 @@ M.install()
 
 constexpr char questions_policy[]=R"lua(
 if type(BuzzNoRepeat) == 'table' then return BuzzNoRepeat.install() end
-local M = { asked = {} }
+local M = {}
+local bridge = IncludeScript
 BuzzNoRepeat = M
 
 local function reset()
-    M.asked = {}
+    bridge('@buzz/reset')
     M.lastId = nil
     M.lastIteration = nil
 end
@@ -288,15 +303,16 @@ function M.install()
     -- True when the current question was not asked before in this game.
     local function fresh()
         local id = speechId()
-        if type(id) ~= 'number' or id <= 0 then return true end
-        -- Questions without narration share one silent clip, numbered pack * 100000.
-        if id % 100000 == 0 then return true end
+        -- Speech filenames are decimal strings (e.g. 6010300001). Converting
+        -- them to a guest float would collapse hundreds of different IDs.
+        if type(id) == 'number' and id > 0 then id = string.format('%.0f', id) end
+        if type(id) ~= 'string' or not string.find(id, '^%d+$') or id == '0'
+           or string.sub(id, -5) == '00000' then return true end
         local step = iteration()
         -- The same question set again in the same iteration.
         local round = type(GetCurrentRoundInGame) == 'function' and GetCurrentRoundInGame()
         if step ~= nil and M.lastId == id and M.lastIteration == step and M.lastRound == round then return true end
-        if M.asked[id] then return false end
-        M.asked[id] = true
+        if bridge('@buzz/seen/' .. id) == 1 then return false end
         M.lastId = id
         M.lastIteration = step
         M.lastRound = round
@@ -320,12 +336,16 @@ end
 M.install()
 )lua";
 
+constexpr char register_plan_policy[]=R"lua(
+if BuzzRoundFix then BuzzRoundFix.registerPlan() end
+)lua";
 struct LuaChunk {
     const char* source;
     uint32_t length;
     const char* name;
     uint32_t address = 0;
 };
+LuaChunk registration{register_plan_policy, sizeof(register_plan_policy)-1, "@buzz-port/registration"};
 LuaChunk rounds{rounds_policy, sizeof(rounds_policy)-1, "@buzz-port/rounds"};
 LuaChunk questions{questions_policy, sizeof(questions_policy)-1, "@buzz-port/questions"};
 LuaChunk store{store_policy, sizeof(store_policy)-1, "@buzz-port/hide-psn-store"};
@@ -344,6 +364,51 @@ void no_np_account(ppu_context* c){
     c->gpr[4]=0;func_0046B8F8(c);drain(c);c->gpr[3]=1;
     static bool logged=false;if(!logged){logged=true;fprintf(stderr,"[frontend] offline: Network.HasUserNpAccount=false (normal no-account boot path)\n");}
 }
+
+// Lua numbers in this title use a 32-bit float and tag 3. Reuse the
+// argument slots for return values so the guest stack never needs growing.
+struct RoundOptions { float flags, count; };
+std::mutex plan_mutex;
+std::map<std::string, RoundOptions> plans;
+std::string active_game;
+std::set<std::string> asked;
+
+float number(uint32_t slot) {
+    if (vm_read32(slot+4) != 3) return 0;
+    auto bits = vm_read32(slot);
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+void result(uint32_t slot, float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    vm_write32(slot, bits);
+    vm_write32(slot+4, 3);
+}
+BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t top) {
+    using Target = BuzzFrontendInclude;
+    std::lock_guard lock(plan_mutex);
+    if (msg.compare(0, 4, "add/") == 0 && top == base+24) {
+        const float flags = number(base+8), count = number(base+16);
+        if (flags >= 1 && flags <= 31 && count >= 0 && count <= 16777216)
+            plans[msg.substr(4)] = {flags, count};
+    } else if (msg.compare(0, 6, "start/") == 0) {
+        active_game = msg.substr(6);
+        asked.clear();
+    } else if (msg == "reset") {
+        asked.clear();
+    } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {
+        const auto it = plans.find(active_game + "/" + msg.substr(6));
+        result(base, it == plans.end() ? 0 : it->second.flags);
+        result(base+8, it == plans.end() ? 0 : it->second.count);
+        return Target::two_results;
+    } else if (msg.compare(0, 5, "seen/") == 0 && top == base+8) {
+        result(base, !active_game.empty() && !asked.insert(msg.substr(5)).second ? 1 : 0);
+        return Target::one_result;
+    }
+    return Target::consumed;
+}
 }
 bool buzz_frontend_needs_include(){return script_memory!=0;}
 BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
@@ -356,6 +421,9 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     char name[128]{};
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
+    if(!strncmp(name,"@buzz/",6))return pack_message(name+6,base,top);
+    if(!strcmp(name,"generated/roundsetup") || !strcmp(name,"generated/roundsetup.clu"))
+        return Target::registration;
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(leaf,"buzzertest")||!strcmp(leaf,"buzzertest.clu"))return Target::buzzer_test;
     auto matches = [leaf](const char* stem) {
@@ -368,8 +436,8 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     return Target::none;
 }
 static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
-    // Invoke guest Lua APIs on the SAME Lua thread after IncludeScript has
-    // drained. Preserve the original PPU return context and restore Lua stack
+    // Use the same guest Lua thread before registration or after script load.
+    // Preserve the original PPU return context and restore the Lua stack
     // by logical index (GC may relocate it), including on a compile/run error.
     auto call=*original;auto* previous=g_active_ctx;g_active_ctx=&call;
     call.gpr[3]=L;func_0046B388(&call);drain(&call);const auto top=call.gpr[3];
@@ -382,7 +450,7 @@ static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
     g_active_ctx=previous;
     fprintf(stderr,"[frontend] %s (Lua status=%d)\n",chunk.name,status);
 }
-void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
+void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
     using Target = BuzzFrontendInclude;
     switch(target){
     case Target::menu:
@@ -392,7 +460,11 @@ void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendIn
     case Target::rounds: run_policy(original,L,rounds); break;
     case Target::questions: run_policy(original,L,questions); break;
     case Target::buzzer_test: run_policy(original,L,buzzer_test); break;
-    case Target::none: break;
+    case Target::registration:
+        run_policy(original,L,rounds);
+        run_policy(original,L,registration);
+        break;
+    default: break;
     }
 }
 void buzz_register_frontend_policy(){
@@ -410,9 +482,9 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         static_assert(sizeof(store_policy) + sizeof(buzzer_test_policy) + sizeof(rounds_policy)
-                      + sizeof(questions_policy) + 256 < 65536, "Lua policies and names must fit guest memory");
+                      + sizeof(questions_policy) + sizeof(register_plan_policy) + 256 < 65536, "Lua policies and names must fit guest memory");
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions}){
+        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions, &registration}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);
