@@ -51,7 +51,7 @@ def base_release(repo):
         result = subprocess.run(["git", "-C", str(repo), "describe", "--tags", "--abbrev=0",
                                  "--match", "v[0-9]*"], text=True, capture_output=True)
         tag = result.stdout.strip()
-    return tag if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", tag) else None
+    return tag if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-[1-9][0-9]*)?", tag) else None
 
 
 def release_revisions(repo):
@@ -63,6 +63,6 @@ def release_revisions(repo):
     releases = {}
     for line in refs.splitlines():
         tag, *objects = line.split()
-        if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", tag):
+        if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-[1-9][0-9]*)?", tag):
             releases[objects[-1]] = tag
     return releases

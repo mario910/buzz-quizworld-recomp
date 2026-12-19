@@ -42,7 +42,7 @@ if(NOT "$ENV{GITHUB_REF_TYPE}" STREQUAL "tag")
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE release_tag
         OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
-if(release_tag MATCHES "^v([0-9]+[.][0-9]+[.][0-9]+)$")
+if(release_tag MATCHES "^v([0-9]+[.][0-9]+[.][0-9]+(-[1-9][0-9]*)?)$")
     set(BUZZ_PREPARE_VERSION "${CMAKE_MATCH_1}")
 else()
     set(BUZZ_PREPARE_VERSION "${PROJECT_VERSION}")

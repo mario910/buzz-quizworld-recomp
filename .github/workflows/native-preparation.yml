@@ -255,7 +255,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   android:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && github.ref_name != 'v0.3.29-1')
     uses: ./.github/workflows/android-release.yml
     with:
       tag: ${{ inputs.android_tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || 'v0.0.2' }}
@@ -267,7 +267,10 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/macos-preview.yml
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.test.result == 'success' && needs.macos.result == 'success' &&
+      (needs.android.result == 'success' || (github.ref_name == 'v0.3.29-1' && needs.android.result == 'skipped'))
     needs: [test, android, macos]
     runs-on: ubuntu-24.04
     permissions:
@@ -290,9 +293,17 @@ jobs:
           name: BuzzPrepare-linux-x86_64
           path: assets
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: needs.android.result == 'success'
         with:
           name: BuzzSetup-android-arm64
           path: assets
+      - name: Carry forward the signed Android package for the desktop hotfix
+        if: github.ref_name == 'v0.3.29-1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.3.29 --repo "$GITHUB_REPOSITORY" --dir assets \
+            --pattern BuzzSetup-android-arm64.apk --pattern SHA256SUMS-android.txt
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: BuzzPrepare-macos-arm64
