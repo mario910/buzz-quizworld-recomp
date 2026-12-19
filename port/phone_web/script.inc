@@ -50,13 +50,6 @@ R"BUZZ('use strict';
     } catch(e) {
       if (session !== current) return;
       clearHeld(); showButtons(false);
-      // Released by the host, or the place did not join on the game's player
-      // screen: wait again, ready to join on the next player screen.
-      if (e.status === 401 && current.name) {
-        $('name').value = current.name; getReady();
-        $('message').textContent = 'Your player place was released. Press a button on the game\'s next player screen to join.';
-        return;
-      }
       if (e.status === 401 || e.status === 409) {endSession('Session ended or opened in another tab'); return;}
       // Never retry an unacknowledged press: its delivery is uncertain. The next
       // packet sends a neutral state; old sequence numbers cannot replay answers.
@@ -88,7 +81,7 @@ R"BUZZ('use strict';
     try {
       const data = await api('join', {resume:resume || '', player:'auto', name:$('name').value.trim()});
       if (!claim) clearHeld();
-      seq = 0; stopped = false; waiting = false; session = data;
+      seq = 0; failedAt = 0; stopped = false; waiting = false; session = data;
       remember({resume:data.resume, name:data.name});
       $('identity').textContent = 'P' + (data.player + 1) + ' · ' + data.name;
       $('lobby').hidden = true; $('controller').hidden = false;
@@ -101,7 +94,10 @@ R"BUZZ('use strict';
         return;
       }
       $('message').textContent = e.message;
-      if (e.status === 401) {remember({name:$('name').value.trim()}); $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing');}
+      if (e.status === 401) {
+        getReady();
+        $('message').textContent = 'Your player place was released. Press a button when a place is available.';
+      }
       else if (resume) {$('retry').hidden = false;}
     } finally {joining = false; if(!session && !waiting) lobby();}
   }

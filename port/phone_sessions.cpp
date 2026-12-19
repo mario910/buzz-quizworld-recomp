@@ -19,19 +19,20 @@ Join Sessions::join(const std::string& resume,unsigned slot,const std::string& n
     // No pairing key: anyone who can open the game's local address may join.
     if(!resume.empty())return {401,0,{},{},"This session ended. Join again"};
     if(locked)return {423,0,{},{},"Joining is locked by the host"};
-    if(slot==auto_slot) {
-        if(open_&&!open_())return {425,0,{},{},"Wait for the game's player screen, then press again"};
-        const uint32_t taken=occupied_?occupied_():0;
-        for(unsigned i=0;i<count;++i)if(players[i].resume.empty()&&!(taken>>i&1)){slot=i;break;}
-        if(slot==auto_slot)return {409,0,{},{},"All player slots are taken"};
-    }
-    if(slot>=count)return {400,0,{},{},"Choose a valid player"};
-    if(!players[slot].resume.empty())return {409,0,{},{},"That player is already reserved"};
+    if(slot!=auto_slot&&slot>=count)return {400,0,{},{},"Choose a valid player"};
+    if(open_&&!open_())return {425,0,{},{},"Wait for the game's player screen, then press again"};
     if(name.empty()||name.size()>96)return {400,0,{},{},"Enter a shorter player name"};
     for(unsigned char c:name)if(c<32||c==127)return {400,0,{},{},"Name contains a control character"};
-    const auto session=token_(),control=token_();
-    players[slot]={session,control,name,0,now,0,true};
-    return {200,slot,session,control,{}};
+    Player player{token_(),token_(),name,0,now,0,true};
+    auto reserve=[&](unsigned i){return players[i].resume.empty()&&(!reserve_||reserve_(i,false));};
+    if(slot==auto_slot) {
+        for(unsigned i=0;i<count;++i)if(reserve(i)){slot=i;break;}
+        if(slot==auto_slot)return {409,0,{},{},"All player slots are taken"};
+    } else if(!reserve(slot)){
+        return {409,0,{},{},"That player is already reserved"};
+    }
+    players[slot]=std::move(player);
+    return {200,slot,players[slot].resume,players[slot].control,{}};
 }
 int Sessions::update(const std::string& control,uint64_t sequence,unsigned held,unsigned pressed,uint64_t now) {
     if(control.empty())return 401;
@@ -57,6 +58,15 @@ bool Sessions::leave(const std::string& control) {
 void Sessions::kick(unsigned slot) {
     if(slot>=count)return;
     input_(slot,0,0,true);players[slot]={};
+}
+uint32_t Sessions::release_slots(uint32_t mask,bool restored_only) {
+    uint32_t released=0;
+    for(unsigned i=0;i<count;++i)if((mask>>i&1)&&!players[i].resume.empty()){
+        if(restored_only&&!players[i].control.empty())continue;
+        kick(i);
+        released|=1u<<i;
+    }
+    return released;
 }
 void Sessions::reset() {
     const auto key=token_();
@@ -129,7 +139,10 @@ bool Sessions::restore(const std::string& text) {
     if(!header||slots!=count||room_value.empty())return false;
     for(unsigned i=count;i<8;++i)if(!loaded[i].resume.empty())return false;
     room=room_value;locked=locked_value;
-    for(unsigned i=0;i<count;++i)players[i]=loaded[i];
+    for(unsigned i=0;i<count;++i) {
+        if(!loaded[i].resume.empty()&&reserve_&&!reserve_(i,true))loaded[i]={};
+        players[i]=std::move(loaded[i]);
+    }
     return true;
 }
 }

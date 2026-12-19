@@ -21,7 +21,7 @@ struct Join {int status=200;unsigned player=0;std::string resume,control,error;}
 class Sessions {
     std::function<std::string()> token_;
     std::function<void(unsigned,uint8_t,uint8_t,bool)> input_;
-    std::function<uint32_t()> occupied_;
+    std::function<bool(unsigned,bool)> reserve_;
     std::function<bool()> open_;
 public:
     unsigned count;
@@ -30,9 +30,10 @@ public:
     std::array<Player,8> players{};
     Sessions(unsigned count,std::function<std::string()> token,
              std::function<void(unsigned,uint8_t,uint8_t,bool)> input);
-    // Slots held by other inputs (gamepads); auto_slot joins skip them.
-    void set_occupied(std::function<uint32_t()> occupied){occupied_=std::move(occupied);}
-    // When set, auto_slot joins wait (425) until the game's player-join screen is open.
+    // Atomically reserve a place against local inputs. The second argument is
+    // true when loading an existing pairing before the player screen opens.
+    void set_reserve(std::function<bool(unsigned,bool)> reserve){reserve_=std::move(reserve);}
+    // When set, new joins wait (425) until joining or replacement is possible.
     void set_join_open(std::function<bool()> open){open_=std::move(open);}
     // Open joining: no pairing key is needed (lock() still stops new players).
     Join join(const std::string& resume,unsigned slot,const std::string& name,uint64_t now);
@@ -40,6 +41,7 @@ public:
     int update(const std::string& control,uint64_t sequence,unsigned held,unsigned pressed,uint64_t now);
     bool leave(const std::string& control);
     void kick(unsigned slot);
+    uint32_t release_slots(uint32_t mask,bool restored_only);
     void reset();
     void expire(uint64_t now);
     uint32_t reserved_mask() const;

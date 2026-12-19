@@ -43,10 +43,11 @@ int main(){try {
     check(s.join(credential,0,"Player",1700).status==401);
     Sessions four(4,[&]{return std::to_string(++next);},[](unsigned,uint8_t,uint8_t,bool){});
     check(four.join("",4,"Player",0).status==400);
-    {   // Automatic joins wait for the game's player screen; resuming never waits.
+    {   // New joins wait for the game's player screen; resuming never waits.
         Sessions gated(8,[&]{return "g"+std::to_string(++next);},[](unsigned,uint8_t,uint8_t,bool){});
         bool open=false;gated.set_join_open([&]{return open;});
         check(gated.join("",auto_slot,"Ada",0).status==425&&gated.reserved_mask()==0);
+        check(gated.join("",0,"Ada",0).status==425&&gated.reserved_mask()==0);
         open=true;const auto ada=gated.join("",auto_slot,"Ada",1);check(ada.status==200&&ada.player==0);
         open=false;check(gated.join(ada.resume,auto_slot,"",2).status==200);
     }
@@ -56,18 +57,20 @@ int main(){try {
         unsigned serial=0;
         auto hex=[&]{char text[33];snprintf(text,sizeof text,"%032x",++serial);return std::string(text);};
         uint32_t pads=0b101; // a gamepad already holds P1 and P3
+        auto reserve=[&](unsigned player,bool){return !(pads>>player&1);};
         Sessions first(8,hex,[](unsigned,uint8_t,uint8_t,bool){});
-        first.set_occupied([&]{return pads;});
+        first.set_reserve(reserve);
+        check(first.join("",0,"Ada",0).status==409);
         auto a=first.join("",auto_slot,"Ada",0);check(a.status==200&&a.player==1);
         auto b=first.join("",auto_slot,"Bob Ł",0);check(b.status==200&&b.player==3);
         check(first.reserved_mask()==0b1010);
         const auto saved=first.save();
         Sessions second(8,hex,[](unsigned,uint8_t,uint8_t,bool){});
+        second.set_reserve(reserve);
         check(second.room!=first.room&&second.restore(saved)&&second.room==first.room);
         check(second.players[3].name=="Bob Ł"&&!second.players[3].online&&second.players[3].control.empty());
         auto again=second.join(b.resume,auto_slot,"",5);
         check(again.status==200&&again.player==3&&again.control!=b.control);
-        second.set_occupied([&]{return pads;});
         for(unsigned i=0;i<4;++i)check(second.join("",auto_slot,"P",6).status==200);
         check(second.join("",auto_slot,"Late",6).status==409); // six phones + two pads
         Sessions four(4,hex,[](unsigned,uint8_t,uint8_t,bool){});

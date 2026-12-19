@@ -119,7 +119,7 @@ struct Server::Impl {
     std::string failure;
     std::vector<std::string> ips;
     std::filesystem::path state_path;
-    std::function<uint32_t()> occupied;
+    std::function<bool(unsigned,bool)> reserve;
     std::function<void(uint32_t)> publish;
     std::function<bool()> join_open;
     // Under mutex: share the reserved slots and, for pairing changes, save them.
@@ -163,7 +163,7 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
         {
             std::lock_guard lock(p.mutex);
             p.port=port;p.ips=addresses();p.sessions=std::make_unique<Sessions>(players,token,std::move(input));
-            if(p.occupied)p.sessions->set_occupied(p.occupied);
+            if(p.reserve)p.sessions->set_reserve(p.reserve);
             if(p.join_open)p.sessions->set_join_open(p.join_open);
             // Keep the previous run's QR code and players, so phones reconnect.
             if(!p.state_path.empty()) {
@@ -224,7 +224,7 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
         });
         http.Post("/api/join",[&p](const auto& request,auto& r) {
             if(!api_request(request,r))return;
-            // "auto" (or no choice): the first slot no phone or controller holds.
+            // "auto" (or no choice): the first slot available to a phone.
             const auto choice=request.get_param_value("player");
             uint64_t slot=auto_slot;
             if(!choice.empty()&&choice!="auto"&&(!number(choice,slot)||slot>7)){error(r,400,"Choose a player");return;}
@@ -298,10 +298,21 @@ Status Server::status() const {
 }
 void Server::set_locked(bool value){std::lock_guard lock(impl_->mutex);if(impl_->sessions){impl_->sessions->locked=value;impl_->changed(true);}}
 void Server::kick(unsigned player){std::lock_guard lock(impl_->mutex);if(impl_->sessions){impl_->sessions->kick(player);impl_->changed(true);}}
+void Server::release_slots(uint32_t mask,bool restored_only){
+    auto& p=*impl_;
+    std::lock_guard lock(p.mutex);
+    if(!p.sessions)return;
+    const auto released=p.sessions->release_slots(mask,restored_only);
+    if(!released)return;
+    for(unsigned i=0;i<p.sessions->count;++i)if(released>>i&1){
+        fprintf(stderr,"[phone] P%u released (%s)\n",i+1,restored_only?"saved pairing had not resumed":"did not join on the player screen");
+    }
+    p.changed(true);
+}
 void Server::reset(){std::lock_guard lock(impl_->mutex);if(impl_->sessions){impl_->sessions->reset();impl_->changed(true);}}
 void Server::set_persistence(std::filesystem::path path){std::lock_guard lock(impl_->mutex);impl_->state_path=std::move(path);}
-void Server::set_occupancy(std::function<uint32_t()> occupied,std::function<void(uint32_t)> publish,std::function<bool()> join_open){
-    std::lock_guard lock(impl_->mutex);impl_->occupied=std::move(occupied);impl_->publish=std::move(publish);impl_->join_open=std::move(join_open);
+void Server::set_occupancy(std::function<bool(unsigned,bool)> reserve,std::function<void(uint32_t)> publish,std::function<bool()> join_open){
+    std::lock_guard lock(impl_->mutex);impl_->reserve=std::move(reserve);impl_->publish=std::move(publish);impl_->join_open=std::move(join_open);
 }
 Server& host(){static Server instance;return instance;}
 }
