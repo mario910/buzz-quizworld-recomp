@@ -13,29 +13,9 @@ if (-not $QtPrefix -or -not (Test-Path -LiteralPath (Join-Path $QtPrefix 'lib/cm
     throw 'Pass -QtPrefix <Qt6 MSVC x64 directory>, or set QT_ROOT_DIR. Qt 6.2+ (Base, Multimedia and Tools) is required.'
 }
 $QtPrefix = (Resolve-Path -LiteralPath $QtPrefix).Path
-$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-$vsRoot = if (Test-Path -LiteralPath $vswhere) {
-    & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-}
-if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-    if (-not $vsRoot) { throw 'Install Visual Studio 2022 C++ Build Tools.' }
-    & (Join-Path $vsRoot 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-}
 $tools = if ($env:BUZZ_TOOL_ENV) { Join-Path $env:BUZZ_TOOL_ENV 'Scripts' } else { Join-Path $projectRoot 'toolenv/Scripts' }
 if (Test-Path -LiteralPath (Join-Path $tools 'cmake.exe')) { $env:PATH = "$tools;$env:PATH" }
-# Fall back to the CMake and Ninja that ship with Visual Studio (as build-preparation.ps1 does).
-$cmake = 'cmake'
-$ctest = 'ctest'
-$ninjaOption = @()
-if (-not (Get-Command cmake -ErrorAction SilentlyContinue) -and $vsRoot) {
-    $vsCmake = Join-Path $vsRoot 'Common7/IDE/CommonExtensions/Microsoft/CMake'
-    $cmake = Join-Path $vsCmake 'CMake/bin/cmake.exe'
-    $ctest = Join-Path $vsCmake 'CMake/bin/ctest.exe'
-}
-if (-not (Get-Command ninja -ErrorAction SilentlyContinue) -and $vsRoot) {
-    $vsNinja = Join-Path $vsRoot 'Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe'
-    if (Test-Path -LiteralPath $vsNinja) { $ninjaOption = @("-DCMAKE_MAKE_PROGRAM=$vsNinja") }
-}
+. (Join-Path $PSScriptRoot 'windows-qt-tools.ps1') -WithoutCTest:$SkipTests
 $env:PATH = "$(Join-Path $QtPrefix 'bin');$env:PATH"
 $build = Join-Path $projectRoot 'build-studio/windows'
 $dist = Join-Path $projectRoot 'dist-studio'
@@ -57,7 +37,7 @@ $studio = Join-Path $dist 'bin/BuzzQuestionStudio.exe'
     --no-system-d3d-compiler --no-system-dxc-compiler --no-ffmpeg --exclude-plugins ffmpegmediaplugin `
     --include-plugins windowsmediaplugin $studio
 if ($LASTEXITCODE) { throw 'Qt deployment failed.' }
-if ($env:VCToolsRedistDir) {
+if ($env:VCToolsRedistDir -or $env:VSINSTALLDIR) {
     $runtimeFiles = & (Join-Path $PSScriptRoot 'find-vc-runtime.ps1') -Qt
     Copy-Item -LiteralPath $runtimeFiles -Destination (Split-Path -Parent $studio)
 } else {

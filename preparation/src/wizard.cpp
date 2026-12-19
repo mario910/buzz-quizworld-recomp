@@ -752,16 +752,7 @@ class Wizard final : public QWidget {
             QSettings settings(key, QSettings::NativeFormat);
             search.append(settings.value("Path").toString().split(QDir::listSeparator(), Qt::SkipEmptyParts));
         }
-        search.append(environment.value("LOCALAPPDATA") + "/Programs/Python/Python312");
         search.append(environment.value("ProgramFiles") + "/Git/cmd");
-        auto locate = [&search](const QString& name) { return QStandardPaths::findExecutable(name, search); };
-        powershell = locate("powershell.exe");
-        git = locate("git.exe");
-        winget = locate("winget.exe");
-        python = locate("python.exe");
-        const QString installedPython = environment.value("LOCALAPPDATA") + "/Programs/Python/Python312/python.exe";
-        if (QFileInfo(installedPython).isFile()) python = installedPython;
-        if (python.contains("/WindowsApps/", Qt::CaseInsensitive)) python.clear();
         // The process PATH already holds the registry entries; without de-duplication the
         // doubled PATH overflows cmd.exe's 8191-character line in VsDevCmd.bat (issue #9).
         QStringList uniqueSearch;
@@ -806,7 +797,38 @@ class Wizard final : public QWidget {
                            prepare::hasNativeBuildTools(nativeToolHome()) && QFileInfo(nativeWorker()).isFile();
         const bool gitCheckout = checkout && QFileInfo::exists(dir.filePath(".git"));
         const bool bundled = !root().isEmpty() && !gitCheckout && dir.exists("release-sources.json");
-        const bool basePython = gitCheckout && !nativeToolsReady && supported && verifyPython(python, "import sys, venv; assert sys.version_info >= (3, 11) and sys.maxsize > 2**32");
+        auto locate = [&uniqueSearch](const QString& name) { return QStandardPaths::findExecutable(name, uniqueSearch); };
+        powershell = locate("powershell.exe");
+        git = locate("git.exe");
+        winget = locate("winget.exe");
+
+        // Only a source checkout without the native tool bundle uses Setup-Buzz.ps1.
+        const bool legacyCheckout = gitCheckout && !nativeToolsReady;
+        python.clear();
+        if (legacyCheckout && supported) {
+            QStringList candidates;
+            for (const auto& directory : uniqueSearch) {
+                const auto executable = QDir(QDir::fromNativeSeparators(directory)).filePath("python.exe");
+                if (!executable.contains("/WindowsApps/", Qt::CaseInsensitive) && QFileInfo(executable).isFile())
+                    candidates.append(executable);
+            }
+            // Newly installed interpreters may be registered before PATH is refreshed.
+            for (const auto& hive : {QStringLiteral("HKEY_CURRENT_USER"), QStringLiteral("HKEY_LOCAL_MACHINE")}) {
+                const QSettings registry(hive + "/Software/Python/PythonCore", QSettings::NativeFormat);
+                for (const auto& version : registry.childGroups()) {
+                    const auto executable = registry.value(version + "/InstallPath/ExecutablePath").toString();
+                    if (QFileInfo(executable).isFile()) candidates.append(QDir::fromNativeSeparators(executable));
+                }
+            }
+            candidates.removeDuplicates();
+            for (const auto& candidate : candidates) {
+                if (verifyPython(candidate, "import sys, venv; assert sys.version_info >= (3, 11) and sys.maxsize > 2**32")) {
+                    python = candidate;
+                    break;
+                }
+            }
+        }
+        const bool basePython = !python.isEmpty();
         const bool tools = nativeToolsReady || (gitCheckout && supported && sources && dir.exists("toolenv/Scripts/python.exe") &&
             dir.exists("toolenv/Scripts/cmake.exe") && dir.exists("toolenv/Scripts/ninja.exe") &&
             verifyPython(toolPython(), "import sys, capstone, clang_tool_chain, construct, pycdlib, tabulate, tqdm; "
@@ -886,7 +908,7 @@ class Wizard final : public QWidget {
                        mark(tools), mark(vulkan))
             : T("%1 (%2). Full game preparation requires Windows or Linux x64.")
                   .arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture()));
-        if ((nativeToolsReady || bundled) && supported)
+        if (!legacyCheckout && supported)
             status.setText(T("Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3\n"
                              "Native build sources %4 | Vulkan loader %5")
                                .arg(mark(!powershell.isEmpty()), mark(compiler),
@@ -907,7 +929,7 @@ class Wizard final : public QWidget {
         if (!bundled && git.isEmpty()) status.setText(status.text() + T("\nGit is required for source checkouts."));
         if (bundled && !sources) status.setText(status.text() + T("\nExtract the complete BuzzPrepare ZIP before running it."));
         if (existingDist) status.setText(status.text() + T("\nMove the existing game folder to prepare another copy."));
-        const bool needsPython = gitCheckout && supported && !basePython && !tools;
+        const bool needsPython = legacyCheckout && supported && !basePython && !tools;
         pythonInstall->setText(winget.isEmpty() ? T("Download 64-bit Python") : T("Install 64-bit Python"));
         pythonInstall->setEnabled(needsPython);
         submodules->setVisible(!bundled);
@@ -919,7 +941,8 @@ class Wizard final : public QWidget {
                                                      : T("Open Visual Studio Installer"));
         vsInstall->setEnabled(needsBuildTools && (canInstallWindowsTools || !vsInstaller.isEmpty()));
         submodules->setEnabled(supported && gitCheckout && !sources && !git.isEmpty());
-        setup->setEnabled(!nativeToolsReady && supported && sources && basePython && !powershell.isEmpty());
+        setup->setVisible(legacyCheckout);
+        setup->setEnabled(legacyCheckout && supported && sources && basePython && !powershell.isEmpty());
         prepare->setEnabled(supported && (bundled || (gitCheckout && !git.isEmpty())) && sources &&
                             (tools || setup->isEnabled()) && ((compiler && windowsSdkReady) || canInstallWindowsTools) &&
                             cpu && vulkan && !existingDist &&
