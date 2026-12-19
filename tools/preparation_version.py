@@ -12,7 +12,7 @@ GAME_BUILD_PATHS = (
     "port", "ps3recomp", "cmake", "config", "third_party", "requirements.txt",
     "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
     "scripts/Build-Buzz.ps1", "scripts/build-windows.ps1", "scripts/build-native-game.ps1", "scripts/generate.ps1",
-    "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
+    "scripts/find-vc-runtime.ps1", "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
     "tools/build-linux.py", "tools/desktop_adapters.py", "tools/codegen",
     "tools/verify-game.py", "tools/regional_ppu.py", "tools/regional_ppu_signatures.json",
     "preparation/src/buzz-setup.ico", "preparation/src/hle_nids.cpp", "preparation/src/hle_nids.h",

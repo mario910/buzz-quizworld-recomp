@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'build-windows.ps1') -CheckTools
 
+$runtimeFiles = & (Join-Path $PSScriptRoot 'find-vc-runtime.ps1')
 $cmake = Join-Path $Tools 'cmake/bin/cmake.exe'
 $ninja = Join-Path $Tools 'ninja/ninja.exe'
 $clang = Join-Path $Tools 'llvm/bin/clang-cl.exe'
@@ -21,8 +22,4 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & $cmake --build $Build --target BuzzQuizWorldRecomp --parallel $Jobs
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-if (-not $env:VCToolsRedistDir) { throw 'The Visual C++ redistributable files are missing from the C++ workload.' }
-$crt = Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC143.CRT'
-foreach ($dll in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
-    Copy-Item -LiteralPath (Join-Path $crt $dll) -Destination $Build
-}
+Copy-Item -LiteralPath $runtimeFiles -Destination $Build

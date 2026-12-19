@@ -58,10 +58,8 @@ $studio = Join-Path $dist 'bin/BuzzQuestionStudio.exe'
     --include-plugins windowsmediaplugin $studio
 if ($LASTEXITCODE) { throw 'Qt deployment failed.' }
 if ($env:VCToolsRedistDir) {
-    $crt = Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC143.CRT'
-    foreach ($dll in @('msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
-        Copy-Item -LiteralPath (Join-Path $crt $dll) -Destination (Split-Path -Parent $studio)
-    }
+    $runtimeFiles = & (Join-Path $PSScriptRoot 'find-vc-runtime.ps1') -Qt
+    Copy-Item -LiteralPath $runtimeFiles -Destination (Split-Path -Parent $studio)
 } else {
     Write-Warning 'VCToolsRedistDir is not set: the Visual C++ runtime DLLs were not copied next to Question Studio.'
 }
