@@ -11,7 +11,7 @@ try {
     & (Join-Path $PSScriptRoot 'assert-geometry-build-idle.ps1')
     if(Test-Path $OutputDirectory){throw 'Evidence exists'}
     New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
-    $profileTestVs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+    $profileTestVs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $profileTestVs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $profileTestCompiler=& ./toolenv/Scripts/python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     $profileTestOptions=@(Get-Content port/runtime_defaults.inc | ForEach-Object {

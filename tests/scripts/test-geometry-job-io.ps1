@@ -4,7 +4,7 @@ Push-Location -LiteralPath $geometryRoot
 try {
     & (Join-Path $PSScriptRoot 'assert-geometry-build-idle.ps1')
     New-Item -ItemType Directory -Path analysis/native-geometry/phase3 -Force | Out-Null
-    $geometryVs = & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -products '*' -property installationPath
+    $geometryVs = & (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $geometryVs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $geometryCompiler = & .\toolenv\Scripts\python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     & (Join-Path $geometryCompiler 'clang-cl.exe') /nologo /std:c++17 /O2 /UNDEBUG /W0 /Ips3recomp/include /Ips3recomp/runtime/spu tests/geometry-job-io-test.cpp /Foanalysis/native-geometry/phase3/job-io-test.obj /Feanalysis/native-geometry/phase3/job-io-test.exe

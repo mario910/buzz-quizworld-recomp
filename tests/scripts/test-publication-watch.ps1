@@ -1,7 +1,7 @@
 param([string]$CompilerDirectory='', [string]$Python='python')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$vs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+$vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
 if(!$vs){throw 'Visual Studio C++ Build Tools were not found'}
 & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
 if(!$CompilerDirectory){

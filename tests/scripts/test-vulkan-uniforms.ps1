@@ -4,7 +4,7 @@ $Workspace=(Resolve-Path -LiteralPath $Workspace).Path
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $out=[IO.Path]::GetFullPath($Output)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-$vs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+$vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
 & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
 $cc='C:/Users/Mariusz/.clang-tool-chain/clang/win/x86_64/bin/clang-cl.exe'
 $names=@('BUZZ_VK_UNIFORM_REUSE','BUZZ_VK_UNIFORM_SETS','BUZZ_VK_DESCRIPTOR_BATCH','BUZZ_VK_DESCRIPTOR_WRITES')
