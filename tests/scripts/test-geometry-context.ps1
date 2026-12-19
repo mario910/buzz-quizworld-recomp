@@ -6,7 +6,7 @@ try {
     & (Join-Path $PSScriptRoot 'assert-geometry-build-idle.ps1')
     & .\toolenv\Scripts\python.exe tools/codegen/generate-geometry-context-test.py
     if ($LASTEXITCODE) { throw 'Context oracle generation failed' }
-    $geometryVs = & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -products '*' -property installationPath
+    $geometryVs = & (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $geometryVs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $geometryCompiler = & .\toolenv\Scripts\python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     if (-not (Test-Path build-vulkan-windows/zlib/libzs.lib)) { throw 'Build the Vulkan target first to provide its zlib library' }

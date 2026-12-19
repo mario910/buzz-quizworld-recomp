@@ -10,7 +10,7 @@
 #include <QLockFile>
 #include <QProcess>
 #include <QTemporaryDir>
-#include <QVersionNumber>
+#include <QRegularExpression>
 #include <cstdio>
 #ifdef Q_OS_UNIX
 #include <fcntl.h>
@@ -396,6 +396,13 @@ void verifySelection(const QDir &game, const Inputs &selection, const Cancel &ca
 }
 } // namespace
 
+QVersionNumber releaseVersion(const QString &tag) {
+    // A numeric hotfix follows its base release and precedes the next patch.
+    static const QRegularExpression stable("^v[0-9]+[.][0-9]+[.][0-9]+(-[1-9][0-9]*)?$");
+    if (!stable.match(tag).hasMatch()) return {};
+    return QVersionNumber::fromString(tag.mid(1).replace('-', '.'));
+}
+
 bool hasNativeBuildTools(const QString &prefix) {
     const QDir tools(prefix);
     if (!tools.exists("shader") || !tools.exists("vulkan/include/vulkan/vulkan.h") ||
@@ -596,11 +603,8 @@ bool rebuildGame(const QString &project, const QString &prefix, const QString &w
         const auto fingerprints = inventory["game_build_fingerprints"].toObject();
         const auto shared = fingerprints[revision].toString();
         const auto releases = inventory["releases"].toObject();
-        const auto tagVersion = [](const QString &tag) {
-            return tag.startsWith('v') ? QVersionNumber::fromString(tag.sliced(1)) : QVersionNumber{};
-        };
-        const auto from = tagVersion(installed["source_release"].toString());
-        const auto to = tagVersion(releases[revision].toString());
+        const auto from = releaseVersion(installed["source_release"].toString());
+        const auto to = releaseVersion(releases[revision].toString());
         const bool newerInstalled = !from.isNull() && !to.isNull() && from > to;
         const bool current = newerInstalled || (!revision.isEmpty() &&
             (revision == previous || (shared.size() == 64 && shared == fingerprints[previous].toString())));

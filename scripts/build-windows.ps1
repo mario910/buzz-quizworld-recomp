@@ -350,6 +350,7 @@ Install the Windows SDK now? Windows may ask for administrator approval.
 Write-Output "MSVC toolset selected by Visual Studio: $env:VCToolsVersion ($vsRoot)"
 Write-Output "Windows SDK selected by Visual Studio: $($env:WindowsSDKVersion.TrimEnd('\', '/')) ($env:WindowsSdkDir)"
 if ($CheckTools) { return }
+if ($Standalone) { $runtimeFiles = & (Join-Path $PSScriptRoot 'find-vc-runtime.ps1') }
 if (-not $CompilerDirectory) {
     $CompilerDirectory = & (Join-Path $toolScripts 'python.exe') -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     if ($LASTEXITCODE -or -not $CompilerDirectory) {
@@ -560,11 +561,7 @@ if ($LASTEXITCODE) { throw "CMake configuration failed: $LASTEXITCODE" }
 & cmake --build $build --parallel $Jobs
 if ($LASTEXITCODE) { throw "Build failed: $LASTEXITCODE" }
 if ($Standalone) {
-    if (-not $env:VCToolsRedistDir) { throw 'The Visual C++ redistributable files are missing from the C++ workload.' }
-    $crt = Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC143.CRT'
-    foreach ($dll in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
-        Copy-Item -LiteralPath (Join-Path $crt $dll) -Destination $build
-    }
+    Copy-Item -LiteralPath $runtimeFiles -Destination $build
 }
 if($generation) {
     $runtimePlan = & (Join-Path $toolScripts 'python.exe') (Join-Path $experimentRoot 'tools/verify-game.py') --runtime-options

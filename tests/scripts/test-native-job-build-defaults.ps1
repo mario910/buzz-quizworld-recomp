@@ -6,7 +6,7 @@ try {
     $nativeDefaultsOut='analysis/native-geometry/phase4/embedded-defaults-v1/getter-tests'
     if(Test-Path $nativeDefaultsOut){throw 'Evidence exists'}
     New-Item -ItemType Directory -Path $nativeDefaultsOut | Out-Null
-    $nativeDefaultsVs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+    $nativeDefaultsVs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $nativeDefaultsVs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $nativeDefaultsCompiler=& ./toolenv/Scripts/python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     $env:BUZZ_GEOMETRY_JOB_AUDIT='0'

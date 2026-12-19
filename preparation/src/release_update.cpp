@@ -1,4 +1,5 @@
 #include "release_update.h"
+#include "game_build.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -135,12 +136,12 @@ void ReleaseUpdate::check(std::function<void(const QString&, bool)> finished) {
         }
         const auto release = QJsonDocument::fromJson(reply->readAll()).object();
         const auto tag = release.value("tag_name").toString();
-        static const QRegularExpression version("^v[0-9]+[.][0-9]+[.][0-9]+$");
-        if (!version.match(tag).hasMatch() || release.value("prerelease").toBool() || release.value("draft").toBool()) {
+        const auto version = prepare::releaseVersion(tag);
+        if (version.isNull() || release.value("prerelease").toBool() || release.value("draft").toBool()) {
             finished(T("The release service did not return a stable Buzz Prepare version."), false);
             return;
         }
-        if (QVersionNumber::fromString(tag.mid(1)) <= QVersionNumber::fromString(BUZZ_PREPARE_VERSION)) {
+        if (version <= prepare::releaseVersion(QStringLiteral("v" BUZZ_PREPARE_VERSION))) {
             finished(T("Buzz Prepare is up to date (latest stable release: %1).").arg(tag), true);
             return;
         }

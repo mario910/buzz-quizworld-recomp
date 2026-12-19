@@ -12,7 +12,7 @@ GAME_BUILD_PATHS = (
     "port", "ps3recomp", "cmake", "config", "third_party", "requirements.txt",
     "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
     "scripts/Build-Buzz.ps1", "scripts/build-windows.ps1", "scripts/build-native-game.ps1", "scripts/generate.ps1",
-    "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
+    "scripts/find-vc-runtime.ps1", "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
     "tools/build-linux.py", "tools/desktop_adapters.py", "tools/codegen",
     "tools/verify-game.py", "tools/regional_ppu.py", "tools/regional_ppu_signatures.json",
     "preparation/src/buzz-setup.ico", "preparation/src/hle_nids.cpp", "preparation/src/hle_nids.h",
@@ -51,7 +51,7 @@ def base_release(repo):
         result = subprocess.run(["git", "-C", str(repo), "describe", "--tags", "--abbrev=0",
                                  "--match", "v[0-9]*"], text=True, capture_output=True)
         tag = result.stdout.strip()
-    return tag if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", tag) else None
+    return tag if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-[1-9][0-9]*)?", tag) else None
 
 
 def release_revisions(repo):
@@ -63,6 +63,6 @@ def release_revisions(repo):
     releases = {}
     for line in refs.splitlines():
         tag, *objects = line.split()
-        if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", tag):
+        if re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-[1-9][0-9]*)?", tag):
             releases[objects[-1]] = tag
     return releases

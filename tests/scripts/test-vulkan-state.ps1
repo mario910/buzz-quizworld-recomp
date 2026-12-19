@@ -8,7 +8,7 @@ if(!$UnitOnly -and !(Get-Content "$Workspace/build-vulkan-windows/buzz_rsx_vulka
     throw 'Configure and build this workspace with -DBUZZ_VK_DRAW_STATE=ON before running GPU state tests.'
 }
 if(!$env:VSCMD_VER) {
-    $vs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+    $vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
 }
 $cc='C:/Users/Mariusz/.clang-tool-chain/clang/win/x86_64/bin/clang-cl.exe'

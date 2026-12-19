@@ -22,8 +22,8 @@ def release_url(url):
 
 
 def stable_version(tag):
-    if isinstance(tag, str) and re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+", tag):
-        return tuple(map(int, tag[1:].split(".")))
+    if isinstance(tag, str) and re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+(?:-[1-9][0-9]*)?", tag):
+        return tuple(map(int, tag[1:].replace("-", ".").split(".")))
     return ()
 
 

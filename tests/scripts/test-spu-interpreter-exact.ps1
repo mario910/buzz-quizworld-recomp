@@ -6,7 +6,7 @@ $exactPrevious=@{}
 foreach($key in $exactKeys){$exactPrevious[$key]=[Environment]::GetEnvironmentVariable($key,'Process')}
 try{
     & "$PSScriptRoot/assert-geometry-build-idle.ps1"
-    $vs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+    $vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $ccDir=& ./toolenv/Scripts/python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir;print(get_platform_binary_dir())'
     $out='analysis/native-geometry/phase3/interpreter-exact-v1-tests'

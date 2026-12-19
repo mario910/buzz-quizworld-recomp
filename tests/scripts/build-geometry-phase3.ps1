@@ -7,7 +7,7 @@ try {
     & .\toolenv\Scripts\python.exe tools/codegen/generate-geometry-phase3.py
     if ($LASTEXITCODE) { throw 'Phase 3 generation failed' }
     $geometryOut = Join-Path $geometryRoot 'analysis/native-geometry/phase3'
-    $geometryVs = & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -products '*' -property installationPath
+    $geometryVs = & (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $geometryVs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     & .\toolenv\Scripts\cmake.exe -S port -B $BuildDirectory "-DPORT_GEOMETRY_SOURCE=$geometryOut/spu_recomp.c" *> "$geometryOut/configure.log"
     if ($LASTEXITCODE) { throw 'Phase 3 configure failed' }

@@ -31,6 +31,13 @@ class UpdateTests(unittest.TestCase):
         self.profile = self.dist / "runtime/profile"
         self.profile.write_bytes(b"custom")
 
+    def test_numeric_hotfix_order(self):
+        version = update_sources.stable_version
+        self.assertLess(version("v0.3.29"), version("v0.3.29-1"))
+        self.assertLess(version("v0.3.29-2"), version("v0.3.29-10"))
+        self.assertLess(version("v0.3.29-10"), version("v0.3.30"))
+        self.assertFalse(version("v0.3.29-beta"))
+
     def test_install_executable_manifest_and_libraries_preserves_runtime(self):
         game_update.install_build(self.dist, self.exe, self.elf)
         game_update.manifest_for(self.dist / self.name, self.elf)
