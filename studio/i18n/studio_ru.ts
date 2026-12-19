@@ -348,8 +348,8 @@
             <translation>Категория без названия</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>В проекте может быть не более 99 собственных категорий.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>В проекте может быть не более 499 собственных категорий.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +704,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>свои настройки</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Ответы постепенно появляются в течение 10 секунд, а игроки уже могут отвечать.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Постепенные ответы</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Видео</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Изображения</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Текст</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Виды вопросов, которые может задавать этот раунд. По умолчанию — как в игре.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Вопросы в раунде</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Убрать вопрос из этой категории</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Добавить вопрос и в другую категорию.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Категория</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Также в</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Доступность вопроса</translation>
@@ -1673,8 +1733,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Каждой категории нужно название на редактируемом языке (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>В пакете может быть не более 99 собственных категорий.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>В пакете может быть не более 499 собственных категорий.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>

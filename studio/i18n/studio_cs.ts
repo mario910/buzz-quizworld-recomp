@@ -348,8 +348,8 @@
             <translation>Kategorie bez názvu</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Projekt může mít nejvýše 99 vlastních kategorií.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Projekt může mít nejvýše 499 vlastních kategorií.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +704,67 @@
     </context>
     <context>
         <name>Main</name>
+
+        <message>
+            <source>własne ustawienia</source>
+            <translation>vlastní nastavení</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Odpovědi se postupně vypisují 10 sekund a hráči už mohou odpovídat.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Postupné odpovědi</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Obrázky</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Druhy otázek, které toto kolo může položit. Výchozí stav odpovídá hře.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Otázky v kole</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Odebrat otázku z této kategorie</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Přidat otázku i do jiné kategorie.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategorie</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Také v</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Dostupnost otázky</translation>
@@ -1673,8 +1734,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Každá kategorie potřebuje název v upravovaném jazyce (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Sada může mít nejvýše 99 vlastních kategorií.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Sada může mít nejvýše 499 vlastních kategorií.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>

@@ -415,8 +415,8 @@
             <translation>Unnamed category</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>A project can have at most 99 custom categories.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>A project can have at most 499 custom categories.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -847,6 +847,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>custom settings</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>The answers type in over 10 seconds while players can already answer.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Gradual answers</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>The kinds of questions this round may ask. By default as in the game.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Questions in this round</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Remove the question from this category</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Also add the question to another category.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Category</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Also in</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Question availability</translation>
@@ -1996,8 +2056,8 @@ Projects link to media files. App-side pack building and portable archives are l
             <translation>Every category needs a name in the edited language (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>A pack can have at most 99 custom categories.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>A pack can have at most 499 custom categories.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>

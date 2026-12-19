@@ -203,7 +203,19 @@ class UiTest final : public QObject {
         questionCount->setValue(7);
         type->setCurrentIndex(type->findData("OverTheEdgeChallenge"));
         QCOMPARE(questionCount->value(), 7);
+        auto *text = find<QCheckBox>(*dialog, "roundPlanText");
+        auto *gradual = find<QCheckBox>(*dialog, "roundPlanGradual");
+        QVERIFY(text && gradual && !text->isVisible());
         tabs->setCurrentIndex(1);
+        QCOMPARE(type->count(), 11);
+        list->setCurrentRow(1); // Pass the Bomb normally uses text only.
+        QVERIFY(text->isVisible() && text->isChecked());
+        text->click();
+        QVERIFY(text->isChecked());
+        gradual->click();
+        QVERIFY(list->currentItem()->text().contains("custom settings", Qt::CaseInsensitive));
+        gradual->click();
+        list->setCurrentRow(0);
         QCOMPARE(list->count(), 7);
         QTest::mouseClick(down, Qt::LeftButton);
         QCOMPARE(list->item(1)->text(), QString("Point Builder"));

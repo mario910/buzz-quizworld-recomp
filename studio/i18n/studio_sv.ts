@@ -348,8 +348,8 @@
             <translation>Namnlös kategori</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ett projekt kan ha högst 99 egna kategorier.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ett projekt kan ha högst 499 egna kategorier.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +704,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>egna inställningar</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Svaren skrivs fram gradvis under 10 sekunder medan spelarna redan kan svara.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Gradvisa svar</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Bilder</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>De typer av frågor som rundan får ställa. Som standard som i spelet.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Frågor i rundan</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Ta bort frågan från den här kategorin</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Lägg även till frågan i en annan kategori.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategori</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Även i</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Frågans tillgänglighet</translation>
@@ -1673,8 +1733,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
             <translation>Varje kategori behöver ett namn på språket som redigeras (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ett paket kan ha högst 99 egna kategorier.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ett paket kan ha högst 499 egna kategorier.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>

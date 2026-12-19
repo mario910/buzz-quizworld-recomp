@@ -455,6 +455,19 @@ class ControllerTest final : public QObject {
         QCOMPARE(c.current()["question"].toString(), QString("Nie zgub tej edycji"));
         QVERIFY(c.dirty());
     }
+    void extraCategoriesFilterAndUndo() {
+        StudioController c;
+        c.newProject(true);
+        const QVariantMap pair{{"subject", 175}, {"category", 224}};
+        c.updateCurrent({{"also_in", QVariantList{pair, pair}}});
+        QCOMPARE(c.current()["also_in"].toList().size(), 1);
+        c.setFilter({}, "Muzyka", {});
+        QCOMPARE(c.visibleCount(), 2);
+        c.undo();
+        QCOMPARE(c.visibleCount(), 1);
+        c.redo();
+        QCOMPARE(c.visibleCount(), 2);
+    }
     void importsMergeByIdentityAndCanBeUndone() {
         StudioController c;
         c.newProject(true);

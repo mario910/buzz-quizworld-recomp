@@ -348,8 +348,8 @@
             <translation>Categoría sin nombre</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Un proyecto puede tener como máximo 99 categorías propias.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Un proyecto puede tener como máximo 499 categorías propias.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +704,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>ajustes propios</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Las respuestas se escriben poco a poco durante 10 segundos y los jugadores ya pueden responder.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Respuestas graduales</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Vídeo</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Imágenes</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Texto</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Los tipos de pregunta que puede hacer esta ronda. Por defecto, como en el juego.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Preguntas en la ronda</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Quitar la pregunta de esta categoría</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Añade la pregunta también a otra categoría.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Categoría</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>También en</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Disponibilidad de la pregunta</translation>
@@ -1673,8 +1733,8 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
             <translation>Cada categoría necesita un nombre en el idioma en edición (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Un pack puede tener como máximo 99 categorías propias.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Un pack puede tener como máximo 499 categorías propias.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>

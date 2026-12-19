@@ -20,7 +20,6 @@
 #include <QCryptographicHash>
 #include <QMessageAuthenticationCode>
 #include <QSettings>
-#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTranslator>
@@ -1551,6 +1550,43 @@ class BuilderTest final : public QObject {
         QCOMPARE(req.document.categories.size(), 2);
         QCOMPARE(req.document.questions.last().subjectId, subject);
     }
+    void largePackRespectsRegistryBoundary() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        const auto model = req.document.questions.first();
+        req.document.questions.clear();
+        for (int s = 0; s < 10; ++s)
+            for (int c = 0; c < (s == 0 ? 48 : 49); ++c) { // 10 subjects and 489 subcategories
+                auto q = model;
+                q.id = QString("q%1_%2").arg(s).arg(c);
+                q.text = QString("Question %1 %2?").arg(s).arg(c);
+                q.source = "Knowledge Is Power";
+                q.subjectId = q.categoryId = 0;
+                q.extra["source_category_path"] =
+                    QJsonArray{QString("Subject %1").arg(QChar('A' + s)), QString("Topic %1").arg(c)};
+                req.document.questions << q;
+            }
+        QStringList warnings;
+        studio::retainGameCategories(req.document, 0, "en", warnings);
+        QCOMPARE(req.document.categories.size(), 499);
+        req.categoryBase = 500;
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto saved = studio::parseJson(studio::serialize(req.document));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        Archive archive(built.path);
+        relocation::Mapping mapping{103, 104, {}, {}};
+        for (unsigned i = 500; i < 999; ++i)
+            mapping.cats[i] = i + 1;
+        const auto script = archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu");
+        const auto moved = mapping.script(script.toStdString());
+        QVERIFY(!moved.empty());
+        req.categoryBase = 502;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.document.categories.append({50000, 0, QJsonObject{{"en", "Extra"}}});
+        QVERIFY(!studio::parseJson(studio::serialize(req.document)).ok());
+    }
     void mergingProjectsReusesCategoriesWithTheSameNames() {
         studio::Document into;
         into.categories = {{10001, 0, QJsonObject{{"pl", "Święta"}}}, {10002, 10001, QJsonObject{{"pl", "Kolędy"}}}};
@@ -1928,7 +1964,11 @@ class BuilderTest final : public QObject {
     }
     void relocatePackPreservesQuestionsAndResolvesCategories() {
         QTemporaryDir temp;
-        const auto built = studio::buildPack(request(temp.filePath("out")));
+        auto req = request(temp.filePath("out"));
+        auto plans = studio::defaultRoundPlans();
+        plans["4p"][0].settings = studio::RoundMusic;
+        req.document.setRoundPlans(plans);
+        const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
         const auto original = bytes(built.path);
         const auto runtime = temp.filePath("runtime");
@@ -1950,6 +1990,8 @@ class BuilderTest final : public QObject {
             QVERIFY(zip);
             relocation::copyArchive(zip, mapping, output.toStdU16String());
             unzClose(zip);
+            const auto settings = readLua(Archive(output).read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+            QVERIFY(settings.constants.contains(QVariant(QString("BuzzRoundFix_p%1PackGame4p").arg(number))));
             const auto result = studio::installPack(output, runtime, "BCES00647");
             QVERIFY2(result.ok(), qPrintable(result.error));
             QCOMPARE(result.number, int(number));
@@ -2352,6 +2394,65 @@ class BuilderTest final : public QObject {
         QCOMPARE(question.translations["en"].toObject()["image"].toString(), question.image);
         QCOMPARE(question.extra["source_media"], imported.document.questions[0].extra["source_media"]);
         QCOMPARE(QImage(question.image), frame);
+    }
+    // a copy per further category, sharing the narration number.
+    void writesACopyForEachFurtherCategory() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        // Its own pair and a repeated pair are ignored: one copy, in Movies.
+        req.document.questions[0].alsoIn = {{199, 208}, {235, 237}, {199, 208}};
+        const auto json = req.document.questions[0].json();
+        QCOMPARE(studio::alsoInFromJson(json["also_in"]).size(), 3);
+        const auto r = studio::buildPack(req);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.questions, 2);
+        QCOMPARE(r.rounds, 2);
+        Archive archive(r.path);
+        // A shared question without narration gets its own silent clip number.
+        QVERIFY(archive.entries.contains("ENG/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/6010300001.rsf"));
+        const auto imported = studio::importBuzz(r.path, "en");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), 3);
+        QStringList letters;
+        QString movies;
+        for (const auto &q : imported.document.questions)
+            if (q.text == "Which letter comes first?")
+                letters << q.speech;
+            else
+                movies = q.speech;
+        QCOMPARE(letters.size(), 2);
+        QVERIFY(!letters[0].isEmpty());
+        QCOMPARE(letters[0], letters[1]);
+        QVERIFY(letters[0] != movies);
+    }
+    // Generated/RoundFix holds each multiplayer round's settings, in order.
+    void writesMultiplayerRoundSettings() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        auto plans = studio::defaultRoundPlans();
+        plans["4p"] = {{"PassTheBomb", 0, studio::RoundText | studio::RoundVideo}, {"Eliminator"}, {"PointBuilder", 3}};
+        plans["8p"] = {{"PieFight", 0, studio::RoundPicture}};
+        req.document.setRoundPlans(plans);
+        QCOMPARE(req.document.roundPlans(), plans);
+        const auto r = studio::buildPack(req);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        Archive archive(r.path);
+        const auto setup = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
+        QCOMPARE(setup.constants.value(setup.code.value(0) >> 14).toString(), QString("IncludeScript"));
+        QCOMPARE(setup.constants.value(setup.code.value(1) >> 14).toString(), QString("Generated/RoundFix"));
+        const auto data = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+        QMap<QString, QString> globals;
+        for (qsizetype i = 0; i + 1 < data.code.size(); i += 2) {
+            QCOMPARE(int(data.code[i] & 63), 1);     // LOADK
+            QCOMPARE(int(data.code[i + 1] & 63), 7); // SETGLOBAL
+            globals[data.constants[data.code[i + 1] >> 14].toString()] = data.constants[data.code[i] >> 14].toString();
+        }
+        QCOMPARE(globals.size(), 2);
+        QCOMPARE(globals.first(), QString("PassTheBomb=9,Eliminator=17,PointBuilder=15"));
+        QVERIFY(globals.firstKey().startsWith("BuzzRoundFix_p") && globals.firstKey().endsWith("PackGame4p"));
+        QCOMPARE(globals.last(), QString("PieFight=2"));
     }
 };
 QTEST_GUILESS_MAIN(BuilderTest)

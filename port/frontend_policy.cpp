@@ -39,12 +39,295 @@ end
 tester.buzzPortExitHintInstalled = true
 )lua";
 
+// Adapted from eftsev/BuzzQWMods (MIT, see THIRD_PARTY_NOTICES.md).
+constexpr char rounds_policy[]=R"lua(
+if type(BuzzRoundFix) == 'table' then return BuzzRoundFix.install() end
+local M = {}
+BuzzRoundFix = M
+
+local TEXT, PICTURE, MUSIC, VIDEO, GRADUAL = 1, 2, 4, 8, 16
+local KINDS = TEXT + PICTURE + MUSIC + VIDEO
+-- The game's own settings (roundtypes.clu), by AddRoundType argument 2, lowercased.
+local textOnly = {passthebomb = true, piefight = true, finalcountdown = true, eliminator = true,
+                  onthespot = true, boilingpoint = true}
+local gradualRounds = {piefight = true, eliminator = true}
+
+local function has(flags, flag) return ((flags - flags % flag) / flag) % 2 == 1 end
+local function lower(name)
+    if type(name) ~= 'string' then return '' end
+    return string.lower(name)
+end
+local function defaults(round)
+    return (textOnly[round] and TEXT or KINDS) + (gradualRounds[round] and GRADUAL or 0)
+end
+local function currentRound()
+    if type(GetCurrentRoundName) ~= 'function' then return '' end
+    return lower(GetCurrentRoundName())
+end
+
+-- The pack game being played (from its launch), and its rounds' settings.
+M.parsed = {}
+local function rounds(game)
+    if type(game) ~= 'string' or type(_G) ~= 'table' then return nil end
+    local data = _G['BuzzRoundFix_' .. game]
+    if type(data) ~= 'string' then return nil end
+    local cached = M.parsed[game]
+    if cached and cached.data == data then return cached.list end
+    local list, from = {}, 1
+    while from <= string.len(data) do
+        local stop = string.find(data, ',', from, true) or (string.len(data) + 1)
+        local item = string.sub(data, from, stop - 1)
+        local eq = string.find(item, '=', 1, true)
+        if eq then
+            local flags = tonumber(string.sub(item, eq + 1))
+            if flags then table.insert(list, {type = lower(string.sub(item, 1, eq - 1)), flags = flags}) end
+        end
+        from = stop + 1
+    end
+    M.parsed[game] = {data = data, list = list}
+    return list
+end
+-- The current round's settings from the pack, or nil (then the game's own settings apply).
+local function packSettings(round)
+    local list = rounds(M.game)
+    if not list and type(GetCurrentGamePlanName) == 'function' then list = rounds(GetCurrentGamePlanName()) end
+    if not list or round == '' then return nil end
+    if type(GetCurrentRoundInGame) == 'function' then
+        local index = GetCurrentRoundInGame()
+        if type(index) == 'number' then
+            -- Remember the index base even for consecutive rounds of the same type.
+            if index == 0 then M.offset = 1 end
+            if M.offset == nil and index == 1 and list[1] and list[1].type == round then M.offset = 0 end
+            local at = index + (M.offset or 1)
+            if list[at] and list[at].type == round then return list[at].flags end
+            if list[index] and list[index].type == round then return list[index].flags end
+        end
+    end
+    for _, entry in ipairs(list) do
+        if entry.type == round then return entry.flags end
+    end
+    return nil
+end
+M.currentSettings = function()
+    local round = currentRound()
+    local flags = packSettings(round)
+    return flags, round
+end
+
+local function installPackGamePlan()
+    if type(Menu) ~= 'table' or type(Menu.Callbacks) ~= 'table' then return end
+    local callbacks = Menu.Callbacks
+    local launch = callbacks.SetGameLaunch
+    -- Already ours, or the menu callbacks were loaded again (then wrap the new one).
+    if type(launch) ~= 'function' or launch == M.launch then return end
+    M.launch = function(context, params, flag)
+        M.game, M.offset = nil, nil
+        local name = type(params) == 'table' and params[2]
+        local first, last, number
+        if type(name) == 'string' then first, last, number = string.find(name, '^p(%d+)PackGame') end
+        if number and tonumber(number) >= 101 then
+            M.game = params[2]
+            if params[1] == 'GAMEPLAN_PACK_4P' or params[1] == 'GAMEPLAN_PACK_8P' then
+                params = {'GAMEPLAN_DEFAULT', params[2], params[3]}
+            end
+        end
+        return launch(context, params, flag)
+    end
+    callbacks.SetGameLaunch = M.launch
+end
+
+local function installRoundTypes()
+    local addRoundType = AddRoundType
+    if type(addRoundType) ~= 'function' or addRoundType == M.addRoundType then return end
+    M.addRoundType = function(a1, roundName, a3, a4, a5, questionPlan, a7, a8, a9, a10,
+                              a11, a12, a13, a14, a15, minPlayers, textFlag, a18, a19, a20, ...)
+        if type(minPlayers) == 'number' and minPlayers > 2 then minPlayers = 2 end
+        if textOnly[lower(roundName)] and textFlag == 1 then textFlag = 0 end
+        return addRoundType(a1, roundName, a3, a4, a5, questionPlan, a7, a8, a9, a10,
+                            a11, a12, a13, a14, a15, minPlayers, textFlag, a18, a19, a20, ...)
+    end
+    AddRoundType = M.addRoundType
+end
+
+-- Resource types: 0 text, 1 music, 2 video, 3 picture (RoundPlanPreferAssets order).
+local preferences = {
+    {2, 3, 0, 1}, {3, 1, 2, 0}, {3, 0, 2, 1}, {0, 2, 3, 1},
+    {3, 2, 1, 0}, {1, 3, 0, 2}, {0, 3, 2, 1}, {3, 0, 2, 1},
+}
+local resourceFlag = {[0] = TEXT, [1] = MUSIC, [2] = VIDEO, [3] = PICTURE}
+local function storePlan(flags)
+    CreateRoundQuestionPlan()
+    for i, order in ipairs(preferences) do
+        local step = i - 1
+        AddRoundQuestionPlanOrder(step, 'QUORDER_CLEARPREFERREDRESOURCETYPE', 0, 0)
+        for _, resourceType in ipairs(order) do
+            if has(flags, resourceFlag[resourceType]) then
+                AddRoundQuestionPlanOrder(step, 'QUORDER_ADDPREFERREDRESOURCETYPE', resourceType, 0)
+            end
+        end
+        AddRoundQuestionPlanOrder(step, 'QUORDER_QUESTIONBYPREFERREDRESOURCETYPE', 0, 0)
+    end
+    AddRoundQuestionPlanOrder(table.getn(preferences), 'QUORDER_JUMPTOSTEP', 0, 0)
+    StoreRoundQuestionPlan()
+end
+
+local function installQuestionPlans()
+    local planName = GetRoundQuestionPlanScriptName
+    if type(planName) ~= 'function' or planName == M.planName then return end
+    if type(CreateRoundQuestionPlan) ~= 'function' or type(AddRoundQuestionPlanOrder) ~= 'function'
+       or type(StoreRoundQuestionPlan) ~= 'function' then return end
+    M.planName = function(...)
+        local name = planName(...)
+        local flags, round = M.currentSettings()
+        if flags and flags % GRADUAL ~= defaults(round) % GRADUAL and type(IncludeScript) == 'function' then
+            -- Replace only the next include, of this plan, with the stored plan.
+            local includeScript = IncludeScript
+            IncludeScript = function(script, ...)
+                IncludeScript = includeScript
+                if script == name then return storePlan(flags) end
+                return includeScript(script, ...)
+            end
+        end
+        return name
+    end
+    GetRoundQuestionPlanScriptName = M.planName
+end
+
+local function installAnswerBars()
+    local bars = AnswerBarSupport
+    if type(bars) ~= 'table' or bars.buzzRoundFixHooked then return end
+    local present, pause, finish = bars.PresentAnswers, bars.PauseAnswersTeletype, bars.FinishAnswersTeletype
+    if type(present) ~= 'function' or type(pause) ~= 'function' or type(finish) ~= 'function' then return end
+    local revealing = false
+    local function completeReveal()
+        if revealing then
+            revealing = false
+            pause()
+            finish()
+        end
+    end
+    bars.PresentAnswers = function(time, style, ...)
+        completeReveal()
+        local flags, round = M.currentSettings()
+        if flags then
+            local gradual = has(flags, GRADUAL)
+            if gradual ~= (gradualRounds[round] == true) then
+                if gradual and style == nil then
+                    revealing = true
+                    return present(10, 'RevealText', ...)
+                elseif not gradual and style == 'RevealText' then
+                    return present(0.5, nil, ...)
+                end
+            end
+        end
+        return present(time, style, ...)
+    end
+    for _, name in ipairs({'ShowIncorrectAnswers', 'ObscureIncorrectAnswers', 'WithdrawAnswers',
+                           'WithdrawUnShuffledAnswers', 'UnshuffleAnswers'}) do
+        local original = bars[name]
+        if type(original) == 'function' then
+            bars[name] = function(...)
+                completeReveal()
+                return original(...)
+            end
+        end
+    end
+    bars.buzzRoundFixHooked = true
+end
+
+function M.install()
+    installPackGamePlan()
+    installRoundTypes()
+    installQuestionPlans()
+    installAnswerBars()
+end
+M.install()
+)lua";
+
+constexpr char questions_policy[]=R"lua(
+if type(BuzzNoRepeat) == 'table' then return BuzzNoRepeat.install() end
+local M = { asked = {} }
+BuzzNoRepeat = M
+
+local function reset()
+    M.asked = {}
+    M.lastId = nil
+    M.lastIteration = nil
+end
+
+function M.install()
+    if type(PrepareForAndStartGame) == 'function' and PrepareForAndStartGame ~= M.start then
+        local original = PrepareForAndStartGame
+        M.start = function(...)
+            reset()
+            return original(...)
+        end
+        PrepareForAndStartGame = M.start
+    end
+    if type(PrepareForAndEndGame) == 'function' and PrepareForAndEndGame ~= M.finish then
+        local original = PrepareForAndEndGame
+        M.finish = function(...)
+            reset()
+            return original(...)
+        end
+        PrepareForAndEndGame = M.finish
+    end
+    local setCurrent = SetQuestionForCurrentIteration
+    local draw = SetQuestionIntoCacheForCurrentIteration
+    local speechId = GetCurrentQuestionSpeechId
+    local resourceType = GetCachedQuestionResourceType
+    if type(setCurrent) ~= 'function' or setCurrent == M.wrapper or type(draw) ~= 'function'
+       or type(speechId) ~= 'function' or type(resourceType) ~= 'function' then return end
+    -- A new definition: a round loaded the script again, so its iteration count starts over.
+    M.lastId = nil
+    M.lastIteration = nil
+    local function iteration()
+        if type(GetRoundIterationNumber) ~= 'function' then return nil end
+        return GetRoundIterationNumber()
+    end
+    -- True when the current question was not asked before in this game.
+    local function fresh()
+        local id = speechId()
+        if type(id) ~= 'number' or id <= 0 then return true end
+        -- Questions without narration share one silent clip, numbered pack * 100000.
+        if id % 100000 == 0 then return true end
+        local step = iteration()
+        -- The same question set again in the same iteration.
+        local round = type(GetCurrentRoundInGame) == 'function' and GetCurrentRoundInGame()
+        if step ~= nil and M.lastId == id and M.lastIteration == step and M.lastRound == round then return true end
+        if M.asked[id] then return false end
+        M.asked[id] = true
+        M.lastId = id
+        M.lastIteration = step
+        M.lastRound = round
+        return true
+    end
+    M.wrapper = function(...)
+        local kind = resourceType()
+        setCurrent(...)
+        if fresh() then return end
+        for attempt = 1, 12 do
+            draw()
+            if resourceType() == kind then
+                if type(SetupCachedQuestionAnswerOrder) == 'function' then SetupCachedQuestionAnswerOrder() end
+                setCurrent(...)
+                if fresh() then return end
+            end
+        end
+    end
+    SetQuestionForCurrentIteration = M.wrapper
+end
+M.install()
+)lua";
+
 struct LuaChunk {
     const char* source;
     uint32_t length;
     const char* name;
     uint32_t address = 0;
 };
+LuaChunk rounds{rounds_policy, sizeof(rounds_policy)-1, "@buzz-port/rounds"};
+LuaChunk questions{questions_policy, sizeof(questions_policy)-1, "@buzz-port/questions"};
 LuaChunk store{store_policy, sizeof(store_policy)-1, "@buzz-port/hide-psn-store"};
 LuaChunk buzzer_test{buzzer_test_policy, sizeof(buzzer_test_policy)-1, "@buzz-port/buzzer-test-exit"};
 
@@ -75,11 +358,16 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(leaf,"buzzertest")||!strcmp(leaf,"buzzertest.clu"))return Target::buzzer_test;
-    if(hide_store&&(!strcmp(leaf,"menu_callbacks")||!strcmp(leaf,"menu_callbacks.clu")))return Target::store;
+    auto matches = [leaf](const char* stem) {
+        const auto n = strlen(stem);
+        return !strncmp(leaf, stem, n) && (!leaf[n] || !strcmp(leaf+n, ".clu"));
+    };
+    if(matches("menu_callbacks"))return Target::menu;
+    if(matches("roundthemenames") || matches("answerbarsupport"))return Target::rounds;
+    if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
     return Target::none;
 }
-void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
-    const auto& chunk=target==BuzzFrontendInclude::store ? store : buzzer_test;
+static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
     // Invoke guest Lua APIs on the SAME Lua thread after IncludeScript has
     // drained. Preserve the original PPU return context and restore Lua stack
     // by logical index (GC may relocate it), including on a compile/run error.
@@ -93,6 +381,19 @@ void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendIn
     call.gpr[3]=L;call.gpr[4]=top;func_0046B3A0(&call);drain(&call);
     g_active_ctx=previous;
     fprintf(stderr,"[frontend] %s (Lua status=%d)\n",chunk.name,status);
+}
+void buzz_frontend_after_include(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
+    using Target = BuzzFrontendInclude;
+    switch(target){
+    case Target::menu:
+        if(hide_store)run_policy(original,L,store);
+        run_policy(original,L,rounds);
+        break;
+    case Target::rounds: run_policy(original,L,rounds); break;
+    case Target::questions: run_policy(original,L,questions); break;
+    case Target::buzzer_test: run_policy(original,L,buzzer_test); break;
+    case Target::none: break;
+    }
 }
 void buzz_register_frontend_policy(){
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
@@ -108,8 +409,10 @@ void buzz_register_frontend_policy(){
         hide_store=false;
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
+        static_assert(sizeof(store_policy) + sizeof(buzzer_test_policy) + sizeof(rounds_policy)
+                      + sizeof(questions_policy) + 256 < 65536, "Lua policies and names must fit guest memory");
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test}){
+        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);
