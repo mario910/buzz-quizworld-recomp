@@ -21,6 +21,19 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(BUZZ_STANDALONE "Build for the prepared distribution layout" OFF)
+# Keep setup logs readable even when the runtime enables -Wall under clang-cl.
+# Apply this before adding dependencies so their warnings are muted too.
+if(BUZZ_STANDALONE AND NOT ANDROID)
+    if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/clang:-w>")
+    elseif(MSVC)
+        add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/w>")
+    else()
+        add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:-w>")
+    endif()
+endif()
+
 # Prefer Ninja if available
 if(NOT CMAKE_GENERATOR MATCHES "Ninja" AND NOT DEFINED ENV{CMAKE_GENERATOR})
     message(STATUS "Tip: use -G Ninja for faster builds")
@@ -968,7 +981,6 @@ set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib"
                  "${CMAKE_BINARY_DIR}/zlib" EXCLUDE_FROM_ALL)
-option(BUZZ_STANDALONE "Build for the prepared distribution layout" OFF)
 if(BUZZ_STANDALONE AND WIN32 AND MSVC)
     # A portable desktop game should not allocate a console on double-click.
     # Keep main() and redirected stdout/stderr for builds and diagnostic tools.
