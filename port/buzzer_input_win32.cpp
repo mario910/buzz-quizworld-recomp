@@ -442,7 +442,7 @@ void buzz_input_key(uint32_t key,int down){
     route_keyboard(keyboard_held,ticks());
 }
 namespace {
-uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& offline_only){
+uint64_t poll_locked(uint64_t scripted_pulses,uint32_t& release_phones,bool& offline_only){
     const auto now=ticks();const bool active=foreground();
     release_phones=close_join(now,offline_only);
     uint64_t polled=0;
@@ -502,7 +502,7 @@ uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& off
     return menu_captured?0:router.sample(now);
 }
 }
-uint64_t buzz_input_poll(uint32_t scripted_pulses){
+uint64_t buzz_input_poll(uint64_t scripted_pulses){
     uint32_t release=0;uint64_t state=0;bool offline_only=false;void (*notify)(uint32_t,bool)=nullptr;
     {std::lock_guard lock(input_mutex);state=poll_locked(scripted_pulses,release,offline_only);notify=phone_release;}
     // Outside the input lock: releasing a phone calls back into buzz_input_remote.

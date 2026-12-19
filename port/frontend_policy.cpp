@@ -124,6 +124,41 @@ M.currentSettings = function()
     return nil, round
 end
 
+-- Custom packs normally launch the four-player plan directly. Reuse the
+-- home menu's player selector and its check for a second receiver.
+local function installPackSelector()
+    local home = type(Menu) == 'table' and Menu.Home
+    local list = type(home) == 'table' and home.GetPackList
+    if type(list) ~= 'function' or list == M.list then return end
+    local function prepare(item)
+        local params = type(item) == 'table' and item._ActivationParam
+        if type(params) == 'table' and params[1] == 'GAMEPLAN_PACK_4P'
+           and type(params[2]) == 'string' and item._DynamicSubMenu == nil then
+            local _, _, id = string.find(params[2], '^p(%d+)PackGame4p$')
+            if id and tonumber(id) >= 101 and type(home.BuildMenu) == 'function'
+               and type(home.SetGameLaunchParams) == 'function' then
+                item._ActivationCallback = home.SetGameLaunchParams
+                item._ActivationParam = {params[1], params[2], 'GAMEPLAN_PACK_8P', 'p' .. id .. 'PackGame8p'}
+                item._DynamicSubMenu = home.BuildMenu
+            end
+        end
+    end
+    M.list = function(...)
+        local class = Menu_Instance
+        local add = type(class) == 'table' and class.AddMenuItem
+        if type(add) ~= 'function' then return list(...) end
+        class.AddMenuItem = function(self, item, ...)
+            prepare(item)
+            return add(self, item, ...)
+        end
+        local ok, a, b, c = pcall(list, ...)
+        class.AddMenuItem = add
+        if not ok then error(a) end
+        return a, b, c
+    end
+    home.GetPackList = M.list
+end
+
 local function installPackGamePlan()
     if type(Menu) ~= 'table' or type(Menu.Callbacks) ~= 'table' then return end
     local callbacks = Menu.Callbacks
@@ -250,6 +285,7 @@ local function installAnswerBars()
 end
 
 function M.install()
+    installPackSelector()
     installPackGamePlan()
     installRoundTypes()
     installQuestionPlans()
@@ -431,7 +467,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         return !strncmp(leaf, stem, n) && (!leaf[n] || !strcmp(leaf+n, ".clu"));
     };
     if(matches("menu_callbacks"))return Target::menu;
-    if(matches("roundthemenames") || matches("answerbarsupport"))return Target::rounds;
+    if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
     if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
     return Target::none;
 }

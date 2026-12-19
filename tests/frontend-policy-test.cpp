@@ -82,6 +82,7 @@ int main(){
     assert(select_include("Generated/RoundSetup")==Target::registration);
     assert(select_include("QuizSupportCode_Rounds")==Target::questions);
     assert(select_include("AnswerBarSupport")==Target::rounds);
+    assert(select_include("NaviSliderMenu/Menus/MenuBranch_Home.clu")==Target::rounds);
     const auto message=[&](const char* path,int argc=1){
         write32(0x10008,0x20000+argc*8);
         write32(0x20000,0x30000);write32(0x20004,4);

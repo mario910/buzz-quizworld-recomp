@@ -10,6 +10,16 @@ end
 local game, round, index = "p103PackGame4p", "PointBuilder", 1
 BuzzRoundFix_p103PackGame4p = "PointBuilder=20,PieFight=1"
 Menu = {Callbacks = {SetGameLaunch = function(_, params) return params[1] end}}
+local function add(_, item) return item end
+Menu_Instance = {AddMenuItem = add}
+Menu.Home = {
+    SetGameLaunchParams = function() end,
+    BuildMenu = function() end,
+    GetPackList = function(name)
+        if not name then error("missing pack") end
+        return Menu_Instance:AddMenuItem({_ActivationParam = {"GAMEPLAN_PACK_4P", name, false}})
+    end
+}
 function GetCurrentRoundName() return round end
 function GetCurrentRoundInGame() return index end
 function GetRoundQuestionPlanScriptName() return "original" end
@@ -47,6 +57,13 @@ AddGamePlanRounds(game, "PointBuilder", 3)
 AddGamePlanRounds(game, "PieFight", 4)
 BuzzRoundFix_p103PackGame4p = nil -- gameplay has a separate environment
 install("rounds")
+local pack = Menu.Home.GetPackList(game)
+assert(pack._ActivationCallback == Menu.Home.SetGameLaunchParams and pack._DynamicSubMenu == Menu.Home.BuildMenu)
+assert(pack._ActivationParam[2] == game and pack._ActivationParam[3] == "GAMEPLAN_PACK_8P")
+assert(pack._ActivationParam[4] == "p103PackGame8p")
+assert(Menu.Home.GetPackList("p100PackGame4p")._DynamicSubMenu == nil)
+assert(Menu_Instance.AddMenuItem == add and not pcall(Menu.Home.GetPackList))
+assert(Menu_Instance.AddMenuItem == add)
 assert(Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_4P", "other"}) == "GAMEPLAN_PACK_4P")
 assert(Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_4P", game}) == "GAMEPLAN_DEFAULT")
 local script = GetRoundQuestionPlanScriptName()
