@@ -248,3 +248,26 @@ a second pie.scoring event. Only the new award doubles. No Answer handles
 timeouts in Eliminator. To keep the baseline scoring, disable double-points.
 Earlier API 2 archives still run with their existing event contracts.
 Run lua5.1 tests/hooks.lua and lua5.1 tests/gameplay_mods.lua from the root.
+
+## Frontend packages (API 3)
+
+Use type `frontend`, language `all` and a Lua entry under scripts/. Install
+with the same Studio as the runtime. Entries run once per Lua environment.
+Register synchronous handlers with `Buzz.on("frontend.boot", function() end)`.
+The boot event runs before the first frontend callback in that environment.
+After InitNetworkConnection, frontend.locale runs when the flag picker is
+available and frontend.buzzers receives the instruction table when present.
+After Menu_Callbacks, frontend.menu and frontend.settings receive Menu.
+Handlers can install wrappers, but let the game call yielding functions
+outside the registration handler. Make repeated notifications idempotent.
+
+Read menu switches with Buzz.setting(key). Declare a state array of objects
+with an id and optional label. Buzz.save(key,value) persists a nonempty
+token (letters, digits, dot, underscore or dash, up to 60 bytes) under the
+installed mod folder. It emits frontend.save with key and value for that
+package after a successful script write. Buzz.matches(key,value) compares
+against disk. Buzz.choice(key,value) registers an available token for this
+session. Labeled keys expose a dropdown and reset in desktop ADD-ONS.
+Menu edits take effect on restart. State survives updates and uninstall,
+as do menu preferences. Only install trusted scripts. BUZZ_NO_MODS=1
+disables all frontend extensions.

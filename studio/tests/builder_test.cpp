@@ -246,6 +246,39 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void frontendState() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()) && QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        ArchiveWriter zip(src);
+        QJsonObject manifest{{"apiVersion",3},{"name","Front"},{"id","front"},{"version","1.0.0"},
+                             {"type","frontend"},{"entry","scripts/init.lua"},
+                             {"state",QJsonArray{QJsonObject{{"id","lang"},{"label","Language"}}}}};
+        zip.add("manifest.json", QJsonDocument(manifest).toJson());
+        zip.add("scripts/init.lua", "Buzz.on('frontend.boot', function() end)");
+        zip.commit();
+        studio::mods::install(tmp.path(), src);
+        buzz_mods::load();
+        QVERIFY(QFileInfo("mods/front/frontend.lua").size()>0);
+        using namespace buzz_mods;
+        QVERIFY(!stateAction("front","other","save","pl"));
+        QVERIFY(!stateAction("front","lang","save","../escape"));
+        QVERIFY(stateAction("front","lang","choice","pl"));
+        QVERIFY(stateAction("front","lang","save","pl"));
+        QCOMPARE(stateChoice("front","lang").values.size(),size_t(1));
+        load();
+        QVERIFY(stateAction("front","lang","is","pl"));
+        QVERIFY(stateChoice("front","lang").values.empty());
+        QVERIFY(stateAction("front","lang","save","en"));
+        load();
+        QVERIFY(stateAction("front","lang","is","en"));
+        QVERIFY(stateAction("front","lang","reset",""));
+        QVERIFY(!stateAction("front","lang","is","en"));
+        studio::mods::uninstall(tmp.path(),"front");
+        QVERIFY(!QFileInfo::exists("mods/front/frontend.lua"));
+    }
     void minimumModVersion() {
         QTemporaryDir tmp;
         const auto old = QDir::currentPath();

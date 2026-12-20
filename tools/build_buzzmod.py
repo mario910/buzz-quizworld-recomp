@@ -25,7 +25,7 @@ def build(root, output):
         if not isinstance(manifest.get("patches"), list) or not manifest["patches"]:
             raise ValueError("Missing source patches")
     elif api >= 2:
-        if manifest.get("type") != "gameplay":
+        if manifest.get("type") != "gameplay" and not (api == 3 and manifest.get("type") == "frontend"):
             raise ValueError("Unknown gameplay package type")
         entry = manifest["entry"]
         if not entry.startswith("scripts/") or not entry.endswith(".lua") or root / entry not in files:

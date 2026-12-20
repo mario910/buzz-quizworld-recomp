@@ -41,7 +41,7 @@ QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
     const int api = obj.value("apiVersion").toInt();
-    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "gameplay" || obj["type"] == "scriptPatch")), "unsupported API in " + key);
+    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -135,6 +135,12 @@ struct Mod {
                 assets << name;
             }
             require(!assets.isEmpty(), "empty overlay");
+        } else if (data["type"] == "frontend") {
+            require(data["apiVersion"].toInt() == 3 && code == "all", "expected global frontend mod");
+            entry = data["entry"].toString();
+            require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
+                    zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing frontend entry");
+            require(data.value("state").isUndefined() || data.value("state").isArray(), "expected state array");
         } else if (data.value("apiVersion").toInt() >= 2) {
             require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
             entry = data["entry"].toString();
@@ -279,7 +285,19 @@ void publish(const QString &base, const Mod &mod) {
             info += "@after " + dep.toLatin1() + "\n";
     }
     info += mod.patches;
-    if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() == 3) {
+    QByteArray frontend;
+    if (mod.data["type"] == "frontend") {
+        for (auto v : mod.data["state"].toArray()) {
+            const auto item = v.toObject();
+            const auto key = validId(item["id"].toString());
+            require(!keys.contains(key), "duplicate state key " + key);
+            keys.insert(key);
+            info += "@state " + key.toLatin1() + "\t" + field(item["label"].toString()) + "\n";
+        }
+        frontend = "BuzzFrontend.register('" + mod.id.toLatin1() + "',function(Buzz)\n" +
+                   mod.zip->read(mod.entry) + "\nend)\n";
+        require(frontend.size() <= 256 * 1024, "frontend script too large");
+    } else if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() == 3) {
         QByteArray declarations;
         for (const auto &hook : mod.hooks) {
             declarations += "['" + hook.toLatin1() + "']=true,";
@@ -298,6 +316,7 @@ void publish(const QString &base, const Mod &mod) {
                    "', entry(api.context('" + mod.id.toLatin1() + "')))\n";
         require(gameplay.size() <= 256 * 1024, "gameplay script too large");
     }
+    save(folder + "/frontend.lua", frontend);
     save(folder + "/gameplay.lua", gameplay);
     save(folder + "/info", info);
 }
@@ -314,7 +333,7 @@ void installOne(const QString &base, const QString &file) {
     // Variants share one menu and activation record. Restore that record
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
-    QStringList indexFiles{"info", "menu.lua", "gameplay.lua"};
+    QStringList indexFiles{"info", "menu.lua", "gameplay.lua", "frontend.lua"};
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
             copy(folder + "/" + name, tmp.filePath(name));
@@ -422,6 +441,7 @@ void uninstall(const QString &runtime, const QString &id) {
             fail(id);
         }
         QFile::remove(folder + "/menu.lua");
+        QFile::remove(folder + "/frontend.lua");
         QFile::remove(folder + "/gameplay.lua");
     } catch (...) {
         for (auto file : moved)

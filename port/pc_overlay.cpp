@@ -883,6 +883,20 @@ void draw_addons(float ui, ImVec2 p, float width){
         }
         ImGui::TextDisabled("%s   %s   %s",id.c_str(),mod.version.c_str(),mod.active?"active":"inactive");
         if(!mod.reason.empty())ImGui::TextWrapped("%s",mod.reason.c_str());
+        if(mod.active) for(const auto& [key,label]:mod.stateLabels){
+            if(label.empty())continue;
+            const auto state=buzz_mods::stateChoice(id,key);
+            ImGui::PushID(key.c_str());
+            if(ImGui::BeginCombo(label.c_str(),state.current.empty()?"Ask on next launch":state.current.c_str())){
+                if(ImGui::Selectable("Ask on next launch",state.current.empty()) &&
+                   !buzz_mods::stateAction(id,key,"reset",""))error="Could not clear "+label;
+                for(const auto& value:state.values)
+                    if(ImGui::Selectable(value.c_str(),value==state.current) &&
+                       !buzz_mods::stateAction(id,key,"save",value))error="Could not save "+label;
+                ImGui::EndCombo();
+            }
+            ImGui::PopID();
+        }
         for(const auto& opt:mod.settings){
             auto path=root/("setting-"+opt.key);
             bool value=opt.value;
