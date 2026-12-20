@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Frage %1: ungültiges Feld also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Der buzzpack-Export unterstützt keine zusätzlichen Kategorien. Erstelle ein .edat-Paket in Studio.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Ungültige Sprachliste für die Frage.</translation>
         </message>
@@ -1880,6 +1888,14 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Ungültige zusätzliche Kategorie %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Das Paket enthält zu viele Fragen.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

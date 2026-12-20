@@ -109,6 +109,25 @@ class DocumentTest final : public QObject {
                                        .toJson());
         QVERIFY(!result.ok());
     }
+    void legacyExportRejectsAdditionalCategories() {
+        auto result = parse(validQuestion());
+        QVERIFY(result.ok());
+        auto &q = result.document.questions.first();
+        q.alsoIn = {{199, 208}};
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(result.document, {}, true), std::runtime_error);
+        q.alsoIn = {{10001, 10002}};
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(result.document, {}, true), std::runtime_error);
+        q.alsoIn = {{q.subjectId, q.categoryId}};
+        const auto legacy = QJsonDocument::fromJson(studio::serialize(result.document, {}, true));
+        QVERIFY(!legacy["questions"][0].toObject().contains("also_in"));
+    }
+    void rejectsMalformedAdditionalCategories() {
+        auto q = validQuestion();
+        q["also_in"] = "199";
+        QVERIFY(!parse(q).ok());
+        q["also_in"] = QJsonArray{QJsonObject{{"subject", 199}}};
+        QVERIFY(!parse(q).ok());
+    }
     void legacyExportPlacesCorrectAnswerFirst() {
         auto result = parse(validQuestion());
         QVERIFY(result.ok());

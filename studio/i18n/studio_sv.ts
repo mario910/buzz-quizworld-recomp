@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Fråga %1: ogiltigt fält also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Export till buzzpack stöder inte extra kategorier. Skapa ett .edat-paket i Studio.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Ogiltig språklista för frågan.</translation>
         </message>
@@ -1879,6 +1887,14 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Ogiltig extra kategori %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Paketet innehåller för många frågor.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

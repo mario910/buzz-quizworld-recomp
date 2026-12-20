@@ -341,6 +341,13 @@ The game tracks these IDs across rounds and retries a repeated draw up to
 repeat a question when its available pool is small, even if the pack has
 unused questions elsewhere.
 
+Build an `.edat` pack in Studio to keep additional categories. The legacy
+buzzpack JSON export rejects questions with extra assignments. Each distinct
+assignment counts toward the limit of 99,998 question entries per pack.
+If an extra category is missing or belongs to another subject, the build
+stops. With skipping enabled, Studio excludes the whole question and reports
+the invalid assignment.
+
 ## Round plans
 
 Open **… → Round plans…** to edit the solo, up to four players, and up to eight

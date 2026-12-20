@@ -2421,6 +2421,64 @@ class BuilderTest final : public QObject {
         QCOMPARE(question.extra["source_media"], imported.document.questions[0].extra["source_media"]);
         QCOMPARE(QImage(question.image), frame);
     }
+    void rejectsInvalidAdditionalCategories() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        for (const auto &pair : {qMakePair(199, 237), qMakePair(199, 10999), qMakePair(10999, 208)}) {
+            req.document.questions.first().alsoIn = {{199, 208}, pair};
+            req.skipInvalid = false;
+            const auto failed = studio::buildPack(req);
+            QVERIFY(!failed.ok());
+            QVERIFY(failed.error.contains("letters"));
+            req.skipInvalid = true;
+            const auto skipped = studio::buildPack(req);
+            QVERIFY2(skipped.ok(), qPrintable(skipped.error));
+            QCOMPARE(skipped.questions, 1);
+            QCOMPARE(skipped.excluded.size(), 1);
+            QCOMPARE(skipped.excluded.first().toMap()["id"].toString(), QString("letters"));
+        }
+    }
+    void rejectsExpandedQuestionLimitBeforeMediaProcessing() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        auto q = req.document.questions.first();
+        q.subjectId = 10001;
+        q.categoryId = 10002;
+        req.document.categories.append({10001, 0, QJsonObject{{"en", "Root"}}});
+        for (int id = 10002; id <= 10499; ++id) {
+            req.document.categories.append({id, 10001, QJsonObject{{"en", QString::number(id)}}});
+            if (id != q.categoryId)
+                q.alsoIn.append({10001, id});
+        }
+        req.document.questions.clear();
+        // 200 * 498 + 399 = 99,999 entries including copies.
+        for (int i = 0; i <= 200; ++i) {
+            q.id = QString::number(i);
+            if (i == 200)
+                q.alsoIn.resize(398);
+            req.document.questions.append(q);
+        }
+        std::atomic_bool cancel{false};
+        const auto stopAtMedia = [&](int progress, const QString &) {
+            if (progress >= 5)
+                cancel = true;
+        };
+        const auto result = studio::buildPack(req, stopAtMedia, &cancel);
+        QVERIFY(!cancel.load());
+        QVERIFY(!result.ok());
+        QCOMPARE(result.error, QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo pytań."));
+        req.skipInvalid = true;
+        QCOMPARE(studio::buildPack(req).error, result.error);
+
+        // 99,998 physical entries still fit. Redundant assignments do not cost slots.
+        req.skipInvalid = false;
+        auto &extra = req.document.questions.last().alsoIn;
+        extra.removeLast();
+        extra.append({10001, 10002});
+        extra.append({10001, 10003});
+        studio::buildPack(req, stopAtMedia, &cancel);
+        QVERIFY(cancel.load());
+    }
     // a copy per further category, sharing the narration number.
     void writesACopyForEachFurtherCategory() {
         QTemporaryDir temp;

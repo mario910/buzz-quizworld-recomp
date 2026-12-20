@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Kysymys %1: virheellinen also_in-kenttä.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Vienti buzzpack-muotoon ei tue lisäluokkia. Luo .edat-paketti Studiossa.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Virheellinen kysymyksen kieliluettelo.</translation>
         </message>
@@ -1879,6 +1887,14 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Virheellinen lisäluokka %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Paketissa on liikaa kysymyksiä.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

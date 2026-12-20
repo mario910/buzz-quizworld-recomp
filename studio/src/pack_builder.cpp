@@ -772,6 +772,10 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                              "To nie jest obsługiwany szablon Quiz World PACK0100."));
         QVector<Question> questions;
         QSet<QString> identities;
+        const auto validPair = [&cats](int subject, int category) {
+            const auto root = cats.constFind(subject), child = cats.constFind(category);
+            return root != cats.cend() && !root->parent && child != cats.cend() && child->parent == subject;
+        };
         for (auto q : request.document.questions) {
             checkCancelled(cancel);
             if (!q.includedIn(code))
@@ -796,16 +800,37 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 exclude(q, problem);
                 continue;
             }
-            if (!cats.contains(q.subjectId) || cats[q.subjectId].parent || !cats.contains(q.categoryId) ||
-                cats[q.categoryId].parent != q.subjectId) {
+            if (!validPair(q.subjectId, q.categoryId)) {
                 exclude(q, QCoreApplication::translate(
                     "PackBuilder", "Pytanie %1 wymaga mapowania kategorii na wybrany szablon Quiz World.").arg(q.id));
                 continue;
             }
+            const auto invalid = std::find_if(q.alsoIn.cbegin(), q.alsoIn.cend(), [&](const auto &pair) {
+                return !validPair(pair.first, pair.second);
+            });
+            if (invalid != q.alsoIn.cend()) {
+                exclude(q, QCoreApplication::translate("PackBuilder", "Niepoprawna dodatkowa kategoria %1 / %2.")
+                               .arg(invalid->first).arg(invalid->second));
+                continue;
+            }
+            q.alsoIn = cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId);
             identities.insert(q.id);
             questions << q;
         }
         requireQuestions(questions);
+
+        // Count physical entries before allocating copies. With skipInvalid, media
+        // failures can still remove whole questions and all of their assignments.
+        const auto checkQuestionLimit = [&questions] {
+            qsizetype entries = questions.size();
+            for (const auto &q : questions) {
+                entries += q.alsoIn.size();
+                if (entries >= 99999)
+                    fail(QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo pytań."));
+            }
+        };
+        if (!request.skipInvalid)
+            checkQuestionLimit();
 
         const auto ffmpeg = request.ffmpeg.isEmpty() ? defaultFfmpeg() : request.ffmpeg;
         const double gain = request.document.packExtra["speech_gain_db"].toDouble(0);
@@ -1010,17 +1035,15 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             });
         }
         requireQuestions(questions);
+        if (request.skipInvalid)
+            checkQuestionLimit();
         // Copies share one speech ID, including when a dedicated silent clip is needed.
         QHash<QString, QString> copyOf;
         QSet<QString> sharedNarration;
         for (qsizetype i = 0, originals = questions.size(); i < originals; ++i) {
             const auto source = questions[i];
             int n = 0;
-            for (const auto &[subject, category] :
-                 cleanAlsoIn(source.alsoIn, source.subjectId, source.categoryId)) {
-                if (!cats.contains(subject) || cats[subject].parent || !cats.contains(category) ||
-                    cats[category].parent != subject)
-                    continue;
+            for (const auto &[subject, category] : source.alsoIn) {
                 auto copy = source;
                 do {
                     copy.id = source.id + QStringLiteral("#also") + QString::number(++n);
@@ -1033,8 +1056,6 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 questions << copy;
             }
         }
-        if (questions.size() >= 99999)
-            fail(QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo pytań."));
         QSet<int> roots;
         for (const auto &q : questions)
             roots.insert(q.subjectId);

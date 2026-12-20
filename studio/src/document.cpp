@@ -477,10 +477,13 @@ QJsonObject Question::json(const QString &baseDir) const {
 }
 QVector<QPair<int, int>> cleanAlsoIn(const QVector<QPair<int, int>> &pairs, int subject, int category) {
     QVector<QPair<int, int>> out;
+    QSet<QPair<int, int>> seen;
     for (const auto &pair : pairs)
         if (pair.first > 0 && pair.second > 0 && pair.first != pair.second &&
-            pair != qMakePair(subject, category) && !out.contains(pair))
+            pair != qMakePair(subject, category) && !seen.contains(pair)) {
+            seen.insert(pair);
             out << pair;
+        }
     return out;
 }
 QVector<QPair<int, int>> alsoInFromJson(const QJsonValue &value) {
@@ -915,7 +918,15 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
             q.id = idString(o["id"]);
             q.subjectId = o["subject"].toInt();
             q.categoryId = o["category"].toInt();
-            q.alsoIn = cleanAlsoIn(alsoInFromJson(o["also_in"]), q.subjectId, q.categoryId);
+            const auto additional = alsoInFromJson(o["also_in"]);
+            if ((o.contains("also_in") && !o["also_in"].isArray()) ||
+                std::any_of(additional.cbegin(), additional.cend(), [](const auto &pair) {
+                    return pair.first <= 0 || pair.second <= 0 || pair.first == pair.second;
+                }))
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document", "Pytanie %1: niepoprawne pole also_in.")
+                        .arg(i + 1).toStdString());
+            q.alsoIn = cleanAlsoIn(additional, q.subjectId, q.categoryId);
             q.extra.remove("also_in");
             q.category = o["category_name"].toString(
                 o["category"].isString() ? o["category"].toString()
@@ -1155,6 +1166,13 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
                         "Paczka zawiera media SDI, które nie zostały jeszcze przekonwertowane. "
                         "Eksport JSON dla buzzpack pominąłby te media; zapisz projekt lub przypisz obrazki.")
                         .toStdString());
+            if (!cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId).isEmpty())
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document",
+                                                "Eksport do buzzpack nie obsługuje dodatkowych kategorii. "
+                                                "Zbuduj paczkę .edat w Studiu.")
+                        .toStdString());
+            o.remove("also_in");
             if (isCustomCategory(q.subjectId) || isCustomCategory(q.categoryId))
                 throw std::runtime_error(
                     QCoreApplication::translate("Document",
