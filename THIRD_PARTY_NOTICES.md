@@ -110,7 +110,7 @@ and retain their respective licenses.
 
 ## BuzzQWMods
 
-Question Studio and the built-in Lua policies adapt RoundFix, Multiple Categories + No Repeats, Big Packs and the quiz pack player selector from 8-Player Rounds in [BuzzQWMods](https://github.com/eftsev/BuzzQWMods).
+Question Studio and the built-in Lua policies adapt RoundFix, Multiple Categories + No Repeats, Big Packs and the quiz pack player selector and Pie Fight scoring from 8-Player Rounds in [BuzzQWMods](https://github.com/eftsev/BuzzQWMods).
 
 ```
 MIT License

@@ -10,6 +10,32 @@ Tools: `tools/questions/buzzpack.py`, `buzzq.py`, `luadis.py` and `at3enc.py`.
 Addresses below are specific to the executable named in the surrounding
 reference; do not relocate EU 1.02 bindings into EU 1.00 by a global delta.
 
+## Round settings and diagnostics
+
+The pack launch selects the 4p or 8p plan. Each round uses its position in that
+plan as well as its name, so two occurrences of Point Builder can use different
+media and reveal settings. Media settings are preferences. Keep enough questions
+of each requested kind in the chosen categories. Pass the Bomb, Pie Fight,
+Final Countdown, Eliminator, On the Spot and Boiling Point default to text,
+including outside pack games.
+
+Set `BUZZ_TRACE_ROUNDS=1` before launch and look for `[rounds]` in the game log.
+Tracing is off by default. It records no question text or player names.
+
+| Log entry | Meaning |
+| --- | --- |
+| `start/` | Selected pack plan, empty for an ordinary game |
+| `round/` | Round index, name, flags and question count. Zero flags mean no pack override |
+| `log/plan/` | Replacement preference plan. Add 1 for text, 2 for pictures, 4 for music, 8 for video and 16 for gradual reveal |
+| `log/resource/` | Cached resource type. 0 text, 1 music, 2 video, 3 picture |
+| `log/answers/` | Answer style passed to the game. `revealtext` means gradual, `nil` uses normal presentation |
+| `log/pie/` | Contestant number, finishing place and points |
+
+Pie Fight uses the Over the Edge points table for 2–8 players. Survivors rank
+by remaining lives, followed by eliminated players in reverse knockout order.
+Equal lives or a simultaneous knockout share the better place. Pass the Bomb
+keeps the game's three bombs and remains limited to the 2–4 player pack plan.
+
 ## Capabilities
 
 | Goal | Feasible? | Notes |

@@ -27,6 +27,7 @@ local plans, asked, active, limit = {}, {}, ""
 function AddGamePlanRounds() end
 function SetNumberOfRoundIterations(n) limit = n end
 function IncludeScript(path, flags, count)
+    if path == "@buzz/trace" then return 0 end
     local action, key = path:match("^@buzz/(%a+)/?(.*)$")
     if action == "add" then plans[key] = {flags, count}
     elseif action == "start" then active, asked = key, {}
@@ -88,12 +89,25 @@ index = 2
 assert(BuzzRoundFix.currentSettings() == 4)
 
 -- Each resource subset, with and without gradual reveal, on both launch paths.
--- The original round script handles its default resource set.
+-- Only unrestricted defaults can still use the original resource plan.
 local types = {"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot",
     "PassTheBomb", "PieFight", "Eliminator", "BoilingPoint", "BetIt", "PointStealerMix", "FinalCountdown"}
 local textOnly = {PassTheBomb=true, PieFight=true, Eliminator=true, BoilingPoint=true,
     OnTheSpot=true, FinalCountdown=true}
 local resourceBits = {[0]=1, [1]=4, [2]=8, [3]=2}
+-- The text-only bit is cleared at registration even outside custom quizzes.
+function AddRoundType(...) return select(17, ...) end
+install("rounds")
+Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_4P", "p100PackGame4p"})
+for name in pairs(textOnly) do
+    round = name
+    local args = {[2]=name, [17]=1}
+    assert(AddRoundType(unpack(args, 1, 17)) == 0)
+    local path = GetRoundQuestionPlanScriptName()
+    IncludeScript(path)
+    assert(#resources == 8)
+    for _, kind in ipairs(resources) do assert(kind == 0) end
+end
 for _, mode in ipairs({"4p", "8p"}) do
     local name = "p104PackGame" .. mode
     local plan, entries = {}, {}
@@ -118,7 +132,7 @@ for _, mode in ipairs({"4p", "8p"}) do
         local original = IncludeScript
         local path = GetRoundQuestionPlanScriptName()
         assert(limit == index)
-        if flags % 16 == (textOnly[round] and 1 or 15) then
+        if not textOnly[round] and flags % 16 == 15 then
             assert(IncludeScript == original)
         else
             IncludeScript(path)
@@ -169,3 +183,59 @@ assert(draws == 14)
 id = "6010300000"
 for i = 4, 6 do step = i; SetQuestionForCurrentIteration() end
 assert(draws == 14)
+
+-- Pie Fight replaces the engine award before the score panels open.
+local players, lives, totals, shown, answered, left, calculated
+function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return players end
+function GetContestantTotalPointsForGame(c) return totals[c] end
+function GetContestantNumberOfLives(c) return lives[c] end
+function HasContestantLeftGame(c) return left[c] end
+function SetContestantIterationScore(c, amount)
+    totals[c], shown[c] = totals[c] + amount, amount
+end
+function SetContestantAnswered(c) answered[c] = true end
+function ClearContestantAnsweredState(c) answered[c] = false end
+function CalculatePositions() calculated = calculated + 1 end
+function AllocatePies() end
+function DoPieFightInterface() return true end
+local function display() assert(calculated == 1) end
+UI_AvatarInterface = {ShowScoresGainedSequential = display}
+function TidyUpAtEndOfPieFight()
+    UI_AvatarInterface.ShowScoresGainedSequential()
+    UI_AvatarInterface.ShowScoresGainedSequential()
+end
+install("rounds")
+install("rounds")
+local function begin(n)
+    players, lives, totals, shown, answered, left, calculated = n, {}, {}, {}, {}, {}, 0
+    for c = 1, n do lives[c], totals[c] = 2, c * 100 end
+    AllocatePies()
+end
+local function check(points)
+    for c = 1, players do SetContestantIterationScore(c, 250) end
+    TidyUpAtEndOfPieFight()
+    assert(UI_AvatarInterface.ShowScoresGainedSequential == display)
+    for c, award in ipairs(points) do
+        assert(totals[c] == c * 100 + award and shown[c] == award)
+        assert(answered[c] == (award > 0))
+    end
+end
+for n, points in ipairs({
+    {1000, 0}, {1000, 500, 0}, {1000, 500, 250, 0},
+    {1000, 750, 500, 250, 0}, {1000, 800, 600, 400, 200, 0},
+    {1000, 830, 660, 490, 330, 160, 0}, {1000, 840, 720, 580, 440, 300, 160, 0}
+}) do
+    begin(n + 1)
+    for c = players, 2, -1 do
+        lives[c] = 0
+        assert(DoPieFightInterface())
+    end
+    check(points)
+end
+begin(6)
+left[3] = true
+DoPieFightInterface()
+lives[2], lives[5] = 0, 0
+DoPieFightInterface()
+lives[4] = 1
+check({1000, 400, 0, 600, 400, 1000})
