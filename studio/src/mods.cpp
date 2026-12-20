@@ -137,8 +137,8 @@ struct Mod {
             if (data["apiVersion"].toInt() == 3) {
                 static const QRegularExpression targetName(R"(^[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*\z)");
                 const QStringList kinds{"before", "after", "around", "replace", "modifyArgs", "modifyReturn"};
-                require(data["hooks"].isUndefined() || data["hooks"].isArray(), "expected hooks array");
-                for (auto v : data["hooks"].toArray()) {
+                require(data.value("hooks").isUndefined() || data.value("hooks").isArray(), "expected hooks array");
+                for (auto v : data.value("hooks").toArray()) {
                     auto h = v.toObject();
                     auto kind = h["kind"].toString(), target = h["target"].toString();
                     auto key = kind + ":" + target;
@@ -153,9 +153,9 @@ struct Mod {
         }
         deps = strings(data.value("requires"));
         if (data["apiVersion"].toInt() == 3) {
-            require(!strings(data["loadAfter"]).contains(id), "loadAfter includes self");
-            int priority = data["priority"].toInt(10001);
-            require(data["priority"].isUndefined() || (priority >= -10000 && priority <= 10000),
+            require(!strings(data.value("loadAfter")).contains(id), "loadAfter includes self");
+            int priority = data.value("priority").toInt(10001);
+            require(data.value("priority").isUndefined() || (priority >= -10000 && priority <= 10000),
                     "priority must be an integer in -10000..10000");
         }
         types = strings(data.value("rounds"), false);
@@ -237,8 +237,8 @@ void publish(const QString &base, const Mod &mod) {
     if (!mod.event.isEmpty())
         info += "@event " + mod.event.toLatin1() + "\n";
     if (mod.data["apiVersion"].toInt() == 3) {
-        info += "@priority " + QByteArray::number(mod.data["priority"].toInt()) + "\n";
-        for (const auto &dep : strings(mod.data["loadAfter"]))
+        info += "@priority " + QByteArray::number(mod.data.value("priority").toInt()) + "\n";
+        for (const auto &dep : strings(mod.data.value("loadAfter")))
             info += "@after " + dep.toLatin1() + "\n";
     }
     info += mod.patches;
