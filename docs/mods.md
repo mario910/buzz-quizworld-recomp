@@ -279,3 +279,14 @@ The independent switches control the connection diagram and the two-set
 warning. Optional first use is tracked separately for one and two sets.
 Unplugged controllers keep the native prompt. The switches depend on
 connected receivers at boot, before players join.
+
+### Remember Language
+
+Install examples/mods/remember-language separately. On a disc with a
+language picker, confirm the first language in the game. The mod stores
+its data code, not the position of its flag. On Windows press Escape and
+open ADD-ONS. Game language lists the current disc's codes. Select another
+code to use after restarting, or select Ask on next launch to clear it.
+Always ask on startup forces the original picker every time. Missing codes
+fall back to the original picker. Editions without a picker keep their native
+language flow. This does not change the language of installed question packs.
