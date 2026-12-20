@@ -281,6 +281,24 @@ class BuilderTest final : public QObject {
         info("independent");
         const QString left = "mods/left/assets/GLOBAL.PAK", right = "mods/right/assets/GLOBAL.PAK";
         write("original", "a\nb\nc\n", "old", "old");
+        using buzz_mods::Patch;
+        const Patch first{"GLOBAL.PAK","a.lua","insertAfter","a","!",1};
+        const Patch second{"GLOBAL.PAK","a.lua","replace","b","B",1};
+        const Patch third{"GLOBAL.PAK","a.lua","insertBefore","c","?",1};
+        buzz_mods::merge::combine<TestArchive>("original", {}, "patched", {first, second, third, second});
+        {
+            Archive result(QStringLiteral("patched"));
+            QCOMPARE(result.read("a.lua"), QByteArray("a!\nB\n?c\n"));
+        }
+        auto apply = [](std::string text, unsigned count) {
+            return buzz_mods::merge::patchText("a.lua", text, {Patch{"","a.lua","remove","a","",count}});
+        };
+        QVERIFY(apply("aba", 2) == "b");
+        QVERIFY_EXCEPTION_THROWN(apply("aba", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(apply("b", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(apply("\x1bLua", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(buzz_mods::merge::patchText("a.lua", "ab",
+            {first, Patch{"","a.lua","remove","ab","",1}}), std::exception);
         write(left, "x\nb\nc\n", "new", "old");
         write(right, "a\nb\ny\n", "old", "new");
         write("mods/independent/assets/CHRSND02.PAK", "ok", "m", "s");
@@ -317,6 +335,31 @@ class BuilderTest final : public QObject {
         QCOMPARE(mergeText("s.txt", "a\nb\nc", {"start\na\nb\nc", "a\nb\nend"}),
                  std::string("start\na\nb\nend"));
         QVERIFY_EXCEPTION_THROWN(mergeText("s.clu", std::string("a\0b", 3), {"x","y"}), std::runtime_error);
+    }
+    void strictPatchFields() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QString key, QJsonValue value) {
+            QJsonObject patch{{"target","a.lua"},{"operation","remove"},{"find","x"}};
+            if (!key.isEmpty()) patch.insert(key, value);
+            QJsonObject manifest{{"apiVersion",3},{"name","Patch"},{"id","patch"},{"version","1.0.0"},
+                                 {"type","scriptPatch"},{"patches",QJsonArray{patch}}};
+            ArchiveWriter zip(src);
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        build("", 0);
+        build("expectedMatches", 2);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", "2"), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", 1.5), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", QJsonValue::Null), std::exception);
+        for (auto key : {"archive","target","operation","find","replace"})
+            QVERIFY_EXCEPTION_THROWN(build(key, 123), std::exception);
+        QFile info(tmp.filePath("mods/patch/info"));
+        QVERIFY(info.open(QIODevice::ReadOnly));
+        QVERIFY(info.readAll().contains(" remove 2 "));
     }
     void assetPackage() {
         QTemporaryDir tmp;

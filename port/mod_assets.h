@@ -47,6 +47,13 @@ inline void pruneDependencies() {
 template<class Combine> OverlayMap overlays(Combine combine) {
     std::map<std::string, std::vector<std::string>> owners;
     for (const auto &id : order) {
+        if (!catalog.at(id).patches.empty()) {
+            for (const auto &p : catalog.at(id).patches) {
+                auto &ids = owners[p.archive];
+                if (ids.empty() || ids.back() != id) ids.push_back(id);
+            }
+            continue;
+        }
         const auto dir = folder(id) / "assets";
         std::error_code ec;
         const auto status = fs::symlink_status(dir, ec);
@@ -75,15 +82,19 @@ template<class Combine> OverlayMap overlays(Combine combine) {
             std::string participants;
             for (const auto &id : ids) {
                 if (!catalog.at(id).active) continue;
-                paths.push_back(folder(id) / "assets" / name);
+                if (catalog.at(id).patches.empty()) paths.push_back(folder(id) / "assets" / name);
                 if (!participants.empty()) participants += ", ";
                 participants += id;
             }
-            if (paths.empty()) continue;
+            if (participants.empty()) continue;
             try {
                 for (const auto &path : paths)
                     if (!fs::file_size(path)) throw std::runtime_error("empty source");
-                files[name] = paths.size() == 1 ? paths.front() : combine(name, paths);
+                const bool patched = std::any_of(ids.begin(), ids.end(), [](const auto &id) {
+                    const auto &m = catalog.at(id);
+                    return m.active && !m.patches.empty();
+                });
+                files[name] = paths.size() == 1 && !patched ? paths.front() : combine(name, paths);
             } catch (const std::exception &e) {
                 const auto reason = name + " (" + participants + "): " + e.what();
                 for (const auto &id : ids)

@@ -1,5 +1,6 @@
 #pragma once
 #include "unzip.h"
+#include "mod_catalog.h"
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -91,6 +92,43 @@ inline std::string mergeText(const std::string &name, const std::string &base, c
         pos = edit.end;
     }
     while (pos < original.size()) out += original[pos++];
+    return out;
+}
+
+// All literal matches use the same unmodified source. No cascading substitutions.
+inline std::string patchText(const std::string &name, const std::string &source, const std::vector<Patch> &patches) {
+    check(textFile(source), name + " requires text source");
+    std::map<size_t, Edit> edits;
+    size_t budget = 0;
+    for (const auto &p : patches) {
+        check(!p.find.empty() && textFile(p.value) && (p.op == "replace" || p.op == "remove" ||
+              p.op == "insertBefore" || p.op == "insertAfter"), name);
+        size_t pos = 0, hits = 0;
+        while ((pos = source.find(p.find, pos)) != source.npos) {
+            check(++hits <= p.count, name + " ambiguous patch");
+            size_t end = pos + p.find.size();
+            auto replacement = p.value;
+            if (p.op == "insertBefore") replacement += p.find;
+            if (p.op == "insertAfter") replacement = p.find + replacement;
+            auto [it, fresh] = edits.emplace(pos, Edit{end, replacement});
+            check(fresh || (it->second.end == end && it->second.replacement == replacement),
+                  name + " conflicting patch");
+            if (fresh) budget += replacement.size();
+            check(budget <= 2 * 1024 * 1024, name + " patch too large");
+            pos = end;
+        }
+        check(hits == p.count, name + " missing patch match");
+    }
+    std::string out;
+    size_t pos = 0;
+    for (const auto &[start, edit] : edits) {
+        check(start >= pos, name + " overlapping patches");
+        out.append(source, pos, start-pos);
+        out += edit.replacement;
+        pos = edit.end;
+    }
+    out.append(source, pos);
+    check(textFile(out), name + " invalid result");
     return out;
 }
 
@@ -193,13 +231,19 @@ template<class Archive> struct Reader {
 };
 
 template<class Archive>
-void combine(const fs::path &basePath, const std::vector<fs::path> &mods, const fs::path &output) {
+void combine(const fs::path &basePath, const std::vector<fs::path> &mods, const fs::path &output,
+             const std::vector<Patch> &patches = {}) {
     std::vector<std::string> names;
     std::map<std::string, std::string> known;
     Reader<Archive> base(basePath, names, known);
     std::vector<std::unique_ptr<Reader<Archive>>> readers;
     check(mods.size() <= 64, "too many PAKs");
     for (const auto &p : mods) readers.push_back(std::make_unique<Reader<Archive>>(p, names, known));
+    std::map<std::string, std::vector<Patch>> changes;
+    for (const auto &patch : patches) {
+        check(base.index.count(patch.target), "missing patch target: " + patch.target);
+        changes[patch.target].push_back(patch);
+    }
     Writer writer(output);
     for (const auto &name : names) {
         auto original = base.read(name);
@@ -215,6 +259,11 @@ void combine(const fs::path &basePath, const std::vector<fs::path> &mods, const 
             size += v ? v->size() : 0;
             check(versions.empty() || (original && size <= 32 * 1024 * 1024), name);
             versions.push_back(std::move(v));
+        }
+        if (changes.count(name)) {
+            auto patched = patchText(name, *original, changes.at(name));
+            if (patched != *original && std::find(versions.begin(), versions.end(), patched) == versions.end())
+                versions.emplace_back(std::move(patched));
         }
         if (versions.size() > 1) writer.add(name, mergeText(name, *original, versions));
         else if (const auto &v = versions.empty() ? original : versions.front(); v) writer.add(name, *v);

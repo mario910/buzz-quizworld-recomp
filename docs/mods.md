@@ -194,3 +194,26 @@ and can call proceed() once during the callback. Only wrap non-yielding
 functions with around. A failed observer is skipped. A failed replacement
 falls back to the original. Side effects cannot be undone. Buzz.log writes
 to the rounds trace with BUZZ_TRACE_ROUNDS=1. Use trusted mods only.
+
+## Literal source patches
+
+An API 3 package can use type scriptPatch without a Lua entry.
+
+```json
+{
+  "id":"example.timer", "name":"Longer timer", "version":"1.0.0",
+  "type":"scriptPatch", "apiVersion":3,
+  "patches":[{"archive":"GLOBALSCRIPTS.PAK", "target":"Global/SCRIPTS/timer.lua",
+              "operation":"replace", "find":"seconds = 10", "replace":"seconds = 15",
+              "expectedMatches":1}]
+}
+```
+
+This illustrative member must exist on the disc. Use exact paths and UTF-8
+source (up to 2 MiB) in GLOBAL.PAK or GLOBALSCRIPTS.PAK. Compiled CLU files
+require function hooks instead. Patched title data retains precedence.
+Operations are replace, insertBefore, insertAfter (all use the replace
+field) and remove. Literal non-overlapping matches on the original must
+equal expectedMatches (default 1). Duplicate edits coalesce. Missing,
+ambiguous and overlapping changes block the archive group and dependents.
+Test the syntax of your resulting sources before publishing.

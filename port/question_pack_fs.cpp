@@ -608,7 +608,11 @@ extern "C" void buzz_register_question_packs() {
         const auto resolve = [](const std::string &name, const buzz_mods::Sources &paths) {
             auto copy = std::make_unique<WorkingCopy>(name);
             const auto base = fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name;
-            buzz_mods::merge::combine<Archive>(base, paths, copy->path);
+            std::vector<buzz_mods::Patch> patches;
+            for (const auto &id : buzz_mods::order)
+                for (const auto &patch : buzz_mods::catalog.at(id).patches)
+                    if (patch.archive == name) patches.push_back(patch);
+            buzz_mods::merge::combine<Archive>(base, paths, copy->path, patches);
             const auto result = copy->path;
             mergedAssets.push_back(std::move(copy));
             fprintf(stderr, "[mods] Merged %zu sources for %s\n", paths.size(), name.c_str());
