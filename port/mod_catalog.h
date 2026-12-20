@@ -16,13 +16,14 @@ struct Setting {
   bool value;
 };
 struct Mod {
-  std::string name, version;
+  std::string name, version, reason;
   std::vector<std::string> deps;
   std::vector<Setting> settings;
   bool enabled = false, active = false, visited = false;
 };
 inline std::map<std::string, Mod> catalog;
 inline std::vector<std::string> order;
+inline bool assetsResolved = false;
 inline bool valid(const std::string &id) {
   return !id.empty() && id.size() <= 60 && id[0] >= 'a' && id[0] <= 'z' &&
          id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_.") ==
@@ -45,6 +46,7 @@ inline bool activate(const std::string &id, size_t depth) {
   return mod.active = true;
 }
 inline void load() {
+  assetsResolved = false;
   catalog.clear();
   order.clear();
   std::error_code ec;

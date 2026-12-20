@@ -18,6 +18,7 @@
 
 #include "question_pack_relocate.h"
 #include "mod_assets.h"
+#include "mod_merge.h"
 #include "question_pack_ids.h"
 #include "ppu_fs.cpp"
 
@@ -170,7 +171,7 @@ struct WorkingCopy {
         fs::remove(dir, ec);
     }
 };
-std::vector<std::unique_ptr<WorkingCopy>> copies;
+std::vector<std::unique_ptr<WorkingCopy>> copies, mergedAssets;
 
 relocation::IDs categories(const Pack &pack) {
     Archive archive(pack.source);
@@ -597,13 +598,23 @@ void openPack(ppu_context *ctx) {
 extern "C" void buzz_cleanup_question_packs() {
     std::lock_guard lock(cursorMutex);
     copies.clear();
+    mergedAssets.clear();
 }
 
 extern "C" void buzz_register_question_packs() {
     try {
         const fs::path dir = "../QuestionPacks";
         buzz_mods::load();
-        for (const auto &[name, source] : buzz_mods::overlays())
+        const auto resolve = [](const std::string &name, const buzz_mods::Sources &paths) {
+            auto copy = std::make_unique<WorkingCopy>(name);
+            const auto base = fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name;
+            buzz_mods::merge::combine<Archive>(base, paths, copy->path);
+            const auto result = copy->path;
+            mergedAssets.push_back(std::move(copy));
+            fprintf(stderr, "[mods] Merged %zu sources for %s\n", paths.size(), name.c_str());
+            return result;
+        };
+        for (const auto &[name, source] : buzz_mods::overlays(resolve))
             overlays.emplace(name, Pack{source, "", name, fs::file_size(source), 0, ""});
         if (fs::is_directory(fs::symlink_status(dir)))
             discover(dir);

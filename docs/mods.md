@@ -128,9 +128,31 @@ assets/CHRSND00.PAK through CHRSND99.PAK (two-digit voice archive numbers).
 Use the packaging command above with output outside the folder and install
 the resulting .buzzmod locally. Never publish game files. Maximum 512 MiB per
 file and 1 GiB total. The loader mounts exact paths read-only at startup and
-preserves the original disc. Restart after enabling or disabling. If two
-enabled mods supply the same file the entire overlay set is disabled and the
-conflicting archive is logged. BUZZ_NO_MODS=1 also disables overlays.
+preserves the original disc. Restart after enabling or disabling.
+BUZZ_NO_MODS=1 disables overlays.
+
+### Combining multiple replacements
+
+On startup the desktop game combines competing complete PAKs in temporary
+storage using the corresponding local disc PAK as their common base. Build
+all snapshots against the same disc revision. ZIP timestamps, compression
+and entry order do not affect comparisons. The original and installed files
+are left intact. No Python or offline patching step is required.
+
+* Different files can be changed independently. Identical edits are used once.
+* For UTF-8 text up to 2 MiB per file (.lua, .clu source, .txt, .csv, .ini,
+  .cfg, .xml and .json), distinct lines merge automatically. A change in line
+  count produces a single edit from the first to the last changed line.
+  Edits to that span may require a manual compatibility package. Matching
+  lines do not guarantee compatible script behavior. Test the combination.
+* Different changes to one binary or compiled script, incompatible new files,
+  missing original members, overlapping edits or an unavailable base archive
+  block the mods supplying that archive and their dependents for this run.
+  Independent archives remain active. Check Add-ons or the game log for the
+  archive, owners and conflicting entry. Disable one provider and restart.
+* For example, one mod changing a costume and another changing a portrait
+  inside GLOBAL.PAK work together. Two different replacements of the same
+  costume require a choice. For gameplay changes prefer the event API.
 
 This is an archive API. It does not interpret recipe.bmm or rebuild a roster
 from other titles. Patched title data retains its normal precedence over disc
