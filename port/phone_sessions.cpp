@@ -3,27 +3,44 @@
 #include <utility>
 
 namespace buzz_phone {
+namespace {bool token_ok(const std::string&);}
 Sessions::Sessions(unsigned n,std::function<std::string()> token,
     std::function<void(unsigned,uint8_t,uint8_t,bool)> input)
     :token_(std::move(token)),input_(std::move(input)),count(n) {
     if(n!=4&&n!=8)throw std::invalid_argument("Phone controllers require four or eight slots");
     room=token_();
 }
-Join Sessions::join(const std::string& resume,unsigned slot,const std::string& name,uint64_t now) {
+Join Sessions::join(const std::string& resume,unsigned slot,const std::string& name,uint64_t now,
+                    const std::string& attempt) {
     // A resume credential is sufficient after joining; the room may be locked.
     if(!resume.empty())for(unsigned i=0;i<count;++i)if(players[i].resume==resume) {
         auto& p=players[i];const auto control=token_();
         input_(i,0,0,true);p.held=0;p.control=control;p.sequence=0;p.last_seen=now;p.online=true;p.needs_neutral=false;
+        p.awaiting_input=false;
         return {200,i,p.resume,p.control,{}};
     }
     // No pairing key: anyone who can open the game's local address may join.
     if(!resume.empty())return {401,0,{},{},"This session ended. Join again"};
+    // A lost response can be retried even if the player screen has since closed.
+    // Only an unacknowledged join can disclose its original credentials again.
+    if(!attempt.empty()){
+        if(!token_ok(attempt))return {400,0,{},{},"Invalid join attempt"};
+        for(unsigned i=0;i<count;++i)if(players[i].attempt==attempt){
+            auto& p=players[i];
+            if(!p.awaiting_input||p.name!=name||(slot!=auto_slot&&slot!=i))
+                return {409,0,{},{},"Join attempt already used"};
+            if(p.needs_neutral)input_(i,0,0,false);
+            p.needs_neutral=false;p.online=true;p.last_seen=now;
+            return {200,i,p.resume,p.control,{}};
+        }
+    }
     if(locked)return {423,0,{},{},"Joining is locked by the host"};
     if(slot!=auto_slot&&slot>=count)return {400,0,{},{},"Choose a valid player"};
     if(open_&&!open_())return {425,0,{},{},"Wait for the game's player screen, then press again"};
     if(name.empty()||name.size()>96)return {400,0,{},{},"Enter a shorter player name"};
     for(unsigned char c:name)if(c<32||c==127)return {400,0,{},{},"Name contains a control character"};
     Player player{token_(),token_(),name,0,now,0,true};
+    player.attempt=attempt;player.awaiting_input=!attempt.empty();
     auto reserve=[&](unsigned i){return players[i].resume.empty()&&(!reserve_||reserve_(i,false));};
     if(slot==auto_slot) {
         for(unsigned i=0;i<count;++i)if(reserve(i)){slot=i;break;}
@@ -41,6 +58,7 @@ int Sessions::update(const std::string& control,uint64_t sequence,unsigned held,
         auto& p=players[i];
         if(sequence<p.sequence)return 409;
         if(sequence==p.sequence)return 200; // no refresh or second edge on replay
+        p.awaiting_input=false;
         p.sequence=sequence;p.last_seen=now;p.online=true;p.held=uint8_t(held);
         if(p.needs_neutral) {
             if(!held&&!pressed)p.needs_neutral=false;
@@ -50,9 +68,14 @@ int Sessions::update(const std::string& control,uint64_t sequence,unsigned held,
     }
     return 401;
 }
-bool Sessions::leave(const std::string& control) {
-    if(control.empty())return false;
-    for(unsigned i=0;i<count;++i)if(players[i].control==control){kick(i);return true;}
+bool Sessions::leave(const std::string& control,const std::string& attempt) {
+    for(unsigned i=0;i<count;++i){
+        const auto& p=players[i];
+        if((!control.empty()&&p.control==control)||
+           (control.empty()&&!attempt.empty()&&p.attempt==attempt&&p.awaiting_input)){
+            kick(i);return true;
+        }
+    }
     return false;
 }
 void Sessions::kick(unsigned slot) {

@@ -43,6 +43,24 @@ int main(){try {
     check(s.join(credential,0,"Player",1700).status==401);
     Sessions four(4,[&]{return std::to_string(++next);},[](unsigned,uint8_t,uint8_t,bool){});
     check(four.join("",4,"Player",0).status==400);
+    {
+        const std::string id(32,'a');
+        check(four.join("",auto_slot,"Ada",0,"bad").status==400);
+        const auto first=four.join("",auto_slot,"Ada",0,id);
+        check(first.status==200);
+        four.expire(input_lease_ms);
+        check(!four.players[0].online);
+        four.set_join_open([]{return false;});
+        const auto retry=four.join("",auto_slot,"Ada",2000,id);
+        check(retry.status==200&&retry.control==first.control&&four.reserved_mask()==1);
+        check(four.update(retry.control,1,1,1,2001)==200&&four.players[0].held==1);
+        check(!four.leave("",id));
+        check(four.join("",auto_slot,"Ada",2002,id).status==409);
+        const auto resumed=four.join(retry.resume,auto_slot,"",2003);
+        check(resumed.status==200&&!four.leave("",id));
+        check(four.join("",auto_slot,"Ada",2004,id).status==409);
+        check(four.reserved_mask()==1&&four.leave(resumed.control));
+    }
     {   // New joins wait for the game's player screen; resuming never waits.
         Sessions gated(8,[&]{return "g"+std::to_string(++next);},[](unsigned,uint8_t,uint8_t,bool){});
         bool open=false;gated.set_join_open([&]{return open;});

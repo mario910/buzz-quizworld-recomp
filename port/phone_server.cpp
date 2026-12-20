@@ -230,7 +230,8 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
             if(!choice.empty()&&choice!="auto"&&(!number(choice,slot)||slot>7)){error(r,400,"Choose a player");return;}
             std::lock_guard lock(p.mutex);
             const bool resuming=!request.get_param_value("resume").empty();
-            const auto joined=p.sessions->join(request.get_param_value("resume"),unsigned(slot),request.get_param_value("name"),now_ms());
+            const auto joined=p.sessions->join(request.get_param_value("resume"),unsigned(slot),
+                request.get_param_value("name"),now_ms(),request.get_param_value("attempt"));
             if(joined.status!=200){error(r,joined.status,joined.error);return;}
             fprintf(stderr,"[phone] phone %s -> P%u\n",resuming?"resumed":"joined",joined.player+1);
             p.changed(!resuming);
@@ -249,7 +250,7 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
         http.Post("/api/leave",[&p](const auto& request,auto& r) {
             if(!api_request(request,r))return;
             std::lock_guard lock(p.mutex);
-            if(!p.sessions->leave(request.get_param_value("control"))){error(r,401,"Session ended");return;}
+            if(!p.sessions->leave(request.get_param_value("control"),request.get_param_value("attempt"))){error(r,401,"Session ended");return;}
             p.changed(true);
             json(r,200,"{\"ok\":true}");
         });

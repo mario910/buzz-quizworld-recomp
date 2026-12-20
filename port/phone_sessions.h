@@ -16,6 +16,8 @@ struct Player {
     uint8_t held=0;
     bool online=false;
     bool needs_neutral=false;
+    std::string attempt; // transient retry credential, never saved to the pairing file
+    bool awaiting_input=false;
 };
 struct Join {int status=200;unsigned player=0;std::string resume,control,error;};
 class Sessions {
@@ -36,10 +38,11 @@ public:
     // When set, new joins wait (425) until joining or replacement is possible.
     void set_join_open(std::function<bool()> open){open_=std::move(open);}
     // Open joining: no pairing key is needed (lock() still stops new players).
-    Join join(const std::string& resume,unsigned slot,const std::string& name,uint64_t now);
+    Join join(const std::string& resume,unsigned slot,const std::string& name,uint64_t now,
+              const std::string& attempt={});
     // 200 includes duplicates (idempotent acknowledgement), 409 is an old packet.
     int update(const std::string& control,uint64_t sequence,unsigned held,unsigned pressed,uint64_t now);
-    bool leave(const std::string& control);
+    bool leave(const std::string& control,const std::string& attempt={});
     void kick(unsigned slot);
     uint32_t release_slots(uint32_t mask,bool restored_only);
     void reset();
