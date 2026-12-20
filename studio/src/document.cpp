@@ -38,10 +38,10 @@ QStringList roundTypesForMode(const QString &mode) {
         return {"TriggerFinger", "StopTheClockChallenge", "OverTheEdgeChallenge"};
     }
     if (mode == "4p" || mode == "8p") {
-        QStringList types;
-        for (const auto &round : defaultRoundPlans().value("4p"))
-            types << round.type;
-        types.insert(3, "TriggerFinger");
+        // Every multiplayer round type the game registers (roundtypes.clu).
+        QStringList types{"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot",
+                          "PassTheBomb",  "PieFight",      "Eliminator",         "BoilingPoint",
+                          "BetIt",        "PointStealerMix", "FinalCountdown"};
         // The original local eight-player round definitions omit Pass the Bomb.
         if (mode == "8p")
             types.removeAll("PassTheBomb");
@@ -50,7 +50,25 @@ QStringList roundTypesForMode(const QString &mode) {
     return {};
 }
 
+int defaultRoundSettings(const QString &type) {
+    static const QSet<QString> textOnly{"PassTheBomb", "PieFight", "FinalCountdown", "Eliminator", "OnTheSpot",
+                                        "BoilingPoint"};
+    static const QSet<QString> gradual{"PieFight", "Eliminator"};
+    return (textOnly.contains(type) ? RoundText : roundQuestionKinds) | (gradual.contains(type) ? RoundGradual : 0);
+}
+
+int roundSettings(const RoundPlanEntry &round) {
+    return round.settings >= 0 && (round.settings & roundQuestionKinds) ? round.settings
+                                                                        : defaultRoundSettings(round.type);
+}
+
 namespace {
+const QList<QPair<const char *, int>> &roundSettingKeys() {
+    static const QList<QPair<const char *, int>> keys{{"text", RoundText},   {"picture", RoundPicture},
+                                                      {"music", RoundMusic}, {"video", RoundVideo},
+                                                      {"gradual", RoundGradual}};
+    return keys;
+}
 bool validRoundPlan(const QString &mode, const QList<RoundPlanEntry> &rounds) {
     const auto types = roundTypesForMode(mode);
     return !rounds.isEmpty() && std::all_of(rounds.cbegin(), rounds.cend(), [&](const RoundPlanEntry &round) {
@@ -66,7 +84,16 @@ RoundPlans Document::roundPlans() const {
         QList<RoundPlanEntry> rounds;
         for (const auto &entry : it.value().toArray()) {
             const auto fields = entry.toObject();
-            rounds.append({entry.toString(fields.value("type").toString()), fields.value("question_count").toInt()});
+            RoundPlanEntry round{entry.toString(fields.value("type").toString()), fields.value("question_count").toInt()};
+            if (const auto settings = fields.value("settings").toObject(); !settings.isEmpty()) {
+                int mask = 0;
+                for (const auto &[key, flag] : roundSettingKeys())
+                    if (settings.value(key).toBool())
+                        mask |= flag;
+                if (mask & roundQuestionKinds)
+                    round.settings = mask;
+            }
+            rounds.append(round);
         }
         if (validRoundPlan(it.key(), rounds))
             plans[it.key()] = rounds;
@@ -77,14 +104,30 @@ RoundPlans Document::roundPlans() const {
 void Document::setRoundPlans(const RoundPlans &plans) {
     QJsonObject stored;
     for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
-        if (!validRoundPlan(it.key(), it.value()) || it.value() == defaultRoundPlans().value(it.key()))
+        // Omit defaults to preserve the original project format.
+        auto plan = it.value();
+        for (auto &round : plan)
+            if (round.settings >= 0 && roundSettings(round) == defaultRoundSettings(round.type))
+                round.settings = -1;
+        if (!validRoundPlan(it.key(), plan) || plan == defaultRoundPlans().value(it.key()))
             continue;
         QJsonArray rounds;
         for (const auto &round : it.value()) {
-            if (round.questionCount == 0)
+            const bool ownSettings = round.settings >= 0 && roundSettings(round) != defaultRoundSettings(round.type);
+            if (round.questionCount == 0 && !ownSettings) {
                 rounds.append(round.type);
-            else
-                rounds.append(QJsonObject{{"type", round.type}, {"question_count", round.questionCount}});
+                continue;
+            }
+            QJsonObject entry{{"type", round.type}};
+            if (round.questionCount != 0)
+                entry["question_count"] = round.questionCount;
+            if (ownSettings) {
+                QJsonObject settings;
+                for (const auto &[key, flag] : roundSettingKeys())
+                    settings[key] = bool(round.settings & flag);
+                entry["settings"] = settings;
+            }
+            rounds.append(entry);
         }
         stored[it.key()] = rounds;
     }
@@ -302,6 +345,15 @@ bool Question::allThatApply() const {
     const auto round = localized.value("source_round").toString(extra["source_round"].toString());
     return round.endsWith("_allthatapply", Qt::CaseInsensitive);
 }
+
+bool Question::includedIn(const QString &code) const {
+    return includedLanguages.isEmpty() || includedLanguages.contains(code);
+}
+void Question::resolveSharedMedia() {
+    for (const auto &[field, member] : mediaFields)
+        if ((this->*member).isEmpty())
+            (this->*member) = sharedMedia.value(field).toString();
+}
 QStringList Question::problems() const {
     QStringList out;
     const auto classic = classicRound();
@@ -394,6 +446,9 @@ QJsonObject Question::localized(const QString &baseDir) const {
 }
 QStringList Question::languages() const {
     auto codes = translations.keys();
+    for (const auto &code : includedLanguages)
+        if (!codes.contains(code))
+            codes << code;
     if (!codes.contains(language))
         codes << language;
     codes.sort();
@@ -478,14 +533,50 @@ QJsonObject Question::json(const QString &baseDir) const {
     }
     variants[language] = active;
     o["translations"] = variants;
+    o.remove("included_languages");
+    o.remove("shared_media");
+    if (!includedLanguages.isEmpty())
+        o["included_languages"] = QJsonArray::fromStringList(includedLanguages);
+    if (!sharedMedia.isEmpty()) {
+        auto paths = sharedMedia;
+        for (auto it = paths.begin(); it != paths.end(); ++it)
+            it.value() = persistedPath(it.value().toString(), baseDir);
+        o["shared_media"] = paths;
+    }
     o["language"] = language;
     o["id"] = id;
     o["difficulty"] = difficulty;
     o["category_name"] = category;
     o["subject"] = subjectId;
     o["category"] = categoryId;
+    o.remove("also_in");
+    if (!alsoIn.isEmpty()) {
+        QJsonArray pairs;
+        for (const auto &[alsoSubject, alsoCategory] : alsoIn)
+            pairs.append(QJsonObject{{"subject", alsoSubject}, {"category", alsoCategory}});
+        o["also_in"] = pairs;
+    }
     o["source"] = source;
     return o;
+}
+QVector<QPair<int, int>> cleanAlsoIn(const QVector<QPair<int, int>> &pairs, int subject, int category) {
+    QVector<QPair<int, int>> out;
+    QSet<QPair<int, int>> seen;
+    for (const auto &pair : pairs)
+        if (pair.first > 0 && pair.second > 0 && pair.first != pair.second &&
+            pair != qMakePair(subject, category) && !seen.contains(pair)) {
+            seen.insert(pair);
+            out << pair;
+        }
+    return out;
+}
+QVector<QPair<int, int>> alsoInFromJson(const QJsonValue &value) {
+    QVector<QPair<int, int>> out;
+    for (const auto &item : value.toArray()) {
+        const auto o = item.toObject();
+        out << qMakePair(o["subject"].toInt(), o["category"].toInt());
+    }
+    return out;
 }
 QStringList Document::languages() const {
     QSet<QString> codes{language};
@@ -559,9 +650,9 @@ QMap<int, int> mergeCustomCategories(Document &into, const QVector<CustomCategor
                         same->names[it.key()] = it.value();
                 continue;
             }
-            if (into.categories.size() >= 99)
+            if (into.categories.size() >= studio::maxPackCategories)
                 throw std::runtime_error(
-                    QCoreApplication::translate("Document", "Projekt może mieć najwyżej 99 kategorii własnych.")
+                    QCoreApplication::translate("Document", "Projekt może mieć najwyżej 499 kategorii własnych.")
                         .toStdString());
             const int id = nextCustomCategoryId(into);
             remap[c.id] = id;
@@ -569,6 +660,41 @@ QMap<int, int> mergeCustomCategories(Document &into, const QVector<CustomCategor
             into.categories << c;
         }
     return remap;
+}
+
+static QString categorySourceKey(const QString &game, const QStringList &path) {
+    auto array = QJsonArray::fromStringList(path);
+    array.prepend(game);
+    return QString::fromLatin1(QCryptographicHash::hash(
+        QJsonDocument(array).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
+}
+
+// Older projects used the interface language for generated PS2/PSP labels.
+// Match by provenance, since the user may have reassigned or renamed a category.
+static void refreshLegacyLabels(Document &document) {
+    QHash<QString, CustomCategory *> generated;
+    for (auto &category : document.categories)
+        if (!category.sourceKey.isEmpty() && category.names.value(document.language) == category.sourceName)
+            generated.insert(category.sourceKey, &category);
+    for (auto &q : document.questions) {
+        if (!q.id.startsWith("buzz-ps2:") && !q.id.startsWith("buzz-psp:"))
+            continue;
+        const auto section = q.extra.value("source_section_key").toString();
+        const auto path = q.extra.value("source_category_path").toArray();
+        if (section.isEmpty() || path.size() != 1 || !q.translations.contains(document.language))
+            continue;
+        const auto label = gameCategoryName(section, document.language);
+        if (label == path.first().toString())
+            continue;
+        for (const auto &identity : {QStringList{section}, QStringList{section, QString()}}) {
+            auto *category = generated.take(categorySourceKey(q.source, identity));
+            if (category && category->sourceName == path.first().toString()) {
+                category->names[document.language] = label;
+                category->sourceName = label;
+            }
+        }
+        q.extra["source_category_path"] = QJsonArray{label};
+    }
 }
 
 int retainGameCategories(Document &document, qsizetype firstQuestion, const QString &sourceLanguage,
@@ -579,12 +705,6 @@ int retainGameCategories(Document &document, qsizetype firstQuestion, const QStr
             bySource.insert(category.sourceKey, category.id);
     int nextId = nextCustomCategoryId(document);
     int kept = 0, unmapped = 0;
-    const auto key = [](const QString &game, const QStringList &path) {
-        auto array = QJsonArray::fromStringList(path);
-        array.prepend(game);
-        return QString::fromLatin1(QCryptographicHash::hash(
-            QJsonDocument(array).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
-    };
     const auto validName = [](const QString &originalName) {
         // Game packs use BMP text and the Studio category editor caps names at 40 characters.
         QString name;
@@ -654,16 +774,16 @@ int retainGameCategories(Document &document, qsizetype firstQuestion, const QStr
         if (path.size() > 1)
             if (const auto value = question.extra.value("source_category_key").toString(); !value.isEmpty())
                 identity[1] = value;
-        const auto subjectKey = key(question.source, identity.first(1));
+        const auto subjectKey = categorySourceKey(question.source, identity.first(1));
         auto childIdentity = identity;
         if (childIdentity.size() == 1)
             childIdentity << QString();
-        const auto childKey = key(question.source, childIdentity);
+        const auto childKey = categorySourceKey(question.source, childIdentity);
         const int needed = !bySource.contains(subjectKey) + !bySource.contains(childKey);
         const auto subjectName = validName(path.first());
         const auto childName = validName(path.size() > 1 ? path.mid(1).join(" / ") : path.first());
         if (subjectName.isEmpty() || childName.isEmpty() ||
-            (!refreshOnly && (document.categories.size() + needed > 99 || nextId + needed > 100000))) {
+            (!refreshOnly && (document.categories.size() + needed > studio::maxPackCategories || nextId + needed > 100000))) {
             if (!refreshOnly)
                 ++unmapped;
             continue;
@@ -705,7 +825,7 @@ static QVector<CustomCategory> readCustomCategories(const QJsonValue &value) {
     };
     if (value.isUndefined() || value.isNull())
         return {};
-    if (!value.isArray() || value.toArray().size() > 99)
+    if (!value.isArray() || value.toArray().size() > studio::maxPackCategories)
         invalid();
     QVector<CustomCategory> out;
     QSet<int> subjects, ids;
@@ -828,7 +948,8 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
         if (root.contains("format") && root["format"].toString() != "buzz-question-studio")
             throw std::runtime_error(
                 QCoreApplication::translate("Document", "Nieznany format projektu.").toStdString());
-        if (root.contains("format") && root["version"].toInt() != 1 && root["version"].toInt() != 2)
+        const int version = root["version"].toInt();
+        if (root.contains("format") && (version < 1 || version > 3))
             throw std::runtime_error(
                 QCoreApplication::translate("Document",
                                             "Ta wersja projektu nie jest obsługiwana. Zaktualizuj aplikację.")
@@ -913,6 +1034,16 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
             q.id = idString(o["id"]);
             q.subjectId = o["subject"].toInt();
             q.categoryId = o["category"].toInt();
+            const auto additional = alsoInFromJson(o["also_in"]);
+            if ((o.contains("also_in") && !o["also_in"].isArray()) ||
+                std::any_of(additional.cbegin(), additional.cend(), [](const auto &pair) {
+                    return pair.first <= 0 || pair.second <= 0 || pair.first == pair.second;
+                }))
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document", "Pytanie %1: niepoprawne pole also_in.")
+                        .arg(i + 1).toStdString());
+            q.alsoIn = cleanAlsoIn(additional, q.subjectId, q.categoryId);
+            q.extra.remove("also_in");
             q.category = o["category_name"].toString(
                 o["category"].isString() ? o["category"].toString()
                                          : categoryName(q.subjectId ? q.subjectId : q.categoryId));
@@ -967,6 +1098,27 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
                 else if (q.source == "Buzz! Quiz World")
                     q.id = "buzz:1003:" + q.id.mid(5);
             }
+            if (version == 3 && root.contains("format")) {
+                if (o.contains("included_languages") && !o["included_languages"].isArray())
+                    throw std::runtime_error(
+                        QCoreApplication::translate("Document", "Niepoprawna lista języków pytania.").toStdString());
+                for (const auto &value : o["included_languages"].toArray()) {
+                    const auto code = languageCode(value.toString());
+                    if (code.isEmpty() || q.includedLanguages.contains(code))
+                        throw std::runtime_error(
+                            QCoreApplication::translate("Document", "Niepoprawna lista języków pytania.").toStdString());
+                    q.includedLanguages << code;
+                    availableCodes.insert(code);
+                }
+                const auto shared = o["shared_media"].toObject();
+                for (const auto &media : Question::mediaFields) {
+                    const auto path = localPath(shared[media.first].toString(), baseDir);
+                    if (!path.isEmpty())
+                        q.sharedMedia[media.first] = path;
+                }
+            }
+            q.extra.remove("included_languages");
+            q.extra.remove("shared_media");
             q.extra.remove("translations");
             q.extra.remove("source_languages");
             for (auto it = variants.constBegin(); it != variants.constEnd(); ++it) {
@@ -1009,7 +1161,8 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
                     ++skipped;
                     continue;
                 }
-                ++missing;
+                if (q.includedIn(targetLanguage))
+                    ++missing;
             }
             q.switchLanguage(targetLanguage);
             addQuestion(out, std::move(q), ids, i + 1);
@@ -1022,6 +1175,7 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
         out.document.title = out.document.titles.value(targetLanguage).toString(out.document.title);
         out.document.description =
             out.document.descriptions.value(targetLanguage).toString(out.document.description);
+        refreshLegacyLabels(out.document);
         out.document.refreshCategoryNames();
         if (skipped)
             out.warnings << QCoreApplication::translate("Document", "Pominięto %1 pytań bez wersji %2.")
@@ -1107,22 +1261,35 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
     pack["languages"] = QJsonArray::fromStringList(legacy ? QStringList{doc.language} : doc.languages());
     root["pack"] = pack;
     QJsonArray questions;
-    for (const auto &q : doc.questions) {
+    bool multilingualFields = false;
+    for (auto q : doc.questions) {
+        if (legacy && !q.includedIn(doc.language))
+            continue;
+        if (legacy) {
+            q.switchLanguage(doc.language);
+            q.resolveSharedMedia();
+        }
         auto o = q.json(baseDir);
+        multilingualFields |= !q.includedLanguages.isEmpty() || !q.sharedMedia.isEmpty();
         if (legacy) {
             if (!q.music.isEmpty() || !q.sourceMusic().isEmpty())
                 throw std::runtime_error(
                     QCoreApplication::translate("Document", "Eksport JSON pomija klipy muzyczne. Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
-            const auto media =
-                q.translations.isEmpty() ? q.extra["source_media"] : q.localized()["source_media"];
-            if (!media.toArray().isEmpty() && q.image.isEmpty())
+            if (q.image.isEmpty() && !q.sourceMedia().isEmpty())
                 throw std::runtime_error(
                     QCoreApplication::translate(
                         "Document",
                         "Paczka zawiera media SDI, które nie zostały jeszcze przekonwertowane. "
                         "Eksport JSON dla buzzpack pominąłby te media; zapisz projekt lub przypisz obrazki.")
                         .toStdString());
+            if (!cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId).isEmpty())
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document",
+                                                "Eksport do buzzpack nie obsługuje dodatkowych kategorii. "
+                                                "Zbuduj paczkę .edat w Studiu.")
+                        .toStdString());
+            o.remove("also_in");
             if (isCustomCategory(q.subjectId) || isCustomCategory(q.categoryId))
                 throw std::runtime_error(
                     QCoreApplication::translate("Document",
@@ -1150,6 +1317,8 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
             o.remove("correct_index");
             o.remove("correct");
             o.remove("translations");
+            o.remove("included_languages");
+            o.remove("shared_media");
         }
         questions << o;
     }
@@ -1159,7 +1328,7 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
         root.remove("version");
     } else {
         root["format"] = "buzz-question-studio";
-        root["version"] = 2;
+        root["version"] = multilingualFields ? 3 : 2;
     }
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }

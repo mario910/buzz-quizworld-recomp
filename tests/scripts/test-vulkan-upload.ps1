@@ -5,7 +5,7 @@ $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $out=[IO.Path]::GetFullPath($Output)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 if(!$env:VSCMD_VER) {
-    $vs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+    $vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
 }
 $build=Join-Path $Workspace 'build-vulkan-windows'

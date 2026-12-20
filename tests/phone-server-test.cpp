@@ -45,6 +45,20 @@ int main(int argc,char** argv){try {
     auto post=[&](const char* path,const std::string& data){auto r=client.Post(path,headers,data,"application/x-www-form-urlencoded");check(bool(r));return r;};
     check(post("/api/lobby","")->status==200);
     check(post("/api/lobby","room=anything")->status==200); // keys from old QR codes are ignored
+    // The host committed the reservation but the browser lost the response.
+    const std::string attempt="0123456789abcdef0123456789abcdef";
+    const auto request="player=auto&name=Ada&attempt="+attempt;
+    auto lost=post("/api/join",request);check(lost->status==200);
+    server.set_locked(true);
+    auto retry=post("/api/join",request);
+    check(retry->status==200&&retry->body==lost->body);
+    server.set_locked(false);
+    check(!server.status().seats[1].reserved);
+    auto other=post("/api/join","player=auto&name=Ada&attempt="+std::string(32,'b'));
+    check(other->status==200&&server.status().seats[1].reserved);
+    check(post("/api/leave","attempt="+attempt)->status==200);
+    check(!server.status().seats[0].reserved&&server.status().seats[1].reserved);
+    check(post("/api/leave","control="+field(other->body,"control"))->status==200);
     auto joined=post("/api/join","player=7&name=Ada");check(joined->status==200);
     const auto control=field(joined->body,"control"),resume=field(joined->body,"resume");
     check(control.size()==32&&resume.size()==32&&control!=resume);

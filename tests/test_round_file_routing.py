@@ -50,21 +50,28 @@ def clock_helpers(source):
 class RoundFileRoutingTest(unittest.TestCase):
     def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
         source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
-        chunk = re.search(r'pack_design_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
+        chunk = re.search(r'rounds_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
         lua = LuaRuntime()
-        lua.execute("Menu={Callbacks={SetGameLaunch=function(item,args,x) return args[1],args[2],args[3],x end}}")
+        lua.execute("function IncludeScript() end; Menu={Callbacks={SetGameLaunch=function(item,args,x) return args[1],args[2],args[3],x end}}")
         lua.execute(chunk)
         lua.execute("wrapped=Menu.Callbacks.SetGameLaunch")
         lua.execute(chunk)
         lua.execute("assert(wrapped==Menu.Callbacks.SetGameLaunch)")
         lua.execute("""
             local launch = Menu.Callbacks.SetGameLaunch
+            for _,n in ipairs({'4','8'}) do
+                local game='p150QtvWideGame'..n..'p'
+                local args={'GAMEPLAN_PACK_'..n..'P',game,false}
+                local design,actual=launch(1,args)
+                assert(design=='GAMEPLAN_BUZZ_QTV_150'..(n=='8' and '_8P' or ''))
+                assert(actual==game and args[1]=='GAMEPLAN_PACK_'..n..'P')
+            end
             for _, game in ipairs({'p150QtvPackGame4p', 'p151QtvPackGame4p', 'p150PackGame4p',
                                    'AllPacksGame4p', 'p150QtvPackGame8p'}) do
                 local args = {'GAMEPLAN_PACK_4P', game, false}
                 local plan, actual, flag, extra = launch(1,args,true)
                 local n = string.match(game,'^p(%d+)QtvPackGame4p$')
-                assert(plan == (n and ('GAMEPLAN_BUZZ_QTV_'..n) or args[1]))
+                assert(plan == (n and ('GAMEPLAN_BUZZ_QTV_'..n) or game=='p150PackGame4p' and 'GAMEPLAN_DEFAULT' or args[1]))
                 assert(actual==game and flag==false and extra and args[1]=='GAMEPLAN_PACK_4P')
                 args[1]='GAMEPLAN_SOFA_SOFA'
                 assert(launch(1,args)==args[1])
@@ -348,6 +355,49 @@ class RoundFileRoutingTest(unittest.TestCase):
           target,scores=2,{0,0}
           stealPoints(2)
           assert(totals[1]==500 and totals[2]==400)
+        """)
+
+    def test_rival_picker_every_pair_and_disconnected_players(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        picker = source[source.index("chooseRival=function"):source.index("local function chooseVirusTarget")]
+        LuaRuntime().execute(picker + """
+          local live,buttons
+          function roster() return live end
+          function HasContestantLeftGame(i) return false end
+          function GetContestantName(i) return 'P'..i end
+          function choose(i,names,header)
+            assert(i==header and #names>=2 and #names<=4)
+            local key=table.remove(buttons,1)
+            assert(names[key])
+            return key
+          end
+          for n=2,8 do
+            live={}
+            for i=1,n do live[i]=i end
+            for giver=1,n do
+              for target=1,n do
+                if giver~=target then
+                  local index=target>giver and target-1 or target
+                  buttons=n<=5 and {index} or {math.ceil(index/2),1+(index-1)%2}
+                  assert(chooseRival(giver,giver)==target)
+                end
+              end
+            end
+          end
+          live={1,3,5,7,8}
+          buttons={4}
+          assert(chooseRival(5,5)==8)
+        """)
+
+    def test_rollover_seats_all_eight_before_repeating(self):
+        src = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = src[src.index("local pilot, pot"):src.index("local function edges")]
+        LuaRuntime().execute(script + """
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 8 end
+          function HasContestantLeftGame() return false end
+          function GetContestantTotalPointsForGame(i) return 100*(9-i) end
+          for i=8,1,-1 do assert(nextSeat()==i) end
+          assert(nextSeat()==8)
         """)
 
     def test_picture_trivia_finishes_text_after_tab_opens(self):

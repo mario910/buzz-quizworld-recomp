@@ -1,8 +1,10 @@
 #pragma once
 
 #include "session.h"
+#include <QVersionNumber>
 
 namespace prepare {
+QVersionNumber releaseVersion(const QString &tag);
 bool hasNativeBuildTools(const QString &prefix);
 QStringList windowsBuildToolsCheckArguments(const QString &project, bool offerInstall);
 #ifdef Q_OS_WIN

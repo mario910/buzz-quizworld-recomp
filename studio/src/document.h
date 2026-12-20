@@ -3,8 +3,10 @@
 #include <QMap>
 #include <QStringList>
 #include <QVector>
+#include <utility>
 
 namespace studio {
+inline constexpr int maxPackCategories = 499;
 enum class QuestionContentType { Text, Picture, Video };
 
 struct Question {
@@ -48,6 +50,15 @@ struct Question {
     }
     // Sets the correct answers from a bit mask; one bit keeps a plain question.
     void setCorrectAnswers(int mask);
+    // Additional subject and subcategory pairs shared by all translations.
+    QVector<QPair<int, int>> alsoIn;
+    QStringList includedLanguages; // Empty means all project languages, including future additions.
+    QJsonObject sharedMedia;
+    static constexpr std::pair<const char *, QString Question::*> mediaFields[] = {
+        {"image", &Question::image}, {"speech", &Question::speech},
+        {"video", &Question::video}, {"music", &Question::music}};
+    bool includedIn(const QString &code) const;
+    void resolveSharedMedia();
     QJsonArray sourceMedia() const;
     QJsonObject sourceMusic() const;
     bool usesMusic() const;
@@ -84,10 +95,19 @@ struct CustomCategory {
 struct RoundPlanEntry {
     QString type;
     int questionCount = 0; // Use the pack's default for this round type.
+    // RoundSetting flags, or -1 for the round type's own settings in the game.
+    int settings = -1;
     bool operator==(const RoundPlanEntry &other) const {
-        return type == other.type && questionCount == other.questionCount;
+        return type == other.type && questionCount == other.questionCount && settings == other.settings;
     }
 };
+// Stored as a bit mask in Generated/RoundFix. Keep in sync with port/frontend_policy.cpp.
+enum RoundSetting { RoundText = 1, RoundPicture = 2, RoundMusic = 4, RoundVideo = 8, RoundGradual = 16 };
+constexpr int roundQuestionKinds = RoundText | RoundPicture | RoundMusic | RoundVideo;
+// The game's own settings of a round type (roundtypes.clu): text only or every kind of question,
+// and gradual answers in Pie Fight and Eliminator.
+int defaultRoundSettings(const QString &type);
+int roundSettings(const RoundPlanEntry &round);
 // Pack scripts store numbers as 32-bit floats.
 constexpr int maxRoundQuestionCount = 1 << 24;
 using RoundPlans = QMap<QString, QList<RoundPlanEntry>>;
@@ -125,6 +145,9 @@ struct LoadResult {
     bool ok() const { return error.isEmpty(); }
 };
 QString categoryName(int id);
+// Valid, distinct extra category pairs other than the question's own pair.
+QVector<QPair<int, int>> cleanAlsoIn(const QVector<QPair<int, int>> &pairs, int subject, int category);
+QVector<QPair<int, int>> alsoInFromJson(const QJsonValue &value);
 // Adds another project's custom categories (same names reuse an existing one);
 // returns the incoming id -> id in `into`.
 QMap<int, int> mergeCustomCategories(Document &into, const QVector<CustomCategory> &incoming);

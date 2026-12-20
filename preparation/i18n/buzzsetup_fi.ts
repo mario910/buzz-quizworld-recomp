@@ -330,6 +330,10 @@ Pura koko BuzzPrepare-ZIP ennen sen suorittamista.</translation>
             <translation>Asenna C++ Build Tools ja Windows SDK</translation>
         </message>
         <message>
+            <source>Install Windows SDK</source>
+            <translation>Asenna Windows SDK</translation>
+        </message>
+        <message>
             <source>Open Visual Studio Installer</source>
             <translation>Avaa Visual Studio Installer</translation>
         </message>

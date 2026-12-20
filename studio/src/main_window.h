@@ -54,6 +54,8 @@ class MainWindow final : public QMainWindow {
 
   private:
     QDialog *modsDialog(QWidget *parent, const QString &runtime);
+
+    class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;
     Localization &i18n;
     QString categoryFilter, kindFilter;
@@ -141,6 +143,7 @@ class MainWindow final : public QMainWindow {
     void openInstall(const QString &source, const QString &runtimeRoot = {}, const QString &titleId = {});
     void renamePack();
     QString languageLabel(const QString &code) const;
+    void openQuestionLanguages();
     void confirmDelete();
     void showAbout();
     void recoverSourceMedia();

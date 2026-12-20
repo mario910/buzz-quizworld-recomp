@@ -236,6 +236,18 @@
             <translation>Se necesitan cuatro imágenes de respuesta.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Pregunta %1: campo also_in no válido.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>La exportación a buzzpack no admite categorías adicionales. Crea un paquete .edat en Studio.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Lista de idiomas de la pregunta no válida.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Preguntas sin categoría del juego: %1. Falta el nombre original o no hay espacio para más categorías.</translation>
@@ -380,8 +392,8 @@
             <translation>Categoría sin nombre</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Un proyecto puede tener como máximo 99 categorías propias.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Un proyecto puede tener como máximo 499 categorías propias.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -879,6 +891,98 @@
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Marca todas las respuestas correctas</translation>
+        </message>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>ajustes propios</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Las respuestas se escriben poco a poco durante 10 segundos y los jugadores ya pueden responder.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Respuestas graduales</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Vídeo</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Imágenes</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Texto</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Los tipos de pregunta que puede hacer esta ronda. Por defecto, como en el juego.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Preguntas en la ronda</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Quitar la pregunta de esta categoría</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Añade la pregunta también a otra categoría.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Categoría</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>También en</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Disponibilidad de la pregunta</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Multimedia compartida…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Usar el archivo actual en todas las versiones</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Quitar el archivo compartido «%1»</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Disponibilidad: todas las versiones</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Disponibilidad: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (archivo compartido)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Todas las versiones, incluidas las futuras</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -1817,8 +1921,8 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
             <translation>Cada categoría necesita un nombre en el idioma en edición (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Un pack puede tener como máximo 99 categorías propias.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Un pack puede tener como máximo 499 categorías propias.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1994,6 +2098,14 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>La copia de Buzz! Quiz TV seleccionada no contiene los scripts de la ronda Point Stealer.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Categoría adicional no válida %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>El paquete contiene demasiadas preguntas.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2863,6 +2975,14 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Disponibilidad de la pregunta</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Multimedia compartida</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

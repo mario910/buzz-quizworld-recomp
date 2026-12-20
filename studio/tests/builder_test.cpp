@@ -15,6 +15,9 @@
 #include "classic_media.h"
 #include "pack_codec.h"
 #include <zlib.h>
+#include "question_pack_relocate.h"
+#include "question_pack_ids.h"
+#include <sstream>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -24,6 +27,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QtEndian>
 #include <QtTest>
 #include <cmath>
@@ -686,6 +690,43 @@ class BuilderTest final : public QObject {
         QCOMPARE(media.size(), 1);
         QCOMPARE(media.first().toObject()["frame"].toInt(), 102);
         QCOMPARE(media.first().toObject()["other_frame"].toInt(), 103);
+    }
+    void legacyCategoriesFollowContentLanguage() {
+        QTemporaryDir temp;
+        const auto text = encodeHuffman({"Was ist das?", "A", "B", "C", "D"});
+        writeArchive(temp.filePath("round.pkg"), {{"qe_Test.rnd", ps2Record(0x7fff, 20, 1)},
+                                                  {"qe_Test.hdr", text.header}, {"qe_Test.hst", text.stream}});
+        const auto path = temp.filePath("DEUROUND.PAK");
+        writeArchive(path, {{"BG2/SK_DEU/Rounds/DEU/TEST_ROUND.pkg", bytes(temp.filePath("round.pkg"))}});
+        studio::initializeTranslations();
+        QTranslator ui;
+        QVERIFY(ui.load(":/i18n/studio_en.qm"));
+        QVERIFY(QCoreApplication::installTranslator(&ui));
+        auto loaded = studio::importLegacy(path);
+        QCoreApplication::removeTranslator(&ui);
+        QVERIFY2(loaded.ok(), qPrintable(loaded.error));
+        auto &doc = loaded.document;
+        QCOMPARE(doc.questions.size(), 1);
+        auto &q = doc.questions.first();
+        QCOMPARE(q.category, QString("Kurioses"));
+        QCOMPARE(q.sourceCategoryPath(), QStringList{"Kurioses"});
+        QCOMPARE(studio::gameCategoryName("Historia", "de-DE"), QString("Geschichte"));
+        QCOMPARE(studio::gameCategoryName("Historia", "pl"), QString("Historia"));
+        QCOMPARE(studio::gameCategoryName("Historia", "en-US"), QString("History"));
+        QStringList warnings;
+        studio::retainGameCategories(doc, 0, doc.language, warnings);
+        QCOMPARE(doc.categories.size(), 2);
+        // Simulate an older project with a manual subcategory name.
+        q.extra["source_category_path"] = QJsonArray{"Ciekawostki"};
+        for (auto &c : doc.categories) {
+            QCOMPARE(c.name("de"), QString("Kurioses"));
+            c.sourceName = "Ciekawostki";
+            c.names["de"] = c.parent ? "Eigener Name" : "Ciekawostki";
+        }
+        const auto reopened = studio::parseJson(studio::serialize(doc));
+        QVERIFY2(reopened.ok(), qPrintable(reopened.error));
+        QCOMPARE(reopened.document.categoryLabel(q.subjectId), QString("Kurioses"));
+        QCOMPARE(reopened.document.categoryLabel(q.categoryId), QString("Eigener Name"));
     }
     void importsPs2AndPspDiscsAndFiles() {
         QTemporaryDir temp;
@@ -1477,12 +1518,21 @@ class BuilderTest final : public QObject {
         const auto types = mixedPack.read(gen + "buzzroundtypes.clu");
         const auto setup = readLua(mixedPack.read(gen + "roundsetup.clu"));
         const auto arg = [&](qsizetype pos) { return setup.constants.at(setup.code.at(pos) >> 14).toString(); };
-        QMap<QString, QSet<QString>> tickets;
+        QMap<QString, QSet<QString>> tickets, wideTickets;
         for (qsizetype i = 0; i < setup.code.size(); ++i) {
+            if ((setup.code[i] & 63) == 5 && arg(i) == "AddRoundNew" && arg(i + 2)=="p151QtvWideGame8p")
+                wideTickets[arg(i + 5)].insert(arg(i + 4));
             if ((setup.code[i] & 63) == 5 && arg(i) == "AddRoundNew" && arg(i + 2).endsWith("4p"))
                 tickets[arg(i + 5)].insert(arg(i + 4)); // subject -> round type
         }
         QVERIFY(!tickets.isEmpty());
+        QCOMPARE(tickets.keys(), wideTickets.keys());
+        for (auto it=tickets.cbegin(); it!=tickets.cend(); ++it) {
+            const auto group = wideTickets.value(it.key());
+            QVERIFY(group.contains("PointBuilder") && group.contains("FinalCountdown"));
+            QVERIFY(!group.contains("PassTheBomb"));
+            QCOMPARE(group.contains("AllThatApply"),it.value().contains("AllThatApply"));
+        }
         for (const auto &subject : tickets)
             for (const char *type : {"PointBuilder", "FinalCountdown", "Eliminator", "BoilingPoint", "PieFight",
                                      "FastestFingerFirst", "PassTheBomb", "PointStealerMix", "TriggerFinger"})
@@ -1491,12 +1541,15 @@ class BuilderTest final : public QObject {
         QVERIFY(!types.contains("GAMEPLAN_PACK_4P"));
         const auto first = types.indexOf("AddGamePlanDesignRound('PointBuilder'");
         QVERIFY(first >= 0);
-        QCOMPARE(types.mid(first), QByteArray(
+        const auto wide = types.indexOf("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_151_8P')");
+        QVERIFY(wide > first);
+        QVERIFY(!types.mid(wide).contains("PassTheBomb"));
+        QCOMPARE(types.mid(first, wide-first), QByteArray(
             "AddGamePlanDesignRound('PointBuilder', 0)\nAddGamePlanDesignPhase(1, 0)\n"
             "AddGamePlanDesignRound('AllThatApply', 0)\nAddGamePlanDesignRound('TriggerFinger', 0)\n"
             "AddGamePlanDesignPhase(2, 0)\nAddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n"));
         QVERIFY(readLua(mixedPack.read(gen + "addpackinfo.clu")).constants
-                    .contains(QVariant(QString("p151QtvPackGame4p"))));
+                    .contains(QVariant(QString("p151QtvWideGame4p"))));
     }
     void localPolishGlobetrotterAudio() {
         const auto disc = qEnvironmentVariable("BUZZ_TEST_POLISH_MEGA_ISO");
@@ -2030,7 +2083,7 @@ class BuilderTest final : public QObject {
         QVERIFY(!types.contains("GAMEPLAN_PACK_4P"));
         QVERIFY(types.contains("AddGamePlanDesignPhasedRound('AllThatApply')"));
         QVERIFY(readLua(archive.read("ENG/SCRIPTS/GENERATED/addpackinfo.clu")).constants
-                    .contains(QVariant(QString("p103QtvPackGame4p"))));
+                    .contains(QVariant(QString("p103QtvWideGame4p"))));
         const auto start = archive.read("ENG/SCRIPTS/buzzallthatapplyroundstart.clu");
         QVERIFY(start.contains("IncludeScript('@buzz-port/rounds')"));
         QVERIFY(start.contains("BuzzStartRound('AllThatApply'"));
@@ -2497,6 +2550,69 @@ class BuilderTest final : public QObject {
         QCOMPARE(req.document.categories.size(), 2);
         QCOMPARE(req.document.questions.last().subjectId, subject);
     }
+    void largePackRespectsRegistryBoundary() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        const auto model = req.document.questions.first();
+        req.document.questions.clear();
+        for (int s = 0; s < 10; ++s)
+            for (int c = 0; c < (s == 0 ? 48 : 49); ++c) { // 10 subjects and 489 subcategories
+                auto q = model;
+                q.id = QString("q%1_%2").arg(s).arg(c);
+                q.text = QString("Question %1 %2?").arg(s).arg(c);
+                q.source = "Knowledge Is Power";
+                q.subjectId = q.categoryId = 0;
+                q.extra["source_category_path"] =
+                    QJsonArray{QString("Subject %1").arg(QChar('A' + s)), QString("Topic %1").arg(c)};
+                req.document.questions << q;
+            }
+        QStringList warnings;
+        studio::retainGameCategories(req.document, 0, "en", warnings);
+        QCOMPARE(req.document.categories.size(), 499);
+        studio::RoundPlans plans;
+        int perCategory = 0;
+        for (const auto &mode : {QString("1p"), QString("4p"), QString("8p")}) {
+            for (const auto &type : studio::roundTypesForMode(mode)) {
+                plans[mode].append({type});
+                ++perCategory;
+            }
+        }
+        req.document.setRoundPlans(plans);
+        req.categoryBase = 500;
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto saved = studio::parseJson(studio::serialize(req.document));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        Archive archive(built.path);
+        relocation::Mapping mapping{103, 104, {}, {}};
+        for (unsigned i = 500; i < 999; ++i)
+            mapping.cats[i] = i + 1;
+        const auto script = archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu");
+        const auto moved = mapping.script(script.toStdString());
+        const auto roundIds = [](const std::string &data) {
+            QVector<int> ids;
+            relocation::Chunk(data).arguments([&](std::string_view fn, unsigned arg, float value) {
+                if (fn == "AddRoundNew" && arg == 1)
+                    ids.append(int(value));
+                return value;
+            });
+            return ids;
+        };
+        const auto before = roundIds(script.toStdString());
+        const auto after = roundIds(moved);
+        QCOMPARE(before.size(), 499 * perCategory);
+        QCOMPARE(after.size(), before.size());
+        QCOMPARE(QSet<int>(after.begin(), after.end()).size(), after.size());
+        for (int i = 0; i < before.size(); ++i) {
+            // First 700 slots move with the pack. Other slots move with the category.
+            QCOMPARE(after[i], before[i] + (i < 700 ? 1000 : 32));
+        }
+        req.categoryBase = 502;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.document.categories.append({50000, 0, QJsonObject{{"en", "Extra"}}});
+        QVERIFY(!studio::parseJson(studio::serialize(req.document)).ok());
+    }
     void mergingProjectsReusesCategoriesWithTheSameNames() {
         studio::Document into;
         into.categories = {{10001, 0, QJsonObject{{"pl", "Święta"}}}, {10002, 10001, QJsonObject{{"pl", "Kolędy"}}}};
@@ -2558,6 +2674,10 @@ class BuilderTest final : public QObject {
         auto &missingTranslation = append("no-language");
         missingTranslation.switchLanguage("fr");
         missingTranslation.translations.remove("en");
+        missingTranslation.sharedMedia["image"] = temp.filePath("shared.png");
+        auto &regional = append("not-for-this-language");
+        regional.includedLanguages = {"pl"};
+        regional.image = temp.filePath("also-missing.png");
 
         const auto readiness = studio::checkBuildReadiness(req.document);
         QCOMPARE(readiness.ready, 2); // The invalid RSF is detected when build reads the file.
@@ -2743,6 +2863,47 @@ class BuilderTest final : public QObject {
         QVERIFY(next.categoryBase != saved.categoryBase);
         QVERIFY(QFileInfo::exists(saved.path));
     }
+    void standaloneStudioFindsPreparedGame_data() {
+        QTest::addColumn<QString>("location");
+        QTest::newRow("portable") << QStringLiteral("game");
+        QTest::newRow("managed") << QStringLiteral("recompdata/game");
+        QTest::newRow("launcher override") << QStringLiteral("custom/game");
+        QTest::newRow("legacy") << QStringLiteral("build-files/dist");
+        QTest::newRow("remembered runtime") << QStringLiteral("elsewhere");
+    }
+    void standaloneStudioFindsPreparedGame() {
+        QFETCH(QString, location);
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto previous = qgetenv("RECOMPLAUNCHER_DATA");
+        const auto cleanup = qScopeGuard([previous] {
+            if (previous.isNull())
+                qunsetenv("RECOMPLAUNCHER_DATA");
+            else
+                qputenv("RECOMPLAUNCHER_DATA", previous);
+            QSettings().remove("build");
+        });
+        qunsetenv("RECOMPLAUNCHER_DATA");
+        QSettings().remove("build");
+        const auto bin = temp.filePath("BuzzPrepare/bin");
+        QVERIFY(QDir().mkpath(bin));
+        const auto runtime = temp.filePath(location + "/runtime");
+        const auto disc = runtime + "/disc/PS3_GAME";
+        const auto packs = disc + "/USRDIR/PACK0100";
+        QVERIFY(QDir().mkpath(packs));
+        QVERIFY(write(runtime + "/EBOOT.elf", "elf"));
+        QVERIFY(write(disc + "/PARAM.SFO", paramSfo("BCUS98209", "TITLE_ID")));
+        QVERIFY(write(packs + "/ENGPACK0100.PAK", "english"));
+        QVERIFY(write(packs + "/POLPACK0100.PAK", "polish"));
+        if (location == "custom/game")
+            qputenv("RECOMPLAUNCHER_DATA", temp.filePath("custom").toLocal8Bit());
+        if (location == "elsewhere")
+            QSettings().setValue("build/runtimeRoot", runtime);
+        const auto values = studio::suggestBuildSettings("pl", bin);
+        QCOMPARE(values["runtimeRoot"].toString(), runtime);
+        QCOMPARE(values["templatePath"].toString(), packs + "/POLPACK0100.PAK");
+        QCOMPARE(values["titleId"].toString(), QString("BCUS98209"));
+    }
     void gameFolderFromBuzzSetupSuggestsRuntimeAndInstallsBeforeFirstStart_data() {
         QTest::addColumn<QString>("titleId");
         QTest::newRow("USA") << QStringLiteral("BCUS98209");
@@ -2792,6 +2953,102 @@ class BuilderTest final : public QObject {
         QVERIFY(QDir().mkpath(temp.filePath("empty")));
         QVERIFY(!studio::installPack(built.path, temp.filePath("empty"), "BCES00647").ok());
         QVERIFY(!QFileInfo::exists(temp.filePath("empty/dev_hdd0")));
+    }
+    void packNumbersFollowContentAcrossRestarts() {
+        using namespace pack_ids;
+        const Identity special{"DEU", std::string(64, 'a')}, regular{"DEU", std::string(64, 'b')};
+        const Identity other{"DEU", std::string(64, 'c')}, added{"DEU", std::string(64, 'd')};
+        const Identity english{"ENG", std::string(64, 'e')};
+        std::vector<Request> first{{special, 101}, {regular, 101}, {other, 102}};
+        assign(first, {}, {});
+        History history;
+        for (const auto &req : first)
+            remember(history, req.key, req.assigned);
+        QCOMPARE(history.at(regular), 103u);
+        std::stringstream file;
+        file << "broken row\nDEU\t" << added.sha256 << "\t100\n";
+        pack_ids::write(file, history);
+        const auto saved = read(file);
+        QVERIFY(saved == history);
+        // A new pack sorts first, and the original pair swap order.
+        std::vector<Request> second{{added, 103}, {regular, 101}, {special, 101}, {other, 102}, {english, 103}};
+        assign(second, {}, saved);
+        QCOMPARE(second[0].assigned, 104u);
+        QCOMPARE(second[1].assigned, 103u);
+        QCOMPARE(second[2].assigned, 101u);
+        QCOMPARE(second[3].assigned, 102u);
+        QCOMPARE(second[4].assigned, 103u);
+        std::vector<Request> alone{{regular, 101}};
+        assign(alone, {}, saved);
+        QCOMPARE(alone[0].assigned, 103u);
+        std::vector<Request> installed{{regular, 101}, {special, 101}, {other, 102}};
+        assign(installed, {{"DEU", {103}}}, saved);
+        QCOMPARE(installed[0].assigned, 104u);
+        remember(history, added, 103);
+        QVERIFY(!history.count(regular));
+        QCOMPARE(history.at(added), 103u);
+    }
+    void relocatePackPreservesQuestionsAndResolvesCategories() {
+        QTemporaryDir temp;
+        auto req = request(temp.filePath("out"));
+        auto plans = studio::defaultRoundPlans();
+        plans["4p"][0].settings = studio::RoundMusic;
+        req.document.setRoundPlans(plans);
+        const auto built = studio::buildPack(req);
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto original = bytes(built.path);
+        const auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
+        QVERIFY(studio::installPack(built.path, runtime, "BCES00647").ok());
+
+        // Exercise both changes in ID width and the big/little endian databases.
+        QString input = built.path;
+        unsigned old = 103;
+        unsigned category = 500;
+        for (unsigned number : {1001u, 101u}) {
+            relocation::Mapping mapping{old, number, {}, {}};
+            Archive archive(input);
+            const auto script = archive.read("ENG/SCRIPTS/GENERATED/questioncategories.clu");
+            for (auto id : relocation::Chunk(script.toStdString()).categories(old))
+                mapping.cats[id] = category++;
+            const auto output = temp.filePath(QString("Copy %1.edat").arg(number));
+            auto zip = unzOpen(QFile::encodeName(input).constData());
+            QVERIFY(zip);
+            relocation::copyArchive(zip, mapping, output.toStdU16String());
+            unzClose(zip);
+            const auto settings = readLua(Archive(output).read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+            QVERIFY(settings.constants.contains(QVariant(QString("BuzzRoundFix_p%1PackGame4p").arg(number))));
+            const auto result = studio::installPack(output, runtime, "BCES00647");
+            QVERIFY2(result.ok(), qPrintable(result.error));
+            QCOMPARE(result.number, int(number));
+            QCOMPARE(result.questions, built.questions);
+            QCOMPARE(result.categories, built.categories);
+            input = output;
+            old = number;
+        }
+        const auto installed = studio::installedPacks(runtime, "BCES00647");
+        QCOMPARE(installed.packs.size(), 3);
+        for (const auto &pack : installed.packs) {
+            QVERIFY(pack.verificationIssues.isEmpty());
+            QCOMPARE(pack.title, QString("Owned fixture"));
+        }
+        QCOMPARE(bytes(built.path), original);
+    }
+    void installRenamedPackUsesArchiveIdentity() {
+        QTemporaryDir temp;
+        const auto built = studio::buildPack(request(temp.filePath("out")));
+        QVERIFY2(built.ok(), qPrintable(built.error));
+        const auto renamed = temp.filePath("My quiz 2026.edat");
+        QVERIFY(QFile::copy(built.path, renamed));
+        const auto runtime = temp.filePath("runtime");
+        QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
+        QCOMPARE(studio::installFileName(renamed), QFileInfo(built.path).fileName());
+        const auto installed = studio::installPack(renamed, runtime, "BCES00647");
+        QVERIFY2(installed.ok(), qPrintable(installed.error));
+        QCOMPARE(QFileInfo(installed.installedPath).fileName(), QFileInfo(built.path).fileName());
+        QCOMPARE(bytes(installed.installedPath), bytes(renamed));
+        const auto duplicate = studio::installPack(built.path, runtime, "BCES00647");
+        QVERIFY(duplicate.ok() && duplicate.backupPath.isEmpty());
     }
     void installerRejectsCorruptSourceAndSymlinkTargets() {
         QTemporaryDir temp;
@@ -3068,8 +3325,7 @@ class BuilderTest final : public QObject {
         portrait.fill(Qt::white);
         const auto imagePath = temp.filePath("portrait.png");
         QVERIFY(portrait.save(imagePath));
-        req.document.questions[0].speech = audioPath;
-        req.document.questions[0].image = imagePath;
+        req.document.questions[0].sharedMedia = {{"speech", audioPath}, {"image", imagePath}};
         auto broken = req.document.questions[0];
         broken.id = "broken-image";
         broken.image = temp.filePath("broken.png");
@@ -3145,6 +3401,123 @@ class BuilderTest final : public QObject {
         QCOMPARE(question.translations["en"].toObject()["image"].toString(), question.image);
         QCOMPARE(question.extra["source_media"], imported.document.questions[0].extra["source_media"]);
         QCOMPARE(QImage(question.image), frame);
+    }
+    void rejectsInvalidAdditionalCategories() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        for (const auto &pair : {qMakePair(199, 237), qMakePair(199, 10999), qMakePair(10999, 208)}) {
+            req.document.questions.first().alsoIn = {{199, 208}, pair};
+            req.skipInvalid = false;
+            const auto failed = studio::buildPack(req);
+            QVERIFY(!failed.ok());
+            QVERIFY(failed.error.contains("letters"));
+            req.skipInvalid = true;
+            const auto skipped = studio::buildPack(req);
+            QVERIFY2(skipped.ok(), qPrintable(skipped.error));
+            QCOMPARE(skipped.questions, 1);
+            QCOMPARE(skipped.excluded.size(), 1);
+            QCOMPARE(skipped.excluded.first().toMap()["id"].toString(), QString("letters"));
+        }
+    }
+    void rejectsExpandedQuestionLimitBeforeMediaProcessing() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        auto q = req.document.questions.first();
+        q.subjectId = 10001;
+        q.categoryId = 10002;
+        req.document.categories.append({10001, 0, QJsonObject{{"en", "Root"}}});
+        for (int id = 10002; id <= 10499; ++id) {
+            req.document.categories.append({id, 10001, QJsonObject{{"en", QString::number(id)}}});
+            if (id != q.categoryId)
+                q.alsoIn.append({10001, id});
+        }
+        req.document.questions.clear();
+        // 200 * 498 + 399 = 99,999 entries including copies.
+        for (int i = 0; i <= 200; ++i) {
+            q.id = QString::number(i);
+            if (i == 200)
+                q.alsoIn.resize(398);
+            req.document.questions.append(q);
+        }
+        std::atomic_bool cancel{false};
+        const auto stopAtMedia = [&](int progress, const QString &) {
+            if (progress >= 5)
+                cancel = true;
+        };
+        const auto result = studio::buildPack(req, stopAtMedia, &cancel);
+        QVERIFY(!cancel.load());
+        QVERIFY(!result.ok());
+        QCOMPARE(result.error, QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo pytań."));
+        req.skipInvalid = true;
+        QCOMPARE(studio::buildPack(req).error, result.error);
+
+        // 99,998 physical entries still fit. Redundant assignments do not cost slots.
+        req.skipInvalid = false;
+        auto &extra = req.document.questions.last().alsoIn;
+        extra.removeLast();
+        extra.append({10001, 10002});
+        extra.append({10001, 10003});
+        studio::buildPack(req, stopAtMedia, &cancel);
+        QVERIFY(cancel.load());
+    }
+    // a copy per further category, sharing the narration number.
+    void writesACopyForEachFurtherCategory() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        // Its own pair and a repeated pair are ignored: one copy, in Movies.
+        req.document.questions[0].alsoIn = {{199, 208}, {235, 237}, {199, 208}};
+        const auto json = req.document.questions[0].json();
+        QCOMPARE(studio::alsoInFromJson(json["also_in"]).size(), 3);
+        const auto r = studio::buildPack(req);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.questions, 2);
+        QCOMPARE(r.rounds, 2);
+        Archive archive(r.path);
+        // A shared question without narration gets its own silent clip number.
+        QVERIFY(archive.entries.contains("ENG/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/6010300001.rsf"));
+        const auto imported = studio::importBuzz(r.path, "en");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), 3);
+        QStringList letters;
+        QString movies;
+        for (const auto &q : imported.document.questions)
+            if (q.text == "Which letter comes first?")
+                letters << q.speech;
+            else
+                movies = q.speech;
+        QCOMPARE(letters.size(), 2);
+        QVERIFY(!letters[0].isEmpty());
+        QCOMPARE(letters[0], letters[1]);
+        QVERIFY(letters[0] != movies);
+    }
+    // Generated/RoundFix holds each multiplayer round's settings, in order.
+    void writesMultiplayerRoundSettings() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.path());
+        auto plans = studio::defaultRoundPlans();
+        plans["4p"] = {{"PassTheBomb", 0, studio::RoundText | studio::RoundVideo}, {"Eliminator"}, {"PointBuilder", 3}};
+        plans["8p"] = {{"PieFight", 0, studio::RoundPicture}};
+        req.document.setRoundPlans(plans);
+        QCOMPARE(req.document.roundPlans(), plans);
+        const auto r = studio::buildPack(req);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        Archive archive(r.path);
+        const auto setup = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
+        QCOMPARE(setup.constants.value(setup.code.value(0) >> 14).toString(), QString("IncludeScript"));
+        QCOMPARE(setup.constants.value(setup.code.value(1) >> 14).toString(), QString("Generated/RoundFix"));
+        const auto data = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+        QMap<QString, QString> globals;
+        for (qsizetype i = 0; i + 1 < data.code.size(); i += 2) {
+            QCOMPARE(int(data.code[i] & 63), 1);     // LOADK
+            QCOMPARE(int(data.code[i + 1] & 63), 7); // SETGLOBAL
+            globals[data.constants[data.code[i + 1] >> 14].toString()] = data.constants[data.code[i] >> 14].toString();
+        }
+        QCOMPARE(globals.size(), 2);
+        QCOMPARE(globals.first(), QString("PassTheBomb=9,Eliminator=17,PointBuilder=15"));
+        QVERIFY(globals.firstKey().startsWith("BuzzRoundFix_p") && globals.firstKey().endsWith("PackGame4p"));
+        QCOMPARE(globals.last(), QString("PieFight=2"));
     }
 };
 QTEST_MAIN(BuilderTest)

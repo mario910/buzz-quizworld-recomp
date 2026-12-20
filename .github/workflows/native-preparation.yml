@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/windows-sdk-recovery-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/windows-qt-tools.ps1', 'scripts/find-visual-studio.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/find-vc-runtime.ps1', 'tests/windows-vc-runtime-test.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   pull_request:
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/windows-sdk-recovery-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/windows-qt-tools.ps1', 'scripts/find-visual-studio.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/find-vc-runtime.ps1', 'tests/windows-vc-runtime-test.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   workflow_dispatch:
     inputs:
       android_tag:
@@ -204,6 +204,10 @@ jobs:
           }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/recomplauncher-missing-sdk-test.ps1 -Package $package
           if ($LASTEXITCODE) { throw 'Packaged Easy Setup SDK test failed' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/windows-vc-runtime-test.ps1
+          if ($LASTEXITCODE) { throw 'Visual C++ runtime discovery test failed' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/windows-sdk-recovery-test.ps1
+          if ($LASTEXITCODE) { throw 'SDK-only installation test failed' }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/recomplauncher-play-window-test.ps1 -Package $package
           if ($LASTEXITCODE) { throw 'Packaged Play window startup test failed' }
           Set-Location -LiteralPath "$package/build-files"
@@ -251,7 +255,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   android:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && github.ref_name != 'v0.3.29-1')
     uses: ./.github/workflows/android-release.yml
     with:
       tag: ${{ inputs.android_tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || 'v0.0.2' }}
@@ -263,7 +267,10 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/macos-preview.yml
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.test.result == 'success' && needs.macos.result == 'success' &&
+      (needs.android.result == 'success' || (github.ref_name == 'v0.3.29-1' && needs.android.result == 'skipped'))
     needs: [test, android, macos]
     runs-on: ubuntu-24.04
     permissions:
@@ -286,9 +293,17 @@ jobs:
           name: BuzzPrepare-linux-x86_64
           path: assets
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: needs.android.result == 'success'
         with:
           name: BuzzSetup-android-arm64
           path: assets
+      - name: Carry forward the signed Android package for the desktop hotfix
+        if: github.ref_name == 'v0.3.29-1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.3.29 --repo "$GITHUB_REPOSITORY" --dir assets \
+            --pattern BuzzSetup-android-arm64.apk --pattern SHA256SUMS-android.txt
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: BuzzPrepare-macos-arm64

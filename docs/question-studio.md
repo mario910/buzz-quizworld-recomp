@@ -16,12 +16,11 @@ Release packages (BuzzSetup) include Question Studio:
 - **Linux:** select **Question Studio** in BuzzSetup, run `./Question-Studio.sh`
   from the extracted package, or `BuzzSetup-x86_64.AppImage --studio`.
 
-When BuzzSetup opens Studio for a prepared game, it passes that folder as
-`--game-dir <dist>`. The build dialog proposes that copy's `runtime`, reads the
-title ID from its disc's `PARAM.SFO`, and suggests a PACK0100 template from that
-disc. It prefers the question language, then English, then another available language.
-Installation works before the game's first start. The interface uses the same
-colours and controls as BuzzSetup.
+When you open Studio from BuzzSetup, it uses the prepared Quiz World copy
+passed with `--game-dir`. When you open Studio directly, it checks saved paths
+and looks for a prepared game in the release folder, including `game/` and
+`recompdata/game/`. It also checks `RECOMPLAUNCHER_DATA/game/` when the launcher
+sets that location. You can build and install before the game's first start.
 
 ## Import questions
 
@@ -232,8 +231,12 @@ uses additional temporary disk space. Quiz World exports question videos at
 
 1. Select the content language in the header, complete its questions and category
    mappings, and attach images/audio or generate WAV with **Generate speech**.
-2. Click **Build pack**. Choose an original Quiz World **PACK0100** PAK from your
-   copy of the game and enter a **Pack name**.
+2. Click **Build pack** and enter a **Pack name**. Studio fills in the Quiz World
+   template, runtime and game version when it finds your prepared game. It prefers
+   a template in the question language, then English, then another available language.
+   If the template is blank, choose an original file such as `ENGPACK0100.PAK`
+   in `runtime/disc/PS3_GAME/USRDIR/PACK0100/` inside your Quiz World game folder.
+   Use this template even when you imported questions from another game.
    The name is shown in the game and on the saved folder. **Automatic** picks the
    first free **Pack number** from 101 onward. It checks the saved packs folder
    when saving and the selected game's packs when a runtime is available. It also
@@ -251,9 +254,10 @@ uses additional temporary disk space. Quiz World exports question videos at
    keep your settings and refresh the counts. Studio checks the template and
    decodes media during the build.
 4. Choose **Save an .edat copy**, **Install in game**, or both, then click **Build**.
-   Saving writes to the selected saved packs folder. Installing uses the game's
-   runtime folder (the folder containing `dev_hdd0`). Verify the title ID when you
-   choose a runtime folder manually. The completion dialog shows the copies you
+   To save only, leave **Install in game** unchecked. You can leave **Game runtime**
+   blank. To install, check the game version and choose the folder containing
+   `EBOOT.elf` and `disc/` if needed. This is usually `game/runtime/` or
+   `recompdata/game/runtime/`. The completion dialog shows the copies you
    selected and any backup.
    Existing packs can also be installed using **… → Install an .edat pack…**.
    Installing over an existing pack in the same language asks you to confirm the
@@ -261,7 +265,10 @@ uses additional temporary disk space. Quiz World exports question videos at
 5. Restart the game and choose the pack in the quiz-pack game mode. To start
    another project in Studio, click **New pack** in the header.
 
-Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. The game uses
+Studio saves `PACKnnnn - Pack name/LANGPACKnnnn.edat`. You can rename the exported
+`.edat` file before installing it. Studio reads the language and number from
+the archive. Renaming a file does not renumber the pack or change its in-game title.
+The game uses
 `PACKnnnn/LANGPACKnnnn.edat` inside its data folder. Only the selected language is emitted.
 Studio skips incomplete questions, invalid category mappings, and questions
 with missing or unreadable media. The build report lists excluded questions
@@ -327,10 +334,25 @@ pack's NAMEDTEXT under a pack-specific `CAT_PK<number>_OWN<n>` key, which the
 category chooser displays. Internal names are `p<number>_OwnA`, `p<number>_OwnB`, …
 Imported categories use their source name when no translation is available.
 A manually created category still needs a name for the language being built.
-Own and Quiz World categories share the pack's limit of 99
+Own and Quiz World categories share the pack's limit of 499
 categories in the category base range. Own categories have not yet been checked
 in the game's category chooser with players; the buzzpack JSON export refuses
 them.
+
+Use **Also in → + Category** to list a question under additional subjects
+or subcategories. The editor keeps one question across translations. Each
+pack copy shares its speech ID, including for questions without narration.
+The game tracks these IDs across rounds and retries a repeated draw up to
+12 times, accepting replacements of the same media type. A round can still
+repeat a question when its available pool is small, even if the pack has
+unused questions elsewhere.
+
+Build an `.edat` pack in Studio to keep additional categories. The legacy
+buzzpack JSON export rejects questions with extra assignments. Each distinct
+assignment counts toward the limit of 99,998 question entries per pack.
+If an extra category is missing or belongs to another subject, the build
+stops. With skipping enabled, Studio excludes the whole question and reports
+the invalid assignment.
 
 ## Round plans
 
@@ -345,10 +367,26 @@ The four-player **Play a pack** menu uses the game's shared pack design
 instead of that embedded round list. Editing the list does not force a
 particular first round in this menu.
 
+Multiplayer plans support 11 round types for 2–4 players and 10 for 5–8
+(Pass the Bomb is unavailable in the latter). Each round can prefer text,
+pictures, music or video and reveal answers gradually over ten seconds.
+Keep at least one type selected. Rebuild and reinstall an older pack to
+include these settings. No additional launcher or mod installation is needed.
+After selecting a custom pack in the game, choose **2–4** or **5–8** players.
+The second option requires two connected buzzer receivers.
+
+Studio adds the nine built-in special rounds automatically to both multiplayer
+designs based on the question formats in each subject. Rebuild older mixed
+packs to add the selector. With five to eight players, Point Stealer and Virus
+use the coloured answer bars to select a rival. When more than four rivals
+remain, choose a pair first, then select one name. A single name selects
+that rival directly. Third-party round scripts stay on the four-player plan.
+
 ## Project format
 
 Save projects as `name.buzz.json`. The root has `format: "buzz-question-studio"`,
-`version: 2`, `pack`, and `questions`. Version 1 projects are read and migrated.
+`version`, `pack`, and `questions`. Studio reads versions 1 to 3 and writes
+version 3 when a project uses regional questions or shared media.
 Each question keeps its stable id, four
 answers in editor order, explicit zero-based `correct_index`, and unknown source
 metadata. Legacy JSON without `correct_index` defaults to answer zero.
@@ -377,6 +415,20 @@ content language is undoable. Category mappings are shared; the pack title (and
 description) is kept per language: renaming changes the edited language's title,
 and a language without its own title uses the current one until renamed.
 The interface language does not translate authored questions or change their data.
+
+For a multilingual quiz, add languages such as `pl` and `en-US`, then switch
+between them to enter each question and its answers. Use **Availability** in
+the question editor to include a question in specific versions. For example,
+choose only `pl` for a question about Wigilia. The question appears in the
+editor and pack exports for the selected versions. Studio keeps any existing
+translations when you change availability. **All versions** also covers
+languages added later.
+
+Attach a file and use **Shared media… → Use the current file in all versions**
+to share an image, video, music clip or recording for that question. A file
+attached in a specific language takes precedence over the shared file of
+the same type. The portable `.buzzproject` archive includes the shared files.
+Version 3 stores these settings in `included_languages` and `shared_media`.
 
 For Buzz archives, only the selected language is read; import the archive again
 with another language to merge it. Native folder codes (POL/ENG/FRE/GER/etc.) are
@@ -665,7 +717,7 @@ Keep ordinary single-correct text questions in each subject too: the opening
 round and the finale need them. To play these rounds, rebuild the pack in
 Question Studio and install it in a matching recomp build. In
 **Play a game → Quiz Pack game**, select your pack
-by name (not **Play all packs**) and join with two to four buzzers. Point
+by name (not **Play all packs**) and choose **2–4** or **5–8**. Point
 Builder comes first: ordinary questions there are expected. If every subject
 in the pack has multi-answer questions, round three is **All That Apply** and
 round four is **Stop the Clock** (**Zatrzymaj zegar** in Polish), using
@@ -683,12 +735,11 @@ deselect. When time runs out, each selected correct answer adds 100 points
 and each selected wrong answer subtracts 100. Unselected answers have no effect.
 Two correct choices and one wrong choice earn 100 points. A single wrong choice
 costs 100 points. In Point Stealer, press the
-red Buzz button while the correct picture is on screen. When asked whom to
-steal from, press the colour of the rival's lit podium on that same buzzer.
-If the native judgement selects a rival without awarding points, the
-built-in round transfers up to 300 points, limited to the rival's balance.
-The colours follow **studio seat order**, not scoreboard rank: blue, orange,
-green, yellow for seats one through four.
+red Buzz button while the correct picture is on screen. Choose a rival
+on the same buzzer. With up to four contestants the colours follow studio
+seat order. With five to eight, follow the names on the answer bars,
+selecting a pair first if necessary. The built-in transfer takes up to
+300 points from the rival's balance.
 
 **Quiz TV round presentation.** Under **Build pack → Advanced settings**, select
 your Quiz TV ISO or `PS3_GAME/USRDIR/GAME/GLOBALSCRIPTS.PAK` (you can also paste

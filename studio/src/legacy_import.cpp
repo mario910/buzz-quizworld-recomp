@@ -1,6 +1,7 @@
 #include "legacy_import.h"
 #include "buzz_import.h"
 #include "disc_image.h"
+#include "languages.h"
 #include "media_tools.h"
 #include "pack_format.h"
 #include "ps2_media.h"
@@ -662,7 +663,7 @@ Question makeQuestion(const QString &id, const QString &code, const QString &gam
         q.answers << a.trimmed();
     q.correct = 0; // These games store the correct answer first.
     q.difficulty = std::clamp(difficulty, 1, 3);
-    q.category = tr(category.name);
+    q.category = gameCategoryName(QString::fromUtf8(category.name), code);
     q.subjectId = category.subject;
     q.categoryId = category.category;
     q.extra["source_category_path"] = QJsonArray{q.category};

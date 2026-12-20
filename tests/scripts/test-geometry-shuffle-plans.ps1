@@ -4,7 +4,7 @@ Push-Location $projectRoot
 try {
     & .\toolenv\Scripts\python.exe tools/codegen/generate-geometry-native.py --shuffle-plans
     if($LASTEXITCODE){throw 'Geometry plan generation failed'}
-    $vsRoot=& 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -products '*' -property installationPath
+    $vsRoot=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $vsRoot 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
     $compilerDirectory=& .\toolenv\Scripts\python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     $compiler=Join-Path $compilerDirectory 'clang-cl.exe'

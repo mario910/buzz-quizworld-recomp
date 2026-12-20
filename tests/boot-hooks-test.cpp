@@ -38,8 +38,8 @@ bool buzz_frontend_route_call(ppu_context* c,uint32_t L,BuzzFrontendInclude targ
     c->gpr[3]=1;
     return true;
 }
-void buzz_frontend_after_include(ppu_context* c,uint32_t L,BuzzFrontendInclude target){
-    assert(c->gpr[3]==77&&L==1&&target==frontend_target);
+void buzz_frontend_apply_policy(ppu_context* c,uint32_t L,BuzzFrontendInclude target){
+    assert(c->gpr[3]==(target==BuzzFrontendInclude::registration?1:77)&&L==1&&target==frontend_target);
     ++frontend_applied;
 }
 static void environment(const char* name,const char* value) {
@@ -79,4 +79,15 @@ int main(){
     frontend_target=BuzzFrontendInclude::caption;
     c.gpr[3]=1;hooks.at(0x23D8A0)(&c);assert(c.gpr[3]==1&&frontend_applied==1);
     puts("PASS: frontend IncludeScript hook works independently of no-FMV/boot tracing and runs after original");
+    frontend_target=BuzzFrontendInclude::registration;
+    c.gpr[3]=1;hooks.at(0x23D8A0)(&c);assert(c.gpr[3]==77&&frontend_applied==2);
+    const int before=original_calls;
+    unsigned returns=0;
+    for(auto target : {BuzzFrontendInclude::consumed,BuzzFrontendInclude::one_result,BuzzFrontendInclude::two_results}){
+        frontend_target=target;
+        c.gpr[3]=1;hooks.at(0x23D8A0)(&c);
+        assert(c.gpr[3]==returns&&original_calls==before&&frontend_applied==2);
+        ++returns;
+    }
+    puts("PASS: registration precedes pack setup and internal messages bypass disk includes");
 }

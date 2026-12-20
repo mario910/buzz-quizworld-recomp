@@ -20,6 +20,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProgressBar>
@@ -82,6 +83,39 @@ class UiTest final : public QObject {
         QCOMPARE(QSettings().value("interfaceLanguage").toString(), chosen);
         QSettings().remove("interfaceLanguage");
     }
+    void editsRegionalAvailabilityFromTheQuestionEditor() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.setPackLanguage("en-US");
+        controller.setPackLanguage("pl");
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        window.show();
+        auto *availability = find<QPushButton>(window, "questionLanguages");
+        QVERIFY(availability && availability->isVisible());
+        QCOMPARE(availability->text(), QString("Availability: all versions"));
+        availability->click();
+        auto *dialog = find<QDialog>(window, "questionAvailabilityDialog");
+        QVERIFY(dialog && dialog->isVisible());
+        auto *all = dialog->findChild<QCheckBox *>();
+        auto *list = dialog->findChild<QListWidget *>();
+        QVERIFY(all && list);
+        QCOMPARE(list->count(), 2);
+        QVERIFY(!list->isEnabled());
+        all->setChecked(false);
+        QVERIFY(list->isEnabled());
+        for (auto *button : dialog->findChildren<QPushButton *>())
+            if (button->text() == "Save")
+                button->click();
+        QCOMPARE(availability->text(), QString("Availability: pl"));
+        controller.setPackLanguage("en-US");
+        QCOMPARE(controller.visibleCount(), 0);
+        controller.setPackLanguage("pl");
+        QCOMPARE(controller.visibleCount(), 1);
+        QVERIFY(availability->isVisible());
+    }
+
     void offersMediaUpscalingForLowResolutionQuestions() {
         Localization localization(nullptr, "en");
         StudioController controller;
@@ -147,6 +181,46 @@ class UiTest final : public QObject {
         QTRY_COMPARE(find<QPushButton>(*window.centralWidget(), "upscaleQuestionMedia")->text(),
                      QString("Medienqualität verbessern…"));
     }
+    void editsAdditionalCategoriesFromQuestionEditor() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        window.show();
+        auto *add = find<QPushButton>(window, "addAlsoInCategory");
+        QVERIFY(add && add->menu());
+        auto *menu = add->menu();
+        menu->aboutToShow();
+        QAction *choice = nullptr;
+        for (auto *root : menu->actions()) {
+            if (!root->menu())
+                continue;
+            for (auto *item : root->menu()->actions())
+                if (item->isEnabled()) {
+                    choice = item;
+                    break;
+                }
+            if (choice)
+                break;
+        }
+        QVERIFY(choice);
+        choice->trigger();
+        const auto pairs = controller.current()["also_in"].toList();
+        QCOMPARE(pairs.size(), 1);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QPushButton *remove = nullptr;
+        for (auto *button : window.findChildren<QPushButton *>())
+            if (button->text().endsWith(QStringLiteral("  ×"))) {
+                remove = button;
+                break;
+            }
+        QVERIFY(remove);
+        remove->click();
+        QVERIFY(controller.current()["also_in"].toList().isEmpty());
+        controller.undo();
+        QCOMPARE(controller.current()["also_in"].toList(), pairs);
+    }
     void editsIndependentRoundPlansAndSavesTheProject() {
         Localization localization(nullptr, "en");
         StudioController controller;
@@ -186,7 +260,19 @@ class UiTest final : public QObject {
         questionCount->setValue(7);
         type->setCurrentIndex(type->findData("OverTheEdgeChallenge"));
         QCOMPARE(questionCount->value(), 7);
+        auto *text = find<QCheckBox>(*dialog, "roundPlanText");
+        auto *gradual = find<QCheckBox>(*dialog, "roundPlanGradual");
+        QVERIFY(text && gradual && !text->isVisible());
         tabs->setCurrentIndex(1);
+        QCOMPARE(type->count(), 11);
+        list->setCurrentRow(1); // Pass the Bomb normally uses text only.
+        QVERIFY(text->isVisible() && text->isChecked());
+        text->click();
+        QVERIFY(text->isChecked());
+        gradual->click();
+        QVERIFY(list->currentItem()->text().contains("custom settings", Qt::CaseInsensitive));
+        gradual->click();
+        list->setCurrentRow(0);
         QCOMPARE(list->count(), 7);
         QTest::mouseClick(down, Qt::LeftButton);
         QCOMPARE(list->item(1)->text(), QString("Point Builder"));
@@ -533,7 +619,8 @@ class UiTest final : public QObject {
         auto *dialog = find<QDialog>(window, "projectLanguageDialog");
         QVERIFY(dialog);
         auto *combo = find<QComboBox>(*dialog, "projectLanguageCombo");
-        QCOMPARE(combo->count(), Localization::languages().size());
+        QCOMPARE(combo->count(), Localization::languages().size() + 1);
+        QVERIFY(combo->findData("en-US") >= 0);
         QCOMPARE(combo->currentData().toString(), QString("en"));
         dialog->accept();
         QTRY_VERIFY(!find<QDialog>(window, "projectLanguageDialog"));

@@ -418,6 +418,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 
 | Switch | Source default | Meaning / defining source |
 |---|---|---|
+| `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_SHELL_ONLY` | `OFF` | Build the Android launcher and runtime without a game workspace ([source](../port/CMakeLists.txt)) |
 | `PORT_REGIONAL_STUDIO` | `OFF` | Regional PPU translations include the studio dispatcher ([source](../port/CMakeLists.txt)) |
 | `BUZZ_ANDROID_SHADER_CONTEXT_CHECKS` | `OFF` | Run expensive SPIRV-Tools debug IR consistency checks ([source](../port/CMakeLists.txt)) |
@@ -435,7 +436,6 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `PORT_RTZ_RESULT_GUARD` | `OFF` | Experimental result classification instead of operand exponent checks; same exact lane repair ([source](../port/CMakeLists.txt)) |
 | `BUZZ_SPURS_DIRECT_INPUTS` | `${native_x86_geometry_default}` | Specialize staging for the image-41 geometry job ([source](../port/CMakeLists.txt)) |
 | `BUZZ_IMAGE39_NATIVE_REQUEST` | `OFF` | Use the hash-bound native descriptor-cache request driver ([source](../port/CMakeLists.txt)) |
-| `BUZZ_STANDALONE` | `OFF` | Build for the prepared distribution layout ([source](../port/CMakeLists.txt)) |
 | `BUZZ_DISC_COMPLETION` | `${disc_completion_default}` | Enable the validated original disc completion mode ([source](../port/CMakeLists.txt)) |
 | `PORT_GEOMETRY_HOST_NEON` | `OFF` | Use the native host SoA geometry pipeline on ARM64 ([source](../port/CMakeLists.txt)) |
 | `PORT_ANDROID_GEOMETRY_COMPARE` | `OFF` | Check ARM64 whole geometry jobs against their retained I/O shadow (slow diagnostic) ([source](../port/CMakeLists.txt)) |

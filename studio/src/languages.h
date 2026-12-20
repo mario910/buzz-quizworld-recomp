@@ -4,6 +4,8 @@
 #include <QVariantList>
 
 namespace studio {
+void initializeTranslations();
+QString gameCategoryName(const QString &source, const QString &language);
 QString languageCode(const QString &value);
 int mediaLanguageRank(const QString &requested, const QString &available);
 QStringList mediaLanguageFolders(const QString &requested);

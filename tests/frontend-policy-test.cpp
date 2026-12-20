@@ -24,7 +24,7 @@ uint8_t vm_read8(uint64_t a){assert(a<0x1000000);return vm_base[a];}
 uint32_t vm_read32(uint64_t a){assert(a+4<=0x1000000);return uint32_t(vm_base[a])<<24|uint32_t(vm_base[a+1])<<16|uint32_t(vm_base[a+2])<<8|vm_base[a+3];}
 }
 static void write32(uint32_t a,uint32_t n){for(int i=3;i>=0;--i){vm_base[a+i]=uint8_t(n);n>>=8;}}
-extern "C" void vm_write32(uint64_t a,uint32_t n){assert(a<0x1000000);write32(uint32_t(a),n);}
+extern "C" void vm_write32(uint64_t a,uint32_t n){assert(a+4<=0x1000000);write32(uint32_t(a),n);}
 static std::map<uint64_t,void(*)(ppu_context*)> hooks;
 extern "C" void ppu_register_function(uint64_t pc,void(*fn)(ppu_context*)){hooks[pc]=fn;}
 static int top=7,load_status=0,call_status=0,pushed=-1,calls=0;
@@ -33,23 +33,25 @@ void func_002C51E0(ppu_context* c){
     assert(c==g_active_ctx && c->gpr[3]==0x0bd9d0fe);
     c->gpr[3]=0x36000;
 }
+static int chunks;
 void func_0046B8F8(ppu_context* c){pushed=int(c->gpr[4]);}
 void func_0046B388(ppu_context* c){c->gpr[3]=top;}
 void func_0046B3A0(ppu_context* c){top=int(c->gpr[4]);}
 void func_0047CD10(ppu_context* c){
     assert(g_active_ctx==c);
     assert(c->gpr[4]+c->gpr[5]==c->gpr[6]);
+    if(chunks==1 && !strcmp(chunk_name,"@buzz-port/hide-psn-store"))
+        chunk_name="@buzz-port/rounds";
+    ++chunks;
     assert(!strcmp(reinterpret_cast<char*>(vm_base+c->gpr[6]),chunk_name));
     const std::string_view source(reinterpret_cast<char*>(vm_base+c->gpr[4]), c->gpr[5]);
     if(!strcmp(chunk_name,"@buzz-port/hide-psn-store")){
         assert(source.find("ShouldAllowAccessToDLC")!=std::string_view::npos);
-        assert(source.find("GAMEPLAN_BUZZ_QTV_")!=std::string_view::npos);
-    }else if (!strcmp(chunk_name,"@buzz-port/pack-design")){
-        assert(source.find("GAMEPLAN_BUZZ_QTV_")!=std::string_view::npos);
-        assert(source.find("ShouldAllowAccessToDLC")==std::string_view::npos);
     }else if (!strcmp(chunk_name,"@buzz-port/round-packages")){
         assert(source.find("Generated/BuzzRoutes")!=std::string_view::npos);
         assert(source.find("GetCurrentRoundPackageInfo = route")!=std::string_view::npos);
+    }else if(!strcmp(chunk_name,"@buzz-port/rounds")){
+        assert(source.find("GetRoundQuestionPlanScriptName")!=std::string_view::npos);
     }else{
         assert(source.find("MainMenu_BuzzerTest_TooManyBuzzers")!=std::string_view::npos);
         assert(source.find("MainMenu_BuzzerTest_Instructions")!=std::string_view::npos);
@@ -85,12 +87,12 @@ int main(){
     using Target=BuzzFrontendInclude;
     _putenv_s("BUZZ_OFFLINE","0");_putenv_s("BUZZ_HIDE_PSN_STORE","0");
     buzz_register_frontend_policy();assert(hooks.empty()&&buzz_frontend_needs_include());
-    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::pack_design);
+    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::menu);
     assert(select_include("BuzzerTest")==Target::buzzer_test);
     _putenv_s("BUZZ_OFFLINE","1");_putenv_s("BUZZ_HIDE_PSN_STORE","1");
     buzz_register_frontend_policy();assert(hooks.count(0x12b760)&&buzz_frontend_needs_include());
     ppu_context c{};c.gpr[3]=0x10000;hooks.at(0x12b760)(&c);assert(c.gpr[3]==1&&pushed==0);
-    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::store);
+    assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::menu);
     assert(select_include("Global/SCRIPTS/BuzzerTest.clu")==Target::buzzer_test);
     assert(select_include("InitNetworkConnection")==Target::none);
     assert(select_include("RoundPackageFunctions")==Target::round_packages);
@@ -241,18 +243,41 @@ int main(){
     route(0x60000,Target::remember,"pack0150/q","");
     assert(route(0x50000,Target::recall,"pack0150/q","")==3);
     assert(resolve("BuzzPointStealerRoundStart.clu",0xffff,6,0)==0xffff);
-    for(auto target : {Target::store, Target::buzzer_test, Target::round_packages, Target::pack_design}){
-        chunk_name=target==Target::round_packages ? "@buzz-port/round-packages" :
-                   target==Target::pack_design ? "@buzz-port/pack-design" :
-                   target==Target::store ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
+    for(auto target : {Target::menu, Target::buzzer_test}){
         for(int mode=0;mode<3;++mode){
+            chunks=0;
+            chunk_name=target==Target::menu ? "@buzz-port/hide-psn-store" : "@buzz-port/buzzer-test-exit";
             c={};for(unsigned r=0;r<32;++r)c.gpr[r]=r+1;c.lr=0x1234;const auto before=c;
             load_status=mode==1?3:0;call_status=mode==2?2:0;top=7;calls=0;
             ppu_context previous{};g_active_ctx=&previous;
-            buzz_frontend_after_include(&c,0x10000,target);
-            assert(top==7&&!memcmp(&before,&c,sizeof c)&&g_active_ctx==&previous&&calls==(mode==1?0:1));
+            buzz_frontend_apply_policy(&c,0x10000,target);
+            assert(top==7&&!memcmp(&before,&c,sizeof c)&&g_active_ctx==&previous&&calls==(mode==1?0:chunks)&&chunks==(target==Target::menu?2:1));
         }
     }
+    assert(select_include("Generated/RoundSetup")==Target::registration);
+    assert(select_include("QuizSupportCode_Rounds")==Target::questions);
+    assert(select_include("AnswerBarSupport")==Target::rounds);
+    assert(select_include("NaviSliderMenu/Menus/MenuBranch_Home.clu")==Target::rounds);
+    const auto message=[&](const char* path,int argc=1){
+        write32(0x10008,0x20000+argc*8);
+        write32(0x20000,0x30000);write32(0x20004,4);
+        return select_include(path);
+    };
+    write32(0x20008,0x41880000);write32(0x2000c,3); // flags 17
+    write32(0x20010,0x40400000);write32(0x20014,3); // three questions
+    assert(message("@buzz/add/p103PackGame4p/1/FastestFingerFirst",3)==Target::consumed);
+    assert(message("@buzz/start/p103PackGame4p")==Target::consumed);
+    assert(message("@buzz/round/1/fastestfingerfirst",2)==Target::two_results);
+    assert(vm_read32(0x20000)==0x41880000&&vm_read32(0x20008)==0x40400000);
+    assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0);
+    assert(message("@buzz/seen/6010300002")==Target::one_result&&vm_read32(0x20000)==0);
+    assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0x3f800000);
+    assert(message("@buzz/reset")==Target::consumed);
+    assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0);
+    assert(message("@buzz/start/p104PackGame4p")==Target::consumed);
+    assert(message("@buzz/round/1/fastestfingerfirst",2)==Target::two_results);
+    assert(vm_read32(0x20000)==0&&vm_read32(0x20008)==0);
+    puts("PASS: pack registration, launch, round lookup, duplicate detection and replay reset");
     hooks.clear();write32(0x83f008,0);buzz_register_frontend_policy();assert(hooks.empty()&&!buzz_frontend_needs_include());
     VirtualFree(vm_base,0,MEM_RELEASE);vm_base=nullptr;
     puts("PASS: frontend options/version guard, offline boolean ABI, script selection, context/stack/error preservation");

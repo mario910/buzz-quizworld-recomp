@@ -77,30 +77,39 @@ local function collect(rank, limit)
   return players
 end
 
+local chooseRival
 local function stealPoints(thief)
   if not thief then return end
   if not PointStealer then IncludeScript('QuizSupportCode_PointStealer') end
   SetActiveContestantIndex(thief)
   DisableTauntingForAllContestants()
-  -- Native judgement transfers the points. Use QW's choice UI but not
-  -- its full Mix-round results choreography on the Quiz TV scene.
-  PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
-  PointStealer.DisplayQuestionBarWithPointStealingText(thief)
-  -- QW binds the four buttons to seats, including any empty slots.
-  local seats={'-','-','-','-'}
-  for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
-    local seat=GetContestantSeatIndex(i)
-    if i~=thief and not HasContestantLeftGame(i) and seat>=1 and seat<=4 then
-      seats[seat]=GetContestantName(i)
-    end
-  end
-  AnswerBarSupport.PrepareAnswerBarsWithTextString(seats)
-  AnswerBarSupport.PresentCustomAnswers(0.2,4)
   local before = GetContestantTotalPointsForGame(thief)
-  PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
-  local target = GetActiveContestantIndex()
-  AnswerBarSupport.WithdrawCustomAnswers(0.25,4)
-  PointStealer.HideQuestionBarWithPointStealingText()
+  local target
+  local wide=GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()>4
+  if wide then
+    -- The retail steal judgement addresses only four floor lights.
+    local prompt=Names.GetContestantSpecificText(thief,'BuzzPS3PointStealChooseSteal')
+    target=chooseRival(thief,prompt)
+  else
+    -- Native judgement transfers the points. Use QW's choice UI but not
+    -- its full Mix-round results choreography on the Quiz TV scene.
+    PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
+    PointStealer.DisplayQuestionBarWithPointStealingText(thief)
+    -- QW binds the four buttons to seats, including any empty slots.
+    local seats={'-','-','-','-'}
+    for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+      local seat=GetContestantSeatIndex(i)
+      if i~=thief and not HasContestantLeftGame(i) and seat>=1 and seat<=4 then
+        seats[seat]=GetContestantName(i)
+      end
+    end
+    AnswerBarSupport.PrepareAnswerBarsWithTextString(seats)
+    AnswerBarSupport.PresentCustomAnswers(0.2,4)
+    PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
+    target = GetActiveContestantIndex()
+    AnswerBarSupport.WithdrawCustomAnswers(0.25,4)
+    PointStealer.HideQuestionBarWithPointStealingText()
+  end
   -- The picture buzzer bypasses Mix's answer judgement. In that case
   -- selecting a victim changes the active player but awards no points.
   if target and target > 0 and target ~= thief and not HasContestantLeftGame(target) then
@@ -112,14 +121,25 @@ local function stealPoints(thief)
         SetContestantIterationScore(thief,amount)
       end
     end
-    if GetContestantIterationScore(thief) > 0 then
-      UI_AvatarInterface.DoStealingSequence(thief,target)
+    local gain=GetContestantIterationScore(thief)
+    if gain>0 then
+      if wide then
+        -- The Mix transfer choreography references 4P-only models.
+        UI_AvatarInterface.DoBuzzingFlipOn(target,gain,'-')
+        UI_AvatarInterface.DoBuzzingFlipOn(thief,gain,'+')
+        WaitSeconds(2)
+        closePanel(target)
+        closePanel(thief)
+        WaitSeconds(0.35)
+      else
+        UI_AvatarInterface.DoStealingSequence(thief,target)
+      end
     end
   end
   UI_AvatarInterface.SynchronizeAllScores()
   UI_AvatarInterface.UpdateRankings()
   for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
-    if i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
+    if not wide and i ~= thief then PointStealer.turnOffSpecificRiserFloor(i) end
   end
   EnableTauntingForAllContestants()
 end
@@ -339,7 +359,7 @@ local function travel(place,automatic)
   WaitSeconds(0.35)
 end
 local function choose(id,options,header)
-  presentCard(GetContestantName(id)..'   '..header,options)
+  presentCard(header,options)
   if location then
     -- The PS2 prompts address player numbers. Quiz World centres the
     -- contestants on stage (seats 2 and 3 for players 1 and 2).
@@ -509,7 +529,7 @@ local function choiceTurn()
   if not world then UI_AvatarInterface.DoBuzzingFlipOn(id,pot+200,'+') end
   -- The shuffled deck supplies the opening stop and the next one after
   -- an all-wrong card. Only the fastest correct player earns a choice.
-  local k=id and #places>1 and choose(id,places,titleText) or 1
+  local k=id and #places>1 and choose(id,places,GetContestantName(id)..'   '..titleText) or 1
   local place=places[k]
   local q=table.remove(deck,indices[place])
   if world then travel(place,automaticPrompt) end
@@ -537,16 +557,40 @@ local function frameAt(base,n)
   Video.SetNextFrame(0,base+n)
   Wait.ForVideoFrameToBeShown(base+n)
 end
+-- Use native answer bars at both levels. Five to seven opponents fit
+-- into at most four pairs. Keep contestant IDs separate from seat/rank.
+chooseRival=function(giver,header)
+  local targets={}
+  for _,id in ipairs(roster()) do
+    if id~=giver then table.insert(targets,id) end
+  end
+  if #targets>4 then
+    local groups={}
+    for i=1,#targets,2 do
+      local name=GetContestantName(targets[i])
+      if targets[i+1] then name=name..' / '..GetContestantName(targets[i+1]) end
+      table.insert(groups,name)
+    end
+    local first=choose(giver,groups,header)*2-1
+    targets={targets[first],targets[first+1]}
+  end
+  if HasContestantLeftGame(giver) then return end
+  local names,active={},{}
+  for _,id in ipairs(targets) do
+    if not HasContestantLeftGame(id) then
+      table.insert(names,GetContestantName(id))
+      table.insert(active,id)
+    end
+  end
+  local id=active[#active>1 and choose(giver,names,header) or 1]
+  if id and not HasContestantLeftGame(id) and not HasContestantLeftGame(giver) then return id end
+end
 local function chooseVirusTarget()
   local ids=roster()
   local giver=pilot or ids[1]
   if not giver or HasContestantLeftGame(giver) then giver=ids[1] end
   if not giver then return end
-  local targets,names={},{}
-  for _,i in ipairs(ids) do
-    if i~=giver then table.insert(targets,i);table.insert(names,GetContestantName(i)) end
-  end
-  local id=#targets>1 and targets[choose(giver,names,titleText)] or targets[1] or giver
+  local id=chooseRival(giver,GetContestantName(giver)..'   '..titleText) or giver
   pilot=id
   return id
 end

@@ -236,6 +236,18 @@
             <translation>Potrebne su četiri slike odgovora.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Pitanje %1: neispravno polje also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Izvoz u buzzpack ne podržava dodatne kategorije. Izradite paket .edat u Studiju.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Neispravan popis jezika pitanja.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Pitanja bez kategorije igre: %1. Nedostaje izvorni naziv ili nema mjesta za još kategorija.</translation>
@@ -380,8 +392,8 @@
             <translation>Kategorija bez naziva</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Projekt može imati najviše 99 vlastitih kategorija.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Projekt može imati najviše 499 vlastitih kategorija.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -879,6 +891,98 @@
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Označite sve točne odgovore</translation>
+        </message>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>vlastite postavke</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Odgovori se postupno ispisuju 10 sekundi, a igrači već mogu odgovarati.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Postupni odgovori</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Slike</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Tekst</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Vrste pitanja koje ova runda može postaviti. Zadano kao u igri.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Pitanja u rundi</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Ukloni pitanje iz ove kategorije</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Dodaj pitanje i u drugu kategoriju.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategorija</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Također u</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Dostupnost pitanja</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Dijeljeni mediji…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Upotrijebi trenutnu datoteku u svim verzijama</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Ukloni dijeljenu datoteku „%1”</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Dostupnost: sve verzije</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Dostupnost: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (dijeljena datoteka)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Sve verzije, uključujući buduće</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -1817,8 +1921,8 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <translation>Svaka kategorija treba naziv na jeziku koji se uređuje (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Paket može imati najviše 99 vlastitih kategorija.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Paket može imati najviše 499 vlastitih kategorija.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1994,6 +2098,14 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>Odabrani primjerak igre Buzz! Quiz TV ne sadrži skripte za rundu Point Stealer.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Neispravna dodatna kategorija %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Paket sadrži previše pitanja.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2863,6 +2975,14 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Dostupnost pitanja</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Dijeljeni mediji</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

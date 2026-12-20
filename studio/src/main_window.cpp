@@ -14,6 +14,7 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <tuple>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -78,7 +79,9 @@ QString roundTypeLabel(const QString &type) {
         {"OverTheEdgeChallenge", "Na krawędzi"}, {"PointBuilder", "Zdobywanie punktów"},
         {"PassTheBomb", "Podaj bombę"}, {"FastestFingerFirst", "Kto pierwszy"},
         {"PieFight", "Bitwa na torty"}, {"PointStealerMix", "Kradzież punktów"},
-        {"BetIt", "Obstawianie"}, {"FinalCountdown", "Odliczanie finałowe"}};
+        {"BetIt", "Obstawianie"}, {"FinalCountdown", "Odliczanie finałowe"},
+        {"Eliminator", "Eliminator"}, {"OnTheSpot", "Na gorącym uczynku"},
+        {"BoilingPoint", "Temperatura wrzenia"}};
     const auto label = labels.value(type);
     return label ? T(label) : type;
 }
@@ -676,7 +679,7 @@ QWidget *MainWindow::buildHeader() {
     auto *recover = menu->addAction(T("Odzyskaj autozapis"), this, [this] { guard([this] { studio.recover(); }); });
     menu->addAction(T("O aplikacji"), this, &MainWindow::showAbout);
     connect(menu, &QMenu::aboutToShow, this, [this, buildItem, recover, recoverMedia] {
-        buildItem->setEnabled(studio.totalCount() > 0);
+        buildItem->setEnabled(studio.languageCount() > 0);
         recover->setEnabled(studio.recoveryAvailable());
         recoverMedia->setEnabled(studio.totalCount() > 0);
     });
@@ -924,6 +927,10 @@ QWidget *MainWindow::buildEditor() {
     top->addWidget(duplicate);
     top->addWidget(remove);
     form->addLayout(top);
+    auto *availability = button({});
+    availability->setObjectName("questionLanguages");
+    connect(availability, &QPushButton::clicked, this, &MainWindow::openQuestionLanguages);
+    form->addWidget(availability);
     form->addWidget(label(T("TREŚĆ PYTANIA"), "caption"));
     questionText = new QPlainTextEdit;
     questionText->setObjectName("questionText");
@@ -997,6 +1004,62 @@ QWidget *MainWindow::buildEditor() {
             studio.updateCurrent({{"explanation", factExplanation->text()}});
     });
     form->addWidget(factExplanation);
+
+    auto *alsoInRow = new QWidget;
+    alsoInRow->setObjectName("alsoInRow");
+    auto *alsoRow = new QHBoxLayout(alsoInRow);
+    alsoRow->setContentsMargins(0, 0, 0, 0);
+    alsoRow->setSpacing(6);
+    alsoRow->addWidget(label(T("Również w"), "small"));
+    auto *alsoInAdd = button(T("+ Kategoria"));
+    alsoInAdd->setObjectName("addAlsoInCategory");
+    alsoInAdd->setToolTip(T("Dodaj pytanie także do innej kategorii."));
+    auto *alsoMenu = new QMenu(alsoInAdd);
+    alsoInAdd->setMenu(alsoMenu);
+    connect(alsoMenu, &QMenu::aboutToShow, this, [this, alsoMenu] {
+        alsoMenu->clear();
+        const auto q = current();
+        const auto own = studio.packCategories();
+        QSet<QPair<int, int>> taken{qMakePair(q["subject"].toInt(), q["category"].toInt())};
+        const auto existing = q["also_in"].toList();
+        for (const auto &value : existing) {
+            const auto pair = value.toMap();
+            taken.insert(qMakePair(pair["subject"].toInt(), pair["category"].toInt()));
+        }
+        QVector<QPair<int, QString>> subjectList;
+        for (const auto &subject : subjects)
+            subjectList << qMakePair(subject.id, T(subject.name));
+        for (const auto &value : own)
+            if (!value.toMap()["parent"].toInt())
+                subjectList << qMakePair(value.toMap()["id"].toInt(), value.toMap()["name"].toString());
+        for (const auto &[subject, subjectName] : subjectList) {
+            QVector<QPair<int, QString>> children;
+            for (const auto &[id, name] : subcategories(subject))
+                children << qMakePair(id, T(name));
+            for (const auto &value : own)
+                if (value.toMap()["parent"].toInt() == subject)
+                    children << qMakePair(value.toMap()["id"].toInt(), value.toMap()["name"].toString());
+            if (children.isEmpty())
+                continue;
+            auto *menu = alsoMenu->addMenu(subjectName);
+            for (const auto &[child, childName] : children) {
+                auto *action = menu->addAction(childName);
+                action->setEnabled(!taken.contains(qMakePair(subject, child)));
+                connect(action, &QAction::triggered, this, [this, existing, subject, child] {
+                    commitEdits();
+                    auto list = existing;
+                    list << QVariantMap{{"subject", subject}, {"category", child}};
+                    studio.updateCurrent({{"also_in", list}});
+                });
+            }
+        }
+    });
+    alsoRow->addWidget(alsoInAdd);
+    alsoRow->addStretch(1);
+    form->addWidget(alsoInRow);
+    alsoInList = new QVBoxLayout;
+    alsoInList->setSpacing(4);
+    form->addLayout(alsoInList);
     auto *answersHead = new QHBoxLayout;
     answersHead->addWidget(label(T("ODPOWIEDZI"), "caption"), 1);
     answerHint = label({}, "faint");
@@ -1070,6 +1133,29 @@ QWidget *MainWindow::buildEditor() {
     }
     form->addWidget(divider());
     form->addWidget(label(T("MEDIA"), "caption"));
+    auto *shared = button(T("Współdzielone multimedia…"));
+    shared->setObjectName("sharedMedia");
+    connect(shared, &QPushButton::clicked, this, [this, shared] {
+        commitEdits();
+        const auto q = current();
+        const auto localMedia = q["localMedia"].toMap();
+        const auto sharedMedia = q["shared_media"].toMap();
+        QMenu menu(this);
+        const QPair<QString, QString> fields[] = {{"image", T("OBRAZ")}, {"video", T("WIDEO")},
+                                                  {"music", T("Muzyka")}, {"speech", T("Lektor pytania")}};
+        for (const auto &[field, name] : fields) {
+            auto *asset = menu.addMenu(name);
+            auto *share = asset->addAction(T("Użyj bieżącego pliku we wszystkich wersjach"), this,
+                                           [this, field] { studio.setSharedMedia(field, true); });
+            share->setEnabled(localMedia.contains(field));
+            const auto path = sharedMedia.value(field).toString();
+            if (!path.isEmpty())
+                asset->addAction(T("Usuń wspólny plik „%1”").arg(fileName(path)), this,
+                                 [this, field] { studio.setSharedMedia(field, false); });
+        }
+        menu.exec(shared->mapToGlobal(QPoint(0, shared->height())));
+    });
+    form->addWidget(shared);
     auto *imageRow = new QHBoxLayout;
     imageRow->setSpacing(12);
     imageButton = new QPushButton;
@@ -1336,7 +1422,7 @@ void MainWindow::refreshContent() {
 #else
                          "Linux");
 #endif
-    const int counts[] = {studio.totalCount(), studio.imageCount(), studio.musicCount(), studio.audioCount(), -1};
+    const int counts[] = {studio.languageCount(), studio.imageCount(), studio.musicCount(), studio.audioCount(), -1};
     for (int i = 0; i < filterButtons.size(); ++i)
         if (auto *count = filterButtons[i]->findChild<QLabel *>("count"))
             count->setText(counts[i] >= 0 ? QString::number(counts[i]) : QString());
@@ -1369,7 +1455,7 @@ void MainWindow::refreshContent() {
         recoverMediaButton->setText(studio.hasRecoverableSourceMedia() ? T("Odzyskaj media z gry")
                                                                       : T("Pytania wymagające mediów"));
     mediaSetupButton->setVisible(studio.totalCount() > 0);
-    buildButton->setEnabled(!studio.busy() && studio.totalCount() > 0);
+    buildButton->setEnabled(!studio.busy() && studio.languageCount() > 0);
     refreshFilterButtons();
     refreshHistory();
 }
@@ -1454,6 +1540,34 @@ void MainWindow::refreshSelection() {
     fillCategoryChildren(subCombo, q["subject"].toInt(), own);
     subCombo->setPlaceholderText(T("Zachowaj kategorię źródłową"));
     subCombo->setCurrentIndex(subCombo->findData(q["category"].toInt()));
+    while (auto *item = alsoInList->takeAt(0)) {
+        if (auto *widget = item->widget())
+            widget->deleteLater();
+        delete item;
+    }
+    {
+        const auto categoryText = [&own](int id) {
+            for (const auto &value : own)
+                if (value.toMap()["id"].toInt() == id)
+                    return value.toMap()["name"].toString();
+            return T(studio::categoryName(id).toUtf8().constData());
+        };
+        const auto pairs = q["also_in"].toList();
+        for (int i = 0; i < pairs.size(); ++i) {
+            const auto pair = pairs[i].toMap();
+            auto *chip = button(categoryText(pair["subject"].toInt()) + QStringLiteral(" › ") +
+                                    categoryText(pair["category"].toInt()) + QStringLiteral("  ×"),
+                                "quiet");
+            chip->setToolTip(T("Usuń pytanie z tej kategorii"));
+            connect(chip, &QPushButton::clicked, this, [this, pairs, i] {
+                commitEdits();
+                auto list = pairs;
+                list.removeAt(i);
+                studio.updateCurrent({{"also_in", list}});
+            });
+            alsoInList->addWidget(chip);
+        }
+    }
     auto problems = q["problems"].toStringList();
     const bool canRecoverVideo = q["canRecoverVideo"].toBool();
     if (canRecoverVideo) {
@@ -1474,8 +1588,17 @@ void MainWindow::refreshSelection() {
             rounds << round;
     }
     sourceText->setToolTip(rounds.join('\n'));
+    const auto included = q["included_languages"].toStringList();
+    if (auto *availability = questionText->parentWidget()->findChild<QPushButton *>("questionLanguages"))
+        availability->setText(included.isEmpty() ? T("Dostępność: wszystkie wersje")
+                                                  : T("Dostępność: %1").arg(included.join(", ")));
+    const auto localMedia = q["localMedia"].toMap();
+    const auto mediaLabel = [&](const char *field) {
+        const auto name = fileName(q.value(field).toString());
+        return localMedia.contains(field) ? name : T("%1 (wspólny plik)").arg(name);
+    };
     const auto image = q["image"].toString();
-    imageName->setText(image.isEmpty() ? T("Brak obrazu") : fileName(image));
+    imageName->setText(image.isEmpty() ? T("Brak obrazu") : mediaLabel("image"));
     imageName->setToolTip(image);
     QImageReader reader(image);
     reader.setAutoTransform(true);
@@ -1484,19 +1607,19 @@ void MainWindow::refreshSelection() {
     imageButton->setText(picture.isNull() ? T("+ obrazek") : QString());
     if (auto *change = imageButton->parentWidget()->findChild<QPushButton *>("imageChange"))
         change->setText(image.isEmpty() ? T("Dodaj obrazek") : T("Zmień obrazek"));
-    imageRemove->setVisible(!image.isEmpty());
+    imageRemove->setVisible(localMedia.contains("image"));
     const auto speech = q["speech"].toString();
     const bool canRecoverNarration = q["canRecoverNarration"].toBool();
     speechName->setText(canRecoverNarration ? QString() :
-                        speech.isEmpty() ? T("Brak nagrania lektora") : fileName(speech));
+                        speech.isEmpty() ? T("Brak nagrania lektora") : mediaLabel("speech"));
     speechName->setToolTip(speech);
     speechPlay->setVisible(!speech.isEmpty() || canRecoverNarration);
-    speechRemove->setVisible(!speech.isEmpty());
+    speechRemove->setVisible(localMedia.contains("speech"));
     const auto video = q["video"].toString();
-    videoName->setText(canRecoverVideo ? T("WIDEO") : video.isEmpty() ? T("Brak filmu") : fileName(video));
+    videoName->setText(canRecoverVideo ? T("WIDEO") : video.isEmpty() ? T("Brak filmu") : mediaLabel("video"));
     videoName->setToolTip(video);
     videoPlay->setVisible(!video.isEmpty() || canRecoverVideo);
-    videoRemove->setVisible(!video.isEmpty());
+    videoRemove->setVisible(localMedia.contains("video"));
     mediaUpscaleRow->setVisible(!picture.isNull() || !video.isEmpty());
     imageResolution = picture.size();
     const auto probe = video.isEmpty() ? QString() : studio::mediaProbeExecutable(studio::configuredMediaFfmpeg());
@@ -1554,7 +1677,7 @@ void MainWindow::refreshBusy() {
     for (auto *b : busyDisabled)
         b->setEnabled(!busy);
     mediaSetupButton->setEnabled(!busy);
-    buildButton->setEnabled(!busy && studio.totalCount() > 0);
+    buildButton->setEnabled(!busy && studio.languageCount() > 0);
     editorPages->setEnabled(!busy);
     refreshHistory();
 }
@@ -2178,6 +2301,55 @@ void MainWindow::showImportLanguages(const QVariantList &choices, const QString 
     showDialog(dialog);
 }
 
+void MainWindow::openQuestionLanguages() {
+    commitEdits();
+    const auto question = current();
+    if (!question.contains("id"))
+        return;
+    const auto included = question["included_languages"].toStringList();
+    auto *dialog = new QDialog(this);
+    dialog->setWindowTitle(T("Dostępność pytania"));
+    dialog->setObjectName("questionAvailabilityDialog");
+    auto *layout = new QVBoxLayout(dialog);
+    auto *all = new QCheckBox(T("Wszystkie wersje, także dodane w przyszłości"));
+    all->setChecked(included.isEmpty());
+    layout->addWidget(all);
+    auto *languages = new QListWidget;
+    for (const auto &value : studio.projectLanguages()) {
+        const auto choice = value.toMap();
+        const auto code = choice["code"].toString();
+        auto *item = new QListWidgetItem(choice["name"].toString(), languages);
+        item->setData(Qt::UserRole, code);
+        item->setCheckState(included.contains(code) || (included.isEmpty() && code == studio.packLanguage())
+                                ? Qt::Checked : Qt::Unchecked);
+    }
+    layout->addWidget(languages);
+    auto *buttons = new QDialogButtonBox;
+    auto *save = buttons->addButton(T("Zapisz"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(T("Anuluj"), QDialogButtonBox::RejectRole);
+    layout->addWidget(buttons);
+    const auto checked = [languages] {
+        QStringList codes;
+        for (int i = 0; i < languages->count(); ++i)
+            if (const auto *item = languages->item(i); item->checkState() == Qt::Checked)
+                codes << item->data(Qt::UserRole).toString();
+        return codes;
+    };
+    const auto refresh = [=] {
+        languages->setEnabled(!all->isChecked());
+        save->setEnabled(all->isChecked() || !checked().isEmpty());
+    };
+    connect(all, &QCheckBox::toggled, dialog, refresh);
+    connect(languages, &QListWidget::itemChanged, dialog, refresh);
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, dialog, [=] {
+        studio.setQuestionLanguages(all->isChecked() ? QStringList() : checked());
+        dialog->accept();
+    });
+    refresh();
+    showDialog(dialog);
+}
+
 void MainWindow::openProjectLanguages() {
     commitEdits();
     auto *dialog = new QDialog(this);
@@ -2472,8 +2644,8 @@ void MainWindow::openPackCategories() {
                 subsList << QVariantMap{{"id", sub->data(0, Qt::UserRole)}, {"parent", id}, {"names", names(sub)}};
             }
         }
-        if (subjectsList.size() + subsList.size() > 99)
-            return showError(T("Paczka może mieć najwyżej 99 kategorii własnych."));
+        if (subjectsList.size() + subsList.size() > studio::maxPackCategories)
+            return showError(T("Paczka może mieć najwyżej 499 kategorii własnych."));
         studio.setPackCategories(subjectsList + subsList);
         dialog->accept();
     });
@@ -2531,6 +2703,31 @@ void MainWindow::openRoundPlans() {
     fields->addRow(T("Typ rundy"), type);
     fields->addRow(T("Liczba pytań"), questionCount);
     layout->addLayout(fields);
+    auto *settingsBox = new QWidget;
+    settingsBox->setObjectName("roundPlanSettings");
+    auto *settingsRow = new QHBoxLayout(settingsBox);
+    settingsRow->setContentsMargins(0, 0, 0, 0);
+    auto *kindsLabel = label(T("Pytania w rundzie"), "muted");
+    kindsLabel->setToolTip(T("Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze."));
+    settingsRow->addWidget(kindsLabel);
+    QList<QPair<QCheckBox *, int>> settingBoxes;
+    for (const auto &[text, flag, name] :
+         {std::tuple{T("Tekst"), int(studio::RoundText), "roundPlanText"},
+          std::tuple{T("Obrazki"), int(studio::RoundPicture), "roundPlanPicture"},
+          std::tuple{T("Muzyka"), int(studio::RoundMusic), "roundPlanMusic"},
+          std::tuple{T("Wideo"), int(studio::RoundVideo), "roundPlanVideo"},
+          std::tuple{T("Stopniowe odpowiedzi"), int(studio::RoundGradual), "roundPlanGradual"}}) {
+        auto *box = new QCheckBox(text);
+        box->setObjectName(name);
+        if (flag == studio::RoundGradual) {
+            settingsRow->addSpacing(16);
+            box->setToolTip(T("Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać."));
+        }
+        settingsRow->addWidget(box);
+        settingBoxes << qMakePair(box, flag);
+    }
+    settingsRow->addStretch();
+    layout->addWidget(settingsBox);
     auto *buttons = new QDialogButtonBox;
     auto *reset = buttons->addButton(T("Przywróć domyślne"), QDialogButtonBox::ResetRole);
     reset->setObjectName("roundPlanReset");
@@ -2543,7 +2740,10 @@ void MainWindow::openRoundPlans() {
     const auto mode = [modes] { return modes->tabData(modes->currentIndex()).toString(); };
     const auto roundLabel = [](const studio::RoundPlanEntry &round) {
         const auto label = roundTypeLabel(round.type);
-        return round.questionCount == 0 ? label : QStringLiteral("%1 (%L2)").arg(label).arg(round.questionCount);
+        auto text = round.questionCount == 0 ? label : QStringLiteral("%1 (%L2)").arg(label).arg(round.questionCount);
+        if (studio::roundSettings(round) != studio::defaultRoundSettings(round.type))
+            text += QStringLiteral(" · ") + T("własne ustawienia");
+        return text;
     };
     const auto updateReset = [=] {
         reset->setEnabled(plans->value(mode()) != studio::defaultRoundPlans().value(mode()));
@@ -2556,6 +2756,13 @@ void MainWindow::openRoundPlans() {
         type->setCurrentIndex(type->findData(round.type));
         questionCount->setEnabled(row >= 0);
         questionCount->setValue(round.questionCount);
+        settingsBox->setVisible(mode() != "1p");
+        const int settings = studio::roundSettings(round);
+        for (const auto &[box, flag] : settingBoxes) {
+            const QSignalBlocker changing(box);
+            box->setEnabled(row >= 0);
+            box->setChecked(row >= 0 && (settings & flag));
+        }
         remove->setEnabled(row >= 0 && list->count() > 1);
         up->setEnabled(row > 0);
         down->setEnabled(row >= 0 && row + 1 < list->count());
@@ -2600,8 +2807,9 @@ void MainWindow::openRoundPlans() {
         if (row >= 0 && index >= 0) {
             auto &round = (*plans)[mode()][row];
             round.type = type->itemData(index).toString();
+            round.settings = -1; // the new round type's own settings
             list->item(row)->setText(roundLabel(round));
-            updateReset();
+            updateSelection();
         }
     });
     connect(questionCount, &QSpinBox::valueChanged, dialog, [=](int count) {
@@ -2613,6 +2821,23 @@ void MainWindow::openRoundPlans() {
             updateReset();
         }
     });
+    for (const auto &[box, flag] : settingBoxes)
+        connect(box, &QCheckBox::toggled, dialog, [=, box = box, flag = flag](bool on) {
+            const int row = list->currentRow();
+            if (row < 0)
+                return;
+            auto &round = (*plans)[mode()][row];
+            auto settings = studio::roundSettings(round);
+            settings = on ? settings | flag : settings & ~flag;
+            if (!(settings & studio::roundQuestionKinds)) { // at least one kind of question
+                const QSignalBlocker changing(box);
+                box->setChecked(true);
+                return;
+            }
+            round.settings = settings;
+            list->item(row)->setText(roundLabel(round));
+            updateReset();
+        });
     const auto move = [=](int offset) {
         const int row = list->currentRow(), destination = row + offset;
         if (row < 0 || destination < 0 || destination >= list->count())
@@ -3229,7 +3454,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
 
 void MainWindow::openBuild() {
     commitEdits();
-    if (studio.busy() || studio.totalCount() == 0)
+    if (studio.busy() || studio.languageCount() == 0)
         return;
     const auto reviewOptions = std::exchange(reviewBuildOptions, {});
     const bool wasReviewing = !reviewQuestionIds.isEmpty();
@@ -3294,6 +3519,7 @@ void MainWindow::openBuild() {
     slotNote->setWordWrap(true);
     slotNote->hide();
     col->addWidget(slotNote);
+    templatePath->setPlaceholderText(QDir::toNativeSeparators("…/runtime/disc/PS3_GAME/USRDIR/PACK0100/ENGPACK0100.PAK"));
     templatePath->setText(values["templatePath"].toString());
     auto *nameRow = new QHBoxLayout;
     auto *nameLabel = label(T("Nazwa paczki"), "muted");
@@ -3344,6 +3570,7 @@ void MainWindow::openBuild() {
     output->setText(values["outputDirectory"].toString());
     auto *runtime = pathRow(col, P("Środowisko gry (runtime)"), "buildRuntimePath",
                             browseFolder(P("Wybierz środowisko gry (runtime)")), installInGame);
+    runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(values["runtimeRoot"].toString());
     auto *installWarning = label({}, "buildInstallWarning");
     installWarning->setWordWrap(true);
@@ -3854,6 +4081,7 @@ void MainWindow::openInstalledPacks() {
         if (!folder.isEmpty())
             edit->setText(QDir::toNativeSeparators(folder));
     });
+    runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(values["runtimeRoot"].toString());
     auto *target = new QHBoxLayout;
     target->addWidget(label(P("Wersja gry"), "muted"));
@@ -4028,6 +4256,7 @@ void MainWindow::openInstalledPacks() {
 }
 
 void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, const QString &titleId) {
+    const auto installName = studio::installFileName(source);
     const auto values = studio.buildSettings();
     auto *dialog = new QDialog(this);
     dialog->setObjectName("installPackDialog");
@@ -4043,6 +4272,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
         if (!folder.isEmpty())
             edit->setText(QDir::toNativeSeparators(folder));
     });
+    runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(runtimeRoot.isEmpty() ? values["runtimeRoot"].toString() : QDir::toNativeSeparators(runtimeRoot));
     auto *row = new QHBoxLayout;
     row->addWidget(label(P("Wersja gry"), "muted"));
@@ -4063,7 +4293,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
     installWarning->setWordWrap(true);
     col->addWidget(installWarning);
     const auto refreshInstallWarning = [=] {
-        updateInstallWarning(installWarning, runtime->text(), title->currentText(), QFileInfo(source).fileName());
+        updateInstallWarning(installWarning, runtime->text(), title->currentText(), installName);
     };
     connect(runtime, &QLineEdit::textChanged, dialog, refreshInstallWarning);
     connect(title, &QComboBox::currentTextChanged, dialog, refreshInstallWarning);
@@ -4077,7 +4307,7 @@ void MainWindow::openInstall(const QString &source, const QString &runtimeRoot, 
     connect(runtime, &QLineEdit::textChanged, install, [install](const QString &t) { install->setEnabled(!t.isEmpty()); });
     connect(install, &QPushButton::clicked, dialog, [=] {
         const auto replace = confirmPackReplacement(dialog, runtime->text(), title->currentText(),
-                                                    QFileInfo(source).fileName());
+                                                    installName);
         if (!replace.has_value())
             return;
         dialog->accept();

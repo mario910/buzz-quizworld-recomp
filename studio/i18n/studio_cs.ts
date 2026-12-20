@@ -236,6 +236,18 @@
             <translation>Jsou vyžadovány čtyři obrázky odpovědí.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Otázka %1: neplatné pole also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Export do buzzpack nepodporuje další kategorie. Vytvořte balíček .edat ve Studiu.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Neplatný seznam jazyků otázky.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Otázky bez herní kategorie: %1. Chybí původní název nebo místo pro další kategorie.</translation>
@@ -380,8 +392,8 @@
             <translation>Kategorie bez názvu</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Projekt může mít nejvýše 99 vlastních kategorií.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Projekt může mít nejvýše 499 vlastních kategorií.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -748,6 +760,99 @@
     </context>
     <context>
         <name>Main</name>
+
+        <message>
+            <source>własne ustawienia</source>
+            <translation>vlastní nastavení</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Odpovědi se postupně vypisují 10 sekund a hráči už mohou odpovídat.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Postupné odpovědi</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Obrázky</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Druhy otázek, které toto kolo může položit. Výchozí stav odpovídá hře.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Otázky v kole</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Odebrat otázku z této kategorie</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Přidat otázku i do jiné kategorie.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategorie</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Také v</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Dostupnost otázky</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Sdílená média…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Použít aktuální soubor ve všech verzích</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Odebrat sdílený soubor „%1“</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Dostupnost: všechny verze</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Dostupnost: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (sdílený soubor)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Všechny verze včetně budoucích</translation>
+        </message>
         <message>
             <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
             <translation>Studio nainstaluje Python a knihovny. Sdílený model zabere %1 GB.</translation>
@@ -1817,8 +1922,8 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <translation>Každá kategorie potřebuje název v upravovaném jazyce (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Sada může mít nejvýše 99 vlastních kategorií.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Sada může mít nejvýše 499 vlastních kategorií.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1994,6 +2099,14 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>Vybraná kopie hry Buzz! Quiz TV neobsahuje skripty kola Point Stealer.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Neplatná další kategorie %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Balíček obsahuje příliš mnoho otázek.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2863,6 +2976,14 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Dostupnost otázky</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Sdílená média</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

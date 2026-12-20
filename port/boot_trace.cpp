@@ -55,6 +55,14 @@ template<unsigned I> void traced(ppu_context* c)
     const uint32_t L=(uint32_t)c->gpr[3];
     const auto frontend=I==11 ? buzz_frontend_target_include(L) : BuzzFrontendInclude::none;
     if(I==11 && buzz_frontend_route_call(c,L,frontend))return;
+
+    using Target = BuzzFrontendInclude;
+    if(frontend==Target::consumed || frontend==Target::one_result || frontend==Target::two_results){
+        c->gpr[3]=frontend==Target::two_results ? 2 : frontend==Target::one_result ? 1 : 0;
+        return;
+    }
+    // AddGamePlanRounds must be wrapped before the pack runs its setup.
+    if(frontend==Target::registration)buzz_frontend_apply_policy(c,L,frontend);
     const bool valid=L>=0x10000 && L<0xD0000000u;
     if(I==17 && !menu_seen.exchange(true,std::memory_order_relaxed) && skip_fmv)
         fprintf(stderr,"[buzz-video] First menu reached: real video/media calls restored.\n");
@@ -83,7 +91,7 @@ template<unsigned I> void traced(ppu_context* c)
         c->gpr[3]=1;
     }else p.original(c);
     while(g_trampoline_fn){auto fn=g_trampoline_fn;g_trampoline_fn=nullptr;fn(c);}
-    if(frontend!=BuzzFrontendInclude::none)buzz_frontend_after_include(c,L,frontend);
+    if(frontend!=Target::none && frontend!=Target::registration)buzz_frontend_apply_policy(c,L,frontend);
     if(show && valid){
         fprintf(stderr,"[boot-lua] %s returned %d",p.name,(int32_t)c->gpr[3]);
         if(c->gpr[3]>0 && c->gpr[3]<=4){

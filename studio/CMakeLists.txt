@@ -36,7 +36,7 @@ add_library(studio_app STATIC src/controller.cpp src/controller.h src/media_upsc
     src/localization.cpp src/localization.h)
 file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
 qt_add_translation(studio_translations ${studio_catalogs})
-qt_add_resources(studio_app studio_translations PREFIX "/i18n"
+qt_add_resources(studio_core studio_translations PREFIX "/i18n"
     BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${studio_translations})
 qt_add_resources(studio_app studio_upscale PREFIX "/upscale"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/resources" FILES resources/realbasicvsr.py)
@@ -77,7 +77,11 @@ if(BUILD_TESTING)
     add_executable(studio_controller_test tests/controller_test.cpp)
     target_link_libraries(studio_controller_test PRIVATE studio_app Qt6::Test)
     add_test(NAME studio-controller COMMAND studio_controller_test)
-    add_executable(studio_builder_test tests/builder_test.cpp)
+    enable_language(C)
+    set(pack_zip "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/contrib/minizip")
+    add_executable(studio_builder_test tests/builder_test.cpp "${pack_zip}/unzip.c" "${pack_zip}/ioapi.c")
+    target_include_directories(studio_builder_test PRIVATE "${pack_zip}" ../port)
+    target_compile_features(studio_builder_test PRIVATE cxx_std_20)
     target_link_libraries(studio_builder_test PRIVATE studio_build Qt6::Test ZLIB::ZLIBSTATIC)
     add_test(NAME studio-builder COMMAND studio_builder_test)
     set_tests_properties(studio-builder PROPERTIES TIMEOUT 300 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

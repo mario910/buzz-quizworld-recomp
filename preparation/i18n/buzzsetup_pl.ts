@@ -330,6 +330,10 @@ Przed uruchomieniem rozpakuj całe archiwum ZIP BuzzPrepare.</translation>
             <translation>Zainstaluj C++ Build Tools i Windows SDK</translation>
         </message>
         <message>
+            <source>Install Windows SDK</source>
+            <translation>Zainstaluj Windows SDK</translation>
+        </message>
+        <message>
             <source>Open Visual Studio Installer</source>
             <translation>Otwórz Visual Studio Installer</translation>
         </message>

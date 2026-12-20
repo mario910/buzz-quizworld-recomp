@@ -236,6 +236,18 @@
             <translation>Fyra svarsbilder krävs.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Fråga %1: ogiltigt fält also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Export till buzzpack stöder inte extra kategorier. Skapa ett .edat-paket i Studio.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Ogiltig språklista för frågan.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Frågor utan spelkategori: %1. Det ursprungliga namnet saknas eller så finns det inte plats för fler kategorier.</translation>
@@ -380,8 +392,8 @@
             <translation>Namnlös kategori</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ett projekt kan ha högst 99 egna kategorier.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ett projekt kan ha högst 499 egna kategorier.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -879,6 +891,98 @@
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Markera alla rätta svar</translation>
+        </message>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>egna inställningar</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Svaren skrivs fram gradvis under 10 sekunder medan spelarna redan kan svara.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Gradvisa svar</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Bilder</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>De typer av frågor som rundan får ställa. Som standard som i spelet.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Frågor i rundan</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Ta bort frågan från den här kategorin</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Lägg även till frågan i en annan kategori.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategori</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Även i</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Frågans tillgänglighet</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Delade medier…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Använd den aktuella filen i alla versioner</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Ta bort den delade filen ”%1”</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Tillgänglighet: alla versioner</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Tillgänglighet: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (delad fil)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Alla versioner, även framtida</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -1817,8 +1921,8 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
             <translation>Varje kategori behöver ett namn på språket som redigeras (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ett paket kan ha högst 99 egna kategorier.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ett paket kan ha högst 499 egna kategorier.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1994,6 +2098,14 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>Det valda exemplaret av Buzz! Quiz TV innehåller inte skripten för rundan Point Stealer.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Ogiltig extra kategori %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Paketet innehåller för många frågor.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2863,6 +2975,14 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Frågans tillgänglighet</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Delade medier</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

@@ -236,6 +236,18 @@
             <translation>Vier Antwortbilder sind erforderlich.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Frage %1: ungültiges Feld also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Der buzzpack-Export unterstützt keine zusätzlichen Kategorien. Erstelle ein .edat-Paket in Studio.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Ungültige Sprachliste für die Frage.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Fragen ohne Spielkategorie: %1. Der ursprüngliche Name fehlt oder es ist kein Platz für weitere Kategorien.</translation>
@@ -380,8 +392,8 @@
             <translation>Unbenannte Kategorie</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ein Projekt kann höchstens 99 eigene Kategorien haben.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ein Projekt kann höchstens 499 eigene Kategorien haben.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -748,6 +760,99 @@
     </context>
     <context>
         <name>Main</name>
+
+        <message>
+            <source>własne ustawienia</source>
+            <translation>eigene Einstellungen</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Die Antworten erscheinen schrittweise über 10 Sekunden, während die Spieler schon antworten können.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Schrittweise Antworten</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Bilder</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Die Fragearten, die diese Runde stellen darf. Standardmäßig wie im Spiel.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Fragen in der Runde</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Frage aus dieser Kategorie entfernen</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Die Frage zusätzlich einer anderen Kategorie zuordnen.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategorie</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Auch in</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Verfügbarkeit der Frage</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Gemeinsame Medien…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Aktuelle Datei in allen Versionen verwenden</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Gemeinsame Datei „%1“ entfernen</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Verfügbarkeit: alle Versionen</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Verfügbarkeit: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (gemeinsame Datei)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Alle Versionen, auch zukünftige</translation>
+        </message>
         <message>
             <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
             <translation>Studio installiert Python und Bibliotheken. Das gemeinsame Modell benötigt %1 GB.</translation>
@@ -1817,8 +1922,8 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <translation>Jede Kategorie benötigt einen Namen in der bearbeiteten Sprache (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ein Paket kann höchstens 99 eigene Kategorien haben.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ein Paket kann höchstens 499 eigene Kategorien haben.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1994,6 +2099,14 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>Die ausgewählte Kopie von Buzz! Quiz TV enthält die Skripte für die Runde Point Stealer nicht.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Ungültige zusätzliche Kategorie %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Das Paket enthält zu viele Fragen.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2863,6 +2976,14 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Verfügbarkeit der Frage</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Gemeinsame Medien</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

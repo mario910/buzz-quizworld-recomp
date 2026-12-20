@@ -138,8 +138,6 @@ QJsonArray packCategoryPath(const QJsonArray &sourceCategory) {
     QJsonArray path;
     for (int i = 0; i < std::min<qsizetype>(3, sourceCategory.size()); ++i)
         path.append(sourceCategory[i]);
-    if (path.isEmpty())
-        path.append(QCoreApplication::translate("LegacyImport", "Wiedza ogólna"));
     return path;
 }
 
@@ -151,14 +149,8 @@ QJsonObject categoryLabels(const QJsonArray &path, const QMap<QString, QMap<QStr
             const auto key = part.toString();
             names.append(it->value(key, key));
         }
-        if (names.isEmpty()) {
-            if (it.key() == "pl")
-                names.append(QStringLiteral("Wiedza ogólna"));
-            else if (it.key().section('-', 0, 0) == "en")
-                names.append(QStringLiteral("General Knowledge"));
-            else
-                continue;
-        }
+        if (names.isEmpty())
+            names.append(gameCategoryName(QStringLiteral("Wiedza ogólna"), it.key()));
         labels[it.key()] = names;
     }
     return labels;
@@ -346,7 +338,7 @@ LoadResult importKip(const QString &path, const QString &requestedLanguage) {
             }
         };
         QJsonArray questions;
-        const auto uncategorized = packCategoryPath({});
+        const QJsonArray uncategorized{gameCategoryName(QStringLiteral("Wiedza ogólna"), selected)};
         const auto uncategorizedLabels = categoryLabels({}, loc);
         auto add = [&](const QStringList &r, const QString &kind, const QString &onlyLanguage) {
             if (r.size() <= cAnswers + 3)

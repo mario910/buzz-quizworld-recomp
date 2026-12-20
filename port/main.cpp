@@ -167,6 +167,8 @@ uint32_t ppu_load_elf(const char* path);      /* ELF -> guest RAM, returns entry
 void     ppu_recomp_register(void);           /* generated: lifted table -> address map */
 void     ppu_hle_init(void);                  /* firmware import NID -> HLE handler */
 void     ppu_sysprx_register(void);           /* boot-critical CRT (sys_initialize_tls, ...) */
+void     buzz_register_question_packs(void);
+void     buzz_cleanup_question_packs(void);
 void     ppu_fs_register(void);               /* cellFs over the real game directory */
 void     lv2_init_syscalls(void);             /* the lv2 syscall table */
 int      ppu_run(uint32_t entry_opd, uint32_t stack_top);
@@ -502,6 +504,7 @@ extern "C" int __llvm_profile_write_file(void);
     if (__llvm_profile_write_file() != 0)
         fprintf(stderr, "[pgo] Failed to write training profile.\n");
 #endif
+    buzz_cleanup_question_packs();
     std::_Exit(status);
 #else
     exit(status);
@@ -1489,6 +1492,7 @@ int main(int argc, char** argv)
     buzz_register_trophy_bridge();
 #endif
     ppu_sysprx_register();   /* boot-critical CRT */
+    buzz_register_question_packs();
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */
     if(!buzz_pc_runtime_init())return 1;
@@ -1499,18 +1503,10 @@ int main(int argc, char** argv)
         apply_aspect_ratio(entry,ratio.num,ratio.den);
     }
     buzz_register_overrides();
-    // Phones, gamepads and keyboard key sets share automatic player slots
-    // (lock-free masks). Phones join only on the game's player-join screen and
-    // lose places that did not join there when it closes.
-    buzz_phone::host().set_occupancy([]{return buzz_input_pad_slots();},[](uint32_t mask){buzz_input_set_phone_slots(mask);},
-        []{return buzz_input_join_open();});
-    buzz_input_set_phone_release([](uint32_t mask,bool offline_only){
-        const auto seats=buzz_phone::host().status().seats;
-        for(unsigned slot=0;slot<8;++slot)if(mask>>slot&1){
-            if(offline_only&&seats[slot].online)continue;
-            fprintf(stderr,"[phone] P%u released (%s)\n",slot+1,offline_only?"phone not connected when the player screen opened":"did not join on the player screen");
-            buzz_phone::host().kick(slot);
-        }
+    // Phones and local controllers share automatic player slots.
+    buzz_phone::host().set_occupancy(buzz_input_reserve_phone_slot,buzz_input_set_phone_slots,buzz_input_join_open);
+    buzz_input_set_phone_release([](uint32_t mask,bool restored_only){
+        buzz_phone::host().release_slots(mask,restored_only);
     });
     buzz_pc_phone_initialize(buzz_input_players(),buzz_input_remote);
     buzz_register_frame_limit();

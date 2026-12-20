@@ -14,9 +14,37 @@
 #include <QHash>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTranslator>
 #include <QVariantMap>
 
+static void registerTranslations() { Q_INIT_RESOURCE(studio_translations); }
+
 namespace studio {
+void initializeTranslations() {
+    static const bool registered = (registerTranslations(), true);
+    Q_UNUSED(registered);
+}
+
+// Game data must not depend on the translator installed for the Studio interface.
+QString gameCategoryName(const QString &source, const QString &language) {
+    const auto code = languageCode(language).section('-', 0, 0);
+    if (code == "pl")
+        return source;
+    initializeTranslations();
+    static thread_local QMap<QString, QMap<QString, QString>> cache;
+    auto &labels = cache[code];
+    if (!labels.contains(source)) {
+        QTranslator translator;
+        QString label;
+        if (translator.load(":/i18n/studio_" + code + ".qm"))
+            label = translator.translate("LegacyImport", source.toUtf8().constData());
+        if (label.isEmpty())
+            label = code == "en" ? source : gameCategoryName(source, "en");
+        labels.insert(source, label);
+    }
+    return labels.value(source);
+}
+
 static const QMap<QString, QString> &discLanguages() {
     static const QMap<QString, QString> aliases = {
         {"pol", "pl"}, {"eng", "en"}, {"fre", "fr"}, {"fra", "fr"}, {"ger", "de"}, {"deu", "de"},

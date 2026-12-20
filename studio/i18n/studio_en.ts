@@ -271,6 +271,18 @@
             <translation>Four answer images are required.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Question %1: invalid also_in field.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>The buzzpack export does not support additional categories. Build an .edat pack in Studio.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Invalid question language list.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Questions without a game category: %1. The source name is missing or there is no room for more categories.</translation>
@@ -447,8 +459,8 @@
             <translation>Unnamed category</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>A project can have at most 99 custom categories.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>A project can have at most 499 custom categories.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -1022,6 +1034,98 @@
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Select all correct answers</translation>
+        </message>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>custom settings</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>The answers type in over 10 seconds while players can already answer.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Gradual answers</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Pictures</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Text</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>The kinds of questions this round may ask. By default as in the game.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Questions in this round</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Remove the question from this category</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Also add the question to another category.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Category</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Also in</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Question availability</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Shared media…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Use the current file in all versions</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Remove shared file “%1”</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Availability: all versions</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Availability: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (shared file)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>All versions, including future additions</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -2140,8 +2244,8 @@ Projects link to media files. App-side pack building and portable archives are l
             <translation>Every category needs a name in the edited language (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>A pack can have at most 99 custom categories.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>A pack can have at most 499 custom categories.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -2317,6 +2421,14 @@ Projects link to media files. App-side pack building and portable archives are l
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>The selected copy of Buzz! Quiz TV does not contain the Point Stealer round scripts.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Invalid additional category %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>The pack contains too many questions.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -3340,6 +3452,14 @@ Projects link to media files. App-side pack building and portable archives are l
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Question availability</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Shared media</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

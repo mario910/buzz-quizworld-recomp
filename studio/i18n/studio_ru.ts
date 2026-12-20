@@ -236,6 +236,18 @@
             <translation>Требуются четыре изображения для ответов.</translation>
         </message>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Вопрос %1: неверное поле also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Экспорт в buzzpack не поддерживает дополнительные категории. Создайте пакет .edat в Studio.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna lista języków pytania.</source>
+            <translation>Недопустимый список языков вопроса.</translation>
+        </message>
+        <message>
             <location filename="../src/document.cpp" />
             <source>Pytania bez przypisanej kategorii gry: %1. Brakuje nazwy źródłowej lub miejsca na kolejne kategorie.</source>
             <translation>Вопросы без категории игры: %1. Исходное название отсутствует или нет места для новых категорий.</translation>
@@ -380,8 +392,8 @@
             <translation>Категория без названия</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>В проекте может быть не более 99 собственных категорий.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>В проекте может быть не более 499 собственных категорий.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -879,6 +891,98 @@
         <message>
             <source>Zaznacz wszystkie poprawne odpowiedzi</source>
             <translation>Отметьте все правильные ответы</translation>
+        </message>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>свои настройки</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Ответы постепенно появляются в течение 10 секунд, а игроки уже могут отвечать.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Постепенные ответы</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Видео</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Изображения</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Текст</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Виды вопросов, которые может задавать этот раунд. По умолчанию — как в игре.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Вопросы в раунде</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Убрать вопрос из этой категории</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Добавить вопрос и в другую категорию.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Категория</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Также в</translation>
+        </message>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Доступность вопроса</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia…</source>
+            <translation>Общие медиафайлы…</translation>
+        </message>
+        <message>
+            <source>Użyj bieżącego pliku we wszystkich wersjach</source>
+            <translation>Использовать текущий файл во всех версиях</translation>
+        </message>
+        <message>
+            <source>Usuń wspólny plik „%1”</source>
+            <translation>Убрать общий файл «%1»</translation>
+        </message>
+        <message>
+            <source>Dostępność: wszystkie wersje</source>
+            <translation>Доступность: все версии</translation>
+        </message>
+        <message>
+            <source>Dostępność: %1</source>
+            <translation>Доступность: %1</translation>
+        </message>
+        <message>
+            <source>%1 (wspólny plik)</source>
+            <translation>%1 (общий файл)</translation>
+        </message>
+        <message>
+            <source>Wszystkie wersje, także dodane w przyszłości</source>
+            <translation>Все версии, включая будущие</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -1817,8 +1921,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Каждой категории нужно название на редактируемом языке (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>В пакете может быть не более 99 собственных категорий.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>В пакете может быть не более 499 собственных категорий.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1994,6 +2098,14 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
         <message>
             <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
             <translation>В выбранной копии Buzz! Quiz TV нет скриптов раунда Point Stealer.</translation>
+        </message>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Недопустимая дополнительная категория %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>В пакете слишком много вопросов.</translation>
         </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
@@ -2863,6 +2975,14 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     </context>
     <context>
         <name>StudioController</name>
+        <message>
+            <source>Dostępność pytania</source>
+            <translation>Доступность вопроса</translation>
+        </message>
+        <message>
+            <source>Współdzielone multimedia</source>
+            <translation>Общие медиафайлы</translation>
+        </message>
         <message>
             <location filename="../src/controller.cpp" />
             <source>Zbiorcze przypisanie kategorii</source>

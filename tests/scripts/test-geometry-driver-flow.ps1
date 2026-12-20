@@ -90,7 +90,7 @@ try {
         & .\toolenv\Scripts\python.exe "tools/codegen/generate-geometry-$geometryBuiltin-input-test.py"
         if ($LASTEXITCODE) { throw 'Builtin input routing oracle generation failed' }
     }
-    $geometryVs = & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -products '*' -property installationPath
+    $geometryVs = & (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $geometryVs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $geometryCompiler = & .\toolenv\Scripts\python.exe -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'
     & (Join-Path $geometryCompiler 'clang-cl.exe') /nologo /std:c++17 /MD /O2 /UNDEBUG /W0 /arch:AVX2 /DSPU_NATIVE_RTZ=1 /DSPU_RTZ_RESULT_GUARD=1 /clang:-frounding-math /clang:-ffp-contract=off /Ips3recomp/include /Ips3recomp/runtime/spu /Ithird_party/zlib /Ibuild-vulkan-windows/zlib tests/geometry-driver-flow-test.cpp port/native_geometry_job_flow.cpp /Foanalysis/native-geometry/phase3/ /Feanalysis/native-geometry/phase3/driver-flow-test.exe /link build-vulkan-windows/zlib/libzs.lib

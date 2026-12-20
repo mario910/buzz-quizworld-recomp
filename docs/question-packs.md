@@ -218,9 +218,42 @@ pack-specific lookup names, round indices and decoded question/answer text.
 
 ## Installation and discovery
 
+### Using loose packs on desktop
+
+Create `QuestionPacks` next to the prepared game executable, for example
+`game/QuestionPacks/My movie quiz.edat`. Put the files directly in that
+folder and restart the game. Use plaintext, stored ZIP packs exported by
+Question Studio. The runtime reads the language and number from the question
+databases, then lists the archive under the name the engine expects. It
+leaves the original file in place. The in-game title comes from the pack.
+
+The game remembers each loose pack's number in `QuestionPacks/pack-ids.tsv`
+using its language and the SHA-256 of the original archive. Keep this file
+with your packs when moving them. Renaming a file or adding a new loose pack
+does not change existing assignments. Editing or rebuilding an archive changes
+its hash and makes it a new pack. Byte-identical duplicates are skipped.
+
+Installed packs take priority. Next, the game restores saved assignments for
+present packs, then reserves unclaimed original numbers for new files in filename
+order. Conflicts get the lowest free number from 101 to 9999 in that language.
+For example, with 101, 102, 104 and a second 101, the second 101 becomes 103.
+Adding a new loose 103 later gives it 105. An absent pack keeps its assignment
+until another loose pack takes that slot. To reset all assignments, close the
+game and move `pack-ids.tsv` out of the folder.
+
+This uses a temporary copy with updated registration, category and question
+IDs, text keys and media references. Allow enough temporary disk space for
+each conflicting archive. If the format is unsupported, the
+copy fails or there are too few free IDs, the game skips the conflicting
+pack. Check `[packs]` in `logs/buzz-game.log` for assignments and errors.
+This applies to loose desktop packs. Studio and Android still ask before
+replacing installed packs.
+
+### Installing in the game data
+
 **How to install a custom pack:**
 `runtime/dev_hdd0/game/BCES00647/USRDIR/PACKnnnn/<LANG>PACKnnnn.edat`.
-- **Name:** the archive must be `<LANG>PACKnnnn.edat` (no `.PAK`). The game ignores
+- **Installed name:** the archive must be `<LANG>PACKnnnn.edat` (no `.PAK`). The game ignores
   `<LANG>PACKnnnn.PAK` on the HDD; it only accepts DRM names there. The `.PAK.edat`, `.sdat`
   and `.PAK.sdat` variants are probed but not mounted.
 - **Content:** a plain stored ZIP. The runtime passes non-NPD `.edat` files through as
@@ -274,7 +307,7 @@ Findings from the recompiled game (Ghidra on the 1.02 EBOOT and background runs)
 - **The pack game plan.** The menu starts a pack game with
   `SetGameLaunch('GAMEPLAN_PACK_4P', <pack 4p game>)`. That design comes from
   `gameplans.clu`; a pack's own `AddGamePlanRounds` calls do not change it.
-  Studio gives each new mixed-format pack its own six-round design. The recomp
+  Studio gives each new mixed-format pack separate designs for 2–4 and 5–8 players. The recomp
   selects it only for that pack's multiplayer menu entry; it does not replace
   the shared design for other DLC or "All Packs". Point Builder opens the game
   and Final Countdown closes it. If every subject has multi-answer questions,
@@ -386,9 +419,10 @@ Point Stealer cycles through separate answer images.
 
 Import a supported PS2 or PSP source, map its categories, and build an EDAT.
 Keep ordinary text questions for the finale in every selected subject. Choose
-the pack from the two-to-four-player menu. A format present in all subjects
-gets a fixed slot. Formats available in only some subjects join the first
-phase pool. Solo and eight-player plans keep their ordinary questions.
+the pack by name and select 2–4 or 5–8 players. A format present in all
+subjects gets a fixed slot. Formats available in only some subjects join
+the phase pool. Both multiplayer plans include the special question files.
+Solo keeps ordinary questions. Rebuild older mixed packs to enable 5–8.
 
 | Format | Input and data |
 | --- | --- |
@@ -500,6 +534,28 @@ The Polish disc provides 50 anthem excerpts and 45 presenter takes. Only
 matching countries and pack languages use the imported recordings. The game
 keeps the normal effects when no recording matches. Disable or remove this
 mod in Studio to revert to the built-in sounds. Keep the imported files local.
+
+### Solo challenges and imported packs
+
+The two solo challenges rank categories across enabled packs. The original
+DLC loader only indexes filenames containing `_pointbuilder` for solo. For
+custom packs (101 through 9999), the native generator also indexes successful
+`PackageData.AddRoundFile` registrations with a positive local index and a
+nonempty name. The engine matches those entries to enabled categories by
+pack ID and local round-file index. The filename need not encode either ID.
+Pack directories, archive names and internal pack IDs must still agree.
+Rebuild the game with the updated generator to use existing exports unchanged.
+
+If the ranked categories have no matching solo rounds, the selector can
+reuse the disc's first round and logs `[solo] No matching challenge categories`.
+This recovery is limited to Stop the Clock and Over the Edge.
+
+To check issue #52, use a copy of a save that has played the disc pack more
+often than the imports. Enable packs 101, 102, 104, 105 and 106, then start
+each solo mode separately. Check the first question against the source
+archives. Repeat with a copy whose internal round filenames and references
+use arbitrary names without pack numbers. Keep the pack and category metadata
+unchanged. Confirm an imported question appears without a fallback warning.
 
 ## Limitations and debugging
 

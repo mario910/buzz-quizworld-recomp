@@ -44,6 +44,7 @@ bool textValid(const studio::Question &q) {
 studio::Question narrationVariant(const studio::Question &question, const QString &language) {
     auto translated = question;
     translated.switchLanguage(language);
+    translated.resolveSharedMedia();
     return translated;
 }
 bool canRecoverNarration(const studio::Question &question) {
@@ -98,13 +99,15 @@ QVariant QuestionModel::data(const QModelIndex &index, int role) const {
     case Difficulty:
         return q.difficulty;
     case Image:
-        return !q.image.isEmpty();
+        return !q.image.isEmpty() || q.sharedMedia.contains("image");
     case Audio:
-        return !q.speech.isEmpty();
+        return !q.speech.isEmpty() || q.sharedMedia.contains("speech");
     case Music:
-        return q.usesMusic();
-    case ContentType:
-        return int(q.contentType());
+    case ContentType: {
+        auto preview = q;
+        preview.resolveSharedMedia();
+        return role == Music ? QVariant(preview.usesMusic()) : QVariant(int(preview.contentType()));
+    }
     case Valid:
         return textValid(q);
     case Source:
@@ -143,16 +146,32 @@ int QuestionModel::find(const QString &id) const {
             return i;
     return -1;
 }
+// Names of the further subjects a question belongs to, as the list shows them
+static QStringList alsoInLabels(const studio::Document &document, const studio::Question &q) {
+    QStringList out;
+    if (q.alsoIn.isEmpty())
+        return out;
+    for (const auto &pair : q.alsoIn) {
+        const auto name = studio::isCustomCategory(pair.first)
+                              ? document.categoryLabel(pair.first)
+                              : QCoreApplication::translate("Main", studio::categoryName(pair.first).toUtf8().constData());
+        if (name != q.category && !out.contains(name))
+            out << name;
+    }
+    return out;
+}
 bool QuestionFilter::filterAcceptsRow(int row, const QModelIndex &) const {
     const auto *model = static_cast<const QuestionModel *>(sourceModel());
     const auto &q = model->document.questions[row];
-    if (!category.isEmpty() && q.category != category)
+    if (!q.includedIn(model->document.language))
         return false;
-    if (kind == "images" && q.image.isEmpty())
+    if (!category.isEmpty() && q.category != category && !alsoInLabels(model->document, q).contains(category))
         return false;
-    if (kind == "audio" && q.speech.isEmpty())
+    if (kind == "images" && q.image.isEmpty() && !q.sharedMedia.contains("image"))
         return false;
-    if (kind == "music" && !q.usesMusic())
+    if (kind == "audio" && q.speech.isEmpty() && !q.sharedMedia.contains("speech"))
+        return false;
+    if (kind == "music" && !q.usesMusic() && !q.sharedMedia.contains("music"))
         return false;
     if (kind == "drafts" && textValid(q))
         return false;
@@ -351,6 +370,9 @@ void StudioController::revealFile(const QUrl &url) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(url.toLocalFile()).absolutePath()));
 }
 void StudioController::notifyContent() {
+    const auto row = model_.find(selected_);
+    if (row < 0 || !model_.document.questions.at(row).includedIn(packLanguage()))
+        selected_ = filter_.rowCount() ? filter_.index(0, 0).data(QuestionModel::Uid).toString() : QString();
     emit contentChanged();
     emit selectionChanged();
     emit filterChanged();
@@ -369,22 +391,37 @@ void StudioController::remember(const QString &path) {
     QSettings().setValue("recentFiles", files);
 }
 bool StudioController::recoveryAvailable() const { return QFileInfo::exists(recoveryPath_); }
+int StudioController::languageCount() const {
+    const auto &document = model_.document;
+    return int(std::count_if(document.questions.cbegin(), document.questions.cend(),
+                             [&document](const auto &q) { return q.includedIn(document.language); }));
+}
 int StudioController::imageCount() const {
     return int(std::count_if(model_.document.questions.begin(), model_.document.questions.end(),
-                             [](const studio::Question &q) { return !q.image.isEmpty(); }));
+                             [this](const studio::Question &q) {
+                                 return q.includedIn(packLanguage()) && (!q.image.isEmpty() || q.sharedMedia.contains("image"));
+                             }));
 }
 int StudioController::audioCount() const {
     return int(std::count_if(model_.document.questions.begin(), model_.document.questions.end(),
-                             [](const studio::Question &q) { return !q.speech.isEmpty(); }));
+                             [this](const studio::Question &q) {
+                                 return q.includedIn(packLanguage()) && (!q.speech.isEmpty() || q.sharedMedia.contains("speech"));
+                             }));
 }
 int StudioController::musicCount() const {
     return int(std::count_if(model_.document.questions.cbegin(), model_.document.questions.cend(),
-                             [](const studio::Question &q) { return q.usesMusic(); }));
+                             [this](const studio::Question &q) {
+                                 return q.includedIn(packLanguage()) && (q.usesMusic() || q.sharedMedia.contains("music"));
+                             }));
 }
 QVariantList StudioController::categories() const {
     QMap<QString, int> counts;
     for (const auto &q : model_.document.questions)
-        ++counts[q.category];
+        if (q.includedIn(packLanguage())) {
+            ++counts[q.category];
+            for (const auto &name : alsoInLabels(model_.document, q))
+                ++counts[name];
+        }
     QVariantList out;
     for (auto it = counts.cbegin(); it != counts.cend(); ++it)
         out << QVariantMap{{"name", it.key()}, {"count", it.value()}};
@@ -392,10 +429,18 @@ QVariantList StudioController::categories() const {
 }
 QVariantMap StudioController::current() const {
     const int row = model_.find(selected_);
-    if (row < 0)
+    if (row < 0 || !model_.document.questions.at(row).includedIn(packLanguage()))
         return {};
-    const auto &q = model_.document.questions[row];
+    auto q = model_.document.questions[row];
     auto map = q.json().toVariantMap();
+    QVariantMap localMedia;
+    for (const auto &[field, member] : studio::Question::mediaFields)
+        if (!(q.*member).isEmpty())
+            localMedia[field] = q.*member;
+    q.resolveSharedMedia();
+    for (const auto &[field, member] : studio::Question::mediaFields)
+        map[field] = q.*member;
+    map["localMedia"] = localMedia;
     map["problems"] = q.problems();
     map["sourceLabel"] = displaySource(q.source);
     map["imageUrl"] = q.image.isEmpty() ? QString() : QUrl::fromLocalFile(q.image).toString();
@@ -415,6 +460,7 @@ QVariantList StudioController::editingLanguageOptions() const {
     QStringList codes;
     for (const auto &entry : Localization::languages())
         codes << entry.first;
+    codes.insert(codes.indexOf("en") + 1, "en-US");
     for (const auto &code : model_.document.languages())
         if (!codes.contains(code))
             codes << code;
@@ -547,6 +593,10 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                 return;
             }
             for (auto q : result.document.questions) {
+                for (auto &pair : q.alsoIn) {
+                    pair.first = categories.value(pair.first, pair.first);
+                    pair.second = categories.value(pair.second, pair.second);
+                }
                 q.subjectId = categories.value(q.subjectId, q.subjectId);
                 q.categoryId = categories.value(q.categoryId, q.categoryId);
                 if (ids.contains(q.id)) {
@@ -559,6 +609,12 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                     auto variants = q.translations;
                     variants[q.language] = q.localized();
                     bool changed = false, updatedMedia = false, savedOrigins = false;
+                    for (auto it = q.sharedMedia.constBegin(); it != q.sharedMedia.constEnd(); ++it) {
+                        if (!existing.sharedMedia.contains(it.key())) {
+                            existing.sharedMedia[it.key()] = it.value();
+                            updatedMedia = true;
+                        }
+                    }
                     for (auto it = variants.constBegin(); it != variants.constEnd(); ++it) {
                         if (it.key() == existing.language && emptyTranslation(existing.localized())) {
                             existing.loadLocalized(it.value().toObject());
@@ -643,7 +699,8 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                             savedOrigins = true;
                         }
                         const auto speech = imported["speech"].toString();
-                        if (current["speech"].toString().isEmpty() && current["question"] == imported["question"] &&
+                        if (!existing.sharedMedia.contains("speech") && current["speech"].toString().isEmpty() &&
+                            current["question"] == imported["question"] &&
                             !speech.isEmpty() && QFileInfo(speech).isFile()) {
                             current["speech"] = speech;
                             existing.translations[it.key()] = current;
@@ -784,7 +841,8 @@ bool StudioController::exportProject(const QUrl &url) {
 void StudioController::select(const QString &id) {
     if (busy_)
         return;
-    if (model_.find(id) < 0)
+    const auto row = model_.find(id);
+    if (row < 0 || !model_.document.questions.at(row).includedIn(packLanguage()))
         return;
     selected_ = id;
     emit selectionChanged();
@@ -856,6 +914,15 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         q.subjectId = patch["subject"].toInt();
     if (patch.contains("category"))
         q.categoryId = patch["category"].toInt();
+    if (patch.contains("also_in")) {
+        QVector<QPair<int, int>> pairs;
+        for (const auto &value : patch["also_in"].toList()) {
+            const auto pair = value.toMap();
+            pairs << qMakePair(pair["subject"].toInt(), pair["category"].toInt());
+        }
+        q.alsoIn = pairs;
+    }
+    q.alsoIn = studio::cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId);
     if (q.subjectId != before.subjectId || q.categoryId != before.categoryId || q.category != before.category) {
         const auto original = before.sourceCategoryPath();
         if (!original.isEmpty() && !q.extra["source_category_path"].isArray())
@@ -904,6 +971,45 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
     }
     if (q.json() != before.json())
         edit(row, before, q, tr("Edycja pytania"));
+}
+void StudioController::setQuestionLanguages(QStringList codes) {
+    const int row = model_.find(selected_);
+    if (busy_ || row < 0)
+        return;
+    const auto available = model_.document.languages();
+    for (const auto &code : codes)
+        if (!available.contains(code))
+            return;
+    codes.removeDuplicates();
+    codes.sort();
+    const auto before = model_.document.questions.at(row);
+    if (before.includedLanguages == codes)
+        return;
+    auto after = before;
+    after.includedLanguages = codes;
+    edit(row, before, after, tr("Dostępność pytania"));
+}
+void StudioController::setSharedMedia(const QString &field, bool share) {
+    const int row = model_.find(selected_);
+    if (busy_ || row < 0)
+        return;
+    const auto before = model_.document.questions.at(row);
+    auto after = before;
+    for (const auto &[key, member] : studio::Question::mediaFields) {
+        if (field != QLatin1String(key))
+            continue;
+        auto &local = after.*member;
+        if (share && !local.isEmpty()) {
+            after.sharedMedia[key] = local;
+            local.clear();
+        } else if (!share && after.sharedMedia.contains(key)) {
+            after.sharedMedia.remove(key);
+        } else {
+            return;
+        }
+        edit(row, before, after, tr("Współdzielone multimedia"));
+        return;
+    }
 }
 void StudioController::addQuestion() {
     if (busy_)
@@ -1056,7 +1162,7 @@ void StudioController::setPackCategories(const QVariantList &list) {
             subjects.insert(c.id);
         categories << c;
     }
-    if (categories.size() > 99 || categories == model_.document.categories)
+    if (categories.size() > studio::maxPackCategories || categories == model_.document.categories)
         return;
     const auto before = model_.document;
     auto after = before;
@@ -1076,6 +1182,11 @@ void StudioController::setPackCategories(const QVariantList &list) {
                     break;
                 }
         }
+        q.alsoIn.removeIf([&](const QPair<int, int> &pair) {
+            return (studio::isCustomCategory(pair.first) && !ids.contains(pair.first)) ||
+                   (studio::isCustomCategory(pair.second) && !ids.contains(pair.second));
+        });
+        q.alsoIn = studio::cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId);
     }
     after.refreshCategoryNames();
     const auto selected = selected_;
@@ -1086,7 +1197,7 @@ void StudioController::setPackCategories(const QVariantList &list) {
     }));
 }
 int StudioController::addPackSubject(const QVariantMap &names) {
-    if (busy_ || model_.document.categories.size() > 97)
+    if (busy_ || model_.document.categories.size() + 2 > studio::maxPackCategories)
         return 0;
     auto list = packCategories();
     const int subject = studio::nextCustomCategoryId(model_.document);
@@ -1215,7 +1326,10 @@ void StudioController::recoverCurrentMusic(bool narration) {
 }
 bool StudioController::hasUnresolvedSourceMedia() const {
     return std::any_of(model_.document.questions.cbegin(), model_.document.questions.cend(),
-                       [](const auto &q) { return q.hasUnresolvedSourceMedia(); });
+                       [this](auto q) {
+                           q.resolveSharedMedia();
+                           return q.includedIn(packLanguage()) && q.hasUnresolvedSourceMedia();
+                       });
 }
 QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnly) const {
     QStringList rounds;
@@ -1262,7 +1376,10 @@ QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnl
 
 bool StudioController::hasRecoverableSourceMedia() const {
     const auto &questions = model_.document.questions;
-    return std::any_of(questions.cbegin(), questions.cend(), [](const auto &question) {
+    return std::any_of(questions.cbegin(), questions.cend(), [this](auto question) {
+        if (!question.includedIn(packLanguage()))
+            return false;
+        question.resolveSharedMedia();
         return studio::hasBuzzSourceMusic(question) ||
                (question.hasUnresolvedVisualMedia() &&
                 (studio::hasSourceQuestionMedia(question) || studio::hasBuzzSourcePicture(question)));
@@ -1274,13 +1391,20 @@ QFuture<studio::BuildReadiness> StudioController::checkBuildReadiness() const {
 
 QString StudioController::currentBuildProblem() const {
     const int row = model_.find(selected_);
-    return row < 0 ? QString() : studio::preflightBuildProblem(model_.document.questions.at(row));
+    if (row < 0)
+        return {};
+    auto question = model_.document.questions.at(row);
+    question.resolveSharedMedia();
+    return studio::preflightBuildProblem(question);
 }
 
 bool StudioController::hasQuestion(const QString &id) const { return model_.find(id) >= 0; }
 
 bool StudioController::packNeedsFfmpeg() const {
-    return std::any_of(model_.document.questions.cbegin(), model_.document.questions.cend(), [](const auto &q) {
+    return std::any_of(model_.document.questions.cbegin(), model_.document.questions.cend(), [this](auto q) {
+        if (!q.includedIn(packLanguage()))
+            return false;
+        q.resolveSharedMedia();
         const bool usesFfmpeg = !q.image.isEmpty() || !q.video.isEmpty() ||
                                 studio::hasPspNarration(q) ||
                                 (!q.speech.isEmpty() && !q.speech.endsWith(".rsf", Qt::CaseInsensitive)) ||
@@ -1290,9 +1414,11 @@ bool StudioController::packNeedsFfmpeg() const {
 }
 QVariantList StudioController::unresolvedMediaQuestions() const {
     QVariantList questions;
-    for (const auto &q : model_.document.questions)
-        if (q.hasUnresolvedSourceMedia())
+    for (auto q : model_.document.questions) {
+        q.resolveSharedMedia();
+        if (q.includedIn(packLanguage()) && q.hasUnresolvedSourceMedia())
             questions << QVariantMap{{"id", q.id}, {"text", q.text}, {"missingMusic", q.hasUnresolvedMusic()}};
+    }
     return questions;
 }
 studio::SourceMediaStatus StudioController::sourceMediaStatus(const QString &language, bool latestOnly) const {
@@ -1302,6 +1428,9 @@ studio::SourceMediaStatus StudioController::sourceMediaStatus(const QString &lan
             continue;
         if (!language.isEmpty())
             question.switchLanguage(language);
+        if (!question.includedIn(question.language))
+            continue;
+        question.resolveSharedMedia();
         const bool visual = question.hasUnresolvedVisualMedia(), music = question.hasUnresolvedMusic();
         const bool visualRecoverable = visual && canRecoverVisual(question);
         const bool musicRecoverable = music && studio::hasBuzzSourceMusic(question);
@@ -1333,9 +1462,20 @@ StudioController::upscaleTargets(studio::UpscaleScope scope, const QString &lang
                 continue;
             auto q = source;
             q.switchLanguage(code);
-            for (const auto &[video, path] : {qMakePair(false, q.image), qMakePair(true, q.video)}) {
-                if (!path.isEmpty())
-                    targets[{video, path}].append({row, code});
+            for (const bool video : {false, true}) {
+                const auto &local = video ? q.video : q.image;
+                if (!local.isEmpty()) {
+                    targets[{video, local}].append({row, code});
+                } else {
+                    const auto shared = q.sharedMedia.value(video ? "video" : "image").toString();
+                    // An empty code addresses the shared file, even when several translations use it.
+                    if (!shared.isEmpty()) {
+                        auto &uses = targets[{video, shared}];
+                        const QPair<qsizetype, QString> target{row, {}};
+                        if (!uses.contains(target))
+                            uses.append(target);
+                    }
+                }
             }
         }
     }
@@ -1390,6 +1530,10 @@ bool StudioController::startMediaUpscale(studio::UpscaleScope scope, const QStri
                     continue;
                 for (const auto &[row, code] : i.value()) {
                     auto &q = after.questions[row];
+                    if (code.isEmpty()) {
+                        q.sharedMedia[video ? "video" : "image"] = replacement;
+                        continue;
+                    }
                     const auto active = q.language;
                     q.switchLanguage(code);
                     (video ? q.video : q.image) = replacement;
@@ -1456,6 +1600,9 @@ bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool 
                 continue;
             auto q = source;
             q.switchLanguage(language);
+            if (!q.includedIn(language))
+                continue;
+            q.resolveSharedMedia();
             if (studio::hasBuzzSourceMusic(q)) {
                 music << q;
                 musicTargets << Target{row, language};
@@ -1633,7 +1780,7 @@ std::optional<studio::Question> StudioController::omniVoiceQuestion(const QStrin
     if (row < 0)
         return std::nullopt;
     auto question = narrationVariant(model_.document.questions[row], language);
-    if (question.text.trimmed().isEmpty())
+    if (!question.includedIn(question.language) || question.text.trimmed().isEmpty())
         return std::nullopt;
     return question;
 }
@@ -1648,7 +1795,7 @@ std::optional<studio::Question> StudioController::omniVoiceSourceQuestion(const 
     std::optional<studio::Question> available, recoverable;
     for (const auto &question : model_.document.questions) {
         auto candidate = narrationVariant(question, language);
-        if (!hasSourceVoice(candidate))
+        if (!candidate.includedIn(candidate.language) || !hasSourceVoice(candidate))
             continue;
         if (QFileInfo(candidate.speech).isFile()) {
             if (candidate.text.size() >= 35)
@@ -1665,7 +1812,8 @@ std::optional<studio::Question> StudioController::omniVoiceSourceQuestion(const 
 int StudioController::missingNarrationCount(const QString &language) const {
     const auto &questions = model_.document.questions;
     return int(std::count_if(questions.cbegin(), questions.cend(), [&](const studio::Question &question) {
-        return needsNarration(narrationVariant(question, language));
+        const auto candidate = narrationVariant(question, language);
+        return candidate.includedIn(candidate.language) && needsNarration(candidate);
     }));
 }
 
@@ -1690,7 +1838,7 @@ bool StudioController::startOmniVoice(const QString &language, const studio::Voi
     if (scope == NarrationScope::Missing) {
         for (qsizetype row = 0; row < questions.size(); ++row) {
             const auto question = narrationVariant(questions[row], language);
-            if (needsNarration(question))
+            if (question.includedIn(question.language) && needsNarration(question))
                 append(question.ttsText.trimmed().isEmpty() ? question.text : question.ttsText, row);
         }
     } else if (!text.trimmed().isEmpty()) {

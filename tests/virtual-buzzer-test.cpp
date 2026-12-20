@@ -33,7 +33,7 @@ extern "C" void rsx_d3d12_set_key_handler(void(*fn)(uint32_t,int)){assert(fn==bu
 void buzz_input_init(){}
 unsigned buzz_input_players(){return 8;}
 void buzz_input_key(uint32_t,int){}
-uint64_t buzz_input_poll(uint32_t){return buzz_input::bits(0,1)|buzz_input::bits(7,16);}
+uint64_t buzz_input_poll(uint64_t){return buzz_input::bits(0,1)|buzz_input::bits(7,16);}
 void buzz_input_lights(unsigned, uint8_t){}
 static std::atomic<unsigned> completions{0};
 static DWORD callback_thread_id;

@@ -8,7 +8,7 @@ $sdk=Join-Path $workspaceRoot 'ps3recomp'
 $out=[IO.Path]::GetFullPath($Output)
 if(Test-Path -LiteralPath $out){throw 'Use a fresh evidence directory'}
 New-Item -ItemType Directory -Path $out -Force | Out-Null
-$vs=& 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+$vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
 & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
 $python=Join-Path $root 'toolenv/Scripts/python.exe'
 $compilerDir=& $python -c 'from clang_tool_chain.wrapper import get_platform_binary_dir; print(get_platform_binary_dir())'

@@ -15,7 +15,7 @@ try {
     New-Item -ItemType Directory -Force $out | Out-Null
     & .\toolenv\Scripts\python.exe tools/codegen/generate-geometry-trace.py
     if ($LASTEXITCODE) { throw 'Trace generation failed' }
-    $vsRoot = & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -products '*' -property installationPath
+    $vsRoot = & (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
     & (Join-Path $vsRoot 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
     $cmake = Join-Path $root 'toolenv/Scripts/cmake.exe'
     try {

@@ -163,7 +163,7 @@ int main(int argc, char **argv) {
     parser.addOptions({
         QCommandLineOption("launcher-play", "Start the prepared Windows game."),
         QCommandLineOption("launcher-prepare", "Prepare or update the game for RecompLauncher."),
-        QCommandLineOption("offer-build-tools", "Offer to install the Windows build tools during first-time Easy Setup."),
+        QCommandLineOption("offer-build-tools", "Offer to install the Windows build tools or SDK during first-time Easy Setup."),
     });
 #endif
     parser.addOption(QCommandLineOption("game", "Local PS3 disc image or extracted game folder.", "path"));

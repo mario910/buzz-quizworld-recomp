@@ -417,6 +417,23 @@ class ControllerTest final : public QObject {
         c.select(edited.questions[0].id);
         QVERIFY(c.current()["speech"].toString().isEmpty());
     }
+    void addingSubjectNeedsSpaceForItsFirstSubcategory() {
+        StudioController c;
+        c.newProject(false);
+        QVariantList list;
+        for (int i = 0; i < studio::maxPackCategories - 2; ++i)
+            list << QVariantMap{{"id", 10001 + i}, {"parent", i ? 10001 : 0},
+                                {"names", QVariantMap{{"pl", QString::number(i)}}}};
+        c.setPackCategories(list);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories - 2);
+        QVERIFY(c.addPackSubject({{"pl", "Nowy"}}) > 0);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories);
+        c.undo();
+        list << QVariantMap{{"id", 10999}, {"parent", 10001}};
+        c.setPackCategories(list);
+        QCOMPARE(c.addPackSubject({{"pl", "Za duży"}}), 0);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories - 1);
+    }
     void customCategoriesAreEditedRemovedAndUndone() {
         StudioController c;
         c.newProject(true);
@@ -459,6 +476,19 @@ class ControllerTest final : public QObject {
         QCOMPARE(c.totalCount(), 5);
         QCOMPARE(c.current()["question"].toString(), QString("Nie zgub tej edycji"));
         QVERIFY(c.dirty());
+    }
+    void extraCategoriesFilterAndUndo() {
+        StudioController c;
+        c.newProject(true);
+        const QVariantMap pair{{"subject", 175}, {"category", 224}};
+        c.updateCurrent({{"also_in", QVariantList{pair, pair}}});
+        QCOMPARE(c.current()["also_in"].toList().size(), 1);
+        c.setFilter({}, "Muzyka", {});
+        QCOMPARE(c.visibleCount(), 2);
+        c.undo();
+        QCOMPARE(c.visibleCount(), 1);
+        c.redo();
+        QCOMPARE(c.visibleCount(), 2);
     }
     void importsMergeByIdentityAndCanBeUndone() {
         StudioController c;
@@ -699,6 +729,44 @@ class ControllerTest final : public QObject {
         c.addQuestion();
         QCOMPARE(c.current()["language"].toString(), QString("pl"));
     }
+    void editsAvailabilityAndOverridesSharedMediaInTheActiveLanguage() {
+        StudioController c;
+        c.newProject(false);
+        c.addQuestion();
+        const auto regional = c.current()["id"].toString();
+        c.updateCurrent({{"question", "Wigilia"}});
+        c.setQuestionLanguages({"pl"});
+        QCOMPARE(c.current()["included_languages"].toStringList(), QStringList{"pl"});
+
+        c.addQuestion();
+        const auto common = c.current()["id"].toString();
+        QTemporaryDir temp;
+        const auto image = temp.filePath("tree.png");
+        const auto override = temp.filePath("ornament.png");
+        const auto polishSpeech = temp.filePath("voice-pl.wav");
+        const auto englishSpeech = temp.filePath("voice-en-US.wav");
+        c.updateCurrent({{"image", image}, {"speech", polishSpeech}});
+        c.setSharedMedia("image", true);
+        c.setPackLanguage("en-US");
+        QCOMPARE(c.visibleCount(), 1);
+        QCOMPARE(c.current()["id"].toString(), common);
+        QCOMPARE(c.current()["image"].toString(), image);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        c.select(regional);
+        QCOMPARE(c.current()["id"].toString(), common);
+        c.updateCurrent({{"image", override}});
+        QCOMPARE(c.current()["image"].toString(), override);
+        c.undo();
+        QCOMPARE(c.current()["image"].toString(), image);
+        c.updateCurrent({{"speech", englishSpeech}});
+        c.setPackLanguage("pl");
+        QCOMPARE(c.current()["speech"].toString(), polishSpeech);
+        c.select(regional);
+        QCOMPARE(c.current()["question"].toString(), QString("Wigilia"));
+        c.setPackLanguage("en-US");
+        QCOMPARE(c.current()["speech"].toString(), englishSpeech);
+    }
+
     void importLanguageProbeCanBeCancelledWithoutChangingProject() {
         StudioController c;
         c.newProject(true);
@@ -748,6 +816,8 @@ class ControllerTest final : public QObject {
         options["templatePath"] = QFINDTESTDATA("fixtures/build-template.pak");
         options["outputDirectory"] = temp.filePath("packs");
         options["runtimeRoot"] = temp.filePath("runtime");
+        options["titleId"] = "BCES00647";
+        options["automaticNumber"] = false;
         options["number"] = 103;
         options["categoryBase"] = 700;
         QSignalSpy done(&c, &StudioController::packFinished);
@@ -764,7 +834,26 @@ class ControllerTest final : public QObject {
         c.installPack(QUrl::fromLocalFile(generated), temp.filePath("runtime"), "BCES00647");
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
         QCOMPARE(done.count(), 2);
-        QVERIFY(QFileInfo::exists(c.lastBuild()["backupPath"].toString()));
+        QCOMPARE(errors.count(), 0);
+        QCOMPARE(c.lastBuild()["installedPath"].toString(), installed);
+        QVERIFY(c.lastBuild()["backupPath"].toString().isEmpty());
+
+        // Reinstalling identical bytes is a no-op. Only a changed pack needs a backup.
+        QFile original(installed);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        const auto previous = original.readAll();
+        original.close();
+        options["packName"] = "Revised quiz";
+        c.buildPack(options, true);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
+        QCOMPARE(errors.count(), 0);
+        QCOMPARE(done.count(), 3);
+        QCOMPARE(c.lastBuild()["installedPath"].toString(), installed);
+        QFile backup(c.lastBuild()["backupPath"].toString());
+        QVERIFY(backup.open(QIODevice::ReadOnly));
+        QCOMPARE(backup.readAll(), previous);
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        QVERIFY(original.readAll() != previous);
         // Keep the job queued until cancellation; a tiny fixture may otherwise
         // finish before the calling thread gets scheduled again.
         auto *pool = QThreadPool::globalInstance();
@@ -787,7 +876,7 @@ class ControllerTest final : public QObject {
         QVERIFY(queued);
         QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
         QCOMPARE(errors.count(), 0);
-        QCOMPARE(done.count(), 2);
+        QCOMPARE(done.count(), 3);
         QVERIFY(c.lastBuild()["cancelled"].toBool());
         QVERIFY(QFileInfo::exists(installed));
     }

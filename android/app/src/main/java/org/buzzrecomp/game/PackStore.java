@@ -18,7 +18,7 @@ import java.util.zip.ZipFile;
  * Custom question packs (Question Studio's LANGPACKnnnn.edat, a stored ZIP)
  * in the prepared game's HDD: dev_hdd0/game/<title>/USRDIR/PACKnnnn/. The
  * checks follow Question Studio's installer (studio/src/pack_builder.cpp)
- * where they need no Lua or Huffman decoding: file name, custom number,
+ * where they need no Lua or Huffman decoding: custom number,
  * stored ZIP, the pack's scripts, and the number/language in every question
  * database. Category ranges are not compared; Studio picks distinct ones.
  * Packs are enabled or disabled in the game: Extras > Manage Quiz Packs.
@@ -112,12 +112,6 @@ final class PackStore {
 
     /** Copies and checks a pack; install() then places it (after the user confirms a replacement). */
     Staged stage(InputStream input, String displayName, long size, Progress progress) throws IOException {
-        Matcher match = NAME.matcher(displayName == null ? "" : displayName.trim());
-        if (!match.matches())
-            throw new IOException("A question pack file is named like POLPACK0103.edat (language, PACK, four digits). This file is \"" + displayName + "\".");
-        String language = match.group(1).toUpperCase(Locale.ROOT);
-        int number = Integer.parseInt(match.group(2));
-        if (number < 101) throw new IOException("Packs 1-100 are the game's own downloadable packs. Custom packs use numbers from 101.");
         String title = titleId();
         if (title == null) throw new IOException("Prepare the game first.");
         File staging = new File(context.getFilesDir(), "pack-staging.edat");
@@ -137,9 +131,9 @@ final class PackStore {
             }
             if (head[0] == 'N' && head[1] == 'P' && head[2] == 'D' && head[3] == 0)
                 throw new IOException("This is an encrypted PlayStation Store pack. Install it with Question Studio on PC, which can use its license.");
-            if (head[0] != 'P' || head[1] != 'K')
-                throw new IOException("This is not a Question Studio pack (expected a ZIP archive).");
-            verify(staging, language, number);
+            Pack metadata = verify(staging, title);
+            String language = metadata.language;
+            int number = metadata.number;
             Pack replaces = null;
             for (Pack pack : list()) {
                 if (pack.number != number || !pack.language.equals(language)) continue;
@@ -181,8 +175,9 @@ final class PackStore {
         return removed;
     }
 
-    private static void verify(File file, String language, int number) throws IOException {
-        boolean register = false, rounds = false;
+    private static Pack verify(File file, String title) throws IOException {
+        String language = null;
+        int number = 0;
         try (ZipFile zip = new ZipFile(file)) {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
@@ -192,9 +187,7 @@ final class PackStore {
                     throw new IOException("The pack is compressed; the game reads only uncompressed (stored) packs. Rebuild it with Question Studio.");
                 if (name.startsWith("/") || name.contains("..") || name.contains("\\"))
                     throw new IOException("The pack contains an invalid path: " + name);
-                if (name.equalsIgnoreCase(language + "/SCRIPTS/register.clu")) register = true;
-                if (name.regionMatches(true, 0, language + "/ROUNDS/", 0, language.length() + 8) && name.toLowerCase(Locale.ROOT).endsWith(".qak")) {
-                    rounds = true;
+                if (name.endsWith(".qak")) {
                     byte[] header = new byte[0x178];
                     try (InputStream in = zip.getInputStream(entry)) {
                         int read = 0, count;
@@ -203,16 +196,21 @@ final class PackStore {
                     }
                     int packNumber = (header[18] & 255) | (header[19] & 255) << 8;
                     String packLanguage = new String(header, 0x174, 3, StandardCharsets.US_ASCII);
-                    if (packNumber != number || !packLanguage.equalsIgnoreCase(language))
-                        throw new IOException("The file name says pack " + number + " (" + language + "), but its questions belong to pack "
-                            + packNumber + " (" + packLanguage + "). Keep the file name Question Studio gave it.");
+                    if ((header[0] & 255) != 0xfe || (header[1] & 255) != 0xff ||
+                            packNumber < 101 || packNumber > 9999 || !packLanguage.matches("[A-Z]{3}") ||
+                            !name.startsWith(packLanguage + "/ROUNDS/") ||
+                            (number != 0 && (number != packNumber || !packLanguage.equals(language))))
+                        throw new IOException("Invalid or inconsistent custom pack number or language.");
+                    number = packNumber;
+                    language = packLanguage;
                 }
             }
+            if (language == null || zip.getEntry(language + "/SCRIPTS/register.clu") == null)
+                throw new IOException("The pack is missing its questions or registration script.");
+            return new Pack(language, number, title, file);
         } catch (java.util.zip.ZipException error) {
             throw new IOException("The pack archive is damaged: " + error.getMessage());
         }
-        if (!register || !rounds)
-            throw new IOException("The archive has no " + language + " question pack in it (scripts or questions missing). Is the language in the file name right?");
     }
 
     /** Reads one string value from a PARAM.SFO. */
