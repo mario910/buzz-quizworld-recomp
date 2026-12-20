@@ -479,7 +479,10 @@ QVector<NumberedPack> numberedPacks(const QString &directory, const QString &lan
         const int number = match.captured(1).toInt();
         if (number < 101)
             continue;
-        const auto files = QDir(folder.absoluteFilePath()).entryInfoList({packFileName(prefix, number)}, QDir::Files);
+        QStringList names{packFileName(prefix, number)};
+        if (namedFolders)
+            names << prefix + directoryName(number) + ".pkg";
+        const auto files = QDir(folder.absoluteFilePath()).entryInfoList(names, QDir::Files);
         for (const auto &file : files)
             packs << NumberedPack{number, file.absoluteFilePath()};
     }
@@ -1278,7 +1281,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         validateGenerated(candidate, language, questions, ids, request.number, cancel);
         checkCancelled(cancel);
         result.sha256 = digestFile(candidate);
-        if (request.saveCopy) {
+        if (request.saveCopy || request.savePkg) {
             QLockFile lock(QDir(outputRoot).filePath(".question-studio-build.lock"));
             if (!lock.tryLock(0))
                 fail(QCoreApplication::translate("PackBuilder", "Trwa zapisywanie innej paczki w tym katalogu."));
@@ -1292,28 +1295,30 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 request.namedOutput ? namedDirectory(dir, request.document.title) : dir));
             if (!QDir().mkpath(folder))
                 fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
-            const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
-            if (QFileInfo::exists(path) &&
-                QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
-                fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
-            atomicCopy(candidate, path, result.sha256, cancel);
-            result.path = path;
-            result.categoryBase = categoryBase;
-        }
-        if (request.savePkg) {
-            report(92, QCoreApplication::translate("PackPkg", "Writing the PKG for RPCS3/PS3…"));
-            const auto folder = checkedPath(outputRoot, QDir(outputRoot).filePath(
-                request.namedOutput ? namedDirectory(dir, request.document.title) : dir));
-            if (!QDir().mkpath(folder))
-                fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
-            QFile built(candidate);
-            if (!built.open(QIODevice::ReadOnly))
-                fail(built.errorString());
-            checkCancelled(cancel);
-            result.pkgPath = ps3::writePackPkg(
-                checkedPath(outputRoot, QDir(folder).filePath(QFileInfo(fileName).completeBaseName() + ".pkg")),
-                request.titleId, request.number, dir, fileName, built.readAll(), pkgKey);
-            result.categoryBase = categoryBase;
+            const auto pkg = request.savePkg
+                ? checkedPath(outputRoot, QDir(folder).filePath(QFileInfo(fileName).completeBaseName() + ".pkg"))
+                : QString();
+            if (request.savePkg && QFileInfo::exists(pkg))
+                fail(QCoreApplication::translate("PackBuilder", "PKG already exists. Choose another number or move the file first.") + " " + pkg);
+            if (request.saveCopy) {
+                const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
+                if (QFileInfo::exists(path) &&
+                    QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
+                    fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
+                atomicCopy(candidate, path, result.sha256, cancel);
+                result.path = path;
+                result.categoryBase = categoryBase;
+            }
+            if (request.savePkg) {
+                QFile built(candidate);
+                if (!built.open(QIODevice::ReadOnly))
+                    fail(built.errorString());
+                checkCancelled(cancel);
+                result.pkgPath = ps3::writePackPkg(
+                    pkg,
+                    request.titleId, request.number, dir, fileName, built.readAll(), pkgKey);
+                result.categoryBase = categoryBase;
+            }
         }
         result.questions = int(questions.size() - copyOf.size());
         result.rounds = usedRoots.size();
