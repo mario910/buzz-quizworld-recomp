@@ -151,12 +151,8 @@ uint32_t in_game(uint64_t now){return (join_open(now)?joined_in_game():in_game_m
 uint32_t holders(){return claimed_slots()|phone_slot_mask;}
 // Joined in the game but held by no device or phone (a phone that left, a lost
 // session): the next device that presses takes it over, even mid-game.
-int unjoined_last=-1;uint64_t unjoined_last_at=0; // see claim_place
 uint32_t orphans(uint64_t now){
-    uint32_t mask=in_game(now)&~holders()&all_players();
-    // An early P1 press on the player screen belongs to the device that made it.
-    if(join_open(now)&&unjoined_last>=0&&now-unjoined_last_at<10000)mask&=~1u;
-    return mask;
+    return in_game(now)&~holders();
 }
 // Slots phones may not take: on the player screen, places held by local
 // devices or by joined players; otherwise everything except orphaned places.
@@ -164,14 +160,10 @@ uint32_t phone_occupied(uint64_t now){
     const uint32_t free_orphans=orphans(now);
     return join_open(now)?(claimed_slots()|(in_game(now)&~free_orphans)):(all_players()&~free_orphans);
 }
-// The device that last drove P1 while unjoined (keyboard set N or 100+pad).
-// A press made before the blinking was recognised can already have joined P1
-// in the game; that same device then owns P1 instead of taking a second place.
 // Place for a device joining now: an orphaned player first, then (only on the
 // player screen) the first free place; -1 if none.
-int claim_place(int device,uint64_t now){
+int claim_place(uint64_t now){
     const uint32_t devices=holders();
-    if((joined_in_game()&1)&&!(devices&1)&&unjoined_last==device&&now-unjoined_last_at<10000)return 0;
     if(const uint32_t o=orphans(now))for(unsigned p=0;p<config.players;++p)if(o>>p&1)return int(p);
     if(!join_open(now))return -1;
     const uint32_t taken=devices|in_game(now);
@@ -180,6 +172,8 @@ int claim_place(int device,uint64_t now){
 }
 // A device may claim now: on the player screen, or to take over an orphan.
 bool may_claim(uint64_t now){return join_open(now)||(!join_was_open&&orphans(now));}
+// The device that last drove P1 while unjoined (keyboard set N or 100+pad).
+int unjoined_last=-1;uint64_t unjoined_last_at=0;
 // Where an unjoined device's buttons go: P1 for menus outside the join screen,
 // unless another device or phone already holds P1; nowhere while joining.
 int unjoined_target(int device,bool pressed,bool open,uint64_t now){
@@ -194,16 +188,27 @@ uint8_t joined_logged=0;
 uint32_t close_join(uint64_t now,bool& restored_only){
     restored_only=false;
     const bool open=join_open(now);
+    if(open&&!join_was_open){
+        physical_claims|=pending_handsets & ~holders();
+        pending_handsets=0;
+    }
     if(open&&uint8_t(joined_in_game())!=joined_logged){
         joined_logged=uint8_t(joined_in_game());
         fprintf(stderr,"[input] game shows joined mask=%02X\n",joined_logged);
+        // A short menu-routed tap may already have joined P1. Bind its source
+        // even when the second bank confirmed the screen before the first.
+        if((joined_logged&1)&&!(holders()&1)&&unjoined_last>=0&&now-unjoined_last_at<10000){
+            const auto device=unsigned(unjoined_last);
+            if(device<config.players&&key_player[device]<0)key_player[device]=0;
+            if(device>=100&&device-100<connected.size()&&connected[device-100]&&pad_auto_player[device-100]<0)
+                pad_auto_player[device-100]=0;
+        }
+        if(joined_logged&1)unjoined_last=-1;
     }
     if(open==join_was_open)return 0;
     join_was_open=open;
     if(open){
         join_opened_at=now;
-        physical_claims|=pending_handsets & ~holders();
-        pending_handsets=0;
         fprintf(stderr,"[input] player-join screen open\n");
         restored_only=true;return phone_slot_mask;
     }
@@ -218,6 +223,7 @@ uint32_t close_join(uint64_t now,bool& restored_only){
     for(unsigned i=0;i<4;++i)if(pad_auto_player[i]>=0&&!(joined>>pad_auto_player[i]&1)){
         fprintf(stderr,"[input] Gamepad slot %u released P%d (not joined)\n",i,pad_auto_player[i]+1);pad_auto_player[i]=-1;}
     join_watch={};
+    unjoined_last=-1;
     joined_logged=0;
     const uint32_t phones=phone_slot_mask&~joined;
     fprintf(stderr,"[input] player-join screen closed; joined mask=%02X\n",joined);
@@ -279,7 +285,7 @@ void route_keyboard(uint64_t raw,uint64_t now){
     for(unsigned s=0;s<config.players&&s<key_player.size();++s){
         const uint8_t buttons=uint8_t((raw>>(s*5))&31);
         if(key_player[s]<0&&buttons&&may_claim(now)&&!menu_captured){
-            key_player[s]=claim_place(int(s),now);
+            key_player[s]=claim_place(now);
             if(key_player[s]>=0){fprintf(stderr,"[input] keyboard set %u joined -> P%d\n",s+1,key_player[s]+1);}
         }
         const int target=key_player[s]>=0?key_player[s]:unjoined_target(int(s),buttons!=0,open,now);
@@ -483,7 +489,10 @@ uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& res
             if(found!=connected[i]){
                 fprintf(stderr,"[input] Gamepad slot %u %s (automatic player)\n",i,found?"connected":"disconnected");
                 connected[i]=found;
-                if(!found)pad_auto_player[i]=-1; // a reconnected pad takes the first free slot again
+                if(!found){
+                    pad_auto_player[i]=-1;
+                    if(unjoined_last==100+int(i))unjoined_last=-1;
+                }
             }
             if(!found){next_connect[i]=now+1000;router.release(buzz_input::gamepad0+i,true);continue;}
             // Legacy custom START bindings remain gameplay bindings. Only the
@@ -499,7 +508,7 @@ uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& res
             // no device, phone or joined player holds, and joins it.
             const bool open=join_open(now);
             if(pad_auto_player[i]<0&&mapped&&may_claim(now)&&!menu_captured){
-                pad_auto_player[i]=claim_place(100+int(i),now);
+                pad_auto_player[i]=claim_place(now);
                 if(pad_auto_player[i]>=0){
                     fprintf(stderr,"[input] Gamepad slot %u joined -> P%d\n",i,pad_auto_player[i]+1);
                 }

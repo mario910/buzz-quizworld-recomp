@@ -62,7 +62,7 @@ void joining(unsigned players) {
     for(unsigned r=0;r<players/4;++r)report(r,15,1200);
     now=1200;
     assert(join_open(now));
-    assert(claim_place(100,now)==0);
+    assert(claim_place(now)==0);
     pad_auto_player[0]=0;
     connected[0]=true;
     const auto physical=players-1;
@@ -77,7 +77,7 @@ void joining(unsigned players) {
     assert(!reserve_phone_slot(physical,true,now));
     const auto first=phones.join({},buzz_phone::auto_slot,"First",now);
     assert(first.status==200&&first.player==1);
-    assert(claim_place(0,now)!=1);
+    assert(claim_place(now)!=1);
     const auto unjoined=phones.join({},unused,"Unjoined",now);
     assert(unjoined.status==200);
     const auto kept=uint32_t(3)|(1u<<physical);
@@ -159,6 +159,31 @@ void sessions(unsigned players) {
     assert(phones.reserved_mask()==0);
 }
 
+void early_p1(unsigned players) {
+    config.players=players;
+    report(0,0,100); report(0,15,400);
+    if(players==4){
+        route_keyboard(buzz_input::bits(2,1),500);
+        route_keyboard(0,550);
+    }else{
+        connected[1]=true;
+        assert(unjoined_target(101,true,false,500)==0);
+        report(1,0,550); report(1,15,650);
+    }
+    report(0,1,700); report(0,15,1000);
+    if(players==8){
+        report(1,0,1100); report(1,15,1200); report(1,0,1250);
+        assert(join_open(1250));
+    }
+    report(0,1,1300); report(0,15,1600); report(0,1,1900);
+    assert(!reserve_phone_slot(0,false,2000));
+    bool restored_only=false;
+    close_join(3700,restored_only);
+    assert(in_game_mask==1);
+    assert(!reserve_phone_slot(0,false,3701));
+    assert((players==4?key_player[2]:pad_auto_player[1])==0);
+}
+
 void early_bank() {
     config.players=8;
     phone_slot_mask=0xff;
@@ -236,6 +261,7 @@ int main(int argc,char** argv) {
     else if(scenario=="full-bank")full_bank(players);
     else if(scenario=="sessions")sessions(players);
     else if(scenario=="early-handset")early_handset(players);
+    else if(scenario=="early-p1")early_p1(players);
     else if(scenario=="abandoned-handsets"&&players==4)abandoned_handsets();
     else if(scenario=="early-bank"&&players==8)early_bank();
     else if(scenario=="late-bank"&&players==8)late_bank();
