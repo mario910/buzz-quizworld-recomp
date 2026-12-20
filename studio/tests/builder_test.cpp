@@ -246,6 +246,31 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void hookSchedule() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()));
+        auto add = [](QString id, QByteArray body) {
+            QVERIFY(QDir().mkpath("mods/" + id));
+            QFile file("mods/" + id + "/info");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("Test\n1.0.0\n" + body + "\n");
+        };
+        add("early", "\n@priority -1\n@hook before:Score");
+        add("late", "\n@priority -10\n@after early\n@after missing\n@hook after:Score");
+        add("base", "\n@hook modifyReturn:Score");
+        add("a", "\n@after b");
+        add("b", "\n@after a");
+        add("x", "\n@hook replace:Score");
+        add("y", "\n@hook replace:Score");
+        add("child", "x");
+        buzz_mods::load();
+        QVERIFY((buzz_mods::order == std::vector<std::string>{"early","late","base"}));
+        QVERIFY(buzz_mods::catalog.at("a").reason.find("cycle") != std::string::npos);
+        QVERIFY(buzz_mods::catalog.at("x").reason.find("Score") != std::string::npos);
+        QVERIFY(!buzz_mods::query("child", ""));
+    }
     void mergeAssetArchives() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

@@ -1,5 +1,7 @@
 #pragma once
 #include <cstdlib>
+#include <set>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -32,6 +34,9 @@ inline std::string fromHex(const std::string &hex) {
 }
 struct Mod {
   std::vector<Patch> patches;
+  std::vector<std::string> after, hooks;
+  std::string event;
+  int priority = 0;
   std::string name, version, reason;
   std::vector<std::string> deps;
   std::vector<Setting> settings;
@@ -56,10 +61,63 @@ inline bool activate(const std::string &id, size_t depth) {
     return mod.active;
   mod.visited = true;
   for (const auto &dep : mod.deps)
-    if (!activate(dep, depth + 1))
+    if (!activate(dep, depth + 1)) {
+      mod.reason = "Missing, disabled or circular dependency: " + dep;
       return false;
+    }
   order.push_back(id);
   return mod.active = true;
+}
+// Topological sort. Optional edges never force an absent mod to load.
+inline void schedule() {
+  using Ready = std::pair<int, std::string>;
+  std::set<Ready> ready;
+  std::map<std::string, std::vector<std::string>> followers, replacements;
+  std::map<std::string, size_t> pending;
+  for (const auto &id : order) {
+    auto &m = catalog.at(id);
+    std::set<std::string> edges(m.deps.begin(), m.deps.end());
+    for (const auto &dep : m.after)
+      if (catalog.count(dep) && catalog.at(dep).active) edges.insert(dep);
+    for (const auto &dep : edges) followers[dep].push_back(id);
+    pending[id] = edges.size();
+    if (edges.empty()) ready.emplace(m.priority, id);
+  }
+  order.clear();
+  while (!ready.empty()) {
+    const auto id = ready.begin()->second;
+    ready.erase(ready.begin());
+    order.push_back(id);
+    for (const auto &hook : catalog.at(id).hooks)
+      if (hook.compare(0,8,"replace:")==0) replacements[hook].push_back(id);
+    for (const auto &next : followers[id])
+      if (!--pending[next]) ready.emplace(catalog.at(next).priority, next);
+  }
+  for (const auto &[id, count] : pending)
+    if (count) {
+      catalog.at(id).active = false;
+      catalog.at(id).reason = "Load order cycle or blocked by cycle";
+    }
+  for (const auto &[target, ids] : replacements) {
+    if (ids.size() < 2) continue;
+    std::string reason = "Conflicting " + target;
+    for (const auto &id : ids) reason += " " + id;
+    for (const auto &id : ids) {
+      catalog.at(id).active = false;
+      catalog.at(id).reason = reason;
+    }
+  }
+  for (const auto &id : order) {
+    auto &m = catalog.at(id);
+    for (const auto &dep : m.deps)
+      if (!catalog.at(dep).active && m.active) {
+        m.active = false;
+        m.reason = "Blocked dependency: " + dep;
+      }
+  }
+  order.erase(std::remove_if(order.begin(), order.end(), [](const auto &id) {
+    return !catalog.at(id).active;
+  }), order.end());
 }
 inline void load() {
   assetsResolved = false;
@@ -83,6 +141,13 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.compare(0, 6, "@hook ") == 0) { m.hooks.push_back(row.substr(6)); continue; }
+      if (row.compare(0, 7, "@event ") == 0) { m.event = row.substr(7); continue; }
+      if (row.compare(0, 7, "@after ") == 0) { m.after.push_back(row.substr(7)); continue; }
+      if (row.compare(0, 10, "@priority ") == 0) {
+        std::istringstream(row.substr(10)) >> m.priority;
+        continue;
+      }
       if (row.compare(0, 7, "@patch ") == 0) {
         std::istringstream fields(row.substr(7));
         Patch p;
@@ -117,6 +182,7 @@ inline void load() {
   if (!safe || std::string(safe) != "1")
     for (auto &it : catalog)
       activate(it.first, 0);
+  schedule();
 }
 inline bool query(const std::string &id, const std::string &key) {
   auto it = catalog.find(id);

@@ -217,3 +217,15 @@ field) and remove. Literal non-overlapping matches on the original must
 equal expectedMatches (default 1). Duplicate edits coalesce. Missing,
 ambiguous and overlapping changes block the archive group and dependents.
 Test the syntax of your resulting sources before publishing.
+
+### Order and diagnostics
+
+API 3 accepts an integer priority (-10000 to 10000, default 0) and loadAfter
+(an array of optional mod IDs). Use requires for mandatory dependencies.
+Among ready mods the smallest priority runs first, then ID. Each phase
+uses this order. The first around callback is outermost. Cycles, mods
+blocked by cycles and competing replacements of one target are disabled
+at startup. Required dependents are disabled transitively. ADD-ONS shows
+active order, declared targets, patch operations and reasons for blocks.
+A declaration does not mean the current round has loaded that target.
+API 2 event arbitration still uses the first successfully registered provider.
