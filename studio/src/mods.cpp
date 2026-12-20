@@ -40,7 +40,7 @@ QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
     const int api = obj.value("apiVersion").toInt();
-    require(api == 1 || api == 2 || (api == 3 && obj["type"] == "gameplay"), "unsupported API in " + key);
+    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "gameplay" || obj["type"] == "scriptPatch")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -84,6 +84,7 @@ struct Mod {
     QJsonObject data;
     QString id, code, event, entry;
     QStringList hooks;
+    QByteArray patches;
     QStringList deps, types, assets;
     std::shared_ptr<Archive> zip;
     explicit Mod(const QString &path) {
@@ -92,7 +93,28 @@ struct Mod {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
-        if (data.value("type") == "assets") {
+        if (data["type"] == "scriptPatch") {
+            require(data["apiVersion"].toInt() == 3 && code == "all", "expected API 3 script patches");
+            const auto list = data["patches"].toArray();
+            require(!list.isEmpty() && list.size() <= 128, "invalid patch count");
+            for (auto v : list) {
+                auto p = v.toObject();
+                auto archive = p["archive"].toString("GLOBALSCRIPTS.PAK");
+                auto target = p["target"].toString(), op = p["operation"].toString();
+                auto find = p["find"].toString().toUtf8(), value = p["replace"].toString().toUtf8();
+                int count = p["expectedMatches"].toInt(1);
+                require((archive == "GLOBALSCRIPTS.PAK" || archive == "GLOBAL.PAK") &&
+                            QRegularExpression(R"(^[A-Za-z0-9_][A-Za-z0-9_./ -]*\.(lua|clu|xml|txt|cfg|ini|json|csv)\z)")
+                                .match(target).hasMatch() && !target.contains("..") && target.size() <= 512,
+                        "invalid patch target " + target);
+                require((op == "remove" ? value.isEmpty() :
+                         (op == "replace" || op == "insertBefore" || op == "insertAfter") && !value.isEmpty()) &&
+                            !find.isEmpty() && count >= 1 && count <= 1024, "invalid patch " + target);
+                patches += "@patch " + archive.toLatin1() + " " + target.toLatin1().toHex() + " " +
+                           op.toLatin1() + " " + QByteArray::number(count) + " " + find.toHex() + " " + value.toHex() + "\n";
+                require(patches.size() <= 512 * 1024, "patch set too large");
+            }
+        } else if (data.value("type") == "assets") {
             require(data.value("apiVersion").toInt() == 2 && code == "all", "expected global asset package");
             static const QRegularExpression allowed(
                 "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK)\\z");
@@ -206,7 +228,8 @@ void publish(const QString &base, const Mod &mod) {
     // Compile extensions independently in the guest. Only publish a callback
     // after its script has run successfully and returned a function.
     QByteArray gameplay;
-    if (!mod.hooks.isEmpty() || mod.data["apiVersion"].toInt() == 3) {
+    info += mod.patches;
+    if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() == 3) {
         QByteArray declarations;
         for (const auto &hook : mod.hooks) {
             declarations += "['" + hook.toLatin1() + "']=true,";

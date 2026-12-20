@@ -15,7 +15,23 @@ struct Setting {
   std::string key, label;
   bool value;
 };
+struct Patch {
+  std::string archive, target, op, find, value;
+  unsigned count = 0;
+};
+inline std::string fromHex(const std::string &hex) {
+  std::string out;
+  const std::string digits = "0123456789abcdef";
+  if (hex.size() % 2) return {};
+  for (size_t i = 0; i < hex.size(); i += 2) {
+    auto a = digits.find(hex[i]), b = digits.find(hex[i+1]);
+    if (a == digits.npos || b == digits.npos) return {};
+    out += char(16*a + b);
+  }
+  return out;
+}
 struct Mod {
+  std::vector<Patch> patches;
   std::string name, version, reason;
   std::vector<std::string> deps;
   std::vector<Setting> settings;
@@ -67,6 +83,22 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.compare(0, 7, "@patch ") == 0) {
+        std::istringstream fields(row.substr(7));
+        Patch p;
+        std::string target, find, value;
+        fields >> p.archive >> target >> p.op >> p.count >> find >> value;
+        p.target = fromHex(target);
+        p.find = fromHex(find);
+        p.value = fromHex(value);
+        if ((p.archive != "GLOBALSCRIPTS.PAK" && p.archive != "GLOBAL.PAK") ||
+            p.target.empty() || !p.count || p.count > 1024 || p.find.empty() ||
+            (p.op != "remove" && p.value.empty())) {
+          m.reason = "Invalid patch index";
+          m.enabled = false;
+        } else m.patches.push_back(p);
+        continue;
+      }
       auto tab = row.find('\t');
       if (tab == std::string::npos || tab + 3 >= row.size())
         continue;

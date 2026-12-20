@@ -281,6 +281,24 @@ class BuilderTest final : public QObject {
         info("independent");
         const QString left = "mods/left/assets/GLOBAL.PAK", right = "mods/right/assets/GLOBAL.PAK";
         write("original", "a\nb\nc\n", "old", "old");
+        using buzz_mods::Patch;
+        const Patch first{"GLOBAL.PAK","a.lua","insertAfter","a","!",1};
+        const Patch second{"GLOBAL.PAK","a.lua","replace","b","B",1};
+        const Patch third{"GLOBAL.PAK","a.lua","insertBefore","c","?",1};
+        buzz_mods::merge::combine<TestArchive>("original", {}, "patched", {first, second, third, second});
+        {
+            Archive result(QStringLiteral("patched"));
+            QCOMPARE(result.read("a.lua"), QByteArray("a!\nB\n?c\n"));
+        }
+        auto apply = [](std::string text, unsigned count) {
+            return buzz_mods::merge::patchText("a.lua", text, {Patch{"","a.lua","remove","a","",count}});
+        };
+        QVERIFY(apply("aba", 2) == "b");
+        QVERIFY_EXCEPTION_THROWN(apply("aba", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(apply("b", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(apply("\x1bLua", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(buzz_mods::merge::patchText("a.lua", "ab",
+            {first, Patch{"","a.lua","remove","ab","",1}}), std::exception);
         write(left, "x\nb\nc\n", "new", "old");
         write(right, "a\nb\ny\n", "old", "new");
         write("mods/independent/assets/CHRSND02.PAK", "ok", "m", "s");
