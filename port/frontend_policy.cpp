@@ -313,8 +313,14 @@ function M.install()
         M.start = function(...)
             reset()
             local selection = ContestantSelection
-            local players = selection and selection.GetNumberOfCompletedParticipants
-            bridge('@buzz/gameplay', players and players() or 0)
+            -- Completed slots include unused handsets (e.g. two players on a four-slot receiver).
+            local players = 0
+            if selection and selection.GetNumberOfCompletedParticipants and selection.IsParticipantActive then
+                for slot = 1, selection.GetNumberOfCompletedParticipants() do
+                    if selection.IsParticipantActive(slot) then players = players + 1 end
+                end
+            end
+            bridge('@buzz/gameplay', players)
             return original(...)
         end
         PrepareForAndStartGame = M.start
