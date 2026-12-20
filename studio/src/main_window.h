@@ -53,6 +53,9 @@ class MainWindow final : public QMainWindow {
 
     QPushButton *speechExport = nullptr, *musicAdd = nullptr, *musicExport = nullptr, *musicRemove = nullptr;
   private:
+    bool advancedStudio = false;
+    void startBuild();
+    void editRounds(bool beforeBuild);
     class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;
     Localization &i18n;

@@ -530,7 +530,43 @@ void MainWindow::buildUi() {
     auto *outer = new QVBoxLayout(root);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
-    outer->addWidget(buildHeader());
+    advancedStudio = QSettings().value("advancedStudio", false).toBool();
+    auto *header = buildHeader();
+    outer->addWidget(header);
+    auto *bar = new QHBoxLayout;
+    bar->setContentsMargins(16, 5, 16, 5);
+    auto *mode = new QTabBar;
+    mode->setObjectName("studioMode");
+    mode->setExpanding(false);
+    const bool pl = i18n.language() == "pl";
+    mode->addTab(pl ? "Uproszczony" : "Simple");
+    mode->addTab(pl ? "Zaawansowany" : "Advanced");
+    mode->setAccessibleName(pl ? "Tryb Studio" : "Studio mode");
+    mode->setCurrentIndex(advancedStudio ? 1 : 0);
+    bar->addWidget(mode);
+    bar->addStretch();
+    auto *categories = button(T("Kategorie paczki…"), "quiet");
+    categories->setObjectName("studioCategories");
+    connect(categories, &QPushButton::clicked, this, &MainWindow::openPackCategories);
+    auto *rounds = button(T("Plan rund…"), "quiet");
+    rounds->setObjectName("studioRounds");
+    connect(rounds, &QPushButton::clicked, this, &MainWindow::openRoundPlans);
+    for (auto *b : {categories, rounds}) {
+        bar->addWidget(b);
+        busyDisabled << b;
+    }
+    const auto setMode = [this, header](int index) {
+        advancedStudio = index == 1;
+        for (auto *action : header->findChildren<QAction *>())
+            if (action->property("advancedTool").toBool())
+                action->setVisible(advancedStudio);
+    };
+    setMode(mode->currentIndex());
+    connect(mode, &QTabBar::currentChanged, header, [this, setMode](int index) {
+        setMode(index);
+        QSettings().setValue("advancedStudio", advancedStudio);
+    });
+    outer->addLayout(bar);
     auto *columns = new QHBoxLayout;
     columns->setSpacing(0);
     columns->addWidget(buildSidebar());
@@ -604,10 +640,10 @@ QWidget *MainWindow::buildHeader() {
         "QPushButton{background:#ffcf63;color:#271b23;border:2px solid #ffcf63;font-weight:bold;padding:4px 20px;}"
         "QPushButton:hover{background:#ffe298;}QPushButton:disabled{background:#2c2b42;color:#a09ab3;"
         "border-color:#46445e;}");
-    connect(buildButton, &QPushButton::clicked, this, &MainWindow::openBuild);
+    connect(buildButton, &QPushButton::clicked, this, &MainWindow::startBuild);
     auto *more = button(QStringLiteral("···"));
     auto *menu = new QMenu(more);
-    auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::openBuild);
+    auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::startBuild);
     menu->addAction(P("Zarządzaj zainstalowanymi paczkami…"), this, &MainWindow::openInstalledPacks)
         ->setObjectName("manageInstalledPacks");
     menu->addAction(T("Zainstaluj paczkę .edat…"), this, [this] {
@@ -629,6 +665,7 @@ QWidget *MainWindow::buildHeader() {
     menu->addAction(T("Języki paczki…"), this, &MainWindow::openProjectLanguages);
     menu->addAction(T("Kategorie paczki…"), this, &MainWindow::openPackCategories);
     menu->addAction(T("Plan rund…"), this, &MainWindow::openRoundPlans)->setObjectName("editRoundPlans");
+    const int firstTool = menu->actions().size();
     menu->addAction(QStringLiteral("OmniVoice…"), this, &MainWindow::openOmniVoice)->setObjectName("openOmniVoice");
     auto *assignCategories = menu->addAction(T("Przypisz kategorie po imporcie…"), this,
                                              [this] { openImportedCategories(false, this); });
@@ -661,7 +698,7 @@ QWidget *MainWindow::buildHeader() {
             QMessageBox::warning(this, "PKG", QString::fromUtf8(e.what()));
         }
     });
-    menu->addAction(tr("Package key file (RPCS3/PS3)…"), this, [this] {
+    auto *packageKey = menu->addAction(tr("Package key file (RPCS3/PS3)…"), this, [this] {
         auto path = QFileDialog::getOpenFileName(this, tr("Select a 16-byte key file"));
         if (path.isEmpty()) return;
         if (QFileInfo(path).size() != 16) {
@@ -684,6 +721,9 @@ QWidget *MainWindow::buildHeader() {
     connect(menu, &QMenu::aboutToShow, clips, [this, clips] {
         clips->setEnabled(!studio.busy() && studio.totalCount() > 0);
     });
+    for (auto *action : menu->actions().mid(firstTool))
+        if (action != recoverMedia && action != assignCategories && action != packageKey)
+            action->setProperty("advancedTool", true);
     menu->addAction(T("Pytania wymagające mediów"), this, [this] { showUnresolvedMedia(mediaRecoveryErrors); });
     menu->addAction(P("Silnik mediów (FFmpeg)"), this, [this] { chooseMediaFfmpeg(); });
     menu->addSeparator();
@@ -2723,13 +2763,24 @@ void MainWindow::openPackCategories() {
     showDialog(dialog);
 }
 
+void MainWindow::startBuild() {
+    if (advancedStudio)
+        openBuild();
+    else
+        editRounds(true);
+}
+
 void MainWindow::openRoundPlans() {
+    editRounds(false);
+}
+
+void MainWindow::editRounds(bool beforeBuild) {
     if (studio.busy())
         return;
     commitEdits();
     auto *dialog = new QDialog(this);
     dialog->setObjectName("roundPlansDialog");
-    dialog->setWindowTitle(T("Plan rund"));
+    dialog->setWindowTitle(beforeBuild ? "1/2 · " + T("Plan rund") : T("Plan rund"));
     dialog->setMinimumSize(500, 380);
     auto *layout = new QVBoxLayout(dialog);
     auto *modes = new QTabBar;
@@ -2805,6 +2856,8 @@ void MainWindow::openRoundPlans() {
     buttons->addButton(T("Anuluj"), QDialogButtonBox::RejectRole);
     auto *save = buttons->addButton(T("Zapisz"), QDialogButtonBox::AcceptRole);
     save->setObjectName("primary");
+    if (beforeBuild)
+        save->setText(i18n.language() == "pl" ? "Dalej →" : "Next →");
     layout->addWidget(buttons);
 
     const auto plans = std::make_shared<studio::RoundPlans>(studio.roundPlans());
@@ -2926,9 +2979,11 @@ void MainWindow::openRoundPlans() {
         loadMode();
     });
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    connect(buttons, &QDialogButtonBox::accepted, dialog, [this, plans, dialog] {
+    connect(buttons, &QDialogButtonBox::accepted, dialog, [this, plans, dialog, beforeBuild] {
         studio.setRoundPlans(*plans);
         dialog->accept();
+        if (beforeBuild)
+            QTimer::singleShot(0, this, &MainWindow::openBuild);
     });
     for (auto *button : {add, remove, up, down, reset})
         button->setAutoDefault(false);

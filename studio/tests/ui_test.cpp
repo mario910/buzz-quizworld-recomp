@@ -67,6 +67,36 @@ class UiTest final : public QObject {
         QCOMPARE(QSettings().value("interfaceLanguage").toString(), chosen);
         QSettings().remove("interfaceLanguage");
     }
+    void switchStudioModeAndReviewRounds() {
+        QSettings().remove("advancedStudio");
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.addQuestion();
+        {
+            MainWindow window(controller, localization);
+            window.show();
+            auto *mode = find<QTabBar>(window, "studioMode");
+            auto *voice = window.findChild<QAction *>("openOmniVoice");
+            QVERIFY(mode && voice && !voice->isVisible());
+            find<QPushButton>(window, "studioCategories")->click();
+            auto *categories = find<QDialog>(window, "packCategoriesDialog");
+            QVERIFY(categories);
+            categories->reject();
+            find<QPushButton>(window, "buildPackButton")->click();
+            auto *rounds = find<QDialog>(window, "roundPlansDialog");
+            QVERIFY(rounds);
+            find<QPushButton>(*rounds, "primary")->click();
+            QTRY_VERIFY(window.findChild<QDialog *>("buildPackDialog"));
+            window.findChild<QDialog *>("buildPackDialog")->reject();
+            mode->setCurrentIndex(1);
+            QVERIFY(voice->isVisible());
+            QCOMPARE(controller.totalCount(), 1);
+        }
+        MainWindow again(controller, localization);
+        QCOMPARE(find<QTabBar>(again, "studioMode")->currentIndex(), 1);
+        QSettings().remove("advancedStudio");
+    }
     void editsRegionalAvailabilityFromTheQuestionEditor() {
         Localization localization(nullptr, "en");
         StudioController controller;
