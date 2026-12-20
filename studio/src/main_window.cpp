@@ -1,3 +1,5 @@
+#include "host_voice_dialog.h"
+#include "pronounce_dialog.h"
 #include "ps3_pkg_export.h"
 #include <QInputDialog>
 #include <QSaveFile>
@@ -545,13 +547,13 @@ void MainWindow::buildUi() {
     mode->setCurrentIndex(advancedStudio ? 1 : 0);
     bar->addWidget(mode);
     bar->addStretch();
-    auto *categories = button(T("Kategorie paczki…"), "quiet");
-    categories->setObjectName("studioCategories");
-    connect(categories, &QPushButton::clicked, this, &MainWindow::openPackCategories);
+    auto *categoryShortcut = button(T("Kategorie paczki…"), "quiet");
+    categoryShortcut->setObjectName("studioCategories");
+    connect(categoryShortcut, &QPushButton::clicked, this, &MainWindow::openPackCategories);
     auto *rounds = button(T("Plan rund…"), "quiet");
     rounds->setObjectName("studioRounds");
     connect(rounds, &QPushButton::clicked, this, &MainWindow::openRoundPlans);
-    for (auto *b : {categories, rounds}) {
+    for (auto *b : {categoryShortcut, rounds}) {
         bar->addWidget(b);
         busyDisabled << b;
     }
@@ -564,6 +566,7 @@ void MainWindow::buildUi() {
     setMode(mode->currentIndex());
     connect(mode, &QTabBar::currentChanged, header, [this, setMode](int index) {
         setMode(index);
+        voiceTools->setVisible(advancedStudio);
         QSettings().setValue("advancedStudio", advancedStudio);
     });
     outer->addLayout(bar);
@@ -666,6 +669,10 @@ QWidget *MainWindow::buildHeader() {
     menu->addAction(T("Kategorie paczki…"), this, &MainWindow::openPackCategories);
     menu->addAction(T("Plan rund…"), this, &MainWindow::openRoundPlans)->setObjectName("editRoundPlans");
     const int firstTool = menu->actions().size();
+    // Mod host-voice.
+    auto *hostVoice = menu->addAction(QCoreApplication::translate("HostVoice", "Głos hosta (BuzzToolkit)…"), this,
+                                      [this] { openHostVoice(); });
+    hostVoice->setObjectName("openHostVoice");
     menu->addAction(QStringLiteral("OmniVoice…"), this, &MainWindow::openOmniVoice)->setObjectName("openOmniVoice");
     auto *assignCategories = menu->addAction(T("Przypisz kategorie po imporcie…"), this,
                                              [this] { openImportedCategories(false, this); });
@@ -1309,6 +1316,24 @@ QWidget *MainWindow::buildEditor() {
     for (auto *b : {musicAdd, musicPlay, musicExport, musicRemove})
         musicRow->addWidget(b);
     form->addLayout(musicRow);
+    voiceTools = new QWidget;
+    auto *voiceToolsRow = new QHBoxLayout(voiceTools);
+    voiceToolsRow->setContentsMargins(0, 0, 0, 0);
+    pronounceSummary = label({}, "small");
+    pronounceSummary->setObjectName("pronounceSummary");
+    voiceToolsRow->addWidget(pronounceSummary, 1);
+    auto *pronounceButton = button(QCoreApplication::translate("HostVoice", "Wymowa…"));
+    pronounceButton->setObjectName("editPronounceButton");
+    connect(pronounceButton, &QPushButton::clicked, this, &MainWindow::openQuestionPronounce);
+    busyDisabled << pronounceButton;
+    auto *hostVoiceButton = button(QCoreApplication::translate("HostVoice", "Głos hosta…"));
+    hostVoiceButton->setObjectName("openHostVoiceButton");
+    connect(hostVoiceButton, &QPushButton::clicked, this, [this] { openHostVoice(); });
+    busyDisabled << hostVoiceButton;
+    voiceToolsRow->addWidget(pronounceButton);
+    voiceToolsRow->addWidget(hostVoiceButton);
+    form->addWidget(voiceTools);
+    voiceTools->setVisible(advancedStudio);
     form->addWidget(label(T("Lektor pytania"), "caption"));
     form->addLayout(speechRow);
     issues = label({}, "issues");
@@ -1604,6 +1629,17 @@ void MainWindow::refreshSelection() {
     speechName->setText(canRecoverNarration ? QString() :
                         speech.isEmpty() ? T("Brak nagrania lektora") : mediaLabel("speech"));
     speechName->setToolTip(speech);
+    const int pronCount = q["pronounce"].toMap().size();
+    const bool hasSay = !q["tts_text"].toString().trimmed().isEmpty();
+    if (pronCount > 0 && hasSay)
+        pronounceSummary->setText(
+            QCoreApplication::translate("HostVoice", "Własny tekst lektora · reguły słów: %1").arg(pronCount));
+    else if (pronCount > 0)
+        pronounceSummary->setText(QCoreApplication::translate("HostVoice", "Reguły wymowy słów: %1").arg(pronCount));
+    else if (hasSay)
+        pronounceSummary->setText(QCoreApplication::translate("HostVoice", "Własny tekst lektora ustawiony"));
+    else
+        pronounceSummary->setText(QCoreApplication::translate("HostVoice", "Domyślna wymowa pytania"));
     speechExport->setVisible(!speech.isEmpty() && QFileInfo(speech).isFile());
     speechPlay->setVisible(!speech.isEmpty() || canRecoverNarration);
     speechRemove->setVisible(localMedia.contains("speech"));
@@ -3370,6 +3406,20 @@ void MainWindow::openOmniVoice() {
     showDialog(dialog);
 }
 
+void MainWindow::openHostVoice(int initialTab) {
+    if (studio.busy())
+        return;
+    commitEdits();
+    showDialog(studio::createHostVoiceDialog(studio, this, initialTab));
+}
+
+void MainWindow::openQuestionPronounce() {
+    if (studio.busy() || !current().contains("id"))
+        return;
+    commitEdits();
+    showDialog(studio::createQuestionPronounceDialog(studio, this, [this] { openHostVoice(1); }));
+}
+
 void MainWindow::openTts() {
     commitEdits();
     const auto q = current();
@@ -3379,8 +3429,21 @@ void MainWindow::openTts() {
     dialog->setMinimumWidth(560);
     auto *col = new QVBoxLayout(dialog);
     col->setSpacing(12);
+    auto *backends = new QHBoxLayout;
+    backends->addStretch();
+    // Mod host-voice.
+    auto *hostVoice = button(QCoreApplication::translate("HostVoice", "Głos hosta (BuzzToolkit)…"));
+    hostVoice->setObjectName("ttsHostVoiceButton");
+    hostVoice->setVisible(advancedStudio);
+    backends->addWidget(hostVoice);
+    connect(hostVoice, &QPushButton::clicked, dialog, [this, dialog] {
+        dialog->accept();
+        openHostVoice();
+    });
     auto *omniVoice = button(QStringLiteral("OmniVoice…"));
-    col->addWidget(omniVoice, 0, Qt::AlignRight);
+    omniVoice->setObjectName("ttsOmniVoiceButton");
+    backends->addWidget(omniVoice);
+    col->addLayout(backends);
     connect(omniVoice, &QPushButton::clicked, dialog, [this, dialog] {
         dialog->accept();
         openOmniVoice();

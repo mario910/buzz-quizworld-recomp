@@ -4164,4 +4164,793 @@ Gebouwd bestand: </translation>
             <translation>Er is niet genoeg vrije schijfruimte voor installatie.</translation>
         </message>
     </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Voorbeeld genereren…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Kan spraaksynthese niet starten.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Uitspraak beluisteren</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Gereed.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Selecteer eerst BuzzToolkit en een stemmodel in Presentatorstem (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Fouten in taalbestand: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Niet-gevonden woorden (niet in vraagtekst): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Tekst voor model (%1 · getallen: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Na vraagvervangingen: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Stel de BuzzToolkit-map in bij Presentatorstem (BuzzToolkit)… om het voorbeeld te zien.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Uitspraak opslaan</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Beluisteren (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Woordenlijst van taal…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Voorbeeld vernieuwen</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Voorbeeld van tekst naar de stem (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Selectie verwijderen</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Rij toevoegen</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Woord uit vraag toevoegen</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Uitspreken als (bijv. fonetisch / klemtoon)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Woord of zinsnede</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Woordvervangingen voor deze vraag (woord = uitspreken als):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Pauze invoegen</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Pauze bij de cursor (alleen presentatorstem):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Laat leeg om de vraagtekst met de woordvervangingen hieronder te lezen</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Volledige vraag uitspreken als (optioneel):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Geen vraagtekst)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Vraagtekst:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Uitspraak van vraag — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Huidige taak annuleren…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Bestand openen</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Geselecteerd woord testen</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Stemrapport — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Rapport opgeslagen: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Stemrapport genereren…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Training mislukt — controleer het logboek.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Training gestopt (voortgang opgeslagen op schijf).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Training voltooid. Model opgeslagen in: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Voorbeeldtraining voltooid — bekijk het logboek en de map preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Presentatorstem wordt getraind (kan worden onderbroken en hervat)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Korte voorbeeldtraining uitvoeren…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>AMD ROCm-instelling mislukt — controleer het logboek.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>AMD ROCm-omgeving is gereed (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>AMD ROCm instellen (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>tools\setup_amd.ps1 uit BuzzToolkit uitvoeren om clone_venv_amd met PyTorch ROCm 7.2.1 aan te maken?
+
+Vereisten: Python 3.12 (met py-launcher) en AMD Adrenalin-stuurprogramma 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>AMD ROCm instellen</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>GPU-test mislukt — gebruik CPU of controleer het stuurprogramma.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>GPU-test geslaagd.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>GPU controleren (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Sluiten</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Deze opname gebruiken</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Herkend: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Opname %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Opname %1 (in gebruik)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Er zijn %1 opnamen gemaakt. Luister naar elke opname en kies de opname die je wilt gebruiken.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Opgeslagen opnamen: %1 van %2.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Geannuleerd. Opgeslagen opnamen: %1 van %2.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Uitspraakvoorbeeld bijgewerkt.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Gereed: %1 poging(en) gegenereerd, echte clips: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Echte presentator %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Poging %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Lijstfouten: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Naar model (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Woorduitspraak-pogingen genereren…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Uitspraakspelling controleren…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Taaluitspraaklijst opgeslagen.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Opgeslagen: %1 · regels: %2 · getallen: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Instellingen voor presentatorstem opgeslagen voor %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Buzz-pakketten (*.dat *.pak);;Alle bestanden (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Ontsleutelde DLC-pakketten kiezen</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Uitgepakte speldiskmap kiezen</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Werkmap voor stemtraining kiezen</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Referentie-WAV-opname kiezen</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Python-interpreter kiezen (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>BuzzToolkit-map selecteren</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Gereed. Modellen/referenties gevonden: %1.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Geen getrainde modellen voor %1 — je kunt er een trainen op het tabblad Stemtrainer.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Eigen WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (alleen referentie)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (getraind)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Kies de BuzzToolkit-map (bijv. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Syntaxisfouten: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · regels: %2 · getallen: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Selecteer de BuzzToolkit-map om de uitspraaklijst te bewerken.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Naar stem (%1 · getallen: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(geen)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Vraag: %1
+Volledige tekstvervanging: %2 · Woordregels: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Selecteer een vraag in de editor om de gesproken tekst te bekijken.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Stemtrainer (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Logboeken van stemtraining, GPU-test en AMD ROCm-instelling verschijnen hier…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Stemrapport (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Stemtraining starten</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Dictie opnieuw trainen (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Stem opnieuw trainen (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Alleen tekst opnieuw verwerken na uitspraakwijziging (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>DLC-pakketten (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Verwijderen</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>DLC .DAT/.PAK toevoegen…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Modelnaam &amp; modus</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Beste (4000 stem + 1000 dictie)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Standaard (1500 stem + 500 dictie)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Voorbeeld (~500 clips + tijdschatting)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Trainingspad (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Speldisk (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Schijf kiezen…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Uitgepakte PS3-speldiskmap (met PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Uitspraak &amp; woordtester</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Uitvoermap openen</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Geselecteerde afspelen</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Uitspreken (3 pogingen)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Echte presentatorclips tonen</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Spelling tonen</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Voer een woord, getal of zin in om te testen…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Specifiek woord of zin testen (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Openen in externe editor…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Lijst opslaan</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Stem &amp; genereren</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Ontbrekende inspraak aanvullen (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Genereren voor vraag</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Voorbeeld beluisteren</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Taalinstellingen opslaan</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Uitspraak van deze vraag bewerken (woorden / volledige tekst)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Huidige vraag en uitspraak</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Standaardwaarden herstellen</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Variatie</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Lager = rustiger en gelijkmatiger; hoger = meer verschil tussen opnames. Standaard 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Tempo en dictie</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Lager = trager, ontspannener tempo; hoger = sneller en dichter bij de tekst. Standaard 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Expressiviteit</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Hoger = levendiger, emotionelere intonatie. Standaard 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Stemstijl</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Audiokwaliteit</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Masteren naar spelniveau (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Uitspraak verifiëren met Whisper (max. 4 pogingen)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Apparaat</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: MIOpen-kernels overslaan (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Processor (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automatisch (GPU indien beschikbaar)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Trainingspad</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Werkpad voor stemtraining (clips, kenmerken, checkpoints)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Referentiebestand</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Stemmodel</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Eigen WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Vernieuwen</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>AMD ROCm instellen…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>GPU testen</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Gedetecteerde hardware: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Python kiezen…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Python-interpreter uit tools/clone_venv of tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>BuzzToolkit-map</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Map kiezen…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Selecteer de BuzzToolkit-map (met buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>BuzzToolkit-omgeving en hardware</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Presentatorstem — BuzzToolkit (Chatterbox / Training / Uitspraak)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Automatische ROCm-configuratie via setup_amd.ps1 is alleen beschikbaar op Windows.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Het script is beëindigd zonder clone_venv_amd aan te maken.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>AMD ROCm-configuratie geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>powershell.exe is niet gevonden.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>De map BuzzToolkit mist tools/setup_amd.ps1.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>GPU-test geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>Kan de GPU-test niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Stemtraining geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Kan stemtraining niet starten.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Voer een naam in voor het stemmodel.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Kies de werkmap voor stemtraining.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Kies de uitgepakte speldiskmap (met PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Kan het stemrapport niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Kies een getraind stemmodel (met info.json) om een rapport te maken.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Geannuleerd.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Kan de woordtest niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit heeft niet alle opnamen gegenereerd. Controleer de Python-omgeving en logboeken.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Kan het manifest voor spraakgeneratie niet opslaan.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Kies een getraind stemmodel of een referentie-WAV-bestand.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Kan het uitspraakbestand niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Kan het uitspraakverzoek niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>Kan het BuzzToolkit-hulpscript niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>Geen werkende Python-interpreter gevonden voor BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Kies een geldige BuzzToolkit-map (met buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>Kan antwoord van BuzzToolkit niet lezen.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Python-opdracht mislukt (code %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Kan het Python-proces niet starten.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Geen Python-interpreter geselecteerd.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Opname van de presentator kiezen</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Inspreektekst aanvullen (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Presentatorstem wordt gegenereerd…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Kan de lokale taak voor presentatorstem niet voorbereiden.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Uitspraak van vraag bewerken</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Standaarduitspraak van de vraag</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Aangepaste spreektekst ingesteld</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Woorduitspraakregels: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Aangepaste spreektekst · woordregels: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Presentatorstem…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Uitspraak…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Presentatorstem (BuzzToolkit)…</translation>
+        </message>
+    </context>
 </TS>

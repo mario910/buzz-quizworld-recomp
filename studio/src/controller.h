@@ -1,4 +1,5 @@
 #pragma once
+#include "host_voice.h"
 #include "document.h"
 #include "media_upscale.h"
 #include "pack_builder.h"
@@ -190,11 +191,27 @@ class StudioController final : public QObject {
     Q_INVOKABLE void recover();
     // Remembers the user's PS3 .rap license; returns an error message or empty.
     Q_INVOKABLE QString addLicense(const QString &contentId, const QUrl &rap);
+    // Host voice (mod host-voice, BuzzToolkit by HandyLemons).
+    std::optional<studio::Question> hostVoiceQuestion(const QString &language) const;
+    QJsonArray hostVoiceProjectLines(const QString &language) const;
+    void updateQuestionPronunciation(const QString &language, const QString &ttsText, const QJsonObject &pronounce);
+    bool startHostVoice(const QString &toolkit, const QString &python, const QString &language,
+                        const studio::hostVoice::HostVoiceSettings &settings, NarrationScope scope,
+                        const std::optional<QString> &textOverride = std::nullopt,
+                        const std::optional<QJsonObject> &pronounceOverride = std::nullopt);
+    // Puts another of the generated takes in use for the question (undoable).
+    bool useHostVoiceTake(const QString &questionId, const QString &language, const QString &path);
+    void cancelHostVoice();
     // Narration (music = false) or music clips of the active language: export copies
     // them into a folder with a CSV list; import attaches files named by question id.
     studio::ClipTransfer exportClips(const QString &folder, bool music) const;
     studio::ClipTransfer importClips(const QString &folder, bool music);
   signals:
+    void hostVoiceProgress(int done, int total);
+    void hostVoiceFinished(const QString &preview, int written, int total, bool cancelled, const QStringList &errors);
+    // Generate for one question: every take, to listen to and choose from (the best is in use).
+    void hostVoiceTakes(const QString &questionId, const QString &language,
+                        const QVector<studio::hostVoice::HostVoiceTake> &takes);
     void contentChanged();
     void projectReplaced();
     void selectionChanged();
@@ -241,6 +258,7 @@ class StudioController final : public QObject {
     std::shared_ptr<std::atomic_bool> buildCancel_;
     std::shared_ptr<std::atomic_bool> sourceMediaCancel_;
     std::shared_ptr<std::atomic_bool> upscaleCancel_;
+    std::shared_ptr<std::atomic_bool> hostVoiceCancel_;
     std::shared_ptr<std::atomic_bool> omniVoiceCancel_;
     int sourceMediaPercent_ = 0;
     int buildProgress_ = 0;

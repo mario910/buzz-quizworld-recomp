@@ -60,6 +60,8 @@ bool emptyTranslation(const QJsonObject &value) {
     for (const auto &key : {"question", "image", "speech", "video", "music", "topic", "tts_text"})
         if (!value[key].toString().isEmpty())
             return false;
+    if (!value["pronounce"].toObject().isEmpty())
+        return false;
     for (const auto &answer : value["answers"].toArray())
         if (!answer.toString().isEmpty())
             return false;
@@ -206,6 +208,8 @@ StudioController::~StudioController() {
         buildCancel_->store(true);
     if (omniVoiceCancel_)
         omniVoiceCancel_->store(true);
+    if (hostVoiceCancel_)
+        hostVoiceCancel_->store(true);
     cancelMediaUpscale();
 }
 QVariantMap StudioController::buildSettings() const {
@@ -890,6 +894,19 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         q.speech = studio::localPath(patch["speech"].toString());
     if (patch.contains("video"))
         q.video = studio::localPath(patch["video"].toString());
+    if (patch.contains("pronounce")) {
+        QJsonObject cleaned;
+        const auto map = patch["pronounce"].toMap();
+        for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
+            const auto k = it.key().trimmed();
+            const auto v = it.value().toString().trimmed();
+            if (!k.isEmpty() && !v.isEmpty())
+                cleaned[k] = v;
+        }
+        q.pronounce = cleaned;
+        if (cleaned.isEmpty())
+            q.extra.remove("pronounce");
+    }
     if (patch.contains("music"))
         q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("answer_index")) {
@@ -1787,6 +1804,195 @@ void StudioController::cancelOmniVoice() {
     if (omniVoiceCancel_)
         omniVoiceCancel_->store(true);
 }
+
+// Host voice (mod host-voice): BuzzToolkit narration with takes, and per-question pronunciation.
+std::optional<studio::Question> StudioController::hostVoiceQuestion(const QString &language) const {
+    return omniVoiceQuestion(language);
+}
+
+QJsonArray StudioController::hostVoiceProjectLines(const QString &language) const {
+    QJsonArray lines;
+    const auto target = studio::languageCode(language);
+    for (const auto &question : model_.document.questions) {
+        const auto variant = target.isEmpty() ? question : narrationVariant(question, target);
+        if (!variant.text.trimmed().isEmpty() || !variant.ttsText.trimmed().isEmpty()) {
+            lines.append(QJsonObject{
+                {QStringLiteral("text"), variant.text},
+                {QStringLiteral("say"), variant.ttsText},
+                {QStringLiteral("pronounce"), variant.pronounce},
+            });
+        }
+        for (const auto &ans : variant.answers)
+            if (!ans.trimmed().isEmpty())
+                lines.append(ans);
+    }
+    return lines;
+}
+
+void StudioController::updateQuestionPronunciation(const QString &language, const QString &ttsText,
+                                                   const QJsonObject &pronounce) {
+    if (busy_)
+        return;
+    const int row = model_.find(selected_);
+    if (row < 0)
+        return;
+    const auto target = studio::languageCode(language);
+    QJsonObject cleaned;
+    for (auto it = pronounce.constBegin(); it != pronounce.constEnd(); ++it) {
+        const auto k = it.key().trimmed();
+        const auto v = it.value().toString().trimmed();
+        if (!k.isEmpty() && !v.isEmpty())
+            cleaned[k] = v;
+    }
+    if (target.isEmpty() || target == model_.document.language) {
+        QVariantMap pronMap;
+        for (auto it = cleaned.constBegin(); it != cleaned.constEnd(); ++it)
+            pronMap[it.key()] = it.value().toString();
+        QVariantMap patch{{QStringLiteral("tts_text"), ttsText.trimmed()}, {QStringLiteral("pronounce"), pronMap}};
+        updateCurrent(patch);
+        return;
+    }
+    const auto before = model_.document.questions[row];
+    auto q = before;
+    const auto active = q.language;
+    q.switchLanguage(target);
+    q.ttsText = ttsText.trimmed();
+    q.pronounce = cleaned;
+    if (cleaned.isEmpty())
+        q.extra.remove("pronounce");
+    q.translations[target] = q.localized();
+    q.switchLanguage(active);
+    if (q.json() != before.json())
+        edit(row, before, q, QCoreApplication::translate("HostVoice", "Edycja wymowy pytania"));
+}
+
+bool StudioController::startHostVoice(const QString &toolkit, const QString &python, const QString &language,
+                                      const studio::hostVoice::HostVoiceSettings &settings, NarrationScope scope,
+                                      const std::optional<QString> &textOverride,
+                                      const std::optional<QJsonObject> &pronounceOverride) {
+    if (busy_ || !studio::hostVoice::isValidToolkitDir(toolkit) || python.isEmpty() || !settings.ready())
+        return false;
+    const auto root = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QDir dir(QDir(root).filePath("host-voice"));
+    if (root.isEmpty() || !QDir().mkpath(dir.path())) {
+        emit errorOccurred(QCoreApplication::translate("HostVoice", "Nie można przygotować lokalnego zadania głosu hosta."));
+        return false;
+    }
+    QVector<studio::hostVoice::HostVoiceJob> jobs;
+    QVector<qsizetype> rows;
+    const auto append = [&](const studio::Question &q, const QString &sayText, const QJsonObject &pron, qsizetype row) {
+        jobs.append({q.text, sayText, pron, dir.filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + ".wav")});
+        rows.append(row);
+    };
+    const auto &questions = model_.document.questions;
+    if (scope == NarrationScope::Missing) {
+        for (qsizetype row = 0; row < questions.size(); ++row) {
+            const auto question = narrationVariant(questions[row], language);
+            if (needsNarration(question))
+                append(question, question.ttsText, question.pronounce, row);
+        }
+    } else if (scope == NarrationScope::Preview) {
+        const auto selected = hostVoiceQuestion(language);
+        const auto base = selected ? *selected : studio::Question{};
+        const auto effectiveSay = textOverride.has_value() ? *textOverride : base.ttsText;
+        const auto effectivePron = pronounceOverride.has_value() ? *pronounceOverride : base.pronounce;
+        if (!base.text.trimmed().isEmpty() || !effectiveSay.trimmed().isEmpty())
+            append(base, effectiveSay, effectivePron, -1);
+    } else if (const auto selected = hostVoiceQuestion(language)) {
+        const auto effectiveSay = textOverride.has_value() ? *textOverride : selected->ttsText;
+        const auto effectivePron = pronounceOverride.has_value() ? *pronounceOverride : selected->pronounce;
+        append(*selected, effectiveSay, effectivePron, model_.find(selected_));
+    }
+    if (jobs.isEmpty())
+        return false;
+    const auto ffmpeg = studio::configuredMediaFfmpeg();
+    busy_ = true;
+    hostVoiceCancel_ = std::make_shared<std::atomic_bool>(false);
+    const auto cancel = hostVoiceCancel_;
+    setStatus(QCoreApplication::translate("HostVoice", "Generowanie nagrania głosem hosta…"));
+    emit busyChanged();
+    auto *watcher = new QFutureWatcher<studio::hostVoice::HostVoiceBatch>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, jobs, rows, language, scope] {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        QString preview;
+        if (!result.written.isEmpty()) {
+            if (scope == NarrationScope::Preview) {
+                preview = jobs.front().destination;
+            } else {
+                const auto before = model_.document;
+                auto after = before;
+                for (const auto index : result.written) {
+                    auto &question = after.questions[rows[index]];
+                    const auto active = question.language;
+                    question.switchLanguage(language);
+                    question.speech = jobs[index].destination;
+                    if (scope == NarrationScope::Question) {
+                        question.ttsText = jobs[index].say;
+                        question.pronounce = jobs[index].pronounce;
+                        if (question.pronounce.isEmpty())
+                            question.extra.remove("pronounce");
+                    }
+                    question.translations[language] = question.localized();
+                    question.switchLanguage(active);
+                }
+                history_.push(new Command(QCoreApplication::translate("HostVoice", "Uzupełnij lektora (BuzzToolkit)"),
+                                          [this, before, after](bool forward) {
+                    model_.reset(forward ? after : before);
+                    notifyContent();
+                }));
+            }
+        }
+        hostVoiceCancel_.reset();
+        busy_ = false;
+        setStatus(tr("Gotowe do tworzenia"));
+        emit busyChanged();
+        if (scope == NarrationScope::Question && result.written.contains(0) && result.takes.contains(0) &&
+            rows.value(0, -1) >= 0 && rows[0] < model_.document.questions.size())
+            emit hostVoiceTakes(model_.document.questions[rows[0]].id, language, result.takes.value(0));
+        emit hostVoiceFinished(preview, int(result.written.size()), int(jobs.size()), result.cancelled, result.errors);
+    });
+    const QPointer<StudioController> guard(this);
+    auto run = settings;
+    run.keepTakes = scope == NarrationScope::Question;
+    watcher->setFuture(QtConcurrent::run([toolkit, python, ffmpeg, language, run, jobs, cancel, guard] {
+        return studio::hostVoice::generateSpeech(toolkit, python, ffmpeg, language, run, jobs, cancel.get(),
+                                                 [guard](int done, int total) {
+            if (guard)
+                QMetaObject::invokeMethod(guard.data(), [guard, done, total] {
+                    if (guard)
+                        emit guard->hostVoiceProgress(done, total);
+                }, Qt::QueuedConnection);
+        });
+    }));
+    return true;
+}
+
+bool StudioController::useHostVoiceTake(const QString &questionId, const QString &language, const QString &path) {
+    const auto row = model_.find(questionId);
+    if (busy_ || row < 0 || !QFileInfo(path).isFile())
+        return false;
+    const auto before = model_.document;
+    auto after = before;
+    auto &question = after.questions[row];
+    const auto active = question.language;
+    question.switchLanguage(language);
+    question.speech = path;
+    question.translations[language] = question.localized();
+    question.switchLanguage(active);
+    history_.push(new Command(QCoreApplication::translate("HostVoice", "Wybierz próbę lektora"),
+                              [this, before, after](bool forward) {
+        model_.reset(forward ? after : before);
+        notifyContent();
+    }));
+    return true;
+}
+
+void StudioController::cancelHostVoice() {
+    if (hostVoiceCancel_)
+        hostVoiceCancel_->store(true);
+}
+
 
 namespace {
 QString clipNamePart(const QString &text, int limit) {

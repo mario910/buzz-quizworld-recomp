@@ -4165,4 +4165,793 @@ Erstellte Datei: </translation>
             <translation>Es ist nicht genügend freier Speicherplatz für die Installation vorhanden.</translation>
         </message>
     </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Probe wird generiert…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Sprachsynthese konnte nicht gestartet werden.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Aussprache anhören</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Fertig.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Wähle zuerst BuzzToolkit und ein Stimmmodell unter Moderationsstimme (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Fehler in der Sprachdatei: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Nicht gefundene Wörter (nicht im Fragentext): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Text für das Modell (%1 · Zahlen: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Nach Frage-Ersetzungen: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Konfiguriere den BuzzToolkit-Ordner unter Moderationsstimme (BuzzToolkit)…, um die Vorschau zu sehen.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Aussprache speichern</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Anhören (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Wortliste der Sprache…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Vorschau aktualisieren</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Vorschau des an die Stimme gesendeten Textes (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Auswahl entfernen</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Zeile hinzufügen</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Wort aus Frage hinzufügen</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Aussprechen als (z. B. Lautschrift / Akzent)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Wort oder Phrase</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Wortersetzungen für diese Frage (Wort = aussprechen als):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Pause einfügen</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Pause an der Cursorposition (nur Moderatorstimme):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Leer lassen, um den Fragentext mit den untenstehenden Wortersetzungen zu lesen</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Ganze Frage vorlesen als (optional):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Kein Fragentext)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Fragentext:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Aussprache der Frage — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Aktueller Vorgang wird abgebrochen…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Datei öffnen</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Ausgewähltes Wort testen</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Stimmbericht — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Bericht gespeichert: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Stimmbericht wird erstellt…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Training mit Fehler beendet — prüfe das Protokoll.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Training angehalten (Fortschritt auf Datenträger gespeichert).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Training abgeschlossen. Modell gespeichert unter: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Vorschau-Training fertig — prüfe das Protokoll und den Ordner preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Moderationsstimme wird trainiert (jederzeit unterbrech- und fortsetzbar)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Kurzes Vorschau-Training läuft…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>AMD-ROCm-Einrichtung fehlgeschlagen — prüfe das Protokoll.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>AMD-ROCm-Umgebung ist bereit (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>AMD ROCm wird eingerichtet (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>tools\setup_amd.ps1 aus BuzzToolkit ausführen, um clone_venv_amd mit PyTorch ROCm 7.2.1 einzurichten?
+
+Anforderungen: Python 3.12 (mit py-Launcher) und AMD Adrenalin Treiber 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>AMD-ROCm-Einrichtung</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>GPU-Test fehlgeschlagen — nutze CPU oder prüfe den Treiber.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>GPU-Test erfolgreich.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>GPU wird geprüft (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Diese Aufnahme verwenden</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Erkannt: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Aufnahme %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Aufnahme %1 (in Verwendung)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>%1 Aufnahmen wurden erzeugt. Hör dir jede an und wähle die, die verwendet werden soll.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Gespeicherte Aufnahmen: %1 von %2.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Abgebrochen. Gespeicherte Aufnahmen: %1 von %2.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Aussprachevorschau aktualisiert.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Fertig: %1 Versuch(e) generiert, echte Clips: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Echter Moderator %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Versuch %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Listenfehler: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>An Modell (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Wortaussprache-Versuche werden generiert…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Ausspracheschreibweise wird geprüft…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Sprachausspracheliste gespeichert.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Gespeichert: %1 · Einträge: %2 · Zahlen: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Moderationsstimme-Einstellungen für %1 gespeichert.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Buzz-Pakete (*.dat *.pak);;Alle Dateien (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Entschlüsselte DLC-Pakete wählen</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Entpackten Spieldisc-Ordner wählen</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Arbeitsordner für Stimmtraining wählen</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Referenz-WAV-Aufnahme wählen</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Python-Interpreter wählen (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>BuzzToolkit-Ordner wählen</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Bereit. Gefundene Modelle/Referenzen: %1.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Keine trainierten Modelle für %1 — du kannst im Tab Stimmtraining ein Modell trainieren.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Eigene WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (nur Referenz)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (trainiert)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Wähle den BuzzToolkit-Ordner (z. B. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Syntaxfehler: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · Einträge: %2 · Zahlen: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Wähle den BuzzToolkit-Ordner aus, um die Ausspracheliste zu bearbeiten.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>An Stimme (%1 · Zahlen: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(keine)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Frage: %1
+Volltext-Ersetzung: %2 · Wortregeln: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Wähle eine Frage im Editor aus, um ihren Sprechtext anzuzeigen.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Stimmtraining (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Protokolle von Stimmtraining, GPU-Test und AMD-ROCm-Einrichtung erscheinen hier…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Stimmbericht (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Stimmtraining starten</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Aussprache neu trainieren (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Stimme neu trainieren (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Nur Text nach Ausspracheänderung neu berechnen (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>DLC-Pakete (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Entfernen</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>DLC .DAT/.PAK hinzufügen…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Modellname &amp; Modus</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Beste Qualität (4000 Stimme + 1000 Aussprache)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Standard (1500 Stimme + 500 Aussprache)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Vorschau (~500 Clips + Zeitschätzung)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Trainingspfad (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Spieldisc (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Disc wählen…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Entpackter PS3-Spieldisc-Ordner (mit PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Aussprache &amp; Worttest</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Ausgabeordner öffnen</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Auswahl abspielen</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Sprechen (3 Versuche)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Echte Moderationsclips einbeziehen</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Schreibweise zeigen</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Wort, Zahl oder Phrase zum Testen eingeben…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Bestimmtes Wort oder Phrase testen (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Im externen Editor öffnen…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Liste speichern</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Stimme &amp; Generierung</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Fehlende Moderation ergänzen (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Für Frage generieren</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Stimmprobe anhören</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Spracheinstellungen speichern</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Aussprache dieser Frage bearbeiten (Wörter / Volltext)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Aktuelle Frage und Aussprache</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Standard wiederherstellen</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Variation</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Niedriger = ruhiger und gleichmäßiger; höher = größere Unterschiede zwischen Takes. Standard 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Tempo und Aussprache</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Niedriger = langsameres, lockereres Tempo; höher = schneller und näher am Text. Standard 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Ausdrucksstärke</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Höher = lebhaftere, emotionalere Betonung. Standard 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Stimmstil</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Audioqualität</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Auf Spiellautstärke mastern (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Aussprache mit Whisper prüfen (bis zu 4 Versuche)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Gerät</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: MIOpen-Kernel überspringen (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Prozessor (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automatisch (GPU wenn verfügbar)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Trainingspfad</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Arbeitsordner für das Stimmtraining (Clips, Merkmale, Checkpoints)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Referenzdatei</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Stimmmodell</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Eigene WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Aktualisieren</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>AMD ROCm einrichten…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>GPU testen</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Erkannte Hardware: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Python wählen…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Python-Interpreter aus tools/clone_venv oder tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>BuzzToolkit-Ordner</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Ordner wählen…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>BuzzToolkit-Ordner auswählen (mit buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>BuzzToolkit-Umgebung und Hardware</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Moderationsstimme — BuzzToolkit (Chatterbox / Training / Aussprache)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Die automatische ROCm-Einrichtung über setup_amd.ps1 ist nur unter Windows verfügbar.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Das Skript wurde beendet, ohne clone_venv_amd zu erstellen.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>AMD-ROCm-Einrichtung abgebrochen.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>powershell.exe wurde nicht gefunden.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>Im BuzzToolkit-Ordner fehlt tools/setup_amd.ps1.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>GPU-Test abgebrochen.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>Der GPU-Test konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Stimmtraining abgebrochen.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Das Stimmtraining konnte nicht gestartet werden.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Gib einen Namen für das Stimmmodell ein.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Wähle den Arbeitsordner für das Stimmtraining.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Wähle den entpackten Spieldisc-Ordner (mit PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Der Stimmbericht konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Wähle ein trainiertes Stimmmodell (mit info.json), um einen Bericht zu erstellen.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Abgebrochen.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Der Worttest konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit hat nicht alle Aufnahmen erzeugt. Prüfe die Python-Umgebung und die Protokolle.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Das Manifest für die Sprachgenerierung konnte nicht gespeichert werden.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Wähle ein trainiertes Stimmmodell oder eine Referenz-WAV-Datei.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Die Aussprachedatei konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Die Aussprache-Anfrage konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>Das BuzzToolkit-Hilfsskript konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>Kein funktionierender Python-Interpreter für BuzzToolkit gefunden.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Wähle einen gültigen BuzzToolkit-Ordner (mit buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>Antwort von BuzzToolkit konnte nicht gelesen werden.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Python-Befehl fehlgeschlagen (Exit-Code %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Der Python-Prozess konnte nicht gestartet werden.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Kein Python-Interpreter ausgewählt.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Sprecheraufnahme wählen</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Moderation ausfüllen (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Moderationsstimme wird generiert…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Der lokale Moderationsstimmen-Auftrag konnte nicht vorbereitet werden.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Aussprache der Frage bearbeiten</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Standardaussprache der Frage</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Eigener Sprechtext festgelegt</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Wortaussprache-Regeln: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Eigener Sprechtext · Wortregeln: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Moderationsstimme…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Aussprache…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Moderationsstimme (BuzzToolkit)…</translation>
+        </message>
+    </context>
 </TS>

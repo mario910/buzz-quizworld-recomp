@@ -35,6 +35,9 @@ class MainWindow final : public QMainWindow {
     MainWindow(StudioController &studio, Localization &localization, QWidget *parent = nullptr);
     // Pushes unsaved edits of the open question (text fields) to the controller.
     Q_INVOKABLE void commitEdits();
+    // Mod host-voice: BuzzToolkit host voice (tab 1: pronunciation) and the open question's pronunciation.
+    Q_INVOKABLE void openHostVoice(int initialTab = 0);
+    Q_INVOKABLE void openQuestionPronounce();
     Q_INVOKABLE void openBuild();
     Q_INVOKABLE void openTts();
     void openOmniVoice();
@@ -105,6 +108,8 @@ class MainWindow final : public QMainWindow {
     QPushButton *mediaUpscaleButton = nullptr;
 
     void buildUi();
+    QWidget *voiceTools = nullptr;
+    QLabel *pronounceSummary = nullptr;
     QWidget *buildHeader();
     QWidget *buildSidebar();
     QWidget *buildList();

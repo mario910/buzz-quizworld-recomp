@@ -684,3 +684,15 @@ Build reviews Solo, 4-player and 8-player plans before opening the export dialog
 Cancel to discard pending round changes. Advanced goes straight to export and
 exposes batch audio, upscaling and package tools in the menu. Switching modes
 keeps the open project and editor intact. Studio remembers the choice locally.
+
+## Host Voice (BuzzToolkit)
+
+In Advanced mode open Host Voice from the menu or the narration editor. Select
+a trusted local BuzzToolkit directory and Python environment. The bridge runs
+Python code from that directory with your permissions. No model or game audio
+is bundled. Use only voices and recordings you have permission to use.
+
+Set the language and pronunciation, preview the prepared text, then generate
+and compare takes. Use Undo to restore the previous recording. Pronunciation
+overrides and narration text belong to the individual question language.
+Use [pause] or [pause 1.5] for pauses. Other engines substitute punctuation.

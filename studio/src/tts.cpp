@@ -97,7 +97,12 @@ QVariantList speechVoices() {
     return voices;
 }
 
-SpeechResult synthesizeSpeech(const QString &text, const QString &voiceId, int rate, const QString &path) {
+QString narrationForOtherEngines(const QString &text) {
+    return withoutPauseMarkers(text);
+}
+
+SpeechResult synthesizeSpeech(const QString &narration, const QString &voiceId, int rate, const QString &path) {
+    const auto text = narrationForOtherEngines(narration);
     SpeechResult result;
     if (text.trimmed().isEmpty() || text.size() > 10000) {
         result.error =
