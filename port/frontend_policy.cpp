@@ -1,8 +1,8 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
-#include "mod_catalog.h"
 #include "../ps3recomp/runtime/memory/vm.h"
+#include "mod_catalog.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -535,10 +535,10 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
     }
 }
 void buzz_register_frontend_policy(){
-    buzz_mods::load();
-    menu_hooks.clear();
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
+    buzz_mods::load();
+    menu_hooks.clear();
     // The disc generator rebinds this version guard and the Lua API calls.
     if(vm_read32(0x833098)!=0x6e5980||vm_read32(0x83f008)!=0x12b760){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
