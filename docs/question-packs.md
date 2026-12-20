@@ -29,12 +29,8 @@ Tracing is off by default. It records no question text or player names.
 | `log/plan/` | Replacement preference plan. Add 1 for text, 2 for pictures, 4 for music, 8 for video and 16 for gradual reveal |
 | `log/resource/` | Resource selected by the game. `none` is text, `wave` is music, `video` and `picture` are visual media |
 | `log/answers/` | Answer style passed to the game. `revealtext` means gradual, `nil` uses normal presentation |
-| `log/pie/` | Contestant number, finishing place and points |
 
-Pie Fight uses the Over the Edge points table for 2–8 players. Survivors rank
-by remaining lives, followed by eliminated players in reverse knockout order.
-Equal lives or a simultaneous knockout share the better place. Pass the Bomb
-keeps the game's three bombs and remains limited to the 2–4 player pack plan.
+Pass the Bomb keeps the game's three bombs and remains limited to the 2–4 player pack plan.
 
 If an older custom pack shows a blank screen for a picture question, rebuild
 and reinstall it from its source project. The new builders add trailing frames

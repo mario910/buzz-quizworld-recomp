@@ -294,110 +294,7 @@ local function installAnswerBars()
     bars.buzzRoundFixHooked = true
 end
 
--- Pie Fight uses the Over the Edge awards (BuzzQWMods 8-Player Rounds 0.16).
-local piePoints = {
-    [2] = {1000, 0},
-    [3] = {1000, 500, 0},
-    [4] = {1000, 500, 250, 0},
-    [5] = {1000, 750, 500, 250, 0},
-    [6] = {1000, 800, 600, 400, 200, 0},
-    [7] = {1000, 830, 660, 490, 330, 160, 0},
-    [8] = {1000, 840, 720, 580, 440, 300, 160, 0},
-}
-local pie
-local function startPie()
-    pie = nil
-    if type(GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers) ~= 'function'
-       or type(GetContestantTotalPointsForGame) ~= 'function'
-       or type(SetContestantIterationScore) ~= 'function'
-       or type(GetContestantNumberOfLives) ~= 'function' then return end
-    local n = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
-    if not piePoints[n] then return end
-    local start = {}
-    for c = 1, n do
-        start[c] = tonumber(GetContestantTotalPointsForGame(c))
-        if not start[c] then return end
-    end
-    pie = {n = n, start = start, rank = {}, throws = 0}
-end
-local function trackPie()
-    if not pie then return end
-    pie.throws = pie.throws + 1
-    for c = 1, pie.n do
-        -- Knockouts keep their throw number. Survivors always rank above it.
-        if not pie.rank[c] or pie.rank[c] >= pie.throws then
-            local lives = tonumber(GetContestantNumberOfLives(c))
-            if not lives then pie = nil; return end
-            if lives <= 0 or (HasContestantLeftGame and HasContestantLeftGame(c)) then
-                pie.rank[c] = pie.throws
-            else
-                pie.rank[c] = pie.throws + lives
-            end
-        end
-    end
-end
-local function awardPie()
-    trackPie()
-    if not pie then return end
-    local state, given = pie, {}
-    pie = nil
-    for c = 1, state.n do
-        local total = tonumber(GetContestantTotalPointsForGame(c))
-        if not total then return end
-        given[c] = total - state.start[c]
-    end
-    for c = 1, state.n do
-        local place = 1
-        for d = 1, state.n do
-            if state.rank[d] > state.rank[c] then place = place + 1 end
-        end
-        local points = piePoints[state.n][place]
-        -- Each call adds to the total and replaces the score shown on the panel.
-        SetContestantIterationScore(c, -given[c])
-        SetContestantIterationScore(c, points)
-        if points > 0 and SetContestantAnswered then SetContestantAnswered(c)
-        elseif points == 0 and ClearContestantAnsweredState then ClearContestantAnsweredState(c) end
-        if tracing then bridge('@buzz/log/pie/' .. c .. '/' .. place .. '/' .. points) end
-    end
-    if CalculatePositions then CalculatePositions() end
-end
-local function installPie()
-    local allocate, throw, tidy = AllocatePies, DoPieFightInterface, TidyUpAtEndOfPieFight
-    if type(allocate) == 'function' and allocate ~= M.allocate then
-        M.allocate = function(...)
-            startPie()
-            return allocate(...)
-        end
-        AllocatePies = M.allocate
-    end
-    if type(throw) == 'function' and throw ~= M.throw then
-        M.throw = function(...)
-            local a, b, c = throw(...)
-            trackPie()
-            return a, b, c
-        end
-        DoPieFightInterface = M.throw
-    end
-    if type(tidy) == 'function' and tidy ~= M.tidy then
-        M.tidy = function(...)
-            local ui = UI_AvatarInterface
-            local show = ui and ui.ShowScoresGainedSequential
-            if not pie or type(show) ~= 'function' then pie = nil; return tidy(...) end
-            local function display(...)
-                awardPie()
-                return show(...)
-            end
-            ui.ShowScoresGainedSequential = display
-            tidy(...)
-            if ui.ShowScoresGainedSequential == display then ui.ShowScoresGainedSequential = show end
-            pie = nil
-        end
-        TidyUpAtEndOfPieFight = M.tidy
-    end
-end
-
 function M.install()
-    installPie()
     installPackSelector()
     installPackGamePlan()
     installRoundTypes()
@@ -592,8 +489,6 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         return !strncmp(leaf, stem, n) && (!leaf[n] || !strcmp(leaf+n, ".clu"));
     };
     if(matches("menu_callbacks"))return Target::menu;
-    if(matches("quizsupportcode_piefight") || matches("piefightround") || matches("piefightroundstart"))
-        return Target::rounds;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
     if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
     return Target::none;
