@@ -159,6 +159,63 @@ void sessions(unsigned players) {
     assert(phones.reserved_mask()==0);
 }
 
+void early_bank() {
+    config.players=8;
+    phone_slot_mask=0xff;
+    report(0,7,100); report(1,7,101);
+    report(0,15,400); report(1,15,401);
+    assert(!join_open(401));
+    // P4 joins before the second bank confirms the screen. No more edges on bank one.
+    report(1,7,700); report(1,15,1000); report(0,15,1100);
+    bool restored_only=false;
+    assert(close_join(3100,restored_only)==0);
+    assert(in_game_mask==0xff);
+    buzz_input::JoinWatch stale;
+    stale.lights(7,100); stale.lights(15,400);
+    assert(stale.settled(2401)==0);
+}
+
+void early_handset(unsigned players) {
+    config.players=players;
+    const unsigned bank=players/4-1, player=bank*4+1;
+    physical_connected[bank]=true;
+    report(bank,0,100); report(bank,15,400);
+    physical_held[bank]=1u<<5;
+    route_physical(bank,true,500);
+    physical_held[bank]=0;
+    route_physical(bank,true,550);
+    assert(!may_claim(550)&&physical_claims==0);
+    report(bank,2,700); report(bank,15,1000);
+    assert(!join_open(1000));
+    report(bank,2,1300); report(bank,15,1600);
+    assert(join_open(1600));
+    assert(!reserve_phone_slot(player,false,1700));
+    assert(physical_claims==(1u<<player));
+    assert(reserve_phone_slot(player+1,false,1700));
+    buzz_input_physical_state(bank,0,false);
+    assert(reserve_phone_slot(player,false,1750));
+}
+
+void abandoned_handsets() {
+    config.players=4;
+    physical_connected[0]=true;
+    report(0,0,100); report(0,15,400);
+    physical_held[0]=1;
+    route_physical(0,true,500);
+    physical_held[0]=0;
+    route_physical(0,true,510);
+    // The first flash expired. A second tap belongs to a disconnected receiver.
+    report(0,0,3000); report(0,15,3300);
+    assert(pending_handsets==0);
+    physical_held[0]=1u<<5;
+    route_physical(0,true,3400);
+    buzz_input_physical_state(0,0,false);
+    physical_connected[0]=true;
+    report(0,0,3600); report(0,15,3900);
+    assert(reserve_phone_slot(0,false,3900));
+    assert(reserve_phone_slot(1,false,3900));
+}
+
 void late_bank() {
     config.players=8;
     phone_slot_mask=0xff;
@@ -178,6 +235,9 @@ int main(int argc,char** argv) {
     else if(scenario=="joining")joining(players);
     else if(scenario=="full-bank")full_bank(players);
     else if(scenario=="sessions")sessions(players);
+    else if(scenario=="early-handset")early_handset(players);
+    else if(scenario=="abandoned-handsets"&&players==4)abandoned_handsets();
+    else if(scenario=="early-bank"&&players==8)early_bank();
     else if(scenario=="late-bank"&&players==8)late_bank();
     else return 2;
     std::printf("PASS %u players / %s\n",players,argv[2]);

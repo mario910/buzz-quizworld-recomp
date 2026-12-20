@@ -69,7 +69,7 @@ public:
         four&=15;
         if(four==state_)return;
         if(four==15&&now-changed_at_<=window_ms){
-            if(open(now)||(returned_at_&&now-*returned_at_<=window_ms&&candidate_==state_)){
+            if(open(now)||(recent_return(now)&&candidate_==state_)){
                 joined_=state_;
                 confirmed_at_=now;
             }
@@ -80,11 +80,15 @@ public:
         changed_at_=now;
     }
     bool open(uint64_t now) const {return confirmed_at_&&now-*confirmed_at_<=window_ms;}
+    bool recent_return(uint64_t now) const {return returned_at_&&now>=*returned_at_&&now-*returned_at_<=window_ms;}
     uint8_t joined() const {return joined_;} // last confirmed joined handsets (bits 0-3)
     // At close: when the last free handset joins, the blinking stops with every
     // light steady on, so the lights the game leaves on also count as joined.
     uint8_t settled(uint64_t opened_at) const {
-        return confirmed_at_||changed_at_>=opened_at ? uint8_t(joined_|state_) : 0;
+        // The other receiver may confirm the screen after this one filled.
+        // An initial or stale all-on state alone is not evidence of a full bank.
+        const bool filled_early=state_==15&&recent_return(opened_at);
+        return confirmed_at_||changed_at_>=opened_at||filled_early ? uint8_t(joined_|state_) : 0;
     }
 };
 struct Config {

@@ -132,6 +132,10 @@ uint32_t joined_in_game(){return uint32_t(join_watch[0].joined())|(uint32_t(join
 // A USB handset has a fixed player number. Reserve just the places used
 // during joining, so plugging in a receiver doesn't block four phones.
 uint32_t physical_claims=0;
+// A short tap can reach the game between the first blink and confirmation.
+// Keep it provisional so a single gameplay flash cannot reserve a place.
+uint32_t pending_handsets=0;
+bool blinking(uint64_t now){return join_watch[0].recent_return(now)||join_watch[1].recent_return(now);}
 uint32_t claimed_slots(){
     uint32_t mask=physical_claims;
     auto add=[&](int player){if(player>=0&&unsigned(player)<config.players)mask|=1u<<player;};
@@ -198,6 +202,8 @@ uint32_t close_join(uint64_t now,bool& restored_only){
     join_was_open=open;
     if(open){
         join_opened_at=now;
+        physical_claims|=pending_handsets & ~holders();
+        pending_handsets=0;
         fprintf(stderr,"[input] player-join screen open\n");
         restored_only=true;return phone_slot_mask;
     }
@@ -220,6 +226,8 @@ uint32_t close_join(uint64_t now,bool& restored_only){
 uint32_t observe_join_lights(unsigned receiver,uint8_t mask,uint64_t now,bool& restored_only){
     if(receiver>=config.players/4)return 0;
     const auto release=join_was_open&&!join_open(now) ? close_join(now,restored_only) : 0;
+    // Discard taps from an isolated flash before recording the next cycle.
+    if(!blinking(now))pending_handsets=0;
     join_watch[receiver].lights(mask,now);
     return release ? release : close_join(now,restored_only);
 }
@@ -253,12 +261,13 @@ void route_physical(unsigned receiver,bool active,uint64_t now) {
     const auto allowed=(uint64_t{1}<<(config.players*5))-1;
     if(!active){menu_gates[source].require_neutral();menu_gates[source].filter(mask);router.release(source,true);return;}
     const auto buttons=menu_gates[source].filter(mask)&allowed;
-    if(buttons && may_claim(now)){
+    if(buttons){
         uint32_t pressed=0;
         for(unsigned p=receiver*4;p<receiver*4+4;++p)
             if((buttons>>(p*5))&31)pressed|=1u<<p;
-        const auto places=pressed & ~holders() & (join_open(now)?all_players():orphans(now));
-        physical_claims|=places;
+        const auto available=pressed & ~holders();
+        if(may_claim(now))physical_claims|=available & (join_open(now)?all_players():orphans(now));
+        if(!join_was_open&&blinking(now))pending_handsets|=available;
     }
     router.state(source,buttons,now);
 }
@@ -396,6 +405,7 @@ void buzz_input_physical_state(unsigned receiver,uint32_t buttons,bool is_connec
     physical_connected[receiver]=is_connected;physical_held[receiver]=is_connected?(buttons&0xfffff):0;
     if(!is_connected){
         physical_claims&=~(15u<<(4*receiver));
+        pending_handsets&=~(15u<<(4*receiver));
         menu_gates[buzz_input::physical0+receiver].require_neutral();
     }
     route_physical(receiver,foreground(),ticks());
