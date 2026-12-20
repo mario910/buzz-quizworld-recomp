@@ -361,6 +361,31 @@ class BuilderTest final : public QObject {
                  std::string("start\na\nb\nend"));
         QVERIFY_EXCEPTION_THROWN(mergeText("s.clu", std::string("a\0b", 3), {"x","y"}), std::runtime_error);
     }
+    void strictPatchFields() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QString key, QJsonValue value) {
+            QJsonObject patch{{"target","a.lua"},{"operation","remove"},{"find","x"}};
+            if (!key.isEmpty()) patch.insert(key, value);
+            QJsonObject manifest{{"apiVersion",3},{"name","Patch"},{"id","patch"},{"version","1.0.0"},
+                                 {"type","scriptPatch"},{"patches",QJsonArray{patch}}};
+            ArchiveWriter zip(src);
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        build("", 0);
+        build("expectedMatches", 2);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", "2"), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", 1.5), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", QJsonValue::Null), std::exception);
+        for (auto key : {"archive","target","operation","find","replace"})
+            QVERIFY_EXCEPTION_THROWN(build(key, 123), std::exception);
+        QFile info(tmp.filePath("mods/patch/info"));
+        QVERIFY(info.open(QIODevice::ReadOnly));
+        QVERIFY(info.readAll().contains(" remove 2 "));
+    }
     void assetPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

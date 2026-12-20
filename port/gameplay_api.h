@@ -4,6 +4,10 @@ constexpr char gameplay_api[] = R"lua(
 -- Trusted extensions register once per Lua environment. Rebind when the game
 -- reloads a round script. Only wrap a round with an active provider.
 if BuzzGameplay then return end
+-- Dispatch must not recurse through a wrapped global or the logging bridge.
+local type, pairs, ipairs, next, assert, error = type, pairs, ipairs, next, assert, error
+local select, unpack, pcall, tostring, tonumber = select, unpack, pcall, tostring, tonumber
+local IncludeScript, insert, parts = IncludeScript, table.insert, string.gmatch or string.gfind
 local M, loaded, providers = {}, {}, {}
 BuzzGameplay = M
 function M.loaded(id) return loaded[id] end
@@ -162,7 +166,7 @@ function M.choose()
         if type(stats) == 'table' and stats.AliveAtStartOfIteration == true and not left then
             if yes(ContestantGaveAnswer(c)) then return end -- someone answered: the game's rules
             local remaining = lives(c)
-            if remaining > 1 then table.insert(chosen, {contestant=c, lives=remaining}) end
+            if remaining > 1 then insert(chosen, {contestant=c, lives=remaining}) end
         end
     end
     local penalties = {}
@@ -265,11 +269,7 @@ function M.extension(id, event, declarations, entry)
     assert(not next(declarations), 'Missing declared hook')
     if event ~= '' then M.register(id, event, callback) end
     for _,h in ipairs(staged) do
-        local group = hooks[h.target] or {}
-        hooks[h.target] = group
-        local list = group[h.kind] or {}
-        group[h.kind] = list
-        list[#list+1] = h
+        hooks[#hooks+1] = h
     end
 end
 local function transform(list, ctx, field)
@@ -324,20 +324,38 @@ local function detach()
     end
     bound = {}
 end
+-- Resolve aliases before modifying any field. Different paths can refer to
+-- one slot, or stop being aliases when a new round replaces a table.
 local function attach()
-    for name,group in pairs(hooks) do
+    local slots = {}
+    for _,h in ipairs(hooks) do
         local owner,key = _G,nil
-        for part in (string.gmatch or string.gfind)(name,'[^.]+') do
+        for part in parts(h.target,'[^.]+') do
             if key then owner=owner[key] end
             if type(owner)~='table' then break end
             key=part
         end
-        if type(owner)=='table' and type(owner[key])=='function' then
-            local original=owner[key]
-            local wrapper=dispatch(name,group,original)
-            bound[name]={owner=owner,key=key,original=original,wrapper=wrapper}
-            owner[key]=wrapper
+        if type(owner)=='table' and owner~=M and type(owner[key])=='function'
+           and not (owner==_G and key=='IncludeScript') then
+            local fields = slots[owner] or {}
+            slots[owner] = fields
+            local b = fields[key]
+            if not b then
+                b = {owner=owner,key=key,original=owner[key],name=h.target,group={}}
+                fields[key] = b
+                bound[#bound+1] = b
+            end
+            local list = b.group[h.kind] or {}
+            b.group[h.kind] = list
+            list[#list+1] = h
         end
+    end
+    for _,b in ipairs(bound) do
+        if b.group.replace and #b.group.replace>1 and IncludeScript then
+            IncludeScript('@buzz/log/replace-conflict/'..b.name)
+        end
+        b.wrapper=dispatch(b.name,b.group,b.original)
+        b.owner[b.key]=b.wrapper
     end
 end
 
