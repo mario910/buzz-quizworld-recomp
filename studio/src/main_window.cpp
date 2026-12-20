@@ -534,9 +534,11 @@ void MainWindow::buildUi() {
     auto *header = buildHeader();
     outer->addWidget(header);
     auto *bar = new QHBoxLayout;
-    bar->setContentsMargins(16, 5, 16, 5);
+    bar->setContentsMargins(16, 8, 16, 8);
+    bar->setSpacing(8);
     auto *mode = new QTabBar;
     mode->setObjectName("studioMode");
+    mode->setDrawBase(false);
     mode->setExpanding(false);
     const bool pl = i18n.language() == "pl";
     mode->addTab(pl ? "Uproszczony" : "Simple");
