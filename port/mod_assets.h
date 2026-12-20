@@ -35,7 +35,7 @@ inline std::map<std::string, fs::path> overlays() {
             if (!archiveName(name) || !fs::is_regular_file(it->symlink_status(ec)))
                 continue;
             if (!files.emplace(name, it->path()).second) {
-                fprintf(stderr, "[mods] Asset conflict on %s, disabling all overlays\\n", name.c_str());
+                fprintf(stderr, "[mods] Asset conflict on %s, disabling all overlays\n", name.c_str());
                 return {};
             }
         }

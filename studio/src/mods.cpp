@@ -287,7 +287,7 @@ void install(const QString &runtime, const QString &file) {
                       QDirIterator::Subdirectories);
     while (iter.hasNext()) {
         QFile f(iter.next());
-        require(f.size() <= 256 * 1024 * 1024 && f.open(QIODevice::ReadOnly), f.fileName());
+        require(f.size() <= MaxArchiveEntryBytes && f.open(QIODevice::ReadOnly), f.fileName());
         w.add(QDir(file).relativeFilePath(f.fileName()), f.readAll());
     }
     w.commit();
