@@ -195,6 +195,8 @@ void publish(const QString &base, const Mod &mod) {
     if (!mod.entry.isEmpty()) {
         gameplay = "local api = assert(BuzzGameplay)\n"
                    "if api.loaded('" + mod.id.toLatin1() + "') then return end\n"
+                   "if api.begin and not api.begin('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
+                   "') then return end\n"
                    "local function entry(Buzz)\n" + mod.zip->read(mod.entry) +
                    "\nend\napi.register('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
                    "', entry(api.context('" + mod.id.toLatin1() + "')))\n";

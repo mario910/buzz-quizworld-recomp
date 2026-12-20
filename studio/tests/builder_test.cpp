@@ -301,6 +301,8 @@ class BuilderTest final : public QObject {
         QVERIFY(hook.open(QIODevice::ReadOnly));
         const auto code = hook.readAll();
         hook.close();
+        QVERIFY(code.indexOf("api.begin('example', 'pie.scoring')") >= 0);
+        QVERIFY(code.indexOf("api.begin(") < code.indexOf("local function entry("));
         QVERIFY(code.contains("api.register('example', 'pie.scoring'"));
         QVERIFY(code.contains("return function(ctx) return 100 end"));
         studio::mods::uninstall(tmp.path(), "example");

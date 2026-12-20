@@ -108,7 +108,7 @@ departed, eliminated and last-life contestants. A callback error or invalid
 return leaves the stock award or life count intact. Keep callbacks free of
 side effects. No sandbox is provided.
 
-One provider per event runs in each Lua environment. The first successful
+Reinstall pre-update API 2 packages to get the pre-initialization conflict guard. One provider per event runs in each Lua environment. The first successful
 registration in dependency order wins. Disable conflicting providers and
 restart. Game scripts can be reloaded, so the port reattaches the adapters
 without rerunning an entry point that registered successfully. To verify
