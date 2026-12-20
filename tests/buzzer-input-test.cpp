@@ -92,21 +92,21 @@ int main(){
     assert(parse_config("# comment\nkeyboard.1=Space,4,3,2,1\nkeyboard.5=NONE,NONE,NONE,NONE,NONE\n",config,error));
     assert(config.keys[0][1]=='4'&&config.keys[4][0]==0);
     assert(parse_config("\xef\xbb\xbfplayers=4\r\npulse_ms=80\r\n",config,error));
-    assert(config.players==4&&config.pulse_ms==80);    {   // Player-join screen read from the light blinking seen in the real game:
-        // all on <-> joined only. Steady or one-off changes never open it.
+    assert(config.players==4&&config.pulse_ms==80);
+    {   // The join screen blinks twice from the same joined mask.
         JoinWatch w;
-        w.lights(15,100);w.lights(0,600);assert(!w.open(700)&&w.joined()==0); // title: on, then off
-        w.lights(15,1100);assert(w.open(1100)&&w.joined()==0);                 // blinking, nobody yet
-        w.lights(1,1600);w.lights(15,2100);assert(w.open(2100)&&w.joined()==1); // P1 joined
-        w.lights(3,2600);w.lights(15,3100);assert(w.joined()==3);               // P2 joined
-        w.lights(0,3600);                                                       // screen ends: lights off
-        assert(w.joined()==3&&w.open(3100+JoinWatch::window_ms)&&!w.open(3101+JoinWatch::window_ms));
-        assert(w.settled()==3); // the screen ended with the lights off: P1+P2
-        w.lights(0,9000);w.lights(15,9000);assert(w.joined()==0); // steady repeats are ignored; new blink restarts
+        w.lights(0,600);w.lights(15,1100);assert(!w.open(1100));
+        w.lights(1,1600);w.lights(15,2100);assert(!w.open(2100)); // a different mask
+        w.lights(1,2600);w.lights(15,3100);assert(w.open(3100)&&w.joined()==1);
+        w.lights(3,3600);w.lights(15,4100);assert(w.joined()==3); // P2 joined
+        w.lights(0,4600); // screen ends: lights off
+        assert(w.joined()==3&&w.open(4100+JoinWatch::window_ms)&&!w.open(4101+JoinWatch::window_ms));
+        assert(w.settled(3100)==3);
         // The last free handset joins: blinking stops with all four steady on.
         JoinWatch full;
-        full.lights(15,0);full.lights(7,500);full.lights(15,1000);assert(full.open(1000)&&full.joined()==7);
-        assert(!full.open(1001+JoinWatch::window_ms)&&full.settled()==15);
+        full.lights(7,0);full.lights(15,500);full.lights(7,1000);full.lights(15,1500);
+        assert(full.open(1500)&&full.joined()==7);
+        assert(!full.open(1501+JoinWatch::window_ms)&&full.settled(1500)==15);
     }
     Router focus(250);focus.state(keyboard,1,100);focus.release(keyboard);
     assert(focus.sample(101)==1&&focus.sample(350)==0);

@@ -12,6 +12,7 @@ R"BUZZ('use strict';
   // Ready but not yet a player: any number of phones can wait here. The first
   // button press takes the next free player place (first come, first served).
   let waiting = false;
+  let attempt = '';
   const pointers = new Map(), buttons = [...document.querySelectorAll('.buzzer')];
   function connection(text, state) {$('connection').textContent = text; $('connection').className = state || '';}
   function remember(value) {saved = value; if(value) store.set(key, JSON.stringify(value)); else store.remove(key);}
@@ -50,13 +51,6 @@ R"BUZZ('use strict';
     } catch(e) {
       if (session !== current) return;
       clearHeld(); showButtons(false);
-      // Released by the host, or the place did not join on the game's player
-      // screen: wait again, ready to join on the next player screen.
-      if (e.status === 401 && current.name) {
-        $('name').value = current.name; getReady();
-        $('message').textContent = 'Your player place was released. Press a button on the game\'s next player screen to join.';
-        return;
-      }
       if (e.status === 401 || e.status === 409) {endSession('Session ended or opened in another tab'); return;}
       // Never retry an unacknowledged press: its delivery is uncertain. The next
       // packet sends a neutral state; old sequence numbers cannot replay answers.
@@ -81,14 +75,33 @@ R"BUZZ('use strict';
     } catch(e) {connection('Cannot reach the game. Check that it is running with phone buzzers on, and the Wi-Fi.', 'offline'); $('join').disabled = true;}
     finally {lobbyBusy = false;}
   }
+  async function releaseClaim(body) {
+    try {await api('leave', body);}
+    catch(e) {if (e.status !== 401) $('message').textContent = 'Could not confirm cancellation. Ask the host to check your slot.';}
+  }
   // claim: called by the first button press while waiting. That press (and a
   // still-held button) is delivered once the player place is granted.
   async function join(resume, claim) {
     if(joining) return; joining = true; $('join').disabled = true; $('retry').hidden = true; $('message').textContent = '';
+    const name = $('name').value.trim();
+    let request = '';
     try {
-      const data = await api('join', {resume:resume || '', player:'auto', name:$('name').value.trim()});
+      if (claim) {
+        // Keep one unpredictable identity across transport retries, even on HTTP LANs.
+        if (!attempt) {
+          attempt = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
+          remember({name, attempt});
+        }
+        request = attempt;
+      }
+      const data = await api('join', {resume:resume || '', player:'auto', name, attempt:request});
+      if (claim && request !== attempt) {
+        await releaseClaim({control:data.control});
+        return;
+      }
+      attempt = '';
       if (!claim) clearHeld();
-      seq = 0; stopped = false; waiting = false; session = data;
+      seq = 0; failedAt = 0; stopped = false; waiting = false; session = data;
       remember({resume:data.resume, name:data.name});
       $('identity').textContent = 'P' + (data.player + 1) + ' · ' + data.name;
       $('lobby').hidden = true; $('controller').hidden = false;
@@ -96,22 +109,32 @@ R"BUZZ('use strict';
       connection('Connecting your buzzer…'); if (!claim) showButtons(false); send();
     } catch(e) {
       if (claim) {
+        if (request !== attempt) {
+          if (!e.status) await releaseClaim({attempt:request});
+          return;
+        }
         clearHeld();
         $('message').textContent = e.status === 409 ? 'All players are already in. Wait until someone leaves, then press again.' : e.message;
         return;
       }
       $('message').textContent = e.message;
-      if (e.status === 401) {remember({name:$('name').value.trim()}); $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing');}
+      if (e.status === 401) {
+        getReady();
+        $('message').textContent = 'Your player place was released. Press a button when a place is available.';
+      }
       else if (resume) {$('retry').hidden = false;}
     } finally {joining = false; if(!session && !waiting) lobby();}
   }
+  function readyStatus() {
+    connection('Ready · Press any button on the game\'s player screen to join', 'online');
+    showButtons(!document.hidden);
+  }
   function getReady() {
     const name = $('name').value.trim();
-    waiting = true; session = null; stopped = false; clearHeld(); remember({name});
+    waiting = true; session = null; stopped = false; clearHeld(); remember({name,attempt});
     $('identity').textContent = name;
     $('lobby').hidden = true; $('controller').hidden = false; document.body.classList.add('playing'); $('message').textContent = '';
-    connection('Ready · Press any button on the game\'s player screen to join', 'online');
-    $('latency').textContent = 'Not a player yet'; showButtons(true);
+    $('latency').textContent = 'Not a player yet'; readyStatus();
   }
   $('join-form').addEventListener('submit', e => {e.preventDefault(); getReady();});
   $('retry').addEventListener('click', () => {session = null; if(saved && saved.resume) join(saved.resume); else {$('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); stopped = false; lobby();}});
@@ -138,10 +161,17 @@ R"BUZZ('use strict';
   window.addEventListener('focus', () => {if(session && !stopped) send(); else if (waiting) showButtons(true);});
   window.addEventListener('pagehide', suspend);
   window.addEventListener('offline', () => {suspend(); connection('Offline · Reconnect to the PC’s Wi-Fi', 'offline');});
-  window.addEventListener('online', () => {if(session && !stopped) send(); else lobby();});
+  window.addEventListener('online', () => {if(session && !stopped) send(); else if(waiting) readyStatus(); else lobby();});
   $('leave').addEventListener('click', async () => {
     if(!session) {
-      if (waiting) {waiting = false; clearHeld(); $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); $('message').textContent = ''; lobby();}
+      if (waiting) {
+        const cancelled = attempt;
+        attempt = ''; waiting = false; clearHeld(); showButtons(false);
+        remember({name:$('name').value.trim()});
+        $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); $('message').textContent = '';
+        if (cancelled && !joining) await releaseClaim({attempt:cancelled});
+        lobby();
+      }
       return;
     }
     suspend(); const current = session;
@@ -156,5 +186,6 @@ R"BUZZ('use strict';
   setInterval(lobby,2500);
   if (saved && saved.name) $('name').value = saved.name;
   if (saved && saved.resume) join(saved.resume);
+  else if (saved && saved.attempt) {attempt = saved.attempt; getReady();}
   else lobby();
 })();)BUZZ"

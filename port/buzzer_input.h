@@ -2,6 +2,7 @@
 // Platform-independent input contract. Providers never know about USB/guest RAM.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace buzz_input {
@@ -55,26 +56,40 @@ public:
 
 // The game's player-join screen, read from the handset lights it sends to one
 // receiver: they blink between "all four on" and "only the joined players".
-// Each return to all-on confirms the state before it as the joined set, so
-// joining is open while those confirmations keep coming. A steady state, or the
-// last change after the screen ends, is never mistaken for joined players.
+// Require two returns to all-on from the same partial mask. A single flash
+// also occurs during gameplay. Once open, each cycle can update the joined set.
+// shortcut: identical gameplay blinks are ambiguous, use guest screen state if a mode shares this pattern.
 class JoinWatch {
-    uint8_t state_=0, joined_=0;
-    uint64_t confirmed_at_=0;
-    bool seen_=false;
+    uint8_t state_=15, candidate_=0, joined_=0;
+    uint64_t changed_at_=0;
+    std::optional<uint64_t> returned_at_, confirmed_at_;
 public:
     static constexpr uint64_t window_ms=2000;
     void lights(uint8_t four,uint64_t now) {
         four&=15;
-        if(seen_&&four==state_)return;
-        if(seen_&&four==15&&state_!=15){joined_=state_;confirmed_at_=now?now:1;}
-        state_=four;seen_=true;
+        if(four==state_)return;
+        if(four==15&&now-changed_at_<=window_ms){
+            if(open(now)||(recent_return(now)&&candidate_==state_)){
+                joined_=state_;
+                confirmed_at_=now;
+            }
+            candidate_=state_;
+            returned_at_=now;
+        }
+        state_=four;
+        changed_at_=now;
     }
-    bool open(uint64_t now) const {return confirmed_at_&&now>=confirmed_at_&&now-confirmed_at_<=window_ms;}
+    bool open(uint64_t now) const {return confirmed_at_&&now-*confirmed_at_<=window_ms;}
+    bool recent_return(uint64_t now) const {return returned_at_&&now>=*returned_at_&&now-*returned_at_<=window_ms;}
     uint8_t joined() const {return joined_;} // last confirmed joined handsets (bits 0-3)
     // At close: when the last free handset joins, the blinking stops with every
     // light steady on, so the lights the game leaves on also count as joined.
-    uint8_t settled() const {return uint8_t(joined_|state_);}
+    uint8_t settled(uint64_t opened_at) const {
+        // The other receiver may confirm the screen after this one filled.
+        // An initial or stale all-on state alone is not evidence of a full bank.
+        const bool filled_early=state_==15&&recent_return(opened_at);
+        return confirmed_at_||changed_at_>=opened_at||filled_early ? uint8_t(joined_|state_) : 0;
+    }
 };
 struct Config {
     // Eight player slots by default; four remains available (restart).
@@ -136,15 +151,15 @@ bool buzz_input_format_config(const buzz_input::Config&,std::string& ini,std::st
 // screen closes, places that did not join in the game are released. A player
 // the game has joined but no device holds any more (a phone that left) is
 // taken over by the next device or phone that presses, even mid-game.
-uint32_t buzz_input_pad_slots();               // slots held by local devices or joined in the game
+bool buzz_input_reserve_phone_slot(unsigned player,bool restoring);
 void buzz_input_set_phone_slots(uint32_t mask); // slots reserved by phones
 int buzz_input_pad_auto_player(unsigned slot); // auto pad's current player, or -1
 void buzz_input_lights(unsigned receiver,uint8_t handsets); // guest light report, bit per handset
 bool buzz_input_join_open();                   // player screen showing, or an orphaned player to take over
 // Called (outside input locks) with phone slots to release: when the player
-// screen closes, places that did not join; when it opens, every phone place
-// with offline_only set (release only phones that are not connected).
-void buzz_input_set_phone_release(void (*release)(uint32_t mask,bool offline_only));
+// screen closes, places that did not join; when it opens, saved places whose
+// phones have yet to resume since hosting started.
+void buzz_input_set_phone_release(void (*release)(uint32_t mask,bool restored_only));
 // Host HID receivers are independent sources, not guest USB devices. Receiver
 // slots map to P1-P4/P5-P8; the second requires the existing eight-player mode.
 void buzz_input_physical_state(unsigned receiver,uint32_t buttons,bool connected);

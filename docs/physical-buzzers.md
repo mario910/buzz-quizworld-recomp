@@ -96,6 +96,16 @@ For diagnostics, set `BUZZ_TRACE_LEDS=1` before launch. The log shows
 the requested receiver and hexadecimal light mask. It cannot confirm
 physical illumination.
 
+For a suspected multiplayer stall, set `BUZZ_TRACE_PLAYERS=1` before launch.
+The host logs player masks on changes and every five seconds while USB input
+polling continues. Bit 0 represents P1 and bit 7 represents P8. `active`
+shows players with button input in the sampled state, `local` and `phones`
+show reservations, and `game` is the player set inferred from the LEDs.
+The trace omits button choices and pairing credentials. If a category stalls,
+record the round, category, expected player and time of a test press. Keep the
+log from the last successful selection through at least ten seconds after the
+stall. Continued polling alone cannot confirm that game logic handled a press.
+
 ## SDL and Android
 
 `port/buzzer_hid_sdl.h` reads up to 32 queued packets per receiver per
