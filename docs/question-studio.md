@@ -676,3 +676,11 @@ Studio package. The game must accept that key to load the pack.
 USRDIR. Supply console-ready files, up to 512 MiB combined. Duplicate paths
 are rejected. This does not translate desktop Lua extensions to console code.
 Tested with synthetic round trips in Studio. Console compatibility is unverified.
+
+## Studio modes
+
+Simple is the default. Use the category and round shortcuts above the editor.
+Build reviews Solo, 4-player and 8-player plans before opening the export dialog.
+Cancel to discard pending round changes. Advanced goes straight to export and
+exposes batch audio, upscaling and package tools in the menu. Switching modes
+keeps the open project and editor intact. Studio remembers the choice locally.
