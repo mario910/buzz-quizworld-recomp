@@ -1,0 +1,282 @@
+#include "mods.h"
+#include "languages.h"
+#include "pack_codec.h"
+#include <QDir>
+#include <QSet>
+#include <QDirIterator>
+#include <QJsonDocument>
+#include <QLockFile>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QTemporaryDir>
+#include <functional>
+#include <memory>
+
+namespace studio::mods {
+using namespace pack;
+namespace {
+void require(bool ok, const QString &msg) {
+    if (!ok)
+        fail("BuzzMod: " + msg);
+}
+void mkdir(const QString &path) {
+    require(!QFileInfo(path).isSymLink() && QDir().mkpath(path), path);
+}
+void save(const QString &file, const QByteArray &data) {
+    QSaveFile f(file);
+    require(f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit(), file);
+}
+void copy(const QString &src, const QString &dst) {
+    QFile f(src);
+    QSaveFile out(dst);
+    require(f.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly), dst);
+    while (!f.atEnd()) {
+        auto bytes = f.read(1024 * 1024);
+        require(!bytes.isEmpty() && out.write(bytes) == bytes.size(), dst);
+    }
+    require(out.commit(), dst);
+}
+QJsonObject object(Archive &a, const QString &key) {
+    require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
+    auto obj = QJsonDocument::fromJson(a.read(key)).object();
+    require(obj.value("apiVersion").toInt() == 1, "unsupported API in " + key);
+    return obj;
+}
+QString validId(const QString &id) {
+    static const QRegularExpression safe("^[a-z][a-z0-9_-]*(?:[.][a-z0-9_-]+)*$");
+    require(id != "packs" && id.size() <= 60 && safe.match(id).hasMatch(), "invalid ID " + id);
+    return id;
+}
+QStringList strings(QJsonValue v, bool identifiers = true) {
+    QStringList result;
+    require(v.isUndefined() || v.isArray(), "expected array");
+    for (const auto &item : v.toArray()) {
+        auto id = item.toString();
+        if (identifiers)
+            validId(id);
+        else
+            require(QRegularExpression("^[A-Za-z][A-Za-z0-9_]{0,31}$").match(id).hasMatch(),
+                    "invalid round " + id);
+        require(!result.contains(id), "duplicate " + id);
+        result << id;
+    }
+    return result;
+}
+QString dir(const QString &root) {
+    const QDir runtime(root);
+    const bool prepared =
+        QFileInfo(runtime.filePath("EBOOT.elf")).isFile() && QDir(runtime.filePath("disc/PS3_GAME")).exists();
+    require(!root.isEmpty() && (prepared || QDir(runtime.filePath("dev_hdd0")).exists()),
+            "select a game runtime");
+    const auto path = QDir(root).absoluteFilePath("mods");
+    mkdir(path);
+    return path;
+}
+QString variant(const QString &code) {
+    require(code == "all" || (!code.isEmpty() && languageCode(code) == code), "invalid locale " + code);
+    return code;
+}
+QString modFile(const QString &base, const QString &id, const QString &code) {
+    return base + "/" + validId(id) + "." + variant(code) + ".buzzmod";
+}
+struct Mod {
+    QJsonObject data;
+    QString id, code;
+    QStringList deps, types;
+    std::shared_ptr<Archive> zip;
+    explicit Mod(const QString &path) {
+        require(QFileInfo(path).isFile() && !QFileInfo(path).isSymLink(), "missing " + path);
+        zip = std::make_shared<Archive>(path);
+        data = object(*zip, "manifest.json");
+        id = validId(data["id"].toString());
+        code = variant(data["language"].toString("all"));
+        deps = strings(data.value("requires"));
+        types = strings(data.value("rounds"), false);
+        require(
+            !data["name"].toString().trimmed().isEmpty() &&
+                QRegularExpression("^[0-9]+[.][0-9]+[.][0-9]+$").match(data["version"].toString()).hasMatch(),
+            "invalid name/version for " + id);
+        for (const auto &type : types) {
+            require(zip->entries.contains("rounds/" + type + "/register.lua"),
+                    "missing registration for " + type);
+        }
+        QSet<QString> seen;
+        for (const auto &key : zip->entries.keys()) {
+            require(!key.contains("..") && !key.startsWith('/') && !key.contains('\\') &&
+                        !key.contains(':') && !key.contains(QChar::Null) && !seen.contains(key.toLower()),
+                    "invalid entry " + key);
+            seen.insert(key.toLower());
+            if (key.endsWith(".lua"))
+                require(zip->entries[key].size <= 256 * 1024, key);
+        }
+    }
+};
+QString locate(const QString &base, const QString &id, const QString &code) {
+    auto path = modFile(base, id, code);
+    return QFileInfo::exists(path) ? path : modFile(base, id, "all");
+}
+QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &code) {
+    QList<Mod> ordered;
+    QSet<QString> visiting, done, names;
+    std::function<void(QString)> visit = [&](QString id) {
+        if (done.contains(id))
+            return;
+        require(!visiting.contains(id) && visiting.size() < 64, "dependency cycle: " + id);
+        visiting.insert(id);
+        Mod mod(locate(base, id, code));
+        require(mod.id == id && (mod.code == code || mod.code == "all"), "wrong variant " + id);
+        for (const auto &dep : mod.deps)
+            visit(dep);
+        for (const auto &type : mod.types) {
+            require(!names.contains(type), "round conflict: " + type);
+            names.insert(type);
+        }
+        done.insert(id);
+        visiting.remove(id);
+        ordered << mod;
+    };
+    for (const auto &id : ids)
+        visit(id);
+    return ordered;
+}
+QString catalog(const QString &base, const QString &id) {
+    const auto path = base + "/" + validId(id);
+    mkdir(path);
+    return path;
+}
+void publish(const QString &base, const Mod &mod) {
+    auto field = [](QString text) {
+        require(!text.contains('\n') && !text.contains('\r') && !text.contains('\t') && text.size() <= 120,
+                "invalid menu text");
+        return text.toUtf8();
+    };
+    QByteArray info = field(mod.data["name"].toString()) + "\n" + field(mod.data["version"].toString()) +
+                      "\n" + mod.deps.join(',').toLatin1() + "\n";
+    QSet<QString> keys;
+    for (auto v : mod.data["menu"].toArray()) {
+        auto item = v.toObject();
+        auto id = validId(item["id"].toString());
+        require(!keys.contains(id) && !item["label"].toString().isEmpty(), "invalid menu option " + id);
+        keys.insert(id);
+        info += id.toLatin1() + "\t" + (item["default"].toBool() ? "1" : "0") + "\t" +
+                field(item["label"].toString()) + "\n";
+    }
+    const auto folder = catalog(base, mod.id);
+    save(folder + "/menu.lua",
+         mod.zip->entries.contains("menu.lua") ? mod.zip->read("menu.lua") : QByteArray());
+    save(folder + "/info", info);
+}
+void installOne(const QString &base, const QString &file) {
+    Mod mod(file);
+    const auto path = modFile(base, mod.id, mod.code);
+    for (const auto &key : mod.zip->entries.keys())
+        mod.zip->read(key); // verify CRC before publishing
+    require(!mod.deps.contains(mod.id), "circular dependency");
+    for (const auto &dep : resolve(base, mod.deps, mod.code))
+        require(dep.id != mod.id, "dependency cycle");
+    QTemporaryDir tmp(base + "/.update-XXXXXX");
+    require(tmp.isValid(), base);
+    // Variants share one menu and activation record. Restore that record
+    // even if the failed update was the first install for this language.
+    const auto folder = catalog(base, mod.id);
+    QStringList indexFiles{"info", "menu.lua"};
+    for (const auto &name : indexFiles)
+        if (QFileInfo::exists(folder + "/" + name))
+            copy(folder + "/" + name, tmp.filePath(name));
+    const auto backup = tmp.filePath("previous");
+    const bool replacing = QFileInfo::exists(path);
+    if (replacing)
+        copy(path, backup);
+    try {
+        if (QFileInfo(file) != QFileInfo(path))
+            copy(file, path);
+        publish(base, mod);
+    } catch (...) {
+        for (const auto &name : indexFiles) {
+            const auto target = folder + "/" + name;
+            if (QFileInfo::exists(tmp.filePath(name)))
+                copy(tmp.filePath(name), target);
+            else
+                QFile::remove(target);
+        }
+        if (replacing) {
+            copy(backup, path);
+        } else {
+            QFile::remove(path);
+        }
+        throw;
+    }
+}
+} // namespace
+
+QJsonArray list(const QString &runtime) {
+    QJsonArray rows;
+    auto base = dir(runtime);
+    for (const auto &file : QDir(base).entryList({"*.buzzmod"}, QDir::Files | QDir::NoSymLinks)) {
+        Mod mod(base + "/" + file);
+        mod.data["enabled"] = !QFileInfo::exists(base + "/" + mod.id + "/disabled");
+        rows.append(mod.data);
+    }
+    return rows;
+}
+
+void install(const QString &runtime, const QString &file) {
+    const auto base = dir(runtime);
+    QLockFile lock(runtime + "/.question-studio-install.lock");
+    require(lock.tryLock(0), "installation busy");
+    if (!QFileInfo(file).isDir())
+        return installOne(base, file);
+    QTemporaryDir temp;
+    require(temp.isValid(), "temporary directory");
+    const auto path = temp.filePath("local.buzzmod");
+    ArchiveWriter w(path);
+    QDirIterator iter(QDir(file).absolutePath(), QDir::Files | QDir::NoSymLinks,
+                      QDirIterator::Subdirectories);
+    while (iter.hasNext()) {
+        QFile f(iter.next());
+        require(f.size() <= 256 * 1024 * 1024 && f.open(QIODevice::ReadOnly), f.fileName());
+        w.add(QDir(file).relativeFilePath(f.fileName()), f.readAll());
+    }
+    w.commit();
+    installOne(base, path);
+}
+
+// All language variants share an activation record. Remove them together
+// so a cached EDAT never picks up a different variant by accident.
+void uninstall(const QString &runtime, const QString &id) {
+    const auto base = dir(runtime);
+    QLockFile lock(runtime + "/.question-studio-install.lock");
+    require(lock.tryLock(0), "installation busy");
+    const auto folder = catalog(base, id);
+    QTemporaryDir tmp(base + "/.remove-XXXXXX");
+    require(tmp.isValid(), base);
+    QStringList names;
+    for (auto file : QDir(base).entryList({id + ".*.buzzmod"}, QDir::Files | QDir::NoSymLinks))
+        if (Mod(base + "/" + file).id == id)
+            names << file;
+    require(!names.isEmpty(), "not installed " + id);
+    QStringList moved;
+    try {
+        for (auto file : names) {
+            require(QFile::rename(base + "/" + file, tmp.filePath(file)), file);
+            moved << file;
+        }
+        require(QFile::remove(folder + "/info"), id);
+        QFile::remove(folder + "/menu.lua");
+    } catch (...) {
+        for (auto file : moved)
+            if (!QFile::rename(tmp.filePath(file), base + "/" + file))
+                tmp.setAutoRemove(false);
+        throw;
+    }
+}
+void enable(const QString &runtime, const QString &id, bool enabled) {
+    const auto base = dir(runtime);
+    const auto path = catalog(base, id);
+    require(QFileInfo::exists(path + "/info"), "not installed " + id);
+    if (!enabled)
+        save(path + "/disabled", "1");
+    else if (QFileInfo::exists(path + "/disabled"))
+        require(QFile::remove(path + "/disabled"), id);
+}
+} // namespace studio::mods

@@ -1,3 +1,6 @@
+#include "mod_catalog.h"
+#include "mods.h"
+#include <QScopeGuard>
 #include "buzz_import.h"
 #include "kip_import.h"
 #include "legacy_import.h"
@@ -238,6 +241,54 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void modLifecycle() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        const auto env = qgetenv("BUZZ_NO_MODS");
+        auto restore = qScopeGuard([&] {
+            QDir::setCurrent(old);
+            if (env.isNull()) qunsetenv("BUZZ_NO_MODS");
+            else qputenv("BUZZ_NO_MODS", env);
+            buzz_mods::load();
+        });
+        qunsetenv("BUZZ_NO_MODS");
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        QVERIFY(QDir().mkdir("dev_hdd0"));
+        using namespace studio::mods;
+        auto add = [&](QByteArray id, QByteArray deps, QByteArray extra = {}) {
+            ArchiveWriter zip("test.buzzmod");
+            zip.add("manifest.json", R"({"apiVersion":1,"name":"Test","version":"1.0.0","id":")" +
+                id + R"(","requires":[)" + deps + "]" + extra + "}");
+            zip.add("menu.lua", "return true");
+            zip.commit();
+            install(tmp.path(), "test.buzzmod");
+        };
+        QVERIFY_EXCEPTION_THROWN(add("../bad", ""), std::exception);
+        QVERIFY_EXCEPTION_THROWN(add("child", "\"parent\""), std::exception);
+        add("parent", "", R"(,"menu":[{"id":"tips","label":"Tips","default":true}])");
+        add("child", "\"parent\"");
+        QVERIFY_EXCEPTION_THROWN(add("parent", "\"child\""), std::exception);
+        QVERIFY_EXCEPTION_THROWN(add("parent", "", R"(,"menu":[{"id":"bad/option"}])"), std::exception);
+        buzz_mods::load();
+        QVERIFY(buzz_mods::query("parent", "tips"));
+        QVERIFY(buzz_mods::query("child", ""));
+        QCOMPARE(buzz_mods::order.front(), std::string("parent"));
+        enable(tmp.path(), "parent", false);
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("child", ""));
+        enable(tmp.path(), "parent", true);
+        qputenv("BUZZ_NO_MODS", "1");
+        buzz_mods::load();
+        QVERIFY(buzz_mods::order.empty());
+        qunsetenv("BUZZ_NO_MODS");
+        uninstall(tmp.path(), "parent");
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("child", ""));
+        QVERIFY(!QFileInfo::exists("mods/parent/menu.lua"));
+        QCOMPARE(studio::mods::list(tmp.path()).size(), 1);
+    }
+
     void xtsMatchesReferenceVectors() {
         // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.
         QCOMPARE(studio::ps4::xtsDecrypt(
