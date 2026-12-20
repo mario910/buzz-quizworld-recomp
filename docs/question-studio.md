@@ -764,7 +764,7 @@ is still available. Open **Build pack → Voices and media** from the summary,
 or **Intros, music and question voices** below the editor.
 
 - **Built-in round announcements** plays the synthetic male voice bundled
-  with the port during each of the five native round bumpers. The question
+  with the port during each of the nine built-in round bumpers. The question
   language selects the voice. British English uses the English set.
   Rebuild older packs to store the exact locale. For packs without a locale,
   the port matches the translated title, falls back to the base language for

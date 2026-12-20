@@ -34,6 +34,12 @@ int main() {
         for (auto v:block) assert(v==0);
     }
     assert(seen.size()==234);
+    for (const char* locale : {"cs","da","de","el","en","en-AU","en-IE","en-US",
+                               "es","fi","fr","hr","hu","it","ja","ko","nl","no",
+                               "pl","pt","pt-BR","ru","sv","tr","uk","zh"}) {
+        for (unsigned mode=1;mode<=9;++mode)
+            assert(seen.count({locale,mode})==1);
+    }
     buzz_round_voice(1,"en-GB","");
     assert(std::string(pending.load()->locale)=="en");
     buzz_round_voice(1,"","Wysoko notowani");

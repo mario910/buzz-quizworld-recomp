@@ -111,21 +111,15 @@ and retain their respective licenses.
 ## Synthetic round announcements
 
 The separate audio bank in port/voices/rounds.adpcm contains 234 synthetic
-announcements for nine rounds. The nine Polish clips use an original
-synthetic presenter designed with ElevenLabs Voice Design and rendered
-with Eleven v4 under a paid subscription. See the [ElevenLabs terms](https://elevenlabs.io/terms-of-use-eu).
-No game actor's recordings were used to design this voice.
+announcements for nine rounds in 26 language variants. BuzzRecomp contributors
+designed an original presenter with ElevenLabs Voice Design and rendered
+the localized scripts with Eleven v4 under a paid subscription. See the
+[ElevenLabs terms](https://elevenlabs.io/terms-of-use-eu).
+No game actor's recordings were used to design this voice. The bank contains
+only the finished audio, normalized and encoded as mono 24 kHz IMA ADPCM.
+OmniVoice is an optional tool in Question Studio and was not used for this bank.
 
-For the other 225 announcements, BuzzRecomp contributors used voice design in
-[k2-fsa OmniVoice](https://huggingface.co/k2-fsa/OmniVoice#license)
-(checkpoint 3fc979d1cd72492cd679c5ac2611e0d7ac047ba1) on the localized
-scripts in studio/src/classic_media.cpp. Each of these locales uses its
-first synthesized announcement as the reference. No game recordings or model
-weights are included in this bank. Processing includes level adjustment
-and encoding as mono 24 kHz IMA ADPCM.
-
-The OmniVoice authors identify their model as CC BY-NC and do not specify a separate
-output license. This project distributes the bank for noncommercial use
+This project distributes the bank for noncommercial use
 with attribution. To the extent the contributors hold rights in the bank,
 they offer it under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 Retain this credit and indicate changes. The MIT license for the source code
