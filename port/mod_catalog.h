@@ -70,7 +70,12 @@ inline bool activate(const std::string &id, size_t depth) {
 }
 // Topological sort. Optional edges never force an absent mod to load.
 inline void schedule() {
-  using Ready = std::pair<int, std::string>;
+  // Preserve the legacy dependency walk for ties. IDs alone would change
+  // which API 2 provider claims an event when another mod depends on it.
+  const auto legacy = order;
+  std::map<std::string, size_t> rank;
+  for (size_t i = 0; i < legacy.size(); ++i) rank.emplace(legacy[i], i);
+  using Ready = std::pair<int, size_t>;
   std::set<Ready> ready;
   std::map<std::string, std::vector<std::string>> followers, replacements;
   std::map<std::string, size_t> pending;
@@ -81,17 +86,17 @@ inline void schedule() {
       if (catalog.count(dep) && catalog.at(dep).active) edges.insert(dep);
     for (const auto &dep : edges) followers[dep].push_back(id);
     pending[id] = edges.size();
-    if (edges.empty()) ready.emplace(m.priority, id);
+    if (edges.empty()) ready.emplace(m.priority, rank.at(id));
   }
   order.clear();
   while (!ready.empty()) {
-    const auto id = ready.begin()->second;
+    const auto &id = legacy[ready.begin()->second];
     ready.erase(ready.begin());
     order.push_back(id);
     for (const auto &hook : catalog.at(id).hooks)
       if (hook.compare(0,8,"replace:")==0) replacements[hook].push_back(id);
     for (const auto &next : followers[id])
-      if (!--pending[next]) ready.emplace(catalog.at(next).priority, next);
+      if (!--pending[next]) ready.emplace(catalog.at(next).priority, rank.at(next));
   }
   for (const auto &[id, count] : pending)
     if (count) {
@@ -141,7 +146,14 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
-      if (row.compare(0, 6, "@hook ") == 0) { m.hooks.push_back(row.substr(6)); continue; }
+      if (row.compare(0, 6, "@hook ") == 0) {
+        auto hook = row.substr(6);
+        const auto colon = hook.find(':');
+        if (colon != std::string::npos)
+          while (hook.compare(colon + 1, 3, "_G.") == 0) hook.erase(colon + 1, 3);
+        m.hooks.push_back(hook);
+        continue;
+      }
       if (row.compare(0, 7, "@event ") == 0) { m.event = row.substr(7); continue; }
       if (row.compare(0, 7, "@after ") == 0) { m.after.push_back(row.substr(7)); continue; }
       if (row.compare(0, 10, "@priority ") == 0) {
