@@ -1884,6 +1884,112 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <source>Odliczanie finałowe</source>
             <translation>Laatste aftelling</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Gesproken clips importeren</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Muziekfragmenten importeren</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Map %1 niet gevonden.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Kan %1 niet schrijven.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Toegevoegde clips: %1
+Ongewijzigd: %2
+Bestanden zonder bijbehorende vraag: %3
+Taal van de vragen: %4
+
+Je kunt de import ongedaan maken.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Deze map bevat geen audiobestanden die bij vragen in het project horen.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Geëxporteerde clips: %1
+Vragen zonder clip: %2
+Taal van de vragen: %3
+
+Elke bestandsnaam eindigt met de vraag-ID tussen vierkante haken. Neem de clips op of bewerk ze, behoud die ID en importeer de map terug. Vragenlijst: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Er zijn geen vragen om te exporteren.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Gesproken clips</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Muziekfragmenten</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Muziek wijzigen</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Geen muziek</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importeren…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Muziek kiezen</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Muziek toevoegen</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exporteren…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Muziekfragmenten importeren…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Muziekfragmenten exporteren…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Gesproken clips importeren…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Gesproken clips exporteren…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Gesproken en muziekclips</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Categorieën</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

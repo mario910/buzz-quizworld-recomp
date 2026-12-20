@@ -15,6 +15,12 @@
 
 namespace studio {
 struct VoiceProfile;
+// Result of exporting or importing narration/music clips as a folder of files
+// (mod refined-media).
+struct ClipTransfer {
+    int exported = 0, missing = 0, imported = 0, unchanged = 0, unmatched = 0;
+    QString list, error;
+};
 struct ImportedSection {
     QString game;
     QStringList path;
@@ -184,6 +190,10 @@ class StudioController final : public QObject {
     Q_INVOKABLE void recover();
     // Remembers the user's PS3 .rap license; returns an error message or empty.
     Q_INVOKABLE QString addLicense(const QString &contentId, const QUrl &rap);
+    // Narration (music = false) or music clips of the active language: export copies
+    // them into a folder with a CSV list; import attaches files named by question id.
+    studio::ClipTransfer exportClips(const QString &folder, bool music) const;
+    studio::ClipTransfer importClips(const QString &folder, bool music);
   signals:
     void contentChanged();
     void projectReplaced();

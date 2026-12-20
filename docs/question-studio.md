@@ -653,3 +653,13 @@ Optional FFmpeg is executed as a separate program and retains its own license;
 the applicable license depends on the selected build/configuration. The local
 Windows development package uses a GPL-enabled FFmpeg build. Preserve its notices
 and corresponding distribution materials when distributing that executable.
+
+## Exchange audio with an editor
+
+Use the narration and music controls on a question, or the clips submenu in
+the overflow menu. Export each language and clip type to its own empty folder.
+Studio writes a UTF-8 CSV and copies clips, converting game audio to editable
+WAV where needed. Keep the bracketed question ID when renaming a file, or
+edit the CSV file column while keeping its id column. Import reads only audio
+files in the selected folder. One Undo reverses the batch. Keep that folder
+until the project has been saved with its media.

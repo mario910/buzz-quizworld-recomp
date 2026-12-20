@@ -2207,6 +2207,112 @@ Projects link to media files. App-side pack building and portable archives are l
             <source>Odliczanie finałowe</source>
             <translation>Final Countdown</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Import narration clips</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Import music snippets</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Folder %1 was not found.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Cannot write %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Clips attached: %1
+Unchanged: %2
+Files without a matching question: %3
+Question language: %4
+
+You can undo the import.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>This folder has no audio files that match questions in the project.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Clips exported: %1
+Questions without a clip: %2
+Question language: %3
+
+Each file name ends with the question ID in square brackets. Record or edit the clips, keep that ID and import the folder back. Question list: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>There are no questions to export.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Narration clips</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Music snippets</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Change music</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>No music</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Import…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Choose music</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Add music</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Export…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Import music snippets…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Export music snippets…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Import narration clips…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Export narration clips…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Narration and music clips</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Categories</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

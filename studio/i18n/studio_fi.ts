@@ -1884,6 +1884,112 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <source>Odliczanie finałowe</source>
             <translation>Loppulaskenta</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Tuo kertojaklipit</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Tuo musiikkikatkelmat</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Kansiota %1 ei löytynyt.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Tiedostoa %1 ei voi kirjoittaa.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Liitetyt klipit: %1
+Muuttumattomat: %2
+Tiedostot ilman vastaavaa kysymystä: %3
+Kysymysten kieli: %4
+
+Tuonnin voi kumota.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Tässä kansiossa ei ole projektin kysymyksiin sopivia äänitiedostoja.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Viedyt klipit: %1
+Kysymykset ilman klippiä: %2
+Kysymysten kieli: %3
+
+Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänitä tai muokkaa klipit, säilytä tunniste ja tuo kansio takaisin. Kysymysluettelo: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Vietäviä kysymyksiä ei ole.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Kertojaklipit</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Musiikkikatkelmat</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Vaihda musiikki</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Ei musiikkia</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Tuo…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Valitse musiikki</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Lisää musiikki</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Vie…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Tuo musiikkikatkelmat…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Vie musiikkikatkelmat…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Tuo kertojaklipit…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Vie kertojaklipit…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Kertoja- ja musiikkiklipit</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategoriat</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

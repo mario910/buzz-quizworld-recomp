@@ -1884,6 +1884,112 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Odliczanie finałowe</source>
             <translation>Финальный отсчёт</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Импорт клипов озвучки</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Импорт музыкальных фрагментов</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Папка %1 не найдена.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Не удаётся записать %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Прикреплено клипов: %1
+Без изменений: %2
+Файлов без подходящего вопроса: %3
+Язык вопросов: %4
+
+Импорт можно отменить.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>В этой папке нет аудиофайлов, соответствующих вопросам проекта.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Экспортировано клипов: %1
+Вопросов без клипа: %2
+Язык вопросов: %3
+
+Каждое имя файла заканчивается идентификатором вопроса в квадратных скобках. Запишите или отредактируйте клипы, сохраните этот идентификатор и импортируйте папку обратно. Список вопросов: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Нет вопросов для экспорта.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Клипы озвучки</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Музыкальные фрагменты</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Заменить музыку</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Без музыки</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Импорт…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Выбрать музыку</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Добавить музыку</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Экспорт…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Импорт музыкальных фрагментов…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Экспорт музыкальных фрагментов…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Импорт клипов озвучки…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Экспорт клипов озвучки…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Клипы озвучки и музыки</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Категории</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

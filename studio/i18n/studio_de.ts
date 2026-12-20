@@ -1885,6 +1885,112 @@ Das Projekt speichert Verweise auf Medien. Paketerstellung in der App und portab
             <source>Odliczanie finałowe</source>
             <translation>Finaler Countdown</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Sprachclips importieren</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Musikausschnitte importieren</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Ordner %1 wurde nicht gefunden.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>%1 kann nicht geschrieben werden.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Angehängte Clips: %1
+Unverändert: %2
+Dateien ohne passende Frage: %3
+Fragensprache: %4
+
+Der Import kann rückgängig gemacht werden.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Dieser Ordner enthält keine Audiodateien, die zu Fragen im Projekt passen.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Exportierte Clips: %1
+Fragen ohne Clip: %2
+Fragensprache: %3
+
+Jeder Dateiname endet mit der Fragen-ID in eckigen Klammern. Nimm die Clips auf oder bearbeite sie, behalte die ID bei und importiere den Ordner wieder. Fragenliste: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Es gibt keine Fragen zum Exportieren.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Sprachclips</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Musikausschnitte</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Musik ändern</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Keine Musik</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importieren…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Musik auswählen</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Musik hinzufügen</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exportieren…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Musikausschnitte importieren…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Musikausschnitte exportieren…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Sprachclips importieren…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Sprachclips exportieren…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Sprach- und Musikclips</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorien</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

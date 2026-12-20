@@ -1885,6 +1885,112 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Odliczanie finałowe</source>
             <translation>Τελική αντίστροφη μέτρηση</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Εισαγωγή κλιπ αφήγησης</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Εισαγωγή μουσικών αποσπασμάτων</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Ο φάκελος %1 δεν βρέθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Δεν είναι δυνατή η εγγραφή του %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Κλιπ που προστέθηκαν: %1
+Χωρίς αλλαγή: %2
+Αρχεία χωρίς αντίστοιχη ερώτηση: %3
+Γλώσσα ερωτήσεων: %4
+
+Μπορείτε να αναιρέσετε την εισαγωγή.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Αυτός ο φάκελος δεν περιέχει αρχεία ήχου που αντιστοιχούν σε ερωτήσεις του έργου.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Κλιπ που εξήχθησαν: %1
+Ερωτήσεις χωρίς κλιπ: %2
+Γλώσσα ερωτήσεων: %3
+
+Κάθε όνομα αρχείου τελειώνει με το αναγνωριστικό της ερώτησης σε αγκύλες. Ηχογραφήστε ή επεξεργαστείτε τα κλιπ, κρατήστε αυτό το αναγνωριστικό και εισαγάγετε ξανά τον φάκελο. Λίστα ερωτήσεων: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Δεν υπάρχουν ερωτήσεις για εξαγωγή.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Κλιπ αφήγησης</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Μουσικά αποσπάσματα</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Αλλαγή μουσικής</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Χωρίς μουσική</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Εισαγωγή…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Επιλογή μουσικής</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Προσθήκη μουσικής</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Εξαγωγή…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Εισαγωγή μουσικών αποσπασμάτων…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Εξαγωγή μουσικών αποσπασμάτων…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Εισαγωγή κλιπ αφήγησης…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Εξαγωγή κλιπ αφήγησης…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Κλιπ αφήγησης και μουσικής</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Κατηγορίες</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

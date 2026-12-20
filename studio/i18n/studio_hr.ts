@@ -1884,6 +1884,112 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <source>Odliczanie finałowe</source>
             <translation>Završno odbrojavanje</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Uvezi isječke naracije</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Uvezi glazbene isječke</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Mapa %1 nije pronađena.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Nije moguće zapisati %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Priloženi isječci: %1
+Bez promjene: %2
+Datoteke bez odgovarajućeg pitanja: %3
+Jezik pitanja: %4
+
+Uvoz možete poništiti.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Ova mapa nema audiodatoteka koje odgovaraju pitanjima projekta.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Izvezeni isječci: %1
+Pitanja bez isječka: %2
+Jezik pitanja: %3
+
+Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili uredite isječke, zadržite taj ID i ponovno uvezite mapu. Popis pitanja: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Nema pitanja za izvoz.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Isječci naracije</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Glazbeni isječci</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Promijeni glazbu</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Bez glazbe</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Uvezi…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Odaberi glazbu</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Dodaj glazbu</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Izvezi…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Uvezi glazbene isječke…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Izvezi glazbene isječke…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Uvezi isječke naracije…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Izvezi isječke naracije…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Isječci naracije i glazbe</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorije</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

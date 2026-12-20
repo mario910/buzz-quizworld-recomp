@@ -51,6 +51,7 @@ class MainWindow final : public QMainWindow {
     bool eventFilter(QObject *watched, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
 
+    QPushButton *speechExport = nullptr, *musicAdd = nullptr, *musicExport = nullptr, *musicRemove = nullptr;
   private:
     class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;
@@ -140,6 +141,10 @@ class MainWindow final : public QMainWindow {
     void confirmDelete();
     void showAbout();
     void recoverSourceMedia();
+    // Mod refined-media: narration (music = false) or music clips as a folder, or the open question's clip.
+    void exportClips(bool music);
+    void importClips(bool music);
+    void exportCurrentClip(bool music);
     void openMediaUpscale(studio::UpscaleScope scope, const QString &language, QWidget *parent);
     void refreshUpscaleHint();
     void previewMedia(const char *field, const QString &title, bool video = false);

@@ -1885,6 +1885,112 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <source>Odliczanie finałowe</source>
             <translation>Závěrečný odpočet</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Importovat klipy namluvení</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Importovat hudební ukázky</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Složka %1 nebyla nalezena.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Nelze zapsat %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Připojené klipy: %1
+Beze změny: %2
+Soubory bez odpovídající otázky: %3
+Jazyk otázek: %4
+
+Import lze vrátit zpět.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Tato složka neobsahuje zvukové soubory odpovídající otázkám projektu.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Exportované klipy: %1
+Otázky bez klipu: %2
+Jazyk otázek: %3
+
+Každý název souboru končí ID otázky v hranatých závorkách. Nahrajte nebo upravte klipy, zachovejte toto ID a složku znovu importujte. Seznam otázek: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Nejsou žádné otázky k exportu.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Klipy namluvení</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Hudební ukázky</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Změnit hudbu</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Bez hudby</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importovat…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Vybrat hudbu</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Přidat hudbu</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exportovat…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Importovat hudební ukázky…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Exportovat hudební ukázky…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Importovat klipy namluvení…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Exportovat klipy namluvení…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Klipy namluvení a hudby</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorie</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
