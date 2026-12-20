@@ -554,10 +554,10 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
             QPainter painter(&canvas);
             painter.drawImage((640 - image.width()) / 2, (360 - image.height()) / 2, image);
         }
-        if (framesWritten >= MaxPictureFrames)
+        if (framesWritten >= MaxPictureFrames - PictureTailFrames)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Paczka może zawierać najwyżej %1 różnych obrazków.")
-                     .arg(MaxPictureFrames - 1));
+                     .arg(MaxPictureFrames - PictureTailFrames - 1));
         if (!canvas.scaled(640, 368, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                  .save(temp.filePath(QString("f%1.ppm").arg(framesWritten, 5, 10, QLatin1Char('0'))), "PPM"))
             fail(QCoreApplication::translate("PackBuilder", "Nie można zapisać obrazu roboczego."));
@@ -593,6 +593,10 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
         patch(elementary, p + 8, (u32(elementary, p + 8, true) & ~(0x3ffu << 3)) | (608 << 3), 4, true);
         frames << elementary.mid(p, (i + 1 < starts.size() ? starts[i + 1] : elementary.size()) - p);
     }
+    // Keep the last requested still away from EOF, without moving any question slots.
+    const auto placeholder = frames.first();
+    for (int i = 0; i < PictureTailFrames; ++i)
+        frames << placeholder;
     return wrapSheet(templateBytes, frames);
 }
 } // namespace studio::pack

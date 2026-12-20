@@ -36,6 +36,11 @@ by remaining lives, followed by eliminated players in reverse knockout order.
 Equal lives or a simultaneous knockout share the better place. Pass the Bomb
 keeps the game's three bombs and remains limited to the 2–4 player pack plan.
 
+If an older custom pack shows a blank screen for a picture question, rebuild
+and reinstall it from its source project. The new builders add trailing frames
+to the picture sheet so the game can display the last picture even in a pack
+with only one image.
+
 ## Capabilities
 
 | Goal | Feasible? | Notes |
