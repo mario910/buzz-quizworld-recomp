@@ -1,6 +1,7 @@
 #pragma once
 #include "mod_version.h"
 #include <cstdlib>
+#include <mutex>
 #include <set>
 #include <algorithm>
 #include <filesystem>
@@ -42,6 +43,7 @@ struct Mod {
   std::vector<std::string> deps;
   std::map<std::string, std::string> minimums;
   std::vector<Setting> settings;
+  std::map<std::string,std::string> stateLabels;
   bool enabled = false, active = false, visited = false;
 };
 inline std::map<std::string, Mod> catalog;
@@ -132,7 +134,31 @@ inline void schedule() {
     return !catalog.at(id).active;
   }), order.end());
 }
+// The guest and desktop menu can access these concurrently. Only declared
+// keys have storage. Choice values are discovered afresh for each disc.
+struct Choice {
+  std::string current;
+  std::vector<std::string> values;
+};
+inline std::mutex stateMutex;
+inline std::map<std::pair<std::string,std::string>,Choice> states;
+inline bool validToken(const std::string &value) {
+  return value.size() <= 60 &&
+      value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == value.npos;
+}
+inline std::string readToken(const fs::path &file) {
+  std::error_code ec;
+  if (!fs::is_regular_file(fs::symlink_status(file,ec))) return {};
+  std::ifstream in(file, std::ios::binary);
+  char bytes[61];
+  in.read(bytes, sizeof(bytes));
+  if (!in.eof() || in.bad()) return {};
+  std::string value(bytes, size_t(in.gcount()));
+  return validToken(value) ? value : std::string{};
+}
 inline void load() {
+  std::lock_guard lock(stateMutex);
+  states.clear();
   assetsResolved = false;
   catalog.clear();
   order.clear();
@@ -154,6 +180,15 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.compare(0, 7, "@state ") == 0) {
+        const auto tab = row.find('\t');
+        const auto key = row.substr(7, tab-7);
+        if (tab != row.npos && valid(key)) {
+          m.stateLabels.emplace(key,row.substr(tab+1));
+          states[{id,key}].current = readToken(folder(id) / ("state-" + key));
+        }
+        continue;
+      }
       if (row.compare(0, 5, "@min ") == 0) {
         std::istringstream fields(row.substr(5));
         std::string dep, version;
@@ -221,5 +256,45 @@ inline bool query(const std::string &id, const std::string &key) {
     if (setting.key == key)
       return setting.value;
   return false;
+}
+inline bool stateAction(const std::string &id, const std::string &key,
+                        const std::string &action, const std::string &value) {
+  if (!query(id,"") || !catalog.at(id).stateLabels.count(key) ||
+      !validToken(value))
+    return false;
+  std::lock_guard lock(stateMutex);
+  auto &state=states[{id,key}];
+  const auto file=folder(id)/("state-"+key);
+  std::error_code ec;
+  if (fs::is_symlink(fs::symlink_status(file,ec))) return false;
+  if (action=="choice" && !value.empty()) {
+    if (std::find(state.values.begin(),state.values.end(),value)==state.values.end()) {
+      if (state.values.size()>=64) return false;
+      state.values.push_back(value);
+    }
+    return true;
+  }
+  if (action=="is" && !value.empty()) {
+    state.current = readToken(file);
+    return state.current == value;
+  }
+  if (action!="save" && action!="reset") return false;
+  if (action=="reset") {
+    fs::remove(file,ec);
+    if (ec) return false;
+    state.current.clear();
+  } else {
+    if (value.empty()) return false;
+    std::ofstream out(file,std::ios::trunc);
+    out << value;
+    out.close();
+    if (!out) return false;
+    state.current=value;
+  }
+  return true;
+}
+inline Choice stateChoice(const std::string &id,const std::string &key) {
+  std::lock_guard lock(stateMutex);
+  return states[{id,key}];
 }
 } // namespace buzz_mods
