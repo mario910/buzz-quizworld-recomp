@@ -110,11 +110,13 @@ and retain their respective licenses.
 
 ## BuzzQWMods
 
+Question Studio and the built-in Lua policies adapt RoundFix, Multiple Categories + No Repeats, Big Packs and the quiz pack player selector from 8-Player Rounds in [BuzzQWMods](https://github.com/eftsev/BuzzQWMods).
+
 The Studio question PKG writer adapts PKG Option for Build Pack by eftsev.
 
 Studio audio editing and clip exchange adapt Refined Media + Import-Export by eftsev.
 
-Question Studio and the built-in Lua policies adapt RoundFix, Multiple Categories + No Repeats, Big Packs and the quiz pack player selector from 8-Player Rounds in [BuzzQWMods](https://github.com/eftsev/BuzzQWMods).
+The native Host Voice integration adapts eftsev’s BuzzQWMods bridge for HandyLemons’ external BuzzToolkit.
 
 ```
 MIT License

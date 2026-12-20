@@ -14,6 +14,7 @@ struct Question {
     QStringList answers;
     int correct = 0, difficulty = 2, subjectId = 0, categoryId = 0;
     // Additional subject and subcategory pairs shared by all translations.
+    QJsonObject pronounce;
     QVector<QPair<int, int>> alsoIn;
     QJsonObject extra;
     QJsonObject translations;
