@@ -135,3 +135,19 @@ conflicting archive is logged. BUZZ_NO_MODS=1 also disables overlays.
 This is an archive API. It does not interpret recipe.bmm or rebuild a roster
 from other titles. Patched title data retains its normal precedence over disc
 content, including scripts. Test your roster against the target game version.
+
+## Extended rounds for 5–8 players
+
+Package examples/mods/eight-player-rounds and install it on the target PC.
+The Studio round planner marks Pass the Bomb, Pie Fight, Point Stealer and
+Eliminator with a star in the 8-player tab. These are opt-in choices. Keep
+the default plan for unmodified installations. Install pie-scoring separately
+for placement-based points and no-answer separately for timeout penalties.
+
+API 2 event round.support receives a table whose round is support, pie or
+eliminator. It runs after relevant round scripts load and before any scoring
+or timeout adapter. Return a callback from scripts/init.lua. Repeated loads
+can replace game tables, so check the current functions before wrapping.
+Guard gameplay changes with AmDoing8PlayerGame(). As with the other events,
+only one provider is accepted. A failed callback is isolated by pcall, but
+any changes made before the error remain in the Lua environment.

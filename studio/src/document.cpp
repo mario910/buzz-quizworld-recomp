@@ -42,9 +42,6 @@ QStringList roundTypesForMode(const QString &mode) {
         QStringList types{"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot",
                           "PassTheBomb",  "PieFight",      "Eliminator",         "BoilingPoint",
                           "BetIt",        "PointStealerMix", "FinalCountdown"};
-        // The original local eight-player round definitions omit Pass the Bomb.
-        if (mode == "8p")
-            types.removeAll("PassTheBomb");
         return types;
     }
     return {};

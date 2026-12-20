@@ -267,7 +267,10 @@ class UiTest final : public QObject {
         QCOMPARE(list->currentRow(), 5);
         tabs->setCurrentIndex(2);
         QCOMPARE(list->count(), 4);
-        QVERIFY(type->findData("PassTheBomb") < 0);
+        QCOMPARE(type->count(), 11);
+        for (const auto *name : {"PassTheBomb", "PieFight", "Eliminator", "PointStealerMix"})
+            QVERIFY(type->itemText(type->findData(name)).endsWith("★"));
+        QVERIFY(find<QLabel>(*dialog, "roundExtensionHint")->isVisible());
         questionCount->setValue(8);
         for (int removed = 0; removed < 3; ++removed)
             QTest::mouseClick(remove, Qt::LeftButton);

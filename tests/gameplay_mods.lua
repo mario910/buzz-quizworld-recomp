@@ -157,3 +157,53 @@ end)
 install('eliminator')
 UpdateLocalContestantStats()
 for c = 1, 4 do assert(lives[c] == 3) end
+
+-- The optional support provider rebinds layouts after a script reload.
+BuzzGameplay = nil
+loadApi()
+local eight = false
+function AmDoing8PlayerGame() return eight end
+local function newTabs()
+    QuestionTabSupport = {
+        SetInFullMode_4UP=function() return 4 end,
+        SetInFullMode_8UP=function() return 8 end,
+        SetInClockMode_4UP=function() return 4 end,
+        SetInClockMode_8UP=function() return 8 end
+    }
+end
+newTabs()
+install('support')
+assert(not QuestionTabSupport.buzzEightPlayerHooked)
+local support = assert(loadfile('examples/mods/eight-player-rounds/scripts/init.lua'))()
+BuzzGameplay.register('eight', 'round.support', support)
+for n=2,8 do
+    eight = n > 4
+    newTabs()
+    install('support')
+    local fn = QuestionTabSupport.SetInClockMode_4UP
+    install('pie')
+    assert(fn == QuestionTabSupport.SetInClockMode_4UP)
+    assert(fn() == (eight and 8 or 4))
+    assert(QuestionTabSupport.SetInFullMode_4UP() == fn())
+end
+
+local seat, camera
+Studio = {SetCamera=function(name) camera=name end}
+Model = {SetPosition=function(_, name) return name end,
+         SetPositionUsingTrackingNode=function(_, name) seat=name end}
+Host = {SetToRoundPosition=function(name) return name end}
+PointStealer = {RunPointStealingJudgement=function() return 'original' end}
+PassTheBomb = {currentBombSeatIndex=8}
+install('support')
+for n=2,8 do
+    eight = n > 4
+    seat, camera = nil, nil
+    PassTheBomb.currentBombSeatIndex=n
+    Studio.SetCamera('CAMERA_PASSTHEBOMB')
+    if eight then assert(seat == 'MODEL_SET_STAGERISER_'..n)
+    else assert(camera == 'CAMERA_PASSTHEBOMB') end
+    assert(Host.SetToRoundPosition('Eliminator') == (eight and 'Default' or 'Eliminator'))
+    assert(Model.SetPosition('MODEL_HOST','DUMMY_PIE_FIGHT_0'..n) ==
+           'DUMMY_PIE_FIGHT_0'..(eight and n-4 or n))
+    if not eight then assert(PointStealer.RunPointStealingJudgement() == 'original') end
+end

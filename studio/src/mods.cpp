@@ -111,7 +111,7 @@ struct Mod {
             require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
             entry = data["entry"].toString();
             event = data["event"].toString();
-            require(event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
+            require(event == "round.support" || event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
             require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
                         zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
         }

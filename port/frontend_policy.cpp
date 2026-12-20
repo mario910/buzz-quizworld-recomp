@@ -383,6 +383,8 @@ struct LuaChunk {
     const char* name;
     uint32_t address = 0;
 };
+constexpr char support_install[] = "BuzzGameplay.install('support')";
+LuaChunk support{support_install, sizeof(support_install)-1, "@buzz-port/round-support"};
 constexpr char pie_install[] = "BuzzGameplay.install('pie')";
 constexpr char eliminator_install[] = "BuzzGameplay.install('eliminator')";
 LuaChunk api{gameplay_api, sizeof(gameplay_api)-1, "@buzz-port/gameplay"};
@@ -509,6 +511,11 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         // QuizSupportCode_OverTheEdge after defining the judgement functions.
         if(matches("quizsupportcode_overtheedge") || matches("eliminatorround"))
             return Target::eliminator;
+        if(matches("questiontabsupport") || matches("quizsupportcode_pointstealer") ||
+           matches("quizsupportcode_passthebomb") || matches("quizsupportcode_host") ||
+           matches("quizsupportcode_cameraangles") || matches("quizsupportcode_eightplayercameras") ||
+           matches("passthebombround") || matches("pointstealermixround"))
+            return Target::round_support;
     }
     if(matches("menu_callbacks"))return Target::menu;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
@@ -533,11 +540,12 @@ static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
 void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
     using Target = BuzzFrontendInclude;
     switch(target){
+    case Target::round_support:
     case Target::pie:
     case Target::eliminator:
         run_policy(original,L,api);
         for(const auto& hook:gameplay_hooks)run_policy(original,L,hook);
-        run_policy(original,L,target==Target::pie ? pie : eliminator);
+        run_policy(original,L,target==Target::pie ? pie : target==Target::eliminator ? eliminator : support);
         break;
     case Target::menu:
         if(hide_store)run_policy(original,L,store);
@@ -572,13 +580,13 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         static_assert(sizeof(store_policy) + sizeof(buzzer_test_policy) + sizeof(rounds_policy)
-                      + sizeof(questions_policy) + sizeof(register_plan_policy) + sizeof(gameplay_api) + sizeof(pie_install) + sizeof(eliminator_install) + 256 < 65536, "Lua policies and names must fit guest memory");
+                      + sizeof(questions_policy) + sizeof(register_plan_policy) + sizeof(gameplay_api) + sizeof(support_install) + sizeof(pie_install) + sizeof(eliminator_install) + 256 < 65536, "Lua policies and names must fit guest memory");
         for(const auto& id:buzz_mods::order){
             load_hook(id,"menu.lua",menu_hooks);
             load_hook(id,"gameplay.lua",gameplay_hooks);
         }
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions, &registration, &api, &pie, &eliminator}){
+        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions, &registration, &api, &pie, &eliminator, &support}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);
