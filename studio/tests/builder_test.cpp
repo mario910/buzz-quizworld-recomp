@@ -246,6 +246,42 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void minimumModVersion() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()) && QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QString id, QString version, QJsonArray deps) {
+            ArchiveWriter zip(src);
+            QJsonObject manifest{{"apiVersion",3},{"name",id},{"id",id},{"version",version},
+                                 {"type","gameplay"},{"entry","scripts/init.lua"},
+                                 {"event","pie.scoring"},{"requires",deps}};
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("scripts/init.lua", "return function() end");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        auto installBonus = [&](QString min) {
+            build("bonus", "1.0.0", {QJsonObject{{"id","pie"},{"minVersion",min}}});
+        };
+        build("pie","1.0.0",{});
+        QVERIFY_EXCEPTION_THROWN(installBonus("1.1.0"), std::exception);
+        QVERIFY_EXCEPTION_THROWN(installBonus("1.x"), std::exception);
+        build("pie","1.1.0",{});
+        installBonus("1.1.0");
+        build("child","1.0.0",{"bonus"});
+        buzz_mods::load();
+        QVERIFY(buzz_mods::query("child",""));
+        build("pie","1.0.0",{});
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("bonus","") && !buzz_mods::query("child",""));
+        QVERIFY(buzz_mods::catalog.at("bonus").reason.find("1.1.0") != std::string::npos);
+        build("pie","1.10.0",{});
+        installBonus("1.9.9");
+        buzz_mods::load();
+        QVERIFY(buzz_mods::query("child",""));
+    }
     void installApiThree() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));

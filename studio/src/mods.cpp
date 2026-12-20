@@ -1,4 +1,5 @@
 #include "mods.h"
+#include "../../port/mod_version.h"
 #include "languages.h"
 #include "pack_codec.h"
 #include <QDir>
@@ -86,6 +87,7 @@ struct Mod {
     QStringList hooks;
     QByteArray patches;
     QStringList deps, types, assets;
+    QMap<QString, QString> minimums;
     std::shared_ptr<Archive> zip;
     explicit Mod(const QString &path) {
         require(QFileInfo(path).isFile() && !QFileInfo(path).isSymLink(), "missing " + path);
@@ -159,7 +161,20 @@ struct Mod {
             require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
                         zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
         }
-        deps = strings(data.value("requires"));
+        const auto dependencies = data.value("requires");
+        require(dependencies.isUndefined() || dependencies.isArray(), "expected requires array");
+        for (const auto &item : dependencies.toArray()) {
+            const bool versioned = item.isObject() && data["apiVersion"].toInt() == 3;
+            const auto dep = validId(versioned ? item.toObject()["id"].toString() : item.toString());
+            require(!deps.contains(dep), "duplicate " + dep);
+            deps << dep;
+            if (versioned) {
+                const auto minimum = item.toObject()["minVersion"].toString();
+                require(minimum.size() <= 120 && buzz_mods::versionAtLeast(minimum.toStdString(), "0.0.0"),
+                        "invalid minVersion for " + dep);
+                minimums.insert(dep, minimum);
+            }
+        }
         if (data["apiVersion"].toInt() == 3) {
             require(!strings(data.value("loadAfter")).contains(id), "loadAfter includes self");
             int priority = data.value("priority").toInt(10001);
@@ -190,7 +205,14 @@ QString locate(const QString &base, const QString &id, const QString &code) {
     auto path = modFile(base, id, code);
     return QFileInfo::exists(path) ? path : modFile(base, id, "all");
 }
-QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &code) {
+QList<Mod> resolve(const QString &base, const Mod &root, const QString &code) {
+    QMap<QString, QString> versions;
+    auto checkMinimum = [&](const Mod &parent, const QString &dep) {
+        const auto minimum = parent.minimums.value(dep);
+        const auto installed = versions.value(dep);
+        require(minimum.isEmpty() || buzz_mods::versionAtLeast(installed.toStdString(), minimum.toStdString()),
+                parent.id + " requires " + dep + " >= " + minimum + " (installed " + installed + ")");
+    };
     QList<Mod> ordered;
     QSet<QString> visiting, done, names;
     std::function<void(QString)> visit = [&](QString id) {
@@ -200,8 +222,11 @@ QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &c
         visiting.insert(id);
         Mod mod(locate(base, id, code));
         require(mod.id == id && (mod.code == code || mod.code == "all"), "wrong variant " + id);
-        for (const auto &dep : mod.deps)
+        versions.insert(id, mod.data["version"].toString());
+        for (const auto &dep : mod.deps) {
             visit(dep);
+            checkMinimum(mod, dep);
+        }
         for (const auto &type : mod.types) {
             require(!names.contains(type), "round conflict: " + type);
             names.insert(type);
@@ -210,8 +235,10 @@ QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &c
         visiting.remove(id);
         ordered << mod;
     };
-    for (const auto &id : ids)
+    for (const auto &id : root.deps) {
         visit(id);
+        checkMinimum(root, id);
+    }
     return ordered;
 }
 QString catalog(const QString &base, const QString &id) {
@@ -227,6 +254,8 @@ void publish(const QString &base, const Mod &mod) {
     };
     QByteArray info = field(mod.data["name"].toString()) + "\n" + field(mod.data["version"].toString()) +
                       "\n" + mod.deps.join(',').toLatin1() + "\n";
+    for (auto it = mod.minimums.cbegin(); it != mod.minimums.cend(); ++it)
+        info += "@min " + it.key().toLatin1() + " " + it.value().toLatin1() + "\n";
     QSet<QString> keys;
     for (auto v : mod.data["menu"].toArray()) {
         auto item = v.toObject();
@@ -278,7 +307,7 @@ void installOne(const QString &base, const QString &file) {
     for (const auto &key : mod.zip->entries.keys())
         mod.zip->read(key); // verify CRC before publishing
     require(!mod.deps.contains(mod.id), "circular dependency");
-    for (const auto &dep : resolve(base, mod.deps, mod.code))
+    for (const auto &dep : resolve(base, mod, mod.code))
         require(dep.id != mod.id, "dependency cycle");
     QTemporaryDir tmp(base + "/.update-XXXXXX");
     require(tmp.isValid(), base);

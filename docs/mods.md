@@ -185,7 +185,9 @@ is staged until the entry succeeds. Keep factories free of side effects.
 
 Each detected support, Pie Fight or Eliminator script load rebinds hooks
 to available globals and dotted table fields in that Lua environment.
-Local functions and upvalues are outside this API. Use synchronous hooks.
+Hook paths resolving to the same table field share a dispatcher. Conflicting
+replacements via dynamic aliases fall back to the original. IncludeScript
+and BuzzGameplay internals are reserved. Local functions and upvalues are outside this API. Use synchronous hooks.
 Execution phases are before, modifyArgs, around, replace or original,
 modifyReturn, after. Observers receive ctx.target, ctx.args and (after the
 call) ctx.results. Treat these as read-only. Transformers return a new array
@@ -214,7 +216,7 @@ source (up to 2 MiB) in GLOBAL.PAK or GLOBALSCRIPTS.PAK. Compiled CLU files
 require function hooks instead. Patched title data retains precedence.
 Operations are replace, insertBefore, insertAfter (all use the replace
 field) and remove. Literal non-overlapping matches on the original must
-equal expectedMatches (default 1). Duplicate edits coalesce. Missing,
+equal expectedMatches (integer 1–1024, default 1 only when omitted). Duplicate edits coalesce. Missing,
 ambiguous and overlapping changes block the archive group and dependents.
 Test the syntax of your resulting sources before publishing.
 
@@ -222,6 +224,11 @@ Test the syntax of your resulting sources before publishing.
 
 API 3 accepts an integer priority (-10000 to 10000, default 0) and loadAfter
 (an array of optional mod IDs). Use requires for mandatory dependencies.
+IDs remain supported. An API 3 dependency can also specify a minimum:
+`"requires":[{"id":"buzz.examples.pie-scoring","minVersion":"1.1.0"}]`.
+Studio checks all three numeric version components on install. The game
+checks them again at launch and disables dependents after a downgrade.
+Reinstall older Double Points packages to publish this requirement.
 Among ready mods the smallest priority runs first, then the original dependency traversal order. Each phase
 uses this order. The first around callback is outermost. Cycles, mods
 blocked by cycles and competing replacements of one target are disabled
