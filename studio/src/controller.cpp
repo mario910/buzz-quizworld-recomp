@@ -144,12 +144,26 @@ int QuestionModel::find(const QString &id) const {
             return i;
     return -1;
 }
+// Names of the further subjects a question belongs to, as the list shows them
+static QStringList alsoInLabels(const studio::Document &document, const studio::Question &q) {
+    QStringList out;
+    if (q.alsoIn.isEmpty())
+        return out;
+    for (const auto &pair : q.alsoIn) {
+        const auto name = studio::isCustomCategory(pair.first)
+                              ? document.categoryLabel(pair.first)
+                              : QCoreApplication::translate("Main", studio::categoryName(pair.first).toUtf8().constData());
+        if (name != q.category && !out.contains(name))
+            out << name;
+    }
+    return out;
+}
 bool QuestionFilter::filterAcceptsRow(int row, const QModelIndex &) const {
     const auto *model = static_cast<const QuestionModel *>(sourceModel());
     const auto &q = model->document.questions[row];
     if (!q.includedIn(model->document.language))
         return false;
-    if (!category.isEmpty() && q.category != category)
+    if (!category.isEmpty() && q.category != category && !alsoInLabels(model->document, q).contains(category))
         return false;
     if (kind == "images" && q.image.isEmpty() && !q.sharedMedia.contains("image"))
         return false;
@@ -379,8 +393,11 @@ int StudioController::musicCount() const {
 QVariantList StudioController::categories() const {
     QMap<QString, int> counts;
     for (const auto &q : model_.document.questions)
-        if (q.includedIn(packLanguage()))
+        if (q.includedIn(packLanguage())) {
             ++counts[q.category];
+            for (const auto &name : alsoInLabels(model_.document, q))
+                ++counts[name];
+        }
     QVariantList out;
     for (auto it = counts.cbegin(); it != counts.cend(); ++it)
         out << QVariantMap{{"name", it.key()}, {"count", it.value()}};
@@ -552,6 +569,10 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
                 return;
             }
             for (auto q : result.document.questions) {
+                for (auto &pair : q.alsoIn) {
+                    pair.first = categories.value(pair.first, pair.first);
+                    pair.second = categories.value(pair.second, pair.second);
+                }
                 q.subjectId = categories.value(q.subjectId, q.subjectId);
                 q.categoryId = categories.value(q.categoryId, q.categoryId);
                 if (ids.contains(q.id)) {
@@ -841,6 +862,15 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         q.subjectId = patch["subject"].toInt();
     if (patch.contains("category"))
         q.categoryId = patch["category"].toInt();
+    if (patch.contains("also_in")) {
+        QVector<QPair<int, int>> pairs;
+        for (const auto &value : patch["also_in"].toList()) {
+            const auto pair = value.toMap();
+            pairs << qMakePair(pair["subject"].toInt(), pair["category"].toInt());
+        }
+        q.alsoIn = pairs;
+    }
+    q.alsoIn = studio::cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId);
     if (q.subjectId != before.subjectId || q.categoryId != before.categoryId || q.category != before.category) {
         const auto original = before.sourceCategoryPath();
         if (!original.isEmpty() && !q.extra["source_category_path"].isArray())
@@ -1054,7 +1084,7 @@ void StudioController::setPackCategories(const QVariantList &list) {
             subjects.insert(c.id);
         categories << c;
     }
-    if (categories.size() > 99 || categories == model_.document.categories)
+    if (categories.size() > studio::maxPackCategories || categories == model_.document.categories)
         return;
     const auto before = model_.document;
     auto after = before;
@@ -1074,6 +1104,11 @@ void StudioController::setPackCategories(const QVariantList &list) {
                     break;
                 }
         }
+        q.alsoIn.removeIf([&](const QPair<int, int> &pair) {
+            return (studio::isCustomCategory(pair.first) && !ids.contains(pair.first)) ||
+                   (studio::isCustomCategory(pair.second) && !ids.contains(pair.second));
+        });
+        q.alsoIn = studio::cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId);
     }
     after.refreshCategoryNames();
     const auto selected = selected_;
@@ -1084,7 +1119,7 @@ void StudioController::setPackCategories(const QVariantList &list) {
     }));
 }
 int StudioController::addPackSubject(const QVariantMap &names) {
-    if (busy_ || model_.document.categories.size() > 97)
+    if (busy_ || model_.document.categories.size() + 2 > studio::maxPackCategories)
         return 0;
     auto list = packCategories();
     const int subject = studio::nextCustomCategoryId(model_.document);

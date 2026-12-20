@@ -111,7 +111,7 @@ uint64_t input_buttons()
 {
     const auto now=now_ms();
     // Explicit opt-in, reproducible input test; never enabled by the launcher.
-    uint32_t pulses=buzz_usb::due_script_pulses(
+    uint64_t pulses=buzz_usb::due_script_pulses(
         script.data(),script_count,(double)(now-script_start)/1000.0);
     if(test_input_path && now>=test_input_next_poll) {
         test_input_next_poll=now+25; // Diagnostic opt-in only; disabled in ordinary play.
@@ -335,8 +335,8 @@ void buzz_register_virtual_buzzer()
         while (*p && script_count<script.size()) {
             char* next=nullptr;
             double second=strtod(p,&next); if(next==p || *next!=':')break;
-            p=next+1;uint32_t mask=(uint32_t)strtoul(p,&next,0);if(next==p)break;
-            script[script_count++]={second,mask&0xfffffu};p=next;
+            p=next+1;uint64_t mask=strtoull(p,&next,0);if(next==p)break;
+            script[script_count++]={second,mask&buzz_input::valid_mask};p=next;
             while(*p==',' || *p==' ')++p;
         }
         script_start=now_ms();

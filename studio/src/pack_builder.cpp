@@ -272,7 +272,8 @@ void validateGenerated(const QString &path, const QString &language, const QVect
     Q_UNUSED(categories);
 }
 QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QString> &games,
-                         const QVector<QPair<QString, QString>> &categories, const RoundPlans &plans) {
+                         const QVector<QPair<QString, QString>> &categories, const RoundPlans &plans,
+                         int categoryBase, bool hasSettings) {
     const QMap<QString, QString> kinds{
         {"1p", "1PPACKSPECIFIC"}, {"4p", "4PPACKSPECIFIC"}, {"8p", "8PPACKSPECIFIC"}};
     const QMap<QString, QString> maxPlayers{
@@ -283,6 +284,8 @@ QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QSt
                                           {"Sport", "Sport"},
                                           {"Leisure", "Lifestyle"}};
     QVector<Call> calls;
+    if (hasSettings)
+        calls << Call{{"IncludeScript"}, {"Generated/RoundFix"}};
     int i = 0;
     for (const auto &mode : {QString("1p"), QString("4p"), QString("8p")})
         calls << Call{{"AddGame"},
@@ -294,7 +297,9 @@ QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QSt
             calls << Call{{"AddGamePlanRounds"}, {games[mode], round.type, count}};
         }
     int roundId = number * 1000 + 300;
-    for (const auto &category : categories)
+    int categoryId = categoryBase;
+    for (const auto &category : categories) {
+        int slot = 0;
         for (const auto &mode : {QString("1p"), QString("4p"), QString("8p")}) {
             QSet<QString> seen;
             for (const auto &round : plans[mode]) {
@@ -302,12 +307,34 @@ QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QSt
                 if (seen.contains(type))
                     continue;
                 seen.insert(type);
+                // Only 700 round IDs fit in a pack block. Spill into a separate
+                // range indexed by the globally unique category (see question_pack_relocate.h).
+                const int id = roundId < (number + 1) * 1000 ? roundId++ : 10000000 + categoryId * 32 + slot++;
                 calls << Call{{"AddRoundNew"},
-                              {roundId++, games[mode], channels.value(category.first, "Knowledge"), type,
+                              {id, games[mode], channels.value(category.first, "Knowledge"), type,
                                internalName(number, category.first), dir, category.second}};
             }
         }
+        ++categoryId;
+    }
     return calls;
+}
+// One global per game (BuzzRoundFix_<game>) stores ordered Type=flags pairs.
+QByteArray roundFixSettings(const QMap<QString, QString> &games, const RoundPlans &plans) {
+    LuaProto p;
+    p.vararg = 2;
+    p.stack = 2;
+    for (const auto &mode : {QString("4p"), QString("8p")}) {
+        QStringList rounds;
+        for (const auto &round : plans[mode])
+            rounds << QStringLiteral("%1=%2").arg(round.type).arg(roundSettings(round));
+        const auto k = int(p.constants.size());
+        p.constants << QVariant(rounds.join(',')) << QVariant("BuzzRoundFix_" + games[mode]);
+        p.code << quint32(1 | (0 << 6) | (k << 14))        // LOADK r0, settings
+               << quint32(7 | (0 << 6) | ((k + 1) << 14)); // SETGLOBAL r0, name
+    }
+    p.code << quint32(30 | (1 << 23)); // RETURN
+    return writeLua(p);
 }
 QString &configuredGameDirectory() {
     static QString value;
@@ -745,6 +772,10 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                              "To nie jest obsługiwany szablon Quiz World PACK0100."));
         QVector<Question> questions;
         QSet<QString> identities;
+        const auto validPair = [&cats](int subject, int category) {
+            const auto root = cats.constFind(subject), child = cats.constFind(category);
+            return root != cats.cend() && !root->parent && child != cats.cend() && child->parent == subject;
+        };
         for (auto q : request.document.questions) {
             checkCancelled(cancel);
             if (!q.includedIn(code))
@@ -769,16 +800,37 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 exclude(q, problem);
                 continue;
             }
-            if (!cats.contains(q.subjectId) || cats[q.subjectId].parent || !cats.contains(q.categoryId) ||
-                cats[q.categoryId].parent != q.subjectId) {
+            if (!validPair(q.subjectId, q.categoryId)) {
                 exclude(q, QCoreApplication::translate(
                     "PackBuilder", "Pytanie %1 wymaga mapowania kategorii na wybrany szablon Quiz World.").arg(q.id));
                 continue;
             }
+            const auto invalid = std::find_if(q.alsoIn.cbegin(), q.alsoIn.cend(), [&](const auto &pair) {
+                return !validPair(pair.first, pair.second);
+            });
+            if (invalid != q.alsoIn.cend()) {
+                exclude(q, QCoreApplication::translate("PackBuilder", "Niepoprawna dodatkowa kategoria %1 / %2.")
+                               .arg(invalid->first).arg(invalid->second));
+                continue;
+            }
+            q.alsoIn = cleanAlsoIn(q.alsoIn, q.subjectId, q.categoryId);
             identities.insert(q.id);
             questions << q;
         }
         requireQuestions(questions);
+
+        // Count physical entries before allocating copies. With skipInvalid, media
+        // failures can still remove whole questions and all of their assignments.
+        const auto checkQuestionLimit = [&questions] {
+            qsizetype entries = questions.size();
+            for (const auto &q : questions) {
+                entries += q.alsoIn.size();
+                if (entries >= 99999)
+                    fail(QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo pytań."));
+            }
+        };
+        if (!request.skipInvalid)
+            checkQuestionLimit();
 
         const auto ffmpeg = request.ffmpeg.isEmpty() ? defaultFfmpeg() : request.ffmpeg;
         const double gain = request.document.packExtra["speech_gain_db"].toDouble(0);
@@ -983,6 +1035,27 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             });
         }
         requireQuestions(questions);
+        if (request.skipInvalid)
+            checkQuestionLimit();
+        // Copies share one speech ID, including when a dedicated silent clip is needed.
+        QHash<QString, QString> copyOf;
+        QSet<QString> sharedNarration;
+        for (qsizetype i = 0, originals = questions.size(); i < originals; ++i) {
+            const auto source = questions[i];
+            int n = 0;
+            for (const auto &[subject, category] : source.alsoIn) {
+                auto copy = source;
+                do {
+                    copy.id = source.id + QStringLiteral("#also") + QString::number(++n);
+                } while (identities.contains(copy.id) || copyOf.contains(copy.id));
+                copy.subjectId = subject;
+                copy.categoryId = category;
+                copy.alsoIn.clear();
+                copyOf.insert(copy.id, source.id);
+                sharedNarration.insert(source.id);
+                questions << copy;
+            }
+        }
         QSet<int> roots;
         for (const auto &q : questions)
             roots.insert(q.subjectId);
@@ -1004,7 +1077,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             categoryOrder << list;
         }
         const int count = categoryOrder.size();
-        if (count > 99)
+        if (count > studio::maxPackCategories)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Kategorie paczki nie mieszczą się w rejestrze 1–999."));
         const int categoryBase = request.automaticNumber
@@ -1036,12 +1109,19 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         bool silence = false;
         for (int i = 0; i < questions.size(); ++i) {
             const auto &id = questions[i].id;
+            if (const auto original = copyOf.constFind(id); original != copyOf.cend()) {
+                speech[id] = speech.value(*original);
+                continue;
+            }
             const auto recording = audioById.take(id);
-            speech[id] = request.number * 100000 + (recording.isEmpty() ? 0 : i + 1);
-            if (recording.isEmpty())
+            // Shared questions need their own number even without a recording.
+            const bool own = !recording.isEmpty() || sharedNarration.contains(id);
+            speech[id] = request.number * 100000 + (own ? i + 1 : 0);
+            if (!own)
                 silence = true;
             else
-                entries << qMakePair(speechBase + QString::number(6000000000ll + speech[id]) + ".rsf", recording);
+                entries << qMakePair(speechBase + QString::number(6000000000ll + speech[id]) + ".rsf",
+                                     recording.isEmpty() ? silentSpeech() : recording);
         }
         if (silence)
             entries << qMakePair(speechBase + QString::number(6000000000ll + request.number * 100000) +
@@ -1125,9 +1205,21 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             roundCategories << qMakePair(c.name, files[root]);
         }
         entries << qMakePair(gen + "/questioncategories.clu", script(categoryCalls));
+        // Preserve the original pack format when the game's own settings suffice.
+        const auto plans = request.document.roundPlans();
+        const auto customized = [](const RoundPlanEntry &round) {
+            return roundSettings(round) != defaultRoundSettings(round.type);
+        };
+        bool hasSettings = false;
+        for (const auto &mode : {QString("4p"), QString("8p")}) {
+            const auto &plan = plans[mode];
+            hasSettings |= std::any_of(plan.cbegin(), plan.cend(), customized);
+        }
+        if (hasSettings)
+            entries << qMakePair(gen + "/roundfix.clu", roundFixSettings(games, plans));
         entries << qMakePair(gen + "/roundsetup.clu",
                              script(roundSetup(request.number, dir, games, roundCategories,
-                                               request.document.roundPlans())));
+                                               plans, categoryBase, hasSettings)));
         packages.prepend(Call{{"IncludeScript"}, {"Generated/RoundSetup"}});
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
@@ -1200,7 +1292,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             result.path = path;
             result.categoryBase = categoryBase;
         }
-        result.questions = questions.size();
+        result.questions = int(questions.size() - copyOf.size());
         result.rounds = usedRoots.size();
         result.categories = remap.size();
         result.pictures = images.size();

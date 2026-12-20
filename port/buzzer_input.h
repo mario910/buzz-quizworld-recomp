@@ -127,7 +127,7 @@ constexpr int pick_pad_slot(uint8_t occupied) {
 
 void buzz_input_init();
 void buzz_input_key(uint32_t key,int down);
-uint64_t buzz_input_poll(uint32_t scripted_pulses);
+uint64_t buzz_input_poll(uint64_t scripted_pulses);
 unsigned buzz_input_players();
 // Host PC-menu controls. Capture flushes retained taps and suppresses gameplay
 // input until release. Reconfiguration is transactional; receiver count is fixed

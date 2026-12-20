@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Kysymys %1: virheellinen also_in-kenttä.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Vienti buzzpack-muotoon ei tue lisäluokkia. Luo .edat-paketti Studiossa.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Virheellinen kysymyksen kieliluettelo.</translation>
         </message>
@@ -348,8 +356,8 @@
             <translation>Nimetön kategoria</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Projektissa voi olla enintään 99 omaa kategoriaa.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Projektissa voi olla enintään 499 omaa kategoriaa.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +712,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>omat asetukset</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Vastaukset kirjoittuvat näkyviin 10 sekunnin aikana, ja pelaajat voivat jo vastata.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Vähitellen näkyvät vastaukset</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Kuvat</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Teksti</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Kysymystyypit, joita tämä kierros voi esittää. Oletuksena kuten pelissä.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Kierroksen kysymykset</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Poista kysymys tästä luokasta</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Lisää kysymys myös toiseen luokkaan.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Luokka</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Myös luokassa</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Kysymyksen saatavuus</translation>
@@ -1673,8 +1741,8 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Jokainen kategoria tarvitsee nimen muokattavalla kielellä (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Paketissa voi olla enintään 99 omaa kategoriaa.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Paketissa voi olla enintään 499 omaa kategoriaa.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1819,6 +1887,14 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Virheellinen lisäluokka %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Paketissa on liikaa kysymyksiä.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

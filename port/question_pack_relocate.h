@@ -139,7 +139,7 @@ struct Mapping {
     std::map<string, string> hashes;
     string rename(string name) const {
         for (const string &prefix :
-             {"p" + to_string(from) + "_", "p" + to_string(from) + "PackGame",
+             {"BuzzRoundFix_p" + to_string(from) + "PackGame", "p" + to_string(from) + "_", "p" + to_string(from) + "PackGame",
               "PackTitlePk" + to_string(from) + "Pack", "PackDescPk" + to_string(from) + "Pack",
               "CAT_PK" + to_string(from) + "_"}) {
             if (name.starts_with(prefix))
@@ -178,6 +178,12 @@ struct Mapping {
                 (fn == "AddPackInfo" && (compact ? arg == 1 : (arg == 2 || arg == 3)))) {
                 require(v == from);
                 return float(to);
+            }
+            // Extra round IDs use 32 slots per category beyond the normal pack blocks.
+            if (fn == "AddRoundNew" && arg == 1 && v >= 10000000) {
+                require(v < 10032000 && unsigned(v) == v);
+                const auto offset = unsigned(v) - 10000000;
+                return float(10000000 + cats.at(offset / 32) * 32 + offset % 32);
             }
             if ((fn == "AddGame" && arg == 2) || (fn == "AddRoundNew" && arg == 1)) {
                 require(v >= from * 1000 && v < (from + 1) * 1000);

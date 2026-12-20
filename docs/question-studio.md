@@ -328,10 +328,25 @@ pack's NAMEDTEXT under a pack-specific `CAT_PK<number>_OWN<n>` key, which the
 category chooser displays. Internal names are `p<number>_OwnA`, `p<number>_OwnB`, …
 Imported categories use their source name when no translation is available.
 A manually created category still needs a name for the language being built.
-Own and Quiz World categories share the pack's limit of 99
+Own and Quiz World categories share the pack's limit of 499
 categories in the category base range. Own categories have not yet been checked
 in the game's category chooser with players; the buzzpack JSON export refuses
 them.
+
+Use **Also in → + Category** to list a question under additional subjects
+or subcategories. The editor keeps one question across translations. Each
+pack copy shares its speech ID, including for questions without narration.
+The game tracks these IDs across rounds and retries a repeated draw up to
+12 times, accepting replacements of the same media type. A round can still
+repeat a question when its available pool is small, even if the pack has
+unused questions elsewhere.
+
+Build an `.edat` pack in Studio to keep additional categories. The legacy
+buzzpack JSON export rejects questions with extra assignments. Each distinct
+assignment counts toward the limit of 99,998 question entries per pack.
+If an extra category is missing or belongs to another subject, the build
+stops. With skipping enabled, Studio excludes the whole question and reports
+the invalid assignment.
 
 ## Round plans
 
@@ -342,6 +357,14 @@ pack's usual question count for that round. Some rounds can end early under
 their normal rules. Each mode needs at least one round.
 **Restore defaults** resets the selected mode. Studio saves the plans in the
 project and uses them when building an `.edat` pack.
+
+Multiplayer plans support 11 round types for 2–4 players and 10 for 5–8
+(Pass the Bomb is unavailable in the latter). Each round can prefer text,
+pictures, music or video and reveal answers gradually over ten seconds.
+Keep at least one type selected. Rebuild and reinstall an older pack to
+include these settings. No additional launcher or mod installation is needed.
+After selecting a custom pack in the game, choose **2–4** or **5–8** players.
+The second option requires two connected buzzer receivers.
 
 ## Project format
 

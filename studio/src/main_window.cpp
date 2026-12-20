@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <tuple>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -75,7 +76,9 @@ QString roundTypeLabel(const QString &type) {
         {"OverTheEdgeChallenge", "Na krawędzi"}, {"PointBuilder", "Zdobywanie punktów"},
         {"PassTheBomb", "Podaj bombę"}, {"FastestFingerFirst", "Kto pierwszy"},
         {"PieFight", "Bitwa na torty"}, {"PointStealerMix", "Kradzież punktów"},
-        {"BetIt", "Obstawianie"}, {"FinalCountdown", "Odliczanie finałowe"}};
+        {"BetIt", "Obstawianie"}, {"FinalCountdown", "Odliczanie finałowe"},
+        {"Eliminator", "Eliminator"}, {"OnTheSpot", "Na gorącym uczynku"},
+        {"BoilingPoint", "Temperatura wrzenia"}};
     const auto label = labels.value(type);
     return label ? T(label) : type;
 }
@@ -967,6 +970,61 @@ QWidget *MainWindow::buildEditor() {
     });
     subRow->addWidget(subCombo, 1);
     form->addLayout(subRow);
+    auto *alsoInRow = new QWidget;
+    alsoInRow->setObjectName("alsoInRow");
+    auto *alsoRow = new QHBoxLayout(alsoInRow);
+    alsoRow->setContentsMargins(0, 0, 0, 0);
+    alsoRow->setSpacing(6);
+    alsoRow->addWidget(label(T("Również w"), "small"));
+    auto *alsoInAdd = button(T("+ Kategoria"));
+    alsoInAdd->setObjectName("addAlsoInCategory");
+    alsoInAdd->setToolTip(T("Dodaj pytanie także do innej kategorii."));
+    auto *alsoMenu = new QMenu(alsoInAdd);
+    alsoInAdd->setMenu(alsoMenu);
+    connect(alsoMenu, &QMenu::aboutToShow, this, [this, alsoMenu] {
+        alsoMenu->clear();
+        const auto q = current();
+        const auto own = studio.packCategories();
+        QSet<QPair<int, int>> taken{qMakePair(q["subject"].toInt(), q["category"].toInt())};
+        const auto existing = q["also_in"].toList();
+        for (const auto &value : existing) {
+            const auto pair = value.toMap();
+            taken.insert(qMakePair(pair["subject"].toInt(), pair["category"].toInt()));
+        }
+        QVector<QPair<int, QString>> subjectList;
+        for (const auto &subject : subjects)
+            subjectList << qMakePair(subject.id, T(subject.name));
+        for (const auto &value : own)
+            if (!value.toMap()["parent"].toInt())
+                subjectList << qMakePair(value.toMap()["id"].toInt(), value.toMap()["name"].toString());
+        for (const auto &[subject, subjectName] : subjectList) {
+            QVector<QPair<int, QString>> children;
+            for (const auto &[id, name] : subcategories(subject))
+                children << qMakePair(id, T(name));
+            for (const auto &value : own)
+                if (value.toMap()["parent"].toInt() == subject)
+                    children << qMakePair(value.toMap()["id"].toInt(), value.toMap()["name"].toString());
+            if (children.isEmpty())
+                continue;
+            auto *menu = alsoMenu->addMenu(subjectName);
+            for (const auto &[child, childName] : children) {
+                auto *action = menu->addAction(childName);
+                action->setEnabled(!taken.contains(qMakePair(subject, child)));
+                connect(action, &QAction::triggered, this, [this, existing, subject, child] {
+                    commitEdits();
+                    auto list = existing;
+                    list << QVariantMap{{"subject", subject}, {"category", child}};
+                    studio.updateCurrent({{"also_in", list}});
+                });
+            }
+        }
+    });
+    alsoRow->addWidget(alsoInAdd);
+    alsoRow->addStretch(1);
+    form->addWidget(alsoInRow);
+    alsoInList = new QVBoxLayout;
+    alsoInList->setSpacing(4);
+    form->addLayout(alsoInList);
     auto *answersHead = new QHBoxLayout;
     answersHead->addWidget(label(T("ODPOWIEDZI"), "caption"), 1);
     answersHead->addWidget(label(T("Zaznacz poprawną"), "faint"));
@@ -1364,6 +1422,34 @@ void MainWindow::refreshSelection() {
     fillCategoryChildren(subCombo, q["subject"].toInt(), own);
     subCombo->setPlaceholderText(T("Zachowaj kategorię źródłową"));
     subCombo->setCurrentIndex(subCombo->findData(q["category"].toInt()));
+    while (auto *item = alsoInList->takeAt(0)) {
+        if (auto *widget = item->widget())
+            widget->deleteLater();
+        delete item;
+    }
+    {
+        const auto categoryText = [&own](int id) {
+            for (const auto &value : own)
+                if (value.toMap()["id"].toInt() == id)
+                    return value.toMap()["name"].toString();
+            return T(studio::categoryName(id).toUtf8().constData());
+        };
+        const auto pairs = q["also_in"].toList();
+        for (int i = 0; i < pairs.size(); ++i) {
+            const auto pair = pairs[i].toMap();
+            auto *chip = button(categoryText(pair["subject"].toInt()) + QStringLiteral(" › ") +
+                                    categoryText(pair["category"].toInt()) + QStringLiteral("  ×"),
+                                "quiet");
+            chip->setToolTip(T("Usuń pytanie z tej kategorii"));
+            connect(chip, &QPushButton::clicked, this, [this, pairs, i] {
+                commitEdits();
+                auto list = pairs;
+                list.removeAt(i);
+                studio.updateCurrent({{"also_in", list}});
+            });
+            alsoInList->addWidget(chip);
+        }
+    }
     auto problems = q["problems"].toStringList();
     const bool canRecoverVideo = q["canRecoverVideo"].toBool();
     if (canRecoverVideo) {
@@ -2429,8 +2515,8 @@ void MainWindow::openPackCategories() {
                 subsList << QVariantMap{{"id", sub->data(0, Qt::UserRole)}, {"parent", id}, {"names", names(sub)}};
             }
         }
-        if (subjectsList.size() + subsList.size() > 99)
-            return showError(T("Paczka może mieć najwyżej 99 kategorii własnych."));
+        if (subjectsList.size() + subsList.size() > studio::maxPackCategories)
+            return showError(T("Paczka może mieć najwyżej 499 kategorii własnych."));
         studio.setPackCategories(subjectsList + subsList);
         dialog->accept();
     });
@@ -2488,6 +2574,31 @@ void MainWindow::openRoundPlans() {
     fields->addRow(T("Typ rundy"), type);
     fields->addRow(T("Liczba pytań"), questionCount);
     layout->addLayout(fields);
+    auto *settingsBox = new QWidget;
+    settingsBox->setObjectName("roundPlanSettings");
+    auto *settingsRow = new QHBoxLayout(settingsBox);
+    settingsRow->setContentsMargins(0, 0, 0, 0);
+    auto *kindsLabel = label(T("Pytania w rundzie"), "muted");
+    kindsLabel->setToolTip(T("Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze."));
+    settingsRow->addWidget(kindsLabel);
+    QList<QPair<QCheckBox *, int>> settingBoxes;
+    for (const auto &[text, flag, name] :
+         {std::tuple{T("Tekst"), int(studio::RoundText), "roundPlanText"},
+          std::tuple{T("Obrazki"), int(studio::RoundPicture), "roundPlanPicture"},
+          std::tuple{T("Muzyka"), int(studio::RoundMusic), "roundPlanMusic"},
+          std::tuple{T("Wideo"), int(studio::RoundVideo), "roundPlanVideo"},
+          std::tuple{T("Stopniowe odpowiedzi"), int(studio::RoundGradual), "roundPlanGradual"}}) {
+        auto *box = new QCheckBox(text);
+        box->setObjectName(name);
+        if (flag == studio::RoundGradual) {
+            settingsRow->addSpacing(16);
+            box->setToolTip(T("Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać."));
+        }
+        settingsRow->addWidget(box);
+        settingBoxes << qMakePair(box, flag);
+    }
+    settingsRow->addStretch();
+    layout->addWidget(settingsBox);
     auto *buttons = new QDialogButtonBox;
     auto *reset = buttons->addButton(T("Przywróć domyślne"), QDialogButtonBox::ResetRole);
     reset->setObjectName("roundPlanReset");
@@ -2500,7 +2611,10 @@ void MainWindow::openRoundPlans() {
     const auto mode = [modes] { return modes->tabData(modes->currentIndex()).toString(); };
     const auto roundLabel = [](const studio::RoundPlanEntry &round) {
         const auto label = roundTypeLabel(round.type);
-        return round.questionCount == 0 ? label : QStringLiteral("%1 (%L2)").arg(label).arg(round.questionCount);
+        auto text = round.questionCount == 0 ? label : QStringLiteral("%1 (%L2)").arg(label).arg(round.questionCount);
+        if (studio::roundSettings(round) != studio::defaultRoundSettings(round.type))
+            text += QStringLiteral(" · ") + T("własne ustawienia");
+        return text;
     };
     const auto updateReset = [=] {
         reset->setEnabled(plans->value(mode()) != studio::defaultRoundPlans().value(mode()));
@@ -2513,6 +2627,13 @@ void MainWindow::openRoundPlans() {
         type->setCurrentIndex(type->findData(round.type));
         questionCount->setEnabled(row >= 0);
         questionCount->setValue(round.questionCount);
+        settingsBox->setVisible(mode() != "1p");
+        const int settings = studio::roundSettings(round);
+        for (const auto &[box, flag] : settingBoxes) {
+            const QSignalBlocker changing(box);
+            box->setEnabled(row >= 0);
+            box->setChecked(row >= 0 && (settings & flag));
+        }
         remove->setEnabled(row >= 0 && list->count() > 1);
         up->setEnabled(row > 0);
         down->setEnabled(row >= 0 && row + 1 < list->count());
@@ -2557,8 +2678,9 @@ void MainWindow::openRoundPlans() {
         if (row >= 0 && index >= 0) {
             auto &round = (*plans)[mode()][row];
             round.type = type->itemData(index).toString();
+            round.settings = -1; // the new round type's own settings
             list->item(row)->setText(roundLabel(round));
-            updateReset();
+            updateSelection();
         }
     });
     connect(questionCount, &QSpinBox::valueChanged, dialog, [=](int count) {
@@ -2570,6 +2692,23 @@ void MainWindow::openRoundPlans() {
             updateReset();
         }
     });
+    for (const auto &[box, flag] : settingBoxes)
+        connect(box, &QCheckBox::toggled, dialog, [=, box = box, flag = flag](bool on) {
+            const int row = list->currentRow();
+            if (row < 0)
+                return;
+            auto &round = (*plans)[mode()][row];
+            auto settings = studio::roundSettings(round);
+            settings = on ? settings | flag : settings & ~flag;
+            if (!(settings & studio::roundQuestionKinds)) { // at least one kind of question
+                const QSignalBlocker changing(box);
+                box->setChecked(true);
+                return;
+            }
+            round.settings = settings;
+            list->item(row)->setText(roundLabel(round));
+            updateReset();
+        });
     const auto move = [=](int offset) {
         const int row = list->currentRow(), destination = row + offset;
         if (row < 0 || destination < 0 || destination >= list->count())

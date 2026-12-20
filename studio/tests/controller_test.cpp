@@ -412,6 +412,23 @@ class ControllerTest final : public QObject {
         c.select(edited.questions[0].id);
         QVERIFY(c.current()["speech"].toString().isEmpty());
     }
+    void addingSubjectNeedsSpaceForItsFirstSubcategory() {
+        StudioController c;
+        c.newProject(false);
+        QVariantList list;
+        for (int i = 0; i < studio::maxPackCategories - 2; ++i)
+            list << QVariantMap{{"id", 10001 + i}, {"parent", i ? 10001 : 0},
+                                {"names", QVariantMap{{"pl", QString::number(i)}}}};
+        c.setPackCategories(list);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories - 2);
+        QVERIFY(c.addPackSubject({{"pl", "Nowy"}}) > 0);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories);
+        c.undo();
+        list << QVariantMap{{"id", 10999}, {"parent", 10001}};
+        c.setPackCategories(list);
+        QCOMPARE(c.addPackSubject({{"pl", "Za duży"}}), 0);
+        QCOMPARE(c.packCategories().size(), studio::maxPackCategories - 1);
+    }
     void customCategoriesAreEditedRemovedAndUndone() {
         StudioController c;
         c.newProject(true);
@@ -454,6 +471,19 @@ class ControllerTest final : public QObject {
         QCOMPARE(c.totalCount(), 5);
         QCOMPARE(c.current()["question"].toString(), QString("Nie zgub tej edycji"));
         QVERIFY(c.dirty());
+    }
+    void extraCategoriesFilterAndUndo() {
+        StudioController c;
+        c.newProject(true);
+        const QVariantMap pair{{"subject", 175}, {"category", 224}};
+        c.updateCurrent({{"also_in", QVariantList{pair, pair}}});
+        QCOMPARE(c.current()["also_in"].toList().size(), 1);
+        c.setFilter({}, "Muzyka", {});
+        QCOMPARE(c.visibleCount(), 2);
+        c.undo();
+        QCOMPARE(c.visibleCount(), 1);
+        c.redo();
+        QCOMPARE(c.visibleCount(), 2);
     }
     void importsMergeByIdentityAndCanBeUndone() {
         StudioController c;

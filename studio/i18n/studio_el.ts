@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Ερώτηση %1: μη έγκυρο πεδίο also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Η εξαγωγή σε buzzpack δεν υποστηρίζει πρόσθετες κατηγορίες. Δημιουργήστε ένα πακέτο .edat στο Studio.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Μη έγκυρη λίστα γλωσσών ερώτησης.</translation>
         </message>
@@ -348,8 +356,8 @@
             <translation>Κατηγορία χωρίς όνομα</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ένα έργο μπορεί να έχει έως 99 προσαρμοσμένες κατηγορίες.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ένα έργο μπορεί να έχει έως 499 προσαρμοσμένες κατηγορίες.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +712,67 @@
     </context>
     <context>
         <name>Main</name>
+
+        <message>
+            <source>własne ustawienia</source>
+            <translation>προσαρμοσμένες ρυθμίσεις</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Οι απαντήσεις γράφονται σταδιακά σε 10 δευτερόλεπτα, ενώ οι παίκτες μπορούν ήδη να απαντήσουν.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Σταδιακές απαντήσεις</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Βίντεο</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Εικόνες</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Κείμενο</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>Τα είδη ερωτήσεων που μπορεί να κάνει αυτός ο γύρος. Από προεπιλογή όπως στο παιχνίδι.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Ερωτήσεις στον γύρο</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Αφαίρεση της ερώτησης από αυτή την κατηγορία</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Προσθήκη της ερώτησης και σε άλλη κατηγορία.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Κατηγορία</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Επίσης σε</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Διαθεσιμότητα ερώτησης</translation>
@@ -1673,8 +1742,8 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <translation>Κάθε κατηγορία χρειάζεται όνομα στη γλώσσα που επεξεργάζεστε (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Ένα πακέτο μπορεί να έχει έως 99 προσαρμοσμένες κατηγορίες.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Ένα πακέτο μπορεί να έχει έως 499 προσαρμοσμένες κατηγορίες.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1819,6 +1888,14 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Μη έγκυρη πρόσθετη κατηγορία %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Το πακέτο περιέχει πάρα πολλές ερωτήσεις.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

@@ -27,6 +27,54 @@ class DocumentTest final : public QObject {
         return studio::parseJson(QJsonDocument(QJsonObject{{"questions", QJsonArray{q}}}).toJson());
     }
   private slots:
+    void extraCategoriesSurviveProjectRoundTrip() {
+        auto document = studio::exampleDocument();
+        auto &q = document.questions.first();
+        q.alsoIn = {{175, 224}, {175, 224}, {q.subjectId, q.categoryId}};
+        const auto loaded = studio::parseJson(studio::serialize(document));
+        QVERIFY2(loaded.ok(), qPrintable(loaded.error));
+        QCOMPARE(loaded.document.questions.first().alsoIn.size(), 1);
+        QCOMPARE(loaded.document.questions.first().alsoIn.first(), qMakePair(175, 224));
+    }
+    void multiplayerOffersAllElevenRoundTypes() {
+        const QStringList all{"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot", "PassTheBomb",
+                              "PieFight", "Eliminator", "BoilingPoint", "BetIt", "PointStealerMix",
+                              "FinalCountdown"};
+        studio::Document document;
+        document.packExtra["round_plans"] = QJsonObject{{"4p", QJsonArray{"Eliminator", "OnTheSpot", "BoilingPoint"}}};
+        QCOMPARE(studio::roundTypesForMode("4p"), all);
+        auto eight = all;
+        eight.removeAll("PassTheBomb");
+        QCOMPARE(studio::roundTypesForMode("8p"), eight);
+        QCOMPARE(studio::roundTypesForMode("1p").size(), 3);
+        const auto plan = document.roundPlans().value("4p");
+        QCOMPARE(plan.size(), 3);
+        QCOMPARE(plan[0].type, QString("Eliminator"));
+    }
+    void roundFixKeepsEachRoundsOwnSettings() {
+        QCOMPARE(studio::defaultRoundSettings("PassTheBomb"), int(studio::RoundText));
+        QCOMPARE(studio::defaultRoundSettings("PieFight"), studio::RoundText | studio::RoundGradual);
+        QCOMPARE(studio::defaultRoundSettings("PointBuilder"), studio::roundQuestionKinds);
+        studio::Document document;
+        auto plans = studio::defaultRoundPlans();
+        plans["4p"][0] = {"PassTheBomb", 0, studio::RoundText | studio::RoundPicture | studio::RoundGradual};
+        plans["4p"][1].settings = studio::defaultRoundSettings(plans["4p"][1].type); // same as the game: not kept
+        plans["8p"][0] = {"PointBuilder", 5, studio::RoundMusic};
+        document.setRoundPlans(plans);
+        const auto stored = document.packExtra["round_plans"].toObject();
+        QCOMPARE(stored["4p"].toArray()[0].toObject()["settings"].toObject(),
+                 (QJsonObject{{"text", true}, {"picture", true}, {"music", false}, {"video", false}, {"gradual", true}}));
+        QVERIFY(stored["4p"].toArray()[1].isString());
+        const auto read = document.roundPlans();
+        QCOMPARE(read["4p"][0].settings, studio::RoundText | studio::RoundPicture | studio::RoundGradual);
+        QCOMPARE(read["4p"][1].settings, -1);
+        QCOMPARE(read["8p"][0].settings, int(studio::RoundMusic));
+        QCOMPARE(read["8p"][0].questionCount, 5);
+        // No kind of question at all: the game's own settings.
+        document.packExtra["round_plans"] = QJsonObject{
+            {"4p", QJsonArray{QJsonObject{{"type", "PieFight"}, {"settings", QJsonObject{{"gradual", false}}}}}}};
+        QCOMPARE(studio::roundSettings(document.roundPlans()["4p"][0]), studio::RoundText | studio::RoundGradual);
+    }
     void preservesUnicodeCorrectAnswerAndUnknownFields() {
         auto q = validQuestion();
         q["editor_note"] = "Zachowaj mnie";
@@ -60,6 +108,25 @@ class DocumentTest final : public QObject {
                                                              {"questions", QJsonArray{q}}})
                                        .toJson());
         QVERIFY(!result.ok());
+    }
+    void legacyExportRejectsAdditionalCategories() {
+        auto result = parse(validQuestion());
+        QVERIFY(result.ok());
+        auto &q = result.document.questions.first();
+        q.alsoIn = {{199, 208}};
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(result.document, {}, true), std::runtime_error);
+        q.alsoIn = {{10001, 10002}};
+        QVERIFY_EXCEPTION_THROWN(studio::serialize(result.document, {}, true), std::runtime_error);
+        q.alsoIn = {{q.subjectId, q.categoryId}};
+        const auto legacy = QJsonDocument::fromJson(studio::serialize(result.document, {}, true));
+        QVERIFY(!legacy["questions"][0].toObject().contains("also_in"));
+    }
+    void rejectsMalformedAdditionalCategories() {
+        auto q = validQuestion();
+        q["also_in"] = "199";
+        QVERIFY(!parse(q).ok());
+        q["also_in"] = QJsonArray{QJsonObject{{"subject", 199}}};
+        QVERIFY(!parse(q).ok());
     }
     void legacyExportPlacesCorrectAnswerFirst() {
         auto result = parse(validQuestion());

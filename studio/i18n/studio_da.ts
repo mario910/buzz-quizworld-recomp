@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Spørgsmål %1: ugyldigt felt also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Eksport til buzzpack understøtter ikke ekstra kategorier. Opret en .edat-pakke i Studio.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Ugyldig sprogliste for spørgsmålet.</translation>
         </message>
@@ -348,8 +356,8 @@
             <translation>Unavngiven kategori</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Et projekt kan højst have 99 egne kategorier.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Et projekt kan højst have 499 egne kategorier.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +712,67 @@
     </context>
     <context>
         <name>Main</name>
+
+        <message>
+            <source>własne ustawienia</source>
+            <translation>egne indstillinger</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Svarene skrives gradvist frem over 10 sekunder, mens spillerne allerede kan svare.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Gradvise svar</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Billeder</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Tekst</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>De typer spørgsmål, denne runde kan stille. Som standard som i spillet.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Spørgsmål i runden</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Fjern spørgsmålet fra denne kategori</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Tilføj også spørgsmålet til en anden kategori.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Kategori</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Også i</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Spørgsmålets tilgængelighed</translation>
@@ -1673,8 +1742,8 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Hver kategori skal have et navn på det sprog, der redigeres (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>En pakke kan højst have 99 egne kategorier.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>En pakke kan højst have 499 egne kategorier.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1819,6 +1888,14 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Ugyldig ekstra kategori %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Pakken indeholder for mange spørgsmål.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

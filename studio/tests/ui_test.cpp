@@ -20,6 +20,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProgressBar>
@@ -164,6 +165,46 @@ class UiTest final : public QObject {
         QTRY_COMPARE(find<QPushButton>(*window.centralWidget(), "upscaleQuestionMedia")->text(),
                      QString("Medienqualität verbessern…"));
     }
+    void editsAdditionalCategoriesFromQuestionEditor() {
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        window.show();
+        auto *add = find<QPushButton>(window, "addAlsoInCategory");
+        QVERIFY(add && add->menu());
+        auto *menu = add->menu();
+        menu->aboutToShow();
+        QAction *choice = nullptr;
+        for (auto *root : menu->actions()) {
+            if (!root->menu())
+                continue;
+            for (auto *item : root->menu()->actions())
+                if (item->isEnabled()) {
+                    choice = item;
+                    break;
+                }
+            if (choice)
+                break;
+        }
+        QVERIFY(choice);
+        choice->trigger();
+        const auto pairs = controller.current()["also_in"].toList();
+        QCOMPARE(pairs.size(), 1);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QPushButton *remove = nullptr;
+        for (auto *button : window.findChildren<QPushButton *>())
+            if (button->text().endsWith(QStringLiteral("  ×"))) {
+                remove = button;
+                break;
+            }
+        QVERIFY(remove);
+        remove->click();
+        QVERIFY(controller.current()["also_in"].toList().isEmpty());
+        controller.undo();
+        QCOMPARE(controller.current()["also_in"].toList(), pairs);
+    }
     void editsIndependentRoundPlansAndSavesTheProject() {
         Localization localization(nullptr, "en");
         StudioController controller;
@@ -203,7 +244,19 @@ class UiTest final : public QObject {
         questionCount->setValue(7);
         type->setCurrentIndex(type->findData("OverTheEdgeChallenge"));
         QCOMPARE(questionCount->value(), 7);
+        auto *text = find<QCheckBox>(*dialog, "roundPlanText");
+        auto *gradual = find<QCheckBox>(*dialog, "roundPlanGradual");
+        QVERIFY(text && gradual && !text->isVisible());
         tabs->setCurrentIndex(1);
+        QCOMPARE(type->count(), 11);
+        list->setCurrentRow(1); // Pass the Bomb normally uses text only.
+        QVERIFY(text->isVisible() && text->isChecked());
+        text->click();
+        QVERIFY(text->isChecked());
+        gradual->click();
+        QVERIFY(list->currentItem()->text().contains("custom settings", Qt::CaseInsensitive));
+        gradual->click();
+        list->setCurrentRow(0);
         QCOMPARE(list->count(), 7);
         QTest::mouseClick(down, Qt::LeftButton);
         QCOMPARE(list->item(1)->text(), QString("Point Builder"));

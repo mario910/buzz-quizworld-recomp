@@ -52,6 +52,7 @@ class MainWindow final : public QMainWindow {
     void resizeEvent(QResizeEvent *event) override;
 
   private:
+    class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;
     Localization &i18n;
     QString categoryFilter, kindFilter;

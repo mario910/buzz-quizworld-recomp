@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Vraag %1: ongeldig veld also_in.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>De export naar buzzpack ondersteunt geen extra categorieën. Maak een .edat-pakket in Studio.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Ongeldige talenlijst voor de vraag.</translation>
         </message>
@@ -348,8 +356,8 @@
             <translation>Naamloze categorie</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Een project kan maximaal 99 eigen categorieën hebben.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Een project kan maximaal 499 eigen categorieën hebben.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +712,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>eigen instellingen</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>De antwoorden verschijnen geleidelijk in 10 seconden en spelers kunnen al antwoorden.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Geleidelijke antwoorden</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Afbeeldingen</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Tekst</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>De soorten vragen die deze ronde mag stellen. Standaard zoals in het spel.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Vragen in de ronde</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Vraag uit deze categorie verwijderen</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Voeg de vraag ook aan een andere categorie toe.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Categorie</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Ook in</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Beschikbaarheid van de vraag</translation>
@@ -1673,8 +1741,8 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <translation>Elke categorie heeft een naam nodig in de bewerkte taal (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Een pakket kan maximaal 99 eigen categorieën hebben.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Een pakket kan maximaal 499 eigen categorieën hebben.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1819,6 +1887,14 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Ongeldige extra categorie %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Het pakket bevat te veel vragen.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>

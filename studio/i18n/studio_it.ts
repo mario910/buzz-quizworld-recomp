@@ -200,6 +200,14 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Pytanie %1: niepoprawne pole also_in.</source>
+            <translation>Domanda %1: campo also_in non valido.</translation>
+        </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje dodatkowych kategorii. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>L’esportazione per buzzpack non supporta categorie aggiuntive. Crea un pacchetto .edat in Studio.</translation>
+        </message>
+        <message>
             <source>Niepoprawna lista języków pytania.</source>
             <translation>Elenco delle lingue della domanda non valido.</translation>
         </message>
@@ -348,8 +356,8 @@
             <translation>Categoria senza nome</translation>
         </message>
         <message>
-            <source>Projekt może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Un progetto può avere al massimo 99 categorie personalizzate.</translation>
+            <source>Projekt może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Un progetto può avere al massimo 499 categorie personalizzate.</translation>
         </message>
         <message>
             <source>Niepoprawna lista kategorii własnych.</source>
@@ -704,6 +712,66 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>własne ustawienia</source>
+            <translation>impostazioni personalizzate</translation>
+        </message>
+        <message>
+            <source>Odpowiedzi wpisują się stopniowo przez 10 sekund, a gracze mogą już odpowiadać.</source>
+            <translation>Le risposte compaiono gradualmente in 10 secondi e i giocatori possono già rispondere.</translation>
+        </message>
+        <message>
+            <source>Stopniowe odpowiedzi</source>
+            <translation>Risposte graduali</translation>
+        </message>
+        <message>
+            <source>Wideo</source>
+            <translation>Video</translation>
+        </message>
+        <message>
+            <source>Obrazki</source>
+            <translation>Immagini</translation>
+        </message>
+        <message>
+            <source>Tekst</source>
+            <translation>Testo</translation>
+        </message>
+        <message>
+            <source>Rodzaje pytań, które ta runda może zadać. Domyślnie tak jak w grze.</source>
+            <translation>I tipi di domanda che questo round può porre. Di default come nel gioco.</translation>
+        </message>
+        <message>
+            <source>Pytania w rundzie</source>
+            <translation>Domande nel round</translation>
+        </message>
+        <message>
+            <source>Temperatura wrzenia</source>
+            <translation>Boiling Point</translation>
+        </message>
+        <message>
+            <source>Na gorącym uczynku</source>
+            <translation>On the Spot</translation>
+        </message>
+        <message>
+            <source>Eliminator</source>
+            <translation>Over the Edge</translation>
+        </message>
+        <message>
+            <source>Usuń pytanie z tej kategorii</source>
+            <translation>Rimuovi la domanda da questa categoria</translation>
+        </message>
+        <message>
+            <source>Dodaj pytanie także do innej kategorii.</source>
+            <translation>Aggiungi la domanda anche a un’altra categoria.</translation>
+        </message>
+        <message>
+            <source>+ Kategoria</source>
+            <translation>+ Categoria</translation>
+        </message>
+        <message>
+            <source>Również w</source>
+            <translation>Anche in</translation>
+        </message>
         <message>
             <source>Dostępność pytania</source>
             <translation>Disponibilità della domanda</translation>
@@ -1673,8 +1741,8 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>Ogni categoria richiede un nome nella lingua in modifica (%1).</translation>
         </message>
         <message>
-            <source>Paczka może mieć najwyżej 99 kategorii własnych.</source>
-            <translation>Un pacchetto può avere al massimo 99 categorie personalizzate.</translation>
+            <source>Paczka może mieć najwyżej 499 kategorii własnych.</source>
+            <translation>Un pacchetto può avere al massimo 499 categorie personalizzate.</translation>
         </message>
         <message>
             <source>Odzyskano klip muzyczny z gry.</source>
@@ -1819,6 +1887,14 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
+            <translation>Categoria aggiuntiva non valida %1 / %2.</translation>
+        </message>
+        <message>
+            <source>Paczka zawiera za dużo pytań.</source>
+            <translation>Il pacchetto contiene troppe domande.</translation>
+        </message>
         <message>
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz kategorię i podkategorię dla tego pytania.</source>
