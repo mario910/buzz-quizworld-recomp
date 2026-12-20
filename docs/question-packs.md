@@ -27,7 +27,7 @@ Tracing is off by default. It records no question text or player names.
 | `start/` | Selected pack plan, empty for an ordinary game |
 | `round/` | Round index, name, flags and question count. Zero flags mean no pack override |
 | `log/plan/` | Replacement preference plan. Add 1 for text, 2 for pictures, 4 for music, 8 for video and 16 for gradual reveal |
-| `log/resource/` | Cached resource type. 0 text, 1 music, 2 video, 3 picture |
+| `log/resource/` | Resource selected by the game. `none` is text, `wave` is music, `video` and `picture` are visual media |
 | `log/answers/` | Answer style passed to the game. `revealtext` means gradual, `nil` uses normal presentation |
 | `log/pie/` | Contestant number, finishing place and points |
 
