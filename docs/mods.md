@@ -113,3 +113,25 @@ registration in dependency order wins. Disable conflicting providers and
 restart. Game scripts can be reloaded, so the port reattaches the adapters
 without rerunning an entry point that registered successfully. To verify
 the adapters and example rules locally, run `lua5.1 tests/gameplay_mods.lua`.
+
+## Character and asset overlays (desktop, API 2)
+
+Create a folder with this manifest.json and a sibling assets directory.
+
+```json
+{"apiVersion":2,"type":"assets","id":"my.roster","version":"1.0.0","name":"Local roster"}
+```
+
+Supply complete, locally prepared archives in assets/GLOBAL.PAK (models,
+animations and UI), assets/GLOBALSCRIPTS.PAK (disc roster definitions), or
+assets/CHRSND02.PAK through CHRSND99.PAK (two-digit voice archive numbers).
+Use the packaging command above with output outside the folder and install
+the resulting .buzzmod locally. Never publish game files. Maximum 512 MiB per
+file and 1 GiB total. The loader mounts exact paths read-only at startup and
+preserves the original disc. Restart after enabling or disabling. If two
+enabled mods supply the same file the entire overlay set is disabled and the
+conflicting archive is logged. BUZZ_NO_MODS=1 also disables overlays.
+
+This is an archive API. It does not interpret recipe.bmm or rebuild a roster
+from other titles. Patched title data retains its normal precedence over disc
+content, including scripts. Test your roster against the target game version.

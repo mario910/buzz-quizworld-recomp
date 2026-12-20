@@ -1,5 +1,6 @@
 #include <QJsonDocument>
 #include "mod_catalog.h"
+#include "mod_assets.h"
 #include "mods.h"
 #include <QScopeGuard>
 #include "buzz_import.h"
@@ -242,6 +243,43 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void assetPackage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] {
+            QDir::setCurrent(old);
+            buzz_mods::load();
+        });
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        QVERIFY(QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("sample.buzzmod");
+        auto build = [&](QString id, QString path) {
+            ArchiveWriter zip(src);
+            QJsonObject manifest{{"apiVersion", 2}, {"name", "Roster"}, {"version", "1.0.0"},
+                                 {"id", id}, {"type", "assets"}};
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("assets/" + path, "custom");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+            buzz_mods::load();
+        };
+        build("actors", "GLOBAL.PAK");
+        QCOMPARE(buzz_mods::overlays().size(), size_t(1));
+        QVERIFY_EXCEPTION_THROWN(build("actors", "EBOOT.BIN"), std::exception);
+        QCOMPARE(buzz_mods::archiveKey("/dev_bdvd/PS3_GAME/USRDIR/GAME/global.pak"), std::string("GLOBAL.PAK"));
+        QVERIFY(buzz_mods::archiveKey("/GAME/../GLOBAL.PAK").empty());
+        build("second", "GLOBAL.PAK");
+        QVERIFY(buzz_mods::overlays().empty());
+        studio::mods::enable(tmp.path(), "second", false);
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays().size(), size_t(1));
+        build("actors", "CHRSND02.PAK");
+        QVERIFY(!QFileInfo::exists("mods/actors/assets/GLOBAL.PAK"));
+        QVERIFY(buzz_mods::overlays().count("CHRSND02.PAK"));
+        studio::mods::uninstall(tmp.path(), "actors");
+        QVERIFY(!QFileInfo::exists("mods/actors/assets"));
+    }
     void gameplayPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

@@ -17,6 +17,7 @@
 #endif
 
 #include "question_pack_relocate.h"
+#include "mod_assets.h"
 #include "question_pack_ids.h"
 #include "ppu_fs.cpp"
 
@@ -527,9 +528,15 @@ void readEntries(ppu_context *ctx) {
     vm_write32(count, n);
     ctx->gpr[3] = CELL_OK;
 }
+std::map<std::string, Pack> overlays;
 const Pack *lookup(ppu_context *ctx) {
     const auto path = guestPath(ctx);
     std::lock_guard lock(cursorMutex);
+    if (!overlays.empty()) {
+        auto asset = overlays.find(buzz_mods::archiveKey(path));
+        if (asset != overlays.end())
+            return &asset->second;
+    }
     if (root.empty() || !path.starts_with(root))
         return nullptr;
     auto it = packs.find(path.substr(root.size()));
@@ -595,13 +602,15 @@ extern "C" void buzz_cleanup_question_packs() {
 extern "C" void buzz_register_question_packs() {
     try {
         const fs::path dir = "../QuestionPacks";
-        if (!fs::is_directory(fs::symlink_status(dir)))
-            return;
-        discover(dir);
+        buzz_mods::load();
+        for (const auto &[name, source] : buzz_mods::overlays())
+            overlays.emplace(name, Pack{source, "", name, fs::file_size(source), 0, ""});
+        if (fs::is_directory(fs::symlink_status(dir)))
+            discover(dir);
     } catch (const std::exception &e) {
         fprintf(stderr, "[packs] Cannot scan QuestionPacks: %s\n", e.what());
     }
-    if (loose.empty())
+    if (loose.empty() && overlays.empty())
         return;
     // Register before cellFs. Ordinary paths still go to the shared handlers.
     ps3_hle_register_ctx(ps3_compute_nid("cellFsOpendir"), "cellFsOpendir", openDirectory);

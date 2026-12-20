@@ -16,7 +16,12 @@ def build(root, output):
     api = manifest["apiVersion"]
     if api not in (1, 2):
         raise ValueError("Unknown API version")
-    if api == 2:
+    if api == 2 and manifest.get("type") == "assets":
+        import re
+        paths = [p.relative_to(root).as_posix() for p in files if p.is_file() and p != root / "manifest.json"]
+        if not paths or any(not re.fullmatch(r"assets/(?:GLOBAL(?:SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK)", p) for p in paths):
+            raise ValueError("Invalid asset layout")
+    elif api == 2:
         entry = manifest["entry"]
         if not entry.startswith("scripts/") or not entry.endswith(".lua") or root / entry not in files:
             raise ValueError("Missing gameplay entry point")
