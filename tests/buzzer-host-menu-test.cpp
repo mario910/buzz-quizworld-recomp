@@ -36,7 +36,7 @@ void check(bool ok,const char* message){if(!ok)throw std::runtime_error(message)
 uint32_t phones_released=0,phones_offered=0;
 void record_phone_release(uint32_t mask,bool restored_only){(restored_only?phones_offered:phones_released)|=mask;}
 
-int main(){try {
+int main(int argc,char** argv){try {
     // This isolated process must not read a user's input file or legacy shell
     // mappings. Environment mutations do not escape this test executable.
     _wputenv_s(L"BUZZ_INPUT_CONFIG",L"");_putenv_s("BUZZ_IGNORE_SAVED_INPUT","1");
@@ -59,6 +59,24 @@ int main(){try {
     check(poll()==0,"Initial neutral input");
     test_pads[0]=0x100;auto state=poll();
     check(buzz_input_pad_auto_player(0)==-1&&(state&1),"Outside the player screen an unjoined pad drives P1 for menus without taking a place");
+    if(argc==2){
+        const bool held=std::string(argv[1])=="hold";
+        check(held||std::string(argv[1])=="tap","Unknown menu scenario");
+        if(!held){test_pads[0]=0;poll();}
+        const uint8_t joined=held?0:1;
+        for(int cycle=0;cycle<2;++cycle){
+            test_time+=300;buzz_input_lights(0,joined);poll();
+            test_time+=300;buzz_input_lights(0,15);poll();
+        }
+        check(buzz_input_join_open(),"Player screen confirmed");
+        check(buzz_input_pad_auto_player(0)==-1,"Menu input must not claim a player");
+        check(buzz_input_reserve_phone_slot(0,false),"Phone can still take P1");
+        test_pads[0]=0;poll();
+        test_pads[0]=0x100;
+        const auto press=poll();
+        check(buzz_input_pad_auto_player(0)==1&&press==buzz_input::bits(1,1),"Fresh pad press joins and reaches P2");
+        return 0;
+    }
     test_pads[0]=0;poll();
     open_join();check(buzz_input_join_open(),"Blinking lights open the player screen");
     test_pads[0]=0x100;test_pads[1]=0x8000;
@@ -110,6 +128,9 @@ int main(){try {
         check(buzz_input_reconfigure("pulse_ms=250\n",reset_error)&&buzz_input_pad_auto_player(2)==3,"Remapping preserves assigned places");
         pad_auto_player.fill(-1);key_player.fill(-1);
         in_game_mask=0; // a new game: nobody joined yet
+        // A genuine early join happens after the first blink, before confirmation.
+        test_time+=300;buzz_input_lights(0,0);
+        test_time+=300;buzz_input_lights(0,15);
         test_pads[2]=0x100;poll();test_pads[2]=0;poll();
         open_join(1);
         test_pads[3]=0x100;poll();test_pads[3]=0;poll();

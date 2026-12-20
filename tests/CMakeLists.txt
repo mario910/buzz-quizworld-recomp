@@ -84,6 +84,8 @@ if(WIN32)
     buzz_test(buzzer-hid-win32 SOURCES buzzer-hid-win32-test.cpp)
     buzz_test(buzzer-winusb SOURCES buzzer-winusb-test.cpp LIBRARIES cfgmgr32 advapi32 ole32)
     buzz_test(buzzer-host-menu SOURCES buzzer-host-menu-test.cpp LIBRARIES buzz_port_settings)
+    add_test(NAME buzzer-pad-menu-tap COMMAND buzzer_host_menu_test tap)
+    add_test(NAME buzzer-pad-menu-hold COMMAND buzzer_host_menu_test hold)
 endif()
 
 # Tests of the PS3Recomp SDK host layer need the ps3recomp submodule.

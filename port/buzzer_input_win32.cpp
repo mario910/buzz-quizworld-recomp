@@ -178,7 +178,7 @@ int unjoined_last=-1;uint64_t unjoined_last_at=0;
 // unless another device or phone already holds P1; nowhere while joining.
 int unjoined_target(int device,bool pressed,bool open,uint64_t now){
     if(open||(holders()&1))return -1;
-    if(pressed){unjoined_last=device;unjoined_last_at=now;}
+    if(pressed&&blinking(now)){unjoined_last=device;unjoined_last_at=now;}
     return 0;
 }
 // Places that did not join in the game are released when the screen closes.
@@ -235,7 +235,7 @@ uint32_t observe_join_lights(unsigned receiver,uint8_t mask,uint64_t now,bool& r
     // Discard taps from an isolated flash before recording the next cycle.
     if(!blinking(now)){
         pending_handsets=0;
-        if(unjoined_last>=0&&unjoined_last<int(key_player.size()))unjoined_last=-1;
+        unjoined_last=-1;
     }
     join_watch[receiver].lights(mask,now);
     return release ? release : close_join(now,restored_only);
@@ -295,7 +295,7 @@ void route_keyboard(uint64_t raw,uint64_t now){
             key_player[s]=claim_place(now);
             if(key_player[s]>=0){fprintf(stderr,"[input] keyboard set %u joined -> P%d\n",s+1,key_player[s]+1);}
         }
-        const int target=key_player[s]>=0?key_player[s]:unjoined_target(int(s),fresh&&blinking(now),open,now);
+        const int target=key_player[s]>=0?key_player[s]:unjoined_target(int(s),fresh,open,now);
         if(target>=0&&buttons)mapped|=buzz_input::bits(unsigned(target),buttons);
     }
     router.state(buzz_input::keyboard,menu_gates[buzz_input::keyboard].filter(mapped),now);
@@ -498,6 +498,7 @@ uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& res
                 connected[i]=found;
                 if(!found){
                     pad_auto_player[i]=-1;
+                    previous_pad_buttons[i]=0;
                     if(unjoined_last==100+int(i))unjoined_last=-1;
                 }
             }
@@ -505,22 +506,25 @@ uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& res
             // Legacy custom START bindings remain gameplay bindings. Only the
             // new preset reserves START; never steal a configured buzzer key.
             const bool start_mapped=std::find(config.pad_buttons.begin(),config.pad_buttons.end(),uint16_t(0x10))!=config.pad_buttons.end();
-            if(menu_enabled&&active&&!start_mapped&&(buttons&0x10)&&!(previous_pad_buttons[i]&0x10)) {
+            const auto pressed=uint16_t(buttons&~previous_pad_buttons[i]);
+            if(menu_enabled&&active&&!start_mapped&&(pressed&0x10)) {
                 menu_requested=true;capture_locked(true);
             }
             previous_pad_buttons[i]=buttons;
             const auto source=buzz_input::gamepad0+i;
             const auto mapped=buzz_input::map_pad(buttons,config.pad_buttons);
+            // A held menu button still drives menus, but only a new press can join.
+            const bool fresh=!menu_captured&&buzz_input::map_pad(pressed,config.pad_buttons);
             // A press on the game's player-join screen takes the first place
             // no device, phone or joined player holds, and joins it.
             const bool open=join_open(now);
-            if(pad_auto_player[i]<0&&mapped&&may_claim(now)&&!menu_captured){
+            if(pad_auto_player[i]<0&&fresh&&may_claim(now)){
                 pad_auto_player[i]=claim_place(now);
                 if(pad_auto_player[i]>=0){
                     fprintf(stderr,"[input] Gamepad slot %u joined -> P%d\n",i,pad_auto_player[i]+1);
                 }
             }
-            const int player=pad_auto_player[i]>=0?pad_auto_player[i]:unjoined_target(100+int(i),mapped!=0,open,now);
+            const int player=pad_auto_player[i]>=0?pad_auto_player[i]:unjoined_target(100+int(i),fresh,open,now);
             const auto raw=player>=0&&unsigned(player)<config.players ? buzz_input::bits(unsigned(player),mapped):0;
             router.state(source,menu_gates[source].filter(raw),now);
         }
