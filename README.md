@@ -181,7 +181,9 @@ from your own Mega Quiz PS2 disc image.
 [Question formats](docs/question-format.md)
 
 Each round has a localized disc intro. The default build includes 234
-synthetic male announcements across 26 language variants (about 9.8 MB).
+synthetic male announcements across 26 language variants (about 10 MB).
+The Polish presenter uses ElevenLabs Voice Design and Eleven v4. The other
+variants use OmniVoice. Both sets of recordings play offline.
 Playback uses the question language and needs no Python or model download.
 Rebuild older packs in Studio to record the exact language. Choose **Build
 pack → Voices and media** to replace the announcements with locally generated
