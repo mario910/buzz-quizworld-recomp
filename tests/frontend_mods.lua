@@ -43,3 +43,46 @@ BuzzFrontend.register('ok',function() error('duplicate') end)
 BuzzFrontend.run(true)
 assert(events.boot==1 and events.menu==1 and events.settings==1 and events.locale==1)
 assert(events.buzzers==1 and events.save==1 and state.lang=='pl')
+
+start()
+local connected,two,shown,warnings,checks=true,true,0,0,0
+function AreAnyBuzzersConnected() return connected end
+function TwoSetsOfDevicesArePluggedIn() return two end
+function EnableTRCBuzzerCheckerWithPausing(on) assert(on);checks=checks+1 end
+function DisablePSButtonToPause() end
+local seq={
+    Begin=function() shown=shown+1 end,
+    DoEightPlayerWarningScreen=function() warnings=warnings+1 end
+}
+seq.End=function() if two then seq.DoEightPlayerWarningScreen() end end
+BuzzerInstructionSequence=seq
+mod('skip-buzzer-instructions')
+BuzzFrontend.run(false)
+BuzzFrontend.run(false)
+local function session()
+    seq.Begin()
+    seq.End()
+end
+settings={basic=true,warning=true,first=true}
+session()
+session()
+assert(shown==1 and warnings==1 and checks==1)
+two=false
+session()
+session()
+assert(shown==2 and checks==2)
+two=true
+session()
+assert(checks==3)
+connected=false
+session()
+assert(shown==3 and warnings==2)
+connected=true
+seq.Begin()
+connected=false
+seq.End()
+assert(shown==4 and warnings==3)
+connected=true
+settings.basic=false
+session()
+assert(shown==5 and warnings==3)

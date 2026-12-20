@@ -271,3 +271,11 @@ session. Labeled keys expose a dropdown and reset in desktop ADD-ONS.
 Menu edits take effect on restart. State survives updates and uninstall,
 as do menu preferences. Only install trusted scripts. BUZZ_NO_MODS=1
 disables all frontend extensions.
+
+### Skip Buzzer Instructions
+
+Package examples/mods/skip-buzzer-instructions with tools/build_buzzmod.py.
+The independent switches control the connection diagram and the two-set
+warning. Optional first use is tracked separately for one and two sets.
+Unplugged controllers keep the native prompt. The switches depend on
+connected receivers at boot, before players join.
