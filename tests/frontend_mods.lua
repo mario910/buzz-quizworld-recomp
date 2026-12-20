@@ -111,3 +111,37 @@ connected=true
 settings.basic=false
 session()
 assert(shown==5 and warnings==3)
+
+local prompts=0
+local function launch(codes,selection)
+    start()
+    BuzzerInstructionSequence=nil
+    function DoFlagSelectScreen(options,index)
+        prompts=prompts+1
+        coroutine.yield('shown')
+        return selection or index
+    end
+    mod('remember-language')
+    BuzzFrontend.run(false)
+    BuzzFrontend.run(false)
+    local options={}
+    for i,code in ipairs(codes) do options[i]={'label',code} end
+    local co=coroutine.create(function() return DoFlagSelectScreen(options,1) end)
+    local ok,result=coroutine.resume(co)
+    assert(ok,result)
+    if result=='shown' then ok,result=coroutine.resume(co) end
+    assert(ok,result)
+    return codes[result]
+end
+settings={}
+state={}
+assert(launch({'ENG','POL'},2)=='POL' and prompts==1)
+assert(launch({'POL','ENG'})=='POL' and prompts==1)
+assert(choices.POL and choices.ENG)
+state.locale='ENG' -- desktop selection
+assert(launch({'POL','ENG'})=='ENG' and prompts==1)
+settings.ask=true
+assert(launch({'ENG','POL'},2)=='POL' and prompts==2)
+settings.ask=false
+assert(launch({'ENG','CZE'},2)=='CZE' and prompts==3)
+assert(launch({'CZE','ENG'})=='CZE' and prompts==3)
