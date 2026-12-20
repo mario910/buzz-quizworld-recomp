@@ -610,10 +610,16 @@ pack; earlier v7 gameplay verification is not a new Studio gameplay test.
 
 Use the round selector next to the subcategory to choose a question type.
 Automatic selection recognizes multiple answers and sets of four pictures.
-For Top Rank, enter answers in the correct order. Fact or Fiction accepts
-two answers and an optional explanation. Higher Lower uses a single image
-with the A and B choices side by side. These rounds use the same compatible
-Quiz World template as ordinary questions.
+For Top Rank, enter answers in the correct order. During play, the numbers
+on the answer bars identify the buttons. Each player's panel shows their
+sequence. The reveal numbers the answers in the correct order. All That
+Apply uses the same panels to show which answers are currently selected.
+
+Fact or Fiction accepts two answers and an optional explanation. For Higher
+Lower, use one landscape image with two equal halves. Put A on the left
+(blue) and B on the right (orange). The game translates the default A/B
+labels into directions and keeps custom labels. Rebuild older packs in
+Studio to add the coloured borders. Studio leaves the source image intact.
 
 ### Globetrotter, Rollover, Virus and Picture Perfect
 

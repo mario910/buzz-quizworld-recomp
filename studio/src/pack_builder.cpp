@@ -458,6 +458,8 @@ QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files)
     return lua.toUtf8();
 }
 const QStringList mixedPhaseOne{"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"};
+const QStringList widePhaseOne{"BoilingPoint", "FastestFingerFirst"};
+const QStringList widePhaseTwo{"FastestFingerFirst", "TriggerFinger"};
 const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
 QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
                            bool picturesEverywhere, bool roundMedia, const QMap<QString, int> &classic, int subjects,
@@ -514,6 +516,8 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
             out += QStringLiteral("AddGamePlanDesignPhasedRound('%1')\n").arg(extra);
         return out;
     };
+    const auto definitions = lua;
+    lua.clear();
     lua += QStringLiteral("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_%1')\nAddGamePlanDesignChoice('SUBJECT')\n"
                           "CreateGamePlanPhaseSet(1)\n").arg(number);
     lua += phase(mixedPhaseOne + optional,
@@ -533,7 +537,12 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         lua += roundSlots[i].isEmpty() ? QStringLiteral("AddGamePlanDesignPhase(%1, 0)\n").arg(i < 2 ? 1 : 2)
                                   : QStringLiteral("AddGamePlanDesignRound('%1', 0)\n").arg(roundSlots[i]);
     lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
-    return lua.toUtf8();
+    // Use only retail phase candidates supported by the eight-seat suite.
+    auto wide = lua;
+    wide.replace(QString("GAMEPLAN_BUZZ_QTV_%1'").arg(number), QString("GAMEPLAN_BUZZ_QTV_%1_8P'").arg(number));
+    wide.replace(phase(mixedPhaseOne, {}), phase(widePhaseOne, {}));
+    wide.replace(phase(mixedPhaseTwo, {}), phase(widePhaseTwo, {}));
+    return (definitions + lua + wide).toUtf8();
 }
 // The port owns the implementations. Only data varies between packs.
 QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFiles> &files,
@@ -590,17 +599,17 @@ QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QSt
             };
             for (const auto &round : plans[mode])
                 registerOrdinary(round.type);
-            if (mixedDesign && mode == "4p") {
+            if (mixedDesign && mode != "1p") {
                 // The named pack uses its own design, not the editable plan.
                 // Every phase candidate needs a ticket for this subject.
-                for (const auto &type : modRounds) registerOrdinary(type);
+                if (mode == "4p")
+                    for (const auto &type : modRounds) registerOrdinary(type);
                 registerOrdinary("PointBuilder");
                 registerOrdinary("FinalCountdown");
-                for (const auto &type : mixedPhaseOne) registerOrdinary(type);
-                for (const auto &type : mixedPhaseTwo) registerOrdinary(type);
+                for (const auto &type : (mode == "8p" ? widePhaseOne : mixedPhaseOne)) registerOrdinary(type);
+                for (const auto &type : (mode == "8p" ? widePhaseTwo : mixedPhaseTwo)) registerOrdinary(type);
             }
-            // The extra round types join the four-player pack plan only.
-            if (mode != "4p")
+            if (mode == "1p")
                 continue;
             const auto &classic = category.second.classic;
             for (auto it = classic.begin(); it != classic.end(); ++it)
@@ -1312,7 +1321,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         }
         QSet<QString> seenImages;
         for (const auto &q : questions) {
-            if (!revealStart.contains(q.id) && q.video.isEmpty() && !q.image.isEmpty() && !seenImages.contains(q.image)) {
+            if (q.classicRound() != "HigherLower" && !revealStart.contains(q.id) &&
+                q.video.isEmpty() && !q.image.isEmpty() && !seenImages.contains(q.image)) {
                 seenImages.insert(q.image);
                 images << q.image;
             }
@@ -1325,13 +1335,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         }
         // The resource-based planner excludes pictures already used this round.
         // Give every comparison its own frame even if the board is reused.
-        QSet<QString> boards;
+        const int firstComparison = images.size();
         for (const auto &q : questions) {
             if (q.classicRound() != "HigherLower" || q.image.isEmpty())
                 continue;
-            if (boards.contains(q.image))
-                images << q.image;
-            boards.insert(q.image);
+            images << q.image;
         }
         if (!images.isEmpty()) {
             report(73, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków…"));
@@ -1341,7 +1349,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 return q.classicRound() == "HigherLower" || q.revealRound();
             });
             auto bytes = pictureSheet(archive.read(sheet), images, ffmpeg, cancel,
-                                      request.skipInvalid ? &invalidImages : nullptr, pairs);
+                                      request.skipInvalid ? &invalidImages : nullptr, pairs, firstComparison);
             if (!bytes.isEmpty())
                 entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics001.sdi", std::move(bytes));
             images.removeIf([&](const QString &path) { return invalidImages.contains(path); });
@@ -1358,14 +1366,13 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         }
         requireQuestions(questions);
         // Resolve indices after unreadable images have been removed.
-        QHash<QString, int> lastBoard;
         QHash<QString, int> comparisonSlots;
+        int slot = images.size() - std::count_if(questions.cbegin(), questions.cend(), [](const Question &q) {
+            return q.classicRound() == "HigherLower";
+        });
         for (const auto &q : questions) {
-            if (q.classicRound() == "HigherLower") {
-                const int slot = images.indexOf(q.image, lastBoard.value(q.image)) + 1;
-                lastBoard.insert(q.image, slot);
-                comparisonSlots.insert(q.id, slot);
-            }
+            if (q.classicRound() == "HigherLower")
+                comparisonSlots.insert(q.id, ++slot);
         }
         QVector<const Question *> pictureAnswerQuestions;
         QMap<QString, int> classic;
@@ -1388,8 +1395,10 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         if (!sharedRollover.isEmpty()) classic.insert("Rollover", 0);
         const auto modRounds = mods::rounds(request.runtimeRoot, request.modIds, code);
         const bool mixedDesign = !modRounds.isEmpty() || !classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty();
-        if (mixedDesign)
-            games["4p"] = QString("p%1QtvPackGame4p").arg(request.number);
+        if (mixedDesign) {
+            games["4p"] = QString("p%1QtvWideGame4p").arg(request.number);
+            games["8p"] = QString("p%1QtvWideGame8p").arg(request.number);
+        }
         if (replaceConstants(info,
                              {{"PACK0100", dir},
                               {"PackTitlePk100Pack", QString("PackTitlePk%1Pack").arg(request.number)},
@@ -1740,8 +1749,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); }),
                                      request.includeQuizTvRoundMedia, classic, files.size(), media);
             for (const auto &type : modRounds)
-                design.replace("AddGamePlanDesignRound('FinalCountdown', 3)",
-                               "AddGamePlanDesignRound('" + type.toLatin1() + "', 0)\nAddGamePlanDesignRound('FinalCountdown', 3)");
+                design.insert(design.indexOf("AddGamePlanDesignRound('FinalCountdown', 3)"),
+                              "AddGamePlanDesignRound('" + type.toLatin1() + "', 0)\n");
             entries << qMakePair(gen + "/buzzroundtypes.clu", design);
             registration << Call{{"IncludeScript"}, {"Generated/BuzzRoundTypes"}};
         }

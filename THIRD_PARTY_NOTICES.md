@@ -114,8 +114,9 @@ The separate audio bank in port/voices/rounds.adpcm contains 234 synthetic
 announcements for nine rounds. BuzzRecomp contributors used voice design in
 [k2-fsa OmniVoice](https://huggingface.co/k2-fsa/OmniVoice#license)
 (checkpoint 3fc979d1cd72492cd679c5ac2611e0d7ac047ba1) on the localized
-scripts in studio/src/classic_media.cpp. The first synthesized line in each
-locale supplied the voice for the other eight. No game recordings or model
+scripts in studio/src/classic_media.cpp. Each locale uses a synthetic voice
+reference. Polish uses a separate synthesized audition for Kumulacja,
+and the other locales use their first announcement as the reference. No game recordings or model
 weights are included in this bank. Processing includes level adjustment
 and encoding as mono 24 kHz IMA ADPCM.
 

@@ -1948,7 +1948,7 @@ class BuilderTest final : public QObject {
         q.answers = {"A", "B", "—", "···"};
         q.image = temp.filePath("pair.png");
         QImage board(640, 368, QImage::Format_RGB32);
-        board.fill(Qt::blue);
+        board.fill(Qt::white);
         QVERIFY(board.save(q.image));
         req.document.questions << q;
         q.id = "compare2";
@@ -1984,7 +1984,14 @@ class BuilderTest final : public QObject {
             QCOMPARE(found.value(type).correct, item.correct);
         }
         QCOMPARE(found["FactOrFiction"].extra["explanation"].toString(), QString("It's a star."));
-        QVERIFY(!found["HigherLower"].image.isEmpty());
+        const QImage comparison(found["HigherLower"].image);
+        QVERIFY(!comparison.isNull());
+        const auto decoded = comparison.scaled(640, 360);
+        const auto left = decoded.pixelColor(9, 180);
+        const auto right = decoded.pixelColor(630, 180);
+        QVERIFY(left.blue() > left.red() + 100);
+        QVERIFY(right.red() > right.blue() + 100);
+        QCOMPARE(QImage(q.image).pixelColor(9, 180), QColor(Qt::white));
     }
     void buildsAllThatApplyQuestionsIntoTheirOwnRound() {
         QTemporaryDir temp;

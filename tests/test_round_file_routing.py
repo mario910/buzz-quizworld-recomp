@@ -14,6 +14,9 @@ except ImportError:
 
 CLOCK_API = """
     clocks = {}
+    local function noop() end
+    AvatarInteraction = {DoAnimation=noop, Hide_AvatarFace=noop, Hide_AvatarBody=noop,
+                         Update_AvatarFaceText=noop}
     function ShowCountdownTimer(limit, immediate)
       assert(not clock and immediate and limit>0)
       clock = {limit=limit}
@@ -225,13 +228,16 @@ class RoundFileRoutingTest(unittest.TestCase):
                     }
                   end
                   IncludeScript('reload')
-                  BuzzStartRound(mode,'title')
+                  BuzzStartRound(mode,'title',nil,nil,nil,false,'pl')
                   local function check()
                     IncludeScript('again')
                     QuestionTabSupport.PrepareQuestion()
                     AnswerBarSupport.PrepareAnswers()
                     assert(caption==question and #bars==#answers)
-                    for i,answer in ipairs(answers) do assert(bars[i]==answer) end
+                    for i,answer in ipairs(answers) do
+                      local prefix=(mode=='TopRank' or mode=='AllThatApply') and '['..i..']  ' or ''
+                      assert(bars[i]==prefix..answer)
+                    end
                   end
                   check()
                   IncludeScript('reload')
@@ -244,7 +250,39 @@ class RoundFileRoutingTest(unittest.TestCase):
                   assert(QuestionTabSupport.PrepareQuestion('fallback')==42)
                   assert(AnswerBarSupport.PrepareAnswers('fallback')==42)
                   assert(refreshes==3)
+                  if mode=='HigherLower' then
+                    answers={'A','B'}
+                    AnswerBarSupport.PrepareAnswers()
+                    assert(bars[1]=='Po lewej' and bars[2]=='Po prawej')
+                  end
                 """)
+
+    def test_multiple_answer_panels_follow_toggles(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        chunks = dict(re.findall(r'constexpr char (\w+)\[\] = R"lua\((.*?)\)lua";', source, re.S))
+        lua = LuaRuntime()
+        lua.execute(chunks["builtinPrelude"] + chunks["builtinDispatch"] + chunks["classicScript"] + "\nend")
+        lua.execute("""
+          local toggles, values, flips = {}, {}, 0
+          Text = {GetTextFromNamedString=function() return 'test' end}
+          function IncludeScript() end
+          function GetNumberOfAnswers() return 4 end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
+          function HasContestantLeftGame(i) return i==2 end
+          function DidContestantPickAnswerButtonX(i,j) assert(i==1);return toggles[j] end
+          UI_AvatarInterface={DoBuzzingFlipOn=function(i) assert(i==1); flips=flips+1 end}
+          AvatarInteraction={Update_AvatarFaceText=function(i,_,s) assert(i==1);table.insert(values,s) end}
+          Wait={ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes=function(tick)
+            tick()
+            toggles[3]=true; tick(); tick()
+            toggles[1]=true; tick()
+            toggles[3]=nil; tick()
+            toggles[1]=nil; tick()
+          end}
+          BuzzStartRound('AllThatApply','title')
+          Wait.ForJudgementEnd_DisplayingTimesForTopRank()
+          assert(flips==1 and table.concat(values,',')=='3,13,1,-')
+        """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
@@ -282,7 +320,12 @@ class RoundFileRoutingTest(unittest.TestCase):
             assert(a==2 and b==1 and scores[a]==-scores[b])
           end
           function UI_AvatarInterface.UpdateRankings() end
-          function GetContestantSeatIndex(p) assert(p==2); return 4 end
+          function GetContestantSeatIndex(p) return p==2 and 4 or 2 end
+          function GetContestantName(i) return 'Player '..i end
+          AnswerBarSupport={
+            PrepareAnswerBarsWithTextString=function(t) assert(table.concat(t,',')=='-,Player 1,-,-') end,
+            PresentCustomAnswers=function(_,n) assert(visible and n==4) end,
+            WithdrawCustomAnswers=function(_,n) assert(visible and n==4) end}
           function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 2 end
           function DisableTauntingForAllContestants() disabled=true end
           function EnableTauntingForAllContestants() disabled=false end
@@ -305,6 +348,30 @@ class RoundFileRoutingTest(unittest.TestCase):
           target,scores=2,{0,0}
           stealPoints(2)
           assert(totals[1]==500 and totals[2]==400)
+        """)
+
+    def test_picture_trivia_finishes_text_after_tab_opens(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        card = source[source.index("local function presentCard("):source.index("local location,automaticPrompt")]
+        LuaRuntime().execute(card + """
+          local title,visible,opening
+          QuestionTabSupport={
+            PrepareQuestionTabWithTextString=function(s) title=s end,
+            PresentQuestionTabWithNamedText=function() opening=true end,
+            ForceShowContentsOfQuestionTab=function() visible=title end
+          }
+          AnswerBarSupport={PrepareAnswerBarsWithTextString=function() end, PresentCustomAnswers=function() end}
+          function WaitSeconds(seconds)
+            -- The native entry animation can restart the teletype.
+            if opening and seconds>=0.25 then
+              opening=false
+              visible=string.sub(title,1,5)
+            end
+          end
+          for _,question in ipairs({'Ile to 4 + 2?', 'Ile to 10 + 2?'}) do
+            presentCard(question,{'A','B','C','D'})
+            assert(not opening and visible==question)
+          end
         """)
 
     def test_choice_and_reveal_scoring(self):
@@ -450,11 +517,14 @@ class RoundFileRoutingTest(unittest.TestCase):
           run(choiceTurn,{{1,2}})
           assert(pot==0 and scores[2]==400)
           mode='Virus'
+          local function virusTurnWithTarget(base)
+            virusTurn(base,chooseVirusTarget())
+          end
           presentCard()
           pilot=1
-          run(virusTurn,{{3,1},{3,3}})
+          run(virusTurnWithTarget,{{3,1},{3,3}})
           assert(scores[1]==nil and scores[2]==125 and frame==112)
-          run(virusTurn,{})
+          run(virusTurnWithTarget,{})
           assert(scores[1]==-100 and frame==112)
           assert(not clock and clocks[#clocks].limit==12 and clocks[#clocks].remaining<1)
           withdrawCard(4)
@@ -606,12 +676,20 @@ class RoundFileRoutingTest(unittest.TestCase):
         """ + CLOCK_API + """
           UpdateRankings, WaitSeconds = noop, noop
           UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop,
-            DoBuzzingFlipOn=function(i,n,sign) assert(sign=='+' and scores[i]==n) panels[i]=n end,
-            DoBuzzingFlipOff=function(i) assert(panels[i]==scores[i]) panels[i]=nil end}
+            DoBuzzingFlipOn=function(i,n,sign)
+              assert(sign=='' or (sign=='+' and scores[i]==n))
+              panels[i]=n
+            end}
+          AvatarInteraction.Hide_AvatarBody=function(i) assert(panels[i]); panels[i]=nil end
+          AvatarInteraction.Update_AvatarFaceText=function(i,_,s) panels[i]=s end
           BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
           Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
                   SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
-          AnswerBarSupport={CustomHighlightBarXofY=function(i,n) assert(i==2 and n==2) end}
+          AnswerBarSupport={CustomHighlightBarXofY=function(i,n) assert(i==2 and n==2) end,
+            WithdrawCustomAnswers=noop,PresentCustomAnswers=noop,
+            PrepareAnswerBarsWithTextString=function(t)
+              assert(table.concat(t,',')=='2.  1,3.  2,1.  3,4.  4')
+            end}
           function IsAnswerCorrect(i) return i==2 end
           function Text.DEBUGGetQuestionText() return "Q" end
           function Text.DEBUGGetAnswerText(i) return tostring(i) end

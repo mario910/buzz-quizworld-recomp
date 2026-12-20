@@ -23,6 +23,17 @@ local function stopClock()
   StopCountdownTimer()
   HideCountdownTimer()
 end
+-- DoBuzzingFlipOff ignores its arguments and only animates tagged players.
+-- Our panels belong to individual seats, including untagged players.
+local function closePanel(i)
+  AvatarInteraction.DoAnimation(i,_UI_ModelRef_ScorePanel,_UI_ScorePanel_Off)
+  AvatarInteraction.Hide_AvatarFace(i,_UI_Panel2D_PosOrNeg)
+  AvatarInteraction.Hide_AvatarFace(i,_UI_Panel2D_PointDiff)
+  AvatarInteraction.Hide_AvatarBody(i,_UI_ModelRef_ScorePanel,_UI_ScorePanel_Model)
+end
+local function panelText(i,value)
+  AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,tostring(value))
+end
 local function collect(rank, limit)
   local players, held = {}, {}
   local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
@@ -30,7 +41,6 @@ local function collect(rank, limit)
   for i=1,count do
     if not eliminated[i] and not HasContestantLeftGame(i) then
       players[i] = {order={}, used={}}
-      if rank then players[i].progress = label(165,225+i*32,GetContestantName(i)..'  -') end
       held[i] = {}
       pending = pending + 1
       for b=1,4 do held[i][b] = IsButtonPressed(i-1,b) end
@@ -48,7 +58,10 @@ local function collect(rank, limit)
           if down and not held[i][b] and not p.used[b] then
             p.used[b] = true
             table.insert(p.order,b)
-            if rank then Text.SetTextString(GetContestantName(i)..'  '..table.concat(p.order,' '),p.progress) end
+            if rank then
+              if #p.order == 1 then UI_AvatarInterface.DoBuzzingFlipOn(i,b,'') end
+              panelText(i,table.concat(p.order))
+            end
             if not rank or #p.order == 4 then
               p.time = GetTimeDifferenceSecondsNow(start)
               pending = pending - 1
@@ -73,9 +86,20 @@ local function stealPoints(thief)
   -- its full Mix-round results choreography on the Quiz TV scene.
   PointStealer.DoPointStealingInterfaceFlashFloorLightInSeatOrder(thief)
   PointStealer.DisplayQuestionBarWithPointStealingText(thief)
+  -- QW binds the four buttons to seats, including any empty slots.
+  local seats={'-','-','-','-'}
+  for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+    local seat=GetContestantSeatIndex(i)
+    if i~=thief and not HasContestantLeftGame(i) and seat>=1 and seat<=4 then
+      seats[seat]=GetContestantName(i)
+    end
+  end
+  AnswerBarSupport.PrepareAnswerBarsWithTextString(seats)
+  AnswerBarSupport.PresentCustomAnswers(0.2,4)
   local before = GetContestantTotalPointsForGame(thief)
   PointStealer.RunPointStealingJudgement(GetContestantSeatIndex(thief), nil)
   local target = GetActiveContestantIndex()
+  AnswerBarSupport.WithdrawCustomAnswers(0.25,4)
   PointStealer.HideQuestionBarWithPointStealingText()
   -- The picture buzzer bypasses Mix's answer judgement. In that case
   -- selecting a victim changes the active player but awards no points.
@@ -147,7 +171,7 @@ local function pictureQuiz(stream, base)
   show(correct)
   WaitSeconds(2)
   for i=1,count do
-    if locked[i] and i ~= winner and not HasContestantLeftGame(i) then UI_AvatarInterface.DoBuzzingFlipOff(i) end
+    if locked[i] and i ~= winner and not HasContestantLeftGame(i) then closePanel(i) end
   end
   return winner
 end
@@ -164,7 +188,7 @@ local function judge(mode)
   BuzzerSounds.SetToNoButtons()
   local fastest, survivors = 31, 0
   for i,p in pairs(players) do
-    if p.progress then Text.RemoveText(p.progress) end
+    if rank and #p.order>0 then closePanel(i) end
     p.hits = 0
     for j,b in ipairs(p.order) do
       if b == key[j] then p.hits = p.hits + 1 end
@@ -189,14 +213,21 @@ local function judge(mode)
   if survivors == 0 or step == 4 then eliminated,step = {},0 end
   local reveal
   if rank then
-    reveal = label(165,125,table.concat(key,' > '))
+    local answers = {}
+    for position,button in ipairs(key) do
+      answers[button] = position..'.  '..Text.DEBUGGetAnswerText(button)
+    end
+    AnswerBarSupport.WithdrawCustomAnswers(0.25,4)
+    WaitSeconds(0.3)
+    AnswerBarSupport.PrepareAnswerBarsWithTextString(answers)
+    AnswerBarSupport.PresentCustomAnswers(0.2,4)
   else
     AnswerBarSupport.CustomHighlightBarXofY(key[1],2)
     if note~='' then reveal=label(165,125,note) end
   end
   WaitSeconds(note == '' and 3 or 6)
   if reveal then Text.RemoveText(reveal) end
-  for i in pairs(players) do UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  for i in pairs(players) do closePanel(i) end
   WaitSeconds(0.35)
   UI_AvatarInterface.SynchronizeAllScores()
   UI_AvatarInterface.UpdateRankings()
@@ -256,9 +287,10 @@ local function presentCard(title,items)
     AnswerBarSupport.PrepareAnswers()
   end
   QuestionTabSupport.PresentQuestionTabWithNamedText()
-  QuestionTabSupport.ForceShowContentsOfQuestionTab()
   AnswerBarSupport.PresentCustomAnswers(0.25,items and #items or 4)
   WaitSeconds(0.3)
+  -- The tab's opening animation can restart the teletype.
+  QuestionTabSupport.ForceShowContentsOfQuestionTab()
 end
 local location,automaticPrompt
 local function globe(seconds,from,to,options)
@@ -407,7 +439,7 @@ local function playCard(q,ids,header,limit)
     options[i]=q[b+2]
     if b==q[7] then key=i end
   end
-  presentCard(header..'   '..q[2],options)
+  presentCard(header and (header..'   '..q[2]) or q[2],options)
   local closeMedia=startCardMedia(q)
   local showGlobe=location and not q[9] and (q[8] or 0)==0
   startClock(limit)
@@ -451,7 +483,7 @@ local function settle(scores)
     UI_AvatarInterface.DoBuzzingFlipOn(i,math.abs(p),p<0 and '-' or '+')
   end
   WaitSeconds(1.5)
-  for i in pairs(scores) do UI_AvatarInterface.DoBuzzingFlipOff(i) end
+  for i in pairs(scores) do closePanel(i) end
   WaitSeconds(.35)
   UI_AvatarInterface.SynchronizeAllScores()
   UI_AvatarInterface.UpdateRankings()
@@ -474,15 +506,15 @@ local function choiceTurn()
     end
   end
   if #places==0 then places[1]=location;indices[location]=1 end
-  local title=world and titleText or titleText..'  +'..(pot+200)
+  if not world then UI_AvatarInterface.DoBuzzingFlipOn(id,pot+200,'+') end
   -- The shuffled deck supplies the opening stop and the next one after
   -- an all-wrong card. Only the fastest correct player earns a choice.
-  local k=id and #places>1 and choose(id,places,title) or 1
+  local k=id and #places>1 and choose(id,places,titleText) or 1
   local place=places[k]
   local q=table.remove(deck,indices[place])
   if world then travel(place,automaticPrompt) end
   local ids=world and roster() or {id}
-  local header=world and place or GetContestantName(id)..'  +'..(pot+200)..'  '..place
+  local header=world and place or nil
   local fastest,answers,key,tied=playCard(q,ids,header,15)
   if world then globe(0) end
   local scores={}
@@ -494,6 +526,7 @@ local function choiceTurn()
     if tied then pilot,automaticPrompt=nil,'388400'
     elseif not fastest then automaticPrompt=next(answers) and '388900' or '388800' end
   else
+    closePanel(id)
     pot=pot+200
     scores[id]=fastest and pot or 0
     if fastest then pot=0 end
@@ -504,7 +537,7 @@ local function frameAt(base,n)
   Video.SetNextFrame(0,base+n)
   Wait.ForVideoFrameToBeShown(base+n)
 end
-local function virusTurn(base)
+local function chooseVirusTarget()
   local ids=roster()
   local giver=pilot or ids[1]
   if not giver or HasContestantLeftGame(giver) then giver=ids[1] end
@@ -515,11 +548,15 @@ local function virusTurn(base)
   end
   local id=#targets>1 and targets[choose(giver,names,titleText)] or targets[1] or giver
   pilot=id
+  return id
+end
+local function virusTurn(base,id)
+  if not id then return end
   local pressed=edges({id},1,4)
   local key=GetCorrectAnswerIndex()
   startClock(12)
   local start,stage,loss,solved=GetTimeNow(),-1,0,false
-  local status=label(140,365,GetContestantName(id))
+  UI_AvatarInterface.DoBuzzingFlipOn(id,0,'-')
   BuzzerSounds.SetToAnswerButtonsOnly()
   local tried={}
   while not solved and GetTimeDifferenceSecondsNow(start)<12 do
@@ -530,7 +567,7 @@ local function virusTurn(base)
       stage=elapsed
       -- Keep polling buzzers while the next frame is decoded.
       Video.SetNextFrame(0,base+math.min(11,stage))
-      Text.SetTextString(GetContestantName(id)..'   -'..(stage*20+loss),status)
+      panelText(id,stage*20+loss)
     end
     coroutine.yield()
     for b=1,4 do
@@ -538,11 +575,12 @@ local function virusTurn(base)
         tried[b]=true
         if b==key then solved=true; break end
         loss=loss+75
+        panelText(id,stage*20+loss)
       end
     end
   end
   stopClock()
-  Text.RemoveText(status)
+  closePanel(id)
   frameAt(base,12)
   local points=(solved and 200 or 0)-math.min(12,math.floor(GetTimeDifferenceSecondsNow(start)))*20-loss
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
@@ -583,7 +621,13 @@ local function tileTurn(base)
     startClock(window)
     local since=GetTimeNow()
     local player
-    local cue=label(150,365,'BUZZ!   +500')
+    local eligible={}
+    for _,i in ipairs(ids) do
+      if not locked[i] and not HasContestantLeftGame(i) then
+        eligible[i]=true
+        UI_AvatarInterface.DoBuzzingFlipOn(i,500,'BUZZ!')
+      end
+    end
     while not player and GetTimeDifferenceSecondsNow(since)<window do
       UpdateCountdownTimer(window-GetTimeDifferenceSecondsNow(since))
       coroutine.yield()
@@ -591,12 +635,12 @@ local function tileTurn(base)
         if not locked[i] and not HasContestantLeftGame(i) and pressed(i,0) then player=i; break end
       end
     end
-    Text.RemoveText(cue)
+    for i in pairs(eligible) do closePanel(i) end
     if not player then stopClock();return end
     -- HideCountdownTimer schedules removal after its exit animation.
     -- Reset in place when BUZZ immediately opens the answer window.
     CounterDisplaySetHighValue(5)
-    local name=label(150,365,GetContestantName(player))
+    UI_AvatarInterface.DoBuzzingFlipOn(player,500,'+')
     since=GetTimeNow()
     local b
     while not b and GetTimeDifferenceSecondsNow(since)<5 do
@@ -605,7 +649,7 @@ local function tileTurn(base)
       for j=1,4 do if pressed(player,j) then b=j;break end end
     end
     stopClock()
-    Text.RemoveText(name)
+    closePanel(player)
     if b==key then winner=player;scores[player]=(scores[player] or 0)+500
     else locked[player]=true end
   end
@@ -614,7 +658,7 @@ local function tileTurn(base)
     loadDeck()
     if #deck==0 then break end
     if pictureVisible then withdrawCard(4);pictureVisible=false end
-    local fast,answers,right=playCard(table.remove(deck),ids,titleText,8)
+    local fast,answers,right=playCard(table.remove(deck),ids,nil,8)
     for _,i in ipairs(ids) do scores[i]=(scores[i] or 0)+(answers[i]==right and 200 or 0) end
     if fast then
       stage=stage+1
@@ -679,7 +723,7 @@ function RunIteration()
   local tiles = mode == 'PicturePerfect'
   local reveal = mode == 'Virus' or tiles
   if not pictures and not reveal and mode ~= 'TopRank' then GetNumberOfAnswers = function() return 2 end end
-  if not tiles then
+  if not tiles and mode~='Virus' then
     QuestionTabSupport.PrepareQuestion()
     if not pictures then AnswerBarSupport.PrepareAnswers() end
   end
@@ -697,6 +741,14 @@ function RunIteration()
     UI_AvatarInterface.IntroduceAllAvatars(true)
     WaitSeconds(1.5)
   end
+  local target
+  if mode=='Virus' then
+    -- Selecting a victim uses the same native widgets as the question.
+    -- Finish that menu before binding any question text or answer bars.
+    target=chooseVirusTarget()
+    QuestionTabSupport.PrepareQuestion()
+    AnswerBarSupport.PrepareAnswers()
+  end
   if not pictures then AssetPresentation.PreQuestionSpeechPresentation() end
   if not tiles then presentCurrentQuestion(speech) end
   AssetPresentation.PostQuestionSpeechPresentation()
@@ -710,7 +762,7 @@ function RunIteration()
     AnswerBarSupport.PresentAnswers(0.5)
     BuzzerSounds.SetToAnswerButtonsOnly()
     if mode=='Virus' then
-      virusTurn(assetStrategyPicture.StaticPictureFrameIndex)
+      virusTurn(assetStrategyPicture.StaticPictureFrameIndex,target)
     else
       judge(mode)
     end
@@ -872,12 +924,48 @@ function BuzzAliasRoundTables()
         answers[i] = Text.DEBUGGetAnswerText(i)
         if not answers[i] or answers[i] == '' then return prepare(...) end
       end
+      if mode=='TopRank' or mode=='AllThatApply' then
+        for i,text in ipairs(answers) do answers[i]='['..i..']  '..text end
+      end
+      if mode=='HigherLower' and answers[1]=='A' and answers[2]=='B' then
+        local sides={
+          cs={'Vlevo','Vpravo'},da={'Venstre','Højre'},de={'Links','Rechts'},
+          el={'Αριστερά','Δεξιά'},es={'Izquierda','Derecha'},fi={'Vasen','Oikea'},
+          fr={'Gauche','Droite'},hr={'Lijevo','Desno'},hu={'Bal','Jobb'},
+          it={'Sinistra','Destra'},ja={'左','右'},ko={'왼쪽','오른쪽'},
+          nl={'Links','Rechts'},no={'Venstre','Høyre'},pl={'Po lewej','Po prawej'},
+          pt={'Esquerda','Direita'},ru={'Слева','Справа'},sv={'Vänster','Höger'},
+          tr={'Sol','Sağ'},uk={'Ліворуч','Праворуч'},zh={'左','右'}
+        }
+        answers=sides[string.sub(locale or '',1,2)] or {'Left','Right'}
+      end
       bars.PrepareAnswerBarsWithTextString(answers)
     end
     bars.PrepareAnswers = BuzzPrepareAnswers
   end
   if mode ~= 'AllThatApply' then return end
-  alias(Wait,'ForJudgementEnd_DisplayingTimesForTopRank','ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes')
+  if Wait and Wait.ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes then
+    -- Retail mini-answer icons can be absent on QW. Mirror live toggles
+    -- into the native score tab, which stays open for cumulative scoring.
+    Wait.ForJudgementEnd_DisplayingTimesForTopRank = function()
+      local previous={}
+      Wait.ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes(function()
+        for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+          if not HasContestantLeftGame(i) then
+            local selected=''
+            for j=1,GetNumberOfAnswers() do
+              if DidContestantPickAnswerButtonX(i,j) then selected=selected..j end
+            end
+            if selected~=(previous[i] or '') then
+              if not previous[i] then UI_AvatarInterface.DoBuzzingFlipOn(i,0,'') end
+              AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,selected=='' and '-' or selected)
+              previous[i]=selected
+            end
+          end
+        end
+      end)
+    end
+  end
   -- The old reveal gates its scoring on animated mini-answer icons. A QW
   -- avatar with no icons can still have a valid native buzzer selection.
   local ui = UI_AvatarInterface

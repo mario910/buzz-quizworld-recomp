@@ -59,7 +59,7 @@ QString hostIntroduction(const QString &type, const QString &language) {
     static const QStringList modes{"TopRank", "FactOrFiction", "HigherLower", "AllThatApply", "PointStealer", "Globetrotter", "Rollover", "Virus", "PicturePerfect"};
     static const QMap<QString, QStringList> lines{
         {"en", {"Put the answers in order!", "True or false? You decide!", "Pick the right picture to stay in!", "Select every correct answer!", "Buzz on the right picture, then pick a rival!", "Answer first to choose the next destination!", "Win the jackpot with a correct answer!", "Identify the picture before you lose your points!", "Reveal the tiles and guess the picture!"}},
-        {"pl", {"Ułóżcie odpowiedzi we właściwej kolejności!", "Prawda czy fałsz? Wy decydujecie!", "Wybierzcie właściwy obrazek, żeby zostać w grze!", "Zaznaczcie wszystkie poprawne odpowiedzi!", "Wciśnijcie buzzer przy właściwym obrazku i wybierzcie rywala!", "Odpowiedz pierwszy i wybierz kolejny cel podróży!", "Odpowiedz poprawnie i zgarnij całą pulę!", "Rozpoznaj obraz, zanim stracisz punkty!", "Odsłaniaj kafelki i odgadnij, co jest na zdjęciu!"}},
+        {"pl", {"Co na początek, co na koniec? Ułóżcie odpowiedzi!", "Prawda czy fałsz? Decyzja należy do was!", "Wybierzcie właściwy obrazek, żeby zostać w grze!", "Które odpowiedzi pasują? Zaznaczcie je wszystkie!", "Widzisz właściwy obrazek? Wciśnij guzik i okradnij rywala!", "Kto pierwszy odpowie, ten wybiera kolejny kraj!", "Kto zgarnie całą pulę? Wystarczy jedna dobra odpowiedź!", "Rozpoznaj zdjęcie, zanim wirus pożre twoje punkty!", "Odsłaniajcie kafelki! Kto pierwszy zgadnie, co jest na zdjęciu?"}},
         {"de", {"Bringt die Antworten in die richtige Reihenfolge!", "Wahr oder falsch? Ihr entscheidet!", "Wählt das richtige Bild, um im Spiel zu bleiben!", "Wählt alle richtigen Antworten!", "Buzzert beim richtigen Bild und wählt einen Gegner!", "Antworte zuerst und wähle das nächste Reiseziel!", "Hol dir mit der richtigen Antwort den Jackpot!", "Erkenne das Bild, bevor du Punkte verlierst!", "Decke die Felder auf und errate das Bild!"}},
         {"fr", {"Classez les réponses dans le bon ordre !", "Vrai ou faux ? À vous de choisir !", "Choisissez la bonne image pour rester en jeu !", "Sélectionnez toutes les bonnes réponses !", "Buzzez sur la bonne image puis choisissez un adversaire !", "Réponds en premier et choisis la prochaine destination !", "Réponds juste pour gagner la cagnotte !", "Reconnais l’image avant de perdre tes points !", "Dévoile les cases et devine l’image !"}},
         {"es", {"¡Ordenad las respuestas!", "¿Verdadero o falso? ¡Vosotros decidís!", "¡Elegid la imagen correcta para seguir jugando!", "¡Marcad todas las respuestas correctas!", "¡Pulsad al ver la imagen correcta y elegid a un rival!", "¡Responde primero y elige el próximo destino!", "¡Acierta y llévate el bote!", "¡Reconoce la imagen antes de perder tus puntos!", "¡Destapa las casillas y adivina la imagen!"}},
@@ -87,6 +87,8 @@ QString hostIntroduction(const QString &type, const QString &language) {
     if (line.isEmpty())
         return {};
     auto title = classicTitle(type, code);
+    if (code == "pl" && type == "FactOrFiction")
+        title += "?";
     if (!title.endsWith('?') && !title.endsWith("？"))
         title += "!";
     return title + " " + line;

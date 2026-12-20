@@ -583,7 +583,7 @@ QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::
     return encodeAudio(source, ffmpeg, 0, true, cancel);
 }
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
-                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, bool trailingFrame) {
+                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, bool trailingFrame, int firstComparison) {
     QTemporaryDir temp;
     if (!temp.isValid())
         fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego mediów."));
@@ -607,6 +607,17 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
             image = image.scaled(640, 360, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             QPainter painter(&canvas);
             painter.drawImage((640 - image.width()) / 2, (360 - image.height()) / 2, image);
+            // The final slots are independent two-choice boards. Keep the
+            // borders inside the screen safe area, even after SDI scaling.
+            if (firstComparison >= 0 && i - 1 >= firstComparison) {
+                for (int side = 0; side < 2; ++side) {
+                    const QRect rect(320 * side + 9, 9, 302, 342);
+                    painter.setPen(QPen(Qt::black, 12));
+                    painter.drawRect(rect);
+                    painter.setPen(QPen(side ? QColor(255, 132, 0) : QColor(30, 103, 255), 8));
+                    painter.drawRect(rect);
+                }
+            }
         }
         if (framesWritten >= MaxPictureFrames)
             fail(QCoreApplication::translate("PackBuilder",
