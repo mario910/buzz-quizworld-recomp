@@ -1143,6 +1143,9 @@ class ControllerTest final : public QObject {
         if (py.isEmpty())
             QSKIP("No Python interpreter available for bridge test.");
 
+        QVERIFY(!studio::hostVoice::listVoices(tk.path(), "el").error.isEmpty());
+        QVERIFY(studio::hostVoice::trustPair(tk.path(), py));
+        QVERIFY(!studio::hostVoice::isTrustedPair(tk.path(), QCoreApplication::applicationFilePath()));
         const auto cat = studio::hostVoice::listVoices(tk.path(), "el");
         QVERIFY2(cat.error.isEmpty(), qPrintable(cat.error));
         QCOMPARE(cat.lang, QString("GRC"));

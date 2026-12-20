@@ -161,6 +161,8 @@ QString bridgeErrorPrefix(const QString &toolkit, const QString &python) {
         return H("Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).");
     if (python.isEmpty() || !QFileInfo(python).isExecutable())
         return H("Nie znaleziono działającego interpretera Python dla BuzzToolkit.");
+    if (!isTrustedPair(toolkit, python))
+        return QStringLiteral("BuzzToolkit / Python: confirm these paths in Host Voice first.");
     return {};
 }
 
@@ -199,6 +201,27 @@ bool isValidToolkitDir(const QString &dir) {
     const QDir d(dir);
     return QFileInfo(d.filePath(QStringLiteral("buzz_voice.py"))).isFile() &&
            QFileInfo(d.filePath(QStringLiteral("voice_trainer/run.py"))).isFile();
+}
+
+static QStringList pairPaths(const QString &toolkit, const QString &python) {
+    const QFileInfo dir(toolkit), exe(python);
+    if (!dir.isAbsolute() || !exe.isAbsolute() || !isValidToolkitDir(toolkit) ||
+        !exe.isFile() || !exe.isExecutable() || dir.canonicalFilePath().isEmpty() ||
+        exe.canonicalFilePath().isEmpty())
+        return {};
+    return {dir.canonicalFilePath(), exe.absoluteFilePath(), exe.canonicalFilePath()};
+}
+
+bool isTrustedPair(const QString &toolkit, const QString &python) {
+    const auto paths = pairPaths(toolkit, python);
+    return !paths.isEmpty() && QSettings().value("hostVoice/trustedPaths").toStringList() == paths;
+}
+
+bool trustPair(const QString &toolkit, const QString &python) {
+    const auto paths = pairPaths(toolkit, python);
+    if (paths.isEmpty()) return false;
+    QSettings().setValue("hostVoice/trustedPaths", paths);
+    return true;
 }
 
 QString defaultToolkitDir() {

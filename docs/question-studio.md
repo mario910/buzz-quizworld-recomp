@@ -688,7 +688,7 @@ keeps the open project and editor intact. Studio remembers the choice locally.
 ## Host Voice (BuzzToolkit)
 
 In Advanced mode open Host Voice from the menu or the narration editor. Select
-a trusted local BuzzToolkit directory and Python environment. The bridge runs
+a trusted local BuzzToolkit directory and Python environment. Use **Trust BuzzToolkit** to confirm the displayed paths. Changing either requires a new confirmation. The bridge runs
 Python code from that directory with your permissions. No model or game audio
 is bundled. Use only voices and recordings you have permission to use.
 

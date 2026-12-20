@@ -99,6 +99,9 @@ QDialog *createHostVoiceDialog(StudioController &studio, QWidget *parent, int in
     auto *pyRow = new QHBoxLayout;
     pyRow->addWidget(pythonEdit, 1);
     pyRow->addWidget(choosePython);
+    auto *trust = new QPushButton(QStringLiteral("Trust BuzzToolkit…"));
+    trust->setObjectName("hostVoiceTrust");
+    pyRow->addWidget(trust);
     envForm->addRow(QStringLiteral("Python"), pyRow);
 
     const auto gpu = hostVoice::detectGpu();
@@ -485,6 +488,7 @@ QDialog *createHostVoiceDialog(StudioController &studio, QWidget *parent, int in
                                        retextCheck, retrainS3Check, retrainT3Check})
             w->setEnabled(!busy);
 
+        trust->setEnabled(!busy && hasTk);
         testGpuBtn->setEnabled(!busy && hasTk && hasPy);
         setupAmdBtn->setEnabled(!busy && hasTk);
         editQuestionPronBtn->setEnabled(!busy && bool(studio.hostVoiceQuestion(currentLang())));
@@ -777,6 +781,25 @@ QDialog *createHostVoiceDialog(StudioController &studio, QWidget *parent, int in
         delete packsList->takeItem(packsList->currentRow());
     });
 
+    QObject::connect(trust, &QPushButton::clicked, dialog, [=] {
+        const auto tk = toolkitEdit->text().trimmed();
+        const auto py = pythonEdit->text().trimmed().isEmpty() ? hostVoice::anyPython(tk)
+                                                               : pythonEdit->text().trimmed();
+        QMessageBox confirm(QMessageBox::Warning, "BuzzToolkit",
+            QStringLiteral("Allow Studio to run local code from these paths with your permissions?\n\n%1\n%2")
+                .arg(tk, py), QMessageBox::Yes | QMessageBox::No, dialog);
+        confirm.setTextFormat(Qt::PlainText);
+        confirm.setDefaultButton(QMessageBox::No);
+        if (confirm.exec() != QMessageBox::Yes) return;
+        if (!hostVoice::trustPair(tk, py)) {
+            QMessageBox::warning(dialog, "BuzzToolkit", "Choose a valid toolkit folder and Python executable.");
+            return;
+        }
+        pythonEdit->setText(py);
+        hostVoice::setToolkitDir(tk);
+        hostVoice::setConfiguredPython(py);
+        reloadLanguageCatalog();
+    });
     QObject::connect(refreshModelsBtn, &QPushButton::clicked, dialog, reloadLanguageCatalog);
     QObject::connect(languageCombo, &QComboBox::currentIndexChanged, dialog, reloadLanguageCatalog);
     QObject::connect(saveProfileBtn, &QPushButton::clicked, dialog, [=] {

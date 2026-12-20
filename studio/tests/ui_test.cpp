@@ -1395,8 +1395,10 @@ class UiTest final : public QObject {
 
         studio::hostVoice::setToolkitDir(tk.path());
         const auto py = studio::hostVoice::anyPython(tk.path());
-        if (!py.isEmpty())
+        if (!py.isEmpty()) {
+            QVERIFY(studio::hostVoice::trustPair(tk.path(), py));
             studio::hostVoice::setConfiguredPython(py);
+        }
 
         Localization localization(nullptr, "en");
         StudioController controller;

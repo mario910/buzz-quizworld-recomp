@@ -148,6 +148,8 @@ struct ReportResult {
 QString packLanguageCode(const QString &language);
 QString discLanguageCode(const QString &language);
 bool isValidToolkitDir(const QString &dir);
+bool isTrustedPair(const QString &toolkit, const QString &python);
+bool trustPair(const QString &toolkit, const QString &python);
 QString defaultToolkitDir();
 QString toolkitDir();
 void setToolkitDir(const QString &dir);
