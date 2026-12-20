@@ -509,7 +509,25 @@ uint64_t poll_locked(uint32_t scripted_pulses,uint32_t& release_phones,bool& res
             router.state(source,menu_gates[source].filter(raw),now);
         }
     }
-    return menu_captured?0:router.sample(now);
+    const auto state=menu_captured?0:router.sample(now);
+    // Distinguish a stopped USB poll loop from idle or unassigned controllers.
+    static const bool trace=getenv("BUZZ_TRACE_PLAYERS")!=nullptr;
+    if(trace){
+        static uint64_t next_log=0;
+        static uint32_t previous=0;
+        uint32_t active_players=0;
+        for(unsigned p=0;p<config.players;++p)
+            if(state&buzz_input::bits(p,31))active_players|=1u<<p;
+        const auto local=claimed_slots(), game=in_game(now);
+        const uint32_t snapshot=active_players|(local<<8)|(phone_slot_mask<<16)|(game<<24);
+        if(snapshot!=previous||now>=next_log){
+            fprintf(stderr,"[input] poll ms=%llu active=%02X local=%02X phones=%02X game=%02X joining=%d menu=%d\n",
+                static_cast<unsigned long long>(now),active_players,local,phone_slot_mask,game,join_was_open,menu_captured);
+            previous=snapshot;
+            next_log=now+5000;
+        }
+    }
+    return state;
 }
 }
 uint64_t buzz_input_poll(uint32_t scripted_pulses){
