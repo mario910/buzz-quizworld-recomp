@@ -703,6 +703,31 @@ function BuzzAliasRoundTables()
     end
     if RoundBumperOverlays then alias(RoundBumperOverlays.Rounds,name,like) end
   end
+  -- Native question/answer handles can be reused across pack files. Bind
+  -- the current localized strings to the existing widgets in display order.
+  local tab = QuestionTabSupport
+  if tab and tab.PrepareQuestion and tab.PrepareQuestion ~= BuzzPrepareQuestion then
+    local prepare = tab.PrepareQuestion
+    BuzzPrepareQuestion = function(...)
+      local question = Text.DEBUGGetQuestionText()
+      if not question or question == '' then return prepare(...) end
+      tab.PrepareQuestionTabWithTextString(question)
+    end
+    tab.PrepareQuestion = BuzzPrepareQuestion
+  end
+  local bars = AnswerBarSupport
+  if bars and bars.PrepareAnswers and bars.PrepareAnswers ~= BuzzPrepareAnswers then
+    local prepare = bars.PrepareAnswers
+    BuzzPrepareAnswers = function(...)
+      local answers = {}
+      for i=1,GetNumberOfAnswers() do
+        answers[i] = Text.DEBUGGetAnswerText(i)
+        if not answers[i] or answers[i] == '' then return prepare(...) end
+      end
+      bars.PrepareAnswerBarsWithTextString(answers)
+    end
+    bars.PrepareAnswers = BuzzPrepareAnswers
+  end
   if mode ~= 'AllThatApply' then return end
   alias(Wait,'ForJudgementEnd_DisplayingTimesForTopRank','ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes')
   -- The old reveal gates its scoring on animated mini-answer icons. A QW

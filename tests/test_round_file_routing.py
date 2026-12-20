@@ -160,6 +160,61 @@ class RoundFileRoutingTest(unittest.TestCase):
                       assert((opened and closed or false) == (withMedia or ownMovie ~= nil))
                     """)
 
+    def test_round_tabs_replace_cached_question_and_answer_text(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        chunks = dict(re.findall(r'constexpr char (\w+)\[\] = R"lua\((.*?)\)lua";', source, re.S))
+        for mode in ("AllThatApply", "TopRank", "HigherLower", "FactOrFiction",
+                     "Globetrotter", "Rollover", "PicturePerfect", "Virus", "PointStealer"):
+            with self.subTest(mode=mode):
+                lua = LuaRuntime()
+                lua.globals().mode = mode
+                lua.execute(chunks["builtinPrelude"] + chunks["builtinDispatch"] + chunks["classicScript"] + "\nend")
+                lua.execute("""
+                  local question, answers = 'Mammals?', {'Bat','Dolphin','Penguin','Shark'}
+                  local caption, bars, refreshes = 'Italian flag?', {'A','B'}, 0
+                  Text = {
+                    GetTextFromNamedString=function(key) return key end,
+                    DEBUGGetQuestionText=function() return question end,
+                    DEBUGGetAnswerText=function(i) return answers[i] end
+                  }
+                  function GetNumberOfAnswers() return #answers end
+                  local function native(flag) assert(flag=='fallback'); return 42 end
+                  function IncludeScript(name)
+                    if name~='reload' then return end
+                    QuestionTabSupport = {
+                      PrepareQuestion=native,
+                      PrepareQuestionTabWithTextString=function(s) caption=s end
+                    }
+                    AnswerBarSupport = {
+                      PrepareAnswers=native,
+                      PrepareAnswerBarsWithTextString=function(items)
+                        bars=items
+                        refreshes=refreshes+1
+                      end
+                    }
+                  end
+                  IncludeScript('reload')
+                  BuzzStartRound(mode,'title')
+                  local function check()
+                    IncludeScript('again')
+                    QuestionTabSupport.PrepareQuestion()
+                    AnswerBarSupport.PrepareAnswers()
+                    assert(caption==question and #bars==#answers)
+                    for i,answer in ipairs(answers) do assert(bars[i]==answer) end
+                  end
+                  check()
+                  IncludeScript('reload')
+                  question, answers = 'Planets?', {'Mars','Venus','Mercury','Earth'}
+                  check()
+                  question, answers = 'True?', {'Yes','No'}
+                  check()
+                  assert(refreshes==3)
+                  question, answers = '', {'A',''}
+                  assert(QuestionTabSupport.PrepareQuestion('fallback')==42)
+                  assert(AnswerBarSupport.PrepareAnswers('fallback')==42)
+                  assert(refreshes==3)
+                """)
+
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         bridge = re.search(r"(local function stealPoints.*?)-- One press", source, re.S)[1]
