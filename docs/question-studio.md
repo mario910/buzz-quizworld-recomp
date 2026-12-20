@@ -663,3 +663,16 @@ WAV where needed. Keep the bracketed question ID when renaming a file, or
 edit the CSV file column while keeping its id column. Import reads only audio
 files in the selected folder. One Undo reverses the batch. Keep that folder
 until the project has been saved with its media.
+
+## PS3 package exchange
+
+Choose **Package key file (RPCS3/PS3)** from the overflow menu and select
+your own 16-byte binary key. Studio saves only its path. The environment
+variable BUZZ_STUDIO_PKG_KEY_FILE overrides this setting. Enable **Save PKG**
+when building, or use --pkg with --build. Use the same key to reimport a
+Studio package. The game must accept that key to load the pack.
+
+**Build a mod data PKG** combines one or more prepared mod folders containing
+USRDIR. Supply console-ready files, up to 512 MiB combined. Duplicate paths
+are rejected. This does not translate desktop Lua extensions to console code.
+Tested with synthetic round trips in Studio. Console compatibility is unverified.

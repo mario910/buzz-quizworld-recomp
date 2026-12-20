@@ -64,6 +64,7 @@ int main(int argc, char **argv) {
                             .toInt();
                     request.runtimeRoot = option("--runtime");
                     request.titleId = option("--title-id", "BCES00647");
+                    request.savePkg = args.contains("--pkg");
                     request.install = args.contains("--install");
                     result = studio::buildPack(request);
                 }

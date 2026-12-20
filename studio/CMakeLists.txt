@@ -14,7 +14,7 @@ set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(../third_party/zlib zlib EXCLUDE_FROM_ALL)
 add_library(studio_core STATIC src/document.cpp src/document.h src/buzz_import.cpp src/buzz_import.h src/languages.cpp src/languages.h
     src/disc_image.cpp src/disc_image.h src/pack_format.cpp src/legacy_import.cpp src/legacy_import.h
-    src/ps4_pkg.cpp src/ps4_pkg.h src/kip_import.cpp src/kip_import.h src/ps3_source.cpp src/ps3_source.h
+    src/ps4_pkg.cpp src/ps4_pkg.h src/kip_import.cpp src/kip_import.h src/ps3_source.cpp src/ps3_source.h src/ps3_pkg_export.cpp src/ps3_pkg_export.h
     src/project_media.cpp src/project_media.h src/media_tools.cpp src/media_tools.h
     src/ps2_media.h src/ps2_media.cpp src/psp_media.h src/psp_media.cpp src/source_movie.h src/source_movie.cpp)
 target_link_libraries(studio_core PUBLIC Qt6::Core PRIVATE Qt6::Gui ZLIB::ZLIBSTATIC)

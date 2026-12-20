@@ -1,3 +1,5 @@
+#include "ps3_pkg_export.h"
+#include <QScopeGuard>
 #include "buzz_import.h"
 #include "kip_import.h"
 #include "legacy_import.h"
@@ -238,6 +240,59 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void combineModData() {
+        QTemporaryDir tmp;
+        QStringList folders;
+        for (auto id : {"a", "b"}) {
+            auto folder = tmp.filePath(id);
+            folders << folder;
+            QVERIFY(QDir().mkpath(folder + "/USRDIR/data"));
+            QFile file(folder + "/USRDIR/data/" + id + ".bin");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(id), 1);
+        }
+        auto out = tmp.filePath("mods.pkg");
+        studio::ps3::writeModPackage(out, "BCES00647", folders);
+        QVERIFY(QFileInfo(out).size() > 0x200);
+        folders << folders.first();
+        QVERIFY_EXCEPTION_THROWN(studio::ps3::writeModPackage(out, "BCES00647", folders), std::exception);
+    }
+    void studioPackageRoundTrip() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = qgetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+        auto restore = qScopeGuard([&]{
+            if (old.isNull()) qunsetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+            else qputenv("BUZZ_STUDIO_PKG_KEY_FILE", old);
+        });
+        auto req = request(tmp.filePath("export"));
+        req.savePkg = true;
+        QFile key(tmp.filePath("sample.key"));
+        qputenv("BUZZ_STUDIO_PKG_KEY_FILE", key.fileName().toUtf8());
+        QVERIFY(!studio::buildPack(req).ok());
+        QVERIFY(key.open(QIODevice::WriteOnly));
+        QCOMPARE(key.write(QByteArray(16, 0x42)), 16);
+        key.close();
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QVERIFY(result.pkgPath.endsWith(".pkg"));
+        const auto imported = studio::loadDocument(result.pkgPath, "en");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), studio::loadDocument(result.path, "en").document.questions.size());
+        req.saveCopy = false;
+        req.outputDirectory = tmp.filePath("pkg-only");
+        const auto only = studio::buildPack(req);
+        QVERIFY2(only.ok(), qPrintable(only.error));
+        QVERIFY(only.path.isEmpty() && QFileInfo::exists(only.pkgPath));
+        const auto lang = QFileInfo(only.pkgPath).fileName().left(3);
+        req.automaticNumber = true;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.number = studio::nextAvailablePackNumber(req.outputDirectory, {}, req.titleId, lang);
+        const auto another = studio::buildPack(req);
+        QVERIFY2(another.ok(), qPrintable(another.error));
+        QVERIFY(another.pkgPath != only.pkgPath);
+        QVERIFY(QFileInfo::exists(only.pkgPath));
+    }
     void xtsMatchesReferenceVectors() {
         // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.
         QCOMPARE(studio::ps4::xtsDecrypt(
