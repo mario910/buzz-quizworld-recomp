@@ -8,6 +8,10 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <string>
+#include <filesystem>
+#include <fstream>
+#include <chrono>
 #include <string_view>
 
 extern "C" {
@@ -126,6 +130,25 @@ int main(){
         assert(vm_read32(0x20008)==0x3f800000);
     }
     puts("PASS: pack registration, launch, round lookup, duplicate detection and replay reset");
+    namespace fs=std::filesystem;
+    const auto cwd=fs::current_path();
+    const auto tmp=fs::temp_directory_path()/("buzz-mods-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    assert(fs::create_directory(tmp));
+    fs::current_path(tmp);
+    assert(fs::create_directories("mods/example"));
+    std::ofstream("mods/example/info")<<"Example\n1.0.0\n\n";
+    std::ofstream("mods/example/gameplay.lua")<<"return true";
+    _putenv_s("BUZZ_NO_MODS","1");
+    buzz_register_frontend_policy();
+    assert(message("QuizSupportCode_OverTheEdge")==Target::none);
+    _putenv_s("BUZZ_NO_MODS","");
+    buzz_register_frontend_policy();
+    assert(message("QuizSupportCode_OverTheEdge")==Target::eliminator);
+    assert(message("Global/SCRIPTS/EliminatorRound.clu")==Target::eliminator);
+    assert(message("QuizSupportCode_PieFight")==Target::pie);
+    assert(message("ProEliminatorRound")==Target::none);
+    fs::current_path(cwd);
+    fs::remove_all(tmp);
     hooks.clear();write32(0x83f008,0);buzz_register_frontend_policy();assert(hooks.empty()&&!buzz_frontend_needs_include());
     VirtualFree(vm_base,0,MEM_RELEASE);vm_base=nullptr;
     puts("PASS: frontend options/version guard, offline boolean ABI, script selection, context/stack/error preservation");

@@ -1,3 +1,4 @@
+#include <QJsonDocument>
 #include "mod_catalog.h"
 #include "mods.h"
 #include <QScopeGuard>
@@ -243,6 +244,34 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void gameplayPackage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("sample.buzzmod");
+        auto build = [&](QByteArray event) {
+            ArchiveWriter zip(src);
+            QJsonObject manifest{{"apiVersion", 2}, {"name", "Test"}, {"version", "1.0.0"},
+                                 {"id", "example"}, {"type", "gameplay"}, {"entry", "scripts/init.lua"},
+                                 {"event", QString::fromLatin1(event)}};
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("scripts/init.lua", "return function(ctx) return 100 end");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        QVERIFY_EXCEPTION_THROWN(build("unknown"), std::exception);
+        build("pie.scoring");
+        QFile hook(tmp.filePath("mods/example/gameplay.lua"));
+        QVERIFY(hook.open(QIODevice::ReadOnly));
+        const auto code = hook.readAll();
+        hook.close();
+        QVERIFY(code.indexOf("api.begin('example', 'pie.scoring')") >= 0);
+        QVERIFY(code.indexOf("api.begin(") < code.indexOf("local function entry("));
+        QVERIFY(code.contains("api.register('example', 'pie.scoring'"));
+        QVERIFY(code.contains("return function(ctx) return 100 end"));
+        studio::mods::uninstall(tmp.path(), "example");
+        QVERIFY(!hook.exists());
+    }
     void modLifecycle() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,3 +58,9 @@ jobs:
         run: cmake --build build-ci/tests --parallel 3
       - name: Test (no game files, firmware, controllers or desktop input)
         run: ctest --test-dir build-ci/tests --output-on-failure --timeout 60
+      - name: Test gameplay callbacks and example packs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/gameplay_mods.lua

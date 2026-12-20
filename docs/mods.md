@@ -1,4 +1,4 @@
-# Buzz mods (API 1)
+# Buzz mods
 
 ## Install and play
 
@@ -30,7 +30,7 @@ This manager loads menu extensions. The archive can carry additional round
 files for the separate question pack builder. Installing the archive alone
 does not register new question types or change the game's disc archives.
 
-## Create an extension
+## Create a menu extension (API 1)
 
 Use a folder or an unencrypted ZIP with **Store** compression and the suffix
 .buzzmod. Place the manifest at the archive root. This complete menu-only
@@ -54,3 +54,62 @@ Keep hooks idempotent. Inspect game-error.log for the Lua status of the hook.
 Use a lowercase ASCII ID, a three-part numeric version and a canonical
 language code or all. Dependencies are IDs. The installer prefers an exact
 language match, then all.
+
+## Gameplay API 2 (preview)
+
+The same manager accepts API 1 add-ons and API 2 gameplay packages. Use
+[Pie Fight Scoring](../examples/mods/pie-scoring) and
+[No Answer = Wrong Answer](../examples/mods/no-answer) as standalone templates.
+Each runs independently, including in games without a custom question pack.
+Use your own stable ID for distribution. Keep the license when adapting an example.
+
+```sh
+python tools/build_buzzmod.py examples/mods/pie-scoring pie.buzzmod
+BuzzQuestionStudio --mods install --runtime runtime --file pie.buzzmod
+```
+
+The Python helper creates a new, stored ZIP. The Studio installer validates
+the manifest and publishes its scripts into the runtime catalog. No edits to
+the disc or patched game archives are needed. For example, to react to timeouts:
+
+```json
+{
+  "apiVersion": 2,
+  "id": "example.penalty",
+  "name": "Timeout penalty",
+  "version": "1.0.0",
+  "type": "gameplay",
+  "language": "all",
+  "event": "eliminator.no_answers",
+  "entry": "scripts/init.lua",
+  "requires": []
+}
+```
+
+In `scripts/init.lua`, return one synchronous function. The local `Buzz`
+object provides `id`, `apiVersion` and `setting(key)` for the manifest's
+optional menu switches. A script must fit in 256 KiB including its wrapper.
+
+```lua
+return function(context)
+    return context.lives > 1
+end
+```
+
+| Event | Context fields | Return |
+|---|---|---|
+| `pie.scoring` | `players`, `contestant`, `place`, `original` (round award) | Integer points from 0 to 100000 |
+| `eliminator.no_answers` | `contestant`, `lives` | Boolean indicating whether to take one life |
+
+The port owns the game bindings. Pie Fight uses remaining lives, then reverse
+elimination order with shared places for ties. Scores are validated together
+before any change. Over the Edge checks for a multiplayer timeout and skips
+departed, eliminated and last-life contestants. A callback error or invalid
+return leaves the stock award or life count intact. Keep callbacks free of
+side effects. No sandbox is provided.
+
+Reinstall pre-update API 2 packages to get the pre-initialization conflict guard. One provider per event runs in each Lua environment. The first successful
+registration in dependency order wins. Disable conflicting providers and
+restart. Game scripts can be reloaded, so the port reattaches the adapters
+without rerunning an entry point that registered successfully. To verify
+the adapters and example rules locally, run `lua5.1 tests/gameplay_mods.lua`.

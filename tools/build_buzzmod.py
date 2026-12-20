@@ -1,0 +1,34 @@
+"""Build a stored .buzzmod from a trusted source folder using only Python 3."""
+import argparse
+import json
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo
+
+
+def build(root, output):
+    root, output = root.resolve(strict=True), output.resolve()
+    if root in output.parents or output.suffix != ".buzzmod":
+        raise ValueError("Choose a .buzzmod output outside the source folder")
+    files = sorted(root.rglob("*"))
+    if any(p.is_symlink() for p in files):
+        raise ValueError("Links are not supported")
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    api = manifest["apiVersion"]
+    if api not in (1, 2):
+        raise ValueError("Unknown API version")
+    if api == 2:
+        entry = manifest["entry"]
+        if not entry.startswith("scripts/") or not entry.endswith(".lua") or root / entry not in files:
+            raise ValueError("Missing gameplay entry point")
+    with ZipFile(output, "x") as archive:
+        for path in files:
+            if path.is_file():
+                archive.writestr(ZipInfo(path.relative_to(root).as_posix()), path.read_bytes())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    build(args.folder, args.output)

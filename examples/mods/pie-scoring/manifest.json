@@ -1,0 +1,12 @@
+{
+  "apiVersion": 2,
+  "id": "buzz.examples.pie-scoring",
+  "name": "Pie Fight Scoring",
+  "version": "1.0.0",
+  "author": "BuzzRecomp contributors, based on work by eftsev",
+  "type": "gameplay",
+  "event": "pie.scoring",
+  "entry": "scripts/init.lua",
+  "language": "all",
+  "requires": []
+}
