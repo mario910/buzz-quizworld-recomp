@@ -12,6 +12,37 @@ except ImportError:
     LuaRuntime = None
 
 
+CLOCK_API = """
+    clocks = {}
+    function ShowCountdownTimer(limit, immediate)
+      assert(not clock and immediate and limit>0)
+      clock = {limit=limit}
+      table.insert(clocks,clock)
+    end
+    function UpdateCountdownTimer(value)
+      assert(clock and not clock.stopped and value>=0 and value<=(clock.remaining or clock.limit))
+      clock.remaining=value
+    end
+    function CounterDisplaySetHighValue(value)
+      assert(clock and not clock.stopped and value==5)
+      clock.reset=value
+      clock.remaining=value
+    end
+    function StopCountdownTimer()
+      assert(clock and clock.remaining and not clock.stopped)
+      clock.stopped=true
+    end
+    function HideCountdownTimer()
+      assert(clock and clock.stopped)
+      clock=nil
+    end
+"""
+
+
+def clock_helpers(source):
+    return source[source.index("local function startClock"):source.index("local function collect")]
+
+
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
     def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
@@ -278,7 +309,7 @@ class RoundFileRoutingTest(unittest.TestCase):
 
     def test_choice_and_reveal_scoring(self):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        script = source[source.index("local pilot, pot"):source.index("function RunIteration()")]
+        script = CLOCK_API + clock_helpers(source) + source[source.index("local pilot, pot"):source.index("function RunIteration()")]
         lua = LuaRuntime()
         lua.execute(script + """
           local function noop() end
@@ -361,10 +392,12 @@ class RoundFileRoutingTest(unittest.TestCase):
             assert(name=='@buzz-port/globe')
             shown=to~=''
             if time==0 and shown then
+              assert(not clock, "clock visible during flight")
               flights=flights+1
               if flights==1 then assert(from=='' and to=='Berlin')
               else assert(from=='Berlin' and to=='Tokyo') end
             elseif time==-2 then
+              assert(clock and clock.limit==15, "missing country selection clock")
               choices=choices+1
               assert(select('#',...)==2)
             end
@@ -372,10 +405,13 @@ class RoundFileRoutingTest(unittest.TestCase):
           end
           run(choiceTurn,{[26]={1,2}})
           assert(scores[1]==0 and scores[2]==200 and pilot==2)
+          assert(#clocks==3 and clocks[3].limit==15 and not clock)
           assert(flights==1 and choices==0 and not shown)
           deck={{'Berlin','?','a','b','c','d',2},{'Rome','?','a','b','c','d',2},
                 {'Tokyo','?','a','b','c','d',2}}
           run(choiceTurn,{{1,2}})
+          assert(#clocks==5 and clocks[4].limit==15 and clocks[5].limit==15)
+          assert(not clock and clocks[5].remaining<1)
           assert(location=='Tokyo' and flights==2 and choices==1 and not shown and not pilot)
           assert(table.concat(audio,',')=='358601,358800,flight,stop')
           audio={}
@@ -407,8 +443,10 @@ class RoundFileRoutingTest(unittest.TestCase):
           deck,location,pilot={},nil,nil
           seats={}
           mode='Rollover'
-          run(choiceTurn,{{1,2}})
+          deck={{'Rome','?','a','b','c','d',2},{'Berlin','?','a','b','c','d',2}}
+          run(choiceTurn,{{1,2},{},{1,2}})
           assert(pot==200 and scores[1]==0 and scores[2]==nil)
+          assert(not clock and clocks[#clocks-1].limit==8 and clocks[#clocks].limit==15)
           run(choiceTurn,{{1,2}})
           assert(pot==0 and scores[2]==400)
           mode='Virus'
@@ -418,9 +456,11 @@ class RoundFileRoutingTest(unittest.TestCase):
           assert(scores[1]==nil and scores[2]==125 and frame==112)
           run(virusTurn,{})
           assert(scores[1]==-100 and frame==112)
+          assert(not clock and clocks[#clocks].limit==12 and clocks[#clocks].remaining<1)
           withdrawCard(4)
           mode='PicturePerfect'
           run(tileTurn,{{2,2},{0,1},{3,1}})
+          assert(not clock and clocks[#clocks].limit==3.5 and clocks[#clocks].reset==5)
           assert(scores[1]==700 and scores[2]==200 and frame==112)
           assert(active=='image')
           withdrawCard(4)
@@ -430,13 +470,42 @@ class RoundFileRoutingTest(unittest.TestCase):
           withdrawCard(4)
           -- A full sequence of timed-out trivia cards still opens the final guess.
           run(tileTurn,{})
+          assert(not clock and clocks[#clocks].limit==6)
           assert(active=='image' and bars==4 and frame==112)
           assert(scores[1]==0 and scores[2]==0)
         """)
 
+    def test_choice_round_returns_podiums_before_the_native_summary(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = source[source.index("local choiceRound ="):source.index("function startScript()")]
+        for mode in ("Globetrotter", "Rollover"):
+            lua = LuaRuntime()
+            lua.globals().mode = mode
+            lua.execute(script + """
+              local function noop() end
+              local events={}
+              local function event(key) return function() table.insert(events,key) end end
+              Host={DisableIdling=noop,SetToDefaultPosition=noop,RotateStageOut=event('stage')}
+              Mix_Studio={RotatePodiumsToFaceAudience=event('podiums')}
+              CameraAngles={SetAssetCameras=event('camera'),ReturnFromAssetCamera=event('return')}
+              OpenIteration,SetQuestionForCurrentIteration=noop,noop
+              CloseIteration=event('close')
+              function GetRoundIterationNumber() return 2 end
+              function IsLastRoundIteration() return last end
+              CacheQuestionForNextIteration=event('cache')
+              choiceTurn=event('card')
+              rotated=true
+              RunIteration()
+              assert(rotated and table.concat(events,',')=='camera,card,cache,close')
+              last=true
+              RunIteration()
+              assert(not rotated and table.concat(events,',')==
+                'camera,card,cache,close,camera,card,podiums,stage,return,close')
+            """)
+
     def test_picture_cycle_locks_misses_and_accepts_one_buzzer(self):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        script = re.search(r"(local function pictureQuiz.*?)local function judge", source, re.S)[1]
+        script = CLOCK_API + clock_helpers(source) + re.search(r"(local function pictureQuiz.*?)local function judge", source, re.S)[1]
         lua = LuaRuntime()
         lua.execute(script + """
           local function noop() end
@@ -464,7 +533,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             now=now+1
             assert(now<25)
           end
-          assert(winner==2 and frame==53)
+          assert(winner==2 and frame==53 and not clock and clocks[1].limit==14.4)
         """)
 
     def test_classic_input_and_scoring(self):
@@ -474,7 +543,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua.execute("""
           local function noop() end
           IncludeScript, startScript = noop, noop
-          ShowCountdownTimer, StopCountdownTimer, HideCountdownTimer = noop, noop, noop
+        """ + CLOCK_API + """
           UpdateRankings, WaitSeconds = noop, noop
           UI_AvatarInterface = {SynchronizeAllScores=noop, UpdateRankings=noop,
             DoBuzzingFlipOn=function(i,n,sign) assert(sign=='+' and scores[i]==n) panels[i]=n end,
@@ -505,6 +574,7 @@ class RoundFileRoutingTest(unittest.TestCase):
               now=now+1
               assert(now<40)
             end
+            assert(not clock and clocks[#clocks].limit==(kind=="TopRank" and 30 or 15))
             assert(next(panels)==nil)
           end
           run('TopRank',{3,1,2,4},{3,3,2,1,4})

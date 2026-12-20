@@ -406,6 +406,12 @@ before pressing red. If nobody buzzes, the picture stays partly revealed
 and the next trivia question replaces the picture question. In Rollover
 and Globetrotter the same bars switch from topic selection to answers.
 
+All nine rounds use Quiz World's clock in the upper right. In Globetrotter
+the destination menu has its own 15 seconds. The clock disappears during
+travel and resets for the next question. In Picture Perfect, buzzing resets
+the clock to five seconds for the player's answer. In Point Stealer, one
+clock covers the full picture cycle.
+
 On PC the globe rotates to the starting country. A plane follows the route
 between successive stops, with coloured markers for visible destinations.
 Use localized country names or two-letter country codes for geographic

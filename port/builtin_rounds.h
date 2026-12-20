@@ -13,7 +13,17 @@ local function label(x,y,value)
   return h
 end
 
-local function collect(rank, limit, timer)
+-- Use the same native display as category selection. These rounds poll
+-- controllers outside retail Judgement, so supply the remaining seconds.
+local function startClock(limit)
+  ShowCountdownTimer(limit,true)
+  UpdateCountdownTimer(limit)
+end
+local function stopClock()
+  StopCountdownTimer()
+  HideCountdownTimer()
+end
+local function collect(rank, limit)
   local players, held = {}, {}
   local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
   local pending = 0
@@ -26,14 +36,10 @@ local function collect(rank, limit, timer)
       for b=1,4 do held[i][b] = IsButtonPressed(i-1,b) end
     end
   end
+  startClock(limit)
   local start = GetTimeNow()
-  local left = limit + 1
   while pending > 0 and GetTimeDifferenceSecondsNow(start) < limit do
-    local remaining = math.ceil(limit-GetTimeDifferenceSecondsNow(start))
-    if left ~= remaining then
-      Text.SetTextString(tostring(remaining),timer)
-      left = remaining
-    end
+    UpdateCountdownTimer(limit-GetTimeDifferenceSecondsNow(start))
     coroutine.yield()
     for i,p in pairs(players) do
       if not p.time then
@@ -54,6 +60,7 @@ local function collect(rank, limit, timer)
       end
     end
   end
+  stopClock()
   return players
 end
 
@@ -112,11 +119,14 @@ local function pictureQuiz(stream, base)
   end
   local first = math.random(4)
   local winner
+  local interval = 1.8
   for n=0,7 do
     local current = (first+n-1)%4+1
     show(current)
+    if n==0 then startClock(8*interval) end
     local since = GetTimeNow()
-    while GetTimeDifferenceSecondsNow(since) < 1.8 do
+    while GetTimeDifferenceSecondsNow(since) < interval do
+      UpdateCountdownTimer((8-n)*interval-GetTimeDifferenceSecondsNow(since))
       coroutine.yield()
       for i=1,count do
         local down = IsButtonPressed(i-1,0)
@@ -133,6 +143,7 @@ local function pictureQuiz(stream, base)
     if winner or pending == 0 then break end
   end
   BuzzerSounds.SetToNoButtons()
+  stopClock()
   show(correct)
   WaitSeconds(2)
   for i=1,count do
@@ -149,9 +160,7 @@ local function judge(mode)
   if rank then
     for i=1,4 do key[i] = GetShuffledAnswerIndex(i) end
   end
-  local timer = label(305,410,' ')
-  local players = collect(rank,rank and 30 or 15,timer)
-  Text.RemoveText(timer)
+  local players = collect(rank,rank and 30 or 15)
   BuzzerSounds.SetToNoButtons()
   local fastest, survivors = 31, 0
   for i,p in pairs(players) do
@@ -251,14 +260,6 @@ local function presentCard(title,items)
   AnswerBarSupport.PresentCustomAnswers(0.25,items and #items or 4)
   WaitSeconds(0.3)
 end
-local function countdown()
-  local handle=label(305,410,' ')
-  local last
-  return function(n)
-    if not n then Text.RemoveText(handle)
-    elseif last~=n then Text.SetTextString(tostring(n),handle);last=n end
-  end
-end
 local location,automaticPrompt
 local function globe(seconds,from,to,options)
   if mode~='Globetrotter' then return false end
@@ -315,24 +316,24 @@ local function choose(id,options,header)
   end
   local reminded=false
   local limit=mode=='Globetrotter' and 15 or 8
-  local timer=countdown()
+  startClock(limit)
   local pressed=edges({id},1,#options)
   BuzzerSounds.SetToAnswerButtonsOnly()
   local start=GetTimeNow()
   while GetTimeDifferenceSecondsNow(start)<limit and not HasContestantLeftGame(id) do
     if location then globe(-2,nil,location,options) end
-    local n=math.ceil(limit-GetTimeDifferenceSecondsNow(start))
+    local n=limit-GetTimeDifferenceSecondsNow(start)
     if location and n<=5 and not reminded then travelAudio('358700');reminded=true end
-    timer(n)
+    UpdateCountdownTimer(n)
     coroutine.yield()
     for b=1,#options do
       if pressed(id,b) then
         if location then travelAudio('358800') end
-        timer();withdrawCard(#options);return b
+        stopClock();withdrawCard(#options);return b
       end
     end
   end
-  timer()
+  stopClock()
   withdrawCard(#options)
   return 1
 end
@@ -363,7 +364,7 @@ local function playCard(q,ids,header,limit)
     if b==q[7] then key=i end
   end
   presentCard(header..'   '..q[2],options)
-  local timer=countdown()
+  startClock(limit)
   local pressed=edges(ids,1,4)
   local answers,fastest,pending={},nil,#ids
   local tied=false
@@ -371,8 +372,7 @@ local function playCard(q,ids,header,limit)
   BuzzerSounds.SetToAnswerButtonsOnly()
   while pending>0 and GetTimeDifferenceSecondsNow(start)<limit do
     if location then globe(-1,nil,location) end
-    local n=math.ceil(limit-GetTimeDifferenceSecondsNow(start))
-    timer(n)
+    UpdateCountdownTimer(limit-GetTimeDifferenceSecondsNow(start))
     coroutine.yield()
     local firstFrame=not fastest
     for _,i in ipairs(ids) do
@@ -390,7 +390,7 @@ local function playCard(q,ids,header,limit)
       end
     end
   end
-  timer()
+  stopClock()
   BuzzerSounds.SetToNoButtons()
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
   WaitSeconds(1.6)
@@ -470,17 +470,20 @@ local function virusTurn(base)
   pilot=id
   local pressed=edges({id},1,4)
   local key=GetCorrectAnswerIndex()
+  startClock(12)
   local start,stage,loss,solved=GetTimeNow(),-1,0,false
   local status=label(140,365,GetContestantName(id))
   BuzzerSounds.SetToAnswerButtonsOnly()
   local tried={}
   while not solved and GetTimeDifferenceSecondsNow(start)<12 do
-    local elapsed=math.floor(GetTimeDifferenceSecondsNow(start))
+    local elapsed=GetTimeDifferenceSecondsNow(start)
+    UpdateCountdownTimer(12-elapsed)
+    elapsed=math.floor(elapsed)
     if stage~=elapsed then
       stage=elapsed
       -- Keep polling buzzers while the next frame is decoded.
       Video.SetNextFrame(0,base+math.min(11,stage))
-      Text.SetTextString(GetContestantName(id)..'   '..(12-stage)..' s    -'..(stage*20+loss),status)
+      Text.SetTextString(GetContestantName(id)..'   -'..(stage*20+loss),status)
     end
     coroutine.yield()
     for b=1,4 do
@@ -491,6 +494,7 @@ local function virusTurn(base)
       end
     end
   end
+  stopClock()
   Text.RemoveText(status)
   frameAt(base,12)
   local points=(solved and 200 or 0)-math.min(12,math.floor(GetTimeDifferenceSecondsNow(start)))*20-loss
@@ -528,24 +532,32 @@ local function tileTurn(base)
     showPicture()
     local pressed=edges(ids,0,4)
     BuzzerSounds.SetToAllButtons()
+    local window=stage==12 and 6 or 3.5
+    startClock(window)
     local since=GetTimeNow()
     local player
     local cue=label(150,365,'BUZZ!   +500')
-    while not player and GetTimeDifferenceSecondsNow(since)<(stage==12 and 6 or 3.5) do
+    while not player and GetTimeDifferenceSecondsNow(since)<window do
+      UpdateCountdownTimer(window-GetTimeDifferenceSecondsNow(since))
       coroutine.yield()
       for _,i in ipairs(ids) do
         if not locked[i] and not HasContestantLeftGame(i) and pressed(i,0) then player=i; break end
       end
     end
     Text.RemoveText(cue)
-    if not player then return end
-    local name=label(150,365,GetContestantName(player)..'   5 s')
+    if not player then stopClock();return end
+    -- HideCountdownTimer schedules removal after its exit animation.
+    -- Reset in place when BUZZ immediately opens the answer window.
+    CounterDisplaySetHighValue(5)
+    local name=label(150,365,GetContestantName(player))
     since=GetTimeNow()
     local b
     while not b and GetTimeDifferenceSecondsNow(since)<5 do
+      UpdateCountdownTimer(5-GetTimeDifferenceSecondsNow(since))
       coroutine.yield()
       for j=1,4 do if pressed(player,j) then b=j;break end end
     end
+    stopClock()
     Text.RemoveText(name)
     if b==key then winner=player;scores[player]=(scores[player] or 0)+500
     else locked[player]=true end
@@ -579,6 +591,20 @@ local function tileTurn(base)
   settle(scores)
 end
 
+-- Choice rounds use the video wall as their backdrop. Pair the stage
+-- rotation with its inverse even when the custom card path returns early.
+local choiceRound = mode == 'Globetrotter' or mode == 'Rollover'
+local rotated = false
+local function restoreStage()
+  if not rotated or not IsLastRoundIteration() then return end
+  Host.DisableIdling()
+  Host.SetToDefaultPosition()
+  Mix_Studio.RotatePodiumsToFaceAudience()
+  Host.RotateStageOut()
+  CameraAngles.ReturnFromAssetCamera()
+  rotated = false
+end
+
 function RunIteration()
   OpenIteration()
   local first = GetRoundIterationNumber() == 1
@@ -589,12 +615,14 @@ function RunIteration()
   end
   SetQuestionForCurrentIteration()
   local pictures = mode == 'PointStealer'
-  if mode == 'Globetrotter' or mode == 'Rollover' then
+  if choiceRound then
     if first then
       StartRoundBackgroundMusicPlaying()
       UI_AvatarInterface.IntroduceAllAvatars(true)
     end
+    CameraAngles.SetAssetCameras()
     choiceTurn()
+    restoreStage()
     if not IsLastRoundIteration() then CacheQuestionForNextIteration() end
     CloseIteration()
     return
@@ -653,13 +681,7 @@ function RunIteration()
     -- Finish that transition before switching to the next picture.
     WaitSeconds(Animation.GetDuration('SHADER_ANIM_JUMBOTRON_ASSET_OFF') + 0.1)
   end
-  if IsLastRoundIteration() and (pictures or CurrentRoundMayContainAssets()) then
-    Host.DisableIdling()
-    Host.SetToDefaultPosition()
-    Mix_Studio.RotatePodiumsToFaceAudience()
-    Host.RotateStageOut()
-    CameraAngles.ReturnFromAssetCamera()
-  end
+  restoreStage()
   CloseIteration()
 end
 
@@ -684,7 +706,8 @@ function startScript()
     SetTheme.SetNewTheme(theme,true)
     CameraAngles.InitCameraAngles()
     DoStandardPostIntroMultiplayerRoundSetup()
-    if mode == 'PointStealer' or CurrentRoundMayContainAssets() then Mix_Studio.RotateStageForAssets() end
+    rotated = choiceRound or mode == 'PointStealer' or CurrentRoundMayContainAssets()
+    if rotated then Mix_Studio.RotateStageForAssets() end
     -- RoundEnd leaves the big monitor active after a score presentation.
     Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
     loop()
