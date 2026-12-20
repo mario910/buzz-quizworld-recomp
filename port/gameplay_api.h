@@ -7,6 +7,13 @@ if BuzzGameplay then return end
 local M, loaded, providers = {}, {}, {}
 BuzzGameplay = M
 function M.loaded(id) return loaded[id] end
+-- Claim one initialization attempt per package. A failed factory leaves
+-- the event available to later providers, but is never rerun on reload.
+function M.begin(id, event)
+    if loaded[id] then return false end
+    loaded[id] = true
+    return not providers[event]
+end
 function M.context(id)
     return {id=id, apiVersion=2, setting=function(key)
         return IncludeScript('@buzz-port/mod', id, key)
@@ -14,7 +21,7 @@ function M.context(id)
 end
 function M.register(id, event, callback)
     assert(type(callback) == 'function', 'Expected a gameplay callback')
-    assert(not providers[event], 'Only one provider allowed for '..event)
+    if providers[event] then loaded[id] = true; error('Only one provider allowed for '..event) end
     providers[event], loaded[id] = callback, true
 end
 local function request(event, context)

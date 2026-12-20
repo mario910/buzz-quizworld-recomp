@@ -1,6 +1,7 @@
 #include <QJsonDocument>
 #include "mod_catalog.h"
 #include "mod_assets.h"
+#include "mod_merge.h"
 #include "mods.h"
 #include <QScopeGuard>
 #include "buzz_import.h"
@@ -243,6 +244,78 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void mergeAssetArchives() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] {
+            QDir::setCurrent(old);
+            buzz_mods::load();
+        });
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        struct TestArchive {
+            unzFile zip;
+            explicit TestArchive(const std::filesystem::path &path) : zip(unzOpen(path.string().c_str())) {
+                if (!zip) throw std::runtime_error("invalid test archive");
+            }
+            ~TestArchive() { unzClose(zip); }
+        };
+        auto write = [](QString path, QByteArray script, QByteArray image, QByteArray sound) {
+            ArchiveWriter zip(path);
+            zip.add("a.lua", script);
+            zip.add("m.bin", image);
+            zip.add("s.bin", sound);
+            zip.commit();
+        };
+        auto info = [](QString id, QByteArray dep = {}) {
+            QVERIFY(QDir().mkpath("mods/" + id + "/assets"));
+            QFile file("mods/" + id + "/info");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("Test\n1.0.0\n" + dep + "\n");
+        };
+        info("left");
+        info("right");
+        info("child", "left");
+        info("independent");
+        const QString left = "mods/left/assets/GLOBAL.PAK", right = "mods/right/assets/GLOBAL.PAK";
+        write("original", "a\nb\nc\n", "old", "old");
+        write(left, "x\nb\nc\n", "new", "old");
+        write(right, "a\nb\ny\n", "old", "new");
+        write("mods/independent/assets/CHRSND02.PAK", "ok", "m", "s");
+        const auto resolve = [](const std::string &, const buzz_mods::Sources &paths) {
+            buzz_mods::merge::combine<TestArchive>("original", paths, "output");
+            return std::filesystem::path("output");
+        };
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays(resolve).size(), size_t(2));
+        QVERIFY(buzz_mods::query("child", ""));
+        {
+            Archive result(QStringLiteral("output"));
+            QCOMPARE(result.read("a.lua"), QByteArray("x\nb\ny\n"));
+            QCOMPARE(result.read("m.bin"), QByteArray("new"));
+            QCOMPARE(result.read("s.bin"), QByteArray("new"));
+        }
+        write(right, "y\nb\nc\n", "old", "new");
+        buzz_mods::load();
+        auto files = buzz_mods::overlays(resolve);
+        QCOMPARE(files.size(), size_t(1));
+        QVERIFY(files.count("CHRSND02.PAK"));
+        QVERIFY(!buzz_mods::query("left", "") && !buzz_mods::query("child", ""));
+        QVERIFY(buzz_mods::catalog.at("right").reason.find("line 1") != std::string::npos);
+        QCOMPARE(buzz_mods::order.size(), size_t(1));
+        write(right, "x\nb\nc\n", "new", "old");
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays(resolve).size(), size_t(2));
+        write(right, "x\nb\nc\n", "other", "old");
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays(resolve).size(), size_t(1));
+        Archive original(QStringLiteral("original"));
+        QCOMPARE(original.read("m.bin"), QByteArray("old"));
+        using buzz_mods::merge::mergeText;
+        QCOMPARE(mergeText("s.txt", "a\nb\nc", {"start\na\nb\nc", "a\nb\nend"}),
+                 std::string("start\na\nb\nend"));
+        QVERIFY_EXCEPTION_THROWN(mergeText("s.clu", std::string("a\0b", 3), {"x","y"}), std::runtime_error);
+    }
     void assetPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -301,6 +374,8 @@ class BuilderTest final : public QObject {
         QVERIFY(hook.open(QIODevice::ReadOnly));
         const auto code = hook.readAll();
         hook.close();
+        QVERIFY(code.indexOf("api.begin('example', 'pie.scoring')") >= 0);
+        QVERIFY(code.indexOf("api.begin(") < code.indexOf("local function entry("));
         QVERIFY(code.contains("api.register('example', 'pie.scoring'"));
         QVERIFY(code.contains("return function(ctx) return 100 end"));
         studio::mods::uninstall(tmp.path(), "example");
