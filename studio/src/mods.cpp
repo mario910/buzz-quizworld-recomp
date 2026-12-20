@@ -40,7 +40,7 @@ QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
     const int api = obj.value("apiVersion").toInt();
-    require(api == 1 || api == 2, "unsupported API in " + key);
+    require(api == 1 || api == 2 || (api == 3 && obj["type"] == "gameplay"), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -83,6 +83,7 @@ QString modFile(const QString &base, const QString &id, const QString &code) {
 struct Mod {
     QJsonObject data;
     QString id, code, event, entry;
+    QStringList hooks;
     QStringList deps, types, assets;
     std::shared_ptr<Archive> zip;
     explicit Mod(const QString &path) {
@@ -107,11 +108,29 @@ struct Mod {
                 assets << name;
             }
             require(!assets.isEmpty(), "empty overlay");
-        } else if (data.value("apiVersion").toInt() == 2) {
+        } else if (data.value("apiVersion").toInt() >= 2) {
             require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
             entry = data["entry"].toString();
             event = data["event"].toString();
-            require(event == "round.support" || event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
+            if (data["apiVersion"].toInt() == 3) {
+                static const QRegularExpression targetName(R"(^[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*\z)");
+                const QStringList kinds{"before", "after", "around", "replace", "modifyArgs", "modifyReturn"};
+                require(data.value("hooks").isUndefined() || data.value("hooks").isArray(), "expected hooks array");
+                for (auto v : data.value("hooks").toArray()) {
+                    auto h = v.toObject();
+                    auto kind = h["kind"].toString(), target = h["target"].toString();
+                    auto canonical = target;
+                    while (canonical.startsWith("_G."))
+                        canonical.remove(0, 3);
+                    require(!canonical.startsWith("BuzzGameplay.") && canonical != "IncludeScript",
+                            "reserved hook target " + target);
+                    auto key = kind + ":" + target;
+                    require(kinds.contains(kind) && target.size() <= 100 && targetName.match(target).hasMatch()
+                                && !hooks.contains(key) && hooks.size() < 128, "invalid hook " + key);
+                    hooks << key;
+                }
+            }
+            require((!hooks.isEmpty() && event.isEmpty()) || event == "round.support" || event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
             require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
                         zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
         }
@@ -192,7 +211,16 @@ void publish(const QString &base, const Mod &mod) {
     // Compile extensions independently in the guest. Only publish a callback
     // after its script has run successfully and returned a function.
     QByteArray gameplay;
-    if (!mod.entry.isEmpty()) {
+    if (!mod.hooks.isEmpty() || mod.data["apiVersion"].toInt() == 3) {
+        QByteArray declarations;
+        for (const auto &hook : mod.hooks) {
+            declarations += "['" + hook.toLatin1() + "']=true,";
+            info += "@hook " + hook.toLatin1() + "\n";
+        }
+        gameplay = "BuzzGameplay.extension('" + mod.id.toLatin1() + "','" + mod.event.toLatin1() +
+                   "',{" + declarations + "},function(Buzz)\n" + mod.zip->read(mod.entry) + "\nend)\n";
+        require(gameplay.size() <= 256 * 1024, "gameplay script too large");
+    } else if (!mod.entry.isEmpty()) {
         gameplay = "local api = assert(BuzzGameplay)\n"
                    "if api.loaded('" + mod.id.toLatin1() + "') then return end\n"
                    "if api.begin and not api.begin('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +

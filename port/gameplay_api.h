@@ -4,6 +4,10 @@ constexpr char gameplay_api[] = R"lua(
 -- Trusted extensions register once per Lua environment. Rebind when the game
 -- reloads a round script. Only wrap a round with an active provider.
 if BuzzGameplay then return end
+-- Dispatch must not recurse through a wrapped global or the logging bridge.
+local type, pairs, ipairs, next, assert, error = type, pairs, ipairs, next, assert, error
+local select, unpack, pcall, tostring, tonumber = select, unpack, pcall, tostring, tonumber
+local IncludeScript, insert, parts = IncludeScript, table.insert, string.gmatch or string.gfind
 local M, loaded, providers = {}, {}, {}
 BuzzGameplay = M
 function M.loaded(id) return loaded[id] end
@@ -162,7 +166,7 @@ function M.choose()
         if type(stats) == 'table' and stats.AliveAtStartOfIteration == true and not left then
             if yes(ContestantGaveAnswer(c)) then return end -- someone answered: the game's rules
             local remaining = lives(c)
-            if remaining > 1 then table.insert(chosen, {contestant=c, lives=remaining}) end
+            if remaining > 1 then insert(chosen, {contestant=c, lives=remaining}) end
         end
     end
     local penalties = {}
@@ -233,9 +237,133 @@ local function installEliminator()
     end)
 end
 
+-- API 3. Keep one dispatcher per global or table field, even after reloads.
+local hooks, bound = {}, {}
+local function pack(...) return {n=select('#', ...), ...} end
+local function invoke(h, ctx, nextFn)
+    local ok, value = pcall(h.fn, ctx, nextFn)
+    if ok then return true, value end
+    if IncludeScript then IncludeScript('@buzz/log/hook-error/'..h.id..'/'..h.target) end
+    return false
+end
+function M.extension(id, event, declarations, entry)
+    if not M.begin(id, event) then return end
+    local buzz = M.context(id)
+    buzz.apiVersion, buzz.hook = 3, {}
+    buzz.log = function(msg)
+        if IncludeScript then IncludeScript('@buzz/log/'..id..'/'..tostring(msg)) end
+    end
+    local staged = {}
+    local function binder(kind)
+        return function(target, fn)
+            local key = kind..':'..target
+            assert(declarations[key] and type(fn)=='function', 'Undeclared or duplicate hook '..key)
+            declarations[key] = nil
+            staged[#staged+1] = {id=id, kind=kind, target=target, fn=fn}
+        end
+    end
+    for _,kind in ipairs({'before','after','around','replace','modifyArgs','modifyReturn'}) do
+        buzz.hook[kind] = binder(kind)
+    end
+    local callback = entry(buzz)
+    assert(not next(declarations), 'Missing declared hook')
+    if event ~= '' then M.register(id, event, callback) end
+    for _,h in ipairs(staged) do
+        hooks[#hooks+1] = h
+    end
+end
+local function transform(list, ctx, field)
+    for _,h in ipairs(list or {}) do
+        local ok, values = invoke(h, ctx)
+        if ok and type(values)=='table' then
+            local n = values.n or #values
+            if type(n)=='number' and n>=0 and n<=256 and n%1==0 then
+                ctx[field] = pack(unpack(values,1,n))
+            end
+        end
+    end
+end
+local function dispatch(name, group, original)
+    return function(...)
+        local ctx = {target=name, args=pack(...)}
+        for _,h in ipairs(group.before or {}) do invoke(h, ctx) end
+        transform(group.modifyArgs, ctx, 'args')
+        local function call(i)
+            local h = group.around and group.around[i]
+            if h then
+                -- Never replay the original after a failed around hook.
+                local started, saved, closed
+                local function proceed()
+                    assert(not started and not closed, 'Continuation expired')
+                    started = true
+                    saved = pack(call(i+1))
+                    return unpack(saved,1,saved.n)
+                end
+                local result = pack(pcall(h.fn, ctx, proceed))
+                closed = true
+                if result[1] then return unpack(result,2,result.n) end
+                if saved then return unpack(saved,1,saved.n) end
+                if started then error(result[2]) end
+                return call(i+1)
+            end
+            if group.replace and #group.replace==1 then
+                local result = pack(pcall(group.replace[1].fn, ctx))
+                if result[1] then return unpack(result,2,result.n) end
+            end
+            return original(unpack(ctx.args,1,ctx.args.n))
+        end
+        ctx.results = pack(call(1))
+        transform(group.modifyReturn, ctx, 'results')
+        for _,h in ipairs(group.after or {}) do invoke(h, ctx) end
+        return unpack(ctx.results,1,ctx.results.n)
+    end
+end
+local function detach()
+    for name,b in pairs(bound) do
+        if b.owner[b.key]==b.wrapper then b.owner[b.key]=b.original end
+    end
+    bound = {}
+end
+-- Resolve aliases before modifying any field. Different paths can refer to
+-- one slot, or stop being aliases when a new round replaces a table.
+local function attach()
+    local slots = {}
+    for _,h in ipairs(hooks) do
+        local owner,key = _G,nil
+        for part in parts(h.target,'[^.]+') do
+            if key then owner=owner[key] end
+            if type(owner)~='table' then break end
+            key=part
+        end
+        if type(owner)=='table' and owner~=M and type(owner[key])=='function'
+           and not (owner==_G and key=='IncludeScript') then
+            local fields = slots[owner] or {}
+            slots[owner] = fields
+            local b = fields[key]
+            if not b then
+                b = {owner=owner,key=key,original=owner[key],name=h.target,group={}}
+                fields[key] = b
+                bound[#bound+1] = b
+            end
+            local list = b.group[h.kind] or {}
+            b.group[h.kind] = list
+            list[#list+1] = h
+        end
+    end
+    for _,b in ipairs(bound) do
+        if b.group.replace and #b.group.replace>1 and IncludeScript then
+            IncludeScript('@buzz/log/replace-conflict/'..b.name)
+        end
+        b.wrapper=dispatch(b.name,b.group,b.original)
+        b.owner[b.key]=b.wrapper
+    end
+end
+
 function M.install(round)
+    detach()
     if providers['round.support'] then request('round.support', {round=round}) end
     if round == 'pie' and providers['pie.scoring'] then installPie() end
     if round == 'eliminator' and providers['eliminator.no_answers'] then installEliminator() end
+    attach()
 end
 )lua";
