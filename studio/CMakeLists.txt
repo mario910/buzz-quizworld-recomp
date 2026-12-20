@@ -26,7 +26,7 @@ else()
     target_link_libraries(studio_core PRIVATE OpenSSL::Crypto)
 endif()
 target_include_directories(studio_core PUBLIC src)
-add_library(studio_build STATIC src/pack_format.h src/pack_codec.h src/pack_codec.cpp
+add_library(studio_build STATIC src/mods.cpp src/mods.h src/pack_format.h src/pack_codec.h src/pack_codec.cpp
     src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp)
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui)
 add_library(studio_app STATIC src/controller.cpp src/controller.h src/tts.cpp src/tts.h

@@ -32,6 +32,7 @@ enum class UpscaleScope;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
   public:
+    void openMods();
     MainWindow(StudioController &studio, Localization &localization, QWidget *parent = nullptr);
     // Pushes unsaved edits of the open question (text fields) to the controller.
     Q_INVOKABLE void commitEdits();

@@ -1,4 +1,5 @@
 #include "controller.h"
+#include "mods.h"
 #include "localization.h"
 #include "main_window.h"
 #include <QFile>
@@ -24,7 +25,7 @@ static QString uiLanguageOverride(const QStringList &args) {
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         const QByteArray mode(argv[i]);
-        if ((mode == "--build" || mode == "--install-pack") && i + 1 < argc) {
+        if ((mode == "--build" || mode == "--install-pack" || mode == "--mods") && i + 1 < argc) {
             // QImageReader's SVG plugin needs a font database, including in CLI builds.
 #ifndef Q_OS_WIN
             if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && qEnvironmentVariableIsEmpty("DISPLAY") &&
@@ -40,6 +41,21 @@ int main(int argc, char **argv) {
                 const int at = args.indexOf(key);
                 return at >= 0 && at + 1 < args.size() ? args[at + 1] : fallback;
             };
+            if (mode == "--mods") {
+                QJsonObject response;
+                const auto action = args[i+1], root = option("--runtime"), path = option("--file");
+                try {
+                    if (action == "install") studio::mods::install(root, path);
+                    else if (action == "uninstall") studio::mods::uninstall(root, option("--id"));
+                    else if (action == "enable" || action == "disable") studio::mods::enable(root, option("--id"), action=="enable");
+                    else if (action != "list") throw std::runtime_error("unknown mod command");
+                    response["mods"] = studio::mods::list(root);
+                    response["ok"] = true;
+                } catch (const std::exception &e) { response["error"] = QString::fromUtf8(e.what()); }
+                const auto data = QJsonDocument(response).toJson();
+                std::fwrite(data.constData(), 1, size_t(data.size()), stdout);
+                return response["ok"].toBool() ? 0 : 1;
+            }
             studio::BuildResult result;
             if (mode == "--install-pack")
                 result =
@@ -156,6 +172,8 @@ int main(int argc, char **argv) {
         window.openProjectLanguages();
     if (args.contains("--show-categories")) // After --open has loaded the project.
         QTimer::singleShot(600, &window, [&window] { window.openPackCategories(); });
+    if (args.contains("--show-mods"))
+        window.openMods();
     if (args.contains("--show-build"))
         window.openExportDialog();
     const int shot = args.indexOf("--screenshot");

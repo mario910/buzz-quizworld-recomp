@@ -1,3 +1,5 @@
+#include "tts.h"
+#include "mods.h"
 #include "main_window.h"
 #include "controller.h"
 #include "import_wizard.h"
@@ -648,6 +650,7 @@ QWidget *MainWindow::buildHeader() {
     connect(buildButton, &QPushButton::clicked, this, &MainWindow::openBuild);
     auto *more = button(QStringLiteral("···"));
     auto *menu = new QMenu(more);
+    menu->addAction(T("Mods…"), this, &MainWindow::openMods);
     auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::openBuild);
     menu->addAction(P("Zarządzaj zainstalowanymi paczkami…"), this, &MainWindow::openInstalledPacks)
         ->setObjectName("manageInstalledPacks");
@@ -3512,6 +3515,82 @@ void MainWindow::openTts() {
     });
     col->addWidget(buttons);
     showDialog(dialog);
+}
+
+void MainWindow::openMods() {
+    auto *dialog = new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(T("Mods"));
+    dialog->resize(760, 420);
+    auto *col = new QVBoxLayout(dialog);
+    auto *root = pathRow(col, P("Środowisko gry (runtime)"), "modsRuntime", [dialog](QLineEdit *edit) {
+        const auto folder = QFileDialog::getExistingDirectory(dialog, "Runtime", edit->text());
+        if (!folder.isEmpty())
+            edit->setText(folder);
+    });
+    root->setText(studio.buildSettings()["runtimeRoot"].toString());
+    auto *list = new QListWidget;
+    col->addWidget(list);
+    auto *status = label({}, "muted");
+    status->setWordWrap(true);
+    col->addWidget(status);
+    auto *actions = new QHBoxLayout;
+    col->addLayout(actions);
+    const auto refresh = [=] {
+        list->clear();
+        try {
+            for (auto entry : studio::mods::list(root->text())) {
+                const auto mod = entry.toObject();
+                auto *item = new QListWidgetItem(
+                    (mod["enabled"].toBool() ? T("Enabled") : T("Disabled")) + "   " +
+                    mod["name"].toString() + "   " + mod["version"].toString() + "   " +
+                    mod["language"].toString("all") + "   ·   " + mod["id"].toString() + "\n" +
+                    mod["rounds"].toVariant().toStringList().join(", "), list);
+                item->setData(Qt::UserRole, mod);
+            }
+            status->setText(T("Restart the game after changes. Disabling a mod also deactivates its dependents."));
+        } catch (const std::exception &e) {
+            status->setText(QString::fromUtf8(e.what()));
+        }
+    };
+    connect(root, &QLineEdit::textChanged, dialog, refresh);
+    const auto action = [=](QString text, std::function<void()> run) {
+        auto *b = button(text);
+        actions->addWidget(b);
+        connect(b, &QPushButton::clicked, dialog, [=] {
+            try {
+                run();
+                refresh();
+            } catch (const std::exception &e) {
+                QMessageBox::warning(dialog, "Mods", QString::fromUtf8(e.what()));
+            }
+        });
+    };
+    for (bool folder : {false, true})
+        action(folder ? T("Install folder…") : T("Install .buzzmod…"), [=] {
+            const auto path = folder ? QFileDialog::getExistingDirectory(dialog, "Mods")
+                                     : QFileDialog::getOpenFileName(dialog, "Mods", {}, "BuzzMod (*.buzzmod)");
+            if (!path.isEmpty() && QMessageBox::question(dialog, "Mods",
+                    T("Mods run Lua code and may replace installed files. Install only from a trusted source. Continue?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+                studio::mods::install(root->text(), path);
+        });
+    action(T("Enable / disable"), [=] {
+        if (auto *item = list->currentItem()) {
+            const auto mod = item->data(Qt::UserRole).toJsonObject();
+            studio::mods::enable(root->text(), mod["id"].toString(), !mod["enabled"].toBool());
+        }
+    });
+    action(T("Uninstall"), [=] {
+        if (auto *item = list->currentItem()) {
+            const auto id = item->data(Qt::UserRole).toJsonObject()["id"].toString();
+            if (QMessageBox::question(dialog, "Mods", T("Remove all language versions of %1?").arg(id),
+                                      QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+                studio::mods::uninstall(root->text(), id);
+        }
+    });
+    refresh();
+    dialog->open();
 }
 
 void MainWindow::openBuild() {

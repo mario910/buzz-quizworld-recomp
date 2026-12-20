@@ -2,6 +2,7 @@
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
 #include "../ps3recomp/runtime/memory/vm.h"
+#include "mod_catalog.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -393,6 +394,20 @@ struct LuaChunk {
     const char* name;
     uint32_t address = 0;
 };
+std::vector<LuaChunk> menu_hooks;
+void load_hook(const std::string& id, const char* file, std::vector<LuaChunk>& hooks) {
+    std::ifstream input(buzz_mods::folder(id)/file,std::ios::binary|std::ios::ate);
+    const auto size=input.tellg();
+    if(size<=0 || size>256*1024)return;
+    const auto length=uint32_t(size);
+    const auto bytes=length+uint32_t(id.size())+1;
+    const auto ptr=vm_stack_allocate(&g_vm_stack_alloc,bytes);
+    if(!ptr || vm_commit(ptr,bytes)!=0)return;
+    input.seekg(0);
+    if(!input.read(reinterpret_cast<char*>(vm_base+ptr),length))return;
+    memcpy(vm_base+ptr+length,id.c_str(),id.size()+1);
+    hooks.push_back({nullptr,length,id.c_str(),ptr});
+}
 LuaChunk registration{register_plan_policy, sizeof(register_plan_policy)-1, "@buzz-port/registration"};
 LuaChunk rounds{rounds_policy, sizeof(rounds_policy)-1, "@buzz-port/rounds"};
 LuaChunk questions{questions_policy, sizeof(questions_policy)-1, "@buzz-port/questions"};
@@ -479,6 +494,21 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     char name[128]{};
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
+    if(!strcmp(name,"@buzz-port/mod")){
+        auto arg=[&](uint32_t slot)->std::string{
+            if(slot>=top || vm_read32(slot+4)!=4)return {};
+            const auto str=vm_read32(slot);
+            if(!str || vm_read32(str+12)>60)return {};
+            return std::string(reinterpret_cast<const char*>(vm_base+str+16),vm_read32(str+12));
+        };
+        const auto key=arg(base+16);
+        const bool enabled=(top==base+16 || (top==base+24 && !key.empty())) &&
+            buzz_mods::query(arg(base+8),key);
+        vm_write32(base,enabled ? 1 : 0);
+        vm_write32(base+4,1); // Lua boolean
+        vm_write32(L+8,base+8);
+        return Target::one_result;
+    }
     if(!strncmp(name,"@buzz/",6))return pack_message(name+6,base,top);
     if(!strcmp(name,"generated/roundsetup") || !strcmp(name,"generated/roundsetup.clu"))
         return Target::registration;
@@ -514,6 +544,7 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
     case Target::menu:
         if(hide_store)run_policy(original,L,store);
         run_policy(original,L,rounds);
+        for(const auto& hook:menu_hooks)run_policy(original,L,hook);
         break;
     case Target::rounds: run_policy(original,L,rounds); break;
     case Target::questions: run_policy(original,L,questions); break;
@@ -529,6 +560,8 @@ void buzz_register_frontend_policy(){
     trace_rounds = getenv("BUZZ_TRACE_ROUNDS") && option("BUZZ_TRACE_ROUNDS");
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
+    buzz_mods::load();
+    menu_hooks.clear();
     // The disc generator rebinds this version guard and the Lua API calls.
     if(vm_read32(0x833098)!=0x6e5980||vm_read32(0x83f008)!=0x12b760){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
@@ -542,6 +575,7 @@ void buzz_register_frontend_policy(){
     }else{
         static_assert(sizeof(store_policy) + sizeof(buzzer_test_policy) + sizeof(rounds_policy)
                       + sizeof(questions_policy) + sizeof(register_plan_policy) + 256 < 65536, "Lua policies and names must fit guest memory");
+        for(const auto& id:buzz_mods::order)load_hook(id,"menu.lua",menu_hooks);
         uint32_t address=script_memory;
         for(auto* chunk : {&store, &buzzer_test, &rounds, &questions, &registration}){
             chunk->address=address;
