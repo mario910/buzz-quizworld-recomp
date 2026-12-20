@@ -405,6 +405,10 @@ In Picture Perfect, wait for the picture question and the BUZZ! prompt
 before pressing red. If nobody buzzes, the picture stays partly revealed
 and the next trivia question replaces the picture question. In Rollover
 and Globetrotter the same bars switch from topic selection to answers.
+Both rounds support stills, movies and music. The card selected by the
+player determines the sheet frame and streams. A visual replaces the globe
+until the answer is revealed. A music-only card keeps the globe visible.
+Rebuild the pack with the updated Studio to include those references.
 
 All nine rounds use Quiz World's clock in the upper right. In Globetrotter
 the destination menu has its own 15 seconds. The clock disappears during

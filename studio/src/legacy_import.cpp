@@ -1264,7 +1264,7 @@ void importPs2(Source &source, const Set &set, Collector &c) {
                 QJsonArray media;
                 if (ordered)
                     q.extra["round_type"] = "TopRank";
-                if (roundName.endsWith("_locations") && mediaId == 0x7fff) {
+                if (roundName.endsWith("_locations")) {
                     const auto country = countries.value(int(quint8(records[r + 8])) - 30).trimmed();
                     if (!country.isEmpty()) {
                         q.extra["round_type"] = "Globetrotter";
@@ -1470,10 +1470,10 @@ void importPsp(Source &source, const Set &set, Collector &c) {
         if (ordered)
             q.extra["round_type"] = "TopRank";
         // The QSL playlists select mode 7 and 15 picture rows. Rollover
-        // shares mode 0 text rows with the ordinary quiz and the finale.
+        // shares mode 0 rows with the ordinary quiz and the finale.
         if ((mode == 7 || mode == 15) && (flags & 0xf000) == 0x3000)
             q.extra["round_type"] = mode == 7 ? "Virus" : "PicturePerfect";
-        if (!mode && !flags)
+        if (!mode)
             q.extra["shared_rollover"] = true;
         finishPsp(q, source, set, id, media);
         c.add(q, !media.isEmpty());

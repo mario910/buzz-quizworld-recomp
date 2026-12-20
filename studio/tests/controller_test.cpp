@@ -84,6 +84,11 @@ class ControllerTest final : public QObject {
         const auto row = questions->index(0, 0);
         QVERIFY(row.data(QuestionModel::Audio).toBool());
         QCOMPARE(row.data(QuestionModel::ContentType).toInt(), int(studio::QuestionContentType::Text));
+        controller.updateCurrent({{"music", "clip.wav"}});
+        QVERIFY(controller.current()["music"].toString().endsWith("clip.wav"));
+        QCOMPARE(controller.musicCount(), 1);
+        controller.updateCurrent({{"music", QString()}});
+        QCOMPARE(controller.musicCount(), 0);
         controller.updateCurrent({{"image", "picture.png"}});
         QCOMPARE(questions->index(0, 0).data(QuestionModel::ContentType).toInt(), int(studio::QuestionContentType::Picture));
         controller.updateCurrent({{"video", "clip.mp4"}});

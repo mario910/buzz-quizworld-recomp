@@ -243,6 +243,30 @@ class UiTest final : public QObject {
         QVERIFY(controller.saveFile(QUrl::fromLocalFile(path)));
         QCOMPARE(studio::loadDocument(path).document.roundPlans(), expected);
     }
+    void choiceRoundsCanReplaceAndRemoveMusic() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QFile song(temp.filePath("clip.wav"));
+        QVERIFY(song.open(QIODevice::WriteOnly));
+        song.close();
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.addQuestion();
+        MainWindow window(controller, localization);
+        auto *add = find<QPushButton>(window, "addMusic");
+        auto *remove = find<QPushButton>(window, "removeMusic");
+        auto *preview = find<QPushButton>(window, "previewMusic");
+        QVERIFY(add && remove && preview);
+        for (const QString type : {QString("Globetrotter"), QString("Rollover")}) {
+            controller.updateCurrent({{"round_type", type}, {"topic", "PL"}});
+            QVERIFY(!add->isHidden() && remove->isHidden());
+            controller.updateCurrent({{"music", QUrl::fromLocalFile(song.fileName()).toString()}});
+            QVERIFY(!remove->isHidden() && !preview->isHidden());
+            remove->click();
+            QVERIFY(controller.current()["music"].toString().isEmpty());
+            QVERIFY(remove->isHidden() && preview->isHidden());
+        }
+    }
     void choosesBuiltInRoundsAndNarrator() {
         Localization localization(nullptr, "en");
         StudioController controller;

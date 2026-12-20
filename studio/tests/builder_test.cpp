@@ -1701,6 +1701,58 @@ class BuilderTest final : public QObject {
         QVERIFY(hostIntroduction("UnknownMode", "pl").isEmpty());
         QVERIFY(hostIntroduction("TopRank", "xx").isEmpty());
     }
+    void choiceMediaFollowsTheSelectedCard() {
+        const auto ffmpeg = studio::defaultFfmpeg();
+        if (ffmpeg.isEmpty()) QSKIP("FFmpeg not installed.");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.filePath("out"));
+        req.number = 150;
+        Archive stock(req.templatePath);
+        Entries files;
+        for (const auto &path : stock.entries.keys())
+            files << qMakePair(path, stock.read(path));
+        files << qMakePair(QString("ENG/QUESTIONASSETS/VIDEO/1000001.sdi"), syntheticMovieTemplate());
+        req.templatePath = temp.filePath("template.pak");
+        writeArchive(req.templatePath, files);
+        const auto clip = temp.filePath("clip.mp4");
+        runMedia(ffmpeg, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25",
+                          "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000",
+                          "-t", "2", "-c:v", "mpeg4", "-c:a", "aac", clip}, nullptr);
+        const auto song = temp.filePath("song.rsf");
+        QVERIFY(write(song, encodeStreamedMusicPcm(QByteArray(48000, '\0'), nullptr)));
+        const auto image = temp.filePath("image.png");
+        QImage picture(320,180,QImage::Format_RGB32);
+        picture.fill(Qt::green);
+        QVERIFY(picture.save(image));
+        req.document.questions.resize(1);
+        for (const QString type : {QString("Globetrotter"), QString("Rollover")}) {
+            for (const QString topic : {QString("PL"), QString("IT"), QString("US")}) {
+                auto q = req.document.questions.first();
+                q.id = type + topic;
+                q.text = q.id;
+                q.topic = topic;
+                q.extra["round_type"] = type;
+                if (topic == "PL") q.image = image;
+                if (topic == "IT") q.video = clip;
+                if (topic == "US") q.music = song;
+                req.document.questions << q;
+            }
+        }
+        auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive pack(result.path);
+        for (const QString type : {QString("Globetrotter"), QString("Rollover")}) {
+            auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
+            int checked = 0;
+            for (const auto &line : script.split('\n')) {
+                if (line.startsWith("{'PL',")) { QVERIFY(line.endsWith(",1,nil,nil},")); ++checked; }
+                if (line.startsWith("{'IT',")) { QVERIFY(line.endsWith(",0,'1045088',nil},")); ++checked; }
+                if (line.startsWith("{'US',")) { QVERIFY(line.endsWith(",0,nil,'18299552'},")); ++checked; }
+            }
+            QCOMPARE(checked, 3);
+        }
+    }
     void choiceAndRevealRounds() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());

@@ -1174,11 +1174,28 @@ QWidget *MainWindow::buildEditor() {
     musicNote = label(T("Muzyka"), "small");
     auto *musicRow = new QHBoxLayout;
     musicRow->addWidget(musicNote, 1);
+    auto *addMusic = button("+ " + T("Muzyka"));
+    addMusic->setObjectName("addMusic");
+    connect(addMusic, &QPushButton::clicked, this, [this] {
+        commitEdits();
+        const auto file = QFileDialog::getOpenFileName(this, T("Muzyka"), {},
+            T("Muzyka") + " (*.wav *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.rsf)");
+        if (!file.isEmpty())
+            studio.updateCurrent({{"music", QUrl::fromLocalFile(file).toString()}});
+    });
+    musicRow->addWidget(addMusic);
+    musicRemove = button(QStringLiteral("×"), "quiet");
+    musicRemove->setObjectName("removeMusic");
+    connect(musicRemove, &QPushButton::clicked, this, [this] {
+        studio.updateCurrent({{"music", QString()}});
+    });
+    busyDisabled << addMusic << musicRemove;
     musicPlay = button(T("Odtwórz"));
     musicPlay->setObjectName("previewMusic");
     connect(musicPlay, &QPushButton::clicked, this, [this] { previewMedia("music", T("Muzyka")); });
     busyDisabled << musicPlay;
     musicRow->addWidget(musicPlay);
+    musicRow->addWidget(musicRemove);
     form->addLayout(musicRow);
     form->addWidget(label(T("Lektor pytania"), "caption"));
     form->addLayout(speechRow);
@@ -1501,6 +1518,10 @@ void MainWindow::refreshSelection() {
     }
     refreshUpscaleHint();
     mediaNote->setVisible(!canRecoverVideo && !q["source_media"].toList().isEmpty());
+    const auto music = q["music"].toString();
+    musicNote->setText(music.isEmpty() ? T("Muzyka") : QFileInfo(music).fileName());
+    musicNote->setToolTip(music);
+    musicRemove->setVisible(!music.isEmpty());
     musicNote->setVisible(q["usesMusic"].toBool());
     musicPlay->setVisible(q["hasMusicClip"].toBool() || q["canRecoverMusic"].toBool());
     decodeMediaButton->setVisible(q["canDecodeSourceMedia"].toBool() && !canRecoverVideo);

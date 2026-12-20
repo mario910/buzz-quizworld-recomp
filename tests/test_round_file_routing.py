@@ -475,6 +475,66 @@ class RoundFileRoutingTest(unittest.TestCase):
           assert(scores[1]==0 and scores[2]==0)
         """)
 
+    def test_choice_card_media_is_independent_of_cached_question(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        script = source[source.index("local function startCardMedia"):source.index("local function settle")]
+        lua = LuaRuntime()
+        lua.execute(CLOCK_API + clock_helpers(source) + """
+          local location='IT'
+          local function noop() end
+          local video,song,visible,frame,clockTime
+          local function globe(t) visible=t==-1 end
+          local function presentCard() clockTime=0 end
+          local function withdrawCard() assert(not clock) end
+          local function edges() return function() return true end end
+          function GetTimeNow() return 0 end
+          function GetTimeDifferenceSecondsNow() return clockTime end
+          function WaitSeconds() end
+          math.random=function(n) return n end
+          BuzzerSounds={SetToAnswerButtonsOnly=noop,SetToNoButtons=noop}
+          AnswerBarSupport={CustomHighlightBarXofY=noop}
+          Video={ClearVideoTexture=noop,MapStreamToTexture=noop,PlayStream=noop,
+                 SetNextFrame=function(_,n) frame=n end}
+          AssetPresentation={
+            GetPictureVideoFilename=function() return 'pics001' end,
+            SetWantedQuestionVideoName_Internal=function(name) assert(not video);video=name end,
+            OpenChangeOrCloseQuestionVideoAsNecessary_Internal=noop,
+            CloseQuestionVideo=function() video=nil;frame=nil end}
+          assetStrategyPicture={PreQuestionSpeechPresentation=function()
+            assert(video=='pics001' and frame==assetStrategyPicture.StaticPictureFrameIndex)
+          end}
+          assetStrategyVideo={PostQuestionSpeechPresentation=noop,Closedown=noop}
+          Audio={CacheSongClipSource=function(name) assert(not song);song=name;return name end}
+          assetStrategyWave={PostQuestionSpeechPresentation=noop,Closedown=function() song=nil end}
+          transitionStrategyPictureToNull={TransitOut=function() assert(frame) end}
+          transitionStrategyVideoToNull={TransitOut=function() assert(video and not frame) end}
+          Animation={GetDuration=function() return 0.3 end}
+        """ + script + """
+          local function run(q,expectedVideo,expectedSong,expectedFrame)
+            visible=false
+            local task=coroutine.create(function() playCard(q,{1},'test',15) end)
+            assert(coroutine.resume(task))
+            assert(video==expectedVideo and song==expectedSong and frame==expectedFrame)
+            assert(visible==(location~=nil and not video))
+            assert(coroutine.resume(task))
+            assert(coroutine.status(task)=='dead' and not clock and not video and not song)
+          end
+          local picture={'JP','same','a','b','c','d',1,26}
+          local clip={'IT','same','a','b','c','d',1,0,'1653832224'}
+          local music={'DE','same','a','b','c','d',1,0,nil,'18299552'}
+          local old={'PL','same','a','b','c','d',1}
+          run(clip,'1653832224')
+          run(picture,'pics001',nil,26)
+          run(music,nil,'18299552.rsf')
+          run(old)
+          location=nil
+          run(music,nil,'18299552.rsf')
+          run(clip,'1653832224')
+          picture[10]='18299552'
+          run(picture,'pics001','18299552.rsf',26)
+          run(old)
+        """)
+
     def test_choice_round_returns_podiums_before_the_native_summary(self):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         script = source[source.index("local choiceRound ="):source.index("function startScript()")]

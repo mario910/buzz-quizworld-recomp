@@ -78,7 +78,7 @@ class MainWindow final : public QMainWindow {
            *overlayText = nullptr, *warningText = nullptr, *emptyTitle = nullptr, *emptyText = nullptr;
     QPushButton *languageButton = nullptr, *clearButton = nullptr, *undoButton = nullptr, *redoButton = nullptr,
                 *imageRemove = nullptr, *speechPlay = nullptr, *speechRemove = nullptr, *videoPlay = nullptr,
-                *videoRemove = nullptr, *musicPlay = nullptr, *overlayCancel = nullptr,
+                *videoRemove = nullptr, *musicPlay = nullptr, *musicRemove = nullptr, *overlayCancel = nullptr,
                 *mediaSetupButton = nullptr, *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
                 *importWarningsButton = nullptr, *recoverMediaButton = nullptr;
     QList<QPushButton *> filterButtons, tabButtons, busyDisabled;

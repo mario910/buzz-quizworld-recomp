@@ -311,8 +311,6 @@ QStringList Question::problems() const {
             out << QCoreApplication::translate("Document", "Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.");
         if (revealRound() && (image.isEmpty() || !video.isEmpty()))
             out << classic + " · " + QCoreApplication::translate("Document", "Wybierz obraz.");
-        if (choiceRound() && (!image.isEmpty() || !video.isEmpty() || !music.isEmpty()))
-            out << classic + " · " + QCoreApplication::translate("Document", "Wybierz pytanie tekstowe.");
         if (classic == "Globetrotter" && topic.trimmed().isEmpty())
             out << QCoreApplication::translate("Document", "Wpisz kraj lub miasto.");
         if (classic == "HigherLower" && (image.isEmpty() || !video.isEmpty()))

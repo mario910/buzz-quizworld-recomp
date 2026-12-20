@@ -1380,8 +1380,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             hasAllThatApply |= q.allThatApply();
             if (!q.classicRound().isEmpty())
                 classic.insert(q.classicRound(), 0);
-            else if (q.extra["shared_rollover"].toBool() && kindOf(q) == RoundKind::Ordinary &&
-                     q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty())
+            else if (q.extra["shared_rollover"].toBool() && kindOf(q) == RoundKind::Ordinary)
                 sharedRollover.insert(q.subjectId);
         }
         // An explicitly authored deck takes precedence over shared PSP trivia.
@@ -1594,10 +1593,10 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                         };
                         reveal += "[" + literal(q.text) + "]=" + literal(explanation) + ",\n";
                     }
-                    // Text-only choice rounds need the selected group before
-                    // presenting a question. Picture Perfect uses ordinary trivia.
+                    // The player selects a card independently of the QAK cursor.
+                    // Keep media on that card, using pack-local frame and stream IDs.
                     const bool shared = kind == RoundKind::Ordinary && sharedRollover.contains(root) &&
-                                        q.extra["shared_rollover"].toBool() && !slot && !movie && !music;
+                                        q.extra["shared_rollover"].toBool();
                     if (q.choiceRound() || shared || (classic.contains("PicturePerfect") &&
                         kind == RoundKind::Ordinary && !slot && !movie && !music)) {
                         const auto quote = [](QString value) {
@@ -1613,12 +1612,19 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                         const auto topic = q.topic.trimmed().isEmpty() ? q.category : q.topic;
                         QByteArray row = "{" + quote(topic) + "," + quote(q.text);
                         for (const auto &answer : q.answers) row += "," + quote(answer);
-                        row += "," + QByteArray::number(q.correct+1) + "},\n";
+                        row += "," + QByteArray::number(q.correct+1);
+                        if (slot || movie || music) {
+                            const auto stream = [](int asset) -> QByteArray {
+                                return asset ? "'" + questionAssetStem(asset).toLatin1() + "'" : QByteArray("nil");
+                            };
+                            row += "," + QByteArray::number(slot) + "," + stream(movie) + "," + stream(music);
+                        }
+                        row += "},\n";
                         if (shared) {
                             rollover += row;
                             explanations.insert("rollover_" + QString::number(id), true);
                         }
-                        if (q.choiceRound() || classic.contains("PicturePerfect")) deck += row;
+                        if (q.choiceRound() || (classic.contains("PicturePerfect") && !slot && !movie && !music)) deck += row;
                     }
                     RoundQuestion written{
                         id,          speech[q.id],

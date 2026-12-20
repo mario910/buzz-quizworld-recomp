@@ -623,7 +623,13 @@ questions in each subject for the finale and Picture Perfect trivia.
 * For **Globetrotter**, enter the country or city in the field below the
   selector. Use several destinations per subject to let players choose.
 * For **Rollover**, enter the topic players see when picking a category.
-  An empty field uses the category name. Both choice rounds use text cards.
+  An empty field uses the category name.
+* In both rounds, attach a picture or video to the question and use the
+  **+ Music** button for an audio clip. If both a picture and a video are
+  attached, the video takes precedence. Choose a clip without narration
+  when adding a separate soundtrack. Globetrotter shows the globe during
+  music-only questions and replaces it with the picture or video for visual
+  questions. Travel anthems are independent of question audio.
 * For **Virus** and **Picture Perfect**, add one image to the question.
   Studio creates 12 intermediate frames plus the final picture. Large sets
   may require separate packs because the image sheet has a frame limit.
@@ -632,7 +638,7 @@ questions in each subject for the finale and Picture Perfect trivia.
 Mega Quiz locations use the country names from the source language table.
 Master Quiz and Brain of the World picture records with mode 7 or 15 select
 Virus or Picture Perfect. Recover the images before building. Shared PSP
-text questions can supply Rollover and the ordinary plan in the same pack.
+questions can supply Rollover and the ordinary plan in the same pack.
 Explicit Rollover questions replace that shared deck.
 
 ## Authoring Quiz TV question types

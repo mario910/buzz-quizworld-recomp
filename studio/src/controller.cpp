@@ -893,6 +893,8 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         q.image = studio::localPath(patch["image"].toString());
     if (patch.contains("speech"))
         q.speech = studio::localPath(patch["speech"].toString());
+    if (patch.contains("music"))
+        q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("video"))
         q.video = studio::localPath(patch["video"].toString());
     if (patch.contains("answer_index")) {
@@ -1226,8 +1228,7 @@ QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnl
         if (!language.isEmpty() && q.language != language) q.switchLanguage(language);
         if ((q.speech.isEmpty() || !QFileInfo(q.speech).isFile()) && (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
             ++missing;
-        const bool shared = q.extra["shared_rollover"].toBool() && q.classicRound().isEmpty() &&
-                            q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty();
+        const bool shared = q.extra["shared_rollover"].toBool() && q.classicRound().isEmpty();
         const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" :
                              shared ? "Rollover" : q.classicRound();
         if (type.isEmpty()) continue;

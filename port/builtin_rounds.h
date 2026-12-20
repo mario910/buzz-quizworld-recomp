@@ -355,6 +355,50 @@ local function loadDeck()
     end
   end
 end
+-- A chosen card is independent of the cached QAK question. The optional
+-- trailing fields are the 1-based sheet frame, movie stem and song stem.
+-- Keep stems as strings (Lua numbers on the console are single precision).
+local function startCardMedia(q)
+  local frame,movie,song=q[8] or 0,q[9],q[10]
+  if frame==0 and not movie and not song then return end
+  local visual=movie or frame>0
+  if visual then
+    globe(0)
+    AssetPresentation.SetWantedQuestionVideoName_Internal(movie or AssetPresentation.GetPictureVideoFilename())
+    AssetPresentation.OpenChangeOrCloseQuestionVideoAsNecessary_Internal()
+    if movie then
+      assetStrategyVideo.hasCurrentAssetCompleted=false
+      assetStrategyVideo.PostQuestionSpeechPresentation()
+    else
+      assetStrategyPicture.StaticPictureFrameIndex=frame
+      assetStrategyPicture.AspectRatioAssetName='MODEL_VIDEOWALL_ASSET_16_9'
+      Video.ClearVideoTexture(0)
+      Video.MapStreamToTexture(0,0)
+      Video.PlayStream(0)
+      Video.SetNextFrame(0,frame)
+      assetStrategyPicture.PreQuestionSpeechPresentation()
+    end
+  end
+  if song then
+    assetStrategyWave.musicStreamedAudioSourceHandle=Audio.CacheSongClipSource(song..'.rsf')
+    assetStrategyWave.PostQuestionSpeechPresentation()
+  end
+  return function()
+    if song then assetStrategyWave.Closedown() end
+    if visual then
+      if movie then
+        transitionStrategyVideoToNull.TransitOut()
+      else
+        transitionStrategyPictureToNull.TransitOut()
+      end
+      -- Wait for the delayed SetScreensToWide before opening another clip.
+      WaitSeconds(Animation.GetDuration('SHADER_ANIM_JUMBOTRON_ASSET_OFF')+0.1)
+      AssetPresentation.CloseQuestionVideo()
+      if movie and not song then assetStrategyVideo.Closedown() end
+    end
+  end
+end
+
 local function playCard(q,ids,header,limit)
   local order={1,2,3,4}
   for j=4,2,-1 do local k=math.random(j);order[k],order[j]=order[j],order[k] end
@@ -364,6 +408,8 @@ local function playCard(q,ids,header,limit)
     if b==q[7] then key=i end
   end
   presentCard(header..'   '..q[2],options)
+  local closeMedia=startCardMedia(q)
+  local showGlobe=location and not q[9] and (q[8] or 0)==0
   startClock(limit)
   local pressed=edges(ids,1,4)
   local answers,fastest,pending={},nil,#ids
@@ -371,7 +417,7 @@ local function playCard(q,ids,header,limit)
   local start=GetTimeNow()
   BuzzerSounds.SetToAnswerButtonsOnly()
   while pending>0 and GetTimeDifferenceSecondsNow(start)<limit do
-    if location then globe(-1,nil,location) end
+    if showGlobe then globe(-1,nil,location) end
     UpdateCountdownTimer(limit-GetTimeDifferenceSecondsNow(start))
     coroutine.yield()
     local firstFrame=not fastest
@@ -395,6 +441,7 @@ local function playCard(q,ids,header,limit)
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
   WaitSeconds(1.6)
   withdrawCard(4)
+  if closeMedia then closeMedia() end
   return fastest,answers,key,tied
 end
 local function settle(scores)
@@ -610,8 +657,10 @@ function RunIteration()
   local first = GetRoundIterationNumber() == 1
   if first then
     CacheQuestionForCurrentIteration()
-    AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
-    AssetPresentation.PrepareForFirstIteration()
+    if not choiceRound then
+      AssetPresentation.ChooseAssetForNextIteration(GetCachedQuestionResourceType())
+      AssetPresentation.PrepareForFirstIteration()
+    end
   end
   SetQuestionForCurrentIteration()
   local pictures = mode == 'PointStealer'
