@@ -124,7 +124,7 @@ Create a folder with this manifest.json and a sibling assets directory.
 
 Supply complete, locally prepared archives in assets/GLOBAL.PAK (models,
 animations and UI), assets/GLOBALSCRIPTS.PAK (disc roster definitions), or
-assets/CHRSND02.PAK through CHRSND99.PAK (two-digit voice archive numbers).
+assets/CHRSND00.PAK through CHRSND99.PAK (two-digit voice archive numbers).
 Use the packaging command above with output outside the folder and install
 the resulting .buzzmod locally. Never publish game files. Maximum 512 MiB per
 file and 1 GiB total. The loader mounts exact paths read-only at startup and
