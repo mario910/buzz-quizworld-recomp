@@ -1,3 +1,5 @@
+#include "ps3_pkg_export.h"
+#include <QInputDialog>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include "pack_media.h"
@@ -639,6 +641,35 @@ QWidget *MainWindow::buildHeader() {
     });
     upscale->setObjectName("upscaleProjectMedia");
     connect(menu, &QMenu::aboutToShow, upscale, [this, upscale] { upscale->setEnabled(!studio.busy()); });
+    menu->addAction(tr("Build a mod data PKG…"), this, [this] {
+        const auto title = QInputDialog::getItem(this, "PKG", tr("Game title ID"),
+            {"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCUS98209"}, 0, false);
+        if (title.isEmpty()) return;
+        QStringList folders;
+        for (;;) {
+            auto dir = QFileDialog::getExistingDirectory(this, tr("Choose a mod folder containing USRDIR"));
+            if (dir.isEmpty()) return;
+            folders << dir;
+            if (QMessageBox::question(this, "PKG", tr("Include another mod folder?")) != QMessageBox::Yes) break;
+        }
+        auto out = QFileDialog::getSaveFileName(this, tr("Save mod data package"), "BuzzMods.pkg", "PKG (*.pkg)");
+        if (out.isEmpty()) return;
+        try {
+            studio::ps3::writeModPackage(out, title, folders);
+            QMessageBox::information(this, "PKG", QDir::toNativeSeparators(out));
+        } catch (const std::exception &e) {
+            QMessageBox::warning(this, "PKG", QString::fromUtf8(e.what()));
+        }
+    });
+    menu->addAction(tr("Package key file (RPCS3/PS3)…"), this, [this] {
+        auto path = QFileDialog::getOpenFileName(this, tr("Select a 16-byte key file"));
+        if (path.isEmpty()) return;
+        if (QFileInfo(path).size() != 16) {
+            QMessageBox::warning(this, "PKG", tr("The key file must contain exactly 16 bytes."));
+            return;
+        }
+        QSettings().setValue("build/packageKeyFile", path);
+    });
     auto *clips = menu->addMenu(T("Klipy lektora i muzyki"));
     clips->setObjectName("audioClipsMenu");
     clips->addAction(T("Eksportuj nagrania lektora…"), this, [this] { exportClips(false); })
@@ -3480,14 +3511,32 @@ void MainWindow::openBuild() {
     installInGame->setChecked(values["install"].toBool());
     destinations->addWidget(saveCopy);
     destinations->addWidget(installInGame);
+    auto *savePkg = new QCheckBox(tr("Save PKG (RPCS3/PS3)"));
+    savePkg->setObjectName("buildSavePkg");
+    auto *outputGate = new QCheckBox(dialog);
+    auto *runtimeGate = installInGame;
+    {
+        savePkg->setChecked(values.value("savePkg").toBool());
+        destinations->addWidget(savePkg);
+
+        outputGate->hide();
+
+        const auto follow = [=] {
+            outputGate->setChecked(saveCopy->isChecked() || savePkg->isChecked());
+
+        };
+        for (auto *box : {saveCopy, installInGame, savePkg})
+            connect(box, &QCheckBox::toggled, dialog, follow);
+        follow();
+    }
     destinations->addStretch();
     col->addLayout(destinations);
 
     auto *output = pathRow(col, P("Katalog zapisanych paczek"), "buildOutputPath",
-                           browseFolder(P("Wybierz katalog gotowych paczek")), saveCopy);
+                           browseFolder(P("Wybierz katalog gotowych paczek")), outputGate);
     output->setText(values["outputDirectory"].toString());
     auto *runtime = pathRow(col, P("Środowisko gry (runtime)"), "buildRuntimePath",
-                            browseFolder(P("Wybierz środowisko gry (runtime)")), installInGame);
+                            browseFolder(P("Wybierz środowisko gry (runtime)")), runtimeGate);
     runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(values["runtimeRoot"].toString());
     auto *installWarning = label({}, "buildInstallWarning");
@@ -3558,7 +3607,8 @@ void MainWindow::openBuild() {
     build->setDefault(true);
     col->addLayout(buttons);
     auto validate = [=] {
-        const bool saving = saveCopy->isChecked();
+        const bool pkg = savePkg && savePkg->isChecked();
+        const bool saving = saveCopy->isChecked() || pkg;
         const bool installing = installInGame->isChecked();
         const bool ready = number->value() >= 101 && !name->text().trimmed().isEmpty() &&
                            !templatePath->text().trimmed().isEmpty() &&
@@ -3573,7 +3623,7 @@ void MainWindow::openBuild() {
     const auto refreshAutomaticNumber = [=] {
         if (!automatic->isChecked())
             return;
-        const auto outputDirectory = saveCopy->isChecked() ? studio::localPath(output->text()) : QString();
+        const auto outputDirectory = (saveCopy->isChecked() || savePkg->isChecked()) ? studio::localPath(output->text()) : QString();
         const int chosen = studio::nextAvailablePackNumber(outputDirectory,
             studio::localPath(runtime->text()), title->currentText(), *languageSlot);
         number->setValue(chosen ? chosen : 100);
@@ -3613,6 +3663,8 @@ void MainWindow::openBuild() {
     };
     connect(saveCopy, &QCheckBox::toggled, dialog, updateDestinations);
     connect(installInGame, &QCheckBox::toggled, dialog, updateDestinations);
+    if (savePkg)
+        connect(savePkg, &QCheckBox::toggled, dialog, updateDestinations);
     updateNumberMode();
     updateDestinations();
     const auto readOptions = [=] {
@@ -3622,7 +3674,8 @@ void MainWindow::openBuild() {
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true},
                            {"automaticNumber", automatic->isChecked()},
-                           {"saveCopy", saveCopy->isChecked()}, {"install", installInGame->isChecked()}};
+                           {"saveCopy", saveCopy->isChecked()}, {"install", installInGame->isChecked()},
+                           {"savePkg", savePkg && savePkg->isChecked()}};
     };
     auto *checker = new QFutureWatcher<studio::BuildReadiness>(dialog);
     connect(checker, &QFutureWatcher<studio::BuildReadiness>::finished, dialog, [=] {
@@ -3924,7 +3977,8 @@ void MainWindow::showPackResult(const QVariantMap &result) {
     auto *dialog = new QDialog(this);
     dialog->setObjectName("packResultDialog");
     const bool installed = !result["installedPath"].toString().isEmpty();
-    const bool saved = !result["path"].toString().isEmpty();
+    const bool pkgSaved = !result["pkgPath"].toString().isEmpty();
+    const bool saved = !result["path"].toString().isEmpty() || pkgSaved;
     dialog->setWindowTitle(installed ? P("Paczka zainstalowana")
                                    : saved ? P("Paczka zbudowana") : P("Paczka nie została zbudowana"));
     dialog->setMinimumWidth(640);
@@ -3975,8 +4029,12 @@ void MainWindow::showPackResult(const QVariantMap &result) {
     }
     if (saved || installed) {
         QStringList destinations;
-        if (saved)
+        if (!result["path"].toString().isEmpty())
             destinations << P("Zapisana paczka") + "\n" + QDir::toNativeSeparators(result["path"].toString());
+        if (pkgSaved)
+            destinations << QCoreApplication::translate("PackPkg",
+                                                        "PKG for RPCS3/PS3 (RPCS3: File > Install Packages/Raps/Edats)") +
+                                "\n" + QDir::toNativeSeparators(result["pkgPath"].toString());
         if (installed)
             destinations << P("Paczka w grze") + "\n" + QDir::toNativeSeparators(result["installedPath"].toString());
         if (!result["backupPath"].toString().isEmpty())
@@ -4007,7 +4065,7 @@ void MainWindow::showPackResult(const QVariantMap &result) {
         });
         buttons->addWidget(manage);
     }
-    if (saved && !installed) {
+    if (!result["path"].toString().isEmpty() && !installed) {
         auto *install = button(P("Zainstaluj…"));
         connect(install, &QPushButton::clicked, dialog, [this, dialog, url] {
             dialog->accept();

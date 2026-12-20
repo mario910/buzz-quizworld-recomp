@@ -254,7 +254,8 @@ void StudioController::startPackJob(
             rememberBuildSlots(result.number, result.categoryBase);
         buildCancel_.reset();
         lastBuild_ = result.map();
-        const auto file = result.path.isEmpty() ? result.installedPath : result.path;
+        const auto file = !result.path.isEmpty() ? result.path
+                          : !result.installedPath.isEmpty() ? result.installedPath : result.pkgPath;
         lastBuild_["fileUrl"] = file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
         emit busyChanged();
         emit buildProgressChanged();
@@ -289,6 +290,7 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
     request.titleId = options["titleId"].toString();
+    request.savePkg = options.value("savePkg").toBool();
     request.saveCopy = options.value("saveCopy", true).toBool();
     request.install = install;
     request.skipInvalid = options["skipInvalid"].toBool();
@@ -303,7 +305,7 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
         rememberBuildSlots(request.number, request.categoryBase);
     request.document = model_.document;
     QSettings settings;
-    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg"})
+    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg", "savePkg"})
         if (options.contains(key))
             settings.setValue("build/" + QString::fromLatin1(key), options.value(key));
     if (!request.automaticNumber) {
