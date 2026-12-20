@@ -2825,6 +2825,11 @@ void MainWindow::editRounds(bool beforeBuild) {
     modes->setTabData(modes->addTab(T("Do 4 graczy")), "4p");
     modes->setTabData(modes->addTab(T("Do 8 graczy")), "8p");
     layout->addWidget(modes);
+    auto *extension = new QLabel(i18n.language() == "pl"
+        ? "★ Wymaga moda Extended rounds dla 5–8 graczy"
+        : "★ Requires the Extended rounds mod for 5–8 players");
+    extension->setObjectName("roundExtensionHint");
+    layout->addWidget(extension);
 
     auto *list = new QListWidget;
     list->setObjectName("roundPlanList");
@@ -2929,8 +2934,12 @@ void MainWindow::editRounds(bool beforeBuild) {
     const auto loadMode = [=] {
         const QSignalBlocker changingList(list), changingType(type);
         type->clear();
-        for (const auto &choice : studio::roundTypesForMode(mode()))
-            type->addItem(roundTypeLabel(choice), choice);
+        extension->setVisible(mode() == "8p");
+        const QStringList extra{"PassTheBomb", "PieFight", "Eliminator", "PointStealerMix"};
+        for (const auto &choice : studio::roundTypesForMode(mode())) {
+            const bool needsMod = mode() == "8p" && extra.contains(choice);
+            type->addItem(roundTypeLabel(choice) + (needsMod ? " ★" : ""), choice);
+        }
         list->clear();
         for (const auto &round : plans->value(mode()))
             list->addItem(roundLabel(round));

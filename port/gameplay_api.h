@@ -234,6 +234,7 @@ local function installEliminator()
 end
 
 function M.install(round)
+    if providers['round.support'] then request('round.support', {round=round}) end
     if round == 'pie' and providers['pie.scoring'] then installPie() end
     if round == 'eliminator' and providers['eliminator.no_answers'] then installEliminator() end
 end

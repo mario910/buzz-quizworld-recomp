@@ -146,6 +146,10 @@ int main(){
     assert(message("QuizSupportCode_OverTheEdge")==Target::eliminator);
     assert(message("Global/SCRIPTS/EliminatorRound.clu")==Target::eliminator);
     assert(message("QuizSupportCode_PieFight")==Target::pie);
+    assert(message("QuestionTabSupport")==Target::round_support);
+    assert(message("QuizSupportCode_PointStealer")==Target::round_support);
+    assert(message("Global/SCRIPTS/PassTheBombRound.clu")==Target::round_support);
+    assert(message("QuizSupportCode_EightPlayerCameras")==Target::round_support);
     assert(message("ProEliminatorRound")==Target::none);
     fs::current_path(cwd);
     fs::remove_all(tmp);
