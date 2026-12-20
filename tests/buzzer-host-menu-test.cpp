@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <Xinput.h>
 #include <array>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
 
@@ -33,9 +34,9 @@ void check(bool ok,const char* message){if(!ok)throw std::runtime_error(message)
 #undef GetAsyncKeyState
 #undef GetTickCount64
 uint32_t phones_released=0,phones_offered=0;
-void record_phone_release(uint32_t mask,bool offline_only){(offline_only?phones_offered:phones_released)|=mask;}
+void record_phone_release(uint32_t mask,bool restored_only){(restored_only?phones_offered:phones_released)|=mask;}
 
-int main(){try {
+int main(int argc,char** argv){try {
     // This isolated process must not read a user's input file or legacy shell
     // mappings. Environment mutations do not escape this test executable.
     _wputenv_s(L"BUZZ_INPUT_CONFIG",L"");_putenv_s("BUZZ_IGNORE_SAVED_INPUT","1");
@@ -46,12 +47,36 @@ int main(){try {
     config.players=4;
     auto poll=[](){test_time+=10;return buzz_input_poll(0);};
     // The game's player screen, as seen in the real game: lights blink all on <-> joined.
-    auto open_join=[]{buzz_input_lights(0,15);test_time+=300;buzz_input_lights(0,0);test_time+=300;buzz_input_lights(0,15);};
+    auto open_join=[](uint8_t joined=0){
+        buzz_input_lights(0,15);
+        for(unsigned cycle=0;cycle<2;++cycle){
+            test_time+=300;buzz_input_lights(0,joined);
+            test_time+=300;buzz_input_lights(0,15);
+        }
+    };
     auto close_join=[&]{test_time+=buzz_input::JoinWatch::window_ms+100;poll();};
     buzz_input_set_phone_release(record_phone_release);
     check(poll()==0,"Initial neutral input");
     test_pads[0]=0x100;auto state=poll();
     check(buzz_input_pad_auto_player(0)==-1&&(state&1),"Outside the player screen an unjoined pad drives P1 for menus without taking a place");
+    if(argc==2){
+        const bool held=std::string(argv[1])=="hold";
+        check(held||std::string(argv[1])=="tap","Unknown menu scenario");
+        if(!held){test_pads[0]=0;poll();}
+        const uint8_t joined=held?0:1;
+        for(int cycle=0;cycle<2;++cycle){
+            test_time+=300;buzz_input_lights(0,joined);poll();
+            test_time+=300;buzz_input_lights(0,15);poll();
+        }
+        check(buzz_input_join_open(),"Player screen confirmed");
+        check(buzz_input_pad_auto_player(0)==-1,"Menu input must not claim a player");
+        check(buzz_input_reserve_phone_slot(0,false),"Phone can still take P1");
+        test_pads[0]=0;poll();
+        test_pads[0]=0x100;
+        const auto press=poll();
+        check(buzz_input_pad_auto_player(0)==1&&press==buzz_input::bits(1,1),"Fresh pad press joins and reaches P2");
+        return 0;
+    }
     test_pads[0]=0;poll();
     open_join();check(buzz_input_join_open(),"Blinking lights open the player screen");
     test_pads[0]=0x100;test_pads[1]=0x8000;
@@ -75,7 +100,8 @@ int main(){try {
         test_pads[0]=0;poll();
         test_pads[1]=0x8000;poll();check(buzz_input_pad_auto_player(1)==2,"Second pad -> P3");test_pads[1]=0;poll();
         buzz_input_set_phone_slots(1u<<3); // a phone took P4
-        check((buzz_input_pad_slots()&0b111)==0b111,"Phones see the local places as taken");
+        for(unsigned player=0;player<3;++player)
+            check(!buzz_input_reserve_phone_slot(player,false),"Phones cannot take places held by local inputs");
         // The game shows P1+P2 joined, then leaves their lights on (as in the real log).
         buzz_input_lights(0,3);test_time+=300;buzz_input_lights(0,15);test_time+=300;buzz_input_lights(0,3);
         close_join();
@@ -83,13 +109,14 @@ int main(){try {
         check(phones_released==(1u<<3),"The unjoined phone place is released");
         // All four join (last one a phone): lights stay on, nobody is released.
         phones_released=0;phones_offered=0;buzz_input_set_phone_slots(1u<<3);
-        open_join();check(phones_offered==(1u<<3),"Opening the player screen offers phone places for release if their phone is offline");test_pads[1]=0x8000;poll();test_pads[1]=0;poll();
+        open_join();check(phones_offered==(1u<<3),"Opening the player screen offers unresumed saved places for release");test_pads[1]=0x8000;poll();test_pads[1]=0;poll();
         buzz_input_lights(0,7);test_time+=300;buzz_input_lights(0,15);close_join();
         check(buzz_input_pad_auto_player(1)==2&&phones_released==0,"With every handset joined the steady lights keep all four places");
         test_pads[1]=0;poll();
         // The P4 phone leaves (or loses its session): P4 stays joined in the game.
         buzz_input_set_phone_slots(0);
-        check(buzz_input_join_open()&&!(buzz_input_pad_slots()>>3&1),"An orphaned player can be taken over, also by a phone");
+        check(buzz_input_join_open()&&buzz_input_reserve_phone_slot(3,false),"An orphaned player can be taken over, also by a phone");
+        buzz_input_set_phone_slots(0);
         test_pads[2]=0x100;auto takeover=poll();
         check(buzz_input_pad_auto_player(2)==3&&(takeover&buzz_input::bits(3,1)),"A pad pressing mid-game takes over the orphaned P4");
         test_pads[2]=0;poll();check(!buzz_input_join_open(),"No orphan left, no joining outside the player screen");
@@ -97,14 +124,19 @@ int main(){try {
         test_pads[3]=0x100;check(poll()==0&&buzz_input_pad_auto_player(3)==-1,"An unjoined pad is idle while P1 belongs to a joined device");
         test_pads[3]=0;poll();
         // Pressed before the blinking was recognised: the press already joined P1 in the game.
-        std::string reset_error;check(buzz_input_reconfigure("pulse_ms=250\n",reset_error),"Reset places");
+        std::string reset_error;
+        check(buzz_input_reconfigure("pulse_ms=250\n",reset_error)&&buzz_input_pad_auto_player(2)==3,"Remapping preserves assigned places");
+        pad_auto_player.fill(-1);key_player.fill(-1);
         in_game_mask=0; // a new game: nobody joined yet
+        // A genuine early join happens after the first blink, before confirmation.
+        test_time+=300;buzz_input_lights(0,0);
+        test_time+=300;buzz_input_lights(0,15);
         test_pads[2]=0x100;poll();test_pads[2]=0;poll();
-        buzz_input_lights(0,15);test_time+=300;buzz_input_lights(0,1);test_time+=300;buzz_input_lights(0,15);
+        open_join(1);
         test_pads[3]=0x100;poll();test_pads[3]=0;poll();
         test_pads[2]=0x100;poll();test_pads[2]=0;poll();
         check(buzz_input_pad_auto_player(2)==0&&buzz_input_pad_auto_player(3)==1,"The device that joined P1 early owns P1");
-        close_join();check(buzz_input_reconfigure("pulse_ms=250\n",reset_error),"Reset places");
+        close_join();pad_auto_player.fill(-1);key_player.fill(-1);
         in_game_mask=0;poll(); // back to a game with nobody joined
     }
 
@@ -160,7 +192,7 @@ int main(){try {
     buzz_input_physical_state(0,0,true);poll();
     // Fixture-only startup topology. Public live reconfiguration still rejects
     // count changes; virtual-buzzer tests independently cover two USB devices.
-    buzz_input_lights(1,5);
+    buzz_hid::lights[1].set(5);buzz_input_lights(1,5);
     check(buzz_hid::lights[1].get()==0,"Four-player mode keeps receiver two dark");
     config.players=8;buzz_input_physical_state(1,0,true);poll();
     buzz_input_lights(1,0xa5);
@@ -189,16 +221,20 @@ int main(){try {
     buzz_input_key(32,0);poll();
     open_join();
     buzz_input_physical_state(0,0,true);
-    check((buzz_input_pad_slots()&15)==0,"An idle receiver leaves four places free");
+    for(unsigned player=0;player<4;++player)
+        check(buzz_input_reserve_phone_slot(player,false),"An idle receiver leaves four places free");
+    buzz_input_set_phone_slots(0);
     buzz_input_physical_state(0,1,true);buzz_input_physical_state(0,0,true);
-    check((buzz_input_pad_slots()&15)==1,"Only the handset that joined occupies a phone slot");
+    check(!buzz_input_reserve_phone_slot(0,false)&&buzz_input_reserve_phone_slot(1,false),
+          "Only the handset that joined occupies a phone slot");
+    buzz_input_set_phone_slots(0);
     test_pads[0]=0x100;poll();test_pads[0]=0;
     check(buzz_input_pad_auto_player(0)==1,"An automatic pad skips the physical player");
     buzz_input_lights(0,3);test_time+=300;buzz_input_lights(0,15);buzz_input_lights(0,3);
     close_join();
     check(!buzz_input_join_open(),"USB player stays claimed after joining");
     buzz_input_physical_state(0,0,false);
-    check(buzz_input_join_open()&&!(buzz_input_pad_slots()&1),"An unplugged player becomes available");
+    check(buzz_input_join_open()&&buzz_input_reserve_phone_slot(0,false),"An unplugged player becomes available");
     buzz_input_enable_menu(false);
     std::cout<<"PASS real Win32 input adapter: synthetic START capture, RB/D-pad, held-key release, legacy START, live remap, focus, hotplug and two HID receivers\n";
     return 0;
