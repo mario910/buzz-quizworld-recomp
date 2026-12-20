@@ -284,6 +284,14 @@ class BuilderTest final : public QObject {
         const auto only = studio::buildPack(req);
         QVERIFY2(only.ok(), qPrintable(only.error));
         QVERIFY(only.path.isEmpty() && QFileInfo::exists(only.pkgPath));
+        const auto lang = QFileInfo(only.pkgPath).fileName().left(3);
+        req.automaticNumber = true;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.number = studio::nextAvailablePackNumber(req.outputDirectory, {}, req.titleId, lang);
+        const auto another = studio::buildPack(req);
+        QVERIFY2(another.ok(), qPrintable(another.error));
+        QVERIFY(another.pkgPath != only.pkgPath);
+        QVERIFY(QFileInfo::exists(only.pkgPath));
     }
     void xtsMatchesReferenceVectors() {
         // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.

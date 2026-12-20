@@ -25,7 +25,7 @@ class ControllerTest final : public QObject {
     // Mod refined-media: narration clips out to a folder and back by question id (undoable).
     void exportsAndImportsClipsByQuestionId() {
         StudioController c;
-        c.newProject(true);
+        c.newProject(true, "pl");
         const auto id = c.current()["id"].toString();
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
@@ -83,6 +83,14 @@ class ControllerTest final : public QObject {
         c.undo();
         c.select(id);
         QVERIFY(c.current()["music"].toString().isEmpty());
+        c.setPackLanguage("en");
+        c.select(id);
+        const auto before = c.current();
+        for (const auto &wrong : {c.importClips(in.path(), true), c.importClips(temp.filePath("out"), false)}) {
+            QVERIFY(!wrong.error.isEmpty());
+            QCOMPARE(wrong.imported, 0);
+            QCOMPARE(c.current(), before);
+        }
     }
     void initTestCase() {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
