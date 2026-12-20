@@ -244,6 +244,20 @@ The project uses [PS3Recomp](https://github.com/sp00nznet/ps3recomp) and pins th
 
 ## Credits
 
+### Community contributors
+
+- [@rodrigolinhas](https://github.com/rodrigolinhas) tracked down multiplayer slot loss and [improved controller assignment and phone reconnection](https://github.com/mario910/buzz-quizworld-recomp/pull/67).
+- [@eftsev](https://github.com/eftsev) created [BuzzQWMods](https://github.com/eftsev/BuzzQWMods), including RoundFix, Multiple Categories + No Repeats and Big Packs, and [tested wired and wireless Buzz! controllers](https://github.com/mario910/buzz-quizworld-recomp/issues/23).
+
+### Testing and feedback
+
+- [@edremix](https://github.com/edremix) reported installation issues, crashes and [a game freeze with imported questions](https://github.com/mario910/buzz-quizworld-recomp/issues/52).
+- [@erich1997](https://github.com/erich1997) reported [missing Hungarian audio when importing Knowledge Is Power questions](https://github.com/mario910/buzz-quizworld-recomp/issues/15).
+- [@FireGate13](https://github.com/FireGate13) raised questions about [Greek edition compatibility](https://github.com/mario910/buzz-quizworld-recomp/issues/3) and [disk space needed for setup](https://github.com/mario910/buzz-quizworld-recomp/issues/25).
+- [@jkrucken](https://github.com/jkrucken) tested Question Studio and [explained where the pack-building workflow became harder to use](https://github.com/mario910/buzz-quizworld-recomp/issues/60).
+
+### Open-source projects and third-party acknowledgements
+
 Thanks to Ned Heller / sp00nznet and the PS3Recomp contributors, and to the FFmpeg, PPSSPP, stb and zlib authors. Optional narration uses OmniVoice by Han Zhu and the k2-fsa contributors. [OmniVoice paper](https://arxiv.org/abs/2604.00688).
 
 Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Rights Reserved. Built with Meta Llama 3. [Tokenizer license](https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE) · [Meta Llama 3 license](https://www.llama.com/llama3/license/).
