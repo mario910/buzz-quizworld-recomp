@@ -1,4 +1,5 @@
 #pragma once
+#include "mod_version.h"
 #include <cstdlib>
 #include <set>
 #include <algorithm>
@@ -39,6 +40,7 @@ struct Mod {
   int priority = 0;
   std::string name, version, reason;
   std::vector<std::string> deps;
+  std::map<std::string, std::string> minimums;
   std::vector<Setting> settings;
   bool enabled = false, active = false, visited = false;
 };
@@ -60,11 +62,17 @@ inline bool activate(const std::string &id, size_t depth) {
   if (mod.visited)
     return mod.active;
   mod.visited = true;
-  for (const auto &dep : mod.deps)
+  for (const auto &dep : mod.deps) {
     if (!activate(dep, depth + 1)) {
       mod.reason = "Missing, disabled or circular dependency: " + dep;
       return false;
     }
+    auto min = mod.minimums.find(dep);
+    if (min != mod.minimums.end() && !versionAtLeast(catalog.at(dep).version, min->second)) {
+      mod.reason = "Requires " + dep + " >= " + min->second + " (installed " + catalog.at(dep).version + ")";
+      return false;
+    }
+  }
   order.push_back(id);
   return mod.active = true;
 }
@@ -146,6 +154,13 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.compare(0, 5, "@min ") == 0) {
+        std::istringstream fields(row.substr(5));
+        std::string dep, version;
+        fields >> dep >> version;
+        m.minimums[dep] = version;
+        continue;
+      }
       if (row.compare(0, 6, "@hook ") == 0) {
         auto hook = row.substr(6);
         const auto colon = hook.find(':');

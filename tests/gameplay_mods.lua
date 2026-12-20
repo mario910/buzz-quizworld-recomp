@@ -7,9 +7,10 @@ local function source(path)
 end
 local loadApi = assert(loadstring(assert(source('port/gameplay_api.h'):match('R"lua%((.-)%)lua"'))))
 loadApi()
-local function add(id, event)
-    local callback = assert(loadfile('examples/mods/'..id..'/scripts/init.lua'))()
-    BuzzGameplay.register(id, event, callback)
+local function add(id, event, declarations)
+    local src = source('examples/mods/'..id..'/scripts/init.lua')
+    local entry = assert(loadstring('return function(Buzz)\n'..src..'\nend'))()
+    BuzzGameplay.extension(id, event, declarations or {}, entry)
     assert(BuzzGameplay.loaded(id))
 end
 local function install(round)
@@ -185,8 +186,7 @@ end
 newTabs()
 install('support')
 assert(not QuestionTabSupport.buzzEightPlayerHooked)
-local support = assert(loadfile('examples/mods/eight-player-rounds/scripts/init.lua'))()
-BuzzGameplay.register('eight', 'round.support', support)
+add('eight-player-rounds','round.support',{['modifyArgs:Model.SetPosition']=true})
 for n=2,8 do
     eight = n > 4
     newTabs()
@@ -217,4 +217,14 @@ for n=2,8 do
     assert(Model.SetPosition('MODEL_HOST','DUMMY_PIE_FIGHT_0'..n) ==
            'DUMMY_PIE_FIGHT_0'..(eight and n-4 or n))
     if not eight then assert(PointStealer.RunPointStealingJudgement() == 'original') end
+end
+
+add('pie-scoring','pie.scoring')
+add('no-answer','eliminator.no_answers')
+add('double-points','',{['modifyReturn:BuzzPie.points']=true})
+for n=2,8 do
+    install('pie')
+    install('pie')
+    assert(BuzzPie.points({players=n, contestant=1, place=1})==2000)
+    assert(BuzzPie.points({players=n, contestant=n, place=n})==0)
 end
