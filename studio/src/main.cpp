@@ -56,7 +56,8 @@ int main(int argc, char **argv) {
                 try {
                     if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));
                     else {
-                        if (action == "install") studio::mods::install(root, path);
+                        if (action == "globe-audio") response["imported"] = studio::mods::installGlobeAudio(root, path);
+                        else if (action == "install") studio::mods::install(root, path);
                         else if (action == "uninstall") studio::mods::uninstall(root, option("--id"));
                         else if (action == "enable" || action == "disable") studio::mods::enable(root, option("--id"), action=="enable");
                         else if (action != "list") throw std::runtime_error("unknown mod command");

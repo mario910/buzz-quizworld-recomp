@@ -4,6 +4,7 @@
 #include "builtin_rounds.h"
 #include "mod_catalog.h"
 #include "round_caption.h"
+#include "globe_audio.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
 #include <cstdio>
@@ -256,6 +257,38 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         c->gpr[4]=buzz_mods::query(arg(base+8),arg(base+16));
         func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
     }
+    if(target==BuzzFrontendInclude::globe || target==BuzzFrontendInclude::travel){
+        const auto base=vm_read32(L+12),top=vm_read32(L+8);
+        auto text=[&](uint32_t slot)->std::string {
+            if(slot>=top || vm_read32(slot+4)!=4)return {};
+            const auto arg=vm_read32(slot);
+            if(!arg || vm_read32(arg+12)>512)return {};
+            return std::string(reinterpret_cast<const char*>(vm_base+arg+16),vm_read32(arg+12));
+        };
+        if(target==BuzzFrontendInclude::travel){
+            const auto event=text(base+16);
+            if(event=="speaking"){
+                c->gpr[4]=buzz_globe::speaking.load();
+                func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
+            }
+            buzz_globe::playAudio(text(base+8),event,text(base+24));
+            c->gpr[3]=0;
+            return true;
+        }
+        buzz_globe::Frame frame;
+        if(buzz_caption::available && top>=base+32 && vm_read32(base+28)==3){
+            const uint32_t bits=vm_read32(base+24);
+            memcpy(&frame.seconds,&bits,sizeof(bits));
+            if(frame.seconds>=-2 && frame.seconds<=6){
+                frame.source=text(base+8);
+                frame.destination=text(base+16);
+                for(unsigned i=0;i<4;i++)frame.options[i]=text(base+32+i*8);
+            }
+        }
+        c->gpr[4]=frame.active();
+        buzz_globe::publish(std::move(frame));
+        func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
+    }
     if(target==BuzzFrontendInclude::caption){
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
         bool ok=false;
@@ -418,6 +451,8 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(name,"@buzz-port/caption"))return Target::caption;
+    if(!strcmp(name,"@buzz-port/globe"))return Target::globe;
+    if(!strcmp(name,"@buzz-port/travel"))return Target::travel;
     if(!strcmp(name,"@buzz-port/rounds"))return Target::builtin;
     if(!strcmp(name,"@buzz-port/mod"))return Target::mod;
     if(!strcmp(name,"@buzz-port/disc"))return Target::disc;

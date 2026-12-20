@@ -347,8 +347,64 @@ class RoundFileRoutingTest(unittest.TestCase):
           assert(not active and not bars)
           run(function() assert(choose(1,{'A','B','C'},'City')==1) end,{})
           assert(not active and not bars)
-          run(choiceTurn,{{1,2}})
+          locale='pl'
+          function GetContestantSeatIndex(id) return id+1 end
+          local audio={}
+          local flights,choices,shown=0,0,false
+          IncludeScript=function(name,from,to,time,...)
+            if name=='@buzz-port/travel' then
+              assert(from=='pl')
+              if to=='speaking' then return tick<63 end
+              table.insert(audio,to)
+              return
+            end
+            assert(name=='@buzz-port/globe')
+            shown=to~=''
+            if time==0 and shown then
+              flights=flights+1
+              if flights==1 then assert(from=='' and to=='Berlin')
+              else assert(from=='Berlin' and to=='Tokyo') end
+            elseif time==-2 then
+              choices=choices+1
+              assert(select('#',...)==2)
+            end
+            return true
+          end
+          run(choiceTurn,{[26]={1,2}})
           assert(scores[1]==0 and scores[2]==200 and pilot==2)
+          assert(flights==1 and choices==0 and not shown)
+          deck={{'Berlin','?','a','b','c','d',2},{'Rome','?','a','b','c','d',2},
+                {'Tokyo','?','a','b','c','d',2}}
+          run(choiceTurn,{{1,2}})
+          assert(location=='Tokyo' and flights==2 and choices==1 and not shown and not pilot)
+          assert(table.concat(audio,',')=='358601,358800,flight,stop')
+          audio={}
+          run(function() choose(1,{'A','B'},'City') end,{})
+          assert(table.concat(audio,',')=='358600,358700')
+          audio={}
+          location='Berlin'
+          run(function() travel('Tokyo',automaticPrompt) end,{[7]={0}})
+          assert(tick==8 and table.concat(audio,',')=='flight,388800,stop')
+          location='Berlin'
+          run(function() travel('Tokyo','388400') end,{})
+          assert(tick==64)
+          -- No correct answer: automatic travel, even without an overlay.
+          IncludeScript=function(name,from,to,time)
+            assert(time~=-2)
+            return false
+          end
+          run(choiceTurn,{{1,2}})
+          assert(location=='Berlin' and pilot==2)
+          deck={{'Berlin','?','a','b','c','d',2}}
+          run(choiceTurn,{{2,2}})
+          assert(not pilot and automaticPrompt=='388400' and scores[1]==200 and scores[2]==200)
+          run(choiceTurn,{{1,1}})
+          assert(not pilot and automaticPrompt=='388900')
+          run(choiceTurn,{})
+          assert(not pilot and automaticPrompt=='388800')
+          run(choiceTurn,{{2},{1,2}})
+          assert(pilot==1 and not automaticPrompt)
+          deck,location,pilot={},nil,nil
           seats={}
           mode='Rollover'
           run(choiceTurn,{{1,2}})

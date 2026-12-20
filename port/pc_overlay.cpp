@@ -53,6 +53,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #include "round_caption.h"
 #include "mod_catalog.h"
 #include "round_caption_mesh.h"
+#include "globe_draw.h"
 #ifdef BUZZ_EXPERIMENTAL_VULKAN
 #include <imgui_impl_vulkan.h>
 #endif
@@ -1282,6 +1283,7 @@ void draw(const ps3_host_overlay_frame* frame) {
     const bool show_hints=button_hints_visible();
     buzz_caption::available=true;
     const auto caption=buzz_caption::snapshot();
+    const auto globe=buzz_globe::snapshot();
 #ifdef BUZZ_PC_TROPHIES
     const auto now=menu_ticks();
     const auto* trophy=trophy_toast.update(buzz_trophies::progress,now);
@@ -1289,11 +1291,12 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     constexpr bool show_trophy=false;
 #endif
-    if(!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty())return;
+    if(!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!globe.active())return;
     if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
     const auto draw_widgets=[&]{
         ImGui::NewFrame();
         buzz_caption::draw(caption);
+        buzz_globe::draw(globe);
         if(menu.open())draw_menu();
         if(show_hints)draw_button_hints(*frame);
         if(show_performance)draw_performance(*frame);

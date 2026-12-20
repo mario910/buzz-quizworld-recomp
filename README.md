@@ -172,6 +172,9 @@ Fiction**, **Higher Lower**, **All That Apply**, **Point Stealer**,
 **Globetrotter**, **Rollover**, **Virus** and **Picture Perfect**.
 These rounds use the local two-to-four-player pack plan.
 You can write your own questions without owning another Buzz! game.
+Globetrotter includes a rotating globe and skippable flights. Question Studio
+can [import optional travel audio](docs/question-packs.md#globetrotter-travel-audio)
+from your own Mega Quiz PS2 disc image.
 [Authoring guide](docs/question-studio.md#nine-built-in-multiplayer-rounds) ·
 [Question formats](docs/question-format.md)
 

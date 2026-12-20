@@ -1,4 +1,7 @@
 #include "mods.h"
+#include "disc_image.h"
+#include "ps2_media.h"
+#include <QtEndian>
 #include "languages.h"
 #include "pack_codec.h"
 #include <QCryptographicHash>
@@ -15,6 +18,7 @@ namespace studio::mods {
 using namespace pack;
 namespace {
 const QString spec = "BUZZ/dependencies.json";
+const QString globeId = "buzz.globetrotter.audio";
 const QString tv = "buzz.quiz-tv", classic = "buzz.classic-rounds";
 const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstart.clu"},
                                      {"PointStealer", "buzzpointstealerroundstart.clu"},
@@ -292,6 +296,12 @@ void publish(const QString &base, const Mod &mod) {
                 field(item["label"].toString()) + "\n";
     }
     const auto folder = catalog(base, mod.id);
+    if (mod.id == globeId) {
+        require(mod.code == "all" && mod.zip->entries.contains("travel.bin"), "missing travel bank");
+        const auto bank = mod.zip->read("travel.bin");
+        require(bank.startsWith("BGT1") && bank.size() <= 64 * 1024 * 1024, "invalid travel bank");
+        save(folder + "/travel.bin", bank);
+    }
     save(folder + "/menu.lua",
          mod.zip->entries.contains("menu.lua") ? mod.zip->read("menu.lua") : QByteArray());
     save(folder + "/info", info);
@@ -487,7 +497,8 @@ void installOne(const QString &base, const QString &file) {
     // Variants share one menu and activation record. Restore that record
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
-    const QStringList indexFiles{"info", "menu.lua"};
+    QStringList indexFiles{"info", "menu.lua"};
+    if (mod.id == globeId) indexFiles << "travel.bin";
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
             copy(folder + "/" + name, tmp.filePath(name));
@@ -529,6 +540,66 @@ QJsonArray list(const QString &runtime) {
         rows.append(mod.data);
     }
     return rows;
+}
+
+QString installGlobeAudio(const QString &runtime, const QString &disc) {
+    DiscImage image(disc);
+    require(image.contains("SLOTSOUN.PAK"), "Buzz! Mega Quiz – SLOTSOUN.PAK");
+    auto music = openPs2Archive(disc, "SLOTSOUN.PAK");
+    QByteArray bank("BGT1");
+    auto add = [&](Archive &archive, const QString &entry, QByteArray name) {
+        QFile wav(ps2RoundAudio(archive, entry));
+        require(wav.open(QIODevice::ReadOnly) && wav.size() > 44 && wav.size() <= 4*1024*1024, entry);
+        const auto data = wav.readAll();
+        require(data.size() == wav.size() && name.size() < 32, entry);
+        bank.append(name.leftJustified(32, '\0'));
+        const auto size = qToLittleEndian<quint32>(data.size());
+        bank.append(reinterpret_cast<const char *>(&size), sizeof(size));
+        bank.append(data);
+        require(bank.size() <= 64*1024*1024, "travel bank too large");
+    };
+    const auto countries = QStringLiteral(
+        "AR Argentina AU Australia AT Austria BE Belgium BR Brazil CA Canada CL Chile CN China "
+        "CR Costa-Rica HR Croatia CU Cuba CY Cyprus CZ Czech-Republic DK Denmark EG Egypt FI Finland "
+        "FR France DE Germany GR Greece IS Iceland IN India IR Iran IQ Iraq IE Ireland IT Italy JM Jamaica "
+        "JP Japan MY Malaysia MX Mexico NL Netherlands NZ New-Zealand NG Nigeria NO Norway PK Pakistan "
+        "PL Poland PT Portugal RO Romania RU Russia SA Saudi-Arabia SG Singapore ZA South-Africa ES Spain "
+        "SE Sweden CH Switzerland TH Thailand TR Turkey GB UK US USA VN Vietnam ZW Zimbabwe").split(' ');
+    int anthems = 0, lines = 0;
+    for (int i=0; i+1<countries.size(); i+=2) {
+        const auto entry = "Sound/BQ2-Anthem-" + countries[i+1] + ".vgp";
+        if (!music->entries.contains(entry)) continue;
+        add(*music, entry, countries[i].toLatin1());
+        ++anthems;
+    }
+    require(anthems > 0, "Buzz! Mega Quiz – BQ2-Anthem");
+    QStringList languages;
+    const QRegularExpression take("^Sound/902(35860[0-7]|358700|358800|388800|388900|388400)_([0-9]{3})[.]vgp$");
+    for (const auto &path : image.files().keys()) {
+        if (!path.endsWith("SPEAK.PAK")) continue;
+        const auto lang = legacyLanguageCode(path.section('/',0,0));
+        if (lang.isEmpty() || languages.contains(lang)) continue;
+        auto speech = openPs2Archive(disc, path);
+        int before = lines;
+        for (const auto &entry : speech->entries.keys()) {
+            const auto match = take.match(entry);
+            if (!match.hasMatch()) continue;
+            add(*speech, entry, (lang + "/" + match.captured(1) + "/" + match.captured(2)).toLatin1());
+            ++lines;
+        }
+        if (lines > before) languages << lang;
+    }
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "temporary directory");
+    const auto path = tmp.filePath("globetrotter.buzzmod");
+    ArchiveWriter writer(path);
+    writer.add("travel.bin", bank);
+    const auto summary = QString("Globetrotter • %1 ♫ • %2 VO (%3)").arg(anthems).arg(lines).arg(languages.join(", "));
+    writer.add("manifest.json", json({{"apiVersion",1},{"id",globeId},{"version","1.0.0"},
+                                     {"language","all"},{"name",summary}}));
+    writer.commit();
+    install(runtime, path);
+    return summary;
 }
 
 void install(const QString &runtime, const QString &file) {
@@ -574,6 +645,7 @@ void uninstall(const QString &runtime, const QString &id) {
         }
         require(QFile::remove(folder + "/info"), id);
         QFile::remove(folder + "/menu.lua");
+        if (id == globeId) QFile::remove(folder + "/travel.bin");
     } catch (...) {
         for (auto file : moved)
             if (!QFile::rename(tmp.filePath(file), base + "/" + file))

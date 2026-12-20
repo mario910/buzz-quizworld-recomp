@@ -259,17 +259,78 @@ local function countdown()
     elseif last~=n then Text.SetTextString(tostring(n),handle);last=n end
   end
 end
+local location,automaticPrompt
+local function globe(seconds,from,to,options)
+  if mode~='Globetrotter' then return false end
+  return IncludeScript('@buzz-port/globe',from or '',to or '',seconds,unpack(options or {}))
+end
+local function travelAudio(event,arg)
+  if mode=='Globetrotter' then return IncludeScript('@buzz-port/travel',locale or '',event,arg or '') end
+end
+local function travel(place,automatic)
+  local from=location
+  location=place
+  if from==place or not globe(0,from,place) then return end
+  local tab=QuestionTabSupport
+  tab.PrepareQuestionTabWithTextString(from and (from..'   >   '..place) or place)
+  tab.PresentQuestionTabWithNamedText()
+  tab.ForceShowContentsOfQuestionTab()
+  local start=GetTimeNow()
+  local ids=roster()
+  local buzz=edges(ids,0,0)
+  if from then
+    travelAudio('flight',place)
+    if automatic then travelAudio(automatic) end
+    BuzzerSounds.SetToAllButtons()
+  end
+  local duration=from and 5.2 or 2.5
+  repeat
+    coroutine.yield()
+    local elapsed=GetTimeDifferenceSecondsNow(start)
+    local skip=false
+    if from then
+      for _,id in ipairs(ids) do if buzz(id,0) and elapsed>0.5 then skip=true end end
+    end
+    if skip then break end
+    -- Hold the landing for a long automatic announcement, with a bound
+    -- in case the audio device stops processing buffers.
+    if elapsed>=duration and (not automatic or elapsed>=11 or not travelAudio('speaking')) then break end
+    if not globe(math.min(duration,elapsed),from,place) then break end
+  until false
+  if from then
+    BuzzerSounds.SetToNoButtons()
+    travelAudio('stop')
+  end
+  globe(-1,nil,place)
+  tab.WithdrawQuestion(0.35)
+  WaitSeconds(0.35)
+end
 local function choose(id,options,header)
   presentCard(GetContestantName(id)..'   '..header,options)
+  if location then
+    -- The PS2 prompts address player numbers. Quiz World centres the
+    -- contestants on stage (seats 2 and 3 for players 1 and 2).
+    local prompts={'358600','358601','358602','358603','358604','358605','358606','358607'}
+    travelAudio(prompts[id])
+  end
+  local reminded=false
+  local limit=mode=='Globetrotter' and 15 or 8
   local timer=countdown()
   local pressed=edges({id},1,#options)
   BuzzerSounds.SetToAnswerButtonsOnly()
   local start=GetTimeNow()
-  while GetTimeDifferenceSecondsNow(start)<8 and not HasContestantLeftGame(id) do
-    local n=math.ceil(8-GetTimeDifferenceSecondsNow(start))
+  while GetTimeDifferenceSecondsNow(start)<limit and not HasContestantLeftGame(id) do
+    if location then globe(-2,nil,location,options) end
+    local n=math.ceil(limit-GetTimeDifferenceSecondsNow(start))
+    if location and n<=5 and not reminded then travelAudio('358700');reminded=true end
     timer(n)
     coroutine.yield()
-    for b=1,#options do if pressed(id,b) then timer();withdrawCard(#options);return b end end
+    for b=1,#options do
+      if pressed(id,b) then
+        if location then travelAudio('358800') end
+        timer();withdrawCard(#options);return b
+      end
+    end
   end
   timer()
   withdrawCard(#options)
@@ -305,19 +366,24 @@ local function playCard(q,ids,header,limit)
   local timer=countdown()
   local pressed=edges(ids,1,4)
   local answers,fastest,pending={},nil,#ids
+  local tied=false
   local start=GetTimeNow()
   BuzzerSounds.SetToAnswerButtonsOnly()
   while pending>0 and GetTimeDifferenceSecondsNow(start)<limit do
+    if location then globe(-1,nil,location) end
     local n=math.ceil(limit-GetTimeDifferenceSecondsNow(start))
     timer(n)
     coroutine.yield()
+    local firstFrame=not fastest
     for _,i in ipairs(ids) do
       if not answers[i] then
         for b=1,4 do
           if pressed(i,b) then
             answers[i]=b
             pending=pending-1
-            if b==key and not fastest then fastest=i end
+            if b==key and firstFrame then
+              if fastest then tied=true else fastest=i end
+            end
             break
           end
         end
@@ -329,7 +395,7 @@ local function playCard(q,ids,header,limit)
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
   WaitSeconds(1.6)
   withdrawCard(4)
-  return fastest,answers,key
+  return fastest,answers,key,tied
 end
 local function settle(scores)
   BuzzerSounds.SetToNoButtons()
@@ -347,29 +413,39 @@ local function choiceTurn()
   loadDeck()
   if #deck==0 then return end
   local world=mode=='Globetrotter'
-  local id=world and pilot or nextSeat()
-  if not id or HasContestantLeftGame(id) then id=nextSeat() end
-  if not id then return end
+  local id=pilot
+  if not world then id=nextSeat() end
+  if id and HasContestantLeftGame(id) then id=nil end
+  if not world and not id then return end
   local places,indices={},{}
   for j,q in ipairs(deck) do
     local name=q[1]~='' and q[1] or titleText
-    if not indices[name] then
+    if not indices[name] and (not world or name~=location) then
       table.insert(places,name)
       indices[name]=j
       if #places==4 then break end
     end
   end
+  if #places==0 then places[1]=location;indices[location]=1 end
   local title=world and titleText or titleText..'  +'..(pot+200)
-  local k=#places>1 and choose(id,places,title) or 1
+  -- The shuffled deck supplies the opening stop and the next one after
+  -- an all-wrong card. Only the fastest correct player earns a choice.
+  local k=id and #places>1 and choose(id,places,title) or 1
   local place=places[k]
   local q=table.remove(deck,indices[place])
+  if world then travel(place,automaticPrompt) end
   local ids=world and roster() or {id}
   local header=world and place or GetContestantName(id)..'  +'..(pot+200)..'  '..place
-  local fastest,answers,key=playCard(q,ids,header,15)
+  local fastest,answers,key,tied=playCard(q,ids,header,15)
+  if world then globe(0) end
   local scores={}
   if world then
     for _,i in ipairs(ids) do scores[i]=answers[i]==key and 200 or 0 end
-    pilot=fastest
+    -- Equal first-frame answers score normally. Neither player gets
+    -- priority simply because their controller was polled first.
+    pilot,automaticPrompt=fastest,nil
+    if tied then pilot,automaticPrompt=nil,'388400'
+    elseif not fastest then automaticPrompt=next(answers) and '388900' or '388800' end
   else
     pot=pot+200
     scores[id]=fastest and pot or 0

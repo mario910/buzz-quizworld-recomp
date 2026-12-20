@@ -395,7 +395,7 @@ phase pool. Solo and eight-player plans keep their ordinary questions.
 | Top Rank | Enter all four answers in the intended order in Studio. In play, press each coloured button once in the requested sequence. Imported from Mega Quiz, Hollywood, Schools, Master Quiz and Brain of the World. |
 | Fact or Fiction | Choose blue or orange. Studio preserves the truth flag and explanation from the PS2 statement tables. |
 | Higher Lower | Blue selects the left picture and orange selects the right. Studio decodes both Mega Quiz RSV frames into one board and exports it in the question image sheet. A wrong answer or timeout eliminates a player until the next series. |
-| Globetrotter | Choose a destination with a coloured button. Everyone answers. Each correct answer earns 200 and the fastest correct player chooses the next stop. |
+| Globetrotter | The game picks the first stop. Everyone answers for 200 points each. The fastest correct player has 15 seconds to choose the next stop with a coloured button. The game picks again if nobody gets it right or the fastest correct answers arrive in the same frame. |
 | Rollover | The active player chooses a topic. Each turn adds 200 to the pot. A correct answer wins the pot. A miss or timeout passes it on. |
 | Virus | The target has 12 seconds to recognise a gradually sharpening picture. A correct answer earns 200, with deductions of 20 per second and 75 per distinct wrong guess. Scores stop at zero. |
 | Picture Perfect | A correct trivia answer earns 200 and exposes one of 12 tiles. Buzz in with red, then use a colour to identify the picture for 500. A wrong guess locks that player out of further guesses on that picture. |
@@ -406,8 +406,16 @@ before pressing red. If nobody buzzes, the picture stays partly revealed
 and the next trivia question replaces the picture question. In Rollover
 and Globetrotter the same bars switch from topic selection to answers.
 
+On PC the globe rotates to the starting country. A plane follows the route
+between successive stops, with coloured markers for visible destinations.
+Use localized country names or two-letter country codes for geographic
+placement. Custom topics still work without a matching outline. If the
+overlay is unavailable, the quiz proceeds without waiting for the animation.
+
 These are local multiplayer adaptations. The Quiz World version uses simultaneous
 buzzers for trivia and a shared picture. It has no PSP campaign or solo medals.
+
+See [Globetrotter travel audio](#globetrotter-travel-audio) for optional PS2 recordings.
 
 The Studio project stores the format in `round_type`. The built archive has
 separate question files with suffixes `t`, `f`, `h`, `g`, `r`, `v` and `p`, a route manifest,
@@ -464,6 +472,24 @@ Higher Lower uses the four Mega Quiz values of 50, 75, 100 and 150. Quiz World
 selects the pairs from the subject pool, so the sequence can differ from the
 original disc. Check the pictures in Studio when using Polish Mega Quiz.
 Its media table has known frame offsets and only some ranges are corrected.
+
+#### Globetrotter travel audio
+
+Press the red BUZZ button after the first half-second to skip a flight.
+The plane and arrival effects work out of the box. To add anthems and
+presenter prompts, open **Mods** in Question Studio, choose **Globetrotter •
+Mega Quiz (PS2 ISO)**, select your own ISO and restart the game. The same
+import is available on the command line.
+
+```sh
+BuzzQuestionStudio --mods globe-audio --file "Mega Quiz.iso" --runtime runtime
+```
+
+Studio installs `buzz.globetrotter.audio` separately from the question pack.
+The Polish disc provides 50 anthem excerpts and 45 presenter takes. Only
+matching countries and pack languages use the imported recordings. The game
+keeps the normal effects when no recording matches. Disable or remove this
+mod in Studio to revert to the built-in sounds. Keep the imported files local.
 
 ## Limitations and debugging
 

@@ -716,6 +716,7 @@ else()
     endif()
 endif()
 option(BUZZ_ROUND_VOICES "Include noncommercial synthetic round announcements" ON)
+target_sources(${PROJECT_NAME} PRIVATE round_voice.cpp)
 if(BUZZ_ROUND_VOICES)
     set(bank "${CMAKE_CURRENT_SOURCE_DIR}/voices/rounds.adpcm")
     set(embed "${CMAKE_CURRENT_SOURCE_DIR}/voices/embed.cmake")
@@ -723,13 +724,15 @@ if(BUZZ_ROUND_VOICES)
     add_custom_command(OUTPUT "${encoded}"
         COMMAND "${CMAKE_COMMAND}" "-Dinput=${bank}" "-Doutput=${encoded}" -P "${embed}"
         DEPENDS "${bank}" "${embed}" VERBATIM)
-    target_sources(${PROJECT_NAME} PRIVATE round_voice.cpp "${encoded}")
+    target_sources(${PROJECT_NAME} PRIVATE "${encoded}")
     set_property(SOURCE round_voice.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
     set_property(SOURCE "${host_frontend_policy}" APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_ROUND_VOICES=1)
-    # Interpose only on the final stereo mix before master volume.
-    set_property(SOURCE "${PS3RECOMP_DIR}/libs/audio/cellAudio.c" TARGET_DIRECTORY ps3recomp_runtime
-        APPEND PROPERTY COMPILE_DEFINITIONS ps3_host_apply_volume=buzz_round_apply_volume)
+else()
+    set_property(SOURCE round_voice.cpp APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_NO_ROUND_VOICES=1)
 endif()
+# Interpose only on the final stereo mix before master volume.
+set_property(SOURCE "${PS3RECOMP_DIR}/libs/audio/cellAudio.c" TARGET_DIRECTORY ps3recomp_runtime
+    APPEND PROPERTY COMPILE_DEFINITIONS ps3_host_apply_volume=buzz_round_apply_volume)
 if(WIN32)
     enable_language(RC)
     set(game_icon "${CMAKE_CURRENT_SOURCE_DIR}/../preparation/src/buzz-setup.ico")

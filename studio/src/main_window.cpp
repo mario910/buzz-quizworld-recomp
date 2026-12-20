@@ -3135,6 +3135,29 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         }
     };
     connect(root, &QLineEdit::textChanged, dialog, refresh);
+    auto *globeAudio = button(T("Globetrotter • Mega Quiz (PS2 ISO) → ♫ + VO…"));
+    globeAudio->setObjectName("globetrotterAudio");
+    col->addWidget(globeAudio);
+    connect(globeAudio, &QPushButton::clicked, dialog, [=] {
+        const auto disc = QFileDialog::getOpenFileName(dialog, "Buzz! Mega Quiz", {}, "PS2 (*.iso *.ISO)");
+        if (disc.isEmpty()) return;
+        const auto target = root->text();
+        globeAudio->setEnabled(false);
+        status->setText(T("Globetrotter • Import…"));
+        auto *watcher = new QFutureWatcher<QString>(dialog);
+        connect(watcher, &QFutureWatcherBase::finished, dialog, [=] {
+            const auto error = watcher->result();
+            watcher->deleteLater();
+            globeAudio->setEnabled(true);
+            refresh();
+            if (!error.isEmpty()) QMessageBox::warning(dialog, "Globetrotter", error);
+        });
+        watcher->setFuture(QtConcurrent::run([target,disc]() -> QString {
+            try { studio::mods::installGlobeAudio(target, disc); }
+            catch (const std::exception &e) { return QString::fromUtf8(e.what()); }
+            return {};
+        }));
+    });
     const auto action = [=](QString text, std::function<void()> run) {
         auto *b = button(text);
         actions->addWidget(b);

@@ -1,10 +1,13 @@
 #include <ps3emu/host_controls.h>
+#include "globe_audio.h"
+#include <cmath>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
+#ifndef BUZZ_NO_ROUND_VOICES
 namespace {
 struct Clip { const char *locale; unsigned mode, offset, bytes; const char *title; };
 constexpr Clip clips[] = {
@@ -74,7 +77,9 @@ void buzz_round_voice(unsigned mode, const std::string& locale, const std::strin
     pending.store(choice);
 }
 
+#endif
 extern "C" void buzz_round_apply_volume(float *stereo, size_t frames, float *gain) {
+#ifndef BUZZ_NO_ROUND_VOICES
     static Player player;
     // Lower the backing track by ~8 dB over 50 ms, then restore it over
     // 200 ms, even if the player leaves the bumper early.
@@ -93,6 +98,36 @@ extern "C" void buzz_round_apply_volume(float *stereo, size_t frames, float *gai
             float voice = float(j < 2 ? (prev+sample)/2 : sample) / 32768.f;
             out = std::clamp(out * backing + voice, -1.f, 1.f);
         }
+    }
+#endif
+    buzz_globe::mixTravel(stereo, frames);
+    // Original fly-by and two-note arrival cue, synthesized at 48 kHz.
+    static int cue=0, cursor=0;
+    static unsigned noise=1;
+    static float wind=0;
+    if (int event=buzz_globe::sound.exchange(0)) {
+        cue=event==3 ? 0 : event;
+        cursor=0;
+    }
+    for(size_t i=0;cue && i<frames;++i,++cursor){
+        float t=cursor/48000.f;
+        float sample;
+        if(cue==1){
+            noise=noise*1664525u+1013904223u;
+            wind+=.12f*((noise>>16)/32768.f-1.f-wind);
+            float envelope=sinf(3.14159265f*t/3.8f);
+            sample=envelope*envelope*(.31f*wind+.048f*sinf(6.2831853f*t*(172-14*t)));
+            if(cursor>=182399)cue=0;
+        }else{
+            auto bell=[](float x,float hz){
+                if(x<=0)return 0.f;
+                return .13f*std::min(1.f,x*180)*expf(-5*x)*sinf(6.2831853f*hz*x);
+            };
+            sample=bell(t,784)+bell(t-.15f,1174.66f);
+            if(cursor>=57599)cue=0;
+        }
+        for(int channel=0;channel<2;channel++)
+            stereo[2*i+channel]=std::clamp(stereo[2*i+channel]+sample,-1.f,1.f);
     }
     ps3_host_apply_volume(stereo, frames, gain);
 }

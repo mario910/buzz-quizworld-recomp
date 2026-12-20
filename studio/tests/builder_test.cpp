@@ -1,3 +1,4 @@
+#include <QDataStream>
 #include "mods.h"
 #include "omnivoice.h"
 #include "media_tools.h"
@@ -1497,6 +1498,40 @@ class BuilderTest final : public QObject {
         QVERIFY(readLua(mixedPack.read(gen + "addpackinfo.clu")).constants
                     .contains(QVariant(QString("p151QtvPackGame4p"))));
     }
+    void localPolishGlobetrotterAudio() {
+        const auto disc = qEnvironmentVariable("BUZZ_TEST_POLISH_MEGA_ISO");
+        if (disc.isEmpty()) QSKIP("Requires the user's Polish Mega Quiz ISO");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(QDir().mkpath(temp.filePath("dev_hdd0")));
+        const QString id = "buzz.globetrotter.audio";
+        const auto path = temp.filePath("mods/" + id + "/travel.bin");
+        studio::mods::installGlobeAudio(temp.path(), disc);
+        {
+            QFile bank(path);
+            QVERIFY(bank.open(QIODevice::ReadOnly));
+            QCOMPARE(bank.read(4), QByteArray("BGT1"));
+            QSet<QByteArray> keys;
+            while (!bank.atEnd()) {
+                auto name = bank.read(32);
+                QCOMPARE(name.size(), 32);
+                keys.insert(name.constData());
+                QDataStream input(&bank);
+                input.setByteOrder(QDataStream::LittleEndian);
+                quint32 length = 0;
+                input >> length;
+                QVERIFY(length > 44 && length <= bank.bytesAvailable());
+                QCOMPARE(bank.read(4), QByteArray("RIFF"));
+                QVERIFY(bank.seek(bank.pos() + length - 4));
+            }
+            QCOMPARE(keys.size(), 95);
+            QVERIFY(keys.contains("PL") && keys.contains("JP") && keys.contains("pl/358600/001"));
+        }
+        studio::mods::enable(temp.path(), id, false);
+        QVERIFY(!studio::mods::list(temp.path()).first().toObject()["enabled"].toBool());
+        studio::mods::uninstall(temp.path(), id);
+        QVERIFY(!QFileInfo::exists(path));
+    }
     void localPolishMegaQuizRoundTrip() {
         const auto disc = qEnvironmentVariable("BUZZ_TEST_POLISH_MEGA_ISO");
         const auto model = qEnvironmentVariable("BUZZ_TEST_POLISH_QW_TEMPLATE");
@@ -1778,9 +1813,11 @@ class BuilderTest final : public QObject {
         QVERIFY(studio::installPack(result.path, runtime, "BCES00647").ok());
         auto installed = studio::installPack(result.path, runtime, "BCES00647", {}, nullptr, true, true);
         QVERIFY2(installed.ok(), qPrintable(installed.error));
-        Archive deployed(installed.installedPath);
-        QVERIFY(deployed.read(script).contains("BuzzStartRound('TopRank'"));
-        QVERIFY(!deployed.read("ENG/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+        { // Release the archive before replacing this pack on Windows.
+            Archive deployed(installed.installedPath);
+            QVERIFY(deployed.read(script).contains("BuzzStartRound('TopRank'"));
+            QVERIFY(!deployed.read("ENG/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+        }
         QVERIFY(studio::mods::list(runtime).isEmpty());
 
         QVERIFY_EXCEPTION_THROWN(studio::mods::enable(runtime, "../escape", true), std::runtime_error);
