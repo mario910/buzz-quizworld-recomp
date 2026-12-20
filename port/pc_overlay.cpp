@@ -870,6 +870,7 @@ void draw_addons(float ui, ImVec2 p, float width){
             if(ec)error=ec.message();
         }
         ImGui::TextDisabled("%s   %s   %s",id.c_str(),mod.version.c_str(),mod.active?"active":"inactive");
+        if(!mod.reason.empty())ImGui::TextWrapped("%s",mod.reason.c_str());
         for(const auto& opt:mod.settings){
             auto path=root/("setting-"+opt.key);
             bool value=opt.value;

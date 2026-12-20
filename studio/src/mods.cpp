@@ -83,7 +83,7 @@ QString modFile(const QString &base, const QString &id, const QString &code) {
 struct Mod {
     QJsonObject data;
     QString id, code, event, entry;
-    QStringList deps, types;
+    QStringList deps, types, assets;
     std::shared_ptr<Archive> zip;
     explicit Mod(const QString &path) {
         require(QFileInfo(path).isFile() && !QFileInfo(path).isSymLink(), "missing " + path);
@@ -91,7 +91,23 @@ struct Mod {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
-        if (data.value("apiVersion").toInt() == 2) {
+        if (data.value("type") == "assets") {
+            require(data.value("apiVersion").toInt() == 2 && code == "all", "expected global asset package");
+            static const QRegularExpression allowed(
+                "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK)\\z");
+            quint64 total = 0;
+            for (const auto &key : zip->entries.keys()) {
+                if (key == "manifest.json")
+                    continue;
+                const auto name = key.mid(7);
+                require(key.startsWith("assets/") && allowed.match(name).hasMatch(), "invalid asset " + key);
+                const auto size = zip->entries[key].size;
+                total += size;
+                require(size && total <= 1024ull * 1024 * 1024, "invalid asset size");
+                assets << name;
+            }
+            require(!assets.isEmpty(), "empty overlay");
+        } else if (data.value("apiVersion").toInt() == 2) {
             require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
             entry = data["entry"].toString();
             event = data["event"].toString();
@@ -213,7 +229,23 @@ void installOne(const QString &base, const QString &file) {
     try {
         if (QFileInfo(file) != QFileInfo(path))
             copy(file, path);
+        const auto live = folder + "/assets";
+        const auto staged = tmp.filePath("assets");
+        const auto old = tmp.filePath("old");
+        if (!mod.assets.isEmpty()) {
+            mkdir(staged);
+            for (const auto &name : mod.assets)
+                save(staged + "/" + name, mod.zip->read("assets/" + name));
+        }
         publish(base, mod);
+        const bool hadAssets = QFileInfo::exists(live);
+        if (hadAssets)
+            require(!QFileInfo(live).isSymLink() && QDir().rename(live, old), live);
+        if (!mod.assets.isEmpty() && !QDir().rename(staged, live)) {
+            if (hadAssets && !QDir().rename(old, live))
+                tmp.setAutoRemove(false);
+            fail("Cannot publish assets");
+        }
     } catch (...) {
         for (const auto &name : indexFiles) {
             const auto target = folder + "/" + name;
@@ -257,7 +289,7 @@ void install(const QString &runtime, const QString &file) {
                       QDirIterator::Subdirectories);
     while (iter.hasNext()) {
         QFile f(iter.next());
-        require(f.size() <= 256 * 1024 * 1024 && f.open(QIODevice::ReadOnly), f.fileName());
+        require(f.size() <= MaxArchiveEntryBytes && f.open(QIODevice::ReadOnly), f.fileName());
         w.add(QDir(file).relativeFilePath(f.fileName()), f.readAll());
     }
     w.commit();
@@ -284,7 +316,15 @@ void uninstall(const QString &runtime, const QString &id) {
             require(QFile::rename(base + "/" + file, tmp.filePath(file)), file);
             moved << file;
         }
-        require(QFile::remove(folder + "/info"), id);
+        const auto assets = folder + "/assets";
+        const bool overlay = QFileInfo::exists(assets);
+        if (overlay)
+            require(!QFileInfo(assets).isSymLink() && QDir().rename(assets, tmp.filePath("assets")), assets);
+        if (!QFile::remove(folder + "/info")) {
+            if (overlay && !QDir().rename(tmp.filePath("assets"), assets))
+                tmp.setAutoRemove(false);
+            fail(id);
+        }
         QFile::remove(folder + "/menu.lua");
         QFile::remove(folder + "/gameplay.lua");
     } catch (...) {

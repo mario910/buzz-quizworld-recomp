@@ -580,7 +580,7 @@ void buzz_register_frontend_policy(){
     trace_rounds = getenv("BUZZ_TRACE_ROUNDS") && option("BUZZ_TRACE_ROUNDS");
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
-    buzz_mods::load();
+    if (!buzz_mods::assetsResolved) buzz_mods::load();
     menu_hooks.clear();
     gameplay_hooks.clear();
     // The disc generator rebinds this version guard and the Lua API calls.
