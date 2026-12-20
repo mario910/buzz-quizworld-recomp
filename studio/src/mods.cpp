@@ -137,8 +137,8 @@ struct Mod {
             if (data["apiVersion"].toInt() == 3) {
                 static const QRegularExpression targetName(R"(^[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*\z)");
                 const QStringList kinds{"before", "after", "around", "replace", "modifyArgs", "modifyReturn"};
-                require(data["hooks"].isUndefined() || data["hooks"].isArray(), "expected hooks array");
-                for (auto v : data["hooks"].toArray()) {
+                require(data.value("hooks").isUndefined() || data.value("hooks").isArray(), "expected hooks array");
+                for (auto v : data.value("hooks").toArray()) {
                     auto h = v.toObject();
                     auto kind = h["kind"].toString(), target = h["target"].toString();
                     auto key = kind + ":" + target;
