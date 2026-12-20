@@ -141,6 +141,11 @@ struct Mod {
                 for (auto v : data.value("hooks").toArray()) {
                     auto h = v.toObject();
                     auto kind = h["kind"].toString(), target = h["target"].toString();
+                    auto canonical = target;
+                    while (canonical.startsWith("_G."))
+                        canonical.remove(0, 3);
+                    require(!canonical.startsWith("BuzzGameplay.") && canonical != "IncludeScript",
+                            "reserved hook target " + target);
                     auto key = kind + ":" + target;
                     require(kinds.contains(kind) && target.size() <= 100 && targetName.match(target).hasMatch()
                                 && !hooks.contains(key) && hooks.size() < 128, "invalid hook " + key);
