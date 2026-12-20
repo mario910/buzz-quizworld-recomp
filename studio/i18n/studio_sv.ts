@@ -1884,6 +1884,112 @@ Projekt länkar till mediefiler. Paketbygge i programmet och portabla arkiv komm
             <source>Odliczanie finałowe</source>
             <translation>Sista nedräkningen</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Importera berättarklipp</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Importera musikutdrag</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Mappen %1 hittades inte.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Det går inte att skriva %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Bifogade klipp: %1
+Oförändrade: %2
+Filer utan matchande fråga: %3
+Frågespråk: %4
+
+Du kan ångra importen.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Den här mappen har inga ljudfiler som matchar frågor i projektet.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Exporterade klipp: %1
+Frågor utan klipp: %2
+Frågespråk: %3
+
+Varje filnamn slutar med frågans ID inom hakparenteser. Spela in eller redigera klippen, behåll ID:t och importera mappen igen. Frågelista: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Det finns inga frågor att exportera.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Berättarklipp</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Musikutdrag</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Byt musik</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Ingen musik</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importera…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Välj musik</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Lägg till musik</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exportera…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Importera musikutdrag…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Exportera musikutdrag…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Importera berättarklipp…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Exportera berättarklipp…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Berättar- och musikklipp</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorier</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

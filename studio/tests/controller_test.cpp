@@ -22,6 +22,68 @@
 class ControllerTest final : public QObject {
     Q_OBJECT
   private slots:
+    // Mod refined-media: narration clips out to a folder and back by question id (undoable).
+    void exportsAndImportsClipsByQuestionId() {
+        StudioController c;
+        c.newProject(true);
+        const auto id = c.current()["id"].toString();
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        // A plain 16-bit PCM WAV needs no FFmpeg.
+        auto wave = [](const QString &path) {
+            QByteArray pcm(1600, '\0');
+            QByteArray head("RIFF");
+            auto u32 = [&head](quint32 v) { for (int i = 0; i < 4; ++i) head += char((v >> (8 * i)) & 0xFF); };
+            auto u16 = [&head](quint16 v) { head += char(v & 0xFF); head += char(v >> 8); };
+            u32(36 + pcm.size());
+            head += "WAVEfmt ";
+            u32(16); u16(1); u16(1); u32(8000); u32(16000); u16(2); u16(16);
+            head += "data";
+            u32(pcm.size());
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(head + pcm) == head.size() + pcm.size();
+        };
+        const QDir in(temp.filePath("in"));
+        QVERIFY(QDir().mkpath(in.path()));
+        QVERIFY(wave(in.filePath("My new take [" + QString(id).replace(' ', '_') + "].wav")));
+        QVERIFY(wave(in.filePath("no such question [nothing].wav")));
+        const auto imported = c.importClips(in.path(), false);
+        QVERIFY2(imported.error.isEmpty(), qPrintable(imported.error));
+        QCOMPARE(imported.imported, 1);
+        QCOMPARE(imported.unmatched, 1);
+        c.select(id);
+        QVERIFY(c.current()["speech"].toString().endsWith("].wav"));
+        c.undo();
+        c.select(id);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        c.redo();
+        // The same clip again is "unchanged".
+        QCOMPARE(c.importClips(in.path(), false).unchanged, 1);
+        const auto out = c.exportClips(temp.filePath("out"), false);
+        QVERIFY2(out.error.isEmpty(), qPrintable(out.error));
+        QCOMPARE(out.exported, 1);
+        QCOMPARE(out.missing, c.totalCount() - 1);
+        QFile list(out.list);
+        QVERIFY(list.open(QIODevice::ReadOnly));
+        QVERIFY(list.readAll().contains("file,status,id,language,question,answers,narration_text"));
+        const auto files = QDir(temp.filePath("out")).entryList({"*.wav"});
+        QCOMPARE(files.size(), 1);
+        QVERIFY(files[0].endsWith("[" + QString(id).replace(' ', '_') + "].wav"));
+        // Exported clips come back as the same questions' clips.
+        QCOMPARE(c.importClips(temp.filePath("out"), false).imported, 1);
+        QVERIFY(wave(in.filePath("custom,track.wav")));
+        QFile csv(in.filePath("music-clips.csv"));
+        QVERIFY(csv.open(QIODevice::WriteOnly));
+        csv.write("file,status,id,language,question\r\n\"custom,track.wav\",exported,\"" +
+                  id.toUtf8() + "\",pl,\"two\nlines\"\r\n");
+        csv.close();
+        QCOMPARE(c.importClips(in.path(), true).imported, 1);
+        c.select(id);
+        QVERIFY(c.current()["music"].toString().endsWith("custom,track.wav"));
+        c.undo();
+        c.select(id);
+        QVERIFY(c.current()["music"].toString().isEmpty());
+    }
     void initTestCase() {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
         QCoreApplication::setApplicationName("ControllerTests");

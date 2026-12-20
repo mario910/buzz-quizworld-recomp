@@ -388,6 +388,54 @@ QByteArray unwrapWem(const QByteArray &bytes) {
     put(result, body.size(), 4);
     return result + body;
 }
+bool needsEditableConversion(const QString &path) {
+    const auto suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("rsf") || suffix == QLatin1String("wem") || suffix == QLatin1String("at3") ||
+        suffix == QLatin1String("at9") || suffix == QLatin1String("vag"))
+        return true;
+    if (suffix != QLatin1String("wav"))
+        return false;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const auto head = file.read(4096);
+    if (head.size() < 12 || !head.startsWith("RIFF") || head.mid(8, 4) != "WAVE")
+        return true;
+    for (qsizetype at = 12; at + 10 <= head.size();) {
+        const auto size = qsizetype(quint8(head[at + 4]) | quint8(head[at + 5]) << 8 | quint8(head[at + 6]) << 16 |
+                                    quint32(quint8(head[at + 7])) << 24);
+        if (head.mid(at, 4) == "fmt ") {
+            const int tag = quint8(head[at + 8]) | quint8(head[at + 9]) << 8;
+            return tag != 1 && tag != 3; // PCM or IEEE float
+        }
+        if (size < 0 || size > head.size())
+            break;
+        at += 8 + size + (size & 1);
+    }
+    return true;
+}
+
+QByteArray editableAudioWave(const QString &path, const QString &ffmpeg) {
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        fail(temp.errorString());
+    auto input = path;
+    const auto suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("rsf") || suffix == QLatin1String("wem")) {
+        input = temp.filePath(QStringLiteral("source.wav"));
+        const auto wave = previewAudioWave(path);
+        QFile file(input);
+        if (!file.open(QIODevice::WriteOnly) || file.write(wave) != wave.size())
+            fail(file.errorString());
+    }
+    const auto output = temp.filePath(QStringLiteral("clip.wav"));
+    runMedia(ffmpeg,
+             {"-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file,pipe", "-i", input, "-vn", "-c:a",
+              "pcm_s16le", output},
+             nullptr, output, 48000ll * 2 * 2 * 900);
+    return readFile(output);
+}
+
 QByteArray previewAudioWave(const QString &path) {
     const auto bytes = readFile(path);
     if (path.endsWith(".wem", Qt::CaseInsensitive))

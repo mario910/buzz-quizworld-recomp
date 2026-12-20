@@ -16,6 +16,11 @@ QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::
 QByteArray silentSpeech();
 QByteArray unwrapWem(const QByteArray &bytes);
 QByteArray previewAudioWave(const QString &path);
+// True when a clip is not plain PCM audio that ordinary audio editors open
+// (game RSF/WEM/AT3/VAG, or a WAV that wraps ATRAC or another codec).
+bool needsEditableConversion(const QString &path);
+// The clip decoded to a 16-bit PCM WAV with FFmpeg, for editing outside Studio.
+QByteArray editableAudioWave(const QString &path, const QString &ffmpeg);
 void validateSdi(const QByteArray &bytes);
 void validateRsfSpeech(const QByteArray &bytes);
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,

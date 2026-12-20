@@ -1,3 +1,4 @@
+#include "pack_media.h"
 #include "controller.h"
 #include "buzz_import.h"
 #include "languages.h"
@@ -19,6 +20,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
@@ -886,6 +888,8 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         q.speech = studio::localPath(patch["speech"].toString());
     if (patch.contains("video"))
         q.video = studio::localPath(patch["video"].toString());
+    if (patch.contains("music"))
+        q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("answer_index")) {
         const int i = patch["answer_index"].toInt();
         if (i >= 0 && i < 4)
@@ -1780,6 +1784,210 @@ bool StudioController::startOmniVoice(const QString &language, const studio::Voi
 void StudioController::cancelOmniVoice() {
     if (omniVoiceCancel_)
         omniVoiceCancel_->store(true);
+}
+
+namespace {
+QString clipNamePart(const QString &text, int limit) {
+    QString out;
+    for (const QChar c : text.simplified()) {
+        if (c.unicode() < 32 || QStringLiteral("<>:\"/\\|?*[]").contains(c))
+            out += QLatin1Char(' ');
+        else
+            out += c;
+    }
+    out = out.simplified().left(limit).trimmed();
+    while (out.endsWith(QLatin1Char('.')))
+        out.chop(1);
+    return out.trimmed();
+}
+QString clipKey(const QString &id) {
+    QString key = clipNamePart(id, 200);
+    key.replace(QLatin1Char(' '), QLatin1Char('_'));
+    return key.toCaseFolded();
+}
+QString csvField(QString value) {
+    value.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+    return QLatin1Char('"') + value + QLatin1Char('"');
+}
+// The first three fields are stable across languages. Parse quoted filenames,
+// escaped quotes and embedded line breaks without treating question text as rows.
+bool clipIndex(QFile &csv, QHash<QString, QString> &byFile) {
+    if (!csv.exists()) return true;
+    if (!csv.open(QIODevice::ReadOnly) || csv.size() > 64 * 1024 * 1024) return false;
+    auto text = QString::fromUtf8(csv.readAll());
+    if (text.startsWith(QChar::ByteOrderMark)) text.remove(0, 1);
+    QStringList fields;
+    QString cell;
+    bool quoted = false, header = true;
+    text += '\n';
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const auto c = text[i];
+        if (c == '"') {
+            if (quoted && i + 1 < text.size() && text[i+1] == '"') {
+                cell += '"';
+                ++i;
+            } else quoted = !quoted;
+        } else if (!quoted && (c == ',' || c == '\n')) {
+            fields.append(cell);
+            cell.clear();
+            if (c != '\n') continue;
+            if (fields.size() == 1 && fields.first().isEmpty()) { fields.clear(); continue; }
+            if (fields.size() < 3) return false;
+            if (header) {
+                if (fields[0] != "file" || fields[2] != "id") return false;
+                header = false;
+            } else {
+                if (fields[0].isEmpty() || fields[2].isEmpty() || byFile.contains(fields[0])) return false;
+                byFile.insert(fields[0], fields[2]);
+            }
+            fields.clear();
+        } else if (quoted || c != '\r') cell += c;
+    }
+    return !quoted && !header;
+}
+const QStringList &clipSuffixes() {
+    static const QStringList suffixes{"wav", "mp3", "ogg", "flac", "m4a", "aac", "wma", "opus", "rsf", "wem", "at3"};
+    return suffixes;
+}
+} // namespace
+
+static bool clipCandidate(const studio::Question &question, bool music) {
+    return music ? question.usesMusic() : !question.text.trimmed().isEmpty() || !question.speech.isEmpty();
+}
+
+studio::ClipTransfer StudioController::exportClips(const QString &folder, bool music) const {
+    studio::ClipTransfer result;
+    QDir dir(folder);
+    if (folder.isEmpty() || (!dir.exists() && !QDir().mkpath(folder))) {
+        result.error = QCoreApplication::translate("ProjectMedia", "Nie można utworzyć folderu %1.").arg(folder);
+        return result;
+    }
+    QStringList lines{QStringLiteral("file,status,id,language,question,answers,narration_text")};
+    const auto &questions = model_.document.questions;
+    for (qsizetype row = 0; row < questions.size(); ++row) {
+        const auto &q = questions[row];
+        if (!clipCandidate(q, music))
+            continue;
+        const QString source = music ? q.music : q.speech;
+        const QFileInfo info(source);
+        QString stem = QStringLiteral("%1").arg(row + 1, 4, 10, QLatin1Char('0'));
+        if (const auto start = clipNamePart(q.text, 48); !start.isEmpty())
+            stem += QLatin1Char(' ') + start;
+        stem += QStringLiteral(" [") + clipNamePart(q.id, 200).replace(QLatin1Char(' '), QLatin1Char('_')) +
+                QLatin1Char(']');
+        QString name, status;
+        if (!source.isEmpty() && info.isFile()) {
+            // Game formats (RSF/WEM, ATRAC in WAV) become 16-bit PCM WAV so any
+            // audio editor opens them.
+            QByteArray wave;
+            const auto suffix = info.suffix().toLower();
+            if (studio::pack::needsEditableConversion(info.absoluteFilePath())) {
+                try {
+                    wave = studio::pack::editableAudioWave(info.absoluteFilePath(), studio::configuredMediaFfmpeg());
+                } catch (const std::exception &error) {
+                    result.error = QFileInfo(source).fileName() + QStringLiteral(": ") + QString::fromUtf8(error.what());
+                    return result;
+                }
+            }
+            name = stem + QLatin1Char('.') + (wave.isEmpty() ? suffix : QStringLiteral("wav"));
+            const auto target = dir.filePath(name);
+            if (!wave.isEmpty()) {
+                QFile out(target);
+                if (!out.open(QIODevice::WriteOnly | QIODevice::NewOnly) || out.write(wave) != wave.size()) {
+                    result.error = QCoreApplication::translate("Main", "Nie można zapisać %1.").arg(target);
+                    return result;
+                }
+            } else if (QFileInfo(target).absoluteFilePath() != info.absoluteFilePath()) {
+                if (!QFile::copy(info.absoluteFilePath(), target)) {
+                    result.error = QCoreApplication::translate("Main", "Nie można zapisać %1.").arg(target);
+                    return result;
+                }
+            }
+            ++result.exported;
+            status = QStringLiteral("exported");
+        } else {
+            name = stem + QStringLiteral(".wav");
+            ++result.missing;
+            status = QStringLiteral("missing");
+        }
+        lines << QStringList{csvField(name), status, csvField(q.id), q.language, csvField(q.text),
+                             csvField(q.answers.join(QStringLiteral(" | "))),
+                             csvField(q.ttsText.isEmpty() ? q.text : q.ttsText)}
+                     .join(QLatin1Char(','));
+    }
+    result.list = dir.filePath(music ? QStringLiteral("music-clips.csv") : QStringLiteral("narration-clips.csv"));
+    QFile csv(result.list);
+    if (!csv.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
+        csv.write("\xEF\xBB\xBF" + lines.join(QStringLiteral("\r\n")).toUtf8() + "\r\n") < 0) {
+        result.error = QCoreApplication::translate("Main", "Nie można zapisać %1.").arg(result.list);
+        result.list.clear();
+    }
+    return result;
+}
+
+studio::ClipTransfer StudioController::importClips(const QString &folder, bool music) {
+    studio::ClipTransfer result;
+    if (busy_)
+        return result;
+    const QDir dir(folder);
+    if (folder.isEmpty() || !dir.exists()) {
+        result.error = QCoreApplication::translate("Main", "Nie znaleziono folderu %1.").arg(folder);
+        return result;
+    }
+    const auto before = model_.document;
+    auto after = before;
+    QFile csv(dir.filePath(music ? "music-clips.csv" : "narration-clips.csv"));
+    QHash<QString, QString> byFile;
+    if (!clipIndex(csv, byFile)) {
+        result.error = tr("Invalid clip index: %1").arg(csv.fileName());
+        return result;
+    }
+    QHash<QString, int> rows, exact;
+    for (int row = 0; row < after.questions.size(); ++row) {
+        const auto id = after.questions[row].id;
+        exact.insert(id, row);
+        auto key = clipKey(id);
+        rows.insert(key, rows.contains(key) ? -1 : row);
+    }
+    static const QRegularExpression bracketed(QStringLiteral("\\[([^\\[\\]]+)\\]\\s*$"));
+    QSet<int> assigned;
+    auto files = dir.entryInfoList(QDir::Files | QDir::NoSymLinks, QDir::Name);
+    // A named entry in the CSV takes precedence over an inferred filename.
+    std::stable_partition(files.begin(), files.end(), [&](const QFileInfo &f) {
+        return byFile.contains(f.fileName());
+    });
+    for (const auto &file : files) {
+        if (!clipSuffixes().contains(file.suffix().toLower()))
+            continue;
+        const auto stem = file.completeBaseName();
+        const auto match = bracketed.match(stem);
+        const auto row = byFile.contains(file.fileName()) ? exact.value(byFile[file.fileName()], -1)
+            : rows.value(clipKey(match.hasMatch() ? match.captured(1) : stem), -1);
+        if (row < 0 || assigned.contains(row)) {
+            ++result.unmatched;
+            continue;
+        }
+        assigned.insert(row);
+        auto &q = after.questions[row];
+        QString &field = music ? q.music : q.speech;
+        const auto path = file.absoluteFilePath();
+        if (QFileInfo(field).absoluteFilePath() == path && QFileInfo(field).isFile()) {
+            ++result.unchanged;
+            continue;
+        }
+        field = path;
+        q.translations[q.language] = q.localized();
+        ++result.imported;
+    }
+    if (result.imported) {
+        history_.push(new Command(music ? QCoreApplication::translate("Main", "Import fragmentów muzycznych")
+                                        : QCoreApplication::translate("Main", "Import nagrań lektora"),
+                                  [this, before, after](bool forward) {
+            model_.reset(forward ? after : before);
+            notifyContent();
+        }));
+    }
+    return result;
 }
 
 void StudioController::recover() {

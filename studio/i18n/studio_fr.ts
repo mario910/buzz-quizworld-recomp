@@ -1884,6 +1884,112 @@ Les projets font référence aux fichiers médias. La création de packs dans l'
             <source>Odliczanie finałowe</source>
             <translation>Compte à rebours final</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Importer les clips de narration</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Importer les extraits musicaux</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Dossier %1 introuvable.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Impossible d’écrire %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Clips associés : %1
+Inchangés : %2
+Fichiers sans question correspondante : %3
+Langue des questions : %4
+
+Vous pouvez annuler l’importation.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Ce dossier ne contient aucun fichier audio correspondant aux questions du projet.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Clips exportés : %1
+Questions sans clip : %2
+Langue des questions : %3
+
+Chaque nom de fichier se termine par l’identifiant de la question entre crochets. Enregistrez ou modifiez les clips, conservez cet identifiant et importez de nouveau le dossier. Liste des questions : %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Aucune question à exporter.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Clips de narration</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Extraits musicaux</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Changer la musique</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Aucune musique</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importer…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Choisir une musique</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Ajouter une musique</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exporter…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Importer les extraits musicaux…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Exporter les extraits musicaux…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Importer les clips de narration…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Exporter les clips de narration…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Clips de narration et de musique</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Catégories</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>

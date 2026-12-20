@@ -1,3 +1,6 @@
+#include <QSaveFile>
+#include <QStandardPaths>
+#include "pack_media.h"
 #include "main_window.h"
 #include "controller.h"
 #include "import_wizard.h"
@@ -636,6 +639,20 @@ QWidget *MainWindow::buildHeader() {
     });
     upscale->setObjectName("upscaleProjectMedia");
     connect(menu, &QMenu::aboutToShow, upscale, [this, upscale] { upscale->setEnabled(!studio.busy()); });
+    auto *clips = menu->addMenu(T("Klipy lektora i muzyki"));
+    clips->setObjectName("audioClipsMenu");
+    clips->addAction(T("Eksportuj nagrania lektora…"), this, [this] { exportClips(false); })
+        ->setObjectName("exportNarrationClips");
+    clips->addAction(T("Importuj nagrania lektora…"), this, [this] { importClips(false); })
+        ->setObjectName("importNarrationClips");
+    clips->addSeparator();
+    clips->addAction(T("Eksportuj fragmenty muzyczne…"), this, [this] { exportClips(true); })
+        ->setObjectName("exportMusicClips");
+    clips->addAction(T("Importuj fragmenty muzyczne…"), this, [this] { importClips(true); })
+        ->setObjectName("importMusicClips");
+    connect(menu, &QMenu::aboutToShow, clips, [this, clips] {
+        clips->setEnabled(!studio.busy() && studio.totalCount() > 0);
+    });
     menu->addAction(T("Pytania wymagające mediów"), this, [this] { showUnresolvedMedia(mediaRecoveryErrors); });
     menu->addAction(P("Silnik mediów (FFmpeg)"), this, [this] { chooseMediaFfmpeg(); });
     menu->addSeparator();
@@ -1130,7 +1147,8 @@ QWidget *MainWindow::buildEditor() {
     speechRow->addWidget(speechName, 1);
     auto *tts = button(T("Generuj głos"));
     connect(tts, &QPushButton::clicked, this, &MainWindow::openTts);
-    auto *audio = button(T("Dodaj nagranie"));
+    auto *audio = button(T("Importuj…"));
+    audio->setObjectName("importSpeech");
     connect(audio, &QPushButton::clicked, this, [this] {
         commitEdits();
         const auto file = QFileDialog::getOpenFileName(this, T("Wybierz nagranie"), {},
@@ -1142,9 +1160,13 @@ QWidget *MainWindow::buildEditor() {
     speechPlay->setObjectName("previewSpeech");
     connect(speechPlay, &QPushButton::clicked, this, [this] { previewMedia("speech", T("Lektor pytania")); });
     busyDisabled << speechPlay;
+    // Mod refined-media: save the clip for editing in any audio tool.
+    speechExport = button(T("Eksportuj…"));
+    speechExport->setObjectName("exportSpeech");
+    connect(speechExport, &QPushButton::clicked, this, [this] { exportCurrentClip(false); });
     speechRemove = button(QStringLiteral("×"), "quiet");
     connect(speechRemove, &QPushButton::clicked, this, [this] { studio.updateCurrent({{"speech", QString()}}); });
-    for (auto *b : {tts, audio, speechPlay, speechRemove})
+    for (auto *b : {tts, audio, speechPlay, speechExport, speechRemove})
         speechRow->addWidget(b);
     auto *videoRow = new QHBoxLayout;
     videoName = label({}, "small");
@@ -1198,7 +1220,23 @@ QWidget *MainWindow::buildEditor() {
     musicPlay->setObjectName("previewMusic");
     connect(musicPlay, &QPushButton::clicked, this, [this] { previewMedia("music", T("Muzyka")); });
     busyDisabled << musicPlay;
-    musicRow->addWidget(musicPlay);
+    // Mod refined-media: add, change, export and remove the music clip like the other media.
+    musicAdd = button(T("Dodaj muzykę"));
+    musicAdd->setObjectName("addMusic");
+    connect(musicAdd, &QPushButton::clicked, this, [this] {
+        commitEdits();
+        const auto file = QFileDialog::getOpenFileName(this, T("Wybierz muzykę"), {},
+                                                       T("Audio (*.wav *.mp3 *.ogg *.flac *.rsf *.wem)"));
+        if (!file.isEmpty())
+            studio.updateCurrent({{"music", QUrl::fromLocalFile(file).toString()}});
+    });
+    musicExport = button(T("Eksportuj…"));
+    musicExport->setObjectName("exportMusic");
+    connect(musicExport, &QPushButton::clicked, this, [this] { exportCurrentClip(true); });
+    musicRemove = button(QStringLiteral("×"), "quiet");
+    connect(musicRemove, &QPushButton::clicked, this, [this] { studio.updateCurrent({{"music", QString()}}); });
+    for (auto *b : {musicAdd, musicPlay, musicExport, musicRemove})
+        musicRow->addWidget(b);
     form->addLayout(musicRow);
     form->addWidget(label(T("Lektor pytania"), "caption"));
     form->addLayout(speechRow);
@@ -1495,6 +1533,7 @@ void MainWindow::refreshSelection() {
     speechName->setText(canRecoverNarration ? QString() :
                         speech.isEmpty() ? T("Brak nagrania lektora") : mediaLabel("speech"));
     speechName->setToolTip(speech);
+    speechExport->setVisible(!speech.isEmpty() && QFileInfo(speech).isFile());
     speechPlay->setVisible(!speech.isEmpty() || canRecoverNarration);
     speechRemove->setVisible(localMedia.contains("speech"));
     const auto video = q["video"].toString();
@@ -1523,8 +1562,19 @@ void MainWindow::refreshSelection() {
     }
     refreshUpscaleHint();
     mediaNote->setVisible(!canRecoverVideo && !q["source_media"].toList().isEmpty());
-    musicNote->setVisible(q["usesMusic"].toBool());
-    musicPlay->setVisible(q["hasMusicClip"].toBool() || q["canRecoverMusic"].toBool());
+    const auto music = q["music"].toString();
+    const bool hasMusicClip = q["hasMusicClip"].toBool();
+    musicNote->setText(T("Muzyka") + QStringLiteral(": ") +
+                       (hasMusicClip                ? fileName(music)
+                        : q["usesMusic"].toBool() ? QCoreApplication::translate("Document",
+                                                                                "Brakuje klipu muzycznego do pytania.")
+                                                  : T("Brak muzyki")));
+    musicNote->setToolTip(music);
+    musicAdd->setText(music.isEmpty() ? T("Dodaj muzykę") : T("Zmień muzykę"));
+    musicNote->setVisible(true);
+    musicPlay->setVisible(hasMusicClip || q["canRecoverMusic"].toBool());
+    musicExport->setVisible(hasMusicClip);
+    musicRemove->setVisible(!music.isEmpty());
     decodeMediaButton->setVisible(q["canDecodeSourceMedia"].toBool() && !canRecoverVideo);
     issues->setText(problems.join('\n'));
     issues->setVisible(!reviewing && !problems.isEmpty());
@@ -1711,6 +1761,125 @@ void MainWindow::showWarnings() {
     box->addButton(T("OK"), QMessageBox::AcceptRole);
     showDialog(box);
 }
+
+void MainWindow::exportClips(bool music) {
+    commitEdits();
+    if (studio.busy())
+        return;
+    const auto title = music ? T("Fragmenty muzyczne") : T("Nagrania lektora");
+    const auto folder = QFileDialog::getExistingDirectory(this, music ? T("Eksportuj fragmenty muzyczne…")
+                                                                      : T("Eksportuj nagrania lektora…"));
+    if (folder.isEmpty())
+        return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto result = studio.exportClips(folder, music);
+    QApplication::restoreOverrideCursor();
+    if (!result.error.isEmpty()) {
+        QMessageBox::warning(this, title, result.error);
+        return;
+    }
+    if (result.exported + result.missing == 0) {
+        QMessageBox::information(this, title, T("Brak pytań do eksportu."));
+        return;
+    }
+    QMessageBox::information(
+        this, title,
+        T("Wyeksportowane klipy: %1\nPytania bez klipu: %2\nJęzyk pytań: %3\n\nKażda nazwa pliku kończy się "
+          "identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator "
+          "i zaimportuj folder z powrotem. Lista pytań: %4")
+            .arg(result.exported)
+            .arg(result.missing)
+            .arg(studio.packLanguage().toUpper(), QDir::toNativeSeparators(result.list)));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+void MainWindow::exportCurrentClip(bool music) {
+    commitEdits();
+    const auto question = current();
+    const auto source = question.value(music ? "music" : "speech").toString();
+    const QFileInfo info(source);
+    if (source.isEmpty() || !info.isFile())
+        return;
+    // Game formats (RSF/WEM, ATRAC in WAV) are saved as 16-bit PCM WAV so any
+    // audio editor opens them.
+    QByteArray wave;
+    auto suffix = info.suffix().toLower();
+    if (studio::pack::needsEditableConversion(info.absoluteFilePath())) {
+        if (studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg())
+            return;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        try {
+            wave = studio::pack::editableAudioWave(info.absoluteFilePath(), studio::configuredMediaFfmpeg());
+        } catch (const std::exception &error) {
+            QApplication::restoreOverrideCursor();
+            QMessageBox::warning(this, music ? T("Fragmenty muzyczne") : T("Nagrania lektora"),
+                                 QString::fromUtf8(error.what()));
+            return;
+        }
+        QApplication::restoreOverrideCursor();
+        suffix = QStringLiteral("wav");
+    }
+    // The suggested name ends with the question ID, as in the folder export, so
+    // an edited clip can also come back through the folder import.
+    QString start;
+    for (const QChar c : question.value("question").toString().simplified().left(48))
+        start += QStringLiteral("<>:\"/\\|?*[]").contains(c) || c.unicode() < 32 ? QChar(u' ') : c;
+    auto id = question.value("id").toString();
+    for (auto &c : id)
+        if (QStringLiteral("<>:\"/\\|?*[] ").contains(c) || c.unicode() < 32)
+            c = QLatin1Char('_');
+    start = start.simplified();
+    while (start.endsWith(QLatin1Char('.')))
+        start.chop(1);
+    const auto suggested = (start.isEmpty() ? QString() : start + QLatin1Char(' ')) + QLatin1Char('[') + id +
+                           QStringLiteral("].") + suffix;
+    auto file = QFileDialog::getSaveFileName(this, T("Eksportuj…"),
+                                             QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation))
+                                                 .filePath(suggested),
+                                             QStringLiteral("Audio (*.%1)").arg(suffix));
+    if (file.isEmpty())
+        return;
+    if (!file.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        file += QLatin1Char('.') + suffix;
+    QSaveFile out(file);
+    QFile clipSource(info.absoluteFilePath());
+    if (wave.isEmpty() && clipSource.open(QIODevice::ReadOnly)) wave = clipSource.readAll();
+    clipSource.close();
+    const bool ok = !wave.isEmpty() && out.open(QIODevice::WriteOnly) &&
+                    out.write(wave) == wave.size() && out.commit();
+    if (!ok)
+        QMessageBox::warning(this, music ? T("Fragmenty muzyczne") : T("Nagrania lektora"),
+                             QCoreApplication::translate("Main", "Nie można zapisać %1.")
+                                 .arg(QDir::toNativeSeparators(file)));
+}
+
+void MainWindow::importClips(bool music) {
+    commitEdits();
+    if (studio.busy())
+        return;
+    const auto title = music ? T("Fragmenty muzyczne") : T("Nagrania lektora");
+    const auto folder = QFileDialog::getExistingDirectory(this, music ? T("Importuj fragmenty muzyczne…")
+                                                                      : T("Importuj nagrania lektora…"));
+    if (folder.isEmpty())
+        return;
+    const auto result = studio.importClips(folder, music);
+    if (!result.error.isEmpty()) {
+        QMessageBox::warning(this, title, result.error);
+        return;
+    }
+    if (result.imported + result.unchanged == 0) {
+        QMessageBox::information(this, title, T("W tym folderze nie ma plików audio pasujących do pytań projektu."));
+        return;
+    }
+    QMessageBox::information(this, title,
+                             T("Dołączone klipy: %1\nBez zmian: %2\nPliki bez pasującego pytania: %3\nJęzyk pytań: "
+                               "%4\n\nImport można cofnąć.")
+                                 .arg(result.imported)
+                                 .arg(result.unchanged)
+                                 .arg(result.unmatched)
+                                 .arg(studio.packLanguage().toUpper()));
+}
+
 
 void MainWindow::recoverSourceMedia() {
     commitEdits();
