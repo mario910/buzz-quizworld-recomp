@@ -39,7 +39,8 @@ void copy(const QString &src, const QString &dst) {
 QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
-    require(obj.value("apiVersion").toInt() == 1, "unsupported API in " + key);
+    const int api = obj.value("apiVersion").toInt();
+    require(api == 1 || api == 2, "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -81,7 +82,7 @@ QString modFile(const QString &base, const QString &id, const QString &code) {
 }
 struct Mod {
     QJsonObject data;
-    QString id, code;
+    QString id, code, event, entry;
     QStringList deps, types;
     std::shared_ptr<Archive> zip;
     explicit Mod(const QString &path) {
@@ -90,6 +91,14 @@ struct Mod {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
+        if (data.value("apiVersion").toInt() == 2) {
+            require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
+            entry = data["entry"].toString();
+            event = data["event"].toString();
+            require(event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
+            require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
+                        zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
+        }
         deps = strings(data.value("requires"));
         types = strings(data.value("rounds"), false);
         require(
@@ -164,6 +173,18 @@ void publish(const QString &base, const Mod &mod) {
     const auto folder = catalog(base, mod.id);
     save(folder + "/menu.lua",
          mod.zip->entries.contains("menu.lua") ? mod.zip->read("menu.lua") : QByteArray());
+    // Compile extensions independently in the guest. Only publish a callback
+    // after its script has run successfully and returned a function.
+    QByteArray gameplay;
+    if (!mod.entry.isEmpty()) {
+        gameplay = "local api = assert(BuzzGameplay)\n"
+                   "if api.loaded('" + mod.id.toLatin1() + "') then return end\n"
+                   "local function entry(Buzz)\n" + mod.zip->read(mod.entry) +
+                   "\nend\napi.register('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
+                   "', entry(api.context('" + mod.id.toLatin1() + "')))\n";
+        require(gameplay.size() <= 256 * 1024, "gameplay script too large");
+    }
+    save(folder + "/gameplay.lua", gameplay);
     save(folder + "/info", info);
 }
 void installOne(const QString &base, const QString &file) {
@@ -179,7 +200,7 @@ void installOne(const QString &base, const QString &file) {
     // Variants share one menu and activation record. Restore that record
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
-    QStringList indexFiles{"info", "menu.lua"};
+    QStringList indexFiles{"info", "menu.lua", "gameplay.lua"};
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
             copy(folder + "/" + name, tmp.filePath(name));
@@ -263,6 +284,7 @@ void uninstall(const QString &runtime, const QString &id) {
         }
         require(QFile::remove(folder + "/info"), id);
         QFile::remove(folder + "/menu.lua");
+        QFile::remove(folder + "/gameplay.lua");
     } catch (...) {
         for (auto file : moved)
             if (!QFile::rename(tmp.filePath(file), base + "/" + file))

@@ -3,6 +3,7 @@
 #include "frontend_policy.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include "mod_catalog.h"
+#include "gameplay_api.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -382,7 +383,12 @@ struct LuaChunk {
     const char* name;
     uint32_t address = 0;
 };
-std::vector<LuaChunk> menu_hooks;
+constexpr char pie_install[] = "BuzzGameplay.install('pie')";
+constexpr char eliminator_install[] = "BuzzGameplay.install('eliminator')";
+LuaChunk api{gameplay_api, sizeof(gameplay_api)-1, "@buzz-port/gameplay"};
+LuaChunk pie{pie_install, sizeof(pie_install)-1, "@buzz-port/pie"};
+LuaChunk eliminator{eliminator_install, sizeof(eliminator_install)-1, "@buzz-port/eliminator"};
+std::vector<LuaChunk> menu_hooks, gameplay_hooks;
 void load_hook(const std::string& id, const char* file, std::vector<LuaChunk>& hooks) {
     std::ifstream input(buzz_mods::folder(id)/file,std::ios::binary|std::ios::ate);
     const auto size=input.tellg();
@@ -496,6 +502,11 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         const auto n = strlen(stem);
         return !strncmp(leaf, stem, n) && (!leaf[n] || !strcmp(leaf+n, ".clu"));
     };
+    if(!gameplay_hooks.empty()){
+        if(matches("quizsupportcode_piefight") || matches("piefightround") || matches("piefightroundstart"))
+            return Target::pie;
+        if(matches("eliminatorround"))return Target::eliminator;
+    }
     if(matches("menu_callbacks"))return Target::menu;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
     if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
@@ -519,6 +530,12 @@ static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
 void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
     using Target = BuzzFrontendInclude;
     switch(target){
+    case Target::pie:
+    case Target::eliminator:
+        run_policy(original,L,api);
+        for(const auto& hook:gameplay_hooks)run_policy(original,L,hook);
+        run_policy(original,L,target==Target::pie ? pie : eliminator);
+        break;
     case Target::menu:
         if(hide_store)run_policy(original,L,store);
         run_policy(original,L,rounds);
@@ -539,6 +556,7 @@ void buzz_register_frontend_policy(){
     script_memory=0;
     buzz_mods::load();
     menu_hooks.clear();
+    gameplay_hooks.clear();
     // The disc generator rebinds this version guard and the Lua API calls.
     if(vm_read32(0x833098)!=0x6e5980||vm_read32(0x83f008)!=0x12b760){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
@@ -551,10 +569,13 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
         static_assert(sizeof(store_policy) + sizeof(buzzer_test_policy) + sizeof(rounds_policy)
-                      + sizeof(questions_policy) + sizeof(register_plan_policy) + 256 < 65536, "Lua policies and names must fit guest memory");
-        for(const auto& id:buzz_mods::order)load_hook(id,"menu.lua",menu_hooks);
+                      + sizeof(questions_policy) + sizeof(register_plan_policy) + sizeof(gameplay_api) + sizeof(pie_install) + sizeof(eliminator_install) + 256 < 65536, "Lua policies and names must fit guest memory");
+        for(const auto& id:buzz_mods::order){
+            load_hook(id,"menu.lua",menu_hooks);
+            load_hook(id,"gameplay.lua",gameplay_hooks);
+        }
         uint32_t address=script_memory;
-        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions, &registration}){
+        for(auto* chunk : {&store, &buzzer_test, &rounds, &questions, &registration, &api, &pie, &eliminator}){
             chunk->address=address;
             const auto name_size=strlen(chunk->name)+1;
             memcpy(vm_base+address,chunk->source,chunk->length);
