@@ -16,6 +16,17 @@ local function install(round)
     loadApi()
     BuzzGameplay.install(round)
 end
+do
+    local attempts = 0
+    for i=1,3 do
+        if BuzzGameplay.begin('rejected', 'test.event') then attempts = attempts + 1 end
+        if BuzzGameplay.begin('winner', 'test.event') then
+            BuzzGameplay.register('winner', 'test.event', function() return 1 end)
+        end
+        assert(not BuzzGameplay.begin('conflict', 'test.event'))
+    end
+    assert(attempts == 1)
+end
 -- Pie Fight replaces the engine award before the score panels open.
 local players, lives, totals, shown, answered, left, calculated
 function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return players end
