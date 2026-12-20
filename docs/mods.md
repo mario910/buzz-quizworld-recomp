@@ -173,3 +173,24 @@ can replace game tables, so check the current functions before wrapping.
 Guard gameplay changes with AmDoing8PlayerGame(). As with the other events,
 only one provider is accepted. A failed callback is isolated by pcall, but
 any changes made before the error remain in the Lua environment.
+
+## Gameplay API 3
+
+Use a global gameplay manifest with apiVersion 3 and an entry under scripts/.
+An API 2 event is optional when declaring hooks. For example, declare
+`"hooks":[{"kind":"after","target":"AllocatePies"}]` and register it once
+in the entry with `Buzz.hook.after("AllocatePies", function(ctx) Buzz.log(ctx.target) end)`.
+The entry must return its event callback if an event is declared. Registration
+is staged until the entry succeeds. Keep factories free of side effects.
+
+Each detected support, Pie Fight or Eliminator script load rebinds hooks
+to available globals and dotted table fields in that Lua environment.
+Local functions and upvalues are outside this API. Use synchronous hooks.
+Execution phases are before, modifyArgs, around, replace or original,
+modifyReturn, after. Observers receive ctx.target, ctx.args and (after the
+call) ctx.results. Treat these as read-only. Transformers return a new array
+with optional n for trailing nils. An around callback gets (ctx, proceed)
+and can call proceed() once during the callback. Only wrap non-yielding
+functions with around. A failed observer is skipped. A failed replacement
+falls back to the original. Side effects cannot be undone. Buzz.log writes
+to the rounds trace with BUZZ_TRACE_ROUNDS=1. Use trusted mods only.
