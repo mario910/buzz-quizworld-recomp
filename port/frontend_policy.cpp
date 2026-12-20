@@ -94,6 +94,7 @@ end
 -- Registration, menu and gameplay can run in separate Lua environments.
 -- The port consumes @buzz/ messages locally, before file resolution.
 local bridge = IncludeScript
+local tracing = bridge('@buzz/trace') == 1
 local function registerPlan()
     local add = AddGamePlanRounds
     if type(add) ~= 'function' then return end
@@ -228,12 +229,17 @@ local function installQuestionPlans()
         if count and count > 0 and type(SetNumberOfRoundIterations) == 'function' then
             SetNumberOfRoundIterations(count)
         end
-        if flags and flags % GRADUAL ~= defaults(round) % GRADUAL and type(IncludeScript) == 'function' then
+        -- AddRoundType removed the global text restriction, including for non-pack games.
+        if textOnly[round] and not flags then flags = defaults(round) end
+        if flags and (textOnly[round] or flags % GRADUAL ~= KINDS) and type(IncludeScript) == 'function' then
             -- Replace only the next include, of this plan, with the stored plan.
             local includeScript = IncludeScript
             IncludeScript = function(script, ...)
                 IncludeScript = includeScript
-                if script == name then return storePlan(flags) end
+                if script == name then
+                    if tracing then bridge('@buzz/log/plan/' .. round .. '/' .. flags) end
+                    return storePlan(flags)
+                end
                 return includeScript(script, ...)
             end
         end
@@ -258,18 +264,22 @@ local function installAnswerBars()
     bars.PresentAnswers = function(time, style, ...)
         completeReveal()
         local flags, round = M.currentSettings()
+        local function show(duration, mode, ...)
+            if tracing then bridge('@buzz/log/answers/' .. round .. '/' .. tostring(mode)) end
+            return present(duration, mode, ...)
+        end
         if flags then
             local gradual = has(flags, GRADUAL)
             if gradual ~= (gradualRounds[round] == true) then
                 if gradual and style == nil then
                     revealing = true
-                    return present(10, 'RevealText', ...)
+                    return show(10, 'RevealText', ...)
                 elseif not gradual and style == 'RevealText' then
-                    return present(0.5, nil, ...)
+                    return show(0.5, nil, ...)
                 end
             end
         end
-        return present(time, style, ...)
+        return show(time, style, ...)
     end
     for _, name in ipairs({'ShowIncorrectAnswers', 'ObscureIncorrectAnswers', 'WithdrawAnswers',
                            'WithdrawUnShuffledAnswers', 'UnshuffleAnswers'}) do
@@ -299,6 +309,7 @@ if type(BuzzNoRepeat) == 'table' then return BuzzNoRepeat.install() end
 local M = {}
 local bridge = IncludeScript
 BuzzNoRepeat = M
+local tracing = bridge('@buzz/trace') == 1
 
 local function reset()
     bridge('@buzz/reset')
@@ -356,6 +367,7 @@ function M.install()
     end
     M.wrapper = function(...)
         local kind = resourceType()
+        if tracing then bridge('@buzz/log/resource/' .. tostring(kind)) end
         setCurrent(...)
         if fresh() then return end
         for attempt = 1, 12 do
@@ -407,6 +419,7 @@ struct RoundOptions { float flags, count; };
 std::mutex plan_mutex;
 std::map<std::string, RoundOptions> plans;
 std::string active_game;
+bool trace_rounds = false;
 std::set<std::string> asked;
 
 float number(uint32_t slot) {
@@ -425,6 +438,12 @@ void result(uint32_t slot, float value) {
 BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t top) {
     using Target = BuzzFrontendInclude;
     std::lock_guard lock(plan_mutex);
+    if (msg == "trace") {
+        result(base, trace_rounds ? 1 : 0);
+        return Target::one_result;
+    }
+    if (trace_rounds && (msg.compare(0, 4, "log/") == 0 || msg.compare(0, 6, "start/") == 0))
+        fprintf(stderr, "[rounds] %s %s\n", active_game.c_str(), msg.c_str());
     if (msg.compare(0, 4, "add/") == 0 && top == base+24) {
         const float flags = number(base+8), count = number(base+16);
         if (flags >= 1 && flags <= 31 && count >= 0 && count <= 16777216)
@@ -436,6 +455,9 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         asked.clear();
     } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {
         const auto it = plans.find(active_game + "/" + msg.substr(6));
+        if (trace_rounds)
+            fprintf(stderr, "[rounds] %s %s flags=%g count=%g\n", active_game.c_str(), msg.c_str(),
+                    it == plans.end() ? 0 : it->second.flags, it == plans.end() ? 0 : it->second.count);
         result(base, it == plans.end() ? 0 : it->second.flags);
         result(base+8, it == plans.end() ? 0 : it->second.count);
         return Target::two_results;
@@ -504,6 +526,7 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
     }
 }
 void buzz_register_frontend_policy(){
+    trace_rounds = getenv("BUZZ_TRACE_ROUNDS") && option("BUZZ_TRACE_ROUNDS");
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
     // The disc generator rebinds this version guard and the Lua API calls.

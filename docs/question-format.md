@@ -175,8 +175,11 @@ Picture-sheet stream: a CRI Sofdec MPEG-1 system stream, 2048-byte packs (mux ra
 Picture questions: slot = frame index; **frame 0 is a "Missing Picture" placeholder** [C:
 slot 1 decodes to the printing-press photo used by the printing questions].
 Each frame uses four bytes in the index. The stream starts on the next
-2048-byte sector after the index. Studio supports up to 2,279 frames, including
-the placeholder, within its decode budget of 536,870,912 pixels. The Sofdec tags
+2048-byte sector after the index. Studio supports up to 2,278 distinct pictures.
+Studio and the Python builder append five copies of frame 0 after the last
+picture so the player can read ahead when displaying that slot. The frame
+index and stream metadata include this padding. Question slots stay unchanged.
+The decode budget includes five extra 640×368 frames. The Sofdec tags
 use the padding after the count to retain the terminating NUL for four digits.
 
 Movie questions use QAK media type 2, slot 0, and

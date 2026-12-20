@@ -2299,9 +2299,9 @@ class BuilderTest final : public QObject {
         const auto index = u32(sheet, 36, true);
         QCOMPARE(u32(sheet, 40, true), 6144u);
         QCOMPARE(u32(sheet, 44, true), 6144u);
-        QCOMPARE(u32(sheet, 52, true), quint32(pictures + 1));
+        QCOMPARE(u32(sheet, 52, true), quint32(pictures + 1 + 5));
         QCOMPARE(u32(sheet, index, true), 6144u + 3 * 2048u);
-        QCOMPARE(sheet.mid(6144 + 2 * 2048 + 0x68, 5), QByteArray("1025\0", 5));
+        QCOMPARE(sheet.mid(6144 + 2 * 2048 + 0x68, 5), QByteArray("1030\0", 5));
         QVERIFY(u32(sheet, index + pictures * 4, true) < quint32(sheet.size()));
 
         const auto imported = studio::importBuzz(result.path, "en");
@@ -2386,7 +2386,9 @@ class BuilderTest final : public QObject {
         QVERIFY2(10 * std::log10(energy / error) > 15,
                  qPrintable(QString("SNR %1 dB").arg(10 * std::log10(energy / error))));
         const auto sheet = temp.filePath("sheet.sdi");
-        QVERIFY(write(sheet, archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi")));
+        const auto sheetBytes = archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi");
+        QCOMPARE(u32(sheetBytes, 52, true), 7u); // placeholder, one picture, five trailing frames
+        QVERIFY(write(sheet, sheetBytes));
         const auto framePath = temp.filePath("frame.png");
         runMedia(ffmpeg,
                  {"-v", "error", "-y", "-skip_initial_bytes", "2048", "-i", sheet, "-vf",

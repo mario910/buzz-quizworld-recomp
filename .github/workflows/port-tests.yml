@@ -36,6 +36,12 @@ jobs:
           python-version: '3.12'
       - name: Install build tools
         run: python -m pip install cmake==3.31.10 ninja==1.13.0
+      - name: Test embedded round policies with Lua 5.1
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1
+          lua5.1 tests/round_policies.lua
       - name: Configure Windows compiler
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1

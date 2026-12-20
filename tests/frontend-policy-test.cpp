@@ -58,6 +58,7 @@ int main(){
         return buzz_frontend_target_include(0x10000);
     };
     using Target=BuzzFrontendInclude;
+    _putenv_s("BUZZ_TRACE_ROUNDS","");
     _putenv_s("BUZZ_OFFLINE","0");_putenv_s("BUZZ_HIDE_PSN_STORE","0");
     buzz_register_frontend_policy();assert(hooks.empty()&&buzz_frontend_needs_include());
     assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::menu);
@@ -88,6 +89,13 @@ int main(){
         write32(0x20000,0x30000);write32(0x20004,4);
         return select_include(path);
     };
+    assert(message("@buzz/trace")==Target::one_result);
+    assert(vm_read32(0x20000)==0);
+    _putenv_s("BUZZ_TRACE_ROUNDS","1");
+    buzz_register_frontend_policy();
+    assert(message("@buzz/trace")==Target::one_result);
+    assert(vm_read32(0x20000)==0x3f800000);
+    assert(message("@buzz/log/resource/picture")==Target::consumed);
     write32(0x20008,0x41880000);write32(0x2000c,3); // flags 17
     write32(0x20010,0x40400000);write32(0x20014,3); // three questions
     assert(message("@buzz/add/p103PackGame4p/1/FastestFingerFirst",3)==Target::consumed);
@@ -102,6 +110,21 @@ int main(){
     assert(message("@buzz/start/p104PackGame4p")==Target::consumed);
     assert(message("@buzz/round/1/fastestfingerfirst",2)==Target::two_results);
     assert(vm_read32(0x20000)==0&&vm_read32(0x20008)==0);
+    // Both plans have the same first round, with opposite reveal settings.
+    for (const auto* path : {"@buzz/add/p103PackGame4p/1/PointBuilder",
+                             "@buzz/add/p103PackGame8p/1/PointBuilder"}) {
+        write32(0x20008,strstr(path,"4p") ? 0x41900000 : 0x40000000); // picture + gradual, picture
+        write32(0x2000c,3);
+        write32(0x20010,0x3f800000);write32(0x20014,3);
+        assert(message(path,3)==Target::consumed);
+    }
+    for (const auto* path : {"@buzz/start/p103PackGame4p", "@buzz/start/p103PackGame8p",
+                             "@buzz/start/p103PackGame4p"}) {
+        assert(message(path)==Target::consumed);
+        assert(message("@buzz/round/1/pointbuilder",2)==Target::two_results);
+        assert(vm_read32(0x20000)==(strstr(path,"4p") ? 0x41900000 : 0x40000000));
+        assert(vm_read32(0x20008)==0x3f800000);
+    }
     puts("PASS: pack registration, launch, round lookup, duplicate detection and replay reset");
     hooks.clear();write32(0x83f008,0);buzz_register_frontend_policy();assert(hooks.empty()&&!buzz_frontend_needs_include());
     VirtualFree(vm_base,0,MEM_RELEASE);vm_base=nullptr;
