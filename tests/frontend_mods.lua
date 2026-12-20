@@ -51,7 +51,7 @@ function TwoSetsOfDevicesArePluggedIn() return two end
 function EnableTRCBuzzerCheckerWithPausing(on) assert(on);checks=checks+1 end
 function DisablePSButtonToPause() end
 local seq={
-    Begin=function() shown=shown+1 end,
+    Begin=function() BuzzerInstructionSequence.HasStarted=true; shown=shown+1 end,
     DoEightPlayerWarningScreen=function() warnings=warnings+1 end
 }
 seq.End=function() if two then seq.DoEightPlayerWarningScreen() end end
@@ -63,7 +63,32 @@ local function session()
     seq.Begin()
     seq.End()
 end
+-- A second receiver can appear while the basic screen is skipped.
+settings={basic=true,warning=false,first=false}
+two=false
+seq.Begin()
+two=true
+seq.End()
+assert(shown==1 and warnings==1 and checks==0)
+
+-- The 8P warning was never displayed if the second receiver left.
 settings={basic=true,warning=true,first=true}
+seq.Begin()
+two=false
+seq.End()
+assert(not state.two and not state.one)
+two=true
+session()
+assert(warnings==2 and state.two=='seen')
+-- Even with skipping enabled, a new configuration gets its first warning.
+state={one='seen'}
+two=false
+seq.Begin()
+two=true
+seq.End()
+assert(warnings==3 and not state.two)
+state={}
+shown,warnings,checks=0,0,0
 session()
 session()
 assert(shown==1 and warnings==1 and checks==1)
