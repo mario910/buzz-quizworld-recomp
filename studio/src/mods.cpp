@@ -160,6 +160,12 @@ struct Mod {
                         zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
         }
         deps = strings(data.value("requires"));
+        if (data["apiVersion"].toInt() == 3) {
+            require(!strings(data.value("loadAfter")).contains(id), "loadAfter includes self");
+            int priority = data.value("priority").toInt(10001);
+            require(data.value("priority").isUndefined() || (priority >= -10000 && priority <= 10000),
+                    "priority must be an integer in -10000..10000");
+        }
         types = strings(data.value("rounds"), false);
         require(
             !data["name"].toString().trimmed().isEmpty() &&
@@ -236,6 +242,13 @@ void publish(const QString &base, const Mod &mod) {
     // Compile extensions independently in the guest. Only publish a callback
     // after its script has run successfully and returned a function.
     QByteArray gameplay;
+    if (!mod.event.isEmpty())
+        info += "@event " + mod.event.toLatin1() + "\n";
+    if (mod.data["apiVersion"].toInt() == 3) {
+        info += "@priority " + QByteArray::number(mod.data.value("priority").toInt()) + "\n";
+        for (const auto &dep : strings(mod.data.value("loadAfter")))
+            info += "@after " + dep.toLatin1() + "\n";
+    }
     info += mod.patches;
     if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() == 3) {
         QByteArray declarations;

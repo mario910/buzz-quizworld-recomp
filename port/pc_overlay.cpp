@@ -859,6 +859,18 @@ void draw_addons(float ui, ImVec2 p, float width){
     ImGui::SetNextWindowSizeConstraints(ImVec2(360*ui,0),ImVec2(650*ui,500*ui));
     if(!ImGui::BeginPopup("Add-ons"))return;
     ImGui::TextDisabled("Changes apply on restart");
+    if(ImGui::TreeNode("Load order and declared changes")){
+        int index=0;
+        for(const auto& id:buzz_mods::order){
+            const auto& mod=buzz_mods::catalog.at(id);
+            ImGui::TextWrapped("%d. %s (priority %d)",++index,id.c_str(),mod.priority);
+            if(!mod.event.empty())ImGui::BulletText("Event %s",mod.event.c_str());
+            for(const auto& hook:mod.hooks)ImGui::BulletText("%s",hook.c_str());
+            for(const auto& patch:mod.patches)
+                ImGui::TextWrapped("%s %s / %s",patch.op.c_str(),patch.archive.c_str(),patch.target.c_str());
+        }
+        ImGui::TreePop();
+    }
     for(const auto& [id,mod]:buzz_mods::catalog){
         ImGui::PushID(id.c_str());
         const auto root=buzz_mods::folder(id);
