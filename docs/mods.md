@@ -229,3 +229,15 @@ at startup. Required dependents are disabled transitively. ADD-ONS shows
 active order, declared targets, patch operations and reasons for blocks.
 A declaration does not mean the current round has loaded that target.
 API 2 event arbitration still uses the first successfully registered provider.
+
+### Running the API 3 examples together
+
+Build each folder in examples/mods with tools/build_buzzmod.py. Install
+pie-scoring before double-points. Install eight-player-rounds and no-answer
+in either order. Restart the game. The extended rounds mod remaps throw
+positions through modifyArgs on Model.SetPosition. Pie Fight Scoring exposes
+BuzzPie.points, so Double Pie Fight Points can modifyReturn without claiming
+a second pie.scoring event. Only the new award doubles. No Answer handles
+timeouts in Eliminator. To keep the baseline scoring, disable double-points.
+Earlier API 2 archives still run with their existing event contracts.
+Run lua5.1 tests/hooks.lua and lua5.1 tests/gameplay_mods.lua from the root.

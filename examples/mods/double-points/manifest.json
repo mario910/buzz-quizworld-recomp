@@ -1,0 +1,18 @@
+{
+  "id": "buzz.examples.double-points",
+  "name": "Double Pie Fight points",
+  "type": "gameplay",
+  "entry": "scripts/init.lua",
+  "requires": [
+    "buzz.examples.pie-scoring"
+  ],
+  "apiVersion": 3,
+  "version": "1.1.0",
+  "priority": 100,
+  "hooks": [
+    {
+      "kind": "modifyReturn",
+      "target": "BuzzPie.points"
+    }
+  ]
+}

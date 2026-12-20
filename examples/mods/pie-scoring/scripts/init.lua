@@ -8,7 +8,11 @@ local piePoints = {
     [7] = {1000, 830, 660, 490, 330, 160, 0},
     [8] = {1000, 840, 720, 580, 440, 300, 160, 0},
 }
-return function(context)
+BuzzPie = {}
+function BuzzPie.points(context)
     local row = piePoints[context.players]
     if row then return row[context.place] end
+end
+return function(context)
+    return BuzzPie.points(context)
 end
