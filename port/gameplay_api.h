@@ -21,7 +21,7 @@ function M.context(id)
 end
 function M.register(id, event, callback)
     assert(type(callback) == 'function', 'Expected a gameplay callback')
-    if providers[event] then loaded[id] = true; return end
+    if providers[event] then loaded[id] = true; error('Only one provider allowed for '..event) end
     providers[event], loaded[id] = callback, true
 end
 local function request(event, context)
