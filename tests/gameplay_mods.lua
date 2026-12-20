@@ -129,3 +129,31 @@ for i = 1, 4 do
     UpdateLocalContestantStats()
     for c = 1, 4 do assert(lives[c] == 3) end
 end
+
+-- A failure on the last contestant must leave all native awards unchanged.
+BuzzGameplay = nil
+loadApi()
+AllocatePies = original
+function DoPieFightInterface() end
+function TidyUpAtEndOfPieFight() UI_AvatarInterface.ShowScoresGainedSequential() end
+UI_AvatarInterface.ShowScoresGainedSequential = function() end
+BuzzGameplay.register('test', 'pie.scoring', function(ctx)
+    if ctx.contestant == 2 then error('bad callback') end
+    return 100
+end)
+assert(not pcall(BuzzGameplay.register, 'duplicate', 'pie.scoring', function() return 0 end))
+install('pie')
+begin(2)
+SetContestantIterationScore(1, 200)
+SetContestantIterationScore(2, 300)
+TidyUpAtEndOfPieFight()
+assert(totals[1] == 300 and totals[2] == 500 and calculated == 0)
+UpdateLocalContestantStats = stock
+setup(4)
+BuzzGameplay.register('test2', 'eliminator.no_answers', function(ctx)
+    if ctx.contestant == 4 then return 'invalid' end
+    return true
+end)
+install('eliminator')
+UpdateLocalContestantStats()
+for c = 1, 4 do assert(lives[c] == 3) end

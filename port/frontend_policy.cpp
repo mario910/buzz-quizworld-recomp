@@ -505,7 +505,10 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     if(!gameplay_hooks.empty()){
         if(matches("quizsupportcode_piefight") || matches("piefightround") || matches("piefightroundstart"))
             return Target::pie;
-        if(matches("eliminatorround"))return Target::eliminator;
+        // EU 1.02 launches EliminatorRound directly. Its coroutine includes
+        // QuizSupportCode_OverTheEdge after defining the judgement functions.
+        if(matches("quizsupportcode_overtheedge") || matches("eliminatorround"))
+            return Target::eliminator;
     }
     if(matches("menu_callbacks"))return Target::menu;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
