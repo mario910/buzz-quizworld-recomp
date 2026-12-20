@@ -159,6 +159,25 @@ void sessions(unsigned players) {
     assert(phones.reserved_mask()==0);
 }
 
+void keyboard_menu(unsigned players) {
+    config.players=players;
+    const auto key=buzz_input::bits(2,1);
+    route_keyboard(key,100);
+    assert(router.sample(100)==1); // Menu navigation still reaches P1.
+    const auto held=players==8 ? key : 0;
+    route_keyboard(held,150);
+    report(0,1,200); report(0,15,500);
+    route_keyboard(held,600);
+    report(0,1,800); report(0,15,1100);
+    assert(join_open(1100));
+    route_keyboard(held,1200);
+    assert(key_player[2]==-1&&claimed_slots()==0);
+    assert(reserve_phone_slot(0,false,1250));
+    route_keyboard(0,1300);
+    route_keyboard(key,1400); // A fresh press on the player screen can still join.
+    assert(key_player[2]==1);
+}
+
 void early_p1(unsigned players) {
     config.players=players;
     report(0,0,100); report(0,15,400);
@@ -225,18 +244,20 @@ void abandoned_handsets() {
     config.players=4;
     physical_connected[0]=true;
     report(0,0,100); report(0,15,400);
+    route_keyboard(1,450); route_keyboard(0,460);
     physical_held[0]=1;
     route_physical(0,true,500);
     physical_held[0]=0;
     route_physical(0,true,510);
     // The first flash expired. A second tap belongs to a disconnected receiver.
-    report(0,0,3000); report(0,15,3300);
+    report(0,1,3000); report(0,15,3300);
     assert(pending_handsets==0);
     physical_held[0]=1u<<5;
     route_physical(0,true,3400);
     buzz_input_physical_state(0,0,false);
     physical_connected[0]=true;
-    report(0,0,3600); report(0,15,3900);
+    report(0,1,3600); report(0,15,3900);
+    assert(key_player[0]==-1); // The earlier flash cannot bind a menu tap to P1.
     assert(reserve_phone_slot(0,false,3900));
     assert(reserve_phone_slot(1,false,3900));
 }
@@ -262,6 +283,7 @@ int main(int argc,char** argv) {
     else if(scenario=="sessions")sessions(players);
     else if(scenario=="early-handset")early_handset(players);
     else if(scenario=="early-p1")early_p1(players);
+    else if(scenario=="keyboard-menu")keyboard_menu(players);
     else if(scenario=="abandoned-handsets"&&players==4)abandoned_handsets();
     else if(scenario=="early-bank"&&players==8)early_bank();
     else if(scenario=="late-bank"&&players==8)late_bank();

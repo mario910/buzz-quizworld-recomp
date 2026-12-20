@@ -26,7 +26,7 @@ namespace {
 std::mutex input_mutex;
 buzz_input::Config config=buzz_input::defaults();
 buzz_input::Router router;
-uint64_t keyboard_held=0;
+uint64_t keyboard_held=0,previous_keyboard=0;
 uint64_t touch_held=0;
 #ifdef _WIN32
 using GetState=DWORD(WINAPI*)(DWORD,XINPUT_STATE*);
@@ -233,7 +233,10 @@ uint32_t observe_join_lights(unsigned receiver,uint8_t mask,uint64_t now,bool& r
     if(receiver>=config.players/4)return 0;
     const auto release=join_was_open&&!join_open(now) ? close_join(now,restored_only) : 0;
     // Discard taps from an isolated flash before recording the next cycle.
-    if(!blinking(now))pending_handsets=0;
+    if(!blinking(now)){
+        pending_handsets=0;
+        if(unjoined_last>=0&&unjoined_last<int(key_player.size()))unjoined_last=-1;
+    }
     join_watch[receiver].lights(mask,now);
     return release ? release : close_join(now,restored_only);
 }
@@ -281,14 +284,18 @@ void route_physical(unsigned receiver,bool active,uint64_t now) {
 // set is its own device and joins like a pad.
 void route_keyboard(uint64_t raw,uint64_t now){
     const bool open=join_open(now);
+    // Holding a menu key through the first blink must not become a join press.
+    const auto pressed=raw & ~previous_keyboard;
+    previous_keyboard=raw;
     uint64_t mapped=0;
     for(unsigned s=0;s<config.players&&s<key_player.size();++s){
         const uint8_t buttons=uint8_t((raw>>(s*5))&31);
-        if(key_player[s]<0&&buttons&&may_claim(now)&&!menu_captured){
+        const bool fresh=!menu_captured&&(pressed&buzz_input::bits(s,31));
+        if(key_player[s]<0&&fresh&&may_claim(now)){
             key_player[s]=claim_place(now);
             if(key_player[s]>=0){fprintf(stderr,"[input] keyboard set %u joined -> P%d\n",s+1,key_player[s]+1);}
         }
-        const int target=key_player[s]>=0?key_player[s]:unjoined_target(int(s),buttons!=0,open,now);
+        const int target=key_player[s]>=0?key_player[s]:unjoined_target(int(s),fresh&&blinking(now),open,now);
         if(target>=0&&buttons)mapped|=buzz_input::bits(unsigned(target),buttons);
     }
     router.state(buzz_input::keyboard,menu_gates[buzz_input::keyboard].filter(mapped),now);
@@ -453,7 +460,7 @@ bool buzz_input_reconfigure(const std::string& text,std::string& error){
 }
 void buzz_input_key(uint32_t key,int down){
     std::lock_guard lock(input_mutex);
-    if(!key){keyboard_held=0;router.release(buzz_input::keyboard,true);return;}
+    if(!key){keyboard_held=previous_keyboard=0;router.release(buzz_input::keyboard,true);return;}
     for(unsigned p=0;p<config.players;++p)for(unsigned b=0;b<5;++b)
         if(config.keys[p][b]&&config.keys[p][b]==key){const auto bit=buzz_input::bits(p,uint8_t(1u<<b));
             if(down)keyboard_held|=bit;else keyboard_held&=~bit;}
