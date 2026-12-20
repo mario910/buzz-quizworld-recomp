@@ -157,7 +157,7 @@ int main(int argc, char **argv) {
     if (args.contains("--show-categories")) // After --open has loaded the project.
         QTimer::singleShot(600, &window, [&window] { window.openPackCategories(); });
     if (args.contains("--show-build"))
-        window.openBuild();
+        window.openExportDialog();
     const int shot = args.indexOf("--screenshot");
     if (args.contains("--smoke") || (shot >= 0 && shot + 1 < args.size()))
         QTimer::singleShot(1200, &app, [&] {

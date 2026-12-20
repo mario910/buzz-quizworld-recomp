@@ -683,7 +683,7 @@ class UiTest final : public QObject {
         QVERIFY(QFileInfo::exists(previousPack));
         controller.select(document.questions.first().id);
         controller.updateCurrent({{"question", ""}});
-        window.openBuild();
+        window.openExportDialog();
         dialog = find<QDialog>(window, "buildPackDialog");
         QVERIFY(dialog && dialog->isVisible());
         readiness = find<QLabel>(*dialog, "buildReadiness");
@@ -722,7 +722,7 @@ class UiTest final : public QObject {
         window.resize(1120, 760);
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
-        window.openBuild();
+        window.openExportDialog();
         auto *build = find<QDialog>(window, "buildPackDialog");
         QVERIFY(build && build->isVisible());
         const auto templatePath = QFINDTESTDATA("fixtures/build-template.pak");
@@ -1101,7 +1101,7 @@ class UiTest final : public QObject {
         QTRY_COMPARE(find<QPushButton>(window, "openLibraryButton")->text(), QString("Open"));
         const auto runtime = temp.filePath("runtime");
         QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
-        window.openBuild();
+        window.openExportDialog();
         QTRY_VERIFY((dialog = find<QDialog>(window, "buildPackDialog")) && dialog->isVisible());
         find<QLineEdit>(window, "buildTemplatePath")->setText(QFINDTESTDATA("fixtures/build-template.pak"));
         find<QLineEdit>(window, "buildOutputPath")->setText(temp.filePath("packs"));
@@ -1143,7 +1143,7 @@ class UiTest final : public QObject {
 
         // The warning follows the selected installation target and pack number.
         window.resize(1120, 760);
-        window.openBuild();
+        window.openExportDialog();
         QTRY_VERIFY((dialog = find<QDialog>(window, "buildPackDialog")) && dialog->isVisible());
         auto *warning = find<QLabel>(*dialog, "buildInstallWarning");
         QVERIFY(warning && !warning->isVisible());

@@ -38,7 +38,7 @@ class MainWindow final : public QMainWindow {
     // Mod host-voice: BuzzToolkit host voice (tab 1: pronunciation) and the open question's pronunciation.
     Q_INVOKABLE void openHostVoice(int initialTab = 0);
     Q_INVOKABLE void openQuestionPronounce();
-    Q_INVOKABLE void openBuild();
+    Q_INVOKABLE void openExportDialog();
     Q_INVOKABLE void openTts();
     void openOmniVoice();
     Q_INVOKABLE void openProjectLanguages();
@@ -57,7 +57,7 @@ class MainWindow final : public QMainWindow {
     QPushButton *speechExport = nullptr, *musicAdd = nullptr, *musicExport = nullptr, *musicRemove = nullptr;
   private:
     bool advancedStudio = false;
-    void startBuild();
+    void openBuild();
     void editRounds(bool beforeBuild);
     class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;

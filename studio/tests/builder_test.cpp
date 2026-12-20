@@ -1,10 +1,10 @@
-#include "ps3_pkg_export.h"
-#include <QScopeGuard>
 #include "buzz_import.h"
 #include "kip_import.h"
 #include "legacy_import.h"
 #include "pack_builder.h"
 #include "pack_media.h"
+#include "ps3_pkg_export.h"
+#include <QScopeGuard>
 #include "ps3_source.h"
 #include "source_movie.h"
 #include "project_media.h"
@@ -240,6 +240,27 @@ class BuilderTest final : public QObject {
     }
 
   private slots:
+    void xtsMatchesReferenceVectors() {
+        // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.
+        QCOMPARE(studio::ps4::xtsDecrypt(
+                     QByteArray::fromHex("c454185e6a16936e39334038acef838bfb186fff7480adc4289382ecd6d394f0"),
+                     QByteArray(16, '\x11'), QByteArray(16, '\x22'), 0x3333333333ull),
+                 QByteArray(32, '\x44'));
+        QByteArray key1, key2, plain;
+        for (int i = 0; i < 16; ++i) {
+            key1 += char(i);
+            key2 += char(16 + i);
+        }
+        for (int i = 0; i < 128; ++i)
+            plain += char(i);
+        QCOMPARE(studio::ps4::xtsDecrypt(
+                     QByteArray::fromHex("978ed82d1e4d10523642ba6fe755165cf5e55da991a81cdfed812846d9ac06c9004f52ced1f356bd"
+                                         "0c7323ff0663379c872544e2fb3a56bfb39b033cddff57ef5f33a824b52686695f2d4da6eca972"
+                                         "b058a44ee8555b9b358739b9f4662634b00eecd3b0076944d87cbbd773c9c95a517489459d0190"
+                                         "0e2c9b0eedbbb4f66181"),
+                     key1, key2, 0x0123456789abcdefull),
+                 plain);
+    }
     void combineModData() {
         QTemporaryDir tmp;
         QStringList folders;
@@ -284,27 +305,6 @@ class BuilderTest final : public QObject {
         const auto only = studio::buildPack(req);
         QVERIFY2(only.ok(), qPrintable(only.error));
         QVERIFY(only.path.isEmpty() && QFileInfo::exists(only.pkgPath));
-    }
-    void xtsMatchesReferenceVectors() {
-        // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.
-        QCOMPARE(studio::ps4::xtsDecrypt(
-                     QByteArray::fromHex("c454185e6a16936e39334038acef838bfb186fff7480adc4289382ecd6d394f0"),
-                     QByteArray(16, '\x11'), QByteArray(16, '\x22'), 0x3333333333ull),
-                 QByteArray(32, '\x44'));
-        QByteArray key1, key2, plain;
-        for (int i = 0; i < 16; ++i) {
-            key1 += char(i);
-            key2 += char(16 + i);
-        }
-        for (int i = 0; i < 128; ++i)
-            plain += char(i);
-        QCOMPARE(studio::ps4::xtsDecrypt(
-                     QByteArray::fromHex("978ed82d1e4d10523642ba6fe755165cf5e55da991a81cdfed812846d9ac06c9004f52ced1f356bd"
-                                         "0c7323ff0663379c872544e2fb3a56bfb39b033cddff57ef5f33a824b52686695f2d4da6eca972"
-                                         "b058a44ee8555b9b358739b9f4662634b00eecd3b0076944d87cbbd773c9c95a517489459d0190"
-                                         "0e2c9b0eedbbb4f66181"),
-                     key1, key2, 0x0123456789abcdefull),
-                 plain);
     }
     void readsPfsDirectoriesAndCompressedFiles() {
         // Unsigned, unencrypted PFS (block size 0x1000): root -> uroot -> plain and PFSC files.

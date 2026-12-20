@@ -1,3 +1,6 @@
+#include "main_window.h"
+#include "controller.h"
+#include "import_wizard.h"
 #include "host_voice_dialog.h"
 #include "pronounce_dialog.h"
 #include "ps3_pkg_export.h"
@@ -5,9 +8,6 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include "pack_media.h"
-#include "main_window.h"
-#include "controller.h"
-#include "import_wizard.h"
 #include "languages.h"
 #include "localization.h"
 #include "media_preview.h"
@@ -479,7 +479,7 @@ MainWindow::MainWindow(StudioController &studioController, Localization &localiz
         const bool openBuilder = buildAfterMediaRecovery;
         buildAfterMediaRecovery = false;
         if (openBuilder)
-            openBuild();
+            openExportDialog();
     });
     connect(&studio, &StudioController::projectReplaced, this, [this] { mediaRecoveryErrors.clear(); });
     connect(&studio, &StudioController::errorOccurred, this, [this](const QString &message) {
@@ -643,10 +643,10 @@ QWidget *MainWindow::buildHeader() {
         "QPushButton{background:#ffcf63;color:#271b23;border:2px solid #ffcf63;font-weight:bold;padding:4px 20px;}"
         "QPushButton:hover{background:#ffe298;}QPushButton:disabled{background:#2c2b42;color:#a09ab3;"
         "border-color:#46445e;}");
-    connect(buildButton, &QPushButton::clicked, this, &MainWindow::startBuild);
+    connect(buildButton, &QPushButton::clicked, this, &MainWindow::openBuild);
     auto *more = button(QStringLiteral("···"));
     auto *menu = new QMenu(more);
-    auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::startBuild);
+    auto *buildItem = menu->addAction(T("Zbuduj paczkę .edat…"), this, &MainWindow::openBuild);
     menu->addAction(P("Zarządzaj zainstalowanymi paczkami…"), this, &MainWindow::openInstalledPacks)
         ->setObjectName("manageInstalledPacks");
     menu->addAction(T("Zainstaluj paczkę .edat…"), this, [this] {
@@ -1837,7 +1837,7 @@ void MainWindow::openImportWizard(const QString &sourcePath, bool preferAppend) 
         }
         studio.recoverSourceMedia(language, true);
     });
-    connect(wizard, &ImportWizard::buildPackRequested, this, &MainWindow::openBuild);
+    connect(wizard, &ImportWizard::buildPackRequested, this, &MainWindow::openExportDialog);
     showDialog(wizard);
 }
 
@@ -2183,7 +2183,7 @@ QWidget *MainWindow::buildReviewControls() {
     heading->addWidget(buildReviewTitle, 1);
     auto *back = button(P("Wróć do budowania"));
     back->setObjectName("resumeBuildAfterReview");
-    connect(back, &QPushButton::clicked, this, &MainWindow::openBuild);
+    connect(back, &QPushButton::clicked, this, &MainWindow::openExportDialog);
     heading->addWidget(back);
     column->addLayout(heading);
     buildReviewReason = label({}, "buildReviewReason");
@@ -2295,7 +2295,7 @@ void MainWindow::showBuildIssues(const QVector<studio::BuildQuestionIssue> &ques
     connect(buttons, &QDialogButtonBox::accepted, dialog, open);
     connect(list, &QListWidget::itemActivated, dialog, open);
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    connect(dialog, &QDialog::rejected, this, &MainWindow::openBuild);
+    connect(dialog, &QDialog::rejected, this, &MainWindow::openExportDialog);
     list->setCurrentRow(0);
     showDialog(dialog);
     list->setFocus();
@@ -2799,13 +2799,6 @@ void MainWindow::openPackCategories() {
     showDialog(dialog);
 }
 
-void MainWindow::startBuild() {
-    if (advancedStudio)
-        openBuild();
-    else
-        editRounds(true);
-}
-
 void MainWindow::openRoundPlans() {
     editRounds(false);
 }
@@ -3019,7 +3012,7 @@ void MainWindow::editRounds(bool beforeBuild) {
         studio.setRoundPlans(*plans);
         dialog->accept();
         if (beforeBuild)
-            QTimer::singleShot(0, this, &MainWindow::openBuild);
+            QTimer::singleShot(0, this, &MainWindow::openExportDialog);
     });
     for (auto *button : {add, remove, up, down, reset})
         button->setAutoDefault(false);
@@ -3520,6 +3513,13 @@ void MainWindow::openTts() {
 }
 
 void MainWindow::openBuild() {
+    if (advancedStudio)
+        openExportDialog();
+    else
+        editRounds(true);
+}
+
+void MainWindow::openExportDialog() {
     commitEdits();
     if (studio.busy() || studio.languageCount() == 0)
         return;
