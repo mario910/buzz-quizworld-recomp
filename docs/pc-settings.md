@@ -25,6 +25,32 @@ button hints on the answers (on/off); advanced input options, bindings (keyboard
 sets and the one gamepad layout) and paired phones use short subpages with a
 Back option. Settings are applied and saved exactly as before.
 
+### Studio profile
+
+On supported desktop builds, select **Graphics → Studio profile**.
+
+| Profile | Floor reflections | Bloom | Extra audience lighting |
+|---|---|---|---|
+| Performance | Backdrop only | Off | Off |
+| Balanced | Backdrop only | On | Off |
+| Quality | Full | On | On |
+
+Auto starts at Quality or the last measured choice. It targets the selected
+frame limit (60 when uncapped). After player selection it allows three seconds
+to warm up, then steps down one level after three consecutive two-second
+windows below 92% of target or with over 10% of frames above 125% of budget.
+It keeps monitoring heavier scenes. Open menus, gaps and long stalls reset
+the measurement. The menu shows the current choice next to Auto.
+
+Vulkan and D3D12 store the latest choice for each player count in
+`studio-auto-N.cache` in the runtime directory. A device key, output size,
+render size or target change triggers a new measurement. To retest from
+Quality, close the game and remove that cache. Metal measures each launch.
+Individual switches select Custom and take precedence over Auto, including
+old saved settings. Select a profile again to leave Custom.
+
+### Controls
+
 Open with **Escape / controller START**. On macOS, Metal supports window size,
 internal resolution and AMD FSR 1. Internal resolution applies after restarting,
 and FSR runs when the output is larger than the rendered frame.

@@ -30,6 +30,7 @@ function IncludeScript(path, flags, count)
     local action, key = path:match("^@buzz/(%a+)/?(.*)$")
     if action == "add" then plans[key] = {flags, count}
     elseif action == "start" then active, asked = key, {}
+    elseif action == "gameplay" then return
     elseif action == "reset" then asked = {}
     elseif action == "round" then return unpack(plans[active .. "/" .. key] or {0, 0})
     elseif action == "seen" then

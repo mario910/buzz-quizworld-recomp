@@ -70,6 +70,30 @@ int main(int argc, char** argv)
         if (index != 84) assert(!buzz::skip_audience_light(program, records, index));
         if (index != 134 && index != 163) assert(!buzz::skip_studio_effect(program, records, index));
     }
+    for (unsigned row : {103u,131u})
+        write_words(records+row*16,{row==103?0x19u:0x1au,0x4746585f,0x52454e44,0x45525245,
+                                    0x464c4543,0x54494f4e,0x53000000});
+    write_words(records+133*16,{0x18});
+    write_words(records+145*16,{0x17,103});
+    write_words(records+106*16,{13,0x1000});
+    write_words(records+107*16,{13,0x2000});
+    write_words(records+117*16,{14,0x1000});
+    for (unsigned row : {120u,123u,126u}) write_words(records+row*16,{14,0x2000});
+    for (auto profile : {buzz::StudioProfile::performance,buzz::StudioProfile::balanced,buzz::StudioProfile::quality}) {
+        buzz::active_studio_effects().store(buzz::profile_effects(profile));
+        assert(!buzz::skip_studio_effect(program,records,134));
+        assert(buzz::skip_studio_effect(program,records,163)==(profile==buzz::StudioProfile::performance));
+        for(unsigned row=0;row<198;++row) {
+            const bool simple=profile!=buzz::StudioProfile::quality;
+            const bool reflected=row==117||row==120||row==123||row==126;
+            assert(buzz::skip_reflected_layer(program,records,row)==(simple&&reflected));
+        }
+    }
+    buzz::active_studio_effects().store(buzz::profile_effects(buzz::StudioProfile::performance));
+    auto simple=[&]{return buzz::skip_reflected_layer(program,records,117);};
+    check_mutations(records+103*16,7,simple);
+    check_mutations(records+131*16,7,simple);
+    for(unsigned row : {106u,107u,117u,120u,123u,126u,145u})check_mutations(records+row*16,2,simple);
     for (unsigned mask = 0; mask <= buzz::all_studio_effects; ++mask) {
         buzz::active_studio_effects().store(mask);
         assert(buzz::skip_studio_effect(program, records, 134) == !(mask & buzz::floor_reflections));

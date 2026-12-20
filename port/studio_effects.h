@@ -29,6 +29,29 @@ inline bool skip_studio_effect(uint32_t program, uint32_t records, uint32_t inde
            vm_read32(command + 12) == 1 && vm_read32(command + extent * 16) == 0x18;
 }
 
+// Omit the four geometry draws for animated layers in the reflection
+// subroutine. Keep the backdrop, target setup, blur and main scene intact.
+inline bool skip_reflected_layer(uint32_t program, uint32_t records, uint32_t index)
+{
+    if ((index != 117 && index != 120 && index != 123 && index != 126) ||
+        !(active_studio_effects().load(std::memory_order_relaxed) & simple_reflections) ||
+        !is_studio_program(program, records)) return false;
+    const auto word = [records](unsigned row, unsigned offset = 0) {
+        return vm_read32(records + row * 16 + offset);
+    };
+    const auto marker = [&](unsigned row, uint32_t opcode) {
+        return word(row) == opcode && word(row, 4) == 0x4746585f && word(row, 8) == 0x52454e44 &&
+               word(row, 12) == 0x45525245 && word(row + 1) == 0x464c4543 && word(row + 1, 4) == 0x54494f4e &&
+               word(row + 1, 8) == 0x53000000;
+    };
+    const auto layer = word(107, 4);
+    return marker(103, 0x19) && marker(131, 0x1a) && word(133) == 0x18 &&
+           word(145) == 0x17 && word(145, 4) == 103 && word(107) == 0x0d &&
+           word(106) == 0x0d && word(106, 4) && word(117) == 14 && word(117, 4) == word(106, 4) &&
+           layer && word(120) == 14 && word(123) == 14 && word(126) == 14 &&
+           word(120, 4) == layer && word(123, 4) == layer && word(126, 4) == layer;
+}
+
 inline bool is_audience_light_marker(uint32_t marker, uint32_t opcode)
 {
     return vm_read32(marker) == opcode && vm_read32(marker + 4) == 0x4746585f &&

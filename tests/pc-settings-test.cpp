@@ -46,7 +46,7 @@ int main() {
         menu.navigate(buzzer_menu_action(8));check(menu.tabs_focused());
         std::array<bool,row_settings_count> reachable{};
         for(int tab=0;tab<menu.tab_count();++tab){
-            menu.set_tab(MenuTab(tab));check(menu.option_rows()<=6&&menu.rows()<=9);
+            menu.set_tab(MenuTab(tab));check(menu.option_rows()<=7&&menu.rows()<=10);
             menu.navigate(buzzer_menu_action(1));
             for(int row=0;row<menu.rows();++row){
                 check(!menu.tabs_focused()&&menu.selection()==row);
@@ -130,10 +130,38 @@ int main() {
             auto cap=p;cap.fps_limit=limit;check(parse(serialize(cap),decoded,error)&&decoded==cap);
             State live;check(live.apply(cap).restart==no_restart&&live.active().fps_limit==limit);
         }
-        for(unsigned mask=0;mask<8;++mask){
+        using Profile=buzz::StudioProfile;
+        for(auto profile:{Profile::automatic,Profile::performance,Profile::balanced,Profile::quality}){
+            Preferences studio;studio.studio_profile=profile;
+            Preferences read;check(parse(serialize(studio),read,error)&&read==studio);
+            State live;check(live.apply(read).restart==no_restart&&live.active()==read);
+        }
+        check(!parse("version=1\nstudio_profile=quality",decoded,error));
+        check(!parse("version=2\nstudio_profile=fast",decoded,error));
+        check(!parse("version=2\nstudio_profile=quality\nstudio_effects=1",decoded,error));
+        for(unsigned mask=0;mask<16;++mask){
+            if(mask>=8 && !(mask&1))continue;
             Preferences studio;studio.studio_effects=mask;
             Preferences read;check(parse(serialize(studio),read,error)&&read==studio);
             State live;auto change=live.apply(read);check(change.accepted&&change.restart==no_restart&&live.active()==read);
+        }
+        for(unsigned target:{30u,60u}){
+            StudioCalibration auto_mode;
+            auto_mode.target=target;
+            uint64_t t=10,frame=0;
+            auto run=[&](unsigned dt,unsigned count,bool playing=true){
+                for(unsigned i=0;i<count;++i)auto_mode.sample(t+=dt,++frame,playing);
+            };
+            run(50,300,false);
+            check(!auto_mode.confirmed);
+            run(50,130); // warmup and a transient slowdown
+            run(500,1);
+            run(target==30?33:17,650);
+            check(auto_mode.confirmed&&auto_mode.choice==Profile::quality);
+            run(50,130);
+            check(auto_mode.choice==Profile::balanced);
+            run(50,190);
+            check(auto_mode.choice==Profile::performance);
         }
         {Preferences hud;hud.performance_overlay=true;
          check(parse(serialize(hud),decoded,error)&&decoded==hud);

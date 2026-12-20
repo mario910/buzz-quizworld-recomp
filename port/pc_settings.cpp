@@ -12,12 +12,12 @@ bool operator==(const Preferences& a,const Preferences& b) {
         a.window_width==b.window_width && a.window_height==b.window_height && a.render_scale==b.render_scale &&
         a.upscaler==b.upscaler && a.fsr_sharpness==b.fsr_sharpness && a.aspect_ratio==b.aspect_ratio &&
         a.texture_replace==b.texture_replace && a.texture_dump==b.texture_dump &&
-        a.texture_auto_upscale==b.texture_auto_upscale && a.performance_overlay==b.performance_overlay && a.studio_effects==b.studio_effects && a.button_hints==b.button_hints;
+        a.texture_auto_upscale==b.texture_auto_upscale && a.performance_overlay==b.performance_overlay && a.studio_profile==b.studio_profile && a.studio_effects==b.studio_effects && a.button_hints==b.button_hints;
 }
 namespace {
 // Keys a version-1 file may not carry, and the startup fallback drops.
 constexpr const char* v2_keys[]={"window_width","window_height","render_scale","upscale_filter","fsr_sharpness",
-                                 "texture_replace","texture_dump","texture_auto_upscale","performance_overlay","studio_effects","button_hints",
+                                 "texture_replace","texture_dump","texture_auto_upscale","performance_overlay","studio_effects","studio_profile","button_hints",
                                  "aspect_ratio"};
 bool is_v2_key(const std::string& key){for(const char* k:v2_keys)if(key==k)return true;return false;}
 }
@@ -33,7 +33,8 @@ bool validate(const Preferences& p,std::string& error) {
     else if(!valid_window_size(p.window_width,p.window_height))error="Window size must be 640x360 to 7680x7680, or 0x0 for the default";
     else if(p.render_scale<min_render_scale||p.render_scale>max_render_scale)error="Internal resolution must be 100-300 percent";
     else if(p.upscaler!=Upscaler::bilinear&&p.upscaler!=Upscaler::fsr1)error="Invalid upscaling filter";
-    else if(p.studio_effects && *p.studio_effects > buzz::all_studio_effects)error="Invalid studio effects";
+    else if(p.studio_profile> buzz::StudioProfile::quality || (p.studio_effects && p.studio_profile!=buzz::StudioProfile::automatic))error="Invalid studio profile";
+    else if(p.studio_effects && !buzz::valid_studio_effects(*p.studio_effects))error="Invalid studio effects";
     else if(p.fsr_sharpness>100)error="FSR sharpness must be 0-100";
     else if(p.aspect_ratio!=AspectRatio::wide16x9&&p.aspect_ratio!=AspectRatio::ultrawide21x9&&p.aspect_ratio!=AspectRatio::super32x9)error="Aspect ratio must be 16:9, 21:9 or 32:9";
     else {error.clear();return true;}
@@ -46,7 +47,7 @@ std::string serialize(const Preferences& p) {
     // Version 2 only adds display and texture pack keys. Defaults keep writing
     // the exact version-1 file, so older builds sharing it still load it.
     const bool display=p.window_width||p.window_height||p.render_scale!=100||p.upscaler!=Upscaler::bilinear||p.fsr_sharpness!=80||
-                       !p.texture_replace||p.texture_dump||p.texture_auto_upscale||p.performance_overlay||p.studio_effects.has_value()||!p.button_hints||
+                       !p.texture_replace||p.texture_dump||p.texture_auto_upscale||p.performance_overlay||p.studio_effects.has_value()||p.studio_profile!=buzz::StudioProfile::automatic||!p.button_hints||
                        p.aspect_ratio!=AspectRatio::wide16x9;
     s<<"# Buzz PC preferences v"<<(display?2:1)<<". Restart-only options are not live switches.\n"
       <<"version="<<(display?2:1)<<"\nvolume="<<p.volume_percent<<"\nfps_limit="<<p.fps_limit
@@ -56,6 +57,7 @@ std::string serialize(const Preferences& p) {
                 <<"\nupscale_filter="<<(p.upscaler==Upscaler::fsr1?"fsr1":"bilinear")<<"\nfsr_sharpness="<<p.fsr_sharpness
                 <<"\ntexture_replace="<<p.texture_replace<<"\ntexture_dump="<<p.texture_dump
                 <<"\ntexture_auto_upscale="<<p.texture_auto_upscale<<'\n';
+    if(p.studio_profile!=buzz::StudioProfile::automatic)s<<"studio_profile="<<buzz::profile_name(p.studio_profile)<<'\n';
     if(p.studio_effects)s<<"studio_effects="<<*p.studio_effects<<'\n';
     if(p.performance_overlay)s<<"performance_overlay=1\n";
     if(!p.button_hints)s<<"button_hints=0\n";
@@ -87,7 +89,14 @@ bool parse(const std::string& text,Preferences& output,std::string& error) {
         }
         else if(key=="renderer") {if(value=="auto")p.renderer=Renderer::automatic;else if(value=="d3d12")p.renderer=Renderer::d3d12;else if(value=="vulkan")p.renderer=Renderer::vulkan;else return fail();}
         else if(key=="phone_buzzers") {if(value!="0"&&value!="1")return fail();p.phone_buzzers=value=="1";}
-        else if(key=="studio_effects") {if(!number()||n>buzz::all_studio_effects)return fail();p.studio_effects=n;}
+        else if(key=="studio_profile") {
+            using P=buzz::StudioProfile;
+            if(value=="performance")p.studio_profile=P::performance;
+            else if(value=="balanced")p.studio_profile=P::balanced;
+            else if(value=="quality")p.studio_profile=P::quality;
+            else if(value!="auto")return fail();
+        }
+        else if(key=="studio_effects") {if(!number()||!buzz::valid_studio_effects(n))return fail();p.studio_effects=n;}
         else if(key=="performance_overlay") {if(value!="0"&&value!="1")return fail();p.performance_overlay=value=="1";}
         else if(key=="button_hints") {if(value!="0"&&value!="1")return fail();p.button_hints=value=="1";}
         else if(key=="phone_port") {if(!number()||n<1024||n>65535)return fail();p.phone_port=n;}
@@ -139,6 +148,7 @@ Change State::apply(const Preferences& p) {
     active_.phone_buzzers=p.phone_buzzers;active_.phone_port=p.phone_port;
     active_.window_width=p.window_width;active_.window_height=p.window_height;
     active_.upscaler=p.upscaler;active_.fsr_sharpness=p.fsr_sharpness;
+    active_.studio_profile=p.studio_profile;
     active_.studio_effects=p.studio_effects;
     active_.performance_overlay=p.performance_overlay;
     active_.button_hints=p.button_hints;

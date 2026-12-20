@@ -217,8 +217,9 @@ animation job I/O and a bounded sample of audio states. Disable these checks
 before timing gameplay.
 
 On a reviewed 1.00 or 1.02 studio dispatcher the Mac build shows the same floor
-reflection, bloom and audience lighting switches as Windows. The balanced
-preset skips those extra passes. Existing saved settings take priority.
+reflection, bloom and audience lighting switches as Windows. The desktop [studio profiles](pc-settings.md#studio-profile) default to Auto.
+Simple reflections keep the backdrop and omit four reflected geometry layers
+only when the command sequence matches. Existing saved switches take priority.
 For a full-effects comparison with no saved studio override, set
 `BUZZ_STUDIO_DETAIL=full`. An unrecognized dispatcher keeps the original
 commands and hides the switches.

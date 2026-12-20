@@ -67,8 +67,9 @@ def generate_studio(source_dir, out_dir, completion=None):
             vm_write32(ctx->gpr[1] + 0x94, ctx->gpr[8]);
             goto loc_{loop:08X};
         }}
-        if (ctx->ctr == 0x{audience:08X}u && ctx->gpr[9] == 11 * 4 &&
-            buzz::skip_audience_light(ctx->gpr[28], ctx->gpr[29], ctx->gpr[8])) {{
+        if ((ctx->gpr[9] == 10 * 4 && buzz::skip_reflected_layer(ctx->gpr[28], ctx->gpr[29], ctx->gpr[8])) ||
+            (ctx->ctr == 0x{audience:08X}u && ctx->gpr[9] == 11 * 4 &&
+             buzz::skip_audience_light(ctx->gpr[28], ctx->gpr[29], ctx->gpr[8]))) {{
             ++ctx->gpr[8];
             vm_write32(ctx->gpr[1] + 0x94, ctx->gpr[8]);
             goto loc_{loop:08X};

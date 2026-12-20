@@ -1,6 +1,7 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
+#include "studio_graphics.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <cstdio>
 #include <cstdlib>
@@ -311,6 +312,9 @@ function M.install()
         local original = PrepareForAndStartGame
         M.start = function(...)
             reset()
+            local selection = ContestantSelection
+            local players = selection and selection.GetNumberOfCompletedParticipants
+            bridge('@buzz/gameplay', players and players() or 0)
             return original(...)
         end
         PrepareForAndStartGame = M.start
@@ -430,9 +434,14 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         if (flags >= 1 && flags <= 31 && count >= 0 && count <= 16777216)
             plans[msg.substr(4)] = {flags, count};
     } else if (msg.compare(0, 6, "start/") == 0) {
+        buzz::studio_players.store(0);
         active_game = msg.substr(6);
         asked.clear();
+    } else if (msg == "gameplay") {
+        const auto count = top == base+16 ? number(base+8) : 0;
+        buzz::studio_players.store(count >= 1 && count <= 8 ? unsigned(count) : 0);
     } else if (msg == "reset") {
+        buzz::studio_players.store(0);
         asked.clear();
     } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {
         const auto it = plans.find(active_game + "/" + msg.substr(6));
