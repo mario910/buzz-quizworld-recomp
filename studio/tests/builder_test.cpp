@@ -269,12 +269,17 @@ class BuilderTest final : public QObject {
         QVERIFY(stateAction("front","lang","save","pl"));
         QCOMPARE(stateChoice("front","lang").values.size(),size_t(1));
         load();
+        QVERIFY(stateAction("front","lang","choice","pl"));
+        QCOMPARE(stateChoice("front","lang").current, std::string("pl"));
+        load();
         QVERIFY(stateAction("front","lang","is","pl"));
         QVERIFY(stateChoice("front","lang").values.empty());
         QVERIFY(stateAction("front","lang","save","en"));
         load();
         QVERIFY(stateAction("front","lang","is","en"));
         QVERIFY(stateAction("front","lang","reset",""));
+        load();
+        QVERIFY(stateChoice("front","lang").current.empty());
         QVERIFY(!stateAction("front","lang","is","en"));
         studio::mods::uninstall(tmp.path(),"front");
         QVERIFY(!QFileInfo::exists("mods/front/frontend.lua"));

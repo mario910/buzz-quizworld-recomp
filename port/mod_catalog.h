@@ -142,6 +142,20 @@ struct Choice {
 };
 inline std::mutex stateMutex;
 inline std::map<std::pair<std::string,std::string>,Choice> states;
+inline bool validToken(const std::string &value) {
+  return value.size() <= 60 &&
+      value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == value.npos;
+}
+inline std::string readToken(const fs::path &file) {
+  std::error_code ec;
+  if (!fs::is_regular_file(fs::symlink_status(file,ec))) return {};
+  std::ifstream in(file, std::ios::binary);
+  char bytes[61];
+  in.read(bytes, sizeof(bytes));
+  if (!in.eof() || in.bad()) return {};
+  std::string value(bytes, size_t(in.gcount()));
+  return validToken(value) ? value : std::string{};
+}
 inline void load() {
   std::lock_guard lock(stateMutex);
   states.clear();
@@ -169,7 +183,10 @@ inline void load() {
       if (row.compare(0, 7, "@state ") == 0) {
         const auto tab = row.find('\t');
         const auto key = row.substr(7, tab-7);
-        if (tab != row.npos && valid(key)) m.stateLabels.emplace(key,row.substr(tab+1));
+        if (tab != row.npos && valid(key)) {
+          m.stateLabels.emplace(key,row.substr(tab+1));
+          states[{id,key}].current = readToken(folder(id) / ("state-" + key));
+        }
         continue;
       }
       if (row.compare(0, 5, "@min ") == 0) {
@@ -243,7 +260,7 @@ inline bool query(const std::string &id, const std::string &key) {
 inline bool stateAction(const std::string &id, const std::string &key,
                         const std::string &action, const std::string &value) {
   if (!query(id,"") || !catalog.at(id).stateLabels.count(key) ||
-      value.size()>60 || value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-." )!=value.npos)
+      !validToken(value))
     return false;
   std::lock_guard lock(stateMutex);
   auto &state=states[{id,key}];
@@ -258,9 +275,8 @@ inline bool stateAction(const std::string &id, const std::string &key,
     return true;
   }
   if (action=="is" && !value.empty()) {
-    std::ifstream in(file);
-    std::getline(in,state.current);
-    return in && state.current==value;
+    state.current = readToken(file);
+    return state.current == value;
   }
   if (action!="save" && action!="reset") return false;
   if (action=="reset") {
