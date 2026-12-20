@@ -1811,7 +1811,7 @@ QString csvField(QString value) {
 }
 // The first three fields are stable across languages. Parse quoted filenames,
 // escaped quotes and embedded line breaks without treating question text as rows.
-bool clipIndex(QFile &csv, QHash<QString, QString> &byFile) {
+bool clipIndex(QFile &csv, QHash<QString, QString> &byFile, const QString &language, QString &mismatch) {
     if (!csv.exists()) return true;
     if (!csv.open(QIODevice::ReadOnly) || csv.size() > 64 * 1024 * 1024) return false;
     auto text = QString::fromUtf8(csv.readAll());
@@ -1832,12 +1832,17 @@ bool clipIndex(QFile &csv, QHash<QString, QString> &byFile) {
             cell.clear();
             if (c != '\n') continue;
             if (fields.size() == 1 && fields.first().isEmpty()) { fields.clear(); continue; }
-            if (fields.size() < 3) return false;
+            if (fields.size() < 4) return false;
             if (header) {
-                if (fields[0] != "file" || fields[2] != "id") return false;
+                if (fields[0] != "file" || fields[2] != "id" || fields[3] != "language") return false;
                 header = false;
             } else {
                 if (fields[0].isEmpty() || fields[2].isEmpty() || byFile.contains(fields[0])) return false;
+                if (fields[3].trimmed().isEmpty()) return false;
+                if (fields[3] != language) {
+                    mismatch = fields[3];
+                    return false;
+                }
                 byFile.insert(fields[0], fields[2]);
             }
             fields.clear();
@@ -1938,7 +1943,13 @@ studio::ClipTransfer StudioController::importClips(const QString &folder, bool m
     auto after = before;
     QFile csv(dir.filePath(music ? "music-clips.csv" : "narration-clips.csv"));
     QHash<QString, QString> byFile;
-    if (!clipIndex(csv, byFile)) {
+    QString mismatch;
+    if (!clipIndex(csv, byFile, before.language, mismatch)) {
+        if (!mismatch.isEmpty()) {
+            result.error = tr("Clip language %1 differs from the active language %2. Switch languages before importing.")
+                               .arg(mismatch, before.language);
+            return result;
+        }
         result.error = tr("Invalid clip index: %1").arg(csv.fileName());
         return result;
     }
