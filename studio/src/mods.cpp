@@ -98,11 +98,14 @@ struct Mod {
             const auto list = data["patches"].toArray();
             require(!list.isEmpty() && list.size() <= 128, "invalid patch count");
             for (auto v : list) {
-                auto p = v.toObject();
+                const auto p = v.toObject();
+                for (const auto &field : {"archive", "target", "operation", "find", "replace"})
+                    require(!p.contains(field) || p.value(field).isString(),
+                            QString("expected a string for patch %1").arg(field));
                 auto archive = p["archive"].toString("GLOBALSCRIPTS.PAK");
                 auto target = p["target"].toString(), op = p["operation"].toString();
                 auto find = p["find"].toString().toUtf8(), value = p["replace"].toString().toUtf8();
-                int count = p["expectedMatches"].toInt(1);
+                int count = p.contains("expectedMatches") ? p["expectedMatches"].toInt(0) : 1;
                 require((archive == "GLOBALSCRIPTS.PAK" || archive == "GLOBAL.PAK") &&
                             QRegularExpression(R"(^[A-Za-z0-9_][A-Za-z0-9_./ -]*\.(lua|clu|xml|txt|cfg|ini|json|csv)\z)")
                                 .match(target).hasMatch() && !target.contains("..") && target.size() <= 512,
@@ -141,6 +144,11 @@ struct Mod {
                 for (auto v : data.value("hooks").toArray()) {
                     auto h = v.toObject();
                     auto kind = h["kind"].toString(), target = h["target"].toString();
+                    auto canonical = target;
+                    while (canonical.startsWith("_G."))
+                        canonical.remove(0, 3);
+                    require(!canonical.startsWith("BuzzGameplay.") && canonical != "IncludeScript",
+                            "reserved hook target " + target);
                     auto key = kind + ":" + target;
                     require(kinds.contains(kind) && target.size() <= 100 && targetName.match(target).hasMatch()
                                 && !hooks.contains(key) && hooks.size() < 128, "invalid hook " + key);

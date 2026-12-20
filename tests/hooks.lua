@@ -30,3 +30,42 @@ function GetValue() return 1 end
 api.install('support')
 assert(GetValue()==23)
 assert(not pcall(api.extension,'bad','',{},function(Buzz) Buzz.hook.before('Test.fn',base) end))
+
+-- Resolve by owner and key, even if an alias later becomes a separate table.
+local hits = 0
+function Score() return 7 end
+A = { score = Score }
+B = A
+local function observe(id, path)
+    api.extension(id,'',{['before:'..path]=true},function(Buzz)
+        Buzz.hook.before(path,function() hits=hits+1 end)
+    end)
+end
+observe('plain','Score')
+observe('global','_G.Score')
+observe('tablea','A.score')
+observe('tableb','B.score')
+for i=1,5 do
+    api.install('support')
+    hits=0
+    assert(Score()==7 and hits==2)
+    assert(A.score()==7 and hits==4)
+end
+B = {score=function() return 8 end}
+api.install('support')
+hits=0
+assert(B.score()==8 and hits==1 and A.score()==7 and hits==2)
+for i,path in ipairs({'Score','_G.Score'}) do
+    api.extension('rep'..i,'',{['replace:'..path]=true},function(Buzz)
+        Buzz.hook.replace(path,function() return 99 end)
+    end)
+end
+api.install('support')
+assert(Score()==7)
+observe('system','unpack')
+observe('count','select')
+api.install('support')
+hits=0
+assert(unpack({42})==42 and hits==1)
+assert(select('#',1,2)==2 and hits==2)
+assert(Score()==7 and hits==4)

@@ -222,7 +222,7 @@ Test the syntax of your resulting sources before publishing.
 
 API 3 accepts an integer priority (-10000 to 10000, default 0) and loadAfter
 (an array of optional mod IDs). Use requires for mandatory dependencies.
-Among ready mods the smallest priority runs first, then ID. Each phase
+Among ready mods the smallest priority runs first, then the original dependency traversal order. Each phase
 uses this order. The first around callback is outermost. Cycles, mods
 blocked by cycles and competing replacements of one target are disabled
 at startup. Required dependents are disabled transitively. ADD-ONS shows
