@@ -262,7 +262,7 @@ void StudioController::startPackJob(
         const auto result = watcher->result();
         watcher->deleteLater();
         busy_ = false;
-        if (result.categoryBase)
+        if (result.categoryBase && !(result.nativePkg && result.path.isEmpty() && result.installedPath.isEmpty()))
             rememberBuildSlots(result.number, result.categoryBase);
         buildCancel_.reset();
         lastBuild_ = result.map();
@@ -313,22 +313,26 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
     request.savePkg = options.value("savePkg").toBool();
+    request.nativePkg = options.value("nativePkg", true).toBool();
     request.saveCopy = options.value("saveCopy", true).toBool();
     request.install = install;
+    const bool nativeOnly = request.savePkg && request.nativePkg && !request.saveCopy && !install;
+    if (nativeOnly) request.introVoice.clear();
     request.skipInvalid = options["skipInvalid"].toBool();
     request.automaticNumber = options["automaticNumber"].toBool();
     request.replaceInstalled = options.value("replaceInstalled", true).toBool();
     const auto name = options["packName"].toString().trimmed();
     if (!name.isEmpty()) {
-        setPackTitle(name);
+        if (!nativeOnly) setPackTitle(name);
         request.namedOutput = true;
     }
-    if (!request.automaticNumber)
+    if (!request.automaticNumber && !nativeOnly)
         rememberBuildSlots(request.number, request.categoryBase);
     request.document = model_.document;
+    if (nativeOnly && !name.isEmpty()) request.document.title = name;
     QSettings settings;
     for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg", "savePkg", "splitMods", "classicSource", "mediaSetup", "addons", "quizTvSource", "quizTvRoundMedia", "classicMedia", "narrateMissing"})
-        if (options.contains(key))
+        if (options.contains(key) && !(nativeOnly && (QString(key) == "classicMedia" || QString(key) == "quizTvRoundMedia")))
             settings.setValue("build/" + QString::fromLatin1(key), options.value(key));
     if (!request.automaticNumber) {
         settings.setValue("build/number", request.number);

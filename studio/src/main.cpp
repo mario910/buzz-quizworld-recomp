@@ -105,6 +105,7 @@ int main(int argc, char **argv) {
                     request.includeQuizTvRoundMedia = args.contains("--quiztv-round-media");
                     request.titleId = option("--title-id", "BCES00647");
                     request.savePkg = args.contains("--pkg");
+                    request.nativePkg = !args.contains("--keep-mod-rounds");
                     request.install = args.contains("--install");
                     result = studio::buildPack(request);
                 }

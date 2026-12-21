@@ -761,6 +761,14 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Solo se convertirá el PKG. El proyecto, el EDAT y la instalación en el juego conservarán las rondas del mod.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>El PKG podría necesitar mods no disponibles en PS3 y RPCS3.</translation>
+        </message>
+        <message>
             <source>Pytania z rund Classic Rounds: %1</source>
             <translation>Preguntas de Classic Rounds: %1</translation>
         </message>

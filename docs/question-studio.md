@@ -851,6 +851,19 @@ until the project has been saved with its media.
 
 ## PS3 package exchange
 
+To export a project that already uses Classic Rounds, enable **Save PKG
+(RPCS3/PS3)** and leave **PKG · Convert without mods** checked. Studio uses
+the [same conversion rules as game imports](#classic-rounds) on a copy of the
+selected question language. It leaves out round extensions, mod introductions
+and optional round media. Question images, clips and narration remain part of
+the quiz. Check the build report for the PKG question count and any exclusions.
+
+You can save an EDAT or install in Recomp during the same build. These outputs
+retain the original mechanics. Studio builds a separate standard pack for the
+PKG when needed, so exporting both can take longer. Turning off conversion
+preserves the original format, which can require desktop-only mods. The CLI
+also converts by default with `--build --pkg`. Add `--keep-mod-rounds` to opt out.
+
 Choose **Package key file (RPCS3/PS3)** from the overflow menu and select
 your own 16-byte binary key. Studio saves only its path. The environment
 variable BUZZ_STUDIO_PKG_KEY_FILE overrides this setting. Enable **Save PKG**

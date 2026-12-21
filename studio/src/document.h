@@ -147,6 +147,8 @@ struct LoadResult {
 };
 int modQuestionCount(const Document &document);
 LoadResult convertToQuizWorld(LoadResult input);
+// Build only the already selected language on a working copy.
+bool convertActiveForQuizWorld(Question &question);
 QString categoryName(int id);
 // Valid, distinct extra category pairs other than the question's own pair.
 QVector<QPair<int, int>> cleanAlsoIn(const QVector<QPair<int, int>> &pairs, int subject, int category);

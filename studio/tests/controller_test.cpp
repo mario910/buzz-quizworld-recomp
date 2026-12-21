@@ -877,6 +877,46 @@ class ControllerTest final : public QObject {
         c.setPackLanguage("pl");
         QCOMPARE(c.current()["question"].toString(), QString("Moja polska poprawka"));
     }
+    void exportingNativePkgLeavesSavedModProjectClean() {
+        StudioController c;
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = qgetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+        auto restore = qScopeGuard([&] {
+            if (old.isNull()) qunsetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+            else qputenv("BUZZ_STUDIO_PKG_KEY_FILE", old);
+            QSettings().remove("build/savePkg");
+        });
+        QFile key(tmp.filePath("sample.key"));
+        QVERIFY(key.open(QIODevice::WriteOnly));
+        QCOMPARE(key.write(QByteArray(16, 0x42)), 16);
+        key.close();
+        qputenv("BUZZ_STUDIO_PKG_KEY_FILE", key.fileName().toUtf8());
+        c.openFile(QUrl::fromLocalFile(QFINDTESTDATA("fixtures/build-source-en.json")));
+        QTRY_VERIFY(!c.busy());
+        c.updateCurrent({{"round_type", "TopRank"}});
+        QVERIFY(c.saveFile(QUrl::fromLocalFile(tmp.filePath("project.buzz.json"))));
+        QVERIFY(!c.dirty());
+        const auto original = c.current();
+        const auto title = c.packTitle();
+        const QVariantMap options{{"templatePath", QFINDTESTDATA("fixtures/build-template.pak")},
+                                  {"outputDirectory", tmp.filePath("packs")}, {"titleId", "BCES00647"},
+                                  {"number", 104}, {"categoryBase", 800}, {"packName", "Console copy"},
+                                  {"saveCopy", false}, {"savePkg", true}, {"nativePkg", true}};
+        c.buildPack(options, false);
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 15000);
+        const auto result = c.lastBuild();
+        QVERIFY2(result["error"].toString().isEmpty(), qPrintable(result["error"].toString()));
+        QVERIFY(result["nativePkg"].toBool());
+        const auto loaded = studio::loadDocument(result["pkgPath"].toString(), "en");
+        QVERIFY2(loaded.ok(), qPrintable(loaded.error));
+        QCOMPARE(studio::modQuestionCount(loaded.document), 0);
+        QVERIFY(!c.dirty());
+        QCOMPARE(c.packTitle(), title);
+        QCOMPARE(c.current(), original);
+        QVERIFY(c.mediaNeeds()["rounds"].toStringList().contains("TopRank"));
+    }
+
     void buildsAndInstallsAsynchronouslyWithBackupAndCancellation() {
         StudioController c;
         QTemporaryDir temp;

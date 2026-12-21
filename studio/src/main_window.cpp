@@ -4134,6 +4134,14 @@ void MainWindow::openExportDialog() {
     }
     destinations->addStretch();
     col->addLayout(destinations);
+    auto *nativePkg = new QCheckBox("PKG · " + T("Konwertuj bez modów"));
+    nativePkg->setObjectName("buildNativePkg");
+    nativePkg->setChecked(values.value("nativePkg", true).toBool());
+    col->addWidget(nativePkg);
+    auto *pkgNote = label({}, "muted");
+    pkgNote->setWordWrap(true);
+    pkgNote->setObjectName("buildNativePkgNote");
+    col->addWidget(pkgNote);
 
     auto *output = pathRow(col, P("Katalog zapisanych paczek"), "buildOutputPath",
                            browseFolder(P("Wybierz katalog gotowych paczek")), outputGate);
@@ -4406,8 +4414,14 @@ void MainWindow::openExportDialog() {
         QSettings().setValue(lineKey, lines);
         voice->setCurrentIndex(1);
     });
+    const auto nativeOnly = [=] {
+        return savePkg->isChecked() && nativePkg->isChecked() &&
+               !saveCopy->isChecked() && !installInGame->isChecked();
+    };
     const auto updateVoice = [=] {
-        const bool original = !voice->currentIndex();
+        const bool original = !nativeOnly() && !voice->currentIndex();
+        voice->setEnabled(!nativeOnly() && !modes.isEmpty());
+        editLines->setEnabled(voice->isEnabled());
         for (auto *widget : {roundMedia, legacyMedia, splitMods}) widget->setEnabled(original);
         tvBox->setEnabled(original);
         classicBox->setEnabled(original);
@@ -4526,11 +4540,24 @@ void MainWindow::openExportDialog() {
     for (auto *edit : {templatePath, output, runtime})
         connect(edit, &QLineEdit::textChanged, dialog, refreshAutomaticNumber);
     connect(title, &QComboBox::currentTextChanged, dialog, refreshAutomaticNumber);
+    const auto updatePkg = [=] {
+        nativePkg->setVisible(savePkg->isChecked());
+        pkgNote->setVisible(savePkg->isChecked() && (!modes.isEmpty() || !addons->text().trimmed().isEmpty()));
+        pkgNote->setText(nativePkg->isChecked()
+            ? T("Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.")
+            : T("PKG może wymagać modów niedostępnych na PS3 i w RPCS3."));
+        addons->setEnabled(!nativeOnly());
+        chooseMod->setEnabled(!nativeOnly());
+        updateVoice();
+    };
     const auto updateDestinations = [=] {
+        updatePkg();
         refreshAutomaticNumber();
         refreshInstallWarning();
         validate();
     };
+    connect(nativePkg, &QCheckBox::toggled, dialog, updateDestinations);
+    connect(addons, &QLineEdit::textChanged, dialog, updatePkg);
     connect(saveCopy, &QCheckBox::toggled, dialog, updateDestinations);
     connect(installInGame, &QCheckBox::toggled, dialog, updateDestinations);
     if (savePkg)
@@ -4550,7 +4577,7 @@ void MainWindow::openExportDialog() {
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true},
                            {"automaticNumber", automatic->isChecked()},
                            {"saveCopy", saveCopy->isChecked()}, {"install", installInGame->isChecked()},
-                           {"savePkg", savePkg && savePkg->isChecked()}};
+                           {"savePkg", savePkg->isChecked()}, {"nativePkg", nativePkg->isChecked()}};
     };
     auto *checker = new QFutureWatcher<studio::BuildReadiness>(dialog);
     connect(checker, &QFutureWatcher<studio::BuildReadiness>::finished, dialog, [=] {
@@ -4583,7 +4610,7 @@ void MainWindow::openExportDialog() {
             : std::optional<bool>(false);
         if (!replace.has_value())
             return;
-        const bool synth = voice->currentIndex() || questions->isChecked();
+        const bool synth = (!nativeOnly() && voice->currentIndex()) || questions->isChecked();
         if (roundMedia->isEnabled() && roundMedia->isChecked() && hasTv && !QFileInfo::exists(quizTv->text())) {
             mediaToggle->setChecked(true);
             browseFile("Quiz TV", "Quiz TV (*.iso *.ISO GLOBALSCRIPTS.PAK globalscripts.pak)")(quizTv);
@@ -4605,7 +4632,7 @@ void MainWindow::openExportDialog() {
         const bool setup = synth && !device.isEmpty() && device != activeDevice;
         // The managed environment includes FFmpeg.
         if (!setup && ffmpeg->text().isEmpty() && (studio.packNeedsFfmpeg() || synth ||
-            roundMedia->isChecked() || legacyMedia->isChecked())) {
+            (!nativeOnly() && (roundMedia->isChecked() || legacyMedia->isChecked())))) {
             if (studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg())
                 return;
             ffmpeg->setText(studio::configuredMediaFfmpeg());
@@ -4916,6 +4943,8 @@ void MainWindow::showPackResult(const QVariantMap &result) {
         error->setWordWrap(true);
         col->addWidget(error);
     }
+    if (pkgSaved && result["nativePkg"].toBool())
+        col->addWidget(label("PKG · Quiz World · " + P("Gotowe: %1").arg(result["pkgQuestions"].toInt()), "muted"));
     if (result["skipped"].toInt() > 0)
         col->addWidget(label(P("Pominięto %1 pytań bez wybranego języka.").arg(result["skipped"].toInt()), "muted"));
     const auto excluded = result["excluded"].toList();

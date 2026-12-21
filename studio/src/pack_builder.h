@@ -18,6 +18,7 @@ struct BuildRequest {
     QStringList modIds;
     bool saveCopy = true;
     bool savePkg = false;
+    bool nativePkg = true; // Applies only to the PKG, never to the desktop copy or installation.
     bool install = false;
     bool skipInvalid = false;
     bool namedOutput = false;
@@ -30,6 +31,8 @@ struct BuildResult {
     int categoryBase = 0;
     bool cancelled = false;
     int quizTvRoundMediaFiles = 0;
+    int pkgQuestions = 0;
+    bool nativePkg = false;
     QVariantList excluded;
     bool ok() const { return error.isEmpty(); }
     QVariantMap map() const;

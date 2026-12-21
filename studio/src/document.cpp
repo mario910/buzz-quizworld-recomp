@@ -397,6 +397,16 @@ bool convertQuestion(Question &q) {
 }
 } // namespace
 
+bool convertActiveForQuizWorld(Question &q) {
+    if (!modQuestion(q)) return true;
+    if (!convertVariant(q)) return false;
+    auto local = q.localized();
+    clearRoundMetadata(local);
+    clearRoundMetadata(q.extra);
+    q.translations[q.language] = local;
+    return !modQuestion(q);
+}
+
 int modQuestionCount(const Document &doc) {
     return std::count_if(doc.questions.begin(), doc.questions.end(), modQuestion);
 }

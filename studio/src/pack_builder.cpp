@@ -953,6 +953,8 @@ QVariantMap BuildResult::map() const {
             {"path", path},
             {"installedPath", installedPath},
             {"pkgPath", pkgPath},
+            {"pkgQuestions", pkgQuestions},
+            {"nativePkg", nativePkg},
             {"backupPath", backupPath},
             {"language", language},
             {"sha256", sha256},
@@ -1007,8 +1009,15 @@ BuildReadiness checkBuildReadiness(const Document &document) {
     return result;
 }
 
-BuildResult buildPack(const BuildRequest &request, const Progress &progress,
-                      std::atomic_bool *externalCancel) {
+static BuildResult buildVariant(BuildRequest request, bool native, const Progress &progress,
+                                std::atomic_bool *externalCancel) {
+    if (native) {
+        request.modIds.clear();
+        request.splitMods = false;
+        request.includeClassicMedia = request.includeQuizTvRoundMedia = false;
+        request.introVoice.clear();
+        request.hostLines.clear();
+    }
     BuildResult result;
     result.number = request.number;
     std::atomic_bool localCancel{false};
@@ -1115,6 +1124,16 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             if (const auto problem = buildContentProblem(q); !problem.isEmpty()) {
                 exclude(q, problem);
                 continue;
+            }
+            if (native) {
+                if (!convertActiveForQuizWorld(q)) {
+                    exclude(q, unsupportedAnswersWarning(1));
+                    continue;
+                }
+                if (const auto problem = buildContentProblem(q); !problem.isEmpty()) {
+                    exclude(q, problem);
+                    continue;
+                }
             }
             if (!validPair(q.subjectId, q.categoryId)) {
                 exclude(q, QCoreApplication::translate(
@@ -1506,6 +1525,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         if (!sharedRollover.isEmpty()) classic.insert("Rollover", 0);
         const auto modRounds = mods::rounds(request.runtimeRoot, request.modIds, code);
         const bool mixedDesign = !modRounds.isEmpty() || !classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty();
+        if (native && mixedDesign)
+            fail("PKG: unexpected mod dependency after Quiz World conversion");
         if (mixedDesign) {
             games["4p"] = QString("p%1QtvWideGame4p").arg(request.number);
             games["8p"] = QString("p%1QtvWideGame8p").arg(request.number);
@@ -1967,6 +1988,36 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                             (request.splitMods && request.introVoice.isEmpty())))
             candidate = mods::split(candidate, temporary.filePath("export"), code, request.modIds, !request.introVoice.isEmpty());
         result.sha256 = digestFile(candidate);
+        auto pkgCandidate = candidate;
+        if (request.savePkg) {
+            result.nativePkg = request.nativePkg;
+            result.pkgQuestions = int(questions.size() - copyOf.size());
+        }
+        // A combined export needs two different packs. Stage the native pack
+        // before publishing anything, using the same category slots and pack ID.
+        if (request.savePkg && request.nativePkg && mixedDesign) {
+            auto console = request;
+            console.outputDirectory = temporary.filePath("console");
+            console.saveCopy = true;
+            console.savePkg = console.install = console.automaticNumber = console.namedOutput = false;
+            console.categoryBase = categoryBase;
+            const auto pkg = buildVariant(console, true, [&](int percent, const QString &message) {
+                report(90 + percent * 8 / 100, "PKG · " + message);
+            }, cancel);
+            for (const auto &entry : pkg.excluded) {
+                if (result.excluded.contains(entry)) continue;
+                auto issue = entry.toMap();
+                issue["reason"] = "PKG · " + issue["reason"].toString();
+                result.excluded << issue;
+            }
+            if (!pkg.ok()) {
+                result.error = "PKG · " + pkg.error;
+                result.cancelled = pkg.cancelled;
+                return result;
+            }
+            pkgCandidate = pkg.path;
+            result.pkgQuestions = pkg.questions;
+        }
         if (request.saveCopy || request.savePkg) {
             QLockFile lock(QDir(outputRoot).filePath(".question-studio-build.lock"));
             if (!lock.tryLock(0))
@@ -2003,7 +2054,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 result.categoryBase = categoryBase;
             }
             if (request.savePkg) {
-                QFile built(candidate);
+                QFile built(pkgCandidate);
                 if (!built.open(QIODevice::ReadOnly))
                     fail(built.errorString());
                 checkCancelled(cancel);
@@ -2038,6 +2089,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
     }
     return result;
 }
+BuildResult buildPack(const BuildRequest &request, const Progress &progress, std::atomic_bool *cancel) {
+    const bool nativeOnly = request.savePkg && request.nativePkg && !request.saveCopy && !request.install;
+    return buildVariant(request, nativeOnly, progress, cancel);
+}
+
 BuildResult installPack(const QString &source, const QString &runtimeRoot, const QString &titleId,
                         const Progress &progress, std::atomic_bool *cancel, bool replaceInstalled, bool bundledMods) {
     BuildResult result;
