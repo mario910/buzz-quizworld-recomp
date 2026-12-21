@@ -1073,7 +1073,7 @@ void draw_mods(float ui,bool scroll){
         for(const auto& id:buzz_mods::order){
             const auto& mod=buzz_mods::catalog.at(id);
             ImGui::TextWrapped("%d. %s (%s %d)",++index,id.c_str(),tr.priority,mod.priority);
-            if(!mod.event.empty())ImGui::BulletText("%s  %s",tr.event,mod.event.c_str());
+            for(const auto& event:mod.events)ImGui::BulletText("%s  %s",tr.event,event.c_str());
             for(const auto& hook:mod.hooks)ImGui::BulletText("%s",hook.c_str());
             for(const auto& patch:mod.patches)
                 ImGui::TextWrapped("%s %s / %s",patch.op.c_str(),patch.archive.c_str(),patch.target.c_str());

@@ -16,13 +16,17 @@ local function fire(event, ctx, owner)
     end
 end
 BuzzFrontend = {}
-function BuzzFrontend.register(id, entry)
+function BuzzFrontend.register(id, entry, events)
     if loaded[id] then return end
     loaded[id]=true
     local staged, saving={},false
-    local B={id=id,apiVersion=3}
+    local B={id=id,apiVersion=events and 4 or 3}
     function B.on(event, fn)
         assert(allowed[event] and type(fn)=='function','Invalid frontend handler')
+        if events then
+            assert(events[event], 'Undeclared or duplicate frontend event')
+            events[event] = nil
+        end
         staged[#staged+1]={id=id,event=event,fn=fn}
     end
     function B.setting(key) return bridge('@buzz-port/mod',id,key) end
@@ -37,6 +41,7 @@ function BuzzFrontend.register(id, entry)
         return true
     end
     entry(B)
+    assert(not events or not next(events), "Missing declared frontend event")
     for _,h in ipairs(staged) do
         listeners[h.event]=listeners[h.event] or {}
         table.insert(listeners[h.event],h)

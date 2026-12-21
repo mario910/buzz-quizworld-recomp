@@ -3797,7 +3797,16 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
                     description = QString::fromUtf8(ui.rounds) + "  " + QString::number(mod["provides"].toArray().size());
                 auto *item = new QListWidgetItem(heading + "\n" + id + "     " + description, list);
                 item->setData(Qt::UserRole, mod);
-                item->setToolTip(mod["provides"].toVariant().toStringList().join(", "));
+                auto details = mod["provides"].toVariant().toStringList();
+                auto events = mod["events"].toVariant().toStringList();
+                if (!mod["event"].toString().isEmpty()) events << mod["event"].toString();
+                for (const auto &event : events)
+                    details << QString::fromUtf8(ui.event) + "  " + event;
+                for (const auto &value : mod["hooks"].toArray()) {
+                    const auto hook = value.toObject();
+                    details << "Buzz.hook." + hook["kind"].toString() + "  " + hook["target"].toString();
+                }
+                item->setToolTip(details.join("\n").toHtmlEscaped());
             }
             if (list->count()) list->setCurrentRow(0);
             status->setText(QString::fromUtf8(ui.restart) + " " + ui.hide);

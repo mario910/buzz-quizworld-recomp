@@ -9,9 +9,12 @@ local loadApi = assert(loadstring(assert(source('port/gameplay_api.h'):match('R"
 loadApi()
 local function add(id, event, declarations)
     local root = os.getenv('BUZZ_MODS_DIR') or '../buzz-mods/mods'
-    local src = source(root..'/'..id..'/scripts/init.lua')
+    local function expand(path)
+        return (source(root..'/'..id..'/'..path):gsub('Buzz%.include%("([^"]+)"%)', expand))
+    end
+    local src = expand('scripts/init.lua')
     local entry = assert(loadstring('return function(Buzz)\n'..src..'\nend'))()
-    BuzzGameplay.extension(id, event, declarations or {}, entry)
+    BuzzGameplay.extension(id, event ~= '' and {[event]=true} or {}, declarations or {}, entry)
     assert(BuzzGameplay.loaded(id))
 end
 local function install(round)

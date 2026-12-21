@@ -145,3 +145,17 @@ assert(launch({'ENG','POL'},2)=='POL' and prompts==2)
 settings.ask=false
 assert(launch({'ENG','CZE'},2)=='CZE' and prompts==3)
 assert(launch({'CZE','ENG'})=='CZE' and prompts==3)
+
+start()
+local calls=0
+local function boot() calls=calls+1 end
+assert(not pcall(BuzzFrontend.register,'wrong',function(B)
+    B.on('frontend.boot',boot)
+end,{['frontend.menu']=true}))
+BuzzFrontend.register('four',function(B)
+    assert(B.apiVersion==4)
+    B.on('frontend.boot',boot)
+    B.on('frontend.menu',boot)
+end,{['frontend.boot']=true,['frontend.menu']=true})
+BuzzFrontend.run(true)
+assert(calls==2)

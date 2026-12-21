@@ -54,8 +54,10 @@ def clock_helpers(source):
 
 
 def round_source():
-    lua = (Path(__file__).resolve().parents[1] / "mods/classic-rounds/rounds.lua").read_text(encoding="utf-8")
-    return lua
+    root = Path(__file__).resolve().parents[1] / "mods/classic-rounds"
+    entry = (root / "rounds.lua").read_text(encoding="utf-8")
+    return re.sub(r'Buzz[.]include[(]"([^"]+)"[)]',
+                  lambda m: (root / m[1]).read_text(encoding="utf-8"), entry)
 
 
 # Some tests isolate a single Lua section that closes over this helper.

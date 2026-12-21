@@ -69,3 +69,22 @@ hits=0
 assert(unpack({42})==42 and hits==1)
 assert(select('#',1,2)==2 and hits==2)
 assert(Score()==7 and hits==4)
+
+-- API 4 publishes all claims together, even across several includes.
+local function declarations() return {['round.support']=true,['pie.scoring']=true} end
+local function bad(Buzz)
+    Buzz.on('round.support', function() error('partial registration') end)
+end
+assert(not pcall(api.extension,'partial',declarations(),{},bad))
+assert(not pcall(api.extension,'missing',{}, {},bad))
+local seen4 = 0
+api.extension('multi',declarations(),{},function(Buzz)
+    assert(Buzz.apiVersion==4)
+    Buzz.on('round.support',function() seen4=seen4+1 end)
+    Buzz.on('pie.scoring',function() return 100 end)
+end)
+local ran=false
+assert(not pcall(api.extension,'collision',declarations(),{},function() ran=true end))
+assert(not ran)
+api.install('support')
+assert(seen4==1)

@@ -55,7 +55,7 @@ BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 
 ## Classic Rounds
 
-**Classic Rounds** (`buzz.classic-expansion`) is one optional API 3 mod.
+**Classic Rounds** (`buzz.classic-expansion`) is one optional API 4 mod.
 It supplies AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
 Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
 nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
@@ -386,6 +386,71 @@ Guard gameplay changes with AmDoing8PlayerGame(). As with the other events,
 only one provider is accepted. A failed callback is isolated by pcall, but
 any changes made before the error remain in the Lua environment.
 
+## Gameplay API 4
+
+Use API 4 for new `gameplay`, `frontend` and `roundLibrary` packages. Upgrade
+the game and Studio together. Older releases cannot install API 4 packages.
+The installer still reads APIs 1–3 using their original rules, including
+returned event handlers, manifest hook declarations and API 3 script patches.
+
+To migrate a gameplay mod, keep its ID, settings, dependencies and translations.
+Increment the version, set `apiVersion` to 4, remove `event`, `events` and
+`hooks` from JSON and register the functions directly in Lua. For example,
+the following package observes two stages of round setup.
+
+```json
+{"apiVersion":4,"type":"gameplay","language":"all","id":"example.trace",
+ "version":"1.0.0","name":"Round trace","entry":"scripts/init.lua"}
+```
+
+```lua
+-- scripts/init.lua
+local function trace(value) Buzz.log(tostring(value)) end
+Buzz.include("scripts/pie/trace.lua")
+Buzz.on("round.support", function(ctx) trace(ctx.round) end)
+```
+
+```lua
+-- scripts/pie/trace.lua
+Buzz.hook.after("AllocatePies", function(ctx) trace(ctx.target) end)
+```
+
+Use direct calls with literal quoted names. Register once, unconditionally,
+and put conditional behavior inside callbacks. Gameplay accepts `round.support`,
+`pie.scoring` and `eliminator.no_answers` with the existing arguments and
+return values. Hook phases and targets follow [API 3](#gameplay-api-3).
+Frontend uses [its own events](#frontend-packages-api-3) and supports multiple
+listeners across packages. Libraries can include files and expose functions
+to their callers. Only gameplay supports hooks.
+
+### Splitting a mod into files
+
+Keep the entry and source files in the archive. Studio expands `Buzz.include`
+at the call site during installation. A path starts at the archive root.
+Use case-sensitive names with letters A–Z or a–z, digits, underscores,
+hyphens, slash separators and a `.lua` suffix. Include each file only once.
+Limits are 128 files including the entry, 32 levels of nesting and 256 KiB
+of combined source. Leave room for the generated wrapper. All files share
+the enclosing Lua scope, including local variables declared earlier. Use
+`do ... end` for private helpers. A `return` exits the enclosing function.
+See the [Classic Rounds entry](../mods/classic-rounds/rounds.lua) and its
+[round scripts](../mods/classic-rounds/scripts/rounds). Reinstall after edits.
+
+### Registration and conflicts
+
+Studio indexes literal calls without executing the Lua. The installed
+metadata drives the Mods panel and conflict checks. Runtime registration
+must match that index before callbacks become active. Computed names,
+aliases and conditional registrations are unsupported. Install only trusted
+mods. The scanner is neither a sandbox nor a Lua syntax checker.
+
+Two API 4 packages claiming the same gameplay event are both blocked.
+Legacy providers take precedence over API 4 for that event. Two `replace`
+hooks on the same target conflict, including `_G.` aliases. Other hooks
+compose in load order. Disable one claimant, check dependencies and restart.
+For the trace example above, disable Extended Rounds first because it
+already provides `round.support`.
+
 ## Gameplay API 3
 
 Use a global gameplay manifest with apiVersion 3 and an entry under scripts/.
@@ -449,9 +514,9 @@ active order, declared targets, patch operations and reasons for blocks.
 A declaration does not mean the current round has loaded that target.
 API 2 event arbitration still uses the first successfully registered provider.
 
-### Running the API 3 examples together
+### Running the gameplay examples together
 
-Build each folder in examples/mods with tools/build_buzzmod.py. Install
+Build the [official gameplay mods](https://github.com/mario910/buzz-mods/tree/main/mods) with their build.py script. Install
 pie-scoring before double-points. Install eight-player-rounds and no-answer
 in either order. Restart the game. The extended rounds mod remaps throw
 positions through modifyArgs on Model.SetPosition. Pie Fight Scoring exposes

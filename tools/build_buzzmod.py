@@ -14,7 +14,9 @@ def build(root, output):
         raise ValueError("Links are not supported")
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     api = manifest["apiVersion"]
-    if api not in (1, 2, 3):
+    if api == 4 and {"event", "events", "hooks"} & manifest.keys():
+        raise ValueError("Declare API 4 events and hooks in Lua")
+    if api not in (1, 2, 3, 4):
         raise ValueError("Unknown API version")
     if api == 2 and manifest.get("type") == "assets":
         import re
@@ -24,8 +26,11 @@ def build(root, output):
     elif api == 3 and manifest.get("type") == "scriptPatch":
         if not isinstance(manifest.get("patches"), list) or not manifest["patches"]:
             raise ValueError("Missing source patches")
+    elif api == 4 and manifest.get("type") == "roundLibrary":
+        if root / manifest["entry"] not in files:
+            raise ValueError("Missing library entry")
     elif api >= 2:
-        if manifest.get("type") != "gameplay" and not (api == 3 and manifest.get("type") == "frontend"):
+        if manifest.get("type") != "gameplay" and not (api >= 3 and manifest.get("type") == "frontend"):
             raise ValueError("Unknown gameplay package type")
         entry = manifest["entry"]
         if not entry.startswith("scripts/") or not entry.endswith(".lua") or root / entry not in files:
