@@ -1,6 +1,5 @@
 #include <ps3emu/host_controls.h>
-#include "globe_audio.h"
-#include "round_feedback.h"
+#include "mod_audio.h"
 #include <cmath>
 #include <chrono>
 #include <algorithm>
@@ -16,7 +15,8 @@ std::vector<Clip> clips;
 std::vector<unsigned char> bank;
 // Loaded once by the script thread. The mixer only sees immutable data
 // after the first release-store to pending.
-bool loadBank(const std::filesystem::path& path) {
+unsigned introCount = 0;
+bool loadBank(const std::filesystem::path& path, unsigned intros) {
     std::ifstream data(path/"rounds.adpcm",std::ios::binary|std::ios::ate);
     std::ifstream index(path/"clips.tsv");
     if(!index || data.tellg()<=0 || data.tellg()>64*1024*1024)return false;
@@ -30,12 +30,13 @@ bool loadBank(const std::filesystem::path& path) {
         Clip c;
         std::istringstream fields(row);
         if(!(fields>>c.locale>>c.mode>>c.offset>>c.bytes) || fields.get()!='\t' ||
-           c.offset!=end || !c.mode || c.mode>25 || !c.bytes || c.bytes>72000 ||
+           c.offset!=end || !c.mode || c.mode>255 || !c.bytes || c.bytes>72000 ||
            entries.size()>=4096 || (end+=c.bytes)>audio.size())return false;
         std::getline(fields,c.title);
         entries.push_back(std::move(c));
     }
     if(end!=audio.size())return false;
+    introCount = intros;
     clips.swap(entries);
     bank.swap(audio);
     return true;
@@ -72,9 +73,9 @@ static void playClip(unsigned mode, const std::string& locale, const std::string
     // A reaction must never interrupt the round intro or another line.
     // Called on the guest script thread. Keep timing out of the mixer.
     using Clock = std::chrono::steady_clock;
-    static Clock::time_point ready, last[26];
-    if (mode>=10 && (mode>=26 || locale.empty() || now<ready ||
-        now<last[mode]+std::chrono::seconds(24) || buzz_globe::speaking.load())) return;
+    static Clock::time_point ready, last[256];
+    if (mode>introCount && (mode>=256 || locale.empty() || now<ready ||
+        now<last[mode]+std::chrono::seconds(24) || buzz_audio::speaking.load())) return;
     const Clip *choice = &stop;
     const auto base = locale.substr(0,locale.find('-'));
     for (const auto& clip : clips) {
@@ -96,17 +97,17 @@ static void playClip(unsigned mode, const std::string& locale, const std::string
     }
     if (choice != &stop && std::getenv("BUZZ_ROUND_TRACE"))
         std::fprintf(stderr,"[round-voice] %s mode=%u bytes=%u\n",choice->locale.c_str(),mode,choice->bytes);
-    if (mode>=10) {
+    if (mode>introCount) {
         if (choice==&stop) return;
         last[mode]=now;
     }
-    ready=now+std::chrono::milliseconds(mode>=10 ? 6000 : choice->bytes/12);
+    ready=now+std::chrono::milliseconds(mode>introCount ? 6000 : choice->bytes/12);
     pending.store(choice);
 }
 void buzz_round_voice(unsigned mode, const std::string& locale, const std::string& title) {
     static const bool ready=[]{
-        const std::string id="buzz.classic-expansion";
-        return !clips.empty() || (buzz_mods::query(id,"voice") && loadBank(buzz_mods::folder(id)));
+        const auto id=buzz_mods::defaultLibrary();
+        return !clips.empty() || (buzz_mods::query(id,"voice") && loadBank(buzz_mods::folder(id), unsigned(buzz_mods::catalog.at(id).discs.size())));
     }();
     if(ready)playClip(mode,locale,title,std::chrono::steady_clock::now());
 }
@@ -134,61 +135,6 @@ extern "C" void buzz_round_apply_volume(float *stereo, size_t frames, float *gai
         }
     }
 #endif
-    buzz_globe::mixTravel(stereo, frames);
-    // Original fly-by and two-note arrival cue, synthesized at 48 kHz.
-    static int cue=0, cursor=0;
-    static unsigned noise=1;
-    static float wind=0;
-    if (int event=buzz_globe::sound.exchange(0)) {
-        cue=event==3 ? 0 : event;
-        cursor=0;
-    }
-    for(size_t i=0;cue && i<frames;++i,++cursor){
-        float t=cursor/48000.f;
-        float sample;
-        if(cue==1){
-            noise=noise*1664525u+1013904223u;
-            wind+=.12f*((noise>>16)/32768.f-1.f-wind);
-            float envelope=sinf(3.14159265f*t/3.8f);
-            sample=envelope*envelope*(.31f*wind+.048f*sinf(6.2831853f*t*(172-14*t)));
-            if(cursor>=182399)cue=0;
-        }else{
-            auto bell=[](float x,float hz){
-                if(x<=0)return 0.f;
-                return .13f*std::min(1.f,x*180)*expf(-5*x)*sinf(6.2831853f*hz*x);
-            };
-            sample=bell(t,784)+bell(t-.15f,1174.66f);
-            if(cursor>=57599)cue=0;
-        }
-        for(int channel=0;channel<2;channel++)
-            stereo[2*i+channel]=std::clamp(stereo[2*i+channel]+sample,-1.f,1.f);
-    }
-    // Short, independently enveloped notes for the non-retail judgements.
-    using buzz_feedback::Cue;
-    static Cue feedback=Cue::none;
-    static unsigned offset=0;
-    if (auto event=buzz_feedback::next.exchange(Cue::none);event!=Cue::none) {
-        feedback=event;
-        offset=0;
-    }
-    for (size_t i=0;feedback!=Cue::none && i<frames;++i) {
-        const float t=offset++/48000.f;
-        auto note=[t](float delay,float hz) {
-            float x=t-delay;
-            if (x<=0) return 0.f;
-            return .09f*std::min(1.f,x*240)*expf(-21*x)*sinf(6.2831853f*hz*x);
-        };
-        float v=0;
-        switch(feedback) {
-        case Cue::penalty: v=note(0,294)+note(.08f,196);break;
-        case Cue::transfer: v=note(0,784)+note(.08f,392)+note(.18f,988);break;
-        case Cue::jackpot: v=note(0,523)+note(.08f,659)+note(.16f,784)+note(.24f,1047);break;
-        case Cue::tile: v=note(0,880)+note(.05f,1175);break;
-        case Cue::solved: v=note(0,587)+note(.1f,880)+note(.2f,1175);break;
-        default: break;
-        }
-        for (size_t c=2*i;c<2*i+2;++c) stereo[c]=std::clamp(stereo[c]+v,-1.f,1.f);
-        if (offset>=33600) feedback=Cue::none;
-    }
+    buzz_audio::mix(stereo, frames);
     ps3_host_apply_volume(stereo, frames, gain);
 }

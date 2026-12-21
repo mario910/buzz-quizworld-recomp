@@ -124,7 +124,8 @@ int main(){
         assert(!buzz_mods::query("disabled",""));
     }
     assert(select_include("@buzz-port/reaction")==Target::reaction);
-    assert(select_include("@buzz-port/travel")==Target::travel);
+    assert(select_include("@buzz-port/scene")==Target::scene);
+    assert(select_include("@buzz-port/audio")==Target::audio);
     assert(select_include("@buzz-port/disc")==Target::disc);
     assert(select_include("@buzz-port/caption")==Target::caption);
     {
@@ -164,7 +165,15 @@ int main(){
         const std::string id="buzz.classic-expansion";
         fs::create_directories(buzz_mods::folder(id));
         fs::copy_file(cwd/"mods/classic-rounds/discs.bc1",buzz_mods::folder(id)/"discs.bc1");
-        buzz_mods::catalog[id].active=true;
+        auto& library=buzz_mods::catalog[id];
+        library.active=library.library=library.legacyDefault=true;
+        library.discs={"TopRank","FactOrFiction","HigherLower","AllThatApply","PointStealer",
+                       "Globetrotter","Rollover","Virus","PicturePerfect"};
+        library.pinned={"buzzpointstealerroundstart.clu","buzzclassictoprank.clu","buzzclassicfactorfiction.clu",
+                        "buzzclassichigherlower.clu","buzzallthatapplyroundstart.clu","bcl-mx_tr.sdi",
+                        "bcl-bl_wso.rsf","bcl-mx_fof.sdi","bqc-mx_music_ata.sdi","bqc-mx_default_ps.sdi",
+                        "bqc-rb_music_ata.sdi","bqc-bl_ata_clock.rsf","bqc-bl_ps.rsf","bqc-rb_tvcinema_ps.sdi"};
+        buzz_mods::order.push_back(id);
 
         assert(invoke(Target::disc) && face[0]==255);
         assert(invoke(Target::disc));
@@ -189,7 +198,6 @@ int main(){
             assert(invoke(Target::disc));
             for(unsigned i=0;i<131072;i++)assert(face[i]==42);
         }
-        buzz_mods::catalog.erase(id);
         fs::current_path(cwd);
         fs::remove_all(root);
         write32(0x10008,0x20008);

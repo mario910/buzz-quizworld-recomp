@@ -44,6 +44,9 @@ struct Mod {
   std::map<std::string, std::string> minimums;
   std::vector<Setting> settings;
   std::map<std::string,std::string> stateLabels;
+  std::vector<std::string> types, discs, cues;
+  std::set<std::string> pinned;
+  bool legacyDefault = false;
   bool library = false;
   bool enabled = false, active = false, visited = false;
 };
@@ -181,6 +184,16 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row == "@default-library") { m.legacyDefault=true; continue; }
+      if (row.compare(0,5,"@pin ")==0) { m.pinned.insert(row.substr(5)); continue; }
+      if (row.compare(0,6,"@type ")==0 || row.compare(0,6,"@disc ")==0 || row.compare(0,5,"@cue ")==0){
+        auto name=row.substr(row.find(' ')+1);
+        auto& list=row[1]=='t'?m.types:row[1]=='d'?m.discs:m.cues;
+        if(!name.empty() && name.size()<=32 && list.size()<255 &&
+           name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")==name.npos)
+          list.push_back(name);
+        continue;
+      }
       if (row == "@library") {
         const auto size = fs::file_size(folder(id)/"rounds.lua",ec);
         m.library = !ec && size > 0 && size <= 256*1024;
@@ -245,6 +258,9 @@ inline void load() {
         value = setting.get() == '1';
       m.settings.push_back({key, row.substr(tab + 3), value});
     }
+    // An older index lacks routing metadata and may invoke retired host APIs.
+    // Keep dependent packs hidden until Studio republishes the library.
+    if (m.library && m.types.empty()) m.enabled = false;
     catalog.emplace(id, std::move(m));
   }
   const auto *safe = std::getenv("BUZZ_NO_MODS");
@@ -252,6 +268,13 @@ inline void load() {
     for (auto &it : catalog)
       activate(it.first, 0);
   schedule();
+}
+inline std::string defaultLibrary() {
+  for (const auto& id : order) {
+    const auto& mod=catalog.at(id);
+    if(mod.active && mod.library && mod.legacyDefault)return id;
+  }
+  return {};
 }
 inline bool query(const std::string &id, const std::string &key) {
   auto it = catalog.find(id);

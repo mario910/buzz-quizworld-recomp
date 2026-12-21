@@ -1,6 +1,7 @@
 // Exercise the distributed mod data with the runtime decoders.
 #undef NDEBUG
 #include "../port/round_voice.cpp"
+#include "../port/mod_scene.h"
 #include <cassert>
 #include <cmath>
 #include <set>
@@ -9,10 +10,33 @@ extern "C" void ps3_host_apply_volume(float *out, size_t frames, float *gain) {
     for (size_t i=0; i<2*frames; ++i) out[i] *= *gain;
 }
 int main() {
-    assert(loadBank(CLASSIC_PATH));
-    std::ifstream atlasInput(std::filesystem::path(CLASSIC_PATH)/"globe.txt");
-    buzz_globe::Atlas map;
-    assert(map.read(atlasInput) && map.places.size()==178);
+    // A standalone scene needs neither a model nor the legacy provider.
+    using buzz_scene::submit;
+    assert(!submit("example", {"begin"}, 0));
+    buzz_mods::catalog["example"].active=true;
+    buzz_mods::catalog["other"].active=true;
+    assert(submit("example", {"begin"}, 0));
+    assert(!submit("other", {"show"}, 0));
+    assert(!submit("example", {"circle"}, 5));
+    assert(submit("example", {"circle",{0,0,60,0x2266cc,255,0}}, 6));
+    assert(!buzz_scene::snapshot());
+    assert(submit("example", {"show"}, 0));
+    assert(submit("other", {"hide"}, 0));
+    auto frame=buzz_scene::snapshot();
+    assert(frame && frame->owner=="example" && frame->commands.size()==1);
+    assert(submit("example", {"hide"}, 0) && !buzz_scene::snapshot());
+    buzz_mods::catalog.clear();
+    assert(loadBank(CLASSIC_PATH,9));
+    std::ifstream atlasInput(std::filesystem::path(CLASSIC_PATH)/"scene.txt");
+    buzz_scene::Mesh map;
+    assert(map.read(atlasInput) && map.anchors.size()==178);
+    assert(map.anchors.at(map.lookup("Polska")).key=="PL");
+    assert(map.anchors.at(map.lookup("Japonia")).key=="JP");
+    std::istringstream malformedScene("v 1 0 0\nf 0 1 2 3 ffffff\n");
+    assert(!buzz_scene::Mesh{}.read(malformedScene));
+    std::ifstream effects(std::filesystem::path(CLASSIC_PATH)/"effects.bin",std::ios::binary);
+    auto sounds=buzz_audio::readBank(effects);
+    assert(sounds.size()==7);
     unsigned pos=0;
     std::set<std::pair<std::string,unsigned>> seen;
     float block[512], gain=0.5f;
@@ -57,10 +81,10 @@ int main() {
     playClip(15,"","",now+std::chrono::seconds(11));
     playClip(15,"xx","",now+std::chrono::seconds(12));
     assert(pending.load()==reaction);
-    buzz_globe::speaking.store(true);
+    buzz_audio::speaking.store(true);
     playClip(15,"pl","",now+std::chrono::seconds(13));
     assert(pending.load()==reaction);
-    buzz_globe::speaking.store(false);
+    buzz_audio::speaking.store(false);
     playClip(15,"pl","",now+std::chrono::seconds(14));
     assert(pending.load()->mode==15);
     buzz_round_voice(1,"en-GB","");
@@ -79,7 +103,7 @@ int main() {
     }
     for (auto v:block) assert(v==.25f);
     for (auto event : {"penalty","steal","pot","tile","solved"}) {
-        buzz_feedback::notify(event);
+        buzz_audio::effect.store(&sounds.at(event));
         double energy=0;
         for (int i=0;i<140;++i) {
             std::fill_n(block,512,0.f);
@@ -93,9 +117,8 @@ int main() {
         for (float v:block) assert(v==0);
     }
     // Both flight effects run through the same volume control as the host.
-    for (float seconds : {0.f, 3.9f}) {
-        buzz_globe::publish({"Polska","Japonia",{},seconds});
-        assert(buzz_globe::snapshot().destination=="Japonia");
+    for (auto event : {"takeoff","arrival"}) {
+        buzz_audio::effect.store(&sounds.at(event));
         double energy=0;
         for (int i=0;i<720;++i) {
             std::fill_n(block,512,0.f);
@@ -116,29 +139,28 @@ int main() {
     le(1,2);le(1,2);le(22050);le(44100);le(2,2);le(16,2);bank+="data";le(22050);
     for(int i=0;i<11025;++i)le(16384,2);
     std::istringstream input(bank);
-    auto clipsByCountry=buzz_globe::readBank(input);
+    auto clipsByCountry=buzz_audio::readBank(input);
     assert(clipsByCountry.size()==1);
-    buzz_globe::music.store(&clipsByCountry.at("JP"));
+    buzz_audio::music.store(&clipsByCountry.at("JP"));
     for(int i=0;i<3;++i){
         std::fill_n(block,512,0.f);
         buzz_round_apply_volume(block,256,&gain);
     }
     assert(std::abs(block[510]-.13f)<.001f && block[510]==block[511]);
-    buzz_globe::playAudio("pl","stop","");
+    buzz_audio::play("example","stop","");
     for(int i=0;i<11;++i){
         std::fill_n(block,512,0.f);
         buzz_round_apply_volume(block,256,&gain);
     }
     for(float v:block)assert(v==0);
-    buzz_globe::speech.store(&clipsByCountry.at("JP"));
-    buzz_globe::mixTravel(block,256);
-    assert(buzz_globe::speaking.load());
-    for(int i=0;i<94;++i)buzz_globe::mixTravel(block,256);
-    assert(!buzz_globe::speaking.load());
+    buzz_audio::speech.store(&clipsByCountry.at("JP"));
+    buzz_audio::mix(block,256);
+    assert(buzz_audio::speaking.load());
+    for(int i=0;i<94;++i)buzz_audio::mix(block,256);
+    assert(!buzz_audio::speaking.load());
     for(auto invalid:{bank.substr(0,bank.size()-1),bank+"x",bank.substr(0,62)+std::string(2,0)+bank.substr(64)}){
         std::istringstream malformed(invalid);
-        assert(buzz_globe::readBank(malformed).empty());
+        assert(buzz_audio::readBank(malformed).empty());
     }
-    buzz_globe::publish({});
-    assert(!buzz_globe::snapshot().active());
+
 }

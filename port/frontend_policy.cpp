@@ -4,8 +4,8 @@
 
 #include "mod_catalog.h"
 #include "round_caption.h"
-#include "round_feedback.h"
-#include "globe_audio.h"
+#include "mod_scene.h"
+#include "mod_audio.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
 #include "gameplay_api.h"
@@ -34,7 +34,7 @@ uint32_t script_memory=0;
 std::mutex route_mutex;
 // One title process, but separate Lua VMs for the frontend and RoundEnd.
 // Values select an existing Lua argument; no guest string pointer is retained.
-std::map<std::string, unsigned> round_routes;
+std::map<std::string, std::string> round_routes;
 std::map<unsigned, uint32_t> round_mounts;
 unsigned active_round_pack=0;
 unsigned pack_number(const char* p){
@@ -442,6 +442,8 @@ struct LuaChunk {
 constexpr char round_packages_policy[]=R"lua(
 if BuzzPortRoundRoutingInstalled then return end
 local tried = {}
+local supported = {}
+for _,v in ipairs(BuzzRouteTypes or {}) do supported[v]=true end
 local function route(info, name, nextRound)
     return function(index)
         local file, pack = info(index)
@@ -451,12 +453,9 @@ local function route(info, name, nextRound)
         local key = string.lower(pack .. '/' .. file)
         local kind
         if nextRound then kind = name()
-        else kind = IncludeScript('@buzz-port/recall-round', key, '', 'AllThatApply', 'PointStealer',
-                                  'TopRank', 'FactOrFiction', 'HigherLower', 'Globetrotter', 'Rollover', 'Virus', 'PicturePerfect') end
+        else kind = IncludeScript('@buzz-port/recall-round', key, '', unpack(BuzzRouteTypes or {})) end
         local ordinary = file
-        if kind == 'AllThatApply' or kind == 'PointStealer' or kind == 'TopRank' or
-           kind == 'FactOrFiction' or kind == 'HigherLower' or kind == 'Globetrotter' or
-           kind == 'Rollover' or kind == 'Virus' or kind == 'PicturePerfect' then
+        if supported[kind] then
             if not tried[id] then
                 tried[id] = true
                 IncludeScript('Generated/BuzzRoutes' .. id)
@@ -579,7 +578,7 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
 // BCES00647 1.02: use the same texture lookup as the bumper at 0x8bfa0.
 // Only borrow the FF face between Initialise and EndRoundBumpers. Never
 // retain a guest address across scene changes or modify an on-disk asset.
-static bool classic_disc(ppu_context* call,unsigned kind){
+static bool library_disc(ppu_context* call,unsigned kind){
     if(uint32_t(call->gpr[2])!=0x855c28 || vm_read32(0x840960)!=0x16892c)return false;
     constexpr uint32_t face=0x0bd9d0fe; // BZ9_RB_ROUNDICON_FF.GTF
     call->gpr[3]=face;call->gpr[4]=1;call->gpr[5]=0;
@@ -598,8 +597,8 @@ static bool classic_disc(ppu_context* call,unsigned kind){
         borrowed=false;
         return ours;
     }
-    const std::string id="buzz.classic-expansion";
-    if(!buzz_mods::query(id,{}) || kind>9)return false;
+    const auto id=buzz_mods::defaultLibrary();
+    if(!buzz_mods::query(id,{}))return false;
     std::ifstream faces(buzz_mods::folder(id)/"discs.bc1",std::ios::binary);
     faces.seekg((kind-1)*sizeof(replacement));
     static unsigned char next[sizeof(replacement)];
@@ -617,7 +616,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
     if(target==BuzzFrontendInclude::builtin){
         // Old Studio launchers omitted the ID. Never execute unrelated libraries.
         const auto base=vm_read32(L+12), top=vm_read32(L+8);
-        std::string id="buzz.classic-expansion";
+        std::string id=buzz_mods::defaultLibrary();
         if(top!=base+8){
             if(top!=base+16 || vm_read32(base+12)!=4){c->gpr[3]=0;return true;}
             const auto ptr=vm_read32(base+8);
@@ -628,7 +627,7 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         c->gpr[3]=0;
         return true;
     }
-    if(target==BuzzFrontendInclude::globe || target==BuzzFrontendInclude::travel ||
+    if(target==BuzzFrontendInclude::scene || target==BuzzFrontendInclude::audio ||
        target==BuzzFrontendInclude::reaction){
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
         auto text=[&](uint32_t slot)->std::string {
@@ -639,38 +638,41 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         };
         if(target==BuzzFrontendInclude::reaction){
             const auto event=text(base+16);
-            buzz_feedback::notify(event);
+            const auto id=buzz_mods::defaultLibrary();
+            if(!id.empty()){
+                buzz_audio::play(id,"effect",event);
 #ifdef BUZZ_ROUND_VOICES
-            static const char* names[]={"good","perfect","miss","close","steal","rival",
-                "where","next","grow","pot","virus","cured","tiles","solved","last","order"};
-            for(unsigned i=0;i<sizeof(names)/sizeof(*names);++i)
-                if(event==names[i]) { buzz_round_voice(10+i,text(base+8),{}); break; }
+                const auto& lib=buzz_mods::catalog.at(id);
+                const auto it=std::find(lib.cues.begin(),lib.cues.end(),event);
+                if(it!=lib.cues.end())buzz_round_voice(unsigned(1+lib.discs.size()+(it-lib.cues.begin())),text(base+8),{});
 #endif
+            }
             c->gpr[3]=0;
             return true;
         }
-        if(target==BuzzFrontendInclude::travel){
-            const auto event=text(base+16);
-            if(event=="speaking"){
-                c->gpr[4]=buzz_globe::speaking.load();
-                func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
+        const auto id=text(base+8), op=text(base+16);
+        bool ok=false;
+        if(target==BuzzFrontendInclude::audio){
+            auto key=text(base+24);
+            if(top==base+40){
+                const auto* mesh=buzz_scene::model(text(base+32));
+                const auto n=mesh?mesh->lookup(key):0;
+                key=n?mesh->anchors.at(n).key:"";
             }
-            c->gpr[4]=buzz_globe::playAudio(text(base+8),event,text(base+24));
-            func_0046B8F8(c);drain(c);c->gpr[3]=1;
-            return true;
+            ok=buzz_audio::play(id,op,key);
+        }else if(op=="anchor" && top==base+32){
+            const auto* mesh=buzz_scene::model(id);
+            const auto n=mesh?mesh->lookup(text(base+24)):0;
+            const auto p=n?mesh->anchors.at(n).pos:buzz_scene::Vec{};
+            result(base,float(n));result(base+8,p.x);result(base+16,p.y);result(base+24,p.z);
+            c->gpr[3]=4;return true;
+        }else if(top>=base+24 && top<=base+152 && (buzz_caption::available || op=="hide")){
+            buzz_scene::Command cmd{op};
+            unsigned count=(top-base-24)/8;
+            for(unsigned i=0;i<count;++i)cmd.args[i]=number(base+24+i*8);
+            ok=buzz_scene::submit(id,std::move(cmd),count);
         }
-        buzz_globe::Frame frame;
-        if(buzz_caption::available && top>=base+32 && vm_read32(base+28)==3){
-            const uint32_t bits=vm_read32(base+24);
-            memcpy(&frame.seconds,&bits,sizeof(bits));
-            if(frame.seconds>=-2 && frame.seconds<=6){
-                frame.source=text(base+8);
-                frame.destination=text(base+16);
-                for(unsigned i=0;i<4;i++)frame.options[i]=text(base+32+i*8);
-            }
-        }
-        c->gpr[4]=frame.active();
-        buzz_globe::publish(std::move(frame));
+        c->gpr[4]=ok;
         func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
     }
     if(target==BuzzFrontendInclude::caption){
@@ -694,15 +696,17 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             const auto arg=vm_read32(slot);
             if(arg && vm_read32(arg+12)<=16){
                 const auto* name=reinterpret_cast<const char*>(vm_base+arg+16);
-                kind=!strcmp(name,"TopRank")?1:!strcmp(name,"FactOrFiction")?2:!strcmp(name,"HigherLower")?3:
-                     !strcmp(name,"AllThatApply")?4:!strcmp(name,"PointStealer")?5:
-                     !strcmp(name,"Globetrotter")?6:!strcmp(name,"Rollover")?7:
-                     !strcmp(name,"Virus")?8:!strcmp(name,"PicturePerfect")?9:0;
+                const auto id=buzz_mods::defaultLibrary();
+                if(!id.empty()){
+                    const auto& names=buzz_mods::catalog.at(id).discs;
+                    auto it=std::find(names.begin(),names.end(),name);
+                    if(it!=names.end())kind=unsigned(it-names.begin())+1;
+                }
             }
         }
         auto call=*c;auto* prev=g_active_ctx;g_active_ctx=&call;
         buzz_caption::update("",0);
-        const bool ok=classic_disc(&call,kind);
+        const bool ok=library_disc(&call,kind);
 #ifdef BUZZ_ROUND_VOICES
         if(!kind) buzz_round_voice(0,{}, {});
         else if(ok && top==base+32 && vm_read32(base+20)==4){
@@ -720,8 +724,8 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
     }
     if(target!=BuzzFrontendInclude::remember && target!=BuzzFrontendInclude::recall)return false;
     const uint32_t base=vm_read32(L+12),top=vm_read32(L+8);
-    const unsigned argc=target==BuzzFrontendInclude::remember?4:(top==base+64?8:12);
-    if(top<base || top-base!=argc*8){c->gpr[3]=0;return true;}
+    const unsigned argc=target==BuzzFrontendInclude::remember?4:((top-base)/8);
+    if(top<base || argc<3 || argc>67 || top-base!=argc*8){c->gpr[3]=0;return true;}
     auto arg=[&](unsigned index){
         std::string result;
         const uint32_t slot=base+8*index;
@@ -739,11 +743,8 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         const auto kind=arg(2);
         std::lock_guard<std::mutex> lock(route_mutex);
         if(arg(3)=="first")active_round_pack=0;
-        const unsigned slot=kind=="AllThatApply"?4:kind=="PointStealer"?5:
-                            kind=="TopRank"?6:kind=="FactOrFiction"?7:kind=="HigherLower"?8:kind=="Globetrotter"?9:
-                            kind=="Rollover"?10:kind=="Virus"?11:kind=="PicturePerfect"?12:0;
-        if(slot && key.size()>9 && key.compare(0,4,"pack")==0 && key[8]=='/'){
-            round_routes[key]=slot;
+        if(!kind.empty() && key.size()>9 && key.compare(0,4,"pack")==0 && key[8]=='/'){
+            round_routes[key]=kind;
             active_round_pack=pack_number(key.c_str()+4);
         }
         else round_routes.erase(key);
@@ -751,7 +752,9 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
     }else{
         {
             std::lock_guard<std::mutex> lock(route_mutex);
-            auto it=round_routes.find(key);if(it!=round_routes.end())result=it->second;
+            auto it=round_routes.find(key);
+            if(it!=round_routes.end())
+                for(unsigned i=3;i<argc;++i)if(arg(i)==it->second){result=i+1;break;}
         }
         // Return a string already owned by THIS Lua VM.
         c->gpr[4]=result<=argc?result:3;func_0046B3A0(c);drain(c);c->gpr[3]=1;
@@ -760,20 +763,12 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
 }
 // The retail resolver excludes low-priority DLC mounts from a wildcard
 // search between rounds. Its own manifest gives us the selected runtime
-// mount ID (not the DLC number). Only pin Studio scripts and the exact Quiz TV presentation files.
-// The resolver receives a resource-relative filename, without its directory.
-static bool round_media(const char* name){
-    for(const char* file:{"bcl-mx_ata.sdi","bcl-mx_ps.sdi","bcl-mx_tr.sdi","bcl-mx_fof.sdi","bcl-mx_wso.sdi","bcl-mx_gt.sdi","bcl-mx_ro.sdi","bcl-mx_vi.sdi","bcl-mx_pp.sdi",
-                          "bcl-bl_tr.rsf","bcl-bl_fof.rsf","bcl-bl_wso.rsf"})
-        if(!strcmp(name,file))return true;
-    if(!strcmp(name,"bqc-bl_ata.rsf") || !strcmp(name,"bqc-bl_ata_clock.rsf") ||
-       !strcmp(name,"bqc-bl_ps.rsf"))return true;
-    if(strncmp(name,"bqc-rb_",7) && strncmp(name,"bqc-mx_",7))return false;
-    const char* theme=name+7;
-    const char* suffix=strchr(theme,'_');
-    if(!suffix || (strcmp(suffix,"_ata.sdi") && strcmp(suffix,"_ps.sdi")))return false;
-    for(const char* allowed:{"default","knowledge","music","sports","lifestyle","tvcinema"})
-        if(size_t(suffix-theme)==strlen(allowed) && !strncmp(theme,allowed,strlen(allowed)))return true;
+// mount ID. Only pin resources explicitly declared by active libraries.
+static bool pinned_resource(const std::string& name){
+    for(auto& id:buzz_mods::order){
+        const auto& mod=buzz_mods::catalog.at(id);
+        if(mod.active && mod.library && mod.pinned.count(name))return true;
+    }
     return false;
 }
 void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_context*)){
@@ -784,27 +779,20 @@ void buzz_frontend_resolve_round_resource(ppu_context* c, void (*resolve)(ppu_co
     auto lower=[](uint8_t v){return char(v>='A'&&v<='Z'?v+('a'-'A'):v);};
     char name[64]{};
     name[0]=lower(vm_read8(h+0x400));
-    if(name[0]!='g' && name[0]!='b'){resolve(c);return;}
+
     for(unsigned i=1;i<sizeof(name)-1;++i){
         name[i]=lower(vm_read8(h+0x400+i));
         if(!name[i])break;
     }
-    const bool media=round_media(name);
+    const bool pinned=pinned_resource(name);
+    const bool media=pinned && !std::strstr(name,".clu");
     if(!media && vm_read32(h+0x508)!=6){resolve(c);return;}
     constexpr char prefix[]="generated/buzzroutes";
     unsigned manifest=0;
     if(!strncmp(name,prefix,sizeof(prefix)-1) &&
        !strcmp(name+sizeof(prefix)-1+4,".clu"))
         manifest=pack_number(name+sizeof(prefix)-1);
-    if(!media && !manifest && strncmp(name,"buzzmod_",8) && strcmp(name,"buzzpointstealerroundstart.clu") &&
-       strcmp(name,"buzzallthatapplyroundstart.clu") &&
-       strcmp(name,"buzzclassicglobetrotter.clu") && strcmp(name,"buzzclassicrollover.clu") &&
-       strcmp(name,"buzzclassicvirus.clu") && strcmp(name,"buzzclassicpictureperfect.clu") &&
-       strcmp(name,"buzzclassictoprank.clu") &&
-       strcmp(name,"buzzclassicfactorfiction.clu") &&
-       strcmp(name,"buzzclassichigherlower.clu") &&
-       strcmp(name,"buzzqtvpointstealerroundstart.clu") &&
-       strcmp(name,"buzzqtvpointstealerround.clu")){resolve(c);return;}
+    if(!pinned && !manifest && strncmp(name,"buzzmod_",8)){resolve(c);return;}
     uint32_t mount=0xffff;
     {
         std::lock_guard<std::mutex> lock(route_mutex);
@@ -856,9 +844,9 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         return Target::registration;
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(name,"@buzz-port/caption"))return Target::caption;
-    if(!strcmp(name,"@buzz-port/globe"))return Target::globe;
+    if(!strcmp(name,"@buzz-port/scene"))return Target::scene;
     if(!strcmp(name,"@buzz-port/reaction"))return Target::reaction;
-    if(!strcmp(name,"@buzz-port/travel"))return Target::travel;
+    if(!strcmp(name,"@buzz-port/audio"))return Target::audio;
     if(!strcmp(name,"@buzz-port/rounds"))return Target::builtin;
     if(!strcmp(name,"@buzz-port/disc"))return Target::disc;
     if(!strcmp(name,"@buzz-port/remember-round"))return Target::remember;
@@ -956,6 +944,17 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
     }
     if(offline)ppu_register_function(0x12b760,no_np_account);
+    static std::string routing;
+    routing="BuzzRouteTypes={";
+    unsigned count=0;
+    for(const auto& id:buzz_mods::order){
+        const auto& lib=buzz_mods::catalog.at(id);
+        if(lib.library)for(const auto& type:lib.types)
+            if(++count<=64)routing+="'"+type+"',";
+    }
+    routing+="}\n";
+    routing+=round_packages_policy;
+    round_packages={routing.c_str(),uint32_t(routing.size()),"@buzz-port/round-packages"};
     const auto policies = {&store, &buzzer_test, &round_packages, &rounds, &questions, &registration, &api, &pie, &eliminator, &support, &front, &early, &menu_ready};
     uint32_t bytes = 0;
     for (auto chunk : policies) bytes += chunk->length + uint32_t(strlen(chunk->name)) + 1;

@@ -32,7 +32,7 @@ add_library(studio_build STATIC src/omnivoice.cpp src/omnivoice.h src/omnivoice_
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui PRIVATE Qt6::Network)
 option(BUZZ_ROUND_VOICES "Bundle the CC BY-NC Classic Rounds voice bank in Studio" ON)
 set(classic_dir "${CMAKE_CURRENT_SOURCE_DIR}/../mods/classic-rounds")
-set(classic_files manifest.json rounds.lua discs.bc1 globe.txt NOTICE.txt)
+set(classic_files manifest.json rounds.lua discs.bc1 scene.txt effects.bin NOTICE.txt)
 if(BUZZ_ROUND_VOICES)
     list(APPEND classic_files clips.tsv rounds.adpcm)
 endif()

@@ -22,7 +22,7 @@ using namespace pack;
 namespace {
 const QString spec = "BUZZ/dependencies.json";
 const QString expansion = "buzz.classic-expansion";
-const QStringList resources{"rounds.lua", "discs.bc1", "globe.txt", "clips.tsv", "rounds.adpcm"};
+const QStringList resources{"rounds.lua", "scene.txt", "effects.bin", "discs.bc1", "clips.tsv", "rounds.adpcm"};
 const QString globeId = "buzz.globetrotter.audio";
 const QString tv = "buzz.quiz-tv", classic = "buzz.classic-rounds";
 const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstart.clu"},
@@ -127,11 +127,31 @@ struct Mod {
                     zip->entries.contains(entry) && zip->entries[entry].size > 0 &&
                     zip->entries[entry].size <= 256 * 1024, "invalid round library");
             auto names = strings(data["provides"], false);
-            require(!names.isEmpty(), "empty round library");
+            require(!names.isEmpty() && names.size() <= 64, "invalid round library");
+            const auto layout = data.value("presentation").toObject();
+            const auto discs = strings(layout["discs"], false);
+            const auto cues = strings(layout["reactions"], false);
+            require(discs.size() + cues.size() <= 255, "too many sound cues");
+            for (const auto &type : discs)
+                require(names.contains(type), "unknown disc " + type);
+            require(!layout["legacyDefault"].toBool() || id == expansion, "reserved legacy launcher");
+            require(data.value("packFiles").isUndefined() || data.value("packFiles").isArray(), "expected packFiles array");
+            for (auto v : data.value("packFiles").toArray())
+                require(QRegularExpression("^[a-z0-9_-]{1,55}[.](clu|sdi|rsf)\\z").match(v.toString()).hasMatch(),
+                        "invalid pack file");
+            require(data.value("resources").isUndefined() || data.value("resources").isArray(), "expected resources array");
+            for (auto v : data.value("resources").toArray()) {
+                const auto file = v.toString();
+                require(resources.mid(1).contains(file) && zip->entries.value(file).size > 0 &&
+                        zip->entries.value(file).size <= (file == "scene.txt" ? 8 : 64) * 1024 * 1024, "invalid resource " + file);
+            }
+            if (!discs.isEmpty())
+                require(zip->entries.value("discs.bc1").size == discs.size() * 131072, "invalid disc atlas");
             if (id == expansion) {
                 names.sort();
                 require(names == scripts.keys() && zip->entries.value("discs.bc1").size == 9 * 131072 &&
-                        zip->entries.value("globe.txt").size > 0 &&
+                        zip->entries.value("scene.txt").size > 0 && discs.size() == 9 &&
+                        zip->entries.value("effects.bin").size > 0 &&
                         zip->entries.contains("clips.tsv") == zip->entries.contains("rounds.adpcm"),
                         "incomplete Classic Rounds");
             }
@@ -448,13 +468,17 @@ void publish(const QString &base, const Mod &mod) {
     if (mod.data["type"] == "roundLibrary") {
         info += "@library\n";
         save(folder + "/rounds.lua", mod.zip->read(mod.entry));
-        if (mod.id == expansion) {
-            for (const auto &name : resources.mid(1)) {
-                if (mod.zip->entries.contains(name))
-                    save(folder + "/" + name, mod.zip->read(name));
-                else if (QFileInfo::exists(folder + "/" + name))
-                    require(QFile::remove(folder + "/" + name), name);
-            }
+        const auto layout = mod.data.value("presentation").toObject();
+        if (layout["legacyDefault"].toBool()) info += "@default-library\n";
+        for (auto type : strings(mod.data["provides"], false)) info += "@type " + type.toLatin1() + "\n";
+        for (auto type : strings(layout["discs"], false)) info += "@disc " + type.toLatin1() + "\n";
+        for (auto cue : strings(layout["reactions"], false)) info += "@cue " + cue.toLatin1() + "\n";
+        for (auto file : mod.data.value("packFiles").toArray()) info += "@pin " + file.toString().toLatin1() + "\n";
+        for (const auto &name : resources.mid(1)) {
+            if (mod.zip->entries.contains(name))
+                save(folder + "/" + name, mod.zip->read(name));
+            else if (QFileInfo::exists(folder + "/" + name))
+                require(QFile::remove(folder + "/" + name), name);
         }
     } else if (mod.data["type"] == "frontend") {
         for (auto v : mod.data["state"].toArray()) {
@@ -689,6 +713,7 @@ void installOne(const QString &base, const QString &file) {
     const auto folder = catalog(base, mod.id);
     QStringList indexFiles{"info", "menu.lua", "gameplay.lua", "frontend.lua"};
     indexFiles += resources;
+    if (mod.id == expansion) indexFiles << "globe.txt";
     if (mod.id == globeId) indexFiles << "travel.bin";
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
@@ -709,6 +734,7 @@ void installOne(const QString &base, const QString &file) {
                 save(staged + "/" + name, mod.zip->read("assets/" + name));
         }
         publish(base, mod);
+        if (mod.id == expansion) QFile::remove(folder + "/globe.txt");
         refresh(base, mod);
 
         const bool hadAssets = QFileInfo::exists(live);
@@ -773,7 +799,8 @@ void ensureClassicLocked(const QString &runtime) {
     const auto base = dir(runtime);
     const auto folder = base + "/" + expansion;
     require(!QFileInfo::exists(folder + "/disabled"), "Enable Classic Rounds in Mods first");
-    if (QFileInfo::exists(folder + "/info") && QFileInfo(folder + "/rounds.lua").size() > 0)
+    if (QFileInfo::exists(folder + "/info") && QFileInfo(folder + "/rounds.lua").size() > 0 &&
+        QFileInfo(folder + "/scene.txt").size() > 0)
         return;
     QTemporaryDir tmp;
     require(tmp.isValid(), "temporary directory");
@@ -896,6 +923,7 @@ void uninstall(const QString &runtime, const QString &id) {
         QFile::remove(folder + "/frontend.lua");
         QFile::remove(folder + "/gameplay.lua");
         for (const auto &name : resources) QFile::remove(folder + "/" + name);
+        if (id == expansion) QFile::remove(folder + "/globe.txt");
         if (id == globeId) QFile::remove(folder + "/travel.bin");
     } catch (...) {
         for (auto file : moved)

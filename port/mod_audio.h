@@ -1,26 +1,25 @@
 #pragma once
-#include "globe.h"
-#include "globe_locations.h"
+#include <atomic>
 #include "mod_catalog.h"
 #include <cstdint>
 #include <cstring>
 
-namespace buzz_globe {
+namespace buzz_audio {
 struct Recording {
     unsigned rate=0, channels=0;
     std::vector<int16_t> pcm;
 };
-using TravelBank=std::map<std::string,Recording>;
+using Bank=std::map<std::string,Recording>;
 
 // Studio writes canonical PCM16 WAV files. Reject incomplete or oversized banks
 // as a unit, before publishing any pointers to the audio thread.
-inline TravelBank readBank(std::istream& in) {
+inline Bank readBank(std::istream& in) {
     auto number=[](const char* p,unsigned n=4){
         uint32_t v=0;
         for(unsigned i=0;i<n;++i)v|=uint32_t(uint8_t(p[i]))<<(8*i);
         return v;
     };
-    TravelBank bank;
+    Bank bank;
     char tag[4],entry[36],wav[44];
     if(!in.read(tag,4) || memcmp(tag,"BGT1",4))return {};
     unsigned remaining=64*1024*1024-4;
@@ -46,39 +45,46 @@ inline const Recording stopClip{};
 inline std::atomic<bool> speaking{false};
 inline std::atomic<const Recording*> music{nullptr}, speech{nullptr};
 
-inline bool playAudio(const std::string& locale,const std::string& event,const std::string& place){
-    if(event=="stop"){
+inline std::atomic<const Recording*> effect{nullptr};
+inline const Bank& recordings(const std::string& id,bool effects){
+    static std::map<std::pair<std::string,bool>,Bank> cache;
+    static const Bank empty;
+    if(!buzz_mods::query(id,{}))return empty;
+    auto item=cache.try_emplace(std::make_pair(id,effects));
+    if(item.second){
+        std::ifstream file(buzz_mods::folder(id)/(effects?"effects.bin":"travel.bin"),std::ios::binary);
+        item.first->second=readBank(file);
+    }
+    return item.first->second;
+}
+inline bool play(const std::string& id,const std::string& channel,const std::string& key){
+    if(channel=="speaking")return speaking.load();
+    if(channel=="stop"){
         music.store(&stopClip);
         speech.store(&stopClip);
-        sound.store(3);
+        effect.store(&stopClip);
         return false;
     }
-    static const TravelBank bank=[](){
-        const std::string id="buzz.globetrotter.audio";
-        if(!buzz_mods::query(id,""))return TravelBank{};
-        std::ifstream file(buzz_mods::folder(id)/"travel.bin",std::ios::binary);
-        return readBank(file);
-    }();
-    if(bank.empty())return false;
-    if(event=="flight"){
-        int index=find(place);
-        auto it=index<0 ? bank.end() : bank.find(atlas().places[index].code);
-        music.store(it==bank.end()? &stopClip : &it->second);
-    }else{
-        const auto prefix=locale+"/"+event+"/";
-        auto first=bank.lower_bound(prefix);
-        auto end=first;
-        while(end!=bank.end() && end->first.compare(0,prefix.size(),prefix)==0)++end;
-        if(first==end)return false;
-        static std::map<std::string,unsigned> takes;
-        std::advance(first,takes[prefix]++ % std::distance(first,end));
-        speech.store(&first->second);
+    const auto& bank=recordings(id,channel=="effect");
+    if(channel=="music" || channel=="effect"){
+        auto it=bank.find(key);
+        if(it==bank.end())return false;
+        (channel=="music"?music:effect).store(&it->second);
         return true;
     }
-    return false;
+    if(channel!="speech" || key.empty())return false;
+    const auto prefix=key+"/";
+    auto first=bank.lower_bound(prefix);
+    auto end=first;
+    while(end!=bank.end() && end->first.compare(0,prefix.size(),prefix)==0)++end;
+    if(first==end)return false;
+    static std::map<std::string,unsigned> takes;
+    std::advance(first,takes[prefix]++ % std::distance(first,end));
+    speech.store(&first->second);
+    return true;
 }
 
-struct TravelTrack {
+struct Track {
     const Recording* clip=nullptr;
     double pos=0;
     int fade=0;
@@ -104,19 +110,21 @@ struct TravelTrack {
     }
 };
 
-inline void mixTravel(float* stereo,size_t frames){
-    static TravelTrack anthem,host;
+inline void mix(float* stereo,size_t frames){
+    static Track bed,host,fx;
+    fx.update(effect);
     static float backing=1;
-    anthem.update(music);
+    bed.update(music);
     host.update(speech);
     for(size_t i=0;i<frames;++i){
-        if(!host.clip && !anthem.clip && backing==1)break;
-        float target=host.clip ? .28f : anthem.clip ? .45f : 1.f;
+        if(!host.clip && !bed.clip && !fx.clip && backing==1)break;
+        float target=host.clip ? .28f : bed.clip ? .45f : 1.f;
         backing=std::clamp(target,backing-.0004f,backing+.0001f);
         auto out=stereo+2*i;
         out[0]*=backing;out[1]*=backing;
-        anthem.mix(out,host.clip ? .18f : .52f);
+        bed.mix(out,host.clip ? .18f : .52f);
         host.mix(out,.78f);
+        fx.mix(out,1.f);
         for(int c=0;c<2;++c)out[c]=std::clamp(out[c],-1.f,1.f);
     }
     speaking.store(host.clip!=nullptr);

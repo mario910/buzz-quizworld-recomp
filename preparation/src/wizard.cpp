@@ -1161,7 +1161,7 @@ class Wizard final : public QWidget {
             afterSuccess = [this, installRounds, upscale] {
                 QTimer::singleShot(0, this, [this, installRounds, upscale] {
                     const auto runtime = QDir(gameDir()).filePath("runtime");
-                    if (installRounds && !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/info")) {
+                    if (installRounds && !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/scene.txt")) {
                         if (upscale)
                             afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
                         start(questionStudioExe(), {"--mods", "classic", "--runtime", runtime},

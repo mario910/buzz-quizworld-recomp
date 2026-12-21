@@ -181,7 +181,10 @@ All nine support **2–4** and **5–8** local players. Rebuild older mixed
 packs in Question Studio, then select the pack by name. The second option
 requires two buzzer receivers (set the input configuration to eight players).
 You can write your own questions without owning another Buzz! game.
-Globetrotter includes a rotating globe and skippable flights. Question Studio
+Classic Rounds 1.1.0 animates the Globetrotter globe, flags and skippable
+flights in Lua using the [scene and audio API](docs/mods.md#scenes-and-audio-api-3).
+Update the game and reinstall Classic Rounds under **Mods** in the matching
+Question Studio before using an existing installation. Question Studio
 can [import optional travel audio](docs/question-packs.md#globetrotter-travel-audio)
 from your own Mega Quiz PS2 disc image.
 [Authoring guide](docs/question-studio.md#classic-rounds) ·

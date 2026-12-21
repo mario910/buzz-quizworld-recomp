@@ -4,6 +4,7 @@ flag-icons 7.3.2 flags/4x3. Requires pyshp 2.3, mapbox-earcut,
 numpy, Babel, resvg-py and Pillow (generation only).
 """
 import io
+import math
 import itertools
 from pathlib import Path
 import sys
@@ -42,9 +43,9 @@ def place(code, longitude, latitude, labels):
             x = 0
             for color, pixels in itertools.groupby(flag.getpixel((i, y)) for i in range(flag.width)):
                 length = len(list(pixels))
-                stripes.append("%d %d %d %d %d %d" % (x, y, length, *color))
+                stripes.append((x, y, length, *color))
                 x += length
-    places.append("%s %.2f %.2f" % (code, longitude, latitude))
+    places.append((code, longitude, latitude))
     for label in labels + [code] + extras.get(code, []) + [d.get(code) for d in names]:
         if not label or label == "-99":
             continue
@@ -67,18 +68,34 @@ with shapefile.Reader(sys.argv[1]) as reader:
             ends = np.cumsum(list(map(len, polygon)), dtype=np.uint32)
             triangles = mapbox_earcut.triangulate_float64(vertices, ends)
             for a, b, c in triangles.reshape(-1, 3):
-                faces.append("%d %d %d %d" % (len(points)+int(a), len(points)+int(b),
+                faces.append((len(points)+int(a), len(points)+int(b),
                                                 len(points)+int(c), len(places)-1))
-            points.extend("%d %d" % (round(x*100), round(y*100)) for x, y in vertices)
+            points.extend((x, y) for x, y in vertices)
 place("SG", 103.82, 1.35, ["Singapore"])
 flags.append(len(stripes))
 assert len(points) < 65536 and len(places) < 256
-assert len(set(placestring.split(" ", 1)[1] for placestring in places)) > 170
-with Path("mods/classic-rounds/globe.txt").open("w", encoding="utf-8", newline="\n") as out:
-    for array in (places, points, faces, flags, stripes):
-        print(len(array), file=out)
-        for row in array:
-            print(row, file=out)
-    print(len(aliases), file=out)
+def sphere(lon, lat):
+    a, b = math.radians(lon), math.radians(lat)
+    return "%.7f %.7f %.7f" % (math.sin(a)*math.cos(b), math.sin(b), math.cos(a)*math.cos(b))
+
+
+with Path("mods/classic-rounds/scene.txt").open("w", encoding="utf-8", newline="\n") as out:
+    for lon, lat in points:
+        print("v", sphere(lon, lat), file=out)
+    for lon in range(-180, 180, 15):
+        for lat in range(-90, 90, 6):
+            print("l", sphere(lon, lat), sphere(lon, lat+6), "68d9ff 86", file=out)
+    for lat in range(-75, 76, 15):
+        for lon in range(-180, 180, 6):
+            print("l", sphere(lon, lat), sphere(lon+6, lat), "68d9ff 86", file=out)
+    for a, b, c, group in faces:
+        print("f", a, b, c, group+1, "%06x" % (0x0c7c70 + (group%4)*0x060606), file=out)
+    for i, (code, lon, lat) in enumerate(places):
+        print("p", i+1, sphere(lon, lat), code, file=out)
+        if flags[i] != flags[i+1]:
+            print("r", i+1, "-23 -18 46 37 050f35", file=out)
+            print("r", i+1, "-21 -16 42 32 ffffff", file=out)
+            for x, y, w, r, g, b in stripes[flags[i]:flags[i+1]]:
+                print("r", i+1, x-20, y-15, w, 1, "%02x%02x%02x" % (r, g, b), file=out)
     for name, index in sorted(aliases.items()):
-        print(name, index, file=out)
+        print("a", index+1, name, file=out)

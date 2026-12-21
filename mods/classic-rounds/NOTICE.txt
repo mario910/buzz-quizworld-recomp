@@ -54,7 +54,7 @@ from any source distribution that cannot include noncommercial material.
 
 ## Globetrotter map and destination names
 
-The mesh in mods/classic-rounds/globe.txt uses the public domain
+The mesh in mods/classic-rounds/scene.txt uses the public domain
 [Natural Earth 1:110m Admin 0 countries](https://www.naturalearthdata.com/about/terms-of-use/).
 The destination lookup includes Unicode CLDR territory names via Babel.
 The generator is tools/questions/build_globe.py.

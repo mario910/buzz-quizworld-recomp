@@ -2390,6 +2390,8 @@ class BuilderTest final : public QObject {
         const auto installedMods = studio::mods::list(runtime);
         QCOMPARE(installedMods.size(), 1);
         QCOMPARE(installedMods.first().toObject()["provides"].toArray().size(), 9);
+        QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/scene.txt").size() > 0);
+        QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/effects.bin").size() > 0);
         studio::mods::enable(runtime, expansion, false);
         QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
         studio::mods::installClassic(runtime);
@@ -2398,6 +2400,8 @@ class BuilderTest final : public QObject {
         studio::mods::uninstall(runtime, expansion);
         QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/rounds.lua"));
         QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/rounds.adpcm"));
+        QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/scene.txt"));
+        QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/effects.bin"));
         QVERIFY(studio::mods::list(runtime).isEmpty());
 
         QVERIFY_EXCEPTION_THROWN(studio::mods::enable(runtime, "../escape", true), std::runtime_error);

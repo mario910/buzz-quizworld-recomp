@@ -557,26 +557,37 @@ class RoundFileRoutingTest(unittest.TestCase):
           local audio={}
           local flights,choices,shown=0,0,false
           local refreshes=0
-          IncludeScript=function(name,from,to,time,...)
-            if name=='@buzz-port/travel' then
-              assert(from=='pl')
-              if to=='speaking' then return tick<63 end
-              table.insert(audio,to)
-              return
-            end
-            assert(name=='@buzz-port/globe')
-            shown=to~=''
+          local draw=drawWorld
+          local planes,meshes,flags=0,0,0
+          drawWorld=function(time,from,to,options)
+            shown=to~=nil
             if time==-1 and shown and not clock then refreshes=refreshes+1 end
             if time==0 and shown then
-              assert(not clock, "clock visible during flight")
+              assert(not clock)
               flights=flights+1
-              if flights==1 then assert(from=='' and to=='Berlin')
+              if flights==1 then assert(not from and to=='Berlin')
               else assert(from=='Berlin' and to=='Tokyo') end
             elseif time==-2 then
-              assert(clock and clock.limit==15, "missing country selection clock")
+              assert(clock and clock.limit==15 and #options==2)
               choices=choices+1
-              assert(select('#',...)==2)
             end
+            return draw(time,from,to,options)
+          end
+          IncludeScript=function(name,id,op,key,...)
+            if name=='@buzz-port/audio' then
+              if op=='speaking' then return tick<63 end
+              if op=='effect' then return end
+              table.insert(audio,op=='speech' and key:sub(4) or op=='music' and 'flight' or op)
+              return
+            end
+            assert(name=='@buzz-port/scene')
+            if op=='anchor' then
+              if key=='Berlin' then return 1,0,0,1 end
+              return 2,1,0,0
+            end
+            if op=='mesh' then meshes=meshes+1 end
+            if op=='triangle' then planes=planes+1 end
+            if op=='sprite' then flags=flags+1 end
             return true
           end
           run(choiceTurn,{[26]={1,2}})
@@ -600,7 +611,8 @@ class RoundFileRoutingTest(unittest.TestCase):
           assert(tick==8 and table.concat(audio,',')=='flight,388800,stop')
           location='Berlin'
           run(function() travel('Tokyo','388400') end,{})
-          assert(tick==64)
+          assert(tick==64 and meshes>0 and planes>0 and flags>0)
+          drawWorld=draw
           -- No correct answer: automatic travel, even without an overlay.
           IncludeScript=function(name,from,to,time)
             assert(time~=-2)
@@ -890,6 +902,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             lua = LuaRuntime(unpack_returned_tuples=True)
             env = lua.globals()
             env.pack, env.kind = pack, kind
+            env.BuzzRouteTypes = lua.table_from(["AllThatApply","PointStealer","TopRank","FactOrFiction","HigherLower"])
 
             def include(name, *args):
                 if name == '@buzz-port/remember-round':

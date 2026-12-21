@@ -43,8 +43,10 @@ BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 It supplies AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
 Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
 nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
-The host supplies the game-specific UI, input, texture upload, globe renderer,
-generated effects and audio mixer. Question packs carry localized titles, data,
+Version 1.1.0 draws the globe, routes, plane and markers from Lua and ships
+its own sound effects. The host provides input, native UI, texture upload,
+scene primitives and audio mixing. Upgrade the game and Studio together,
+then reinstall Classic Rounds in **Mods** to refresh the runtime index. Question packs carry localized titles, data,
 plan registration and small launchers. No other game is required.
 
 BuzzSetup offers to install the expansion on first preparation. Studio can
@@ -80,6 +82,61 @@ register ticket layouts. Use the registration example below for new types.
 The Classic Rounds provider reserves its own ID and resource formats.
 See [the manifest](../mods/classic-rounds/manifest.json) and
 [Lua entry](../mods/classic-rounds/rounds.lua).
+
+### Scenes and audio (API 3)
+
+A round library can draw without an asset file. Call this from the guest Lua
+update loop, then call `scene('hide')` when leaving the scene.
+
+```lua
+local function scene(op, ...)
+  return IncludeScript('@buzz-port/scene', 'example.library', op, ...)
+end
+if scene('begin') then
+  scene('circle', 0, 0, 60, 0x2266cc, 255, 0)
+  scene('line', -60, 0, 60, 0, 0xffffff, 255, 3)
+  scene('show')
+end
+```
+
+Check the return from `begin` so gameplay continues without overlay support.
+Each `show` publishes up to 512 commands together. The frame expires after
+two seconds without a refresh. Coordinates are relative to the centre of a
+1280 × 720 canvas, with Y increasing downwards. Use RGB integers and alpha
+from 0 to 255.
+
+| Operation | Arguments |
+| --- | --- |
+| circle | x, y, radius, RGB, alpha, stroke width (0 fills) |
+| line | x1, y1, x2, y2, RGB, alpha, width |
+| triangle | x1, y1, x2, y2, x3, y3, RGB, alpha |
+| shade | y, fade height, RGB, alpha |
+| sprite | group, x, y, scale |
+| tint | face group, RGB, before drawing the mesh |
+| mesh | x, y, scale, then four XYZ vectors (right, up, front, light) and light intensity |
+| anchor | name, returns index and XYZ (index 0 for unknown names) |
+
+List optional files in the manifest, e.g. `"resources":["scene.txt","effects.bin"]`.
+The UTF-8 scene file (8 MiB maximum) uses one record per line. Define vertices
+with `v x y z`, faces with `f i j k group RRGGBB` (zero-based indices),
+segments with `l x1 y1 z1 x2 y2 z2 RRGGBB alpha` and sprite rectangles with
+`r group x y width height RRGGBB`. Define anchors with `p index x y z key`
+and aliases with `a index localized name`. One mesh per frame uses orthographic
+projection and draws faces whose centres have positive depth.
+
+`IncludeScript('@buzz-port/audio','example.library','effect','bell')` plays
+a named clip from effects.bin. The bank starts with BGT1 followed by entries
+with a zero-padded 32-byte name, little-endian uint32 byte count and canonical
+PCM16 WAV (mono or stereo, 8–48 kHz). See the [bank generator](../tools/questions/build_round_sounds.py).
+The music and speech channels use travel.bin from an optional audio provider.
+Pass the scene library ID after a music name to resolve an alias to an anchor
+key. Use `speaking` to check speech playback and `stop` to fade the channels.
+
+Studio indexes `provides` for routing. Optional `packFiles` entries are lower-case
+pack filenames ending in .clu, .rsf or .sdi. The legacy launcher uses
+`presentation.discs` for the atlas and intro order followed by
+`presentation.reactions` for voice cues. Only Classic Rounds may set
+`presentation.legacyDefault`.
 
 ### Optional recordings
 
