@@ -12,6 +12,10 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <string>
+#include <filesystem>
+#include <fstream>
+#include <chrono>
 #include <string_view>
 
 extern "C" {
@@ -85,6 +89,7 @@ int main(){
         return buzz_frontend_target_include(0x10000);
     };
     using Target=BuzzFrontendInclude;
+    _putenv_s("BUZZ_TRACE_ROUNDS","");
     _putenv_s("BUZZ_OFFLINE","0");_putenv_s("BUZZ_HIDE_PSN_STORE","0");
     buzz_register_frontend_policy();assert(hooks.empty()&&buzz_frontend_needs_include());
     assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::menu);
@@ -99,7 +104,6 @@ int main(){
     assert(select_include("QuizSupportCode_RoundChoice.clu")==Target::round_packages);
     assert(select_include("@buzz-port/remember-round")==Target::remember);
     assert(select_include("@buzz-port/recall-round")==Target::recall);
-    assert(select_include("@buzz-port/mod")==Target::mod);
     assert(select_include("@buzz-port/rounds")==Target::builtin);
     {
         auto& m=buzz_mods::catalog["example"];
@@ -131,9 +135,16 @@ int main(){
             assert(guest.gpr[3]==1);
             return pushed;
         };
-        assert(!invoke(Target::mod));
+        auto queryMod=[&] {
+            assert(select_include("@buzz-port/mod")==Target::one_result);
+            assert(vm_read32(0x10008)==0x20008 && vm_read32(0x20004)==1);
+            const auto enabled=vm_read32(0x20000);
+            write32(0x20000,0x30000);write32(0x20004,4);write32(0x10008,0x20010);
+            return enabled;
+        };
+        assert(!queryMod());
         memcpy(vm_base+0x34010,"example",8);
-        assert(invoke(Target::mod));
+        assert(queryMod());
         memcpy(vm_base+0x34010,"TopRank",8);
         assert(!invoke(Target::disc));
         guest.gpr[2]=0x855c28;write32(0x840960,0x16892c);
@@ -263,6 +274,13 @@ int main(){
         write32(0x20000,0x30000);write32(0x20004,4);
         return select_include(path);
     };
+    assert(message("@buzz/trace")==Target::one_result);
+    assert(vm_read32(0x20000)==0);
+    _putenv_s("BUZZ_TRACE_ROUNDS","1");
+    buzz_register_frontend_policy();
+    assert(message("@buzz/trace")==Target::one_result);
+    assert(vm_read32(0x20000)==0x3f800000);
+    assert(message("@buzz/log/resource/picture")==Target::consumed);
     write32(0x20008,0x41880000);write32(0x2000c,3); // flags 17
     write32(0x20010,0x40400000);write32(0x20014,3); // three questions
     assert(message("@buzz/add/p103PackGame4p/1/FastestFingerFirst",3)==Target::consumed);
@@ -277,7 +295,45 @@ int main(){
     assert(message("@buzz/start/p104PackGame4p")==Target::consumed);
     assert(message("@buzz/round/1/fastestfingerfirst",2)==Target::two_results);
     assert(vm_read32(0x20000)==0&&vm_read32(0x20008)==0);
+    // Both plans have the same first round, with opposite reveal settings.
+    for (const auto* path : {"@buzz/add/p103PackGame4p/1/PointBuilder",
+                             "@buzz/add/p103PackGame8p/1/PointBuilder"}) {
+        write32(0x20008,strstr(path,"4p") ? 0x41900000 : 0x40000000); // picture + gradual, picture
+        write32(0x2000c,3);
+        write32(0x20010,0x3f800000);write32(0x20014,3);
+        assert(message(path,3)==Target::consumed);
+    }
+    for (const auto* path : {"@buzz/start/p103PackGame4p", "@buzz/start/p103PackGame8p",
+                             "@buzz/start/p103PackGame4p"}) {
+        assert(message(path)==Target::consumed);
+        assert(message("@buzz/round/1/pointbuilder",2)==Target::two_results);
+        assert(vm_read32(0x20000)==(strstr(path,"4p") ? 0x41900000 : 0x40000000));
+        assert(vm_read32(0x20008)==0x3f800000);
+    }
     puts("PASS: pack registration, launch, round lookup, duplicate detection and replay reset");
+    namespace fs=std::filesystem;
+    const auto cwd=fs::current_path();
+    const auto tmp=fs::temp_directory_path()/("buzz-mods-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    assert(fs::create_directory(tmp));
+    fs::current_path(tmp);
+    assert(fs::create_directories("mods/example"));
+    std::ofstream("mods/example/info")<<"Example\n1.0.0\n\n";
+    std::ofstream("mods/example/gameplay.lua")<<"return true";
+    _putenv_s("BUZZ_NO_MODS","1");
+    buzz_register_frontend_policy();
+    assert(message("QuizSupportCode_OverTheEdge")==Target::none);
+    _putenv_s("BUZZ_NO_MODS","");
+    buzz_register_frontend_policy();
+    assert(message("QuizSupportCode_OverTheEdge")==Target::eliminator);
+    assert(message("Global/SCRIPTS/EliminatorRound.clu")==Target::eliminator);
+    assert(message("QuizSupportCode_PieFight")==Target::pie);
+    assert(message("QuestionTabSupport")==Target::round_support);
+    assert(message("QuizSupportCode_PointStealer")==Target::round_support);
+    assert(message("Global/SCRIPTS/PassTheBombRound.clu")==Target::round_support);
+    assert(message("QuizSupportCode_EightPlayerCameras")==Target::round_support);
+    assert(message("ProEliminatorRound")==Target::none);
+    fs::current_path(cwd);
+    fs::remove_all(tmp);
     hooks.clear();write32(0x83f008,0);buzz_register_frontend_policy();assert(hooks.empty()&&!buzz_frontend_needs_include());
     VirtualFree(vm_base,0,MEM_RELEASE);vm_base=nullptr;
     puts("PASS: frontend options/version guard, offline boolean ABI, script selection, context/stack/error preservation");

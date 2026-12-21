@@ -395,6 +395,54 @@ QByteArray unwrapWem(const QByteArray &bytes) {
     put(result, body.size(), 4);
     return result + body;
 }
+bool needsEditableConversion(const QString &path) {
+    const auto suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("rsf") || suffix == QLatin1String("wem") || suffix == QLatin1String("at3") ||
+        suffix == QLatin1String("at9") || suffix == QLatin1String("vag"))
+        return true;
+    if (suffix != QLatin1String("wav"))
+        return false;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const auto head = file.read(4096);
+    if (head.size() < 12 || !head.startsWith("RIFF") || head.mid(8, 4) != "WAVE")
+        return true;
+    for (qsizetype at = 12; at + 10 <= head.size();) {
+        const auto size = qsizetype(quint8(head[at + 4]) | quint8(head[at + 5]) << 8 | quint8(head[at + 6]) << 16 |
+                                    quint32(quint8(head[at + 7])) << 24);
+        if (head.mid(at, 4) == "fmt ") {
+            const int tag = quint8(head[at + 8]) | quint8(head[at + 9]) << 8;
+            return tag != 1 && tag != 3; // PCM or IEEE float
+        }
+        if (size < 0 || size > head.size())
+            break;
+        at += 8 + size + (size & 1);
+    }
+    return true;
+}
+
+QByteArray editableAudioWave(const QString &path, const QString &ffmpeg) {
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        fail(temp.errorString());
+    auto input = path;
+    const auto suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("rsf") || suffix == QLatin1String("wem")) {
+        input = temp.filePath(QStringLiteral("source.wav"));
+        const auto wave = previewAudioWave(path);
+        QFile file(input);
+        if (!file.open(QIODevice::WriteOnly) || file.write(wave) != wave.size())
+            fail(file.errorString());
+    }
+    const auto output = temp.filePath(QStringLiteral("clip.wav"));
+    runMedia(ffmpeg,
+             {"-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file,pipe", "-i", input, "-vn", "-c:a",
+              "pcm_s16le", output},
+             nullptr, output, 48000ll * 2 * 2 * 900);
+    return readFile(output);
+}
+
 static QByteArray rsfWave(const QByteArray &bytes) {
     QByteArray frames;
     int channels = 1, frameSize = 152;
@@ -583,7 +631,7 @@ QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::
     return encodeAudio(source, ffmpeg, 0, true, cancel);
 }
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
-                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, bool trailingFrame, int firstComparison) {
+                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, int firstComparison) {
     QTemporaryDir temp;
     if (!temp.isValid())
         fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego mediów."));
@@ -619,10 +667,10 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
                 }
             }
         }
-        if (framesWritten >= MaxPictureFrames)
+        if (framesWritten >= MaxPictureFrames - PictureTailFrames)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Paczka może zawierać najwyżej %1 różnych obrazków.")
-                     .arg(MaxPictureFrames - 1));
+                     .arg(MaxPictureFrames - PictureTailFrames - 1));
         if (!canvas.scaled(640, 368, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                  .save(temp.filePath(QString("f%1.ppm").arg(framesWritten, 5, 10, QLatin1Char('0'))), "PPM"))
             fail(QCoreApplication::translate("PackBuilder", "Nie można zapisać obrazu roboczego."));
@@ -658,16 +706,10 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
         patch(elementary, p + 8, (u32(elementary, p + 8, true) & ~(0x3ffu << 3)) | (608 << 3), 4, true);
         frames << elementary.mid(p, (i + 1 < starts.size() ? starts[i + 1] : elementary.size()) - p);
     }
-    // The title releases a still when it sees the next MPEG sequence.
-    // Without a trailing frame, a seek to the final pair can time out and
-    // leave the previous board (or the bare studio) on the video wall.
-    // Reuse frame zero so all one-based QAK picture IDs remain unchanged.
-    if (trailingFrame) {
-        if (frames.size() < MaxPictureFrames)
-            frames.append(frames.first());
-        else
-            frames.last().append(frames.first()); // No spare three-digit index.
-    }
+    // Keep the last requested still away from EOF, without moving any question slots.
+    const auto placeholder = frames.first();
+    for (int i = 0; i < PictureTailFrames; ++i)
+        frames << placeholder;
     return wrapSheet(templateBytes, frames);
 }
 } // namespace studio::pack

@@ -2073,6 +2073,112 @@ Projekt zapisuje odwołania do mediów. Budowanie paczek w aplikacji i przenośn
             <source>Kategoria</source>
             <translation>Κατηγορία</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Εισαγωγή κλιπ αφήγησης</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Εισαγωγή μουσικών αποσπασμάτων</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Ο φάκελος %1 δεν βρέθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Δεν είναι δυνατή η εγγραφή του %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Κλιπ που προστέθηκαν: %1
+Χωρίς αλλαγή: %2
+Αρχεία χωρίς αντίστοιχη ερώτηση: %3
+Γλώσσα ερωτήσεων: %4
+
+Μπορείτε να αναιρέσετε την εισαγωγή.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Αυτός ο φάκελος δεν περιέχει αρχεία ήχου που αντιστοιχούν σε ερωτήσεις του έργου.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Κλιπ που εξήχθησαν: %1
+Ερωτήσεις χωρίς κλιπ: %2
+Γλώσσα ερωτήσεων: %3
+
+Κάθε όνομα αρχείου τελειώνει με το αναγνωριστικό της ερώτησης σε αγκύλες. Ηχογραφήστε ή επεξεργαστείτε τα κλιπ, κρατήστε αυτό το αναγνωριστικό και εισαγάγετε ξανά τον φάκελο. Λίστα ερωτήσεων: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Δεν υπάρχουν ερωτήσεις για εξαγωγή.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Κλιπ αφήγησης</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Μουσικά αποσπάσματα</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Αλλαγή μουσικής</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Χωρίς μουσική</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Εισαγωγή…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Επιλογή μουσικής</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Προσθήκη μουσικής</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Εξαγωγή…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Εισαγωγή μουσικών αποσπασμάτων…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Εξαγωγή μουσικών αποσπασμάτων…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Εισαγωγή κλιπ αφήγησης…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Εξαγωγή κλιπ αφήγησης…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Κλιπ αφήγησης και μουσικής</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Κατηγορίες</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -4281,6 +4387,795 @@ Zbudowany plik: </source>
         <message>
             <source>Za mało wolnego miejsca na instalację środowiska.</source>
             <translation>Δεν υπάρχει αρκετός διαθέσιμος χώρος στο δίσκο για εγκατάσταση.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Δημιουργία δείγματος…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση της σύνθεσης ομιλίας.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Ακρόαση προφοράς</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Έτοιμο.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Επιλέξτε πρώτα BuzzToolkit και μοντέλο φωνής στο Φωνή παρουσιαστή (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Προβλήματα στο αρχείο γλώσσας: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Λέξεις που δεν ταιριάζουν (δεν υπάρχουν στην ερώτηση): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Τελικό κείμενο μοντέλου (%1 · αριθμοί: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Μετά τις αντικαταστάσεις ερώτησης: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Ρυθμίστε τον φάκελο BuzzToolkit στο Φωνή παρουσιαστή (BuzzToolkit)… για προεπισκόπηση προφοράς.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Αποθήκευση προφοράς</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Ακρόαση (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Λίστα λέξεων γλώσσας…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Ανανέωση προεπισκόπησης</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Προεπισκόπηση κειμένου προς τη φωνή (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Αφαίρεση επιλεγμένων</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Προσθήκη γραμμής</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Προσθήκη λέξης από την ερώτηση</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Προφορά ως (π.χ. με τόνο ή φωνητικά)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Λέξη ή φράση</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Αντικαταστάσεις λέξεων για αυτή την ερώτηση (λέξη = προφορά ως):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Εισαγωγή παύσης</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 δευτ.</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Παύση στη θέση του δρομέα (μόνο φωνή παρουσιαστή):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Αφήστε κενό για ανάγνωση της ερώτησης με τις αντικαταστάσεις λέξεων παρακάτω</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Ανάγνωση ολόκληρης της ερώτησης ως (προαιρετικό):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Κενό κείμενο ερώτησης)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Κείμενο ερώτησης:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Προφορά ερώτησης — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Ακύρωση τρέχουσας εργασίας…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Άνοιγμα αρχείου</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Δοκιμή επιλεγμένης λέξης</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Αναφορά φωνής — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Η αναφορά αποθηκεύτηκε: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Δημιουργία αναφοράς φωνής…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Η εκπαίδευση διακόπηκε λόγω σφάλματος — ελέγξτε το αρχείο καταγραφής.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Η εκπαίδευση σταμάτησε (η πρόοδος αποθηκεύτηκε στον δίσκο).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Η εκπαίδευση ολοκληρώθηκε. Το μοντέλο αποθηκεύτηκε στο: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Η δοκιμαστική εκπαίδευση ολοκληρώθηκε — ελέγξτε τα αρχεία καταγραφής και το preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Εκπαίδευση φωνής παρουσιαστή (μπορείτε να διακόψετε και να συνεχίσετε αργότερα)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Εκτέλεση σύντομης δοκιμαστικής εκπαίδευσης…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>Η ρύθμιση AMD ROCm απέτυχε — ελέγξτε το αρχείο καταγραφής.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>Το περιβάλλον AMD ROCm είναι έτοιμο (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>Ρύθμιση AMD ROCm (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>Να εκτελεστεί το tools\setup_amd.ps1 από το BuzzToolkit για δημιουργία του clone_venv_amd με PyTorch ROCm 7.2.1;
+
+Απαιτήσεις: Python 3.12 (με py launcher) και πρόγραμμα οδήγησης AMD Adrenalin 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>Ρύθμιση AMD ROCm</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>Η δοκιμή GPU απέτυχε — χρησιμοποιήστε CPU ή ελέγξτε το πρόγραμμα οδήγησης.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>Η δοκιμή GPU πέτυχε.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>Έλεγχος GPU (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Κλείσιμο</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Χρήση αυτής της λήψης</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Αναγνωρίστηκε: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Λήψη %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Λήψη %1 (σε χρήση)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Δημιουργήθηκαν %1 λήψεις. Ακούστε την καθεμία και επιλέξτε αυτή που θέλετε.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Αποθηκεύτηκαν %1 από %2 ηχογραφήσεις.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Ακυρώθηκε. Αποθηκεύτηκαν %1 από %2 ηχογραφήσεις.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Η προεπισκόπηση προφοράς ενημερώθηκε.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Ολοκληρώθηκε: δημιουργήθηκαν %1 λήψεις, πραγματικά κλιπ: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Πραγματικός παρουσιαστής %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Λήψη %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Σφάλματα λίστας: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Προς το μοντέλο (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Δημιουργία λήψεων προφοράς λέξης…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Έλεγχος γραφής προφοράς…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Η λίστα προφοράς γλώσσας αποθηκεύτηκε.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Αποθηκεύτηκε: %1 · καταχωρίσεις: %2 · αριθμοί: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Αποθηκεύτηκαν οι ρυθμίσεις φωνής παρουσιαστή για %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Πακέτα Buzz (*.dat *.pak);;Όλα τα αρχεία (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Επιλογή αποκρυπτογραφημένων πακέτων DLC</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Επιλογή φακέλου αποσυμπιεσμένου δίσκου</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Επιλογή φακέλου εργασίας εκπαίδευσης</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Επιλογή αρχείου WAV αναφοράς</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Επιλογή διερμηνέα Python (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>Επιλογή φακέλου BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Έτοιμο. Βρέθηκαν %1 μοντέλα/δείγματα.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Δεν υπάρχουν εκπαιδευμένα μοντέλα για %1 — μπορείτε να εκπαιδεύσετε στην καρτέλα Εκπαιδευτής φωνής.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Προσαρμοσμένο WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (μόνο δείγμα)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (εκπαιδευμένο)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Επιλέξτε τον φάκελο BuzzToolkit (π.χ. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Συντακτικά σφάλματα: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · καταχωρίσεις: %2 · αριθμοί: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Επιλέξτε τον φάκελο BuzzToolkit για να επεξεργαστείτε τη λίστα προφοράς.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Προς τη φωνή (%1 · αριθμοί: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(κανένα)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Ερώτηση: %1
+Αντικατάσταση πλήρους κειμένου: %2 · Κανόνες λέξεων: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Επιλέξτε μια ερώτηση στον επεξεργαστή για να δείτε το εκφωνούμενο κείμενο.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Εκπαιδευτής φωνής (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Εδώ θα εμφανίζονται οι καταγραφές εκπαίδευσης φωνής, ελέγχου GPU και ρύθμισης AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Αναφορά φωνής (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Έναρξη εκπαίδευσης φωνής</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Επανεκπαίδευση άρθρωσης από την αρχή (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Επανεκπαίδευση φωνής από την αρχή (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Επανυπολογισμός μόνο κειμένου μετά από αλλαγή προφοράς (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>Πακέτα DLC (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Αφαίρεση</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>Προσθήκη DLC .DAT/.PAK…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Όνομα μοντέλου και λειτουργία</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Βέλτιστο (4000 φωνή + 1000 άρθρωση)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Τυπικό (1500 φωνή + 500 άρθρωση)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Προεπισκόπηση (~500 κλιπ + εκτίμηση χρόνου)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Διαδρομή εργασίας (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Δίσκος παιχνιδιού (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Επιλογή δίσκου…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Φάκελος αποσυμπιεσμένου δίσκου PS3 (που περιέχει PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Προφορά και δοκιμή λέξεων</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Άνοιγμα φακέλου εξόδου</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Αναπαραγωγή επιλεγμένου</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Εκφώνηση (3 λήψεις)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Συμπερίληψη πραγματικών κλιπ παρουσιαστή</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Εμφάνιση γραφής</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Εισαγάγετε λέξη, αριθμό ή φράση για δοκιμή…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Δοκιμή συγκεκριμένης λέξης ή φράσης (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Άνοιγμα σε εξωτερικό επεξεργαστή…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Αποθήκευση λίστας</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Φωνή και δημιουργία</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Συμπλήρωση ελλιπούς αφήγησης (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Δημιουργία για την ερώτηση</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Προεπισκόπηση φωνής</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Αποθήκευση ρυθμίσεων γλώσσας</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Επεξεργασία προφοράς αυτής της ερώτησης (λέξεις / πλήρες κείμενο)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Τρέχουσα ερώτηση και προφορά</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Επαναφορά προεπιλογών</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Ποικιλία</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Λιγότερο = πιο ήρεμα και σταθερά· περισσότερο = μεγαλύτερες διαφορές μεταξύ λήψεων. Προεπιλογή 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Ρυθμός και άρθρωση</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Λιγότερο = πιο αργός, πιο χαλαρός ρυθμός· περισσότερο = πιο γρήγορος και πιο πιστός στο κείμενο. Προεπιλογή 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Εκφραστικότητα</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Περισσότερο = πιο ζωντανός, πιο συναισθηματικός τόνος. Προεπιλογή 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Ύφος φωνής</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Ποιότητα ήχου</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Mastering στην ένταση του παιχνιδιού (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Επαλήθευση προφοράς με Whisper (έως 4 λήψεις)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Συσκευή</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: παράλειψη πυρήνων MIOpen (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Επεξεργαστής (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Αυτόματα (GPU αν είναι διαθέσιμη)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Διαδρομή εκπαίδευσης</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Διαδρομή εργασίας εκπαίδευσης φωνής (κλιπ, χαρακτηριστικά, σημεία ελέγχου)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Αρχείο αναφοράς</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Μοντέλο φωνής</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Προσαρμοσμένο WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Ανανέωση</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>Ρύθμιση AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>Δοκιμή GPU</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Εντοπισμένο υλικό: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Επιλογή Python…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Διερμηνέας Python από tools/clone_venv ή tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>Φάκελος BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Επιλογή φακέλου…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Επιλέξτε τον φάκελο BuzzToolkit (που περιέχει το buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>Περιβάλλον BuzzToolkit και υλικό</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Φωνή παρουσιαστή — BuzzToolkit (Chatterbox / Εκπαίδευση / Προφορά)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Η αυτόματη ρύθμιση ROCm μέσω setup_amd.ps1 είναι διαθέσιμη μόνο στα Windows.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Το σενάριο ολοκληρώθηκε χωρίς να δημιουργηθεί το clone_venv_amd.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>Η ρύθμιση AMD ROCm ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>Δεν βρέθηκε το powershell.exe.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>Λείπει το tools/setup_amd.ps1 από τον φάκελο BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>Η δοκιμή GPU ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία της δοκιμής GPU.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Η εκπαίδευση φωνής ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση της εκπαίδευσης φωνής.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Εισαγάγετε όνομα μοντέλου φωνής.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Επιλέξτε τον φάκελο εργασίας εκπαίδευσης φωνής.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Επιλέξτε τον φάκελο του αποσυμπιεσμένου δίσκου παιχνιδιού (που περιέχει PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία της αναφοράς φωνής.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Επιλέξτε ένα εκπαιδευμένο μοντέλο φωνής (με info.json) για να δημιουργηθεί αναφορά.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Ακυρώθηκε.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία της δοκιμής λέξης.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>Το BuzzToolkit δεν δημιούργησε όλες τις ηχογραφήσεις. Ελέγξτε το περιβάλλον Python και τα αρχεία καταγραφής.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση του αρχείου εργασιών ομιλίας.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Επιλέξτε ένα εκπαιδευμένο μοντέλο φωνής ή ένα αρχείο WAV αναφοράς.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία του αρχείου προφοράς.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία του αιτήματος προφοράς.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία του βοηθητικού σεναρίου BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>Δεν βρέθηκε λειτουργικός διερμηνέας Python για το BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Επιλέξτε έγκυρο φάκελο BuzzToolkit (που περιέχει το buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>Δεν ήταν δυνατή η ανάγνωση της απάντησης από το BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Η εντολή Python απέτυχε (κωδικός %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Δεν ήταν δυνατή η εκκίνηση της διεργασίας Python.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Δεν έχει επιλεγεί διερμηνέας Python.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Επιλογή λήψης παρουσιαστή</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Συμπλήρωση αφήγησης (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Δημιουργία φωνής παρουσιαστή…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Δεν ήταν δυνατή η προετοιμασία της τοπικής εργασίας φωνής παρουσιαστή.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Επεξεργασία προφοράς ερώτησης</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Προεπιλεγμένη προφορά ερώτησης</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Έχει οριστεί προσαρμοσμένο κείμενο ομιλίας</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Κανόνες προφοράς λέξεων: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Προσαρμοσμένο κείμενο ομιλίας · κανόνες λέξεων: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Φωνή παρουσιαστή…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Προφορά…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Φωνή παρουσιαστή (BuzzToolkit)…</translation>
         </message>
     </context>
 </TS>

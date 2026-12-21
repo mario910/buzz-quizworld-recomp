@@ -360,3 +360,21 @@ QSpinBox::down-arrow {
     width: 9px;
     height: 7px;
 }
+
+QTabBar#studioMode::tab {
+    background: #22213b;
+    color: #cec6e7;
+    border: 1px solid #494260;
+    border-radius: 6px;
+    padding: 8px 16px;
+    margin-right: 6px;
+}
+QTabBar#studioMode::tab:hover {
+    background: #382e56;
+}
+QTabBar#studioMode::tab:selected {
+    background: #493478;
+    color: #ffffff;
+    border-color: #b69bff;
+    font-weight: bold;
+}

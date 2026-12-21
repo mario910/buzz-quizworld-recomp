@@ -1,9 +1,17 @@
 #include "classic_media.h"
 #include "omnivoice.h"
+#include "tts.h"
 #include "mods.h"
 #include "main_window.h"
 #include "controller.h"
 #include "import_wizard.h"
+#include "host_voice_dialog.h"
+#include "pronounce_dialog.h"
+#include "ps3_pkg_export.h"
+#include <QInputDialog>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include "pack_media.h"
 #include "languages.h"
 #include "localization.h"
 #include "media_preview.h"
@@ -481,7 +489,7 @@ MainWindow::MainWindow(StudioController &studioController, Localization &localiz
         const bool openBuilder = buildAfterMediaRecovery;
         buildAfterMediaRecovery = false;
         if (openBuilder)
-            openBuild();
+            openExportDialog();
     });
     connect(&studio, &StudioController::projectReplaced, this, [this] { mediaRecoveryErrors.clear(); });
     connect(&studio, &StudioController::errorOccurred, this, [this](const QString &message) {
@@ -536,7 +544,46 @@ void MainWindow::buildUi() {
     auto *outer = new QVBoxLayout(root);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
-    outer->addWidget(buildHeader());
+    advancedStudio = QSettings().value("advancedStudio", false).toBool();
+    auto *header = buildHeader();
+    outer->addWidget(header);
+    auto *bar = new QHBoxLayout;
+    bar->setContentsMargins(16, 8, 16, 8);
+    bar->setSpacing(8);
+    auto *mode = new QTabBar;
+    mode->setObjectName("studioMode");
+    mode->setDrawBase(false);
+    mode->setExpanding(false);
+    const bool pl = i18n.language() == "pl";
+    mode->addTab(pl ? "Uproszczony" : "Simple");
+    mode->addTab(pl ? "Zaawansowany" : "Advanced");
+    mode->setAccessibleName(pl ? "Tryb Studio" : "Studio mode");
+    mode->setCurrentIndex(advancedStudio ? 1 : 0);
+    bar->addWidget(mode);
+    bar->addStretch();
+    auto *categoryShortcut = button(T("Kategorie paczki…"), "quiet");
+    categoryShortcut->setObjectName("studioCategories");
+    connect(categoryShortcut, &QPushButton::clicked, this, &MainWindow::openPackCategories);
+    auto *rounds = button(T("Plan rund…"), "quiet");
+    rounds->setObjectName("studioRounds");
+    connect(rounds, &QPushButton::clicked, this, &MainWindow::openRoundPlans);
+    for (auto *b : {categoryShortcut, rounds}) {
+        bar->addWidget(b);
+        busyDisabled << b;
+    }
+    const auto setMode = [this, header](int index) {
+        advancedStudio = index == 1;
+        for (auto *action : header->findChildren<QAction *>())
+            if (action->property("advancedTool").toBool())
+                action->setVisible(advancedStudio);
+    };
+    setMode(mode->currentIndex());
+    connect(mode, &QTabBar::currentChanged, header, [this, setMode](int index) {
+        setMode(index);
+        voiceTools->setVisible(advancedStudio);
+        QSettings().setValue("advancedStudio", advancedStudio);
+    });
+    outer->addLayout(bar);
     auto *columns = new QHBoxLayout;
     columns->setSpacing(0);
     columns->addWidget(buildSidebar());
@@ -636,6 +683,11 @@ QWidget *MainWindow::buildHeader() {
     menu->addAction(T("Języki paczki…"), this, &MainWindow::openProjectLanguages);
     menu->addAction(T("Kategorie paczki…"), this, &MainWindow::openPackCategories);
     menu->addAction(T("Plan rund…"), this, &MainWindow::openRoundPlans)->setObjectName("editRoundPlans");
+    const int firstTool = menu->actions().size();
+    // Mod host-voice.
+    auto *hostVoice = menu->addAction(QCoreApplication::translate("HostVoice", "Głos hosta (BuzzToolkit)…"), this,
+                                      [this] { openHostVoice(); });
+    hostVoice->setObjectName("openHostVoice");
     menu->addAction(QStringLiteral("OmniVoice…"), this, &MainWindow::openOmniVoice)->setObjectName("openOmniVoice");
     auto *assignCategories = menu->addAction(T("Przypisz kategorie po imporcie…"), this,
                                              [this] { openImportedCategories(false, this); });
@@ -648,6 +700,52 @@ QWidget *MainWindow::buildHeader() {
     });
     upscale->setObjectName("upscaleProjectMedia");
     connect(menu, &QMenu::aboutToShow, upscale, [this, upscale] { upscale->setEnabled(!studio.busy()); });
+    menu->addAction(tr("Build a mod data PKG…"), this, [this] {
+        const auto title = QInputDialog::getItem(this, "PKG", tr("Game title ID"),
+            {"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCUS98209"}, 0, false);
+        if (title.isEmpty()) return;
+        QStringList folders;
+        for (;;) {
+            auto dir = QFileDialog::getExistingDirectory(this, tr("Choose a mod folder containing USRDIR"));
+            if (dir.isEmpty()) return;
+            folders << dir;
+            if (QMessageBox::question(this, "PKG", tr("Include another mod folder?")) != QMessageBox::Yes) break;
+        }
+        auto out = QFileDialog::getSaveFileName(this, tr("Save mod data package"), "BuzzMods.pkg", "PKG (*.pkg)");
+        if (out.isEmpty()) return;
+        try {
+            studio::ps3::writeModPackage(out, title, folders);
+            QMessageBox::information(this, "PKG", QDir::toNativeSeparators(out));
+        } catch (const std::exception &e) {
+            QMessageBox::warning(this, "PKG", QString::fromUtf8(e.what()));
+        }
+    });
+    auto *packageKey = menu->addAction(tr("Package key file (RPCS3/PS3)…"), this, [this] {
+        auto path = QFileDialog::getOpenFileName(this, tr("Select a 16-byte key file"));
+        if (path.isEmpty()) return;
+        if (QFileInfo(path).size() != 16) {
+            QMessageBox::warning(this, "PKG", tr("The key file must contain exactly 16 bytes."));
+            return;
+        }
+        QSettings().setValue("build/packageKeyFile", path);
+    });
+    auto *clips = menu->addMenu(T("Klipy lektora i muzyki"));
+    clips->setObjectName("audioClipsMenu");
+    clips->addAction(T("Eksportuj nagrania lektora…"), this, [this] { exportClips(false); })
+        ->setObjectName("exportNarrationClips");
+    clips->addAction(T("Importuj nagrania lektora…"), this, [this] { importClips(false); })
+        ->setObjectName("importNarrationClips");
+    clips->addSeparator();
+    clips->addAction(T("Eksportuj fragmenty muzyczne…"), this, [this] { exportClips(true); })
+        ->setObjectName("exportMusicClips");
+    clips->addAction(T("Importuj fragmenty muzyczne…"), this, [this] { importClips(true); })
+        ->setObjectName("importMusicClips");
+    connect(menu, &QMenu::aboutToShow, clips, [this, clips] {
+        clips->setEnabled(!studio.busy() && studio.totalCount() > 0);
+    });
+    for (auto *action : menu->actions().mid(firstTool))
+        if (action != recoverMedia && action != assignCategories && action != packageKey)
+            action->setProperty("advancedTool", true);
     menu->addAction(T("Pytania wymagające mediów"), this, [this] { showUnresolvedMedia(mediaRecoveryErrors); });
     menu->addAction(P("Silnik mediów (FFmpeg)"), this, [this] { chooseMediaFfmpeg(); });
     menu->addSeparator();
@@ -1196,7 +1294,8 @@ QWidget *MainWindow::buildEditor() {
     speechRow->addWidget(speechName, 1);
     auto *tts = button(T("Generuj głos"));
     connect(tts, &QPushButton::clicked, this, &MainWindow::openTts);
-    auto *audio = button(T("Dodaj nagranie"));
+    auto *audio = button(T("Importuj…"));
+    audio->setObjectName("importSpeech");
     connect(audio, &QPushButton::clicked, this, [this] {
         commitEdits();
         const auto file = QFileDialog::getOpenFileName(this, T("Wybierz nagranie"), {},
@@ -1208,9 +1307,13 @@ QWidget *MainWindow::buildEditor() {
     speechPlay->setObjectName("previewSpeech");
     connect(speechPlay, &QPushButton::clicked, this, [this] { previewMedia("speech", T("Lektor pytania")); });
     busyDisabled << speechPlay;
+    // Mod refined-media: save the clip for editing in any audio tool.
+    speechExport = button(T("Eksportuj…"));
+    speechExport->setObjectName("exportSpeech");
+    connect(speechExport, &QPushButton::clicked, this, [this] { exportCurrentClip(false); });
     speechRemove = button(QStringLiteral("×"), "quiet");
     connect(speechRemove, &QPushButton::clicked, this, [this] { studio.updateCurrent({{"speech", QString()}}); });
-    for (auto *b : {tts, audio, speechPlay, speechRemove})
+    for (auto *b : {tts, audio, speechPlay, speechExport, speechRemove})
         speechRow->addWidget(b);
     auto *videoRow = new QHBoxLayout;
     videoName = label({}, "small");
@@ -1260,29 +1363,48 @@ QWidget *MainWindow::buildEditor() {
     musicNote = label(T("Muzyka"), "small");
     auto *musicRow = new QHBoxLayout;
     musicRow->addWidget(musicNote, 1);
-    auto *addMusic = button("+ " + T("Muzyka"));
-    addMusic->setObjectName("addMusic");
-    connect(addMusic, &QPushButton::clicked, this, [this] {
-        commitEdits();
-        const auto file = QFileDialog::getOpenFileName(this, T("Muzyka"), {},
-            T("Muzyka") + " (*.wav *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.rsf)");
-        if (!file.isEmpty())
-            studio.updateCurrent({{"music", QUrl::fromLocalFile(file).toString()}});
-    });
-    musicRow->addWidget(addMusic);
-    musicRemove = button(QStringLiteral("×"), "quiet");
-    musicRemove->setObjectName("removeMusic");
-    connect(musicRemove, &QPushButton::clicked, this, [this] {
-        studio.updateCurrent({{"music", QString()}});
-    });
-    busyDisabled << addMusic << musicRemove;
     musicPlay = button(T("Odtwórz"));
     musicPlay->setObjectName("previewMusic");
     connect(musicPlay, &QPushButton::clicked, this, [this] { previewMedia("music", T("Muzyka")); });
     busyDisabled << musicPlay;
-    musicRow->addWidget(musicPlay);
-    musicRow->addWidget(musicRemove);
+    // Mod refined-media: add, change, export and remove the music clip like the other media.
+    musicAdd = button(T("Dodaj muzykę"));
+    musicAdd->setObjectName("addMusic");
+    connect(musicAdd, &QPushButton::clicked, this, [this] {
+        commitEdits();
+        const auto file = QFileDialog::getOpenFileName(this, T("Wybierz muzykę"), {},
+                                                       T("Audio (*.wav *.mp3 *.ogg *.flac *.rsf *.wem)").replace("*.flac", "*.flac *.m4a *.aac *.opus"));
+        if (!file.isEmpty())
+            studio.updateCurrent({{"music", QUrl::fromLocalFile(file).toString()}});
+    });
+    musicExport = button(T("Eksportuj…"));
+    musicExport->setObjectName("exportMusic");
+    connect(musicExport, &QPushButton::clicked, this, [this] { exportCurrentClip(true); });
+    musicRemove = button(QStringLiteral("×"), "quiet");
+    connect(musicRemove, &QPushButton::clicked, this, [this] { studio.updateCurrent({{"music", QString()}}); });
+    musicRemove->setObjectName("removeMusic");
+    busyDisabled << musicAdd << musicRemove << musicExport;
+    for (auto *b : {musicAdd, musicPlay, musicExport, musicRemove})
+        musicRow->addWidget(b);
     form->addLayout(musicRow);
+    voiceTools = new QWidget;
+    auto *voiceToolsRow = new QHBoxLayout(voiceTools);
+    voiceToolsRow->setContentsMargins(0, 0, 0, 0);
+    pronounceSummary = label({}, "small");
+    pronounceSummary->setObjectName("pronounceSummary");
+    voiceToolsRow->addWidget(pronounceSummary, 1);
+    auto *pronounceButton = button(QCoreApplication::translate("HostVoice", "Wymowa…"));
+    pronounceButton->setObjectName("editPronounceButton");
+    connect(pronounceButton, &QPushButton::clicked, this, &MainWindow::openQuestionPronounce);
+    busyDisabled << pronounceButton;
+    auto *hostVoiceButton = button(QCoreApplication::translate("HostVoice", "Głos hosta…"));
+    hostVoiceButton->setObjectName("openHostVoiceButton");
+    connect(hostVoiceButton, &QPushButton::clicked, this, [this] { openHostVoice(); });
+    busyDisabled << hostVoiceButton;
+    voiceToolsRow->addWidget(pronounceButton);
+    voiceToolsRow->addWidget(hostVoiceButton);
+    form->addWidget(voiceTools);
+    voiceTools->setVisible(advancedStudio);
     form->addWidget(label(T("Lektor pytania"), "caption"));
     form->addLayout(speechRow);
     issues = label({}, "issues");
@@ -1325,7 +1447,7 @@ QWidget *MainWindow::buildEditor() {
     mediaSetupButton->setObjectName("mediaSetupButton");
     col->addWidget(mediaSetupButton);
     connect(mediaSetupButton, &QPushButton::clicked, this, [this] {
-        openBuild();
+        openExportDialog();
         for (auto *setup : findChildren<QCheckBox *>("buildMediaSetup"))
             if (setup->isVisible()) setup->setChecked(true);
     });
@@ -1613,6 +1735,18 @@ void MainWindow::refreshSelection() {
     speechName->setText(canRecoverNarration ? QString() :
                         speech.isEmpty() ? T("Brak nagrania lektora") : mediaLabel("speech"));
     speechName->setToolTip(speech);
+    const int pronCount = q["pronounce"].toMap().size();
+    const bool hasSay = !q["tts_text"].toString().trimmed().isEmpty();
+    if (pronCount > 0 && hasSay)
+        pronounceSummary->setText(
+            QCoreApplication::translate("HostVoice", "Własny tekst lektora · reguły słów: %1").arg(pronCount));
+    else if (pronCount > 0)
+        pronounceSummary->setText(QCoreApplication::translate("HostVoice", "Reguły wymowy słów: %1").arg(pronCount));
+    else if (hasSay)
+        pronounceSummary->setText(QCoreApplication::translate("HostVoice", "Własny tekst lektora ustawiony"));
+    else
+        pronounceSummary->setText(QCoreApplication::translate("HostVoice", "Domyślna wymowa pytania"));
+    speechExport->setVisible(!speech.isEmpty() && QFileInfo(speech).isFile());
     speechPlay->setVisible(!speech.isEmpty() || canRecoverNarration);
     speechRemove->setVisible(localMedia.contains("speech"));
     const auto video = q["video"].toString();
@@ -1642,11 +1776,18 @@ void MainWindow::refreshSelection() {
     refreshUpscaleHint();
     mediaNote->setVisible(!canRecoverVideo && !q["source_media"].toList().isEmpty());
     const auto music = q["music"].toString();
-    musicNote->setText(music.isEmpty() ? T("Muzyka") : QFileInfo(music).fileName());
+    const bool hasMusicClip = q["hasMusicClip"].toBool();
+    musicNote->setText(T("Muzyka") + QStringLiteral(": ") +
+                       (hasMusicClip                ? fileName(music)
+                        : q["usesMusic"].toBool() ? QCoreApplication::translate("Document",
+                                                                                "Brakuje klipu muzycznego do pytania.")
+                                                  : T("Brak muzyki")));
     musicNote->setToolTip(music);
+    musicAdd->setText(music.isEmpty() ? T("Dodaj muzykę") : T("Zmień muzykę"));
+    musicNote->setVisible(true);
+    musicPlay->setVisible(hasMusicClip || q["canRecoverMusic"].toBool());
+    musicExport->setVisible(hasMusicClip);
     musicRemove->setVisible(!music.isEmpty());
-    musicNote->setVisible(q["usesMusic"].toBool());
-    musicPlay->setVisible(q["hasMusicClip"].toBool() || q["canRecoverMusic"].toBool());
     decodeMediaButton->setVisible(q["canDecodeSourceMedia"].toBool() && !canRecoverVideo);
     issues->setText(problems.join('\n'));
     issues->setVisible(!reviewing && !problems.isEmpty());
@@ -1808,7 +1949,7 @@ void MainWindow::openImportWizard(const QString &sourcePath, bool preferAppend) 
         if (needs["missing"].toInt() || !needs["rounds"].toStringList().isEmpty())
             mediaSetupButton->click();
         else
-            openBuild();
+            openExportDialog();
     });
     showDialog(wizard);
 }
@@ -1840,6 +1981,125 @@ void MainWindow::showWarnings() {
     box->addButton(T("OK"), QMessageBox::AcceptRole);
     showDialog(box);
 }
+
+void MainWindow::exportClips(bool music) {
+    commitEdits();
+    if (studio.busy())
+        return;
+    const auto title = music ? T("Fragmenty muzyczne") : T("Nagrania lektora");
+    const auto folder = QFileDialog::getExistingDirectory(this, music ? T("Eksportuj fragmenty muzyczne…")
+                                                                      : T("Eksportuj nagrania lektora…"));
+    if (folder.isEmpty())
+        return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto result = studio.exportClips(folder, music);
+    QApplication::restoreOverrideCursor();
+    if (!result.error.isEmpty()) {
+        QMessageBox::warning(this, title, result.error);
+        return;
+    }
+    if (result.exported + result.missing == 0) {
+        QMessageBox::information(this, title, T("Brak pytań do eksportu."));
+        return;
+    }
+    QMessageBox::information(
+        this, title,
+        T("Wyeksportowane klipy: %1\nPytania bez klipu: %2\nJęzyk pytań: %3\n\nKażda nazwa pliku kończy się "
+          "identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator "
+          "i zaimportuj folder z powrotem. Lista pytań: %4")
+            .arg(result.exported)
+            .arg(result.missing)
+            .arg(studio.packLanguage().toUpper(), QDir::toNativeSeparators(result.list)));
+    QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+void MainWindow::exportCurrentClip(bool music) {
+    commitEdits();
+    const auto question = current();
+    const auto source = question.value(music ? "music" : "speech").toString();
+    const QFileInfo info(source);
+    if (source.isEmpty() || !info.isFile())
+        return;
+    // Game formats (RSF/WEM, ATRAC in WAV) are saved as 16-bit PCM WAV so any
+    // audio editor opens them.
+    QByteArray wave;
+    auto suffix = info.suffix().toLower();
+    if (studio::pack::needsEditableConversion(info.absoluteFilePath())) {
+        if (studio::configuredMediaFfmpeg().isEmpty() && !chooseMediaFfmpeg())
+            return;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        try {
+            wave = studio::pack::editableAudioWave(info.absoluteFilePath(), studio::configuredMediaFfmpeg());
+        } catch (const std::exception &error) {
+            QApplication::restoreOverrideCursor();
+            QMessageBox::warning(this, music ? T("Fragmenty muzyczne") : T("Nagrania lektora"),
+                                 QString::fromUtf8(error.what()));
+            return;
+        }
+        QApplication::restoreOverrideCursor();
+        suffix = QStringLiteral("wav");
+    }
+    // The suggested name ends with the question ID, as in the folder export, so
+    // an edited clip can also come back through the folder import.
+    QString start;
+    for (const QChar c : question.value("question").toString().simplified().left(48))
+        start += QStringLiteral("<>:\"/\\|?*[]").contains(c) || c.unicode() < 32 ? QChar(u' ') : c;
+    auto id = question.value("id").toString();
+    for (auto &c : id)
+        if (QStringLiteral("<>:\"/\\|?*[] ").contains(c) || c.unicode() < 32)
+            c = QLatin1Char('_');
+    start = start.simplified();
+    while (start.endsWith(QLatin1Char('.')))
+        start.chop(1);
+    const auto suggested = (start.isEmpty() ? QString() : start + QLatin1Char(' ')) + QLatin1Char('[') + id +
+                           QStringLiteral("].") + suffix;
+    auto file = QFileDialog::getSaveFileName(this, T("Eksportuj…"),
+                                             QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation))
+                                                 .filePath(suggested),
+                                             QStringLiteral("Audio (*.%1)").arg(suffix));
+    if (file.isEmpty())
+        return;
+    if (!file.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        file += QLatin1Char('.') + suffix;
+    QSaveFile out(file);
+    QFile clipSource(info.absoluteFilePath());
+    if (wave.isEmpty() && clipSource.open(QIODevice::ReadOnly)) wave = clipSource.readAll();
+    clipSource.close();
+    const bool ok = !wave.isEmpty() && out.open(QIODevice::WriteOnly) &&
+                    out.write(wave) == wave.size() && out.commit();
+    if (!ok)
+        QMessageBox::warning(this, music ? T("Fragmenty muzyczne") : T("Nagrania lektora"),
+                             QCoreApplication::translate("Main", "Nie można zapisać %1.")
+                                 .arg(QDir::toNativeSeparators(file)));
+}
+
+void MainWindow::importClips(bool music) {
+    commitEdits();
+    if (studio.busy())
+        return;
+    const auto title = music ? T("Fragmenty muzyczne") : T("Nagrania lektora");
+    const auto folder = QFileDialog::getExistingDirectory(this, music ? T("Importuj fragmenty muzyczne…")
+                                                                      : T("Importuj nagrania lektora…"));
+    if (folder.isEmpty())
+        return;
+    const auto result = studio.importClips(folder, music);
+    if (!result.error.isEmpty()) {
+        QMessageBox::warning(this, title, result.error);
+        return;
+    }
+    if (result.imported + result.unchanged == 0) {
+        QMessageBox::information(this, title, T("W tym folderze nie ma plików audio pasujących do pytań projektu."));
+        return;
+    }
+    QMessageBox::information(this, title,
+                             T("Dołączone klipy: %1\nBez zmian: %2\nPliki bez pasującego pytania: %3\nJęzyk pytań: "
+                               "%4\n\nImport można cofnąć.")
+                                 .arg(result.imported)
+                                 .arg(result.unchanged)
+                                 .arg(result.unmatched)
+                                 .arg(studio.packLanguage().toUpper()));
+}
+
 
 void MainWindow::recoverSourceMedia() {
     commitEdits();
@@ -2036,7 +2296,7 @@ QWidget *MainWindow::buildReviewControls() {
     heading->addWidget(buildReviewTitle, 1);
     auto *back = button(P("Wróć do budowania"));
     back->setObjectName("resumeBuildAfterReview");
-    connect(back, &QPushButton::clicked, this, &MainWindow::openBuild);
+    connect(back, &QPushButton::clicked, this, &MainWindow::openExportDialog);
     heading->addWidget(back);
     column->addLayout(heading);
     buildReviewReason = label({}, "buildReviewReason");
@@ -2148,7 +2408,7 @@ void MainWindow::showBuildIssues(const QVector<studio::BuildQuestionIssue> &ques
     connect(buttons, &QDialogButtonBox::accepted, dialog, open);
     connect(list, &QListWidget::itemActivated, dialog, open);
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    connect(dialog, &QDialog::rejected, this, &MainWindow::openBuild);
+    connect(dialog, &QDialog::rejected, this, &MainWindow::openExportDialog);
     list->setCurrentRow(0);
     showDialog(dialog);
     list->setFocus();
@@ -2653,12 +2913,16 @@ void MainWindow::openPackCategories() {
 }
 
 void MainWindow::openRoundPlans() {
+    editRounds(false);
+}
+
+void MainWindow::editRounds(bool beforeBuild) {
     if (studio.busy())
         return;
     commitEdits();
     auto *dialog = new QDialog(this);
     dialog->setObjectName("roundPlansDialog");
-    dialog->setWindowTitle(T("Plan rund"));
+    dialog->setWindowTitle(beforeBuild ? "1/2 · " + T("Plan rund") : T("Plan rund"));
     dialog->setMinimumSize(500, 380);
     auto *layout = new QVBoxLayout(dialog);
     auto *modes = new QTabBar;
@@ -2669,6 +2933,11 @@ void MainWindow::openRoundPlans() {
     modes->setTabData(modes->addTab(T("Do 4 graczy")), "4p");
     modes->setTabData(modes->addTab(T("Do 8 graczy")), "8p");
     layout->addWidget(modes);
+    auto *extension = new QLabel(i18n.language() == "pl"
+        ? "★ Wymaga moda Extended rounds dla 5–8 graczy"
+        : "★ Requires the Extended rounds mod for 5–8 players");
+    extension->setObjectName("roundExtensionHint");
+    layout->addWidget(extension);
 
     auto *list = new QListWidget;
     list->setObjectName("roundPlanList");
@@ -2734,6 +3003,8 @@ void MainWindow::openRoundPlans() {
     buttons->addButton(T("Anuluj"), QDialogButtonBox::RejectRole);
     auto *save = buttons->addButton(T("Zapisz"), QDialogButtonBox::AcceptRole);
     save->setObjectName("primary");
+    if (beforeBuild)
+        save->setText(i18n.language() == "pl" ? "Dalej →" : "Next →");
     layout->addWidget(buttons);
 
     const auto plans = std::make_shared<studio::RoundPlans>(studio.roundPlans());
@@ -2771,8 +3042,12 @@ void MainWindow::openRoundPlans() {
     const auto loadMode = [=] {
         const QSignalBlocker changingList(list), changingType(type);
         type->clear();
-        for (const auto &choice : studio::roundTypesForMode(mode()))
-            type->addItem(roundTypeLabel(choice), choice);
+        extension->setVisible(mode() == "8p");
+        const QStringList extra{"PassTheBomb", "PieFight", "Eliminator", "PointStealerMix"};
+        for (const auto &choice : studio::roundTypesForMode(mode())) {
+            const bool needsMod = mode() == "8p" && extra.contains(choice);
+            type->addItem(roundTypeLabel(choice) + (needsMod ? " ★" : ""), choice);
+        }
         list->clear();
         for (const auto &round : plans->value(mode()))
             list->addItem(roundLabel(round));
@@ -2855,9 +3130,11 @@ void MainWindow::openRoundPlans() {
         loadMode();
     });
     connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    connect(buttons, &QDialogButtonBox::accepted, dialog, [this, plans, dialog] {
+    connect(buttons, &QDialogButtonBox::accepted, dialog, [this, plans, dialog, beforeBuild] {
         studio.setRoundPlans(*plans);
         dialog->accept();
+        if (beforeBuild)
+            QTimer::singleShot(0, this, &MainWindow::openExportDialog);
     });
     for (auto *button : {add, remove, up, down, reset})
         button->setAutoDefault(false);
@@ -3254,6 +3531,20 @@ void MainWindow::openOmniVoice() {
     showDialog(dialog);
 }
 
+void MainWindow::openHostVoice(int initialTab) {
+    if (studio.busy())
+        return;
+    commitEdits();
+    showDialog(studio::createHostVoiceDialog(studio, this, initialTab));
+}
+
+void MainWindow::openQuestionPronounce() {
+    if (studio.busy() || !current().contains("id"))
+        return;
+    commitEdits();
+    showDialog(studio::createQuestionPronounceDialog(studio, this, [this] { openHostVoice(1); }));
+}
+
 void MainWindow::openTts() {
     commitEdits();
     const auto q = current();
@@ -3263,8 +3554,21 @@ void MainWindow::openTts() {
     dialog->setMinimumWidth(560);
     auto *col = new QVBoxLayout(dialog);
     col->setSpacing(12);
+    auto *backends = new QHBoxLayout;
+    backends->addStretch();
+    // Mod host-voice.
+    auto *hostVoice = button(QCoreApplication::translate("HostVoice", "Głos hosta (BuzzToolkit)…"));
+    hostVoice->setObjectName("ttsHostVoiceButton");
+    hostVoice->setVisible(advancedStudio);
+    backends->addWidget(hostVoice);
+    connect(hostVoice, &QPushButton::clicked, dialog, [this, dialog] {
+        dialog->accept();
+        openHostVoice();
+    });
     auto *omniVoice = button(QStringLiteral("OmniVoice…"));
-    col->addWidget(omniVoice, 0, Qt::AlignRight);
+    omniVoice->setObjectName("ttsOmniVoiceButton");
+    backends->addWidget(omniVoice);
+    col->addLayout(backends);
     connect(omniVoice, &QPushButton::clicked, dialog, [this, dialog] {
         dialog->accept();
         openOmniVoice();
@@ -3453,6 +3757,13 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
 }
 
 void MainWindow::openBuild() {
+    if (advancedStudio)
+        openExportDialog();
+    else
+        editRounds(true);
+}
+
+void MainWindow::openExportDialog() {
     commitEdits();
     if (studio.busy() || studio.languageCount() == 0)
         return;
@@ -3562,14 +3873,32 @@ void MainWindow::openBuild() {
     installInGame->setChecked(values["install"].toBool());
     destinations->addWidget(saveCopy);
     destinations->addWidget(installInGame);
+    auto *savePkg = new QCheckBox(tr("Save PKG (RPCS3/PS3)"));
+    savePkg->setObjectName("buildSavePkg");
+    auto *outputGate = new QCheckBox(dialog);
+    auto *runtimeGate = installInGame;
+    {
+        savePkg->setChecked(values.value("savePkg").toBool());
+        destinations->addWidget(savePkg);
+
+        outputGate->hide();
+
+        const auto follow = [=] {
+            outputGate->setChecked(saveCopy->isChecked() || savePkg->isChecked());
+
+        };
+        for (auto *box : {saveCopy, installInGame, savePkg})
+            connect(box, &QCheckBox::toggled, dialog, follow);
+        follow();
+    }
     destinations->addStretch();
     col->addLayout(destinations);
 
     auto *output = pathRow(col, P("Katalog zapisanych paczek"), "buildOutputPath",
-                           browseFolder(P("Wybierz katalog gotowych paczek")), saveCopy);
+                           browseFolder(P("Wybierz katalog gotowych paczek")), outputGate);
     output->setText(values["outputDirectory"].toString());
     auto *runtime = pathRow(col, P("Środowisko gry (runtime)"), "buildRuntimePath",
-                            browseFolder(P("Wybierz środowisko gry (runtime)")), installInGame);
+                            browseFolder(P("Wybierz środowisko gry (runtime)")), runtimeGate);
     runtime->setPlaceholderText(QDir::toNativeSeparators("…/game/runtime"));
     runtime->setText(values["runtimeRoot"].toString());
     auto *installWarning = label({}, "buildInstallWarning");
@@ -3907,7 +4236,8 @@ void MainWindow::openBuild() {
     build->setDefault(true);
     col->addLayout(buttons);
     auto validate = [=] {
-        const bool saving = saveCopy->isChecked();
+        const bool pkg = savePkg && savePkg->isChecked();
+        const bool saving = saveCopy->isChecked() || pkg;
         const bool installing = installInGame->isChecked();
         const bool ready = number->value() >= 101 && !name->text().trimmed().isEmpty() &&
                            !templatePath->text().trimmed().isEmpty() &&
@@ -3922,7 +4252,7 @@ void MainWindow::openBuild() {
     const auto refreshAutomaticNumber = [=] {
         if (!automatic->isChecked())
             return;
-        const auto outputDirectory = saveCopy->isChecked() ? studio::localPath(output->text()) : QString();
+        const auto outputDirectory = (saveCopy->isChecked() || savePkg->isChecked()) ? studio::localPath(output->text()) : QString();
         const int chosen = studio::nextAvailablePackNumber(outputDirectory,
             studio::localPath(runtime->text()), title->currentText(), *languageSlot);
         number->setValue(chosen ? chosen : 100);
@@ -3962,6 +4292,8 @@ void MainWindow::openBuild() {
     };
     connect(saveCopy, &QCheckBox::toggled, dialog, updateDestinations);
     connect(installInGame, &QCheckBox::toggled, dialog, updateDestinations);
+    if (savePkg)
+        connect(savePkg, &QCheckBox::toggled, dialog, updateDestinations);
     updateNumberMode();
     updateDestinations();
     const auto readOptions = [=] {
@@ -3976,7 +4308,8 @@ void MainWindow::openBuild() {
                            {"introVoice", voice->currentData()}, {"classicMedia", legacyMedia->isEnabled() && legacyMedia->isChecked()},
                            {"ffmpeg", ffmpeg->text()},             {"skipInvalid", true},
                            {"automaticNumber", automatic->isChecked()},
-                           {"saveCopy", saveCopy->isChecked()}, {"install", installInGame->isChecked()}};
+                           {"saveCopy", saveCopy->isChecked()}, {"install", installInGame->isChecked()},
+                           {"savePkg", savePkg && savePkg->isChecked()}};
     };
     auto *checker = new QFutureWatcher<studio::BuildReadiness>(dialog);
     connect(checker, &QFutureWatcher<studio::BuildReadiness>::finished, dialog, [=] {
@@ -4323,7 +4656,8 @@ void MainWindow::showPackResult(const QVariantMap &result) {
     auto *dialog = new QDialog(this);
     dialog->setObjectName("packResultDialog");
     const bool installed = !result["installedPath"].toString().isEmpty();
-    const bool saved = !result["path"].toString().isEmpty();
+    const bool pkgSaved = !result["pkgPath"].toString().isEmpty();
+    const bool saved = !result["path"].toString().isEmpty() || pkgSaved;
     dialog->setWindowTitle(installed ? P("Paczka zainstalowana")
                                    : saved ? P("Paczka zbudowana") : P("Paczka nie została zbudowana"));
     dialog->setMinimumWidth(640);
@@ -4374,8 +4708,12 @@ void MainWindow::showPackResult(const QVariantMap &result) {
     }
     if (saved || installed) {
         QStringList destinations;
-        if (saved)
+        if (!result["path"].toString().isEmpty())
             destinations << P("Zapisana paczka") + "\n" + QDir::toNativeSeparators(result["path"].toString());
+        if (pkgSaved)
+            destinations << QCoreApplication::translate("PackPkg",
+                                                        "PKG for RPCS3/PS3 (RPCS3: File > Install Packages/Raps/Edats)") +
+                                "\n" + QDir::toNativeSeparators(result["pkgPath"].toString());
         if (installed)
             destinations << P("Paczka w grze") + "\n" + QDir::toNativeSeparators(result["installedPath"].toString());
         if (!result["backupPath"].toString().isEmpty())
@@ -4406,7 +4744,7 @@ void MainWindow::showPackResult(const QVariantMap &result) {
         });
         buttons->addWidget(manage);
     }
-    if (saved && !installed) {
+    if (!result["path"].toString().isEmpty() && !installed) {
         auto *install = button(P("Zainstaluj…"));
         connect(install, &QPushButton::clicked, dialog, [this, dialog, url] {
             dialog->accept();

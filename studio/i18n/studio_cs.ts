@@ -2073,6 +2073,112 @@ Projekty odkazují na soubory médií. Sestavování sad v aplikaci a přenosné
             <source>Kategoria</source>
             <translation>Kategorie</translation>
         </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Importovat klipy namluvení</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Importovat hudební ukázky</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Složka %1 nebyla nalezena.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Nelze zapsat %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Připojené klipy: %1
+Beze změny: %2
+Soubory bez odpovídající otázky: %3
+Jazyk otázek: %4
+
+Import lze vrátit zpět.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Tato složka neobsahuje zvukové soubory odpovídající otázkám projektu.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Exportované klipy: %1
+Otázky bez klipu: %2
+Jazyk otázek: %3
+
+Každý název souboru končí ID otázky v hranatých závorkách. Nahrajte nebo upravte klipy, zachovejte toto ID a složku znovu importujte. Seznam otázek: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Nejsou žádné otázky k exportu.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Klipy namluvení</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Hudební ukázky</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Změnit hudbu</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Bez hudby</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importovat…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Vybrat hudbu</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Přidat hudbu</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exportovat…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Importovat hudební ukázky…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Exportovat hudební ukázky…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Importovat klipy namluvení…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Exportovat klipy namluvení…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Klipy namluvení a hudby</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorie</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -4281,6 +4387,795 @@ Sestavený soubor: </translation>
         <message>
             <source>Za mało wolnego miejsca na instalację środowiska.</source>
             <translation>Není dostatečně volné místo na disk pro nastavení.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Generování ukázky…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Nepodařilo se spustit syntézu řeči.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Poslech výslovnosti</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Hotovo.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Nejprve vyberte BuzzToolkit a hlasový model v okně Hlas moderátora (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Chyby v souboru jazyka: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Nenalezená slova (chybí v textu otázky): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Text pro model (%1 · čísla: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Po úpravách otázky: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Nastavte složku BuzzToolkit v okně Hlas moderátora (BuzzToolkit)… pro zobrazení náhledu.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Uložit výslovnost</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Poslechnout (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Seznam slov jazyka…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Obnovit náhled</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Náhled textu předávaného hlasu (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Odebrat vybrané</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Přidat řádek</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Přidat slovo z otázky</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Vyslovovat jako (např. foneticky)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Slovo nebo fráze</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Náhrady konkrétních slov pro tuto otázku (slovo = vyslov jako):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Vložit pauzu</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Pauza na pozici kurzoru (jen hlas moderátora):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Ponechte prázdné pro čtení otázky s náhradami slov níže</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Přečíst celou otázku jako (volitelné):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Prázdný text otázky)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Text otázky:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Výslovnost otázky — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Rušení aktuální úlohy…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Otevřít soubor</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Otestovat vybrané slovo</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Hlasová zpráva — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Zpráva uložena: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Generování hlasové zprávy…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Trénování selhalo — zkontrolujte protokol.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Trénování zastaveno (postup uložen na disk).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Trénování dokončeno. Model uložen do: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Náhledové trénování hotovo — zkontrolujte protokol a složku preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Probíhá trénování hlasu moderátora (lze přerušit a pokračovat později)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Probíhá krátké náhledové trénování…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>Nastavení AMD ROCm selhalo — zkontrolujte protokol.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>Prostředí AMD ROCm je připraveno (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>Nastavování AMD ROCm (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>Spustit tools\setup_amd.ps1 z BuzzToolkit pro vytvoření prostředí clone_venv_amd s PyTorch ROCm 7.2.1?
+
+Požadavky: Python 3.12 (se spouštěčem py) a ovladač AMD Adrenalin 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>Nastavení AMD ROCm</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>Test GPU selhal — použijte CPU nebo zkontrolujte ovladač.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>Test GPU úspěšně dokončen.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>Kontrola GPU (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Zavřít</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Použít tento záběr</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Rozpoznáno: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Záběr %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Záběr %1 (použitý)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Bylo vytvořeno %1 záběrů. Poslechněte si každý a vyberte ten, který chcete použít.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Uložené nahrávky: %1 z %2.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Zrušeno. Uložené nahrávky: %1 z %2.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Náhled výslovnosti aktualizován.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Hotovo: vygenerováno %1 pokus(ů), skutečných klipů: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Skutečný moderátor %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Pokus %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Chyby seznamu: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Do modelu (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Generování pokusů výslovnosti slova…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Kontrola zápisu výslovnosti…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Seznam výslovnosti jazyka uložen.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Uloženo: %1 · položky: %2 · čísla: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Nastavení hlasu moderátora uloženo pro %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Balíčky Buzz (*.dat *.pak);;Všechny soubory (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Vybrat dešifrované balíčky DLC</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Vybrat složku rozbaleného disku hry</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Vybrat pracovní složku trénování</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Vybrat referenční nahrávku WAV</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Vybrat interpret Pythonu (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>Vybrat složku BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Připraveno. Nalezeno modelů/vzorků: %1.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Žádné natrénované modely pro %1 — můžete ho natrénovat na kartě Trénování hlasu.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Vlastní WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (pouze vzorek)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (natrénovaný)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Vyberte složku BuzzToolkit (např. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Chyby syntaxe: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · položky: %2 · čísla: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Vyberte složku BuzzToolkit pro úpravu seznamu výslovnosti.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Pro hlas (%1 · čísla: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(žádné)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Otázka: %1
+Náhrada celého textu: %2 · Pravidla slov: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Vyberte otázku v editoru, aby se zobrazil text výslovnosti.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Trénování hlasu (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Zde se zobrazí záznamy trénování hlasu, testu GPU a nastavení AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Hlasová zpráva (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Spustit trénování hlasu</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Přeškolit přednes znovu (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Přeškolit hlas znovu (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Přepočítat jen text po úpravě výslovnosti (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>Balíčky DLC (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Odebrat</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>Přidat DLC .DAT/.PAK…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Název modelu a režim</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Nejlepší (4000 hlas + 1000 přednes)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Standardní (1500 hlas + 500 přednes)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Náhled (~500 klipů + odhad času)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Cesta trénování (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Herní disk (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Vybrat disk…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Složka rozbaleného disku PS3 (obsahující PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Výslovnost a test slov</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Otevřít složku výstupů</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Přehrát vybrané</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Vyslovit (3 pokusy)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Zahrnout skutečné klipy moderátora</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Zobrazit zápis</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Zadejte slovo, číslo nebo frázi k otestování…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Test konkrétního slova nebo fráze (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Otevřít v externím editoru…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Uložit seznam</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Hlas a generování</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Doplnit chybějící komentář (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Generovat pro otázku</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Poslechnout ukázku</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Uložit nastavení jazyka</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Upravit výslovnost této otázky (slova / celý text)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Aktuální otázka a výslovnost</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Obnovit výchozí</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Proměnlivost</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Méně = klidnější a stálejší; více = větší rozdíly mezi pokusy. Výchozí 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Tempo a dikce</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Méně = pomalejší, uvolněnější tempo; více = rychlejší a věrnější textu. Výchozí 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Expresivita</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Více = živější, emotivnější intonace. Výchozí 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Styl hlasu</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Kvalita zvuku</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Masterovat na hlasitost hry (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Ověřit výslovnost pomocí Whisperu (max. 4 pokusy)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Zařízení</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: přeskočit jádra MIOpen (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Procesor (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automaticky (GPU, pokud je dostupné)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Cesta trénování</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Pracovní cesta trénování hlasu (klipy, příznaky, záchytné body)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Referenční soubor</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Hlasový model</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Vlastní WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Obnovit</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>Nastavit AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>Otestovat GPU</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Rozpoznaný hardware: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Vybrat Python…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Interpret Pythonu z tools/clone_venv nebo tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>Složka BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Vybrat složku…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Vyberte složku BuzzToolkit (obsahující buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>Prostředí BuzzToolkit a hardware</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Hlas moderátora — BuzzToolkit (Chatterbox / Trénování / Výslovnost)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Automatické nastavení ROCm pomocí setup_amd.ps1 je dostupné pouze ve Windows.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Skript skončil bez vytvoření prostředí clone_venv_amd.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>Nastavení AMD ROCm zrušeno.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>Soubor powershell.exe nebyl nalezen.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>Ve složce BuzzToolkit chybí skript tools/setup_amd.ps1.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>Test GPU zrušen.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>Nepodařilo se připravit test GPU.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Trénování hlasu zrušeno.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Nepodařilo se spustit trénování hlasu.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Zadejte název hlasového modelu.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Vyberte pracovní složku trénování hlasu.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Vyberte složku rozbaleného herního disku (obsahující PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Nepodařilo se připravit hlasovou zprávu.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Vyberte natrénovaný hlasový model (se souborem info.json) pro vygenerování zprávy.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Zrušeno.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Nepodařilo se připravit test slova.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit nevygeneroval všechny nahrávky. Zkontrolujte prostředí Pythonu a protokoly.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Nepodařilo se uložit manifest generování řeči.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Vyberte natrénovaný hlasový model nebo referenční soubor WAV.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Nepodařilo se připravit soubor výslovnosti.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Nepodařilo se připravit požadavek na výslovnost.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>Nepodařilo se připravit pomocný skript BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>Nebyl nalezen žádný funkční interpret Pythonu pro BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Vyberte platnou složku BuzzToolkit (obsahující buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>Nepodařilo se přečíst odpověď z BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Příkaz Pythonu selhal (kód %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Nepodařilo se spustit proces Pythonu.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Není vybrán žádný interpret Pythonu.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Vybrat záběr moderátora</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Doplnit mluvený komentář (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Generování hlasu moderátora…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Nepodařilo se připravit místní úlohu hlasu moderátora.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Upravit výslovnost otázky</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Výchozí výslovnost otázky</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Nastaven vlastní text řeči</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Pravidla výslovnosti slov: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Vlastní text řeči · pravidla slov: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Hlas moderátora…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Výslovnost…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Hlas moderátora (BuzzToolkit)…</translation>
         </message>
     </context>
 </TS>

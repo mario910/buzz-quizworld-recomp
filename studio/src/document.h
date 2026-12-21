@@ -18,6 +18,7 @@ struct Question {
     // Four pictures shown instead of the answer texts (Quiz TV Point Stealer
     // style); empty for ordinary questions.
     QStringList answerImages;
+    QJsonObject pronounce;
     QJsonObject extra;
     QJsonObject translations;
     bool multipleCorrect() const { return correctMask != 0; }

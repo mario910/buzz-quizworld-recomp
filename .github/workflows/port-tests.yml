@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,6 +42,12 @@ jobs:
           python -m pip install --only-binary=:all: lupa==2.8
           python -c "from lupa.lua51 import LuaRuntime"
           python tests/test_round_file_routing.py -v
+      - name: Test embedded round policies with Lua 5.1
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1
+          lua5.1 tests/round_policies.lua
       - name: Configure Windows compiler
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
@@ -58,3 +64,11 @@ jobs:
         run: cmake --build build-ci/tests --parallel 3
       - name: Test (no game files, firmware, controllers or desktop input)
         run: ctest --test-dir build-ci/tests --output-on-failure --timeout 60
+      - name: Test gameplay callbacks and example packs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/gameplay_mods.lua
+          lua5.1 tests/hooks.lua
+          lua5.1 tests/frontend_mods.lua

@@ -14,7 +14,7 @@ set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(../third_party/zlib zlib EXCLUDE_FROM_ALL)
 add_library(studio_core STATIC src/document.cpp src/document.h src/buzz_import.cpp src/buzz_import.h src/languages.cpp src/languages.h
     src/disc_image.cpp src/disc_image.h src/pack_format.cpp src/legacy_import.cpp src/legacy_import.h
-    src/ps4_pkg.cpp src/ps4_pkg.h src/kip_import.cpp src/kip_import.h src/ps3_source.cpp src/ps3_source.h
+    src/ps4_pkg.cpp src/ps4_pkg.h src/kip_import.cpp src/kip_import.h src/ps3_source.cpp src/ps3_source.h src/ps3_pkg_export.cpp src/ps3_pkg_export.h
     src/project_media.cpp src/project_media.h src/media_tools.cpp src/media_tools.h
     src/ps2_media.h src/ps2_media.cpp src/psp_media.h src/psp_media.cpp src/source_movie.h src/source_movie.cpp)
 target_link_libraries(studio_core PUBLIC Qt6::Core PRIVATE Qt6::Gui ZLIB::ZLIBSTATIC)
@@ -31,8 +31,9 @@ add_library(studio_build STATIC src/omnivoice.cpp src/omnivoice.h src/omnivoice_
     src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/mods.cpp src/mods.h src/classic_media.cpp src/classic_media.h)
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui PRIVATE Qt6::Network)
 qt_add_resources(studio_build studio_tts PREFIX "/tts"
-    BASE "resources" FILES resources/omnivoice.py)
+    BASE "resources" FILES resources/omnivoice.py resources/host_voice_bridge.py)
 add_library(studio_app STATIC src/controller.cpp src/controller.h src/media_upscale.cpp src/media_upscale.h src/media_upscale_runtime.cpp src/media_upscale_runtime.h
+    src/host_voice.cpp src/host_voice.h
     src/localization.cpp src/localization.h)
 file(GLOB studio_catalogs CONFIGURE_DEPENDS i18n/studio_*.ts)
 qt_add_translation(studio_translations ${studio_catalogs})
@@ -45,7 +46,8 @@ if(WIN32)
     target_link_libraries(studio_build PRIVATE sapi ole32 dxgi)
 endif()
 set(studio_ui src/main_window.cpp src/main_window.h src/import_wizard.cpp src/import_wizard.h
-    src/media_preview.cpp src/media_preview.h src/media_upscale_dialog.cpp src/media_upscale_dialog.h)
+    src/media_preview.cpp src/media_preview.h src/media_upscale_dialog.cpp src/media_upscale_dialog.h
+    src/host_voice_dialog.cpp src/host_voice_dialog.h src/pronounce_dialog.cpp src/pronounce_dialog.h)
 if(WIN32)
     set(studio_icon studio.rc)
 endif()

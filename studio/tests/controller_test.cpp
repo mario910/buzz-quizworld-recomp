@@ -1,3 +1,4 @@
+#include "host_voice.h"
 #include "controller.h"
 #include "pack_codec.h"
 #include "media_tools.h"
@@ -22,6 +23,76 @@
 class ControllerTest final : public QObject {
     Q_OBJECT
   private slots:
+    // Mod refined-media: narration clips out to a folder and back by question id (undoable).
+    void exportsAndImportsClipsByQuestionId() {
+        StudioController c;
+        c.newProject(true, "pl");
+        const auto id = c.current()["id"].toString();
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        // A plain 16-bit PCM WAV needs no FFmpeg.
+        auto wave = [](const QString &path) {
+            QByteArray pcm(1600, '\0');
+            QByteArray head("RIFF");
+            auto u32 = [&head](quint32 v) { for (int i = 0; i < 4; ++i) head += char((v >> (8 * i)) & 0xFF); };
+            auto u16 = [&head](quint16 v) { head += char(v & 0xFF); head += char(v >> 8); };
+            u32(36 + pcm.size());
+            head += "WAVEfmt ";
+            u32(16); u16(1); u16(1); u32(8000); u32(16000); u16(2); u16(16);
+            head += "data";
+            u32(pcm.size());
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(head + pcm) == head.size() + pcm.size();
+        };
+        const QDir in(temp.filePath("in"));
+        QVERIFY(QDir().mkpath(in.path()));
+        QVERIFY(wave(in.filePath("My new take [" + QString(id).replace(' ', '_') + "].wav")));
+        QVERIFY(wave(in.filePath("no such question [nothing].wav")));
+        const auto imported = c.importClips(in.path(), false);
+        QVERIFY2(imported.error.isEmpty(), qPrintable(imported.error));
+        QCOMPARE(imported.imported, 1);
+        QCOMPARE(imported.unmatched, 1);
+        c.select(id);
+        QVERIFY(c.current()["speech"].toString().endsWith("].wav"));
+        c.undo();
+        c.select(id);
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        c.redo();
+        // The same clip again is "unchanged".
+        QCOMPARE(c.importClips(in.path(), false).unchanged, 1);
+        const auto out = c.exportClips(temp.filePath("out"), false);
+        QVERIFY2(out.error.isEmpty(), qPrintable(out.error));
+        QCOMPARE(out.exported, 1);
+        QCOMPARE(out.missing, c.totalCount() - 1);
+        QFile list(out.list);
+        QVERIFY(list.open(QIODevice::ReadOnly));
+        QVERIFY(list.readAll().contains("file,status,id,language,question,answers,narration_text"));
+        const auto files = QDir(temp.filePath("out")).entryList({"*.wav"});
+        QCOMPARE(files.size(), 1);
+        QVERIFY(files[0].endsWith("[" + QString(id).replace(' ', '_') + "].wav"));
+        // Exported clips come back as the same questions' clips.
+        QCOMPARE(c.importClips(temp.filePath("out"), false).imported, 1);
+        QVERIFY(wave(in.filePath("custom,track.wav")));
+        QFile csv(in.filePath("music-clips.csv"));
+        QVERIFY(csv.open(QIODevice::WriteOnly));
+        csv.write("file,status,id,language,question\r\n\"custom,track.wav\",exported,\"" +
+                  id.toUtf8() + "\",pl,\"two\nlines\"\r\n");
+        csv.close();
+        QCOMPARE(c.importClips(in.path(), true).imported, 1);
+        c.select(id);
+        QVERIFY(c.current()["music"].toString().endsWith("custom,track.wav"));
+        c.undo();
+        c.select(id);
+        QVERIFY(c.current()["music"].toString().isEmpty());
+        c.setPackLanguage("en");
+        c.select(id);
+        const auto before = c.current();
+        for (const auto &wrong : {c.importClips(in.path(), true), c.importClips(temp.filePath("out"), false)}) {
+            QVERIFY(!wrong.error.isEmpty());
+            QCOMPARE(wrong.imported, 0);
+            QCOMPARE(c.current(), before);
+        }
+    }
     void initTestCase() {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
         QCoreApplication::setApplicationName("ControllerTests");
@@ -900,6 +971,239 @@ class ControllerTest final : public QObject {
         QVERIFY(c.current()["question"].toString().isEmpty());
         c.setPackLanguage("en");
         QCOMPARE(c.current()["question"].toString(), QString("Which letter comes first?"));
+    }
+    void updatesQuestionPronunciationAcrossLanguagesWithUndoAndProjectLines() {
+        StudioController c;
+        c.newProject(true, "pl");
+        c.updateCurrent({{"question", "Kto napisał Wiedźmina?"}, {"answers", QStringList{"Sapkowski", "Lem", "Zajdel", "Dukaj"}}});
+        c.updateQuestionPronunciation("pl", "Kto napisał Wiedź-mina?", {{"Wiedźmina", "Wiedź-mina"}});
+        QCOMPARE(c.current()["tts_text"].toString(), QString("Kto napisał Wiedź-mina?"));
+        QCOMPARE(c.current()["pronounce"].toMap().value("Wiedźmina").toString(), QString("Wiedź-mina"));
+
+        c.setPackLanguage("el");
+        c.updateCurrent({{"question", QString::fromUtf8("Ποιος έγραψε το The Witcher;")},
+                         {"answers", QStringList{"a", "b", "c", "d"}}});
+        c.setPackLanguage("pl");
+
+        c.updateQuestionPronunciation("el", QString::fromUtf8("Ποιος έγραψε το Γουίτσερ;"),
+                                      {{QString::fromUtf8("Witcher"), QString::fromUtf8("Γουίτσερ")}});
+        const auto elBeforeUndo = c.hostVoiceQuestion("el");
+        QVERIFY(elBeforeUndo.has_value());
+        QCOMPARE(elBeforeUndo->ttsText, QString::fromUtf8("Ποιος έγραψε το Γουίτσερ;"));
+        QCOMPARE(elBeforeUndo->pronounce.value(QString::fromUtf8("Witcher")).toString(),
+                 QString::fromUtf8("Γουίτσερ"));
+
+        c.undo();
+        const auto elAfterUndo = c.hostVoiceQuestion("el");
+        QVERIFY(elAfterUndo.has_value());
+        QVERIFY(elAfterUndo->pronounce.isEmpty());
+        c.redo();
+
+        c.setPackLanguage("el");
+        QCOMPARE(c.current()["tts_text"].toString(), QString::fromUtf8("Ποιος έγραψε το Γουίτσερ;"));
+        QCOMPARE(c.current()["pronounce"].toMap().value(QString::fromUtf8("Witcher")).toString(),
+                 QString::fromUtf8("Γουίτσερ"));
+
+        const auto lines = c.hostVoiceProjectLines("pl");
+        QVERIFY(!lines.isEmpty());
+        QCOMPARE(lines.first().toObject().value("say").toString(), QString("Kto napisał Wiedź-mina?"));
+        QCOMPARE(lines.first().toObject().value("pronounce").toObject().value("Wiedźmina").toString(),
+                 QString("Wiedź-mina"));
+
+        c.setPackLanguage("pl");
+        QCOMPARE(c.current()["pronounce"].toMap().value("Wiedźmina").toString(), QString("Wiedź-mina"));
+    }
+    void hostVoiceHelpersAndBridgeWorkWithToolkitAndSupportUndo() {
+        QSettings().remove("hostVoice");
+        const auto cleanup = qScopeGuard([] { QSettings().remove("hostVoice"); });
+
+        QCOMPARE(studio::hostVoice::packLanguageCode("en"), QString("GBR"));
+        QCOMPARE(studio::hostVoice::discLanguageCode("en"), QString("INE"));
+        QCOMPARE(studio::hostVoice::packLanguageCode("el"), QString("GRC"));
+        QCOMPARE(studio::hostVoice::discLanguageCode("el"), QString("GRC"));
+
+        studio::hostVoice::HostVoiceSettings saved;
+        saved.modelId = "model:buzz_host_GRC";
+        saved.modelDir = "C:/mock/voice_models/buzz_host_GRC";
+        saved.reference = "C:/mock/voice_models/buzz_host_GRC/reference.wav";
+        saved.device = "cpu";
+        saved.verify = false;
+        saved.master = false;
+        saved.noMiopen = true;
+        studio::hostVoice::saveProfile("el", saved);
+        const auto loadedProfile = studio::hostVoice::savedProfile("el");
+        QCOMPARE(loadedProfile.modelId, saved.modelId);
+        QCOMPARE(loadedProfile.device, QString("cpu"));
+        QCOMPARE(loadedProfile.verify, false);
+        QCOMPARE(loadedProfile.master, false);
+        QCOMPARE(loadedProfile.noMiopen, true);
+
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QDir tk(temp.filePath("BuzzToolkit"));
+        QVERIFY(QDir().mkpath(tk.filePath("voice_trainer")));
+        QVERIFY(QDir().mkpath(tk.filePath("voice_models/buzz_host_GRC/t3_lora")));
+        QVERIFY(QDir().mkpath(tk.filePath("pronunciation")));
+
+        const auto writeText = [](const QString &path, const QByteArray &content) {
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(content) == content.size();
+        };
+        QVERIFY(!studio::hostVoice::isValidToolkitDir(tk.path()));
+        QVERIFY(writeText(tk.filePath("buzz_voice.py"), "# mock buzz_voice\n"));
+        QVERIFY(writeText(tk.filePath("voice_trainer/__init__.py"), ""));
+        QVERIFY(writeText(tk.filePath("voice_trainer/run.py"), "import sys\nprint('mock train ok')\n"));
+        QVERIFY(studio::hostVoice::isValidToolkitDir(tk.path()));
+
+        QVERIFY(writeText(tk.filePath("buzz_pronounce.py"),
+                          "import os, re, unicodedata\n"
+                          "ROOT = os.path.dirname(os.path.abspath(__file__))\n"
+                          "FOLDER = os.path.join(ROOT, 'pronunciation')\n"
+                          "ISO = {'GBR': 'en', 'INE': 'en', 'GRC': 'el', 'POL': 'pl', 'CZE': 'cs', 'CRO': 'hr'}\n"
+                          "_CACHE = {}\n"
+                          "def path_for(code):\n"
+                          "    return os.path.join(FOLDER, code.upper() + '.txt')\n"
+                          "class Rules:\n"
+                          "    def __init__(self):\n"
+                          "        self.words, self.letters, self.numbers, self.problems, self.files = {}, {}, True, [], []\n"
+                          "    def apply_words(self, text):\n"
+                          "        for k, v in self.words.items():\n"
+                          "            text = re.sub(r'(?<!\\w)' + re.escape(k) + r'(?!\\w)', v, text, flags=re.I)\n"
+                          "        return text\n"
+                          "    def apply_letters(self, text):\n"
+                          "        for k, v in self.letters.items():\n"
+                          "            text = text.replace(k, v)\n"
+                          "        return text\n"
+                          "    def numbers_on(self, iso):\n"
+                          "        return self.numbers\n"
+                          "    def count(self):\n"
+                          "        return len(self.words) + len(self.letters)\n"
+                          "def rules(iso):\n"
+                          "    r = Rules()\n"
+                          "    for code, code_iso in ISO.items():\n"
+                          "        if code_iso == iso:\n"
+                          "            p = path_for(code)\n"
+                          "            if os.path.isfile(p):\n"
+                          "                sec = 'words'\n"
+                          "                for n, raw in enumerate(open(p, encoding='utf-8-sig'), 1):\n"
+                          "                    line = raw.split('#', 1)[0].strip()\n"
+                          "                    if not line: continue\n"
+                          "                    if line.lower() in ('[words]', '[letters]'): sec = line[1:-1].lower(); continue\n"
+                          "                    if '=' not in line: r.problems.append(f'line {n}: missing ='); continue\n"
+                          "                    k, v = (s.strip() for s in line.split('=', 1))\n"
+                          "                    if k.lower() == 'numbers': r.numbers = (v.lower() == 'words'); continue\n"
+                          "                    (r.words if sec == 'words' else r.letters)[k] = v\n"
+                          "    return r\n"));
+        QVERIFY(writeText(tk.filePath("buzz_numbers.py"),
+                          "def spell_numbers(text, iso):\n"
+                          "    return text.replace('2024', 'two thousand twenty four')\n"));
+        QVERIFY(writeText(tk.filePath("buzz_respell.py"),
+                          "RESPELL = {'cs': 'pl', 'hr': 'pl'}\n"
+                          "def respell(text, iso):\n"
+                          "    return text\n"
+                          "def prepare(text, iso):\n"
+                          "    import buzz_pronounce, buzz_numbers\n"
+                          "    r = buzz_pronounce.rules(iso)\n"
+                          "    t = r.apply_words(text)\n"
+                          "    if r.numbers_on(iso): t = buzz_numbers.spell_numbers(t, iso)\n"
+                          "    return r.apply_letters(t), RESPELL.get(iso, iso)\n"));
+        QVERIFY(writeText(tk.filePath("voice_trainer/data.py"),
+                          "def pick_device():\n"
+                          "    return 'cpu'\n"));
+        QVERIFY(writeText(tk.filePath("buzz_tts_clone.py"),
+                          "class _Model:\n"
+                          "    sr = 24000\n"
+                          "    def prepare_conditionals(self, ref, exaggeration=0.5):\n"
+                          "        self.ref = ref\n"
+                          "def load(model_dir=None, device=None, lang=None):\n"
+                          "    return _Model()\n"
+                          "def generate(model, text, opts, take=0):\n"
+                          "    return [0.0, 0.1, -0.1, 0.0] * 100\n"));
+        QVERIFY(writeText(tk.filePath("voice_trainer/report.py"),
+                          "def pack_lines(lang):\n"
+                          "    return ['base line'], 1\n"
+                          "def build(model_dir):\n"
+                          "    return 'VOICE REPORT\\n' + model_dir\n"));
+        QVERIFY(writeText(tk.filePath("voice_trainer/say.py"),
+                          "def real_clips(work, text, n=3):\n"
+                          "    return []\n"));
+        QVERIFY(writeText(tk.filePath("voice_trainer/gpu_check.py"),
+                          "def gpu():\n    return 0\n"
+                          "def cpu():\n    return 0\n"));
+
+        // Write a tiny valid reference WAV and model metadata.
+        {
+            QFile ref(tk.filePath("voice_models/buzz_host_GRC/reference.wav"));
+            QVERIFY(ref.open(QIODevice::WriteOnly));
+            QByteArray wav(44 + 64, '\0');
+            wav.replace(0, 4, "RIFF");
+            wav.replace(8, 4, "WAVE");
+            QVERIFY(ref.write(wav) == wav.size());
+        }
+        QVERIFY(writeText(tk.filePath("voice_models/buzz_host_GRC/s3gen_flow.pt"), "stub"));
+        QVERIFY(writeText(tk.filePath("voice_models/buzz_host_GRC/info.json"), "{\"lang\": \"GRC\"}"));
+        QVERIFY(writeText(tk.filePath("pronunciation/GRC.txt"), "numbers = words\n[words]\nZeus = Zyoos\n[letters]\n"));
+
+        const auto py = studio::hostVoice::anyPython(tk.path());
+        if (py.isEmpty())
+            QSKIP("No Python interpreter available for bridge test.");
+
+        QVERIFY(!studio::hostVoice::listVoices(tk.path(), "el").error.isEmpty());
+        QVERIFY(studio::hostVoice::trustPair(tk.path(), py));
+        QVERIFY(!studio::hostVoice::isTrustedPair(tk.path(), QCoreApplication::applicationFilePath()));
+        const auto cat = studio::hostVoice::listVoices(tk.path(), "el");
+        QVERIFY2(cat.error.isEmpty(), qPrintable(cat.error));
+        QCOMPARE(cat.lang, QString("GRC"));
+        QCOMPARE(cat.voices.size(), 1);
+        QCOMPARE(cat.voices.first().id, QString("model:buzz_host_GRC"));
+        QVERIFY(cat.voices.first().trained);
+        QVERIFY(cat.voices.first().hasLora);
+
+        const auto prev = studio::hostVoice::previewPronunciation(
+            tk.path(), "el", "Zeus in 2024", QJsonObject{{"missingWord", "foo"}}, {});
+        QVERIFY2(prev.error.isEmpty(), qPrintable(prev.error));
+        QCOMPARE(prev.prepared, QString("Zyoos in two thousand twenty four"));
+        QCOMPARE(prev.unmatched, QStringList{"missingWord"});
+
+        const auto savedPron = studio::hostVoice::savePronunciationFile(
+            tk.path(), "el", "numbers = digits\n[words]\nZeus = Dias\n");
+        QVERIFY2(savedPron.error.isEmpty(), qPrintable(savedPron.error));
+        QCOMPARE(savedPron.numbers, QString("digits"));
+        QCOMPARE(savedPron.count, 1);
+
+        const auto rep = studio::hostVoice::buildReport(
+            tk.path(), "el", tk.filePath("voice_models/buzz_host_GRC"), {}, QJsonArray{"Extra Studio line"});
+        QVERIFY2(rep.ok(), qPrintable(rep.error));
+        QVERIFY(rep.text.contains("VOICE REPORT"));
+
+        StudioController c;
+        c.newProject(true, "el");
+        c.updateCurrent({{"question", "Zeus 2024"}, {"answers", QStringList{"a", "b", "c", "d"}}});
+        studio::hostVoice::HostVoiceSettings synthSettings;
+        synthSettings.modelId = cat.voices.first().id;
+        synthSettings.modelDir = cat.voices.first().modelDir;
+        synthSettings.reference = cat.voices.first().reference;
+        synthSettings.device = "cpu";
+        synthSettings.verify = false;
+        synthSettings.master = false;
+
+        QSignalSpy finished(&c, &StudioController::hostVoiceFinished);
+        QVERIFY(c.startHostVoice(tk.path(), py, "el", synthSettings, StudioController::NarrationScope::Question,
+                                 QString("Zeus override"), QJsonObject{{"override", "oh-ver-ride"}}));
+        QTRY_VERIFY_WITH_TIMEOUT(!c.busy(), 10000);
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(finished.first().at(1).toInt(), 1);
+        QCOMPARE(finished.first().at(2).toInt(), 1);
+        QVERIFY(finished.first().at(4).toStringList().isEmpty());
+        const auto generatedSpeech = c.current()["speech"].toString();
+        QVERIFY(QFileInfo(generatedSpeech).size() > 44);
+        QCOMPARE(c.current()["tts_text"].toString(), QString("Zeus override"));
+        QCOMPARE(c.current()["pronounce"].toMap().value("override").toString(), QString("oh-ver-ride"));
+
+        c.undo();
+        QVERIFY(c.current()["speech"].toString().isEmpty());
+        c.redo();
+        QCOMPARE(c.current()["speech"].toString(), generatedSpeech);
     }
 };
 QTEST_GUILESS_MAIN(ControllerTest)

@@ -1,3 +1,5 @@
+#include <QTableWidget>
+#include "host_voice.h"
 #include "controller.h"
 #include "localization.h"
 #include "main_window.h"
@@ -82,6 +84,36 @@ class UiTest final : public QObject {
         QCOMPARE(Localization(nullptr, "en").language(), QString("en")); // --ui-language is session-only.
         QCOMPARE(QSettings().value("interfaceLanguage").toString(), chosen);
         QSettings().remove("interfaceLanguage");
+    }
+    void switchStudioModeAndReviewRounds() {
+        QSettings().remove("advancedStudio");
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(false);
+        controller.addQuestion();
+        {
+            MainWindow window(controller, localization);
+            window.show();
+            auto *mode = find<QTabBar>(window, "studioMode");
+            auto *voice = window.findChild<QAction *>("openOmniVoice");
+            QVERIFY(mode && voice && !voice->isVisible());
+            find<QPushButton>(window, "studioCategories")->click();
+            auto *categories = find<QDialog>(window, "packCategoriesDialog");
+            QVERIFY(categories);
+            categories->reject();
+            find<QPushButton>(window, "buildPackButton")->click();
+            auto *rounds = find<QDialog>(window, "roundPlansDialog");
+            QVERIFY(rounds);
+            find<QPushButton>(*rounds, "primary")->click();
+            QTRY_VERIFY(window.findChild<QDialog *>("buildPackDialog"));
+            window.findChild<QDialog *>("buildPackDialog")->reject();
+            mode->setCurrentIndex(1);
+            QVERIFY(voice->isVisible());
+            QCOMPARE(controller.totalCount(), 1);
+        }
+        MainWindow again(controller, localization);
+        QCOMPARE(find<QTabBar>(again, "studioMode")->currentIndex(), 1);
+        QSettings().remove("advancedStudio");
     }
     void editsRegionalAvailabilityFromTheQuestionEditor() {
         Localization localization(nullptr, "en");
@@ -283,7 +315,10 @@ class UiTest final : public QObject {
         QCOMPARE(list->currentRow(), 5);
         tabs->setCurrentIndex(2);
         QCOMPARE(list->count(), 4);
-        QVERIFY(type->findData("PassTheBomb") < 0);
+        QCOMPARE(type->count(), 11);
+        for (const auto *name : {"PassTheBomb", "PieFight", "Eliminator", "PointStealerMix"})
+            QVERIFY(type->itemText(type->findData(name)).endsWith("★"));
+        QVERIFY(find<QLabel>(*dialog, "roundExtensionHint")->isVisible());
         questionCount->setValue(8);
         for (int removed = 0; removed < 3; ++removed)
             QTest::mouseClick(remove, Qt::LeftButton);
@@ -785,7 +820,7 @@ class UiTest final : public QObject {
         QVERIFY(QFileInfo::exists(previousPack));
         controller.select(document.questions.first().id);
         controller.updateCurrent({{"question", ""}});
-        window.openBuild();
+        window.openExportDialog();
         dialog = find<QDialog>(window, "buildPackDialog");
         QVERIFY(dialog && dialog->isVisible());
         readiness = find<QLabel>(*dialog, "buildReadiness");
@@ -824,7 +859,7 @@ class UiTest final : public QObject {
         window.resize(1120, 760);
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
-        window.openBuild();
+        window.openExportDialog();
         auto *build = find<QDialog>(window, "buildPackDialog");
         QVERIFY(build && build->isVisible());
         const auto templatePath = QFINDTESTDATA("fixtures/build-template.pak");
@@ -1208,7 +1243,7 @@ class UiTest final : public QObject {
         QTRY_COMPARE(find<QPushButton>(window, "openLibraryButton")->text(), QString("Open"));
         const auto runtime = temp.filePath("runtime");
         QVERIFY(QDir().mkpath(runtime + "/dev_hdd0"));
-        window.openBuild();
+        window.openExportDialog();
         QTRY_VERIFY((dialog = find<QDialog>(window, "buildPackDialog")) && dialog->isVisible());
         find<QLineEdit>(window, "buildTemplatePath")->setText(QFINDTESTDATA("fixtures/build-template.pak"));
         find<QLineEdit>(window, "buildOutputPath")->setText(temp.filePath("packs"));
@@ -1250,7 +1285,7 @@ class UiTest final : public QObject {
 
         // The warning follows the selected installation target and pack number.
         window.resize(1120, 760);
-        window.openBuild();
+        window.openExportDialog();
         QTRY_VERIFY((dialog = find<QDialog>(window, "buildPackDialog")) && dialog->isVisible());
         auto *warning = find<QLabel>(*dialog, "buildInstallWarning");
         QVERIFY(warning && !warning->isVisible());
@@ -1399,6 +1434,157 @@ class UiTest final : public QObject {
         QTest::mouseClick(newPack, Qt::LeftButton);
         QCOMPARE(controller.totalCount(), 0);
         QVERIFY(!controller.dirty());
+    }
+    void editsQuestionPronunciationDialogAndUpdatesSummary() {
+        QSettings().setValue("advancedStudio", true);
+        const auto resetMode = qScopeGuard([] { QSettings().remove("advancedStudio"); });
+        QSettings().remove("hostVoice");
+        const auto cleanup = qScopeGuard([] { QSettings().remove("hostVoice"); });
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(true, "pl");
+        controller.updateCurrent({{"question", QString::fromUtf8("Kto napisał Wiedźmina?")}});
+        MainWindow window(controller, localization);
+        window.show();
+
+        auto *summary = find<QLabel>(window, "pronounceSummary");
+        auto *editBtn = find<QPushButton>(window, "editPronounceButton");
+        QVERIFY(summary && editBtn);
+        QCOMPARE(summary->text(), QString("Default question pronunciation"));
+
+        QTest::mouseClick(editBtn, Qt::LeftButton);
+        QDialog *dialog = nullptr;
+        QTRY_VERIFY((dialog = find<QDialog>(window, "questionPronounceDialog")) && dialog->isVisible());
+
+        auto *words = find<QComboBox>(*dialog, "pronounceQuestionWords");
+        auto *addWord = find<QPushButton>(*dialog, "pronounceAddWord");
+        auto *table = find<QTableWidget>(*dialog, "pronounceRulesTable");
+        auto *sayEdit = find<QPlainTextEdit>(*dialog, "pronounceSayEdit");
+        auto *saveBtn = find<QPushButton>(*dialog, "pronounceSaveButton");
+        QVERIFY(words && addWord && table && sayEdit && saveBtn);
+        QVERIFY(words->count() >= 3);
+        const int idx = words->findText(QString::fromUtf8("Wiedźmina"));
+        QVERIFY(idx >= 0);
+        words->setCurrentIndex(idx);
+        QTest::mouseClick(addWord, Qt::LeftButton);
+        QCOMPARE(table->rowCount(), 1);
+        table->item(0, 1)->setText(QString::fromUtf8("Wiedź-mina"));
+        sayEdit->setPlainText(QString::fromUtf8("Kto napisał Wiedź-mina?"));
+        QTest::mouseClick(saveBtn, Qt::LeftButton);
+        QTRY_VERIFY(!find<QDialog>(window, "questionPronounceDialog"));
+
+        QCOMPARE(controller.current()["tts_text"].toString(), QString::fromUtf8("Kto napisał Wiedź-mina?"));
+        QCOMPARE(controller.current()["pronounce"].toMap().value(QString::fromUtf8("Wiedźmina")).toString(),
+                 QString::fromUtf8("Wiedź-mina"));
+        QVERIFY(summary->text().contains("1"));
+
+        controller.undo();
+        QVERIFY(controller.current()["pronounce"].toMap().isEmpty());
+        QCOMPARE(summary->text(), QString("Default question pronunciation"));
+        controller.redo();
+        QCOMPARE(controller.current()["pronounce"].toMap().value(QString::fromUtf8("Wiedźmina")).toString(),
+                 QString::fromUtf8("Wiedź-mina"));
+    }
+    void opensHostVoiceDialogAcrossTabsWithMockToolkit() {
+        QSettings().setValue("advancedStudio", true);
+        const auto resetMode = qScopeGuard([] { QSettings().remove("advancedStudio"); });
+        QSettings().remove("hostVoice");
+        const auto cleanup = qScopeGuard([] { QSettings().remove("hostVoice"); });
+
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QDir tk(temp.filePath("BuzzToolkit"));
+        QVERIFY(QDir().mkpath(tk.filePath("voice_trainer")));
+        QVERIFY(QDir().mkpath(tk.filePath("voice_models/buzz_host_POL/t3_lora")));
+        QVERIFY(QDir().mkpath(tk.filePath("pronunciation")));
+        const auto writeText = [](const QString &path, const QByteArray &content) {
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(content) == content.size();
+        };
+        QVERIFY(writeText(tk.filePath("buzz_voice.py"), "# mock\n"));
+        QVERIFY(writeText(tk.filePath("voice_trainer/__init__.py"), ""));
+        QVERIFY(writeText(tk.filePath("voice_trainer/run.py"), "print('ok')\n"));
+        QVERIFY(writeText(tk.filePath("buzz_pronounce.py"),
+                          "import os\n"
+                          "ROOT = os.path.dirname(os.path.abspath(__file__))\n"
+                          "FOLDER = os.path.join(ROOT, 'pronunciation')\n"
+                          "ISO = {'POL': 'pl', 'GBR': 'en', 'GRC': 'el'}\n"
+                          "_CACHE = {}\n"
+                          "def path_for(code): return os.path.join(FOLDER, code.upper() + '.txt')\n"
+                          "class Rules:\n"
+                          "    words, letters, numbers, problems = {}, {}, False, []\n"
+                          "    def apply_words(self, t): return t.replace('2024', 'dwa tysiące')\n"
+                          "    def apply_letters(self, t): return t\n"
+                          "    def numbers_on(self, iso): return False\n"
+                          "    def count(self): return 1\n"
+                          "def rules(iso): return Rules()\n"));
+        QVERIFY(writeText(tk.filePath("buzz_numbers.py"), "def spell_numbers(t, iso): return t\n"));
+        QVERIFY(writeText(tk.filePath("buzz_respell.py"),
+                          "RESPELL = {'cs': 'pl', 'hr': 'pl'}\n"
+                          "def respell(t, iso): return t\n"
+                          "def prepare(t, iso): return t.replace('2024', 'dwa tysiące'), iso\n"));
+        {
+            QFile ref(tk.filePath("voice_models/buzz_host_POL/reference.wav"));
+            QVERIFY(ref.open(QIODevice::WriteOnly));
+            QByteArray wav(44 + 32, '\0');
+            wav.replace(0, 4, "RIFF");
+            wav.replace(8, 4, "WAVE");
+            QVERIFY(ref.write(wav) == wav.size());
+        }
+        QVERIFY(writeText(tk.filePath("voice_models/buzz_host_POL/s3gen_flow.pt"), "stub"));
+        QVERIFY(writeText(tk.filePath("voice_models/buzz_host_POL/info.json"), "{\"lang\": \"POL\"}"));
+        QVERIFY(writeText(tk.filePath("pronunciation/POL.txt"), "numbers = digits\n[words]\n2024 = dwa tysiące\n"));
+
+        studio::hostVoice::setToolkitDir(tk.path());
+        const auto py = studio::hostVoice::anyPython(tk.path());
+        if (!py.isEmpty()) {
+            QVERIFY(studio::hostVoice::trustPair(tk.path(), py));
+            studio::hostVoice::setConfiguredPython(py);
+        }
+
+        Localization localization(nullptr, "en");
+        StudioController controller;
+        controller.newProject(true, "pl");
+        MainWindow window(controller, localization);
+        window.show();
+
+        window.openTts();
+        QDialog *tts = nullptr;
+        QTRY_VERIFY((tts = find<QDialog>(window, "ttsDialog")) && tts->isVisible());
+        auto *ttsHostVoice = find<QPushButton>(*tts, "ttsHostVoiceButton");
+        QVERIFY(ttsHostVoice);
+        QTest::mouseClick(ttsHostVoice, Qt::LeftButton);
+
+        QDialog *dialog = nullptr;
+        QTRY_VERIFY((dialog = find<QDialog>(window, "hostVoiceDialog")) && dialog->isVisible());
+        auto *tabs = find<QTabWidget>(*dialog, "hostVoiceTabs");
+        auto *modelCombo = find<QComboBox>(*dialog, "hostVoiceModelCombo");
+        auto *pronEdit = find<QPlainTextEdit>(*dialog, "hostVoicePronEdit");
+        auto *sayWord = find<QLineEdit>(*dialog, "hostVoiceSayWord");
+        auto *sayShow = find<QPushButton>(*dialog, "hostVoiceSayShow");
+        auto *sayPrepared = find<QLabel>(*dialog, "hostVoiceSayPrepared");
+        auto *trainStart = find<QPushButton>(*dialog, "hostVoiceTrainStart");
+        auto *reportBtn = find<QPushButton>(*dialog, "hostVoiceReportButton");
+        QVERIFY(tabs && modelCombo && pronEdit && sayWord && sayShow && sayPrepared && trainStart && reportBtn);
+        QCOMPARE(tabs->count(), 3);
+
+        if (!py.isEmpty()) {
+            QTRY_VERIFY_WITH_TIMEOUT(modelCombo->count() >= 1, 5000);
+            QVERIFY(modelCombo->currentText().contains("buzz_host_POL"));
+            QTRY_VERIFY_WITH_TIMEOUT(pronEdit->toPlainText().contains("2024 = dwa tysi"), 5000);
+
+            tabs->setCurrentIndex(1);
+            sayWord->setText("2024");
+            QVERIFY(sayShow->isEnabled());
+            QTest::mouseClick(sayShow, Qt::LeftButton);
+            QTRY_VERIFY_WITH_TIMEOUT(sayPrepared->text().contains("dwa tysi"), 5000);
+        }
+
+        tabs->setCurrentIndex(2);
+        QCOMPARE(find<QLineEdit>(*dialog, "hostVoiceTrainName")->text(), QString("buzz_host_POL"));
+        dialog->reject();
+        QTRY_VERIFY(!find<QDialog>(window, "hostVoiceDialog"));
+        QVERIFY(!controller.busy());
     }
 };
 QTEST_MAIN(UiTest)

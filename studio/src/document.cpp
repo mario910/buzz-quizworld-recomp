@@ -42,9 +42,6 @@ QStringList roundTypesForMode(const QString &mode) {
         QStringList types{"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot",
                           "PassTheBomb",  "PieFight",      "Eliminator",         "BoilingPoint",
                           "BetIt",        "PointStealerMix", "FinalCountdown"};
-        // The original local eight-player round definitions omit Pass the Bomb.
-        if (mode == "8p")
-            types.removeAll("PassTheBomb");
         return types;
     }
     return {};
@@ -442,6 +439,10 @@ QJsonObject Question::localized(const QString &baseDir) const {
     else
         o["music"] = persistedPath(music, baseDir);
     o["tts_text"] = ttsText;
+    if (pronounce.isEmpty())
+        o.remove("pronounce");
+    else
+        o["pronounce"] = pronounce;
     return o;
 }
 QStringList Question::languages() const {
@@ -495,6 +496,7 @@ void Question::loadLocalized(const QJsonObject &next) {
     video = next["video"].toString();
     music = next["music"].toString();
     ttsText = next["tts_text"].toString();
+    pronounce = next["pronounce"].toObject();
 }
 void Question::loadAnswerExtras(const QJsonObject &value) {
     int mask = 0;
@@ -514,6 +516,8 @@ QJsonObject Question::json(const QString &baseDir) const {
     const auto active = localized(baseDir);
     for (auto it = active.constBegin(); it != active.constEnd(); ++it)
         o[it.key()] = it.value();
+    if (pronounce.isEmpty())
+        o.remove("pronounce");
     auto variants = translations;
     for (auto it = variants.begin(); it != variants.end(); ++it) {
         auto v = it.value().toObject();
@@ -912,6 +916,35 @@ static QJsonObject readLocalized(QJsonObject o, const QString &baseDir) {
         o["video"] = localPath(o["video"].toString(), baseDir);
     if (o.contains("music"))
         o["music"] = localPath(o["music"].toString(), baseDir);
+    if (o["tts_text"].toString().isEmpty() && o["say"].isString())
+        o["tts_text"] = o["say"].toString();
+    if (o.contains("pronounce")) {
+        QJsonObject cleaned;
+        if (o["pronounce"].isObject()) {
+            const auto raw = o["pronounce"].toObject();
+            for (auto it = raw.constBegin(); it != raw.constEnd(); ++it) {
+                const auto k = it.key().trimmed();
+                const auto v = it.value().toString().trimmed();
+                if (!k.isEmpty() && !v.isEmpty())
+                    cleaned[k] = v;
+            }
+        } else if (o["pronounce"].isString()) {
+            const auto parts = o["pronounce"].toString().split(QRegularExpression("[;\r\n]+"), Qt::SkipEmptyParts);
+            for (const auto &part : parts) {
+                const auto eq = part.indexOf('=');
+                if (eq > 0) {
+                    const auto k = part.left(eq).trimmed();
+                    const auto v = part.mid(eq + 1).trimmed();
+                    if (!k.isEmpty() && !v.isEmpty())
+                        cleaned[k] = v;
+                }
+            }
+        }
+        if (cleaned.isEmpty())
+            o.remove("pronounce");
+        else
+            o["pronounce"] = cleaned;
+    }
     return o;
 }
 static QString idString(const QJsonValue &v) {
@@ -1145,6 +1178,7 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
             q.loadAnswerExtras(t);
             q.topic = t["topic"].toString();
             q.ttsText = t["tts_text"].toString();
+            q.pronounce = t["pronounce"].toObject();
             q.image = t["image"].toString();
             q.speech = t["speech"].toString();
             q.video = t["video"].toString();

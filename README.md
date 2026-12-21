@@ -9,6 +9,10 @@
 > [!IMPORTANT]
 > You need your own PS3 copy of **Buzz! Quiz World** and PS3 system software. BuzzSetup prepares a playable copy on your computer using those files. The download includes the native build prerequisites. Setup, play, and the optional texture upscaler work without Python or RPCS3.
 
+## Add-ons
+
+Use **Mods** in BuzzSetup or Question Studio to install trusted [.buzzmod extensions](docs/mods.md).
+
 ## Features
 
 - **Solo and local multiplayer.** Play on one screen without a PlayStation Network account. Friends can join with different types of controllers in the same game.

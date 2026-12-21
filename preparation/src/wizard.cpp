@@ -392,7 +392,8 @@ class Wizard final : public QWidget {
         QStringList args;
         if (viaAppImage)
             args << "--studio";
-        else if (QFileInfo(gameExe()).isFile())
+        if (mods) args << "--show-mods";
+        if (!viaAppImage && QFileInfo(gameExe()).isFile())
             args << "--game-dir" << QDir::toNativeSeparators(gameDir());
         if (mods) args << "--show-mods";
         studio.setArguments(args);
@@ -510,6 +511,7 @@ class Wizard final : public QWidget {
         updateGame->setToolTip(updateGame->isEnabled() ? QString() :
             T("Set up the build tools and local build dependencies in Advanced options."));
         addToSteam->setVisible(ready && linuxHost && !steam::accountConfigDirs().isEmpty());
+        modManager->setVisible(!questionStudioExe().isEmpty());
         questionStudio->setVisible(!questionStudioExe().isEmpty());
         modManager->setVisible(!questionStudioExe().isEmpty());
         prepare->setVisible(!ready);

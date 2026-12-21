@@ -17,6 +17,8 @@
 #endif
 
 #include "question_pack_relocate.h"
+#include "mod_assets.h"
+#include "mod_merge.h"
 #include "question_pack_ids.h"
 #include "ppu_fs.cpp"
 
@@ -169,7 +171,7 @@ struct WorkingCopy {
         fs::remove(dir, ec);
     }
 };
-std::vector<std::unique_ptr<WorkingCopy>> copies;
+std::vector<std::unique_ptr<WorkingCopy>> copies, mergedAssets;
 
 relocation::IDs categories(const Pack &pack) {
     Archive archive(pack.source);
@@ -527,9 +529,15 @@ void readEntries(ppu_context *ctx) {
     vm_write32(count, n);
     ctx->gpr[3] = CELL_OK;
 }
+std::map<std::string, Pack> overlays;
 const Pack *lookup(ppu_context *ctx) {
     const auto path = guestPath(ctx);
     std::lock_guard lock(cursorMutex);
+    if (!overlays.empty()) {
+        auto asset = overlays.find(buzz_mods::archiveKey(path));
+        if (asset != overlays.end())
+            return &asset->second;
+    }
     if (root.empty() || !path.starts_with(root))
         return nullptr;
     auto it = packs.find(path.substr(root.size()));
@@ -590,18 +598,34 @@ void openPack(ppu_context *ctx) {
 extern "C" void buzz_cleanup_question_packs() {
     std::lock_guard lock(cursorMutex);
     copies.clear();
+    mergedAssets.clear();
 }
 
 extern "C" void buzz_register_question_packs() {
     try {
         const fs::path dir = "../QuestionPacks";
-        if (!fs::is_directory(fs::symlink_status(dir)))
-            return;
-        discover(dir);
+        buzz_mods::load();
+        const auto resolve = [](const std::string &name, const buzz_mods::Sources &paths) {
+            auto copy = std::make_unique<WorkingCopy>(name);
+            const auto base = fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name;
+            std::vector<buzz_mods::Patch> patches;
+            for (const auto &id : buzz_mods::order)
+                for (const auto &patch : buzz_mods::catalog.at(id).patches)
+                    if (patch.archive == name) patches.push_back(patch);
+            buzz_mods::merge::combine<Archive>(base, paths, copy->path, patches);
+            const auto result = copy->path;
+            mergedAssets.push_back(std::move(copy));
+            fprintf(stderr, "[mods] Merged %zu sources for %s\n", paths.size(), name.c_str());
+            return result;
+        };
+        for (const auto &[name, source] : buzz_mods::overlays(resolve))
+            overlays.emplace(name, Pack{source, "", name, fs::file_size(source), 0, ""});
+        if (fs::is_directory(fs::symlink_status(dir)))
+            discover(dir);
     } catch (const std::exception &e) {
         fprintf(stderr, "[packs] Cannot scan QuestionPacks: %s\n", e.what());
     }
-    if (loose.empty())
+    if (loose.empty() && overlays.empty())
         return;
     // Register before cellFs. Ordinary paths still go to the shared handlers.
     ps3_hle_register_ctx(ps3_compute_nid("cellFsOpendir"), "cellFsOpendir", openDirectory);

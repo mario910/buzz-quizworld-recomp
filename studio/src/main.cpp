@@ -101,6 +101,7 @@ int main(int argc, char **argv) {
                     request.quizTvSource = option("--quiztv");
                     request.includeQuizTvRoundMedia = args.contains("--quiztv-round-media");
                     request.titleId = option("--title-id", "BCES00647");
+                    request.savePkg = args.contains("--pkg");
                     request.install = args.contains("--install");
                     result = studio::buildPack(request);
                 }
@@ -195,7 +196,7 @@ int main(int argc, char **argv) {
     if (args.contains("--show-mods"))
         window.openMods();
     if (args.contains("--show-build"))
-        window.openBuild();
+        window.openExportDialog();
     const int shot = args.indexOf("--screenshot");
     if (args.contains("--smoke") || (shot >= 0 && shot + 1 < args.size()))
         QTimer::singleShot(1200, &app, [&] {

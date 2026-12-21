@@ -1,12 +1,18 @@
 #include <QDataStream>
-#include "mods.h"
 #include "omnivoice.h"
 #include "media_tools.h"
+#include <QJsonDocument>
+#include "mod_catalog.h"
+#include "mod_assets.h"
+#include "mod_merge.h"
+#include "mods.h"
 #include "buzz_import.h"
 #include "kip_import.h"
 #include "legacy_import.h"
 #include "pack_builder.h"
 #include "pack_media.h"
+#include "ps3_pkg_export.h"
+#include <QScopeGuard>
 #include "ps3_source.h"
 #include "source_movie.h"
 #include "project_media.h"
@@ -385,6 +391,365 @@ class BuilderTest final : public QObject {
             qInfo() << "Local-only playable pack:" << installed.installedPath;
         }
     }
+    void frontendState() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()) && QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        ArchiveWriter zip(src);
+        QJsonObject manifest{{"apiVersion",3},{"name","Front"},{"id","front"},{"version","1.0.0"},
+                             {"type","frontend"},{"entry","scripts/init.lua"},
+                             {"state",QJsonArray{QJsonObject{{"id","lang"},{"label","Language"}}}}};
+        zip.add("manifest.json", QJsonDocument(manifest).toJson());
+        zip.add("scripts/init.lua", "Buzz.on('frontend.boot', function() end)");
+        zip.commit();
+        studio::mods::install(tmp.path(), src);
+        buzz_mods::load();
+        QVERIFY(QFileInfo("mods/front/frontend.lua").size()>0);
+        using namespace buzz_mods;
+        QVERIFY(!stateAction("front","other","save","pl"));
+        QVERIFY(!stateAction("front","lang","save","../escape"));
+        QVERIFY(stateAction("front","lang","choice","pl"));
+        QVERIFY(stateAction("front","lang","save","pl"));
+        QCOMPARE(stateChoice("front","lang").values.size(),size_t(1));
+        load();
+        QVERIFY(stateAction("front","lang","choice","pl"));
+        QCOMPARE(stateChoice("front","lang").current, std::string("pl"));
+        load();
+        QVERIFY(stateAction("front","lang","is","pl"));
+        QVERIFY(stateChoice("front","lang").values.empty());
+        QVERIFY(stateAction("front","lang","save","en"));
+        load();
+        QVERIFY(stateAction("front","lang","is","en"));
+        QVERIFY(stateAction("front","lang","reset",""));
+        load();
+        QVERIFY(stateChoice("front","lang").current.empty());
+        QVERIFY(!stateAction("front","lang","is","en"));
+        studio::mods::uninstall(tmp.path(),"front");
+        QVERIFY(!QFileInfo::exists("mods/front/frontend.lua"));
+    }
+    void minimumModVersion() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()) && QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QString id, QString version, QJsonArray deps) {
+            ArchiveWriter zip(src);
+            QJsonObject manifest{{"apiVersion",3},{"name",id},{"id",id},{"version",version},
+                                 {"type","gameplay"},{"entry","scripts/init.lua"},
+                                 {"event","pie.scoring"},{"requires",deps}};
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("scripts/init.lua", "return function() end");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        auto installBonus = [&](QString min) {
+            build("bonus", "1.0.0", {QJsonObject{{"id","pie"},{"minVersion",min}}});
+        };
+        build("pie","1.0.0",{});
+        QVERIFY_EXCEPTION_THROWN(installBonus("1.1.0"), std::exception);
+        QVERIFY_EXCEPTION_THROWN(installBonus("1.x"), std::exception);
+        build("pie","1.1.0",{});
+        installBonus("1.1.0");
+        build("child","1.0.0",{"bonus"});
+        buzz_mods::load();
+        QVERIFY(buzz_mods::query("child",""));
+        build("pie","1.0.0",{});
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("bonus","") && !buzz_mods::query("child",""));
+        QVERIFY(buzz_mods::catalog.at("bonus").reason.find("1.1.0") != std::string::npos);
+        build("pie","1.10.0",{});
+        installBonus("1.9.9");
+        buzz_mods::load();
+        QVERIFY(buzz_mods::query("child",""));
+    }
+    void installApiThree() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QByteArray fields) {
+            ArchiveWriter zip(src);
+            zip.add("manifest.json", "{\"apiVersion\":3,\"name\":\"Test\",\"version\":\"1.0.0\",\"id\":\"test\"," +
+                fields + "}");
+            zip.add("scripts/init.lua", "return function() end");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        build("\"type\":\"gameplay\",\"entry\":\"scripts/init.lua\",\"event\":\"pie.scoring\"");
+        build("\"type\":\"gameplay\",\"entry\":\"scripts/init.lua\",\"hooks\":[{\"kind\":\"after\",\"target\":\"A.fn\"}]");
+        QFile hook(tmp.filePath("mods/test/gameplay.lua"));
+        QVERIFY(hook.open(QIODevice::ReadOnly));
+        QVERIFY(hook.readAll().contains("['after:A.fn']=true"));
+        hook.close();
+        const QByteArray invalid = "\"type\":\"gameplay\",\"entry\":\"scripts/init.lua\",\"hooks\":[{\"kind\":\"after\",\"target\":\"bad'\"}]";
+        QVERIFY_EXCEPTION_THROWN(build(invalid), std::exception);
+        build("\"type\":\"scriptPatch\",\"patches\":[{\"operation\":\"remove\",\"target\":\"test.lua\",\"find\":\"test\"}]");
+        QCOMPARE(QFileInfo(hook).size(), qint64(0));
+        QFile index(tmp.filePath("mods/test/info"));
+        QVERIFY(index.open(QIODevice::ReadOnly));
+        QVERIFY(index.readAll().contains("@patch GLOBALSCRIPTS.PAK"));
+    }
+    void hookSchedule() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()));
+        auto add = [](QString id, QByteArray body) {
+            QVERIFY(QDir().mkpath("mods/" + id));
+            QFile file("mods/" + id + "/info");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("Test\n1.0.0\n" + body + "\n");
+        };
+        add("a", "z");
+        add("b", "");
+        add("z", "");
+        buzz_mods::load();
+        QVERIFY((buzz_mods::order == std::vector<std::string>{"z","a","b"}));
+        QVERIFY(QFile::remove("mods/z/info"));
+        add("early", "\n@priority -1\n@hook before:Score");
+        add("late", "\n@priority -10\n@after early\n@after missing\n@hook after:Score");
+        add("base", "\n@hook modifyReturn:Score");
+        add("a", "\n@after b");
+        add("b", "\n@after a");
+        add("x", "\n@hook replace:Score");
+        add("y", "\n@hook replace:_G.Score");
+        add("child", "x");
+        buzz_mods::load();
+        QVERIFY((buzz_mods::order == std::vector<std::string>{"early","late","base"}));
+        QVERIFY(buzz_mods::catalog.at("a").reason.find("cycle") != std::string::npos);
+        QVERIFY(buzz_mods::catalog.at("x").reason.find("Score") != std::string::npos);
+        QVERIFY(!buzz_mods::query("child", ""));
+    }
+    void mergeAssetArchives() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] {
+            QDir::setCurrent(old);
+            buzz_mods::load();
+        });
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        struct TestArchive {
+            unzFile zip;
+            explicit TestArchive(const std::filesystem::path &path) : zip(unzOpen(path.string().c_str())) {
+                if (!zip) throw std::runtime_error("invalid test archive");
+            }
+            ~TestArchive() { unzClose(zip); }
+        };
+        auto write = [](QString path, QByteArray script, QByteArray image, QByteArray sound) {
+            ArchiveWriter zip(path);
+            zip.add("a.lua", script);
+            zip.add("m.bin", image);
+            zip.add("s.bin", sound);
+            zip.commit();
+        };
+        auto info = [](QString id, QByteArray dep = {}) {
+            QVERIFY(QDir().mkpath("mods/" + id + "/assets"));
+            QFile file("mods/" + id + "/info");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("Test\n1.0.0\n" + dep + "\n");
+        };
+        info("left");
+        info("right");
+        info("child", "left");
+        info("independent");
+        const QString left = "mods/left/assets/GLOBAL.PAK", right = "mods/right/assets/GLOBAL.PAK";
+        write("original", "a\nb\nc\n", "old", "old");
+        using buzz_mods::Patch;
+        const Patch first{"GLOBAL.PAK","a.lua","insertAfter","a","!",1};
+        const Patch second{"GLOBAL.PAK","a.lua","replace","b","B",1};
+        const Patch third{"GLOBAL.PAK","a.lua","insertBefore","c","?",1};
+        buzz_mods::merge::combine<TestArchive>("original", {}, "patched", {first, second, third, second});
+        {
+            Archive result(QStringLiteral("patched"));
+            QCOMPARE(result.read("a.lua"), QByteArray("a!\nB\n?c\n"));
+        }
+        auto apply = [](std::string text, unsigned count) {
+            return buzz_mods::merge::patchText("a.lua", text, {Patch{"","a.lua","remove","a","",count}});
+        };
+        QVERIFY(apply("aba", 2) == "b");
+        QVERIFY_EXCEPTION_THROWN(apply("aba", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(apply("b", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(apply("\x1bLua", 1), std::exception);
+        QVERIFY_EXCEPTION_THROWN(buzz_mods::merge::patchText("a.lua", "ab",
+            {first, Patch{"","a.lua","remove","ab","",1}}), std::exception);
+        write(left, "x\nb\nc\n", "new", "old");
+        write(right, "a\nb\ny\n", "old", "new");
+        write("mods/independent/assets/CHRSND02.PAK", "ok", "m", "s");
+        const auto resolve = [](const std::string &, const buzz_mods::Sources &paths) {
+            buzz_mods::merge::combine<TestArchive>("original", paths, "output");
+            return std::filesystem::path("output");
+        };
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays(resolve).size(), size_t(2));
+        QVERIFY(buzz_mods::query("child", ""));
+        {
+            Archive result(QStringLiteral("output"));
+            QCOMPARE(result.read("a.lua"), QByteArray("x\nb\ny\n"));
+            QCOMPARE(result.read("m.bin"), QByteArray("new"));
+            QCOMPARE(result.read("s.bin"), QByteArray("new"));
+        }
+        write(right, "y\nb\nc\n", "old", "new");
+        buzz_mods::load();
+        auto files = buzz_mods::overlays(resolve);
+        QCOMPARE(files.size(), size_t(1));
+        QVERIFY(files.count("CHRSND02.PAK"));
+        QVERIFY(!buzz_mods::query("left", "") && !buzz_mods::query("child", ""));
+        QVERIFY(buzz_mods::catalog.at("right").reason.find("line 1") != std::string::npos);
+        QCOMPARE(buzz_mods::order.size(), size_t(1));
+        write(right, "x\nb\nc\n", "new", "old");
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays(resolve).size(), size_t(2));
+        write(right, "x\nb\nc\n", "other", "old");
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays(resolve).size(), size_t(1));
+        Archive original(QStringLiteral("original"));
+        QCOMPARE(original.read("m.bin"), QByteArray("old"));
+        using buzz_mods::merge::mergeText;
+        QCOMPARE(mergeText("s.txt", "a\nb\nc", {"start\na\nb\nc", "a\nb\nend"}),
+                 std::string("start\na\nb\nend"));
+        QVERIFY_EXCEPTION_THROWN(mergeText("s.clu", std::string("a\0b", 3), {"x","y"}), std::runtime_error);
+    }
+    void strictPatchFields() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QString key, QJsonValue value) {
+            QJsonObject patch{{"target","a.lua"},{"operation","remove"},{"find","x"}};
+            if (!key.isEmpty()) patch.insert(key, value);
+            QJsonObject manifest{{"apiVersion",3},{"name","Patch"},{"id","patch"},{"version","1.0.0"},
+                                 {"type","scriptPatch"},{"patches",QJsonArray{patch}}};
+            ArchiveWriter zip(src);
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        build("", 0);
+        build("expectedMatches", 2);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", "2"), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", 1.5), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("expectedMatches", QJsonValue::Null), std::exception);
+        for (auto key : {"archive","target","operation","find","replace"})
+            QVERIFY_EXCEPTION_THROWN(build(key, 123), std::exception);
+        QFile info(tmp.filePath("mods/patch/info"));
+        QVERIFY(info.open(QIODevice::ReadOnly));
+        QVERIFY(info.readAll().contains(" remove 2 "));
+    }
+    void assetPackage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] {
+            QDir::setCurrent(old);
+            buzz_mods::load();
+        });
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        QVERIFY(QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("sample.buzzmod");
+        auto build = [&](QString id, QString path) {
+            ArchiveWriter zip(src);
+            QJsonObject manifest{{"apiVersion", 2}, {"name", "Roster"}, {"version", "1.0.0"},
+                                 {"id", id}, {"type", "assets"}};
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("assets/" + path, "custom");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+            buzz_mods::load();
+        };
+        build("actors", "GLOBAL.PAK");
+        QCOMPARE(buzz_mods::overlays().size(), size_t(1));
+        QVERIFY_EXCEPTION_THROWN(build("actors", "EBOOT.BIN"), std::exception);
+        QCOMPARE(buzz_mods::archiveKey("/dev_bdvd/PS3_GAME/USRDIR/GAME/global.pak"), std::string("GLOBAL.PAK"));
+        QVERIFY(buzz_mods::archiveKey("/GAME/../GLOBAL.PAK").empty());
+        build("second", "GLOBAL.PAK");
+        QVERIFY(buzz_mods::overlays().empty());
+        studio::mods::enable(tmp.path(), "second", false);
+        buzz_mods::load();
+        QCOMPARE(buzz_mods::overlays().size(), size_t(1));
+        build("actors", "CHRSND02.PAK");
+        QVERIFY(!QFileInfo::exists("mods/actors/assets/GLOBAL.PAK"));
+        QVERIFY(buzz_mods::overlays().count("CHRSND02.PAK"));
+        studio::mods::uninstall(tmp.path(), "actors");
+        QVERIFY(!QFileInfo::exists("mods/actors/assets"));
+    }
+    void gameplayPackage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("sample.buzzmod");
+        auto build = [&](QByteArray event) {
+            ArchiveWriter zip(src);
+            QJsonObject manifest{{"apiVersion", 2}, {"name", "Test"}, {"version", "1.0.0"},
+                                 {"id", "example"}, {"type", "gameplay"}, {"entry", "scripts/init.lua"},
+                                 {"event", QString::fromLatin1(event)}};
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("scripts/init.lua", "return function(ctx) return 100 end");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        QVERIFY_EXCEPTION_THROWN(build("unknown"), std::exception);
+        build("pie.scoring");
+        QFile hook(tmp.filePath("mods/example/gameplay.lua"));
+        QVERIFY(hook.open(QIODevice::ReadOnly));
+        const auto code = hook.readAll();
+        hook.close();
+        QVERIFY(code.indexOf("api.begin('example', 'pie.scoring')") >= 0);
+        QVERIFY(code.indexOf("api.begin(") < code.indexOf("local function entry("));
+        QVERIFY(code.contains("api.register('example', 'pie.scoring'"));
+        QVERIFY(code.contains("return function(ctx) return 100 end"));
+        studio::mods::uninstall(tmp.path(), "example");
+        QVERIFY(!hook.exists());
+    }
+    void modLifecycle() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        const auto env = qgetenv("BUZZ_NO_MODS");
+        auto restore = qScopeGuard([&] {
+            QDir::setCurrent(old);
+            if (env.isNull()) qunsetenv("BUZZ_NO_MODS");
+            else qputenv("BUZZ_NO_MODS", env);
+            buzz_mods::load();
+        });
+        qunsetenv("BUZZ_NO_MODS");
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        QVERIFY(QDir().mkdir("dev_hdd0"));
+        using namespace studio::mods;
+        auto add = [&](QByteArray id, QByteArray deps, QByteArray extra = {}) {
+            ArchiveWriter zip("test.buzzmod");
+            zip.add("manifest.json", R"({"apiVersion":1,"name":"Test","version":"1.0.0","id":")" +
+                id + R"(","requires":[)" + deps + "]" + extra + "}");
+            zip.add("menu.lua", "return true");
+            zip.commit();
+            install(tmp.path(), "test.buzzmod");
+        };
+        QVERIFY_EXCEPTION_THROWN(add("../bad", ""), std::exception);
+        QVERIFY_EXCEPTION_THROWN(add("child", "\"parent\""), std::exception);
+        add("parent", "", R"(,"menu":[{"id":"tips","label":"Tips","default":true}])");
+        add("child", "\"parent\"");
+        QVERIFY_EXCEPTION_THROWN(add("parent", "\"child\""), std::exception);
+        QVERIFY_EXCEPTION_THROWN(add("parent", "", R"(,"menu":[{"id":"bad/option"}])"), std::exception);
+        buzz_mods::load();
+        QVERIFY(buzz_mods::query("parent", "tips"));
+        QVERIFY(buzz_mods::query("child", ""));
+        QCOMPARE(buzz_mods::order.front(), std::string("parent"));
+        enable(tmp.path(), "parent", false);
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("child", ""));
+        enable(tmp.path(), "parent", true);
+        qputenv("BUZZ_NO_MODS", "1");
+        buzz_mods::load();
+        QVERIFY(buzz_mods::order.empty());
+        qunsetenv("BUZZ_NO_MODS");
+        uninstall(tmp.path(), "parent");
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("child", ""));
+        QVERIFY(!QFileInfo::exists("mods/parent/menu.lua"));
+        QCOMPARE(studio::mods::list(tmp.path()).size(), 1);
+    }
+
     void xtsMatchesReferenceVectors() {
         // IEEE 1619 vector 2 and a multi-block vector computed with OpenSSL.
         QCOMPARE(studio::ps4::xtsDecrypt(
@@ -405,6 +770,59 @@ class BuilderTest final : public QObject {
                                          "0e2c9b0eedbbb4f66181"),
                      key1, key2, 0x0123456789abcdefull),
                  plain);
+    }
+    void combineModData() {
+        QTemporaryDir tmp;
+        QStringList folders;
+        for (auto id : {"a", "b"}) {
+            auto folder = tmp.filePath(id);
+            folders << folder;
+            QVERIFY(QDir().mkpath(folder + "/USRDIR/data"));
+            QFile file(folder + "/USRDIR/data/" + id + ".bin");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(id), 1);
+        }
+        auto out = tmp.filePath("mods.pkg");
+        studio::ps3::writeModPackage(out, "BCES00647", folders);
+        QVERIFY(QFileInfo(out).size() > 0x200);
+        folders << folders.first();
+        QVERIFY_EXCEPTION_THROWN(studio::ps3::writeModPackage(out, "BCES00647", folders), std::exception);
+    }
+    void studioPackageRoundTrip() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = qgetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+        auto restore = qScopeGuard([&]{
+            if (old.isNull()) qunsetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+            else qputenv("BUZZ_STUDIO_PKG_KEY_FILE", old);
+        });
+        auto req = request(tmp.filePath("export"));
+        req.savePkg = true;
+        QFile key(tmp.filePath("sample.key"));
+        qputenv("BUZZ_STUDIO_PKG_KEY_FILE", key.fileName().toUtf8());
+        QVERIFY(!studio::buildPack(req).ok());
+        QVERIFY(key.open(QIODevice::WriteOnly));
+        QCOMPARE(key.write(QByteArray(16, 0x42)), 16);
+        key.close();
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QVERIFY(result.pkgPath.endsWith(".pkg"));
+        const auto imported = studio::loadDocument(result.pkgPath, "en");
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        QCOMPARE(imported.document.questions.size(), studio::loadDocument(result.path, "en").document.questions.size());
+        req.saveCopy = false;
+        req.outputDirectory = tmp.filePath("pkg-only");
+        const auto only = studio::buildPack(req);
+        QVERIFY2(only.ok(), qPrintable(only.error));
+        QVERIFY(only.path.isEmpty() && QFileInfo::exists(only.pkgPath));
+        const auto lang = QFileInfo(only.pkgPath).fileName().left(3);
+        req.automaticNumber = true;
+        QVERIFY(!studio::buildPack(req).ok());
+        req.number = studio::nextAvailablePackNumber(req.outputDirectory, {}, req.titleId, lang);
+        const auto another = studio::buildPack(req);
+        QVERIFY2(another.ok(), qPrintable(another.error));
+        QVERIFY(another.pkgPath != only.pkgPath);
+        QVERIFY(QFileInfo::exists(only.pkgPath));
     }
     void readsPfsDirectoriesAndCompressedFiles() {
         // Unsigned, unencrypted PFS (block size 0x1000): root -> uroot -> plain and PFSC files.
@@ -2013,7 +2431,7 @@ class BuilderTest final : public QObject {
         Archive archive(result.path);
         const auto types = archive.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
         const auto sheet = archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi");
-        QCOMPARE(u32(sheet, 52, true), 4u); // blank, two uses of the same board, decoder flush
+        QCOMPARE(u32(sheet, 52, true), quint32(3 + PictureTailFrames)); // blank, two uses of the same board, decoder flush
         const auto imported = studio::importBuzz(result.path, "en", true);
         QVERIFY2(imported.ok(), qPrintable(imported.error));
         QMap<QString, studio::Question> found;
@@ -2238,7 +2656,7 @@ class BuilderTest final : public QObject {
             const auto pictureType = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
             QVERIFY(pictureType.contains("'802442209', 8, 0, 2, 0, 2, 1, 3)"));
             const auto sheet = pack.read("ENG/QUESTIONASSETS/VIDEO/pics002.sdi");
-            QCOMPARE(u32(sheet, 52, true), 7u); // placeholder, overview, answers A-D, decoder flush
+            QCOMPARE(u32(sheet, 52, true), quint32(6 + PictureTailFrames)); // placeholder, overview, answers A-D, decoder flush
             const auto mpeg = temp.filePath("answer-sheet.mpg"), rgb = temp.filePath("answer-sheet.rgb");
             QVERIFY(write(mpeg, sheet.mid(2048))); // SDI header followed by the MPEG program stream
             try {
@@ -2256,7 +2674,7 @@ class BuilderTest final : public QObject {
             }
             const auto decoded = bytes(rgb);
             constexpr int width = 640, height = 368;
-            QCOMPARE(decoded.size(), 7 * width * height * 3);
+            QCOMPARE(decoded.size(), (6 + PictureTailFrames) * width * height * 3);
             const auto matches = [&](int frame, int x, int y, const QColor &colour) {
                 const int off = ((frame * height + y) * width + x) * 3;
                 return std::abs(int(quint8(decoded[off])) - colour.red()) < 24 &&
@@ -3280,9 +3698,9 @@ class BuilderTest final : public QObject {
         const auto index = u32(sheet, 36, true);
         QCOMPARE(u32(sheet, 40, true), 6144u);
         QCOMPARE(u32(sheet, 44, true), 6144u);
-        QCOMPARE(u32(sheet, 52, true), quint32(pictures + 1));
+        QCOMPARE(u32(sheet, 52, true), quint32(pictures + 1 + PictureTailFrames));
         QCOMPARE(u32(sheet, index, true), 6144u + 3 * 2048u);
-        QCOMPARE(sheet.mid(6144 + 2 * 2048 + 0x68, 5), QByteArray("1025\0", 5));
+        QCOMPARE(sheet.mid(6144 + 2 * 2048 + 0x68, 5), QByteArray("1030\0", 5));
         QVERIFY(u32(sheet, index + pictures * 4, true) < quint32(sheet.size()));
 
         const auto imported = studio::importBuzz(result.path, "en");
@@ -3367,7 +3785,9 @@ class BuilderTest final : public QObject {
         QVERIFY2(10 * std::log10(energy / error) > 15,
                  qPrintable(QString("SNR %1 dB").arg(10 * std::log10(energy / error))));
         const auto sheet = temp.filePath("sheet.sdi");
-        QVERIFY(write(sheet, archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi")));
+        const auto sheetBytes = archive.read("ENG/QUESTIONASSETS/VIDEO/pics001.sdi");
+        QCOMPARE(u32(sheetBytes, 52, true), quint32(2 + PictureTailFrames)); // placeholder, one picture, five trailing frames
+        QVERIFY(write(sheet, sheetBytes));
         const auto framePath = temp.filePath("frame.png");
         runMedia(ffmpeg,
                  {"-v", "error", "-y", "-skip_initial_bytes", "2048", "-i", sheet, "-vf",

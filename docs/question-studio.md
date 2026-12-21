@@ -816,3 +816,46 @@ Optional FFmpeg is executed as a separate program and retains its own license;
 the applicable license depends on the selected build/configuration. The local
 Windows development package uses a GPL-enabled FFmpeg build. Preserve its notices
 and corresponding distribution materials when distributing that executable.
+
+## Exchange audio with an editor
+
+Use the narration and music controls on a question, or the clips submenu in
+the overflow menu. Export each language and clip type to its own empty folder.
+Studio writes a UTF-8 CSV and copies clips, converting game audio to editable
+WAV where needed. Keep the bracketed question ID when renaming a file, or
+edit the CSV file column while keeping its id column. Import reads only audio
+files in the selected folder. One Undo reverses the batch. Keep that folder
+until the project has been saved with its media.
+
+## PS3 package exchange
+
+Choose **Package key file (RPCS3/PS3)** from the overflow menu and select
+your own 16-byte binary key. Studio saves only its path. The environment
+variable BUZZ_STUDIO_PKG_KEY_FILE overrides this setting. Enable **Save PKG**
+when building, or use --pkg with --build. Use the same key to reimport a
+Studio package. The game must accept that key to load the pack.
+
+**Build a mod data PKG** combines one or more prepared mod folders containing
+USRDIR. Supply console-ready files, up to 512 MiB combined. Duplicate paths
+are rejected. This does not translate desktop Lua extensions to console code.
+Tested with synthetic round trips in Studio. Console compatibility is unverified.
+
+## Studio modes
+
+Simple is the default. Use the category and round shortcuts above the editor.
+Build reviews Solo, 4-player and 8-player plans before opening the export dialog.
+Cancel to discard pending round changes. Advanced goes straight to export and
+exposes batch audio, upscaling and package tools in the menu. Switching modes
+keeps the open project and editor intact. Studio remembers the choice locally.
+
+## Host Voice (BuzzToolkit)
+
+In Advanced mode open Host Voice from the menu or the narration editor. Select
+a trusted local BuzzToolkit directory and Python environment. Use **Trust BuzzToolkit** to confirm the displayed paths. Changing either requires a new confirmation. The bridge runs
+Python code from that directory with your permissions. No model or game audio
+is bundled. Use only voices and recordings you have permission to use.
+
+Set the language and pronunciation, preview the prepared text, then generate
+and compare takes. Use Undo to restore the previous recording. Pronunciation
+overrides and narration text belong to the individual question language.
+Use [pause] or [pause 1.5] for pauses. Other engines substitute punctuation.

@@ -389,6 +389,49 @@ class RoundFileRoutingTest(unittest.TestCase):
           assert(chooseRival(5,5)==8)
         """)
 
+    def test_eighth_player_steals_from_a_pair_and_a_singleton(self):
+        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        transfer = source[source.index("local chooseRival"):source.index("-- One press")]
+        picker = source[source.index("chooseRival=function"):source.index("local function chooseVirusTarget")]
+        LuaRuntime().execute(transfer + picker + """
+          PointStealer = {} -- No four-seat judgement or floor lights in this game.
+          local totals, scores, buttons, panels
+          function roster() return {1,2,3,4,5,6,7,8} end
+          function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 8 end
+          function HasContestantLeftGame() return false end
+          function SetActiveContestantIndex(i) assert(i==8) end
+          function DisableTauntingForAllContestants() end
+          function EnableTauntingForAllContestants() end
+          function GetContestantName(i) return 'P'..i end
+          Names={GetContestantSpecificText=function(i) return 'Pick for P'..i end}
+          function choose(i,options,prompt)
+            local key=table.remove(buttons,1)
+            assert(i==8 and prompt=='Pick for P8' and options[key])
+            return key
+          end
+          function GetContestantTotalPointsForGame(i) return totals[i] end
+          function GetContestantIterationScore(i) return scores[i] or 0 end
+          function SetContestantIterationScore(i,n)
+            assert(not scores[i])
+            scores[i]=n
+            totals[i]=totals[i]+n
+          end
+          function WaitSeconds() end
+          function closePanel(i) assert(panels[i]) end
+          UI_AvatarInterface={
+            DoBuzzingFlipOn=function(i,n,sign) panels[i]=sign..n end,
+            SynchronizeAllScores=function() end, UpdateRankings=function() end
+          }
+          totals,scores,buttons,panels={[8]=250,[6]=250,[7]=500},{},{3,2},{}
+          stealPoints(8)
+          assert(#buttons==0 and totals[6]==0 and totals[8]==500)
+          assert(panels[6]=='-250' and panels[8]=='+250')
+          scores,buttons,panels={},{4},{}
+          stealPoints(8)
+          assert(#buttons==0 and totals[7]==200 and totals[8]==800)
+          assert(panels[7]=='-300' and panels[8]=='+300')
+        """)
+
     def test_rollover_seats_all_eight_before_repeating(self):
         src = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         script = src[src.index("local pilot, pot"):src.index("local function edges")]

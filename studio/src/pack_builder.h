@@ -17,6 +17,7 @@ struct BuildRequest {
     bool splitMods = false;
     QStringList modIds;
     bool saveCopy = true;
+    bool savePkg = false;
     bool install = false;
     bool skipInvalid = false;
     bool namedOutput = false;
@@ -24,7 +25,7 @@ struct BuildRequest {
     bool replaceInstalled = true;
 };
 struct BuildResult {
-    QString error, path, installedPath, backupPath, language, sha256;
+    QString error, path, installedPath, backupPath, language, sha256, pkgPath;
     int number = 0, questions = 0, skipped = 0, rounds = 0, categories = 0, pictures = 0, movies = 0;
     int categoryBase = 0;
     bool cancelled = false;

@@ -1,3 +1,4 @@
+#include "ps3_pkg_export.h"
 #include "pack_builder.h"
 #include "mods.h"
 #include "omnivoice.h"
@@ -789,7 +790,10 @@ QVector<NumberedPack> numberedPacks(const QString &directory, const QString &lan
         const int number = match.captured(1).toInt();
         if (number < 101)
             continue;
-        const auto files = QDir(folder.absoluteFilePath()).entryInfoList({packFileName(prefix, number)}, QDir::Files);
+        QStringList names{packFileName(prefix, number)};
+        if (namedFolders)
+            names << prefix + directoryName(number) + ".pkg";
+        const auto files = QDir(folder.absoluteFilePath()).entryInfoList(names, QDir::Files);
         for (const auto &file : files)
             packs << NumberedPack{number, file.absoluteFilePath()};
     }
@@ -948,6 +952,7 @@ QVariantMap BuildResult::map() const {
     return {{"error", error},
             {"path", path},
             {"installedPath", installedPath},
+            {"pkgPath", pkgPath},
             {"backupPath", backupPath},
             {"language", language},
             {"sha256", sha256},
@@ -1031,12 +1036,18 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             (!request.automaticNumber && (request.categoryBase < 500 || request.categoryBase > 999)))
             fail(QCoreApplication::translate("PackBuilder",
                                              "Numer własnej paczki: 101–9999; baza kategorii: 500–999."));
-        if (!request.saveCopy && !request.install)
+        if (!request.saveCopy && !request.install && !request.savePkg)
             fail(QCoreApplication::translate("PackBuilder", "Wybierz zapis kopii lub instalację paczki."));
-        if (request.saveCopy && (request.outputDirectory.isEmpty() || request.templatePath.isEmpty()))
+        if ((request.saveCopy || request.savePkg) &&
+            (request.outputDirectory.isEmpty() || request.templatePath.isEmpty()))
             fail(QCoreApplication::translate("PackBuilder", "Wybierz szablon gry i katalog wyjściowy."));
-        if (!request.saveCopy && request.runtimeRoot.isEmpty())
+        if (request.install && request.runtimeRoot.isEmpty())
             fail(QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0."));
+        ps3::GameKey pkgKey;
+        if (request.savePkg) {
+            if (!isSupportedTitleId(request.titleId)) fail("Unsupported title ID");
+            pkgKey = ps3::packageKey();
+        }
         Archive archive(request.templatePath);
         const auto code = languageCode(request.document.language);
         if (code.isEmpty())
@@ -1264,7 +1275,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         requireQuestions(questions);
 
         QString outputRoot;
-        if (request.saveCopy) {
+        if (request.saveCopy || request.savePkg) {
             if (!QDir().mkpath(request.outputDirectory))
                 fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu wyjściowego."));
             outputRoot = QDir::fromNativeSeparators(QFileInfo(request.outputDirectory).canonicalFilePath());
@@ -1278,7 +1289,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     "PackBuilder",
                     "Buduj poza katalogami danych gry. Do instalacji użyj instalatora z kopią zapasową."));
         }
-        const QDir stagingRoot(request.saveCopy ? outputRoot : QDir::tempPath());
+        const QDir stagingRoot(request.saveCopy || request.savePkg ? outputRoot : QDir::tempPath());
         QTemporaryDir temporary(stagingRoot.filePath(".studio-build-XXXXXX"));
         if (!temporary.isValid())
             fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego paczki."));
@@ -1427,11 +1438,8 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             report(73, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków…"));
             const auto sheet = language + "/QUESTIONASSETS/VIDEO/pics002.sdi";
             QHash<QString, QString> invalidImages;
-            const bool pairs = std::any_of(questions.cbegin(), questions.cend(), [](const Question &q) {
-                return q.classicRound() == "HigherLower" || q.revealRound();
-            });
             auto bytes = pictureSheet(archive.read(sheet), images, ffmpeg, cancel,
-                                      request.skipInvalid ? &invalidImages : nullptr, pairs, firstComparison);
+                                      request.skipInvalid ? &invalidImages : nullptr, firstComparison);
             if (!bytes.isEmpty())
                 entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics001.sdi", std::move(bytes));
             images.removeIf([&](const QString &path) { return invalidImages.contains(path); });
@@ -1532,7 +1540,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             }
             entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics002.sdi",
                                  pictureSheet(archive.read(language + "/QUESTIONASSETS/VIDEO/pics002.sdi"), frames,
-                                              ffmpeg, cancel, nullptr, true));
+                                              ffmpeg, cancel));
         }
         QSet<int> roots;
         for (const auto &q : questions)
@@ -1955,7 +1963,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                             (request.splitMods && request.introVoice.isEmpty())))
             candidate = mods::split(candidate, temporary.filePath("export"), code, request.modIds, !request.introVoice.isEmpty());
         result.sha256 = digestFile(candidate);
-        if (request.saveCopy) {
+        if (request.saveCopy || request.savePkg) {
             QLockFile lock(QDir(outputRoot).filePath(".question-studio-build.lock"));
             if (!lock.tryLock(0))
                 fail(QCoreApplication::translate("PackBuilder", "Trwa zapisywanie innej paczki w tym katalogu."));
@@ -1969,10 +1977,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 request.namedOutput ? namedDirectory(dir, request.document.title) : dir));
             if (!QDir().mkpath(folder))
                 fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
-            const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
-            if (QFileInfo::exists(path) &&
-                QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
-                fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
+            const auto pkg = request.savePkg
+                ? checkedPath(outputRoot, QDir(folder).filePath(QFileInfo(fileName).completeBaseName() + ".pkg"))
+                : QString();
+            if (request.savePkg && QFileInfo::exists(pkg))
+                fail(QCoreApplication::translate("PackBuilder", "PKG already exists. Choose another number or move the file first.") + " " + pkg);
             const QDir stagedMods(temporary.filePath("export/mods"));
             for (const auto &mod : stagedMods.entryList({"*.buzzmod"}, QDir::Files)) {
                 const auto modDir = checkedPath(outputRoot, QDir(outputRoot).filePath("mods"));
@@ -1980,9 +1989,25 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
                 atomicCopy(stagedMods.filePath(mod), checkedPath(outputRoot, QDir(modDir).filePath(mod)), {}, cancel);
             }
-            atomicCopy(candidate, path, result.sha256, cancel);
-            result.path = path;
-            result.categoryBase = categoryBase;
+            if (request.saveCopy) {
+                const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
+                if (QFileInfo::exists(path) &&
+                    QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
+                    fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
+                atomicCopy(candidate, path, result.sha256, cancel);
+                result.path = path;
+                result.categoryBase = categoryBase;
+            }
+            if (request.savePkg) {
+                QFile built(candidate);
+                if (!built.open(QIODevice::ReadOnly))
+                    fail(built.errorString());
+                checkCancelled(cancel);
+                result.pkgPath = ps3::writePackPkg(
+                    pkg,
+                    request.titleId, request.number, dir, fileName, built.readAll(), pkgKey);
+                result.categoryBase = categoryBase;
+            }
         }
         result.questions = int(questions.size() - copyOf.size());
         result.rounds = roundFiles.size();
@@ -2137,7 +2162,8 @@ QVariantMap suggestBuildSettings(const QString &language, const QString &applica
                         {"runtimeRoot", settings.value("build/runtimeRoot", QString())},
                         {"quizTvSource", settings.value("build/quizTvSource", QString())},
                         {"titleId", settings.value("build/titleId", "BCES00647")},
-                        {"ffmpeg", settings.value("build/ffmpeg", defaultFfmpeg())}};
+                        {"ffmpeg", settings.value("build/ffmpeg", defaultFfmpeg())},
+                        {"savePkg", settings.value("build/savePkg", false)}};
     // Forget remembered paths that no longer exist (moved or deleted copies).
     if (!QFileInfo(options["templatePath"].toString()).isFile())
         options["templatePath"] = QString();

@@ -1,3 +1,4 @@
+#include "ps3_pkg_export.h"
 #include "ps3_source.h"
 #include "disc_image.h"
 #include "pack_format.h"
@@ -321,6 +322,8 @@ QStringList findLicenses(const QString &contentId, const QStringList &folders) {
 QByteArray embeddedKey(const Npd &npd) {
     if (npd.flags & sdatFlag)
         return xorBytes(npd.devHash(), sdatKey);
+    if (npd.contentId.contains("_00-BUZZQPACK") && npd.license == 3)
+        return packageKey().klic;
     // dev_hash = CMAC(klicensee ^ NP_OMAC_KEY_2) over the first 0x60 header bytes:
     // the file names the free key it is under.
     for (const auto &klic : freeLicenses)

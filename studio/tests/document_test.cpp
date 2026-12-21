@@ -43,9 +43,7 @@ class DocumentTest final : public QObject {
         studio::Document document;
         document.packExtra["round_plans"] = QJsonObject{{"4p", QJsonArray{"Eliminator", "OnTheSpot", "BoilingPoint"}}};
         QCOMPARE(studio::roundTypesForMode("4p"), all);
-        auto eight = all;
-        eight.removeAll("PassTheBomb");
-        QCOMPARE(studio::roundTypesForMode("8p"), eight);
+        QCOMPARE(studio::roundTypesForMode("8p"), all);
         QCOMPARE(studio::roundTypesForMode("1p").size(), 3);
         const auto plan = document.roundPlans().value("4p");
         QCOMPARE(plan.size(), 3);

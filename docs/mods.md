@@ -1,4 +1,4 @@
-# Buzz mods (API 1)
+# Buzz mods
 
 ## Install and play
 
@@ -11,7 +11,7 @@ bindings. There is no separate sandbox for mod code.
 The game reads the installed catalog on startup. Open **ADD-ONS** in the PC
 menu to change enabled mods and their options. Restart after changes.
 Activation and menu settings apply to every language variant of an ID.
-A disabled or missing dependency hides the dependent pack. Launch with the
+A disabled or missing dependency deactivates dependent mods and hides dependent packs. Launch with the
 environment variable BUZZ_NO_MODS=1 to skip mod activation and menu hooks.
 Uninstall removes the installed archives and menu hook for the selected ID
 and keeps user settings and question packs.
@@ -77,7 +77,21 @@ allow disk space for both the installed mod and the game copy. Direct
 updates refresh matching managed packs. A changed or removed game copy
 is skipped. Rebuild a project when changing its round list.
 
-## Create an extension
+## Command line
+
+```sh
+BuzzQuestionStudio --mods install --runtime runtime --file example.menu.buzzmod
+BuzzQuestionStudio --mods list --runtime runtime
+BuzzQuestionStudio --mods disable --runtime runtime --id example.menu
+BuzzQuestionStudio --mods enable --runtime runtime --id example.menu
+BuzzQuestionStudio --mods uninstall --runtime runtime --id example.menu
+```
+
+This manager loads menu extensions. The archive can carry additional round
+files for the separate question pack builder. Installing the archive alone
+does not register new question types or change the game's disc archives.
+
+## Create a menu extension (API 1)
 
 Use a folder or an unencrypted ZIP with **Store** compression and the suffix
 .buzzmod. Place the manifest at the archive root. This complete menu-only
@@ -125,3 +139,238 @@ The installer substitutes @PACK@ in textual registration and start scripts.
 The pack-specific theme and answer tables and Fact or Fiction explanations
 stay in the question pack. Mod IDs and round type names must be unique
 within the resolved set. File collisions fail installation.
+## Gameplay API 2 (preview)
+
+The same manager accepts API 1 add-ons and API 2 gameplay packages. Use
+[Pie Fight Scoring](../examples/mods/pie-scoring) and
+[No Answer = Wrong Answer](../examples/mods/no-answer) as standalone templates.
+Each runs independently, including in games without a custom question pack.
+Use your own stable ID for distribution. Keep the license when adapting an example.
+
+```sh
+python tools/build_buzzmod.py examples/mods/pie-scoring pie.buzzmod
+BuzzQuestionStudio --mods install --runtime runtime --file pie.buzzmod
+```
+
+The Python helper creates a new, stored ZIP. The Studio installer validates
+the manifest and publishes its scripts into the runtime catalog. No edits to
+the disc or patched game archives are needed. For example, to react to timeouts:
+
+```json
+{
+  "apiVersion": 2,
+  "id": "example.penalty",
+  "name": "Timeout penalty",
+  "version": "1.0.0",
+  "type": "gameplay",
+  "language": "all",
+  "event": "eliminator.no_answers",
+  "entry": "scripts/init.lua",
+  "requires": []
+}
+```
+
+In `scripts/init.lua`, return one synchronous function. The local `Buzz`
+object provides `id`, `apiVersion` and `setting(key)` for the manifest's
+optional menu switches. A script must fit in 256 KiB including its wrapper.
+
+```lua
+return function(context)
+    return context.lives > 1
+end
+```
+
+| Event | Context fields | Return |
+|---|---|---|
+| `pie.scoring` | `players`, `contestant`, `place`, `original` (round award) | Integer points from 0 to 100000 |
+| `eliminator.no_answers` | `contestant`, `lives` | Boolean indicating whether to take one life |
+
+The port owns the game bindings. Pie Fight uses remaining lives, then reverse
+elimination order with shared places for ties. Scores are validated together
+before any change. Over the Edge checks for a multiplayer timeout and skips
+departed, eliminated and last-life contestants. A callback error or invalid
+return leaves the stock award or life count intact. Keep callbacks free of
+side effects. No sandbox is provided.
+
+Reinstall pre-update API 2 packages to get the pre-initialization conflict guard. One provider per event runs in each Lua environment. The first successful
+registration in dependency order wins. Disable conflicting providers and
+restart. Game scripts can be reloaded, so the port reattaches the adapters
+without rerunning an entry point that registered successfully. To verify
+the adapters and example rules locally, run `lua5.1 tests/gameplay_mods.lua`.
+
+## Character and asset overlays (desktop, API 2)
+
+Create a folder with this manifest.json and a sibling assets directory.
+
+```json
+{"apiVersion":2,"type":"assets","id":"my.roster","version":"1.0.0","name":"Local roster"}
+```
+
+Supply complete, locally prepared archives in assets/GLOBAL.PAK (models,
+animations and UI), assets/GLOBALSCRIPTS.PAK (disc roster definitions), or
+assets/CHRSND00.PAK through CHRSND99.PAK (two-digit voice archive numbers).
+Use the packaging command above with output outside the folder and install
+the resulting .buzzmod locally. Never publish game files. Maximum 512 MiB per
+file and 1 GiB total. The loader mounts exact paths read-only at startup and
+preserves the original disc. Restart after enabling or disabling.
+BUZZ_NO_MODS=1 disables overlays.
+
+### Combining multiple replacements
+
+On startup the desktop game combines competing complete PAKs in temporary
+storage using the corresponding local disc PAK as their common base. Build
+all snapshots against the same disc revision. ZIP timestamps, compression
+and entry order do not affect comparisons. The original and installed files
+are left intact. No Python or offline patching step is required.
+
+* Different files can be changed independently. Identical edits are used once.
+* For UTF-8 text up to 2 MiB per file (.lua, .clu source, .txt, .csv, .ini,
+  .cfg, .xml and .json), distinct lines merge automatically. A change in line
+  count produces a single edit from the first to the last changed line.
+  Edits to that span may require a manual compatibility package. Matching
+  lines do not guarantee compatible script behavior. Test the combination.
+* Different changes to one binary or compiled script, incompatible new files,
+  missing original members, overlapping edits or an unavailable base archive
+  block the mods supplying that archive and their dependents for this run.
+  Independent archives remain active. Check Add-ons or the game log for the
+  archive, owners and conflicting entry. Disable one provider and restart.
+* For example, one mod changing a costume and another changing a portrait
+  inside GLOBAL.PAK work together. Two different replacements of the same
+  costume require a choice. For gameplay changes prefer the event API.
+
+This is an archive API. It does not interpret recipe.bmm or rebuild a roster
+from other titles. Patched title data retains its normal precedence over disc
+content, including scripts. Test your roster against the target game version.
+
+## Extended rounds for 5–8 players
+
+Package examples/mods/eight-player-rounds and install it on the target PC.
+The Studio round planner marks Pass the Bomb, Pie Fight, Point Stealer and
+Eliminator with a star in the 8-player tab. These are opt-in choices. Keep
+the default plan for unmodified installations. Install pie-scoring separately
+for placement-based points and no-answer separately for timeout penalties.
+
+API 2 event round.support receives a table whose round is support, pie or
+eliminator. It runs after relevant round scripts load and before any scoring
+or timeout adapter. Return a callback from scripts/init.lua. Repeated loads
+can replace game tables, so check the current functions before wrapping.
+Guard gameplay changes with AmDoing8PlayerGame(). As with the other events,
+only one provider is accepted. A failed callback is isolated by pcall, but
+any changes made before the error remain in the Lua environment.
+
+## Gameplay API 3
+
+Use a global gameplay manifest with apiVersion 3 and an entry under scripts/.
+An API 2 event is optional when declaring hooks. For example, declare
+`"hooks":[{"kind":"after","target":"AllocatePies"}]` and register it once
+in the entry with `Buzz.hook.after("AllocatePies", function(ctx) Buzz.log(ctx.target) end)`.
+The entry must return its event callback if an event is declared. Registration
+is staged until the entry succeeds. Keep factories free of side effects.
+
+Each detected support, Pie Fight or Eliminator script load rebinds hooks
+to available globals and dotted table fields in that Lua environment.
+Hook paths resolving to the same table field share a dispatcher. Conflicting
+replacements via dynamic aliases fall back to the original. IncludeScript
+and BuzzGameplay internals are reserved. Local functions and upvalues are outside this API. Use synchronous hooks.
+Execution phases are before, modifyArgs, around, replace or original,
+modifyReturn, after. Observers receive ctx.target, ctx.args and (after the
+call) ctx.results. Treat these as read-only. Transformers return a new array
+with optional n for trailing nils. An around callback gets (ctx, proceed)
+and can call proceed() once during the callback. Only wrap non-yielding
+functions with around. A failed observer is skipped. A failed replacement
+falls back to the original. Side effects cannot be undone. Buzz.log writes
+to the rounds trace with BUZZ_TRACE_ROUNDS=1. Use trusted mods only.
+
+## Literal source patches
+
+An API 3 package can use type scriptPatch without a Lua entry.
+
+```json
+{
+  "id":"example.timer", "name":"Longer timer", "version":"1.0.0",
+  "type":"scriptPatch", "apiVersion":3,
+  "patches":[{"archive":"GLOBALSCRIPTS.PAK", "target":"Global/SCRIPTS/timer.lua",
+              "operation":"replace", "find":"seconds = 10", "replace":"seconds = 15",
+              "expectedMatches":1}]
+}
+```
+
+This illustrative member must exist on the disc. Use exact paths and UTF-8
+source (up to 2 MiB) in GLOBAL.PAK or GLOBALSCRIPTS.PAK. Compiled CLU files
+require function hooks instead. Patched title data retains precedence.
+Operations are replace, insertBefore, insertAfter (all use the replace
+field) and remove. Literal non-overlapping matches on the original must
+equal expectedMatches (integer 1–1024, default 1 only when omitted). Duplicate edits coalesce. Missing,
+ambiguous and overlapping changes block the archive group and dependents.
+Test the syntax of your resulting sources before publishing.
+
+### Order and diagnostics
+
+API 3 accepts an integer priority (-10000 to 10000, default 0) and loadAfter
+(an array of optional mod IDs). Use requires for mandatory dependencies.
+IDs remain supported. An API 3 dependency can also specify a minimum:
+`"requires":[{"id":"buzz.examples.pie-scoring","minVersion":"1.1.0"}]`.
+Studio checks all three numeric version components on install. The game
+checks them again at launch and disables dependents after a downgrade.
+Reinstall older Double Points packages to publish this requirement.
+Among ready mods the smallest priority runs first, then the original dependency traversal order. Each phase
+uses this order. The first around callback is outermost. Cycles, mods
+blocked by cycles and competing replacements of one target are disabled
+at startup. Required dependents are disabled transitively. ADD-ONS shows
+active order, declared targets, patch operations and reasons for blocks.
+A declaration does not mean the current round has loaded that target.
+API 2 event arbitration still uses the first successfully registered provider.
+
+### Running the API 3 examples together
+
+Build each folder in examples/mods with tools/build_buzzmod.py. Install
+pie-scoring before double-points. Install eight-player-rounds and no-answer
+in either order. Restart the game. The extended rounds mod remaps throw
+positions through modifyArgs on Model.SetPosition. Pie Fight Scoring exposes
+BuzzPie.points, so Double Pie Fight Points can modifyReturn without claiming
+a second pie.scoring event. Only the new award doubles. No Answer handles
+timeouts in Eliminator. To keep the baseline scoring, disable double-points.
+Earlier API 2 archives still run with their existing event contracts.
+Run lua5.1 tests/hooks.lua and lua5.1 tests/gameplay_mods.lua from the root.
+
+## Frontend packages (API 3)
+
+Use type `frontend`, language `all` and a Lua entry under scripts/. Install
+with the same Studio as the runtime. Entries run once per Lua environment.
+Register synchronous handlers with `Buzz.on("frontend.boot", function() end)`.
+The boot event runs before the first frontend callback in that environment.
+After InitNetworkConnection, frontend.locale runs when the flag picker is
+available and frontend.buzzers receives the instruction table when present.
+After Menu_Callbacks, frontend.menu and frontend.settings receive Menu.
+Handlers can install wrappers, but let the game call yielding functions
+outside the registration handler. Make repeated notifications idempotent.
+
+Read menu switches with Buzz.setting(key). Declare a state array of objects
+with an id and optional label. Buzz.save(key,value) persists a nonempty
+token (letters, digits, dot, underscore or dash, up to 60 bytes) under the
+installed mod folder. It emits frontend.save with key and value for that
+package after a successful script write. Buzz.matches(key,value) compares
+against disk. Buzz.choice(key,value) registers an available token for this
+session. Labeled keys expose a dropdown and reset in desktop ADD-ONS.
+Menu edits take effect on restart. State survives updates and uninstall,
+as do menu preferences. Only install trusted scripts. BUZZ_NO_MODS=1
+disables all frontend extensions.
+
+### Skip Buzzer Instructions
+
+Package examples/mods/skip-buzzer-instructions with tools/build_buzzmod.py.
+The independent switches control the connection diagram and the two-set
+warning. Optional first use is tracked separately for one and two sets.
+Unplugged controllers keep the native prompt. The switches depend on
+connected receivers at boot, before players join.
+
+### Remember Language
+
+Install examples/mods/remember-language separately. On a disc with a
+language picker, confirm the first language in the game. The mod stores
+its data code, not the position of its flag. On Windows press Escape and
+open ADD-ONS. Game language lists the current disc's codes. Select another
+code to use after restarting, or select Ask on next launch to clear it.
+Always ask on startup forces the original picker every time. Missing codes
+fall back to the original picker. Editions without a picker keep their native
+language flow. This does not change the language of installed question packs.

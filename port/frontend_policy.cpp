@@ -7,6 +7,8 @@
 #include "globe_audio.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
+#include "gameplay_api.h"
+#include "frontend_api.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -116,6 +118,7 @@ end
 -- Registration, menu and gameplay can run in separate Lua environments.
 -- The port consumes @buzz/ messages locally, before file resolution.
 local bridge = IncludeScript
+local tracing = bridge('@buzz/trace') == 1
 local function registerPlan()
     local add = AddGamePlanRounds
     if type(add) ~= 'function' then return end
@@ -267,12 +270,17 @@ local function installQuestionPlans()
         if count and count > 0 and type(SetNumberOfRoundIterations) == 'function' then
             SetNumberOfRoundIterations(count)
         end
-        if flags and flags % GRADUAL ~= defaults(round) % GRADUAL and type(IncludeScript) == 'function' then
+        -- AddRoundType removed the global text restriction, including for non-pack games.
+        if textOnly[round] and not flags then flags = defaults(round) end
+        if flags and (textOnly[round] or flags % GRADUAL ~= KINDS) and type(IncludeScript) == 'function' then
             -- Replace only the next include, of this plan, with the stored plan.
             local includeScript = IncludeScript
             IncludeScript = function(script, ...)
                 IncludeScript = includeScript
-                if script == name then return storePlan(flags) end
+                if script == name then
+                    if tracing then bridge('@buzz/log/plan/' .. round .. '/' .. flags) end
+                    return storePlan(flags)
+                end
                 return includeScript(script, ...)
             end
         end
@@ -297,18 +305,22 @@ local function installAnswerBars()
     bars.PresentAnswers = function(time, style, ...)
         completeReveal()
         local flags, round = M.currentSettings()
+        local function show(duration, mode, ...)
+            if tracing then bridge('@buzz/log/answers/' .. round .. '/' .. tostring(mode)) end
+            return present(duration, mode, ...)
+        end
         if flags then
             local gradual = has(flags, GRADUAL)
             if gradual ~= (gradualRounds[round] == true) then
                 if gradual and style == nil then
                     revealing = true
-                    return present(10, 'RevealText', ...)
+                    return show(10, 'RevealText', ...)
                 elseif not gradual and style == 'RevealText' then
-                    return present(0.5, nil, ...)
+                    return show(0.5, nil, ...)
                 end
             end
         end
-        return present(time, style, ...)
+        return show(time, style, ...)
     end
     for _, name in ipairs({'ShowIncorrectAnswers', 'ObscureIncorrectAnswers', 'WithdrawAnswers',
                            'WithdrawUnShuffledAnswers', 'UnshuffleAnswers'}) do
@@ -338,6 +350,7 @@ if type(BuzzNoRepeat) == 'table' then return BuzzNoRepeat.install() end
 local M = {}
 local bridge = IncludeScript
 BuzzNoRepeat = M
+local tracing = bridge('@buzz/trace') == 1
 
 local function reset()
     bridge('@buzz/reset')
@@ -395,6 +408,7 @@ function M.install()
     end
     M.wrapper = function(...)
         local kind = resourceType()
+        if tracing then bridge('@buzz/log/resource/' .. tostring(kind)) end
         setCurrent(...)
         if fresh() then return end
         for attempt = 1, 12 do
@@ -460,6 +474,32 @@ BuzzPortRoundRoutingInstalled = true
 BuzzPackRoutingInstalled = true
 )lua";
 LuaChunk round_packages{round_packages_policy, sizeof(round_packages_policy)-1, "@buzz-port/round-packages"};
+constexpr char support_install[] = "BuzzGameplay.install('support')";
+LuaChunk support{support_install, sizeof(support_install)-1, "@buzz-port/round-support"};
+constexpr char pie_install[] = "BuzzGameplay.install('pie')";
+constexpr char eliminator_install[] = "BuzzGameplay.install('eliminator')";
+LuaChunk api{gameplay_api, sizeof(gameplay_api)-1, "@buzz-port/gameplay"};
+LuaChunk pie{pie_install, sizeof(pie_install)-1, "@buzz-port/pie"};
+LuaChunk eliminator{eliminator_install, sizeof(eliminator_install)-1, "@buzz-port/eliminator"};
+constexpr char early_run[] = "BuzzFrontend.run(false)";
+constexpr char menu_run[] = "BuzzFrontend.run(true)";
+LuaChunk front{frontend_api, sizeof(frontend_api)-1, "@buzz-port/frontend"};
+LuaChunk early{early_run, sizeof(early_run)-1, "@buzz-port/early"};
+LuaChunk menu_ready{menu_run, sizeof(menu_run)-1, "@buzz-port/menu"};
+std::vector<LuaChunk> menu_hooks, gameplay_hooks, frontend_hooks;
+void load_hook(const std::string& id, const char* file, std::vector<LuaChunk>& hooks) {
+    std::ifstream input(buzz_mods::folder(id)/file,std::ios::binary|std::ios::ate);
+    const auto size=input.tellg();
+    if(size<=0 || size>256*1024)return;
+    const auto length=uint32_t(size);
+    const auto bytes=length+uint32_t(id.size())+1;
+    const auto ptr=vm_stack_allocate(&g_vm_stack_alloc,bytes);
+    if(!ptr || vm_commit(ptr,bytes)!=0)return;
+    input.seekg(0);
+    if(!input.read(reinterpret_cast<char*>(vm_base+ptr),length))return;
+    memcpy(vm_base+ptr+length,id.c_str(),id.size()+1);
+    hooks.push_back({nullptr,length,id.c_str(),ptr});
+}
 LuaChunk registration{register_plan_policy, sizeof(register_plan_policy)-1, "@buzz-port/registration"};
 LuaChunk rounds{rounds_policy, sizeof(rounds_policy)-1, "@buzz-port/rounds"};
 LuaChunk questions{questions_policy, sizeof(questions_policy)-1, "@buzz-port/questions"};
@@ -486,6 +526,7 @@ struct RoundOptions { float flags, count; };
 std::mutex plan_mutex;
 std::map<std::string, RoundOptions> plans;
 std::string active_game;
+bool trace_rounds = false;
 std::set<std::string> asked;
 
 float number(uint32_t slot) {
@@ -504,6 +545,12 @@ void result(uint32_t slot, float value) {
 BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t top) {
     using Target = BuzzFrontendInclude;
     std::lock_guard lock(plan_mutex);
+    if (msg == "trace") {
+        result(base, trace_rounds ? 1 : 0);
+        return Target::one_result;
+    }
+    if (trace_rounds && (msg.compare(0, 4, "log/") == 0 || msg.compare(0, 6, "start/") == 0))
+        fprintf(stderr, "[rounds] %s %s\n", active_game.c_str(), msg.c_str());
     if (msg.compare(0, 4, "add/") == 0 && top == base+24) {
         const float flags = number(base+8), count = number(base+16);
         if (flags >= 1 && flags <= 31 && count >= 0 && count <= 16777216)
@@ -515,6 +562,9 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         asked.clear();
     } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {
         const auto it = plans.find(active_game + "/" + msg.substr(6));
+        if (trace_rounds)
+            fprintf(stderr, "[rounds] %s %s flags=%g count=%g\n", active_game.c_str(), msg.c_str(),
+                    it == plans.end() ? 0 : it->second.flags, it == plans.end() ? 0 : it->second.count);
         result(base, it == plans.end() ? 0 : it->second.flags);
         result(base+8, it == plans.end() ? 0 : it->second.count);
         return Target::two_results;
@@ -619,17 +669,6 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         run_policy(c,L,builtin);
         c->gpr[3]=0;
         return true;
-    }
-    if(target==BuzzFrontendInclude::mod){
-        const auto base=vm_read32(L+12),top=vm_read32(L+8);
-        auto arg=[&](uint32_t slot)->std::string{
-            if(slot>=top || vm_read32(slot+4)!=4)return {};
-            const auto str=vm_read32(slot);
-            if(!str || vm_read32(str+12)>60)return {};
-            return std::string(reinterpret_cast<const char*>(vm_base+str+16),vm_read32(str+12));
-        };
-        c->gpr[4]=buzz_mods::query(arg(base+8),arg(base+16));
-        func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
     }
     if(target==BuzzFrontendInclude::globe || target==BuzzFrontendInclude::travel){
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
@@ -823,6 +862,24 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     char name[128]{};
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
+    const bool state=!strcmp(name,"@buzz-port/state");
+    if(state || !strcmp(name,"@buzz-port/mod")){
+        auto arg=[&](uint32_t slot)->std::string{
+            if(slot>=top || vm_read32(slot+4)!=4)return {};
+            const auto str=vm_read32(slot);
+            if(!str || vm_read32(str+12)>60)return {};
+            return std::string(reinterpret_cast<const char*>(vm_base+str+16),vm_read32(str+12));
+        };
+        const auto key=arg(base+16);
+        const bool enabled=state ?
+            (top==base+40 && buzz_mods::stateAction(arg(base+8),key,arg(base+24),arg(base+32))) :
+            (top==base+16 || (top==base+24 && !key.empty())) &&
+            buzz_mods::query(arg(base+8),key);
+        vm_write32(base,enabled ? 1 : 0);
+        vm_write32(base+4,1); // Lua boolean
+        vm_write32(L+8,base+8);
+        return Target::one_result;
+    }
     if(!strncmp(name,"@buzz/",6))return pack_message(name+6,base,top);
     if(!strcmp(name,"generated/roundsetup") || !strcmp(name,"generated/roundsetup.clu"))
         return Target::registration;
@@ -831,7 +888,6 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     if(!strcmp(name,"@buzz-port/globe"))return Target::globe;
     if(!strcmp(name,"@buzz-port/travel"))return Target::travel;
     if(!strcmp(name,"@buzz-port/rounds"))return Target::builtin;
-    if(!strcmp(name,"@buzz-port/mod"))return Target::mod;
     if(!strcmp(name,"@buzz-port/disc"))return Target::disc;
     if(!strcmp(name,"@buzz-port/remember-round"))return Target::remember;
     if(!strcmp(name,"@buzz-port/recall-round"))return Target::recall;
@@ -842,12 +898,28 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         const auto n = strlen(stem);
         return !strncmp(leaf, stem, n) && (!leaf[n] || !strcmp(leaf+n, ".clu"));
     };
+    // Both LocaleMenu and FrontEnd1 include this after defining their
+    // callbacks, before entering the flag selector or buzzer sequence.
+    if(!frontend_hooks.empty() && matches("initnetworkconnection"))return Target::frontend;
+    if(!gameplay_hooks.empty()){
+        if(matches("quizsupportcode_piefight") || matches("piefightround") || matches("piefightroundstart"))
+            return Target::pie;
+        // EU 1.02 launches EliminatorRound directly. Its coroutine includes
+        // QuizSupportCode_OverTheEdge after defining the judgement functions.
+        if(matches("quizsupportcode_overtheedge") || matches("eliminatorround"))
+            return Target::eliminator;
+        if(matches("questiontabsupport") || matches("quizsupportcode_pointstealer") ||
+           matches("quizsupportcode_passthebomb") || matches("quizsupportcode_host") ||
+           matches("quizsupportcode_cameraangles") || matches("quizsupportcode_eightplayercameras") ||
+           matches("passthebombround") || matches("pointstealermixround"))
+            return Target::round_support;
+    }
     if(matches("menu_callbacks"))return Target::menu;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
     if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
     return Target::none;
 }
-static std::vector<LuaChunk> mod_hooks;
+
 static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
     // Use the same guest Lua thread before registration or after script load.
     // Preserve the original PPU return context and restore the Lua stack
@@ -865,12 +937,27 @@ static void run_policy(ppu_context* original,uint32_t L,const LuaChunk& chunk){
 }
 void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInclude target){
     using Target = BuzzFrontendInclude;
+    auto frontend=[&](LuaChunk& stage){
+        if(frontend_hooks.empty())return;
+        run_policy(original,L,front);
+        for(const auto& hook:frontend_hooks)run_policy(original,L,hook);
+        run_policy(original,L,stage);
+    };
     switch(target){
     case Target::round_packages: run_policy(original,L,round_packages); break;
+    case Target::frontend: frontend(early); break;
+    case Target::round_support:
+    case Target::pie:
+    case Target::eliminator:
+        run_policy(original,L,api);
+        for(const auto& hook:gameplay_hooks)run_policy(original,L,hook);
+        run_policy(original,L,target==Target::pie ? pie : target==Target::eliminator ? eliminator : support);
+        break;
     case Target::menu:
         if(hide_store)run_policy(original,L,store);
         run_policy(original,L,rounds);
-        for(const auto& hook:mod_hooks)run_policy(original,L,hook);
+        for(const auto& hook:menu_hooks)run_policy(original,L,hook);
+        frontend(menu_ready);
         break;
     case Target::rounds: run_policy(original,L,rounds); break;
     case Target::questions: run_policy(original,L,questions); break;
@@ -884,15 +971,19 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
 }
 void buzz_register_frontend_policy(){
     {std::lock_guard<std::mutex> lock(route_mutex);round_routes.clear();round_mounts.clear();active_round_pack=0;}
+    trace_rounds = getenv("BUZZ_TRACE_ROUNDS") && option("BUZZ_TRACE_ROUNDS");
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
-    buzz_mods::load();mod_hooks.clear();
+    if (!buzz_mods::assetsResolved) buzz_mods::load();
+    menu_hooks.clear();
+    gameplay_hooks.clear();
+    frontend_hooks.clear();
     // The disc generator rebinds this version guard and the Lua API calls.
     if(vm_read32(0x833098)!=0x6e5980||vm_read32(0x83f008)!=0x12b760){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
     }
     if(offline)ppu_register_function(0x12b760,no_np_account);
-    const auto policies = {&store, &buzzer_test, &round_packages, &builtin, &rounds, &questions, &registration};
+    const auto policies = {&store, &buzzer_test, &round_packages, &builtin, &rounds, &questions, &registration, &api, &pie, &eliminator, &support, &front, &early, &menu_ready};
     uint32_t bytes = 0;
     for (auto chunk : policies) bytes += chunk->length + uint32_t(strlen(chunk->name)) + 1;
     script_memory=vm_stack_allocate(&g_vm_stack_alloc,bytes);
@@ -901,6 +992,11 @@ void buzz_register_frontend_policy(){
         hide_store=false;
         fprintf(stderr,"[frontend] script allocation failed\n");
     }else{
+        for(const auto& id:buzz_mods::order){
+            load_hook(id,"menu.lua",menu_hooks);
+            load_hook(id,"frontend.lua",frontend_hooks);
+            load_hook(id,"gameplay.lua",gameplay_hooks);
+        }
         uint32_t address=script_memory;
         for(auto* chunk : policies){
             chunk->address=address;
@@ -908,19 +1004,6 @@ void buzz_register_frontend_policy(){
             memcpy(vm_base+address,chunk->source,chunk->length);
             memcpy(vm_base+address+chunk->length,chunk->name,name_size);
             address+=chunk->length+uint32_t(name_size);
-        }
-        for(const auto& id:buzz_mods::order){
-            std::ifstream file(buzz_mods::folder(id)/"menu.lua",std::ios::binary|std::ios::ate);
-            auto size=file.tellg();
-            if(size<=0 || size>256*1024)continue;
-            const auto length=uint32_t(size);
-            const auto bytes=length+uint32_t(id.size())+1;
-            const auto ptr=vm_stack_allocate(&g_vm_stack_alloc,bytes);
-            if(!ptr || vm_commit(ptr,bytes)!=0)continue;
-            file.seekg(0);
-            if(!file.read(reinterpret_cast<char*>(vm_base+ptr),length))continue;
-            memcpy(vm_base+ptr+length,id.c_str(),id.size()+1);
-            mod_hooks.push_back({nullptr,length,id.c_str(),ptr});
         }
     }
     fprintf(stderr,"[frontend] offline=%d hide-psn-store=%d; set each BUZZ_* option to 0 for original behavior\n",offline?1:0,hide_store?1:0);

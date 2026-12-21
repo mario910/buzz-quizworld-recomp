@@ -9,6 +9,7 @@
 #include "ps2_media.h"
 #include "ps3_source.h"
 #include "psp_media.h"
+#include "tts.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
@@ -309,7 +310,7 @@ VoiceBatch generateOmniVoice(const QString &python, const QString &ffmpeg, const
 
     QJsonArray texts;
     for (const auto &job : jobs)
-        texts.append(job.text);
+        texts.append(narrationForOtherEngines(job.text));
     const auto manifest = temp.filePath("request.json");
     const auto backend = python == managedOmniVoicePython() ? managedOmniVoiceBackend() : QString();
     const QJsonObject request{{"backend", backend}, {"language", languageCode(language).section('-', 0, 0)},

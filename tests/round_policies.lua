@@ -27,6 +27,7 @@ local plans, asked, active, limit = {}, {}, ""
 function AddGamePlanRounds() end
 function SetNumberOfRoundIterations(n) limit = n end
 function IncludeScript(path, flags, count)
+    if path == "@buzz/trace" then return 0 end
     local action, key = path:match("^@buzz/(%a+)/?(.*)$")
     if action == "add" then plans[key] = {flags, count}
     elseif action == "start" then active, asked = key, {}
@@ -92,12 +93,25 @@ index = 2
 assert(BuzzRoundFix.currentSettings() == 4)
 
 -- Each resource subset, with and without gradual reveal, on both launch paths.
--- The original round script handles its default resource set.
+-- Only unrestricted defaults can still use the original resource plan.
 local types = {"PointBuilder", "TriggerFinger", "FastestFingerFirst", "OnTheSpot",
     "PassTheBomb", "PieFight", "Eliminator", "BoilingPoint", "BetIt", "PointStealerMix", "FinalCountdown"}
 local textOnly = {PassTheBomb=true, PieFight=true, Eliminator=true, BoilingPoint=true,
     OnTheSpot=true, FinalCountdown=true}
 local resourceBits = {[0]=1, [1]=4, [2]=8, [3]=2}
+-- The text-only bit is cleared at registration even outside custom quizzes.
+function AddRoundType(...) return select(17, ...) end
+install("rounds")
+Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_4P", "p100PackGame4p"})
+for name in pairs(textOnly) do
+    round = name
+    local args = {[2]=name, [17]=1}
+    assert(AddRoundType(unpack(args, 1, 17)) == 0)
+    local path = GetRoundQuestionPlanScriptName()
+    IncludeScript(path)
+    assert(#resources == 8)
+    for _, kind in ipairs(resources) do assert(kind == 0) end
+end
 for _, mode in ipairs({"4p", "8p"}) do
     local name = "p104PackGame" .. mode
     local plan, entries = {}, {}
@@ -122,7 +136,7 @@ for _, mode in ipairs({"4p", "8p"}) do
         local original = IncludeScript
         local path = GetRoundQuestionPlanScriptName()
         assert(limit == index)
-        if flags % 16 == (textOnly[round] and 1 or 15) then
+        if not textOnly[round] and flags % 16 == 15 then
             assert(IncludeScript == original)
         else
             IncludeScript(path)

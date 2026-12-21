@@ -5,6 +5,9 @@
 #include "languages.h"
 #include "pack_codec.h"
 #include <QCryptographicHash>
+#include "../../port/mod_version.h"
+#include <QDir>
+#include <QSet>
 #include <QDirIterator>
 #include <QJsonDocument>
 #include <QLockFile>
@@ -57,7 +60,8 @@ QByteArray json(const QJsonObject &o) {
 QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
-    require(obj.value("apiVersion").toInt() == 1, "unsupported API in " + key);
+    const int api = obj.value("apiVersion").toInt();
+    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -102,8 +106,11 @@ QString modFile(const QString &base, const QString &id, const QString &code) {
 }
 struct Mod {
     QJsonObject data;
-    QString id, code;
-    QStringList deps, types;
+    QString id, code, event, entry;
+    QStringList hooks;
+    QByteArray patches;
+    QStringList deps, types, assets;
+    QMap<QString, QString> minimums;
     std::shared_ptr<Archive> zip;
     explicit Mod(const QString &path) {
         require(QFileInfo(path).isFile() && !QFileInfo(path).isSymLink(), "missing " + path);
@@ -111,7 +118,98 @@ struct Mod {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
-        deps = strings(data.value("requires"));
+        if (data["type"] == "scriptPatch") {
+            require(data["apiVersion"].toInt() == 3 && code == "all", "expected API 3 script patches");
+            const auto list = data["patches"].toArray();
+            require(!list.isEmpty() && list.size() <= 128, "invalid patch count");
+            for (auto v : list) {
+                const auto p = v.toObject();
+                for (const auto &field : {"archive", "target", "operation", "find", "replace"})
+                    require(!p.contains(field) || p.value(field).isString(),
+                            QString("expected a string for patch %1").arg(field));
+                auto archive = p["archive"].toString("GLOBALSCRIPTS.PAK");
+                auto target = p["target"].toString(), op = p["operation"].toString();
+                auto find = p["find"].toString().toUtf8(), value = p["replace"].toString().toUtf8();
+                int count = p.contains("expectedMatches") ? p["expectedMatches"].toInt(0) : 1;
+                require((archive == "GLOBALSCRIPTS.PAK" || archive == "GLOBAL.PAK") &&
+                            QRegularExpression(R"(^[A-Za-z0-9_][A-Za-z0-9_./ -]*\.(lua|clu|xml|txt|cfg|ini|json|csv)\z)")
+                                .match(target).hasMatch() && !target.contains("..") && target.size() <= 512,
+                        "invalid patch target " + target);
+                require((op == "remove" ? value.isEmpty() :
+                         (op == "replace" || op == "insertBefore" || op == "insertAfter") && !value.isEmpty()) &&
+                            !find.isEmpty() && count >= 1 && count <= 1024, "invalid patch " + target);
+                patches += "@patch " + archive.toLatin1() + " " + target.toLatin1().toHex() + " " +
+                           op.toLatin1() + " " + QByteArray::number(count) + " " + find.toHex() + " " + value.toHex() + "\n";
+                require(patches.size() <= 512 * 1024, "patch set too large");
+            }
+        } else if (data.value("type") == "assets") {
+            require(data.value("apiVersion").toInt() == 2 && code == "all", "expected global asset package");
+            static const QRegularExpression allowed(
+                "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK)\\z");
+            quint64 total = 0;
+            for (const auto &key : zip->entries.keys()) {
+                if (key == "manifest.json")
+                    continue;
+                const auto name = key.mid(7);
+                require(key.startsWith("assets/") && allowed.match(name).hasMatch(), "invalid asset " + key);
+                const auto size = zip->entries[key].size;
+                total += size;
+                require(size && total <= 1024ull * 1024 * 1024, "invalid asset size");
+                assets << name;
+            }
+            require(!assets.isEmpty(), "empty overlay");
+        } else if (data["type"] == "frontend") {
+            require(data["apiVersion"].toInt() == 3 && code == "all", "expected global frontend mod");
+            entry = data["entry"].toString();
+            require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
+                    zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing frontend entry");
+            require(data.value("state").isUndefined() || data.value("state").isArray(), "expected state array");
+        } else if (data.value("apiVersion").toInt() >= 2) {
+            require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
+            entry = data["entry"].toString();
+            event = data["event"].toString();
+            if (data["apiVersion"].toInt() == 3) {
+                static const QRegularExpression targetName(R"(^[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*\z)");
+                const QStringList kinds{"before", "after", "around", "replace", "modifyArgs", "modifyReturn"};
+                require(data.value("hooks").isUndefined() || data.value("hooks").isArray(), "expected hooks array");
+                for (auto v : data.value("hooks").toArray()) {
+                    auto h = v.toObject();
+                    auto kind = h["kind"].toString(), target = h["target"].toString();
+                    auto canonical = target;
+                    while (canonical.startsWith("_G."))
+                        canonical.remove(0, 3);
+                    require(!canonical.startsWith("BuzzGameplay.") && canonical != "IncludeScript",
+                            "reserved hook target " + target);
+                    auto key = kind + ":" + target;
+                    require(kinds.contains(kind) && target.size() <= 100 && targetName.match(target).hasMatch()
+                                && !hooks.contains(key) && hooks.size() < 128, "invalid hook " + key);
+                    hooks << key;
+                }
+            }
+            require((!hooks.isEmpty() && event.isEmpty()) || event == "round.support" || event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
+            require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
+                        zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
+        }
+        const auto dependencies = data.value("requires");
+        require(dependencies.isUndefined() || dependencies.isArray(), "expected requires array");
+        for (const auto &item : dependencies.toArray()) {
+            const bool versioned = item.isObject() && data["apiVersion"].toInt() == 3;
+            const auto dep = validId(versioned ? item.toObject()["id"].toString() : item.toString());
+            require(!deps.contains(dep), "duplicate " + dep);
+            deps << dep;
+            if (versioned) {
+                const auto minimum = item.toObject()["minVersion"].toString();
+                require(minimum.size() <= 120 && buzz_mods::versionAtLeast(minimum.toStdString(), "0.0.0"),
+                        "invalid minVersion for " + dep);
+                minimums.insert(dep, minimum);
+            }
+        }
+        if (data["apiVersion"].toInt() == 3) {
+            require(!strings(data.value("loadAfter")).contains(id), "loadAfter includes self");
+            int priority = data.value("priority").toInt(10001);
+            require(data.value("priority").isUndefined() || (priority >= -10000 && priority <= 10000),
+                    "priority must be an integer in -10000..10000");
+        }
         types = strings(data.value("rounds"), false);
         require(
             !data["name"].toString().trimmed().isEmpty() &&
@@ -137,7 +235,14 @@ QString locate(const QString &base, const QString &id, const QString &code) {
     auto path = modFile(base, id, code);
     return QFileInfo::exists(path) ? path : modFile(base, id, "all");
 }
-QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &code) {
+QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &code, const Mod *root = nullptr) {
+    QMap<QString, QString> versions;
+    auto checkMinimum = [&](const Mod &parent, const QString &dep) {
+        const auto minimum = parent.minimums.value(dep);
+        const auto installed = versions.value(dep);
+        require(minimum.isEmpty() || buzz_mods::versionAtLeast(installed.toStdString(), minimum.toStdString()),
+                parent.id + " requires " + dep + " >= " + minimum + " (installed " + installed + ")");
+    };
     QList<Mod> ordered;
     QSet<QString> visiting, done, names;
     std::function<void(QString)> visit = [&](QString id) {
@@ -147,8 +252,11 @@ QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &c
         visiting.insert(id);
         Mod mod(locate(base, id, code));
         require(mod.id == id && (mod.code == code || mod.code == "all"), "wrong variant " + id);
-        for (const auto &dep : mod.deps)
+        versions.insert(id, mod.data["version"].toString());
+        for (const auto &dep : mod.deps) {
             visit(dep);
+            checkMinimum(mod, dep);
+        }
         for (const auto &type : mod.types) {
             require(!names.contains(type), "round conflict: " + type);
             names.insert(type);
@@ -157,8 +265,10 @@ QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &c
         visiting.remove(id);
         ordered << mod;
     };
-    for (const auto &id : ids)
+    for (const auto &id : ids) {
         visit(id);
+        if (root) checkMinimum(*root, id);
+    }
     return ordered;
 }
 QString owner(const QString &key) {
@@ -286,6 +396,8 @@ void publish(const QString &base, const Mod &mod) {
     };
     QByteArray info = field(mod.data["name"].toString()) + "\n" + field(mod.data["version"].toString()) +
                       "\n" + mod.deps.join(',').toLatin1() + "\n";
+    for (auto it = mod.minimums.cbegin(); it != mod.minimums.cend(); ++it)
+        info += "@min " + it.key().toLatin1() + " " + it.value().toLatin1() + "\n";
     QSet<QString> keys;
     for (auto v : mod.data["menu"].toArray()) {
         auto item = v.toObject();
@@ -304,6 +416,50 @@ void publish(const QString &base, const Mod &mod) {
     }
     save(folder + "/menu.lua",
          mod.zip->entries.contains("menu.lua") ? mod.zip->read("menu.lua") : QByteArray());
+    // Compile extensions independently in the guest. Only publish a callback
+    // after its script has run successfully and returned a function.
+    QByteArray gameplay;
+    if (!mod.event.isEmpty())
+        info += "@event " + mod.event.toLatin1() + "\n";
+    if (mod.data["apiVersion"].toInt() == 3) {
+        info += "@priority " + QByteArray::number(mod.data.value("priority").toInt()) + "\n";
+        for (const auto &dep : strings(mod.data.value("loadAfter")))
+            info += "@after " + dep.toLatin1() + "\n";
+    }
+    info += mod.patches;
+    QByteArray frontend;
+    if (mod.data["type"] == "frontend") {
+        for (auto v : mod.data["state"].toArray()) {
+            const auto item = v.toObject();
+            const auto key = validId(item["id"].toString());
+            require(!keys.contains(key), "duplicate state key " + key);
+            keys.insert(key);
+            info += "@state " + key.toLatin1() + "\t" + field(item["label"].toString()) + "\n";
+        }
+        frontend = "BuzzFrontend.register('" + mod.id.toLatin1() + "',function(Buzz)\n" +
+                   mod.zip->read(mod.entry) + "\nend)\n";
+        require(frontend.size() <= 256 * 1024, "frontend script too large");
+    } else if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() == 3) {
+        QByteArray declarations;
+        for (const auto &hook : mod.hooks) {
+            declarations += "['" + hook.toLatin1() + "']=true,";
+            info += "@hook " + hook.toLatin1() + "\n";
+        }
+        gameplay = "BuzzGameplay.extension('" + mod.id.toLatin1() + "','" + mod.event.toLatin1() +
+                   "',{" + declarations + "},function(Buzz)\n" + mod.zip->read(mod.entry) + "\nend)\n";
+        require(gameplay.size() <= 256 * 1024, "gameplay script too large");
+    } else if (!mod.entry.isEmpty()) {
+        gameplay = "local api = assert(BuzzGameplay)\n"
+                   "if api.loaded('" + mod.id.toLatin1() + "') then return end\n"
+                   "if api.begin and not api.begin('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
+                   "') then return end\n"
+                   "local function entry(Buzz)\n" + mod.zip->read(mod.entry) +
+                   "\nend\napi.register('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
+                   "', entry(api.context('" + mod.id.toLatin1() + "')))\n";
+        require(gameplay.size() <= 256 * 1024, "gameplay script too large");
+    }
+    save(folder + "/frontend.lua", frontend);
+    save(folder + "/gameplay.lua", gameplay);
     save(folder + "/info", info);
 }
 void compose(const QString &base, const QString &src, const QString &dest) {
@@ -490,14 +646,14 @@ void installOne(const QString &base, const QString &file) {
     for (const auto &key : mod.zip->entries.keys())
         mod.zip->read(key); // verify CRC before publishing
     require(!mod.deps.contains(mod.id), "circular dependency");
-    for (const auto &dep : resolve(base, mod.deps, mod.code))
+    for (const auto &dep : resolve(base, mod.deps, mod.code, &mod))
         require(dep.id != mod.id, "dependency cycle");
     QTemporaryDir tmp(base + "/.update-XXXXXX");
     require(tmp.isValid(), base);
     // Variants share one menu and activation record. Restore that record
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
-    QStringList indexFiles{"info", "menu.lua"};
+    QStringList indexFiles{"info", "menu.lua", "gameplay.lua", "frontend.lua"};
     if (mod.id == globeId) indexFiles << "travel.bin";
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
@@ -509,8 +665,25 @@ void installOne(const QString &base, const QString &file) {
     try {
         if (QFileInfo(file) != QFileInfo(path))
             copy(file, path);
+        const auto live = folder + "/assets";
+        const auto staged = tmp.filePath("assets");
+        const auto old = tmp.filePath("old");
+        if (!mod.assets.isEmpty()) {
+            mkdir(staged);
+            for (const auto &name : mod.assets)
+                save(staged + "/" + name, mod.zip->read("assets/" + name));
+        }
         publish(base, mod);
         refresh(base, mod);
+
+        const bool hadAssets = QFileInfo::exists(live);
+        if (hadAssets)
+            require(!QFileInfo(live).isSymLink() && QDir().rename(live, old), live);
+        if (!mod.assets.isEmpty() && !QDir().rename(staged, live)) {
+            if (hadAssets && !QDir().rename(old, live))
+                tmp.setAutoRemove(false);
+            fail("Cannot publish assets");
+        }
     } catch (...) {
         for (const auto &name : indexFiles) {
             const auto target = folder + "/" + name;
@@ -616,7 +789,7 @@ void install(const QString &runtime, const QString &file) {
                       QDirIterator::Subdirectories);
     while (iter.hasNext()) {
         QFile f(iter.next());
-        require(f.size() <= 256 * 1024 * 1024 && f.open(QIODevice::ReadOnly), f.fileName());
+        require(f.size() <= MaxArchiveEntryBytes && f.open(QIODevice::ReadOnly), f.fileName());
         w.add(QDir(file).relativeFilePath(f.fileName()), f.readAll());
     }
     w.commit();
@@ -643,8 +816,18 @@ void uninstall(const QString &runtime, const QString &id) {
             require(QFile::rename(base + "/" + file, tmp.filePath(file)), file);
             moved << file;
         }
-        require(QFile::remove(folder + "/info"), id);
+        const auto assets = folder + "/assets";
+        const bool overlay = QFileInfo::exists(assets);
+        if (overlay)
+            require(!QFileInfo(assets).isSymLink() && QDir().rename(assets, tmp.filePath("assets")), assets);
+        if (!QFile::remove(folder + "/info")) {
+            if (overlay && !QDir().rename(tmp.filePath("assets"), assets))
+                tmp.setAutoRemove(false);
+            fail(id);
+        }
         QFile::remove(folder + "/menu.lua");
+        QFile::remove(folder + "/frontend.lua");
+        QFile::remove(folder + "/gameplay.lua");
         if (id == globeId) QFile::remove(folder + "/travel.bin");
     } catch (...) {
         for (auto file : moved)
