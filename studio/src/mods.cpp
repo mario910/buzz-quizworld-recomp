@@ -217,7 +217,7 @@ struct Mod {
         } else if (data.value("apiVersion").toInt() >= 2) {
             require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
             entry = data["entry"].toString();
-            event = data["event"].toString();
+            event = data.value("event").toString();
             if (data["apiVersion"].toInt() >= 3) {
                 static const QRegularExpression targetName(R"(^[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*\z)");
                 const QStringList kinds{"before", "after", "around", "replace", "modifyArgs", "modifyReturn"};

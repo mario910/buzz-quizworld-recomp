@@ -568,6 +568,10 @@ class BuilderTest final : public QObject {
         QVERIFY(script.contains("['modifyArgs:Model.SetPosition']=true"));
         QVERIFY(!script.contains("Buzz.include('scripts/"));
         const auto info = read("info");
+        const auto row = studio::mods::list(tmp.path()).first().toObject();
+        QVERIFY(!row.contains("event"));
+        QCOMPARE(row.value("events").toArray().size(), 2);
+        QCOMPARE(row.value("hooks").toArray().first().toObject().value("target").toString(), QStringLiteral("Model.SetPosition"));
         QCOMPARE(info.count("@event "), 2);
         QCOMPARE(info.count("@hook "), 1);
         for (auto bad : {"Buzz.include('scripts/init.lua')", "Buzz.include('../bad.lua')",
