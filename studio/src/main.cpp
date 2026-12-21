@@ -57,13 +57,14 @@ int main(int argc, char **argv) {
                     if (action == "export-classic") studio::mods::exportClassic(path);
                     else if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));
                     else {
-                        if (action == "classic") studio::mods::installClassic(root);
+                        if (action == "update-official") response["updated"] = studio::mods::updateOfficial(root);
+                        else if (action == "classic") studio::mods::installClassic(root);
                         else if (action == "globe-audio") response["imported"] = studio::mods::installGlobeAudio(root, path);
                         else if (action == "install") studio::mods::install(root, path);
                         else if (action == "uninstall") studio::mods::uninstall(root, option("--id"));
                         else if (action == "enable" || action == "disable") studio::mods::enable(root, option("--id"), action=="enable");
                         else if (action != "list") throw std::runtime_error("unknown mod command");
-                        response["mods"] = studio::mods::list(root);
+                        if (action != "update-official") response["mods"] = studio::mods::list(root);
                     }
                     response["ok"] = true;
                 } catch (const std::exception &e) { response["error"] = QString::fromUtf8(e.what()); }
@@ -184,7 +185,7 @@ int main(int argc, char **argv) {
     QObject::connect(&localization, &Localization::languageChanged, &studio,
                      &StudioController::refreshTranslations);
     MainWindow window(studio, localization);
-    window.show();
+    if (!args.contains("--show-mods")) window.show();
     if (args.contains("--preview"))
         window.setEditorTab(1);
     if (args.contains("--tts"))

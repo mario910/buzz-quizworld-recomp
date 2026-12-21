@@ -57,6 +57,11 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QSettings>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QTemporaryDir>
+#include <QJsonDocument>
+#include "../../port/mod_version.h"
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -3645,14 +3650,29 @@ void MainWindow::openTts() {
 }
 
 void MainWindow::openMods() {
-    modsDialog(this, studio.buildSettings()["runtimeRoot"].toString())->open();
+    const auto args = QCoreApplication::arguments();
+    const int runtime = args.indexOf("--mod-runtime");
+    auto *dialog = modsDialog(this, runtime < 0 ? studio.buildSettings()["runtimeRoot"].toString() : args.value(runtime+1));
+    visibleDialog = dialog;
+    if (args.contains("--show-mods")) {
+        dialog->setWindowFlag(Qt::Window, true);
+        connect(dialog, &QDialog::finished, qApp, &QApplication::quit);
+    }
+    dialog->open();
+    const auto view = args.value(args.indexOf("--mod-view")+1);
+    if (view == "file")
+        QTimer::singleShot(0, dialog, [dialog] {
+            if (auto *b = dialog->findChild<QPushButton *>("installModFile")) b->click();
+        });
+    if (view == "github") dialog->findChild<QComboBox *>("modRepository")->setFocus();
 }
 
 QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     auto *dialog = new QDialog(parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(T("Mods"));
-    dialog->resize(760, 420);
+    const bool pl = i18n.language().startsWith("pl");
+    dialog->setWindowTitle(pl ? "Mody" : T("Mods"));
+    dialog->resize(940, 580);
     auto *col = new QVBoxLayout(dialog);
     auto *root = pathRow(col, P("Środowisko gry (runtime)"), "modsRuntime", [dialog](QLineEdit *edit) {
         const auto folder = QFileDialog::getExistingDirectory(dialog, "Runtime", edit->text());
@@ -3660,7 +3680,32 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             edit->setText(folder);
     });
     root->setText(runtime);
+    auto *repoRow = new QHBoxLayout;
+    col->addLayout(repoRow);
+    auto *repo = new QComboBox;
+    repo->setObjectName("modRepository");
+    repo->setEditable(true);
+    auto repositories = QSettings().value("mods/repositories").toStringList();
+    const QString officialRepo = "mario910/buzz-quizworld-recomp";
+    if (!repositories.contains(officialRepo)) repositories.append(officialRepo);
+    repo->addItems(repositories);
+    repo->lineEdit()->setPlaceholderText("https://github.com/owner/repository");
+    repoRow->addWidget(repo, 1);
+    auto *check = button(pl ? "Sprawdź wydanie GitHub" : T("Check GitHub release"));
+    check->setObjectName("checkModRelease");
+    auto *assets = new QComboBox;
+    assets->setMinimumWidth(170);
+    auto *download = button(pl ? "Pobierz…" : T("Download…"));
+    download->setObjectName("downloadMod");
+    download->setEnabled(false);
+    repoRow->addWidget(check);
+    repoRow->addWidget(assets);
+    repoRow->addWidget(download);
     auto *list = new QListWidget;
+    list->setObjectName("installedMods");
+    list->setSpacing(3);
+    list->setStyleSheet("QListWidget::item { background:#272442; border-radius:8px; padding:10px; }"
+                        "QListWidget::item:selected { background:#49387f; color:white; }");
     col->addWidget(list);
     auto *status = label({}, "muted");
     status->setWordWrap(true);
@@ -3672,20 +3717,137 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         try {
             for (auto entry : studio::mods::list(root->text())) {
                 const auto mod = entry.toObject();
-                auto *item = new QListWidgetItem(
-                    (mod["enabled"].toBool() ? T("Enabled") : T("Disabled")) + "   " +
-                    mod["name"].toString() + "   " + mod["version"].toString() + "   " +
-                    mod["language"].toString("all") + "   ·   " + mod["id"].toString() + "\n" +
-                    mod[mod["type"] == "roundLibrary" ? "provides" : "rounds"].toVariant().toStringList().join(", "), list);
+                const auto id = mod["id"].toString();
+                const auto version = mod["version"].toString();
+                const bool enabled = mod["enabled"].toBool();
+                auto heading = mod["name"].toString() + "    v" + version + "     •     " +
+                    (enabled ? (pl ? "Włączony" : T("Enabled")) : (pl ? "Wyłączony" : T("Disabled")));
+                if (id == "buzz.classic-expansion" &&
+                    !buzz_mods::versionAtLeast(version.toStdString(), studio::mods::officialVersion().toStdString()))
+                    heading += (pl ? "     →     Dostępna wersja " : "     →     Update available ") +
+                               studio::mods::officialVersion();
+                auto description = mod[pl ? "descriptionPl" : "description"].toString();
+                if (description.isEmpty()) description = mod["description"].toString();
+                if (description.isEmpty() && mod["type"] == "roundLibrary")
+                    description = QString::number(mod["provides"].toArray().size()) + (pl ? " rund" : " rounds");
+                auto *item = new QListWidgetItem(heading + "\n" + id + "     " + description, list);
                 item->setData(Qt::UserRole, mod);
+                item->setToolTip(mod["provides"].toVariant().toStringList().join(", "));
             }
-            status->setText(T("Restart the game after changes. Disabling a mod also hides packs that require it."));
+            if (list->count()) list->setCurrentRow(0);
+            status->setText((pl ? QStringLiteral("Po zmianach uruchom grę ponownie. Wyłączenie moda ukryje paczki, które go wymagają.") : T("Restart the game after changes. Disabling a mod also hides packs that require it.")));
         } catch (const std::exception &e) {
             status->setText(QString::fromUtf8(e.what()));
         }
     };
     connect(root, &QLineEdit::textChanged, dialog, refresh);
-    auto *classic = button(T("Classic Rounds • Install / update"));
+    auto *network = new QNetworkAccessManager(dialog);
+    status->setObjectName("modsStatus");
+    status->setTextFormat(Qt::PlainText);
+    connect(repo, &QComboBox::currentTextChanged, dialog, [=] {
+        assets->clear();
+        download->setEnabled(false);
+    });
+    // Read only the latest public release. No scripts or source archives from the repo.
+    auto fetch = [=](QUrl url, qint64 limit, std::function<void(QByteArray)> done) {
+        QNetworkRequest request(url);
+        request.setRawHeader("User-Agent", "BuzzQuestionStudio");
+        request.setTransferTimeout(30000);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        auto *reply = network->get(request);
+        repo->setEnabled(false);
+        check->setEnabled(false);
+        download->setEnabled(false);
+        root->setEnabled(false);
+        status->setText(pl ? "Pobieranie z GitHub…" : T("Downloading from GitHub…"));
+        connect(reply, &QIODevice::readyRead, dialog, [=] {
+            if (reply->bytesAvailable() > limit) reply->abort();
+        });
+        connect(reply, &QNetworkReply::finished, dialog, [=] {
+            reply->deleteLater();
+            repo->setEnabled(true);
+            check->setEnabled(true);
+            root->setEnabled(true);
+            download->setEnabled(assets->count() > 0);
+            if (reply->error() != QNetworkReply::NoError || reply->bytesAvailable() > limit) {
+                status->setText(reply->errorString());
+                return;
+            }
+            try { done(reply->readAll()); }
+            catch (const std::exception &e) { status->setText(QString::fromUtf8(e.what())); }
+        });
+    };
+    connect(check, &QPushButton::clicked, dialog, [=] {
+        const auto slug = studio::mods::githubRepository(repo->currentText());
+        assets->clear();
+        download->setEnabled(false);
+        if (slug.isEmpty()) {
+            status->setText(pl ? "Wklej adres repozytorium github.com." : T("Enter a github.com repository URL."));
+            return;
+        }
+        fetch(QUrl("https://api.github.com/repos/" + slug + "/releases/latest"), 2*1024*1024, [=](QByteArray payload) {
+            const auto release = QJsonDocument::fromJson(payload).object();
+            const auto tag = release["tag_name"].toString();
+            for (const auto &v : studio::mods::releaseAssets(slug, release)) {
+                const auto asset = v.toObject();
+                assets->addItem(asset["name"].toString(), asset);
+            }
+            if (!assets->count()) {
+                status->setText(pl ? "W tym wydaniu nie ma plików .buzzmod." : T("No .buzzmod assets in this release."));
+                return;
+            }
+            auto history = QSettings().value("mods/repositories").toStringList();
+            history.removeAll(slug);
+            history.prepend(slug);
+            QSettings().setValue("mods/repositories", history.mid(0, 12));
+            download->setEnabled(true);
+            status->setText((pl ? "Najnowsze wydanie: " : "Latest release: ") + tag + "   /   " + slug);
+        });
+    });
+    connect(download, &QPushButton::clicked, dialog, [=] {
+        const auto asset = assets->currentData().toJsonObject();
+        const auto url = asset["browser_download_url"].toString();
+        const auto target = root->text();
+        constexpr qint64 limit = 256LL*1024*1024;
+        if (asset["size"].toInteger() <= 0 || asset["size"].toInteger() > limit) {
+            status->setText(pl ? "Limit pobierania wynosi 256 MB." : T("Download limit is 256 MB."));
+            return;
+        }
+        fetch(QUrl(url), limit, [=](QByteArray payload) {
+            if (!studio::mods::verifyDownload(asset, payload))
+                throw std::runtime_error("GitHub asset verification failed");
+            QTemporaryDir tmp;
+            if (!tmp.isValid()) throw std::runtime_error("Temporary folder unavailable");
+            QFile file(tmp.filePath("download.buzzmod"));
+            if (!file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size() || !file.flush())
+                throw std::runtime_error("Cannot save download");
+            file.close();
+            const auto mod = studio::mods::inspect(file.fileName());
+            const auto id = mod["id"].toString();
+            auto version = mod["version"].toString();
+            for (auto v : studio::mods::list(target)) {
+                auto installed = v.toObject();
+                if (installed["id"] == id && installed["language"] == mod["language"]) {
+                    const auto previous = installed["version"].toString();
+                    version = previous + "  →  " + version;
+                    if (!buzz_mods::versionAtLeast(previous.toStdString(), mod["version"].toString().toStdString()))
+                        version += pl ? " (aktualizacja)" : " (update)";
+                    break;
+                }
+            }
+            QMessageBox confirm(QMessageBox::Warning, "GitHub", {}, QMessageBox::Yes | QMessageBox::No, dialog);
+            confirm.setTextFormat(Qt::PlainText);
+            confirm.setDefaultButton(QMessageBox::No);
+            confirm.setText(url + "\n\n" + id + "   " + version + "\n" + target + "\n\n" +
+                (pl ? "Mod może uruchamiać kod Lua i zmieniać pliki. Ufasz autorowi i chcesz zainstalować mod?"
+                    : "Mods can run Lua and replace files. Do you trust this publisher and want to install?"));
+            if (confirm.exec() == QMessageBox::Yes) {
+                studio::mods::install(target, file.fileName());
+                refresh();
+            } else status->clear();
+        });
+    });
+    auto *classic = button(pl ? "Classic Rounds • Zainstaluj / aktualizuj" : T("Classic Rounds • Install / update"));
     classic->setObjectName("installClassicRounds");
     col->addWidget(classic);
     connect(classic, &QPushButton::clicked, dialog, [=] {
@@ -3696,7 +3858,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             QMessageBox::warning(dialog, "Classic Rounds", QString::fromUtf8(e.what()));
         }
     });
-    auto *globeAudio = button(T("Globetrotter • Mega Quiz (PS2 ISO) → ♫ + VO…"));
+    auto *globeAudio = button(pl ? "Globetrotter • Importuj dźwięki z Mega Quiz (ISO PS2)…" : T("Globetrotter • Mega Quiz (PS2 ISO) → ♫ + VO…"));
     globeAudio->setObjectName("globetrotterAudio");
     col->addWidget(globeAudio);
     connect(globeAudio, &QPushButton::clicked, dialog, [=] {
@@ -3722,6 +3884,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     const auto action = [=](QString text, std::function<void()> run) {
         auto *b = button(text);
         actions->addWidget(b);
+        if (text.contains(".buzzmod")) b->setObjectName("installModFile");
         connect(b, &QPushButton::clicked, dialog, [=] {
             try {
                 run();
@@ -3732,29 +3895,29 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         });
     };
     for (bool folder : {false, true})
-        action(folder ? T("Install folder…") : T("Install .buzzmod…"), [=] {
+        action(folder ? (pl ? QStringLiteral("Zainstaluj folder…") : T("Install folder…")) : (pl ? QStringLiteral("Zainstaluj .buzzmod…") : T("Install .buzzmod…")), [=] {
             const auto path = folder ? QFileDialog::getExistingDirectory(dialog, "Mods")
                                      : QFileDialog::getOpenFileName(dialog, "Mods", {}, "BuzzMod (*.buzzmod)");
             if (!path.isEmpty() && QMessageBox::question(dialog, "Mods",
-                    T("Mods run Lua code and may replace installed files. Install only from a trusted source. Continue?"),
+                    (pl ? QStringLiteral("Mody mogą uruchamiać kod Lua i zmieniać pliki. Ufasz autorowi i chcesz kontynuować?") : T("Mods run Lua code and may replace installed files. Install only from a trusted source. Continue?")),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
                 studio::mods::install(root->text(), path);
         });
-    action(T("Enable / disable"), [=] {
+    action((pl ? QStringLiteral("Włącz / wyłącz") : T("Enable / disable")), [=] {
         if (auto *item = list->currentItem()) {
             const auto mod = item->data(Qt::UserRole).toJsonObject();
             studio::mods::enable(root->text(), mod["id"].toString(), !mod["enabled"].toBool());
         }
     });
-    action(T("Uninstall"), [=] {
+    action((pl ? QStringLiteral("Odinstaluj") : T("Uninstall")), [=] {
         if (auto *item = list->currentItem()) {
             const auto id = item->data(Qt::UserRole).toJsonObject()["id"].toString();
-            if (QMessageBox::question(dialog, "Mods", T("Remove all language versions of %1?").arg(id),
+            if (QMessageBox::question(dialog, "Mods", (pl ? QStringLiteral("Usunąć wszystkie wersje językowe dodatku %1?") : T("Remove all language versions of %1?")).arg(id),
                                       QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
                 studio::mods::uninstall(root->text(), id);
         }
     });
-    action(T("Split old pack…"), [=] {
+    action((pl ? QStringLiteral("Podziel starą paczkę…") : T("Split old pack…")), [=] {
         const auto path = QFileDialog::getOpenFileName(dialog, "Studio", {}, "EDAT (*.edat)");
         if (path.isEmpty()) return;
         const auto out = QFileDialog::getExistingDirectory(dialog, T("Choose an empty export folder"));
@@ -4783,6 +4946,8 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 QImage MainWindow::capture() {
+    if (visibleDialog && QCoreApplication::arguments().contains("--show-mods"))
+        return visibleDialog->grab().toImage();
     QImage image = grab().toImage();
     if (visibleDialog && visibleDialog->isVisible()) {
         QPainter p(&image);

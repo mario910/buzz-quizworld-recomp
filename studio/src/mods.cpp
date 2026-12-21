@@ -11,6 +11,7 @@
 #include <QDirIterator>
 #include <QJsonDocument>
 #include <QLockFile>
+#include <QCryptographicHash>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
@@ -435,6 +436,10 @@ void publish(const QString &base, const Mod &mod) {
                       "\n" + mod.deps.join(',').toLatin1() + "\n";
     for (auto it = mod.minimums.cbegin(); it != mod.minimums.cend(); ++it)
         info += "@min " + it.key().toLatin1() + " " + it.value().toLatin1() + "\n";
+    for (const auto &key : {"description", "descriptionPl"}) {
+        const auto text = mod.data[key].toString().simplified().left(120);
+        if (!text.isEmpty()) info += "@" + QByteArray(key) + " " + field(text) + "\n";
+    }
     QSet<QString> keys;
     for (auto v : mod.data["menu"].toArray()) {
         auto item = v.toObject();
@@ -795,18 +800,78 @@ void installClassic(const QString &runtime) {
     install(runtime, path);
 }
 
-void ensureClassicLocked(const QString &runtime) {
-    const auto base = dir(runtime);
+QString githubRepository(QString input) {
+    static const QRegularExpression pattern(
+        R"(\A(?:https://github\.com/)?([a-z0-9][a-z0-9-]{0,38}/[a-z0-9_][a-z0-9_.-]{0,99}?)(?:\.git)?(?:/releases(?:/latest)?)?/?\z)",
+        QRegularExpression::CaseInsensitiveOption);
+    return pattern.match(input.trimmed()).captured(1);
+}
+
+QJsonArray releaseAssets(const QString &repository, const QJsonObject &release) {
+    QJsonArray result;
+    if (repository.isEmpty() || githubRepository(repository) != repository) return result;
+    const auto prefix = "https://github.com/" + repository + "/releases/download/";
+    for (const auto &v : release["assets"].toArray()) {
+        auto asset = v.toObject();
+        if (asset["name"].toString().endsWith(".buzzmod", Qt::CaseInsensitive) &&
+            asset["browser_download_url"].toString().startsWith(prefix, Qt::CaseInsensitive))
+            result.append(asset);
+    }
+    return result;
+}
+
+bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes) {
+    const auto digest = asset["digest"].toString();
+    return !bytes.isEmpty() && bytes.size() == asset["size"].toInteger() &&
+           (digest.isEmpty() || digest == "sha256:" + QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+}
+
+QJsonObject inspect(const QString &path) {
+    return Mod(path).data;
+}
+
+QString officialVersion() {
+    QFile f(":/classic/manifest.json");
+    require(f.open(QIODevice::ReadOnly), "missing Classic Rounds manifest");
+    return QJsonDocument::fromJson(f.readAll()).object()["version"].toString();
+}
+
+// Never reinstall a removed library, downgrade a newer one or reset user settings.
+static bool updateLibrary(const QString &base, bool required) {
     const auto folder = base + "/" + expansion;
-    require(!QFileInfo::exists(folder + "/disabled"), "Enable Classic Rounds in Mods first");
-    if (QFileInfo::exists(folder + "/info") && QFileInfo(folder + "/rounds.lua").size() > 0 &&
-        QFileInfo(folder + "/scene.txt").size() > 0)
-        return;
+    QFile info(folder + "/info");
+    if (info.open(QIODevice::ReadOnly)) {
+        info.readLine();
+        const auto installed = info.readLine().trimmed().toStdString();
+        const auto bundled = officialVersion().toStdString();
+        if (buzz_mods::versionAtLeast(installed, bundled) &&
+            (!buzz_mods::versionAtLeast(bundled, installed) ||
+             (QFileInfo(folder + "/rounds.lua").size() > 0 && QFileInfo(folder + "/scene.txt").size() > 0)))
+            return false;
+        info.close();
+    } else if (!required) {
+        return false;
+    }
     QTemporaryDir tmp;
     require(tmp.isValid(), "temporary directory");
     const auto path = tmp.filePath("ClassicRounds.buzzmod");
     exportClassic(path);
     installOne(base, path);
+    return true;
+}
+
+bool updateOfficial(const QString &runtime) {
+    const auto base = dir(runtime);
+    QLockFile lock(runtime + "/.question-studio-install.lock");
+    require(lock.tryLock(0), "installation busy");
+    return updateLibrary(base, false);
+}
+
+void ensureClassicLocked(const QString &runtime) {
+    const auto base = dir(runtime);
+    const auto folder = base + "/" + expansion;
+    require(!QFileInfo::exists(folder + "/disabled"), "Enable Classic Rounds in Mods first");
+    updateLibrary(base, true);
 }
 
 QString installGlobeAudio(const QString &runtime, const QString &disc) {
@@ -861,7 +926,7 @@ QString installGlobeAudio(const QString &runtime, const QString &disc) {
     const auto path = tmp.filePath("globetrotter.buzzmod");
     ArchiveWriter writer(path);
     writer.add("travel.bin", bank);
-    const auto summary = QString("Globetrotter • %1 ♫ • %2 VO (%3)").arg(anthems).arg(lines).arg(languages.join(", "));
+    const auto summary = QString("Globetrotter • %1 audio • %2 VO (%3)").arg(anthems).arg(lines).arg(languages.join(", "));
     writer.add("manifest.json", json({{"apiVersion",1},{"id",globeId},{"version","1.0.0"},
                                      {"language","all"},{"name",summary}}));
     writer.commit();

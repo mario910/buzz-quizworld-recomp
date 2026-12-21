@@ -38,7 +38,7 @@ int main() {
         MenuModel plain(false);plain.set_tab(MenuTab::graphics);check(plain.option_rows()==3&&plain.setting_row(3)==row_save);
         MenuModel menu(true);check(!menu.open());menu.navigate(MenuAction::toggle);check(menu.open());
         check(menu.tab()==MenuTab::general&&menu.tabs_focused());
-        menu.navigate(buzzer_menu_action(2));check(menu.tab()==MenuTab::phones); // yellow wraps back
+        menu.navigate(buzzer_menu_action(2));check(menu.tab()==MenuTab::mods); // yellow wraps back
         menu.navigate(buzzer_menu_action(4));check(menu.tab()==MenuTab::general); // green wraps forward
         menu.navigate(buzzer_menu_action(1));check(!menu.tabs_focused()&&menu.selection()==0);
         menu.navigate(buzzer_menu_action(16));check(menu.tabs_focused()); // blue above first option
@@ -76,6 +76,16 @@ int main() {
             mobile.show(MenuPage::controllers);check(mobile.option_rows()==5);
             mobile.show(MenuPage::quit_confirm);check(mobile.rows()==3);
         }
+        MenuModel mods(true);
+        mods.navigate(MenuAction::toggle);
+        mods.set_mod_rows(14);
+        mods.set_tab(MenuTab::mods);
+        mods.navigate(MenuAction::accept);
+        for(int i=0;i<14;++i){
+            check(mods.page()==MenuPage::mods&&mods.selection()==i&&mods.setting_row(i)==-1);
+            mods.navigate(MenuAction::down);
+        }
+        check(mods.setting_row(mods.selection())==row_save);
         MenuModel trophies(true,15);
         trophies.navigate(MenuAction::toggle);
         trophies.navigate(MenuAction::left);

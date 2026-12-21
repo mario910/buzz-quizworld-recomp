@@ -11,6 +11,12 @@ QString split(const QString &source, const QString &out, const QString &content,
               const QStringList &extra = {}, bool narrated = false);
 QJsonArray list(const QString &runtime);
 void exportClassic(const QString &path);
+QString officialVersion();
+QString githubRepository(QString input);
+QJsonArray releaseAssets(const QString &repository, const QJsonObject &release);
+bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes);
+QJsonObject inspect(const QString &path);
+bool updateOfficial(const QString &runtime);
 void installClassic(const QString &runtime);
 // Called by the pack installer while holding its runtime lock.
 void ensureClassicLocked(const QString &runtime);

@@ -2357,6 +2357,25 @@ class BuilderTest final : public QObject {
         QCOMPARE(studio::mediaLanguageRank("fr", "POL"), 0);
         QCOMPARE(classicTitle("TopRank", "BRA"), classicTitle("TopRank", "pt-BR"));
     }
+    void modReleaseSources() {
+        using studio::mods::githubRepository;
+        QCOMPARE(githubRepository("https://github.com/Test/rounds/releases/latest"), "Test/rounds");
+        QCOMPARE(githubRepository("user/repo.git"), "user/repo");
+        QVERIFY(githubRepository("https://github.com.example.org/user/repo").isEmpty());
+        QVERIFY(githubRepository("https://github.com/user/repo?file=x").isEmpty());
+        QVERIFY(githubRepository("../repo").isEmpty());
+        QJsonObject asset{{"name", "rounds.buzzmod"}, {"size", 3},
+                          {"browser_download_url", "https://github.com/test/mod/releases/download/v1/rounds.buzzmod"}};
+        const QJsonObject release{{"assets", QJsonArray{asset, QJsonObject{{"name", "source.zip"}}}}};
+        QCOMPARE(studio::mods::releaseAssets("test/mod", release).size(), 1);
+        QVERIFY(studio::mods::releaseAssets("other/mod", release).isEmpty());
+        QVERIFY(studio::mods::verifyDownload(asset, "abc"));
+        QVERIFY(!studio::mods::verifyDownload(asset, "ab"));
+        asset["digest"] = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        QVERIFY(studio::mods::verifyDownload(asset, "abc"));
+        QVERIFY(!studio::mods::verifyDownload(asset, "bad"));
+    }
+
     void independentMods() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
@@ -2394,10 +2413,31 @@ class BuilderTest final : public QObject {
         QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/effects.bin").size() > 0);
         studio::mods::enable(runtime, expansion, false);
         QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        const auto folderPath = runtime + "/mods/" + expansion;
+        QFile prefs(folderPath + "/setting-voice");
+        QVERIFY(prefs.open(QIODevice::WriteOnly));
+        prefs.write("0");
+        prefs.close();
+        QFile info(folderPath + "/info");
+        auto setVersion = [&](const QByteArray &v) {
+            QVERIFY(info.open(QIODevice::WriteOnly));
+            info.write("Classic Rounds\n" + v + "\n\n");
+            info.close();
+        };
+        setVersion("99.0.0");
+        QVERIFY(!studio::mods::updateOfficial(runtime));
+        setVersion("1.0.0");
+        QVERIFY(studio::mods::updateOfficial(runtime));
+        QVERIFY(!studio::mods::updateOfficial(runtime));
+        QVERIFY(prefs.open(QIODevice::ReadOnly));
+        QCOMPARE(prefs.readAll(), QByteArray("0"));
+        prefs.close();
+        QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
         studio::mods::installClassic(runtime);
         QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
         studio::mods::enable(runtime, expansion, true);
         studio::mods::uninstall(runtime, expansion);
+        QVERIFY(!studio::mods::updateOfficial(runtime));
         QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/rounds.lua"));
         QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/rounds.adpcm"));
         QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/scene.txt"));

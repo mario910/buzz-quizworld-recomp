@@ -51,6 +51,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #include <imgui_impl_sdl2.h>
 #endif
 #include <imgui.h>
+#include "pc_mod_manager.h"
 #include "round_caption.h"
 #include "mod_catalog.h"
 #include "round_caption_mesh.h"
@@ -344,6 +345,7 @@ void toggle_studio_effect(buzz::StudioEffect effect) {
     preferences.studio_effects=preferences.studio_effects.value_or(buzz::default_studio_effects()) ^ effect;
     apply_live();
 }
+void mod_action(int row);
 void act(buzz_pc::MenuAction action) {
     using buzz_pc::MenuAction;using buzz_pc::MenuPage;
     if(action==MenuAction::toggle||action==MenuAction::back||action==MenuAction::up||action==MenuAction::down){navigate(action);return;}
@@ -359,6 +361,7 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==buzz_pc::row_quit)menu.show(MenuPage::quit_confirm);
         return;
     }
+    if(menu.page()==MenuPage::mods){if(accept)mod_action(row);return;}
     if(menu.page()==MenuPage::trophies)return;
     if(menu.page()==MenuPage::quit_confirm) {
         if(!accept)return;
@@ -922,38 +925,103 @@ void draw_trophy_toast(const buzz_trophies::Trophy& trophy,uint64_t remaining) {
     draw->AddText(font,title_size,ImVec2(low.x+70*ui,low.y+35*ui),color(251,248,255),trophy.title);
 }
 #endif
-void draw_addons(float ui, ImVec2 p, float width){
-    if(buzz_mods::catalog.empty())return;
-    static std::string error;
-    ImGui::SetCursorScreenPos(ImVec2(p.x+width-148*ui,p.y+12*ui));
-    if(ImGui::Button("ADD-ONS",ImVec2(130*ui,38*ui)))ImGui::OpenPopup("Add-ons");
-    ImGui::SetNextWindowSizeConstraints(ImVec2(360*ui,0),ImVec2(650*ui,500*ui));
-    if(!ImGui::BeginPopup("Add-ons"))return;
-    ImGui::TextDisabled("Changes apply on restart");
-    if(ImGui::TreeNode("Load order and declared changes")){
-        int index=0;
-        for(const auto& id:buzz_mods::order){
-            const auto& mod=buzz_mods::catalog.at(id);
-            ImGui::TextWrapped("%d. %s (priority %d)",++index,id.c_str(),mod.priority);
-            if(!mod.event.empty())ImGui::BulletText("Event %s",mod.event.c_str());
-            for(const auto& hook:mod.hooks)ImGui::BulletText("%s",hook.c_str());
-            for(const auto& patch:mod.patches)
-                ImGui::TextWrapped("%s %s / %s",patch.op.c_str(),patch.archive.c_str(),patch.target.c_str());
-        }
-        ImGui::TreePop();
+const char* mod_text(const char* en,const char* pl){return buzz_pc::polishMods()?pl:en;}
+bool mod_details=false;
+int mod_row_count(){
+    int rows=3; // local file, GitHub, load order
+    for(const auto& [id,mod]:buzz_mods::catalog)rows+=1+int(mod.settings.size());
+    return rows;
+}
+void mod_action(int row){
+    if(row<2){
+        status=buzz_pc::openModManager(row==0?"file":"github")?
+            mod_text("Restart after installing mods.","Po instalacji uruchom grę ponownie."):
+            mod_text("Open Mods in BuzzSetup.","Otwórz Mody w BuzzSetup.");
+        return;
     }
+    row-=2;
+    for(const auto& [id,mod]:buzz_mods::catalog){
+        auto root=buzz_mods::folder(id);
+        const auto count=int(mod.settings.size());
+        if(row<=count){
+            std::error_code ec;
+            bool ok=true;
+            if(row==0){
+                auto file=root/"disabled";
+                if(std::filesystem::exists(file,ec))ok=std::filesystem::remove(file,ec);
+                else if(!ec)ok=bool(std::ofstream(file)<<"1");
+            }else{
+                const auto& opt=mod.settings[row-1];
+                auto file=root/("setting-"+opt.key);
+                std::ifstream f(file);
+                const bool value=f?f.get()=='1':opt.value;
+                f.close();
+                ok=bool(std::ofstream(file)<<int(!value));
+            }
+            status=ok&&!ec?mod_text("Saved. Restart to apply.","Zapisano. Uruchom grę ponownie."):
+                mod_text("Cannot save mod settings.","Nie można zapisać ustawień moda.");
+            return;
+        }
+        row-=count+1;
+    }
+    mod_details=!mod_details;
+}
+void draw_mods(float ui,bool scroll){
+    static std::string error;
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled,ImVec4(.72f,.72f,.85f,1));
+    int row=0;
+    auto button=[&](const std::string& label,float width,bool enabled=false){
+        bool selected=!menu.tabs_focused()&&menu.selection()==row;
+        ImGui::PushID(row);
+        ImGui::PushStyleColor(ImGuiCol_Button,selected?ImVec4(.46f,.17f,.82f,1):
+            enabled?ImVec4(.05f,.36f,.32f,1):ImVec4(.15f,.16f,.29f,1));
+        if(tap(label.c_str(),ImVec2(width,36*ui))){menu.select(row);mod_action(row);}
+        if(selected&&scroll)ImGui::SetScrollHereY(.5f);
+        ImGui::PopStyleColor();
+        ImGui::PopID();
+        ++row;
+    };
+    float half=(ImGui::GetContentRegionAvail().x-ImGui::GetStyle().ItemSpacing.x)*.5f;
+    button(mod_text("+ Install .buzzmod","+ Zainstaluj .buzzmod"),half);
+    ImGui::SameLine();
+    button(mod_text("GitHub / Manage mods","GitHub / Zarządzaj modami"),half);
+    ImGui::TextDisabled("%s",mod_text("Changes apply on restart","Zmiany będą widoczne po ponownym uruchomieniu gry"));
+    if(buzz_mods::catalog.empty())ImGui::TextWrapped("%s",mod_text("No mods installed.","Brak zainstalowanych modów."));
     for(const auto& [id,mod]:buzz_mods::catalog){
         ImGui::PushID(id.c_str());
         const auto root=buzz_mods::folder(id);
         std::error_code ec;
-        bool enabled=!std::filesystem::exists(root/"disabled",ec);
-        if(ImGui::Checkbox(mod.name.c_str(),&enabled)){
-            if(enabled)std::filesystem::remove(root/"disabled",ec);
-            else if(!(std::ofstream(root/"disabled")<<"1"))error="Could not disable "+id;
-            if(ec)error=ec.message();
+        const bool enabled=!std::filesystem::exists(root/"disabled",ec);
+        auto p=ImGui::GetCursorScreenPos();
+        auto* draw=ImGui::GetWindowDrawList();
+        const float w=ImGui::GetContentRegionAvail().x;
+        draw->AddRectFilled(p,{p.x+w,p.y+58*ui},IM_COL32(37,34,76,255),8*ui);
+        const auto accent=mod.active?IM_COL32(78,225,199,255):IM_COL32(186,159,230,255);
+        for(int i=0;i<4;i++){
+            float x=p.x+(14+16*(i%2))*ui,y=p.y+(14+16*(i/2))*ui;
+            draw->AddRectFilled({x,y},{x+12*ui,y+12*ui},i==3?IM_COL32(175,106,255,255):accent,3*ui);
         }
-        ImGui::TextDisabled("%s   %s   %s",id.c_str(),mod.version.c_str(),mod.active?"active":"inactive");
+        ImGui::SetCursorScreenPos({p.x+56*ui,p.y+6*ui});
+        std::string nameText=mod.name;
+        if(auto pos=nameText.find("♫");pos!=std::string::npos)nameText.replace(pos,3,"audio");
+        draw->PushClipRect(p,{p.x+w-138*ui,p.y+58*ui},true);
+        ImGui::Text("%s   v%s",nameText.c_str(),mod.version.c_str());
+        ImGui::SetCursorScreenPos({p.x+56*ui,p.y+30*ui});
+        ImGui::TextDisabled("%s   /   %s",id.c_str(),mod.active?mod_text("Active","Aktywny"):mod_text("Inactive","Nieaktywny"));
+        draw->PopClipRect();
+        ImGui::SetCursorScreenPos({p.x+w-133*ui,p.y+11*ui});
+        button(enabled?mod_text("On","Włączony"):mod_text("Off","Wyłączony"),122*ui,enabled);
+        ImGui::SetCursorScreenPos({p.x,p.y+62*ui});
+        const auto& desc=buzz_pc::polishMods()&&!mod.descriptionPl.empty()?mod.descriptionPl:mod.description;
+        if(!desc.empty())ImGui::TextWrapped("%s",desc.c_str());
         if(!mod.reason.empty())ImGui::TextWrapped("%s",mod.reason.c_str());
+        if(!std::filesystem::exists(root/"info",ec))ImGui::TextDisabled("%s",mod_text("Removed. Restart required.","Usunięto. Uruchom grę ponownie."));
+        else{
+            std::ifstream live(root/"info");
+            std::string name,version;
+            if(std::getline(live,name)&&std::getline(live,version)&&version!=mod.version)
+                ImGui::TextColored({1,.8f,.25f,1},"%s %s",mod_text("Restart for version","Po restarcie wersja"),version.c_str());
+        }
         if(mod.active) for(const auto& [key,label]:mod.stateLabels){
             if(label.empty())continue;
             const auto state=buzz_mods::stateChoice(id,key);
@@ -969,19 +1037,29 @@ void draw_addons(float ui, ImVec2 p, float width){
             ImGui::PopID();
         }
         for(const auto& opt:mod.settings){
-            auto path=root/("setting-"+opt.key);
-            bool value=opt.value;
-            std::ifstream f(path);
-            if(f)value=f.get()=='1';
+            std::ifstream f(root/("setting-"+opt.key));
+            bool value=f?f.get()=='1':opt.value;
             f.close();
-            if(ImGui::Checkbox(opt.label.c_str(),&value) && !(std::ofstream(path)<<int(value)))
-                error="Could not save "+opt.key;
+            std::string label=opt.label=="Host commentary"?mod_text("Host commentary","Komentarze prowadzącego"):opt.label;
+            button(label+(value?mod_text("   /   On","   /   Tak"):mod_text("   /   Off","   /   Nie")),-1,value);
         }
         ImGui::Separator();
         ImGui::PopID();
     }
-    ImGui::TextUnformatted(error.c_str());
-    ImGui::EndPopup();
+    button(mod_text("Load order and changes","Kolejność ładowania i zmiany"),-1,mod_details);
+    if(mod_details){
+        int index=0;
+        for(const auto& id:buzz_mods::order){
+            const auto& mod=buzz_mods::catalog.at(id);
+            ImGui::TextWrapped("%d. %s (priority %d)",++index,id.c_str(),mod.priority);
+            if(!mod.event.empty())ImGui::BulletText("Event %s",mod.event.c_str());
+            for(const auto& hook:mod.hooks)ImGui::BulletText("%s",hook.c_str());
+            for(const auto& patch:mod.patches)
+                ImGui::TextWrapped("%s %s / %s",patch.op.c_str(),patch.archive.c_str(),patch.target.c_str());
+        }
+    }
+    if(!error.empty())ImGui::TextUnformatted(error.c_str());
+    ImGui::PopStyleColor();
 }
 void draw_menu() {
     auto& io=ImGui::GetIO();auto size=io.DisplaySize;
@@ -1001,8 +1079,9 @@ void draw_menu() {
     const bool phones=menu.page()==buzz_pc::MenuPage::phones;
     if(menu.tab()==buzz_pc::MenuTab::phones)phone_status=buzz_phone::host().status();
     ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+(header-ImGui::GetFontSize())*.5f));
-    ImGui::TextUnformatted(menu.page()==buzz_pc::MenuPage::trophies?"BUZZ!  /  TROPHIES":mobile_ui?"BUZZ!  /  SETTINGS":"BUZZ!  /  PC SETTINGS");
-    draw_addons(ui,p,available.x);
+    const bool plMods=menu.page()==buzz_pc::MenuPage::mods&&buzz_pc::polishMods();
+    ImGui::TextUnformatted(plMods?"BUZZ!  /  MODY":menu.page()==buzz_pc::MenuPage::trophies?"BUZZ!  /  TROPHIES":mobile_ui?"BUZZ!  /  SETTINGS":"BUZZ!  /  PC SETTINGS");
+    menu.set_mod_rows(mod_row_count());
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+header+14*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
     // handset navigation. No ImGui tab-bar focus or keyboard-only shortcuts.
@@ -1013,7 +1092,8 @@ void draw_menu() {
         const bool active=int(menu.tab())==tab;
         ImGui::PushStyleColor(ImGuiCol_Button,active?ImVec4(.48f,.12f,.86f,1):ImVec4(.12f,.13f,.24f,1));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize,active&&menu.tabs_focused()?2*ui:0);
-        if(tap(buzz_pc::menu_tab_names[tab],ImVec2(tab_width,std::max(38*ui,touch)))&&binding_button<0){menu.set_tab(buzz_pc::MenuTab(tab));status.clear();}
+        static constexpr const char* plTabs[]={"Ogólne","Ekran","Grafika","Sterowanie","Telefony","Mody","Trofea"};
+        if(tap(plMods?plTabs[tab]:tab==int(buzz_pc::MenuTab::mods)?mod_text("Mods","Mody"):buzz_pc::menu_tab_names[tab],ImVec2(tab_width,std::max(38*ui,touch)))&&binding_button<0){menu.set_tab(buzz_pc::MenuTab(tab));status.clear();}
         ImGui::PopStyleVar();ImGui::PopStyleColor();if(tab+1<tab_count)ImGui::SameLine();
     }
     ImGui::PopStyleVar();
@@ -1061,7 +1141,8 @@ void draw_menu() {
     if(trophies)draw_trophy_rows(earned,ui,scroll_selection);
     else
 #endif
-    {
+    if(menu.page()==buzz_pc::MenuPage::mods)draw_mods(ui,scroll_selection);
+    else {
     const int rows=menu.option_rows();
     // Touch rows keep the platform's minimum target and scroll instead.
     const float row_height=mobile_ui?std::max(touch,ImGui::GetFontSize()+8*ui):
@@ -1100,7 +1181,8 @@ void draw_menu() {
         for(int i=0;i<3;++i){
             const bool selected=!menu.tabs_focused()&&menu.selection()==first+i;
             ImGui::PushStyleColor(ImGuiCol_Button,selected?ImVec4(.48f,.12f,.86f,1):ImVec4(.12f,.13f,.24f,1));
-            const auto label=row_label(first+i);
+            static constexpr const char* plFooter[]={"ZAPISZ USTAWIENIA","WRÓĆ DO GRY","ZAKOŃCZ / RESTART…"};
+            const auto label=plMods?std::string(plFooter[i]):row_label(first+i);
             const auto page_before=menu.page();
             if(tap(label.c_str(),ImVec2(button_width,std::max(40*ui,touch)))){menu.select(first+i);act(buzz_pc::MenuAction::accept);}
             ImGui::PopStyleColor();
@@ -1109,15 +1191,21 @@ void draw_menu() {
         }
     }
     if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
+    else if(plMods)ImGui::TextDisabled("%s",pause_guest&&host_pause?"Gra jest wstrzymana.":"Gra działa w tle.");
     else if(phones&&!phone_status.error.empty())ImGui::TextWrapped("%s",phone_status.error.c_str());
     else ImGui::TextDisabled(pause_guest&&host_pause?"The game is paused while this menu is open.":"Game continues running while this menu is open.");
     // Wrapped: system fonts differ in width (Segoe UI, Noto Sans, DejaVu Sans).
     if(mobile_ui){ImGui::End();ImGui::PopStyleColor();return;} // touch and the device's pad need no key legend
     ImGui::PushStyleColor(ImGuiCol_Text,ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    if(plMods){
+        ImGui::TextWrapped("Niebieski / pomarańczowy: góra i dół    Czerwony: wybierz");
+        ImGui::TextWrapped("Strzałki lub krzyżak: nawigacja    Esc / Start: wróć do gry");
+    }else{
     ImGui::TextWrapped("%s",menu.tabs_focused()?"Tabs: YELLOW / GREEN = previous / next   RED = enter":
         menu.page()==buzz_pc::MenuPage::trophies?"Trophies: BLUE / ORANGE = browse":
         "Buzz: BLUE / ORANGE = up / down   YELLOW / GREEN = adjust   RED = select");
     ImGui::TextWrapped("BLUE above first option: tabs   Arrows / D-pad also work   ESC / START: resume");
+    }
     ImGui::PopStyleColor();
     ImGui::End();ImGui::PopStyleColor();
 }
@@ -1242,6 +1330,7 @@ void test_actions() {
             press(3,8);press(0);verify(menu.page()==buzz_pc::MenuPage::phones,"Phones-back");press(4);++test_stage;
         }
         if(test_stage==5&&elapsed>=8500){
+            press(2);verify(menu.page()==buzz_pc::MenuPage::mods,"Mods");
             if(trophy_count){press(2);verify(menu.page()==buzz_pc::MenuPage::trophies,"Trophies");}
             press(2);press(0);press(4,1,1);verify(menu.tab()==buzz_pc::MenuTab::general&&menu.tabs_focused(),"Player-2-keys");press(0);++test_stage;
         }
@@ -1277,6 +1366,15 @@ void test_actions() {
         return;
     }
     if(pause_test) {
+        if(std::string(getenv("BUZZ_PC_MENU_TEST"))=="mods"){
+            if(test_stage==0){
+                navigate(buzz_pc::MenuAction::toggle);
+                menu.set_tab(buzz_pc::MenuTab::mods);
+                menu.enter_options();
+                ++test_stage;
+            }
+            return;
+        }
         // Hold the menu over gameplay: the game should pause behind it.
         if(test_stage==0){navigate(buzz_pc::MenuAction::toggle);++test_stage;}
         if(test_stage==1&&elapsed>=8000){key_down(27,false);++test_stage;fprintf(stderr,"[pc-menu] test: pause hold completed\n");}
@@ -1401,6 +1499,7 @@ void buzz_pc_overlay_register(){
     performance_test=test&&std::string(test)=="performance";
     tabs_test=test&&std::string(test)=="tabs";
     test_mode=test&&(std::string(test)=="1"||std::string(test)=="pause"||frame_limit_test||performance_test||tabs_test);pause_test=test_mode&&std::string(test)=="pause";
+    if(test&&std::string(test)=="mods")test_mode=pause_test=true;
     if(const char* delay=getenv("BUZZ_PC_MENU_TEST_DELAY_MS"))test_delay_ms=strtoull(delay,nullptr,10);
 #ifdef __APPLE__
     const ps3_host_overlay_hooks hooks{nullptr,menu_ui_enabled?draw:nullptr,shutdown};

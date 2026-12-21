@@ -50,6 +50,31 @@ class UiTest final : public QObject {
         QCoreApplication::setApplicationName("UiTests");
         QStandardPaths::setTestModeEnabled(true);
     }
+    void manageModsFromStudio() {
+        QTemporaryDir tmp;
+        QVERIFY(QDir(tmp.path()).mkpath("dev_hdd0"));
+        Localization locale(nullptr, "pl");
+        StudioController controller(nullptr, "pl");
+        MainWindow window(controller, locale);
+        window.openMods();
+        auto *runtime = find<QLineEdit>(window, "modsRuntime");
+        auto *list = find<QListWidget>(window, "installedMods");
+        auto *repo = find<QComboBox>(window, "modRepository");
+        auto *check = find<QPushButton>(window, "checkModRelease");
+        auto *download = find<QPushButton>(window, "downloadMod");
+        auto *install = find<QPushButton>(window, "installClassicRounds");
+        QVERIFY(runtime && list && repo && check && download && install);
+        QVERIFY(find<QPushButton>(window, "installModFile"));
+        runtime->setText(tmp.path());
+        QCOMPARE(list->count(), 0);
+        install->click();
+        QCOMPARE(list->count(), 1);
+        QVERIFY(list->currentItem()->text().contains("Classic Rounds"));
+        repo->setEditText("https://example.org/not/github");
+        check->click();
+        QVERIFY(!download->isEnabled());
+        QVERIFY(find<QLabel>(window, "modsStatus")->text().contains("github.com"));
+    }
     void quizTvMessagesShipInEveryInterfaceLanguage() {
         for (const auto &language : Localization::languages()) {
             if (language.first == "pl")

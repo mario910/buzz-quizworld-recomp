@@ -183,8 +183,10 @@ requires two buzzer receivers (set the input configuration to eight players).
 You can write your own questions without owning another Buzz! game.
 Classic Rounds 1.1.0 animates the Globetrotter globe, flags and skippable
 flights in Lua using the [scene and audio API](docs/mods.md#scenes-and-audio-api-3).
-Update the game and reinstall Classic Rounds under **Mods** in the matching
-Question Studio before using an existing installation. Question Studio
+BuzzSetup updates an installed Classic Rounds from its bundled Question Studio
+when updating the game or starting it with **Play**. Disabled mods stay disabled.
+Use **Esc → Mods** for settings and **GitHub / Manage mods** to install or
+remove packages. See [mod installation and updates](docs/mods.md#install-and-play). Question Studio
 can [import optional travel audio](docs/question-packs.md#globetrotter-travel-audio)
 from your own Mega Quiz PS2 disc image.
 [Authoring guide](docs/question-studio.md#classic-rounds) ·
@@ -202,7 +204,7 @@ pack → Voices and media** to replace the announcements with locally generated
 narration or import supported original media from a disc you own.
 
 Install trusted `.buzzmod` add-ons through **Mods** in BuzzSetup or Question
-Studio. Use **ADD-ONS** in the game's PC menu to change settings, then restart.
+Studio. Use **Mods** in the game's PC menu to change settings, then restart.
 Mods can run Lua scripts. Keep imported game files and voice samples local.
 [Mod installation and authoring](docs/mods.md)
 

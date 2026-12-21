@@ -8,7 +8,16 @@ Install a trusted .buzzmod file or a folder containing manifest.json. Install
 dependencies first. Lua runs inside the game and has access to its script
 bindings. There is no separate sandbox for mod code.
 
-The game reads the installed catalog on startup. Open **ADD-ONS** in the PC
+The desktop **Mods** tab opens the same manager for local files and GitHub.
+Paste a public GitHub repository URL or owner/repository, select **Check GitHub
+release**, choose a .buzzmod file from the latest stable release and download it.
+Review the source, ID, version and destination before installing. The manager
+remembers repositories and checks the download size (up to 256 MiB) and SHA-256
+when GitHub provides it. Community downloads require an explicit install.
+The official repository is prefilled. Releases built with this workflow include
+ClassicRounds.buzzmod. Older releases may have no mod assets.
+
+The game reads the installed catalog on startup. Open **Mods** in the PC
 menu to change enabled mods and their options. Restart after changes.
 Activation and menu settings apply to every language variant of an ID.
 A disabled or missing dependency deactivates dependent mods and hides dependent packs. Launch with the
@@ -45,8 +54,10 @@ Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
 nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
 Version 1.1.0 draws the globe, routes, plane and markers from Lua and ships
 its own sound effects. The host provides input, native UI, texture upload,
-scene primitives and audio mixing. Upgrade the game and Studio together,
-then reinstall Classic Rounds in **Mods** to refresh the runtime index. Question packs carry localized titles, data,
+scene primitives and audio mixing. BuzzSetup upgrades Classic Rounds when you update the game or use Play.
+The offline command is `BuzzQuestionStudio --mods update-official --runtime runtime`.
+It preserves disabled flags and menu options, skips newer versions and leaves
+uninstalled mods alone. Question packs carry localized titles, data,
 plan registration and small launchers. No other game is required.
 
 BuzzSetup offers to install the expansion on first preparation. Studio can
@@ -413,7 +424,7 @@ Reinstall older Double Points packages to publish this requirement.
 Among ready mods the smallest priority runs first, then the original dependency traversal order. Each phase
 uses this order. The first around callback is outermost. Cycles, mods
 blocked by cycles and competing replacements of one target are disabled
-at startup. Required dependents are disabled transitively. ADD-ONS shows
+at startup. Required dependents are disabled transitively. Mods shows
 active order, declared targets, patch operations and reasons for blocks.
 A declaration does not mean the current round has loaded that target.
 API 2 event arbitration still uses the first successfully registered provider.
@@ -448,7 +459,7 @@ token (letters, digits, dot, underscore or dash, up to 60 bytes) under the
 installed mod folder. It emits frontend.save with key and value for that
 package after a successful script write. Buzz.matches(key,value) compares
 against disk. Buzz.choice(key,value) registers an available token for this
-session. Labeled keys expose a dropdown and reset in desktop ADD-ONS.
+session. Labeled keys expose a dropdown and reset in desktop Mods.
 Menu edits take effect on restart. State survives updates and uninstall,
 as do menu preferences. Only install trusted scripts. BUZZ_NO_MODS=1
 disables all frontend extensions.
@@ -466,7 +477,7 @@ connected receivers at boot, before players join.
 Install examples/mods/remember-language separately. On a disc with a
 language picker, confirm the first language in the game. The mod stores
 its data code, not the position of its flag. On Windows press Escape and
-open ADD-ONS. Game language lists the current disc's codes. Select another
+open Mods. Game language lists the current disc's codes. Select another
 code to use after restarting, or select Ask on next launch to clear it.
 Always ask on startup forces the original picker every time. Missing codes
 fall back to the original picker. Editions without a picker keep their native

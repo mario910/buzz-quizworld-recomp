@@ -39,7 +39,7 @@ struct Mod {
   std::vector<std::string> after, hooks;
   std::string event;
   int priority = 0;
-  std::string name, version, reason;
+  std::string name, version, reason, description, descriptionPl;
   std::vector<std::string> deps;
   std::map<std::string, std::string> minimums;
   std::vector<Setting> settings;
@@ -184,6 +184,8 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.rfind("@descriptionPl ", 0) == 0) { m.descriptionPl=row.substr(15); continue; }
+      if (row.rfind("@description ", 0) == 0) { m.description=row.substr(13); continue; }
       if (row == "@default-library") { m.legacyDefault=true; continue; }
       if (row.compare(0,5,"@pin ")==0) { m.pinned.insert(row.substr(5)); continue; }
       if (row.compare(0,6,"@type ")==0 || row.compare(0,6,"@disc ")==0 || row.compare(0,5,"@cue ")==0){

@@ -393,7 +393,7 @@ class Wizard final : public QWidget {
         QStringList args;
         if (viaAppImage)
             args << "--studio";
-        if (mods) args << "--show-mods";
+        if (mods) args << "--show-mods" << "--ui-language" << language.currentData().toString();
         if (!viaAppImage && QFileInfo(gameExe()).isFile())
             args << "--game-dir" << QDir::toNativeSeparators(gameDir());
         studio.setArguments(args);
@@ -443,6 +443,39 @@ class Wizard final : public QWidget {
                (!installUpdate.isChecked() || hasUpdateFile());
     }
 
+    void launchPreparedGame() {
+        QProcess gameProcess;
+        configureWindowsChild(gameProcess, true);
+        auto env = gameProcess.processEnvironment();
+        if (env.isEmpty()) env = QProcessEnvironment::systemEnvironment();
+        const auto image = qEnvironmentVariable("APPIMAGE");
+        env.insert("BUZZ_MOD_STUDIO", linuxHost && !image.isEmpty() ? image : questionStudioExe());
+        if (linuxHost && !image.isEmpty()) env.insert("BUZZ_MOD_APPIMAGE", "1");
+        env.insert("BUZZ_MOD_LANGUAGE", language.currentData().toString());
+        gameProcess.setProcessEnvironment(env);
+        gameProcess.setProgram(gameExe());
+        gameProcess.setWorkingDirectory(gameDir());
+        if (gameProcess.startDetached()) {
+            play->setEnabled(false);
+            close();
+            return;
+        }
+        guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
+        log.appendPlainText(T("Could not start the prepared game."));
+        details.setChecked(true);
+    }
+
+    void updateOfficialMods(bool launch) {
+        const auto runtime = QDir(gameDir()).filePath("runtime");
+        const auto studio = questionStudioExe();
+        if (studio.isEmpty() || !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/info")) {
+            if (launch) launchPreparedGame();
+            return;
+        }
+        if (launch) afterSuccess = [this] { QTimer::singleShot(0, this, [this] { launchPreparedGame(); }); };
+        start(studio, {"--mods", "update-official", "--runtime", runtime}, T("Updating official mods…"));
+    }
+
     void startGameUpdate(bool bundledOnly) {
         details.setChecked(true);
         QStringList args = useNativePreparation()
@@ -450,6 +483,7 @@ class Wizard final : public QWidget {
             : QStringList{root() + "/tools/update-game.py"};
         args << "--jobs" << QString::number(jobs.value());
         if (bundledOnly && !useNativePreparation()) args << "--bundled-only";
+        afterSuccess = [this] { QTimer::singleShot(0, this, [this] { updateOfficialMods(false); }); };
         startBuild(useNativePreparation() ? nativeWorker() : toolPython(), args,
                    T("Updating the installed game. Keep this window open while it builds…"));
     }
@@ -1388,18 +1422,7 @@ public:
         checkUpdate->setVisible(!macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         hero->addLayout(header);
         play = button(*hero, T("Play Buzz!"), [this] {
-            QProcess gameProcess;
-            configureWindowsChild(gameProcess, true);
-            gameProcess.setProgram(gameExe());
-            gameProcess.setWorkingDirectory(gameDir());
-            if (gameProcess.startDetached()) {
-                play->setEnabled(false);
-                close();
-                return;
-            }
-            guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
-            log.appendPlainText(T("Could not start the prepared game."));
-            details.setChecked(true);
+            updateOfficialMods(true);
         });
         play->setObjectName("playGame");
 
@@ -1627,7 +1650,7 @@ public:
         questionStudio = button(*actions, T("Question Studio"), [this] { openQuestionStudio(); });
         questionStudio->setToolTip(T("Write your own questions and install them as a quiz pack for this game."));
         questionStudio->hide();
-        modManager = button(*actions, T("Mods") + " • Classic Rounds", [this] { openQuestionStudio(true); });
+        modManager = button(*actions, T("Mods") + "  /  GitHub", [this] { openQuestionStudio(true); });
         modManager->hide();
         addToSteam = button(*actions, T("Add to Steam"), [this] { addSteamShortcut(); });
         addToSteam->hide();
