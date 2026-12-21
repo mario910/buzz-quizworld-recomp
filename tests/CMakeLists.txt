@@ -40,7 +40,7 @@ endfunction()
 
 if(EXISTS "${root}/ps3recomp/include/ps3emu/host_controls.h" AND EXISTS "${root}/mods/classic-rounds/rounds.adpcm")
     buzz_test(round-voice SOURCES round-voice-test.cpp INCLUDES "${root}/ps3recomp/include")
-    target_compile_definitions(round-voice PRIVATE CLASSIC_PATH="${root}/mods/classic-rounds")
+    target_compile_definitions(round_voice_test PRIVATE CLASSIC_PATH="${root}/mods/classic-rounds")
 endif()
 
 buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sessions.cpp)
