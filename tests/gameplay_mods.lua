@@ -8,7 +8,8 @@ end
 local loadApi = assert(loadstring(assert(source('port/gameplay_api.h'):match('R"lua%((.-)%)lua"'))))
 loadApi()
 local function add(id, event, declarations)
-    local src = source('examples/mods/'..id..'/scripts/init.lua')
+    local root = os.getenv('BUZZ_MODS_DIR') or '../buzz-mods/mods'
+    local src = source(root..'/'..id..'/scripts/init.lua')
     local entry = assert(loadstring('return function(Buzz)\n'..src..'\nend'))()
     BuzzGameplay.extension(id, event, declarations or {}, entry)
     assert(BuzzGameplay.loaded(id))
@@ -188,14 +189,17 @@ install('support')
 assert(not QuestionTabSupport.buzzEightPlayerHooked)
 add('eight-player-rounds','round.support',{['modifyArgs:Model.SetPosition']=true})
 for n=2,8 do
-    eight = n > 4
+    -- A 5-8 player game can start with just two to four contestants.
+    eight, players = true, n
     newTabs()
     install('support')
     local fn = QuestionTabSupport.SetInClockMode_4UP
     install('pie')
     assert(fn == QuestionTabSupport.SetInClockMode_4UP)
-    assert(fn() == (eight and 8 or 4))
+    assert(fn() == (n > 4 and 8 or 4))
     assert(QuestionTabSupport.SetInFullMode_4UP() == fn())
+    eight = false
+    assert(fn() == 4)
 end
 
 local seat, camera

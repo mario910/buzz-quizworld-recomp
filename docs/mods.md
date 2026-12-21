@@ -257,13 +257,14 @@ within the resolved set. File collisions fail installation.
 ## Gameplay API 2 (preview)
 
 The same manager accepts API 1 add-ons and API 2 gameplay packages. Use
-[Pie Fight Scoring](../examples/mods/pie-scoring) and
-[No Answer = Wrong Answer](../examples/mods/no-answer) as standalone templates.
+[Pie Fight Scoring](https://github.com/mario910/buzz-mods/tree/main/mods/pie-scoring) and
+[No Answer = Wrong Answer](https://github.com/mario910/buzz-mods/tree/main/mods/no-answer) as standalone templates.
 Each runs independently, including in games without a custom question pack.
+The commands below assume a sibling checkout of [buzz-mods](https://github.com/mario910/buzz-mods).
 Use your own stable ID for distribution. Keep the license when adapting an example.
 
 ```sh
-python tools/build_buzzmod.py examples/mods/pie-scoring pie.buzzmod
+python tools/build_buzzmod.py ../buzz-mods/mods/pie-scoring pie.buzzmod
 BuzzQuestionStudio --mods install --runtime runtime --file pie.buzzmod
 ```
 
@@ -359,7 +360,19 @@ content, including scripts. Test your roster against the target game version.
 
 ## Extended rounds for 5–8 players
 
-Package examples/mods/eight-player-rounds and install it on the target PC.
+Install [Extended Rounds](https://github.com/mario910/buzz-mods/tree/main/mods/eight-player-rounds) on the target PC.
+The [gameplay mod guide](https://github.com/mario910/buzz-mods/blob/main/docs/gameplay.md)
+lists the installation order and optional scoring rules. Existing example IDs
+continue to work. CI pins the scripts to a reviewed revision in port-tests.yml.
+For local Lua tests, clone buzz-mods alongside this repository or point
+`BUZZ_MODS_DIR` at its `mods` directory.
+
+For eight-player Pie Fight, rebuild the runtime with the SPU push buffer fix.
+The game reserves eight 768 KiB buffers instead of eight 384 KiB buffers
+(3 MiB additional guest memory). This prevents heavy frames from overwriting
+the return command and hanging the game. Look for `SPU push buffers: verified`
+during configuration. A mod update alone cannot change an older executable.
+
 The Studio round planner marks Pass the Bomb, Pie Fight, Point Stealer and
 Eliminator with a star in the 8-player tab. These are opt-in choices. Keep
 the default plan for unmodified installations. Install pie-scoring separately
