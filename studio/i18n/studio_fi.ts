@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Classic Rounds -kysymyksiä: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Säilytä erikoiskierrokset Recompissa Classic Rounds -modilla tai muunna ne yhden oikean vastauksen kysymyksiksi Quiz Worldia, PS3:a ja RPCS3:a varten. Muuntamatta jäävät kysymykset ohitetaan ja niiden määrä näkyy raportissa.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projektissa on jo modia edellyttäviä kierroksia. Valinta koskee vain tuotavia kysymyksiä.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Säilytä modikierrokset</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Muunna ilman modeja</translation>
+        </message>
+        <message>
             <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
             <translation>Studio asentaa Pythonin ja kirjastot. Yhteinen malli vie %1 Gt.</translation>
         </message>

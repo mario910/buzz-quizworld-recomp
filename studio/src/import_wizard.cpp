@@ -233,6 +233,9 @@ ImportWizard::ImportWizard(StudioController &studio, bool preferAppend,
     });
     connect(build_, &QPushButton::clicked, this, [this] { accept(); emit buildPackRequested(); });
     connect(&studio_, &StudioController::importSourcePrepared, this, &ImportWizard::reviewSource);
+    connect(&studio_, &StudioController::importRoundsCancelled, this, [this] {
+        if (stage_ == Stage::Importing) setStage(Stage::Review);
+    });
     connect(&studio_, &StudioController::importFinished, this, &ImportWizard::showSummary);
     connect(&studio_, &StudioController::sourceMediaRecoveryFinished, this, &ImportWizard::finishRecovery);
     connect(&studio_, &StudioController::sourceMediaRecoveryCancelled, this, [this] { finishRecovery({}); });

@@ -511,6 +511,27 @@ MainWindow::MainWindow(StudioController &studioController, Localization &localiz
         if (!importWizard || !importWizard->showImportError(message))
             showError(message);
     });
+    connect(&studio, &StudioController::chooseImportRounds, this, [this](int count, bool existing) {
+        using Choice = StudioController::ImportRounds;
+        auto *parent = importWizard && importWizard->isVisible() ? static_cast<QWidget *>(importWizard.data()) : this;
+        QMessageBox box(QMessageBox::Question, T("Importuj"), T("Pytania z rund Classic Rounds: %1").arg(count),
+                        QMessageBox::NoButton, parent);
+        box.setObjectName("importRoundsDialog");
+        auto note = T("Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.");
+        if (existing)
+            note += "\n\n" + T("Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.");
+        box.setInformativeText(note);
+        auto *keep = box.addButton(T("Zachowaj rundy z modem"), QMessageBox::AcceptRole);
+        auto *convert = box.addButton(T("Konwertuj bez modów"), QMessageBox::ActionRole);
+        auto *cancel = box.addButton(P("Anuluj"), QMessageBox::RejectRole);
+        keep->setObjectName("keepModRounds");
+        convert->setObjectName("convertModRounds");
+        box.setDefaultButton(keep);
+        box.setEscapeButton(cancel);
+        box.exec();
+        return box.clickedButton() == keep ? Choice::Keep :
+               box.clickedButton() == convert ? Choice::Convert : Choice::Cancel;
+    });
     connect(&studio, &StudioController::importLanguageRequested, this, &MainWindow::showImportLanguages);
     connect(&studio, &StudioController::licenseRequested, this,
             [this](const QUrl &source, bool append, const QString &contentId, const QString &message) {

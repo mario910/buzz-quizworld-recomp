@@ -145,6 +145,8 @@ struct LoadResult {
     bool gameImport = false;
     bool ok() const { return error.isEmpty(); }
 };
+int modQuestionCount(const Document &document);
+LoadResult convertToQuizWorld(LoadResult input);
 QString categoryName(int id);
 // Valid, distinct extra category pairs other than the question's own pair.
 QVector<QPair<int, int>> cleanAlsoIn(const QVector<QPair<int, int>> &pairs, int subject, int category);

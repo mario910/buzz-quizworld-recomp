@@ -760,6 +760,26 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Fragen aus Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Behalte die Spezialrunden in Recomp mit der Mod Classic Rounds oder wandle sie für Quiz World, PS3 und RPCS3 in Fragen mit einer richtigen Antwort um. Nicht konvertierbare Fragen werden übersprungen und im Bericht gezählt.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Das Projekt enthält bereits Runden, die eine Mod benötigen. Die Auswahl gilt nur für die neuen Fragen.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Mod-Runden behalten</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Ohne Mods umwandeln</translation>
+        </message>
 
         <message>
             <source>własne ustawienia</source>

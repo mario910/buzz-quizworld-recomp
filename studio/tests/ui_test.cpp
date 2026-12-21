@@ -51,6 +51,39 @@ class UiTest final : public QObject {
         QCoreApplication::setApplicationName("UiTests");
         QStandardPaths::setTestModeEnabled(true);
     }
+    void chooseImportedRounds() {
+        const auto file = QUrl::fromLocalFile(QFINDTESTDATA("fixtures/native-quiztv.pak"));
+        Localization locale(nullptr, "pl");
+        StudioController controller(nullptr, "pl");
+        MainWindow window(controller, locale);
+        QSignalSpy finished(&controller, &StudioController::importFinished);
+        QSignalSpy cancelled(&controller, &StudioController::importRoundsCancelled);
+        QString action;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &window, [&] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!box) return;
+            if (auto *choice = box->findChild<QPushButton *>(action)) choice->click();
+            else box->reject();
+        });
+        answer.start(30);
+        action = "cancel";
+        controller.openFile(file, false, "pl");
+        QTRY_COMPARE(cancelled.size(), 1);
+        QCOMPARE(controller.totalCount(), 0);
+        action = "keepModRounds";
+        controller.openFile(file, false, "pl");
+        QTRY_COMPARE(finished.size(), 1);
+        QVERIFY(controller.mediaNeeds()["rounds"].toStringList().contains("AllThatApply"));
+        action = "convertModRounds";
+        controller.openFile(file, false, "pl");
+        QTRY_COMPARE(finished.size(), 2);
+        QCOMPARE(controller.totalCount(), 2);
+        QVERIFY(controller.mediaNeeds()["rounds"].toStringList().isEmpty());
+        QVERIFY(controller.buildSettings()["addons"].toString().isEmpty());
+        QVERIFY(controller.importWarnings().contains(studio::adaptedAnswersWarning(1)));
+    }
+
     void localizedModsDialog() {
         for (const auto &language : Localization::languages()) {
             Localization locale(nullptr, language.first);

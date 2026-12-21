@@ -216,6 +216,12 @@ StudioController::~StudioController() {
 }
 QVariantMap StudioController::buildSettings() const {
     auto values = studio::suggestBuildSettings(model_.document.language);
+    // An add-on list remembered from a previous build can turn even an
+    // ordinary quiz into a mod-dependent pack.
+    if (model_.document.rootExtra["quiz_world_only"].toBool()) {
+        values.remove("addons");
+        values["splitMods"] = false;
+    }
     const int number = model_.document.packExtra["number"].toInt();
     const bool hasNumber = number >= 101 && number <= 9999;
     values["automaticNumber"] = !hasNumber;
@@ -567,6 +573,24 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
     auto *watcher = new QFutureWatcher<studio::LoadResult>(this);
     connect(watcher, &QFutureWatcher<studio::LoadResult>::finished, this, [this, watcher, path, append] {
         auto result = watcher->result();
+        const int count = result.ok() && result.gameImport ? studio::modQuestionCount(result.document) : 0;
+        if (count) {
+            const auto choice = emit chooseImportRounds(count, append && studio::modQuestionCount(model_.document));
+            if (choice == ImportRounds::Convert) {
+                watcher->setFuture(QtConcurrent::run([input = std::move(result)]() mutable {
+                    return studio::convertToQuizWorld(std::move(input));
+                }));
+                return;
+            }
+            if (choice == ImportRounds::Cancel) {
+                watcher->deleteLater();
+                busy_ = false;
+                emit busyChanged();
+                cancelImport();
+                emit importRoundsCancelled();
+                return;
+            }
+        }
         watcher->deleteLater();
         busy_ = false;
         emit busyChanged();
@@ -589,6 +613,8 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
         if (appending) {
             auto before = model_.document;
             auto after = before;
+            if (result.document.rootExtra["quiz_world_only"].toBool())
+                after.rootExtra["quiz_world_only"] = true;
             QMap<QString, int> ids;
             for (int i = 0; i < before.questions.size(); ++i)
                 ids.insert(before.questions[i].id, i);

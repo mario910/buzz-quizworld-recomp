@@ -660,6 +660,20 @@ pack; earlier v7 gameplay verification is not a new Studio gameplay test.
 
 ## Classic Rounds
 
+When a game import contains questions for these rounds, Studio asks how to
+handle them before changing the project. **Keep mod rounds** retains the
+original mechanics for Recomp. **Convert without mods** creates single-choice
+Quiz World questions for a pack without the Classic Rounds dependency. Choose
+this for a PS3 or RPCS3 target and check the [PKG requirements](#ps3-package-exchange).
+This choice applies only to incoming questions. Existing project questions and
+explicitly added extensions can still require mods. Cancel to leave the project unchanged.
+
+Conversion turns multiple correct answers into combinations, asks for the first
+item of a ranking and puts four picture answers on one numbered board. Two-way
+questions gain “both” and “neither” options. Other special rounds retain the
+ordinary question and its media without the special gameplay. Review the
+import report for skipped questions, including incomplete picture sets.
+
 The [Classic Rounds mod](mods.md#classic-rounds) supplies the nine scripts
 and their presentation. Install or update it in **Mods**. Installing a pack
 that needs it also installs a missing copy from Studio’s resources. Enable a

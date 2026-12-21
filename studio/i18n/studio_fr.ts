@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Questions de Classic Rounds : %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Conservez les manches spéciales dans Recomp avec le mod Classic Rounds ou convertissez-les en questions à réponse unique pour Quiz World, PS3 et RPCS3. Les questions non convertibles seront ignorées et comptées dans le rapport.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Ce projet contient déjà des manches nécessitant un mod. Ce choix concerne uniquement les questions importées.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Garder les manches du mod</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Convertir sans mods</translation>
+        </message>
+        <message>
             <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
             <translation>Studio installera Python et les bibliothèques. Le modèle partagé occupe %1 Go.</translation>
         </message>

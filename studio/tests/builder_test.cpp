@@ -2519,6 +2519,88 @@ class BuilderTest final : public QObject {
         QVERIFY(studio::mods::list(runtime).isEmpty());
     }
 
+    void nativeImportBuildsWithoutRoundLibrary() {
+        QTemporaryDir tmp;
+        auto req = request(tmp.path());
+        studio::LoadResult source;
+        const QStringList types{"AllThatApply", "PointStealer", "TopRank", "FactOrFiction",
+                                "HigherLower", "Globetrotter", "Rollover", "Virus", "PicturePerfect"};
+        QStringList images;
+        for (int i = 0; i < 4; ++i) {
+            QImage frame(160, 90, QImage::Format_RGB32);
+            frame.fill(QColor::fromHsv(i * 80, 255, 255));
+            images << tmp.filePath(QString::number(i) + ".png");
+            QVERIFY(frame.save(images.last()));
+        }
+        for (const auto &type : types) {
+            auto q = req.document.questions.first();
+            q.id = type;
+            q.language = "en";
+            q.text = "Question " + type;
+            q.answers = {"A", "B", "C", "D"};
+            q.extra["round_type"] = type;
+            q.correct = 1;
+            if (type == "AllThatApply") {
+                q.extra["source_round"] = "test_allthatapply";
+                q.setCorrectAnswers(5);
+            }
+            if (type == "PointStealer") q.answerImages = images;
+            if (type == "FactOrFiction") q.answers = {"True", "False", "—", "···"};
+            if (type == "HigherLower" || q.revealRound()) q.image = images[0];
+            source.document.questions << q;
+        }
+        auto shared = req.document.questions.first();
+        shared.extra["shared_rollover"] = true;
+        source.document.questions << shared;
+        source.document.language = "en";
+        QCOMPARE(studio::modQuestionCount(source.document), 10);
+        const auto native = studio::convertToQuizWorld(source);
+        QVERIFY2(native.ok(), qPrintable(native.error));
+        QCOMPARE(native.document.questions.size(), 10);
+        QCOMPARE(studio::modQuestionCount(native.document), 0);
+        const auto &qs = native.document.questions;
+        QCOMPARE(qs[0].answers.first(), QString("A + C"));
+        QCOMPARE(qs[1].answers[qs[1].correct], QString("2"));
+        QVERIFY(!QImage(qs[1].image).isNull());
+        QVERIFY(qs[2].text.endsWith("Which comes first in this order?"));
+        QCOMPARE(qs[3].answers[qs[3].correct], QString("False"));
+        QCOMPARE(qs[4].answers[qs[4].correct], QString("Right"));
+        QCOMPARE(qs[8].image, images[0]);
+        auto saved = studio::parseJson(studio::serialize(native.document));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        QCOMPARE(studio::modQuestionCount(saved.document), 0);
+        req.document.questions = saved.document.questions;
+        const auto old = qgetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+        auto restore = qScopeGuard([&] {
+            if (old.isNull()) qunsetenv("BUZZ_STUDIO_PKG_KEY_FILE");
+            else qputenv("BUZZ_STUDIO_PKG_KEY_FILE", old);
+        });
+        QFile key(tmp.filePath("sample.key"));
+        QVERIFY(key.open(QIODevice::WriteOnly));
+        QCOMPARE(key.write(QByteArray(16, 0x42)), 16);
+        key.close();
+        qputenv("BUZZ_STUDIO_PKG_KEY_FILE", key.fileName().toUtf8());
+        req.savePkg = true;
+        const auto pack = studio::buildPack(req);
+        QVERIFY2(pack.ok(), qPrintable(pack.error));
+        Archive archive(pack.path);
+        QVERIFY(!archive.read("ENG/SCRIPTS/register.clu").contains("@buzz-port"));
+        QVERIFY(!archive.entries.contains("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu"));
+        const auto readBack = studio::importBuzz(pack.path, "en", false);
+        QVERIFY2(readBack.ok(), qPrintable(readBack.error));
+        QCOMPARE(studio::modQuestionCount(readBack.document), 0);
+        QCOMPARE(readBack.document.questions.size(), 10);
+        QVERIFY(!archive.entries.contains("BUZZ/dependencies.json"));
+        const auto pkg = studio::loadDocument(pack.pkgPath, "en");
+        QVERIFY2(pkg.ok(), qPrintable(pkg.error));
+        QCOMPARE(pkg.document.questions.size(), 10);
+        QCOMPARE(studio::modQuestionCount(pkg.document), 0);
+        source.document.questions[1].answerImages[2].clear();
+        const auto partial = studio::convertToQuizWorld(source);
+        QCOMPARE(partial.document.questions.size(), 9);
+        QVERIFY(partial.warnings.contains(studio::unsupportedAnswersWarning(1)));
+    }
+
     void classicRoundsSurviveBuildAndImport() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());

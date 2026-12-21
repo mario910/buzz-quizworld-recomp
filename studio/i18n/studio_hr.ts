@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Pitanja iz dodatka Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Zadrži posebne runde u Recompu uz dodatak Classic Rounds ili ih pretvori u pitanja s jednim točnim odgovorom za Quiz World, PS3 i RPCS3. Pitanja koja se ne mogu pretvoriti preskočit će se i njihov će broj biti naveden u izvješću.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projekt već sadrži runde koje zahtijevaju dodatak. Odabir vrijedi samo za uvezena pitanja.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Zadrži runde dodatka</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Pretvori bez dodataka</translation>
+        </message>
+        <message>
             <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
             <translation>Studio će instalirati Python i biblioteke. Zajednički model zauzima %1 GB.</translation>
         </message>

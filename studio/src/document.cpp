@@ -15,6 +15,9 @@
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QSaveFile>
+#include <QStandardPaths>
+#include <QImageReader>
+#include <QPainter>
 #include <QSet>
 #include <QUrl>
 #include <QUuid>
@@ -220,6 +223,12 @@ bool adaptImportedAnswers(Question &question, const QList<int> &correctAnswers) 
         {"no", {"Begge svarene", "Ingen av alternativene", "Velg alternativet med alle de riktige svarene."}},
         {"pt", {"Ambas as respostas", "Nenhuma das anteriores", "Escolhe a opção com todas as respostas certas."}},
         {"ru", {"Оба ответа", "Ни один из вариантов", "Выберите вариант со всеми правильными ответами."}},
+        {"hu", {"Mindkét válasz", "Egyik sem", "Válaszd ki az összes helyes választ tartalmazó lehetőséget!"}},
+        {"tr", {"Her iki yanıt", "Hiçbiri", "Tüm doğru yanıtları içeren seçeneği seç."}},
+        {"uk", {"Обидві відповіді", "Жодна з наведених", "Виберіть повний набір правильних відповідей."}},
+        {"ja", {"両方", "どれでもない", "正解をすべて含む組み合わせを選んでください。"}},
+        {"ko", {"둘 다", "해당 없음", "정답을 모두 포함한 항목을 선택하세요."}},
+        {"zh", {"两者都是", "以上都不是", "请选择包含所有正确答案的组合。"}},
         {"sv", {"Båda svaren", "Inget av alternativen", "Välj alternativet med alla rätta svar."}},
     };
     const auto label = labels.constFind(question.language.section('-', 0, 0));
@@ -265,6 +274,156 @@ bool adaptImportedAnswers(Question &question, const QList<int> &correctAnswers) 
     question.correct = 0;
     return true;
 }
+namespace {
+bool modQuestion(const Question &q) {
+    return q.allThatApply() || q.pictureAnswers() || !q.classicRound().isEmpty() ||
+           q.extra["shared_rollover"].toBool();
+}
+
+QString firstInOrderPrompt(const QString &language) {
+    static const QMap<QString, QString> prompts = {
+        {"pl", "Co jest pierwsze w tej kolejności?"}, {"en", "Which comes first in this order?"},
+        {"cs", "Co je v tomto pořadí první?"}, {"da", "Hvad kommer først i denne rækkefølge?"},
+        {"de", "Was kommt in dieser Reihenfolge zuerst?"}, {"el", "Τι έρχεται πρώτο σε αυτή τη σειρά;"},
+        {"es", "¿Qué va primero en este orden?"}, {"fi", "Mikä tulee tässä järjestyksessä ensin?"},
+        {"fr", "Quel élément vient en premier dans cet ordre ?"}, {"hr", "Što je prvo u ovom redoslijedu?"},
+        {"it", "Quale viene per primo in questo ordine?"}, {"nl", "Wat komt eerst in deze volgorde?"},
+        {"no", "Hva kommer først i denne rekkefølgen?"}, {"pt", "Qual vem primeiro nesta ordem?"},
+        {"hu", "Mi az első ebben a sorrendben?"}, {"tr", "Bu sıralamada ilk hangisi gelir?"},
+        {"uk", "Що перше в цьому порядку?"}, {"ja", "この順序で最初に来るのはどれ？"},
+        {"ko", "이 순서에서 첫 번째는 무엇일까요?"}, {"zh", "按此顺序哪一个排在第一？"},
+        {"ru", "Что идёт первым в этом порядке?"}, {"sv", "Vad kommer först i den här ordningen?"},
+    };
+    return prompts.value(language.section('-', 0, 0), prompts.value("en"));
+}
+
+// Quiz World shuffles text answers, so numbers point to positions on a single
+// still image, never to the color or position of a buzzer button.
+bool numberedBoard(Question &q) {
+    if (q.answerImages.size() != 4 || !q.image.isEmpty() || !q.video.isEmpty() || q.multipleCorrect())
+        return false;
+    QImage board(640, 360, QImage::Format_RGB32);
+    board.fill(Qt::black);
+    QPainter painter(&board);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    QFont font;
+    font.setPixelSize(28);
+    font.setBold(true);
+    painter.setFont(font);
+    painter.setPen(Qt::white);
+    for (int i = 0; i < 4; ++i) {
+        QImageReader reader(q.answerImages[i]);
+        reader.setAutoTransform(true);
+        const auto image = reader.read();
+        if (image.isNull()) return false;
+        const QRect cell(320 * (i % 2), 180 * (i / 2), 320, 180);
+        const auto area = cell.adjusted(40, 4, -4, -4);
+        QRect fit(QPoint(), image.size().scaled(area.size(), Qt::KeepAspectRatio));
+        fit.moveCenter(area.center());
+        painter.drawImage(fit, image);
+        painter.drawText(cell.adjusted(0, 0, -280, 0), Qt::AlignCenter, QString::number(i + 1));
+    }
+    painter.end();
+    const auto cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (cache.isEmpty() || !QDir(cache).mkpath("quiz-world-boards")) return false;
+    const auto pixels = QByteArray::fromRawData(reinterpret_cast<const char *>(board.constBits()), board.sizeInBytes());
+    const auto hash = QCryptographicHash::hash(pixels, QCryptographicHash::Sha256).toHex();
+    const auto path = QDir(cache).filePath("quiz-world-boards/" + hash + ".png");
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || !board.save(&file, "PNG") || !file.commit()) return false;
+    q.image = path;
+    q.answers = {"1", "2", "3", "4"};
+    q.answerImages.clear();
+    return true;
+}
+
+bool convertVariant(Question &q) {
+    if (q.pictureAnswers()) return numberedBoard(q);
+    const auto type = q.classicRound();
+    if (type == "TopRank") {
+        q.text += '\n' + firstInOrderPrompt(q.language);
+        q.correct = 0;
+    } else if (type == "FactOrFiction" || type == "HigherLower") {
+        if (q.correct < 0 || q.correct > 1 || q.answers.size() < 2) return false;
+        q.answers = q.answers.mid(0, 2);
+        if (type == "HigherLower") {
+            static const QMap<QString, QStringList> sides{
+                {"pl", {"Lewa", "Prawa"}}, {"en", {"Left", "Right"}}, {"de", {"Links", "Rechts"}},
+                {"fr", {"Gauche", "Droite"}}, {"es", {"Izquierda", "Derecha"}}, {"it", {"Sinistra", "Destra"}},
+                {"nl", {"Links", "Rechts"}}, {"pt", {"Esquerda", "Direita"}}, {"cs", {"Vlevo", "Vpravo"}},
+                {"fi", {"Vasen", "Oikea"}}, {"sv", {"Vänster", "Höger"}}, {"da", {"Venstre", "Højre"}},
+                {"no", {"Venstre", "Høyre"}}, {"ru", {"Слева", "Справа"}}, {"hr", {"Lijevo", "Desno"}},
+                {"hu", {"Bal", "Jobb"}}, {"tr", {"Sol", "Sağ"}}, {"uk", {"Ліворуч", "Праворуч"}},
+                {"ja", {"左", "右"}}, {"ko", {"왼쪽", "오른쪽"}}, {"zh", {"左", "右"}},
+                {"el", {"Αριστερά", "Δεξιά"}}};
+            q.answers = sides.value(q.language.section('-', 0, 0), sides.value("en"));
+        }
+        if (!adaptImportedAnswers(q, {q.correct})) return false;
+    } else if (q.multipleCorrect()) {
+        QList<int> correct;
+        for (int i = 0; i < 4; ++i)
+            if (q.isCorrect(i)) correct << i;
+        if (!adaptImportedAnswers(q, correct)) return false;
+        q.correctMask = 0;
+    }
+    return true;
+}
+
+void clearRoundMetadata(QJsonObject &obj) {
+    if (obj.value("source_round").toString().endsWith("_allthatapply", Qt::CaseInsensitive))
+        obj["original_round"] = obj.take("source_round");
+    for (auto key : {"round_type", "shared_rollover", "correct_indices", "answer_images",
+                     "source_answer_sheet", "source_answer_group"})
+        obj.remove(key);
+}
+
+bool convertQuestion(Question &q) {
+    const auto active = q.language;
+    auto variants = q.translations;
+    variants[active] = q.localized();
+    for (const auto &code : variants.keys()) {
+        q.language = code;
+        q.loadLocalized(variants[code].toObject());
+        if (!convertVariant(q)) return false;
+        auto local = q.localized();
+        clearRoundMetadata(local);
+        variants[code] = local;
+    }
+    clearRoundMetadata(q.extra);
+    q.translations = variants;
+    q.language = active;
+    q.loadLocalized(variants[active].toObject());
+    return !modQuestion(q);
+}
+} // namespace
+
+int modQuestionCount(const Document &doc) {
+    return std::count_if(doc.questions.begin(), doc.questions.end(), modQuestion);
+}
+
+LoadResult convertToQuizWorld(LoadResult input) {
+    int converted = 0, skipped = 0;
+    auto &doc = input.document;
+    QVector<Question> output;
+    output.reserve(doc.questions.size());
+    for (auto &q : doc.questions) {
+        if (modQuestion(q)) {
+            if (!convertQuestion(q)) {
+                ++skipped;
+                continue;
+            }
+            ++converted;
+        }
+        output.append(std::move(q));
+    }
+    doc.questions = std::move(output);
+    if (converted) input.warnings << adaptedAnswersWarning(converted);
+    if (skipped) input.warnings << unsupportedAnswersWarning(skipped);
+    if (doc.questions.isEmpty()) input.error = unsupportedAnswersWarning(skipped);
+    doc.rootExtra["quiz_world_only"] = true;
+    return input;
+}
+
 QString adaptedAnswersWarning(int count) {
     return QCoreApplication::translate("Document", "Pytania przekształcone na jednokrotny wybór: %1.").arg(count);
 }
