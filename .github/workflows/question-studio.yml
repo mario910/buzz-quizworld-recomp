@@ -2,9 +2,9 @@ name: Question Studio
 on:
   push:
     branches: [main]
-    paths: ['studio/**', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
+    paths: ['studio/**', 'port/mod_strings.h', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
   pull_request:
-    paths: ['studio/**', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
+    paths: ['studio/**', 'port/mod_strings.h', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
   workflow_dispatch:
 permissions:
   contents: read

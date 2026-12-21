@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../../port/mod_strings.h"
 #include "game_build.h"
 #include "windows_child_process.h"
 #include "install_folders.h"
@@ -98,6 +99,10 @@ QSettings setupSettings() { return QSettings("BuzzRecomp", "BuzzSetup"); }
 QString savedLanguage() {
     const auto saved = setupSettings().value("interfaceLanguage").toString();
     return supportedLanguage(saved) ? saved : systemLanguage();
+}
+
+const buzz_mod_ui::Strings& modUi() {
+    return buzz_mod_ui::strings(savedLanguage().toStdString());
 }
 
 void applyLanguage(const QString& code) {
@@ -231,7 +236,7 @@ class Wizard final : public QWidget {
     QTemporaryDir controlFiles;
     QSpinBox jobs;
     QCheckBox installUpdate{T("Install game update 1.02")};
-    QCheckBox classicRounds{T("Install Classic Rounds (9 rounds)")};
+    QCheckBox classicRounds{QString::fromUtf8(modUi().install) + " Classic Rounds (" + modUi().rounds + ": 9)"};
     QCheckBox upscaler{T("Download the optional Real-ESRGAN texture upscaler")};
     QPushButton* installUpscalerButton{};
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *discKey{}, *update{}, *resume{};
@@ -473,7 +478,7 @@ class Wizard final : public QWidget {
             return;
         }
         if (launch) afterSuccess = [this] { QTimer::singleShot(0, this, [this] { launchPreparedGame(); }); };
-        start(studio, {"--mods", "update-official", "--runtime", runtime}, T("Updating official mods…"));
+        start(studio, {"--mods", "update-official", "--runtime", runtime}, QString::fromUtf8(modUi().updating) + "…");
     }
 
     void startGameUpdate(bool bundledOnly) {
@@ -1199,7 +1204,7 @@ class Wizard final : public QWidget {
                         if (upscale)
                             afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
                         start(questionStudioExe(), {"--mods", "classic", "--runtime", runtime},
-                              T("Installing Classic Rounds…"));
+                              QString::fromUtf8(modUi().installing) + " Classic Rounds…");
                     } else if (upscale) {
                         startUpscaler();
                     }
@@ -1650,7 +1655,7 @@ public:
         questionStudio = button(*actions, T("Question Studio"), [this] { openQuestionStudio(); });
         questionStudio->setToolTip(T("Write your own questions and install them as a quiz pack for this game."));
         questionStudio->hide();
-        modManager = button(*actions, T("Mods") + "  /  GitHub", [this] { openQuestionStudio(true); });
+        modManager = button(*actions, QString::fromUtf8(modUi().mods) + "  /  GitHub", [this] { openQuestionStudio(true); });
         modManager->hide();
         addToSteam = button(*actions, T("Add to Steam"), [this] { addSteamShortcut(); });
         addToSteam->hide();

@@ -1,3 +1,4 @@
+#include "../port/mod_strings.h"
 #include "../port/pc_settings.h"
 #include "../port/buzzer_input.h"
 #include "../port/pc_menu_model.h"
@@ -10,6 +11,19 @@
 using namespace buzz_pc;
 void check(bool value){if(!value)throw std::runtime_error("PC settings regression");}
 int main() {
+    using buzz_mod_ui::strings;
+    static_assert(std::size(buzz_mod_ui::catalog) == 23);
+    for (const auto& entry : buzz_mod_ui::catalog) {
+        check(&strings(entry.code) == &entry);
+        for (auto label : entry.tabs()) check(label && *label);
+        check(entry.language && *entry.language);
+        check(std::string_view(entry.confirm).find("%1") != std::string_view::npos);
+    }
+    check(&strings("pt_BR.UTF-8") == &strings("pt-BR"));
+    check(&strings("pt-BR") != &strings("pt"));
+    check(&strings("nb-NO") == &strings("no"));
+    for (auto locale : {"en-AU", "en-US", "en-IE", "unknown"})
+        check(&strings(locale) == &strings("en"));
     try {
         Preferences p;std::string error;
         check(next_frame_limit(30,1)==60&&next_frame_limit(60,1)==0&&next_frame_limit(0,1)==30);

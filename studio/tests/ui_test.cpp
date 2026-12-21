@@ -1,4 +1,5 @@
 #include <QTableWidget>
+#include "../../port/mod_strings.h"
 #include "host_voice.h"
 #include "controller.h"
 #include "localization.h"
@@ -49,6 +50,19 @@ class UiTest final : public QObject {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
         QCoreApplication::setApplicationName("UiTests");
         QStandardPaths::setTestModeEnabled(true);
+    }
+    void localizedModsDialog() {
+        for (const auto &language : Localization::languages()) {
+            Localization locale(nullptr, language.first);
+            StudioController controller(nullptr, language.first);
+            MainWindow window(controller, locale);
+            window.openMods();
+            auto *button = find<QPushButton>(window, "checkModRelease");
+            QVERIFY(button);
+            const auto &ui = buzz_mod_ui::strings(language.first.toStdString());
+            QCOMPARE(QString::fromUtf8(ui.code), language.first);
+            QVERIFY(button->text().contains(QString::fromUtf8(ui.check)));
+        }
     }
     void manageModsFromStudio() {
         QTemporaryDir tmp;

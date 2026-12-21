@@ -1,4 +1,5 @@
 #pragma once
+#include "mod_strings.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -12,15 +13,24 @@ extern char **environ;
 #endif
 
 namespace buzz_pc {
-inline bool polishMods() {
-    const char* code = std::getenv("BUZZ_MOD_LANGUAGE");
-    if (code && *code) return std::string(code).compare(0, 2, "pl") == 0;
+inline const buzz_mod_ui::Strings& modStrings() {
+    static const auto& ui = []() -> const buzz_mod_ui::Strings& {
+        for (auto key : {"BUZZ_MOD_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
+            const char* code = std::getenv(key);
+            if (code && *code) return buzz_mod_ui::strings(code);
+        }
 #ifdef _WIN32
-    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH;
-#else
-    code = std::getenv("LANG");
-    return code && std::string(code).compare(0, 2, "pl") == 0;
+        wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
+        if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), name,
+                             LOCALE_NAME_MAX_LENGTH, 0)) {
+            std::string code;
+            for (auto p = name; *p; ++p) code += char(*p);
+            return buzz_mod_ui::strings(code);
+        }
 #endif
+        return buzz_mod_ui::strings("en");
+    }();
+    return ui;
 }
 
 // Use the launcher-provided program or the Studio in the desktop package.
@@ -30,7 +40,7 @@ inline bool openModManager(const char* view) {
     std::error_code ec;
     auto runtime = fs::current_path(ec);
     if (ec) return false;
-    const auto language = polishMods() ? "pl" : "en";
+    const auto language = modStrings().code;
 #ifdef _WIN32
     wchar_t buffer[32768];
     const auto size = GetEnvironmentVariableW(L"BUZZ_MOD_STUDIO",buffer,32768);

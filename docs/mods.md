@@ -482,3 +482,9 @@ code to use after restarting, or select Ask on next launch to clear it.
 Always ask on startup forces the original picker every time. Missing codes
 fall back to the original picker. Editions without a picker keep their native
 language flow. This does not change the language of installed question packs.
+
+## Downloads and menu languages
+
+The Windows job in [Native preparation](https://github.com/mario910/buzz-quizworld-recomp/actions/workflows/native-preparation.yml) uploads a separate **ClassicRounds** artifact for 14 days. Sign in to GitHub, choose a trusted build, unzip the artifact and install `ClassicRounds.buzzmod` in the Mods manager. For normal installations use the official release. Only install scripts from sources you trust.
+
+The game, BuzzSetup and Question Studio share the Mods menu translations in `port/mod_strings.h`. The English regional editions share English strings. Brazilian and European Portuguese have separate translations. The launcher passes the interface language to the game. For a direct launch set `BUZZ_MOD_LANGUAGE` (for example `pl` or `pt-BR`) to override system language detection. This does not change question packs or narration. Author-provided mod names and custom labels remain as supplied.
