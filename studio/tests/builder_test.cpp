@@ -536,6 +536,55 @@ class BuilderTest final : public QObject {
         QVERIFY(index.open(QIODevice::ReadOnly));
         QVERIFY(index.readAll().contains("@patch GLOBALSCRIPTS.PAK"));
     }
+    void installApiFour() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        auto build = [&](QByteArray entry, QByteArray extra = {}) {
+            ArchiveWriter zip(src);
+            zip.add("manifest.json", R"({"apiVersion":4,"type":"gameplay","name":"API4","id":"test","version":"1.0.0","entry":"scripts/init.lua")" + extra + "}");
+            zip.add("scripts/init.lua", entry);
+            zip.add("scripts/sub/a.lua", R"lua(
+                -- Buzz.on('fake', ignored)
+                --[=[ Buzz.include('not-here.lua') ]=]
+                local example = "Buzz.on('fake', ignored)"
+                local long = [[Buzz.hook.replace('ignored', fn)]]
+                local function points(ctx) return ctx.place end
+                Buzz.include('scripts/sub/b.lua')
+                Buzz.on('pie.scoring', points)
+            )lua");
+            zip.add("scripts/sub/b.lua", "Buzz.hook.modifyArgs(\n'Model.SetPosition', function(ctx) end)");
+            zip.commit();
+            studio::mods::install(tmp.path(), src);
+        };
+        build("Buzz.include('scripts/sub/a.lua')\nBuzz.on('round.support',function() end)");
+        auto read = [&](QString name) {
+            QFile f(tmp.filePath("mods/test/" + name));
+            if (!f.open(QIODevice::ReadOnly)) return QByteArray();
+            return f.readAll();
+        };
+        const auto script = read("gameplay.lua");
+        QVERIFY(script.contains("['pie.scoring']=true") && script.contains("['round.support']=true"));
+        QVERIFY(script.contains("['modifyArgs:Model.SetPosition']=true"));
+        QVERIFY(!script.contains("Buzz.include('scripts/"));
+        const auto info = read("info");
+        const auto row = studio::mods::list(tmp.path()).first().toObject();
+        QVERIFY(!row.contains("event"));
+        QCOMPARE(row.value("events").toArray().size(), 2);
+        QCOMPARE(row.value("hooks").toArray().first().toObject().value("target").toString(), QStringLiteral("Model.SetPosition"));
+        QCOMPARE(info.count("@event "), 2);
+        QCOMPARE(info.count("@hook "), 1);
+        for (auto bad : {"Buzz.include('scripts/init.lua')", "Buzz.include('../bad.lua')",
+                         "Buzz.include('scripts/sub/a.lua') Buzz.include('scripts/sub/b.lua')",
+                         "Buzz.include('absent.lua')", "Buzz.on(name, fn)", "Buzz.on('bad', fn)",
+                         "Buzz.on('pie.scoring', f) Buzz.on('pie.scoring', f)",
+                         "Buzz.hook.before('_G.IncludeScript', f)", "Buzz.hook.after(target, f)",
+                         "Buzz.hook.replace('A', f) Buzz.hook.replace('A', g)"})
+            QVERIFY_EXCEPTION_THROWN(build(bad), std::exception);
+        QVERIFY_EXCEPTION_THROWN(build("Buzz.on('round.support',f)", ",\"hooks\":[]"), std::exception);
+        QCOMPARE(read("gameplay.lua"), script);
+        QCOMPARE(read("info"), info);
+    }
     void hookSchedule() {
         QTemporaryDir tmp;
         const auto old = QDir::currentPath();
@@ -566,6 +615,18 @@ class BuilderTest final : public QObject {
         QVERIFY(buzz_mods::catalog.at("a").reason.find("cycle") != std::string::npos);
         QVERIFY(buzz_mods::catalog.at("x").reason.find("Score") != std::string::npos);
         QVERIFY(!buzz_mods::query("child", ""));
+        add("four", "\n@api 4\n@event round.support\n@event pie.scoring");
+        add("other", "\n@api 4\n@event pie.scoring");
+        add("dependent", "four");
+        add("listener", "\n@api 4\n@event frontend.boot");
+        add("second", "\n@api 4\n@event frontend.boot");
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::catalog.at("four").active && !buzz_mods::catalog.at("other").active);
+        QVERIFY(!buzz_mods::catalog.at("dependent").active);
+        QVERIFY(buzz_mods::catalog.at("listener").active && buzz_mods::catalog.at("second").active);
+        add("other", "\n@event pie.scoring");
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::catalog.at("four").active && buzz_mods::catalog.at("other").active);
     }
     void mergeAssetArchives() {
         QTemporaryDir tmp;

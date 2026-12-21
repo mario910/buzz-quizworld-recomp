@@ -36,6 +36,8 @@ set(classic_files manifest.json rounds.lua discs.bc1 scene.txt effects.bin NOTIC
 if(BUZZ_ROUND_VOICES)
     list(APPEND classic_files clips.tsv rounds.adpcm)
 endif()
+file(GLOB_RECURSE classic_lua CONFIGURE_DEPENDS RELATIVE "${classic_dir}" "${classic_dir}/scripts/*.lua")
+list(APPEND classic_files ${classic_lua})
 list(TRANSFORM classic_files PREPEND "${classic_dir}/")
 qt_add_resources(studio_build classic_rounds PREFIX "/classic" BASE "${classic_dir}" FILES ${classic_files})
 qt_add_resources(studio_build studio_tts PREFIX "/tts"

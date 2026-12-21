@@ -37,7 +37,8 @@ inline std::string fromHex(const std::string &hex) {
 struct Mod {
   std::vector<Patch> patches;
   std::vector<std::string> after, hooks;
-  std::string event;
+  std::vector<std::string> events;
+  bool api4 = false;
   int priority = 0;
   std::string name, version, reason, description, descriptionPl;
   std::vector<std::string> deps;
@@ -122,6 +123,14 @@ inline void schedule() {
       catalog.at(id).active = false;
       catalog.at(id).reason = "Load order cycle or blocked by cycle";
     }
+  // Old providers keep their first-successful-entry policy. API 4 bundles
+  // are atomic, so a collision must block all of that bundle's callbacks.
+  std::map<std::string, std::vector<std::string>> claims;
+  for (const auto &id : order) {
+    const auto &m = catalog.at(id);
+    for (const auto &event : m.events)
+      if (event.rfind("frontend.", 0) != 0) claims[event].push_back(id);
+  }
   for (const auto &[target, ids] : replacements) {
     if (ids.size() < 2) continue;
     std::string reason = "Conflicting " + target;
@@ -129,6 +138,15 @@ inline void schedule() {
     for (const auto &id : ids) {
       catalog.at(id).active = false;
       catalog.at(id).reason = reason;
+    }
+  }
+  for (const auto &[event, ids] : claims) {
+    if (ids.size() < 2) continue;
+    std::string reason = "Conflicting event " + event;
+    for (const auto &id : ids) reason += " " + id;
+    for (const auto &id : ids) {
+      auto &m = catalog.at(id);
+      if (m.api4) { m.active = false; m.reason = reason; }
     }
   }
   for (const auto &id : order) {
@@ -239,7 +257,8 @@ inline void load() {
         m.hooks.push_back(hook);
         continue;
       }
-      if (row.compare(0, 7, "@event ") == 0) { m.event = row.substr(7); continue; }
+      if (row == "@api 4") { m.api4 = true; continue; }
+      if (row.compare(0, 7, "@event ") == 0) { m.events.push_back(row.substr(7)); continue; }
       if (row.compare(0, 7, "@after ") == 0) { m.after.push_back(row.substr(7)); continue; }
       if (row.compare(0, 10, "@priority ") == 0) {
         std::istringstream(row.substr(10)) >> m.priority;

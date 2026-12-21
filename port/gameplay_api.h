@@ -249,7 +249,19 @@ end
 function M.extension(id, event, declarations, entry)
     if not M.begin(id, event) then return end
     local buzz = M.context(id)
-    buzz.apiVersion, buzz.hook = 3, {}
+    local api4 = type(event) == 'table'
+    local pending = {}
+    if api4 then
+        for name in pairs(event) do
+            assert(not providers[name], 'Only one provider allowed for '..name)
+        end
+        function buzz.on(name, fn)
+            assert(event[name] and type(fn)=='function', 'Undeclared or duplicate gameplay event')
+            event[name] = nil
+            pending[name] = fn
+        end
+    end
+    buzz.apiVersion, buzz.hook = api4 and 4 or 3, {}
     buzz.log = function(msg)
         if IncludeScript then IncludeScript('@buzz/log/'..id..'/'..tostring(msg)) end
     end
@@ -267,7 +279,13 @@ function M.extension(id, event, declarations, entry)
     end
     local callback = entry(buzz)
     assert(not next(declarations), 'Missing declared hook')
-    if event ~= '' then M.register(id, event, callback) end
+    if api4 then
+        assert(not next(event), 'Missing declared event')
+        for name in pairs(pending) do assert(not providers[name], 'Conflicting event '..name) end
+        for name, fn in pairs(pending) do providers[name] = fn end
+    elseif event ~= '' then
+        M.register(id, event, callback)
+    end
     for _,h in ipairs(staged) do
         hooks[#hooks+1] = h
     end

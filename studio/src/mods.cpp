@@ -1,4 +1,5 @@
 #include "mods.h"
+#include "mod_lua.h"
 #include "disc_image.h"
 #include "ps2_media.h"
 #include <QtEndian>
@@ -64,7 +65,10 @@ QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
     const int api = obj.value("apiVersion").toInt();
-    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch" || obj["type"] == "roundLibrary")), "unsupported API in " + key);
+    const auto type = obj["type"].toString();
+    const bool lua = type == "frontend" || type == "gameplay" || type == "roundLibrary";
+    require(api == 1 || api == 2 || (api == 3 && (lua || type == "scriptPatch")) ||
+            (api == 4 && lua), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -110,7 +114,10 @@ QString modFile(const QString &base, const QString &id, const QString &code) {
 struct Mod {
     QJsonObject data;
     QString id, code, event, entry;
+    LuaBundle lua;
     QStringList hooks;
+    bool api4() const { return data["apiVersion"].toInt() == 4; }
+    QByteArray script() const { return api4() ? lua.source : zip->read(entry); }
     QByteArray patches;
     QStringList deps, types, assets;
     QMap<QString, QString> minimums;
@@ -122,9 +129,14 @@ struct Mod {
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
         require(id != expansion || data["type"] == "roundLibrary", "reserved expansion ID");
+        if (api4()) {
+            require(!data.contains("event") && !data.contains("events") && !data.contains("hooks"), "API 4 declares events and hooks in Lua");
+            lua.build(*zip, data["entry"].toString(), data["type"].toString());
+            data["events"] = QJsonArray::fromStringList(lua.events);
+        }
         if (data["type"] == "roundLibrary") {
             entry = data["entry"].toString();
-            require(data["apiVersion"].toInt() == 3 && code == "all" && entry.endsWith(".lua") &&
+            require(data["apiVersion"].toInt() >= 3 && code == "all" && entry.endsWith(".lua") &&
                     zip->entries.contains(entry) && zip->entries[entry].size > 0 &&
                     zip->entries[entry].size <= 256 * 1024, "invalid round library");
             auto names = strings(data["provides"], false);
@@ -197,7 +209,7 @@ struct Mod {
             }
             require(!assets.isEmpty(), "empty overlay");
         } else if (data["type"] == "frontend") {
-            require(data["apiVersion"].toInt() == 3 && code == "all", "expected global frontend mod");
+            require(data["apiVersion"].toInt() >= 3 && code == "all", "expected global frontend mod");
             entry = data["entry"].toString();
             require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
                     zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing frontend entry");
@@ -205,11 +217,17 @@ struct Mod {
         } else if (data.value("apiVersion").toInt() >= 2) {
             require(data.value("type") == "gameplay" && code == "all", "expected global gameplay add-on");
             entry = data["entry"].toString();
-            event = data["event"].toString();
-            if (data["apiVersion"].toInt() == 3) {
+            event = data.value("event").toString();
+            if (data["apiVersion"].toInt() >= 3) {
                 static const QRegularExpression targetName(R"(^[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*\z)");
                 const QStringList kinds{"before", "after", "around", "replace", "modifyArgs", "modifyReturn"};
                 require(data.value("hooks").isUndefined() || data.value("hooks").isArray(), "expected hooks array");
+                if (api4()) {
+                    QJsonArray derived;
+                    for (const auto &key : lua.hooks)
+                        derived.append(QJsonObject{{"kind", key.section(':', 0, 0)}, {"target", key.section(':', 1)}});
+                    data["hooks"] = derived;
+                }
                 for (auto v : data.value("hooks").toArray()) {
                     auto h = v.toObject();
                     auto kind = h["kind"].toString(), target = h["target"].toString();
@@ -224,14 +242,14 @@ struct Mod {
                     hooks << key;
                 }
             }
-            require((!hooks.isEmpty() && event.isEmpty()) || event == "round.support" || event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
+            require(api4() || (!hooks.isEmpty() && event.isEmpty()) || event == "round.support" || event == "pie.scoring" || event == "eliminator.no_answers", "unknown event");
             require(entry.startsWith("scripts/") && entry.endsWith(".lua") &&
                         zip->entries.contains(entry) && zip->entries[entry].size > 0, "missing entry script");
         }
         const auto dependencies = data.value("requires");
         require(dependencies.isUndefined() || dependencies.isArray(), "expected requires array");
         for (const auto &item : dependencies.toArray()) {
-            const bool versioned = item.isObject() && data["apiVersion"].toInt() == 3;
+            const bool versioned = item.isObject() && data["apiVersion"].toInt() >= 3;
             const auto dep = validId(versioned ? item.toObject()["id"].toString() : item.toString());
             require(!deps.contains(dep), "duplicate " + dep);
             deps << dep;
@@ -242,7 +260,7 @@ struct Mod {
                 minimums.insert(dep, minimum);
             }
         }
-        if (data["apiVersion"].toInt() == 3) {
+        if (data["apiVersion"].toInt() >= 3) {
             require(!strings(data.value("loadAfter")).contains(id), "loadAfter includes self");
             int priority = data.value("priority").toInt(10001);
             require(data.value("priority").isUndefined() || (priority >= -10000 && priority <= 10000),
@@ -470,12 +488,19 @@ void publish(const QString &base, const Mod &mod) {
     }
     save(folder + "/menu.lua",
          mod.zip->entries.contains("menu.lua") ? mod.zip->read("menu.lua") : QByteArray());
-    // Compile extensions independently in the guest. Only publish a callback
-    // after its script has run successfully and returned a function.
+    // The guest stages each registration until the entire entry succeeds.
     QByteArray gameplay;
+    QByteArray eventSet;
+    if (mod.api4()) {
+        info += "@api 4\n";
+        for (const auto &name : mod.lua.events) {
+            info += "@event " + name.toLatin1() + "\n";
+            eventSet += "['" + name.toLatin1() + "']=true,";
+        }
+    }
     if (!mod.event.isEmpty())
         info += "@event " + mod.event.toLatin1() + "\n";
-    if (mod.data["apiVersion"].toInt() == 3) {
+    if (mod.data["apiVersion"].toInt() >= 3) {
         info += "@priority " + QByteArray::number(mod.data.value("priority").toInt()) + "\n";
         for (const auto &dep : strings(mod.data.value("loadAfter")))
             info += "@after " + dep.toLatin1() + "\n";
@@ -484,7 +509,7 @@ void publish(const QString &base, const Mod &mod) {
     QByteArray frontend;
     if (mod.data["type"] == "roundLibrary") {
         info += "@library\n";
-        save(folder + "/rounds.lua", mod.zip->read(mod.entry));
+        save(folder + "/rounds.lua", mod.script());
         const auto layout = mod.data.value("presentation").toObject();
         if (layout["legacyDefault"].toBool()) info += "@default-library\n";
         for (auto type : strings(mod.data["provides"], false)) info += "@type " + type.toLatin1() + "\n";
@@ -506,23 +531,24 @@ void publish(const QString &base, const Mod &mod) {
             info += "@state " + key.toLatin1() + "\t" + field(item["label"].toString()) + "\n";
         }
         frontend = "BuzzFrontend.register('" + mod.id.toLatin1() + "',function(Buzz)\n" +
-                   mod.zip->read(mod.entry) + "\nend)\n";
+                   mod.script() + "\nend" + (mod.api4() ? ",{" + eventSet + "}" : QByteArray()) + ")\n";
         require(frontend.size() <= 256 * 1024, "frontend script too large");
-    } else if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() == 3) {
+    } else if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() >= 3) {
         QByteArray declarations;
         for (const auto &hook : mod.hooks) {
             declarations += "['" + hook.toLatin1() + "']=true,";
             info += "@hook " + hook.toLatin1() + "\n";
         }
-        gameplay = "BuzzGameplay.extension('" + mod.id.toLatin1() + "','" + mod.event.toLatin1() +
-                   "',{" + declarations + "},function(Buzz)\n" + mod.zip->read(mod.entry) + "\nend)\n";
+        const auto provider = mod.api4() ? "{" + eventSet + "}" : "'" + mod.event.toLatin1() + "'";
+        gameplay = "BuzzGameplay.extension('" + mod.id.toLatin1() + "'," + provider +
+                   ",{" + declarations + "},function(Buzz)\n" + mod.script() + "\nend)\n";
         require(gameplay.size() <= 256 * 1024, "gameplay script too large");
     } else if (!mod.entry.isEmpty()) {
         gameplay = "local api = assert(BuzzGameplay)\n"
                    "if api.loaded('" + mod.id.toLatin1() + "') then return end\n"
                    "if api.begin and not api.begin('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
                    "') then return end\n"
-                   "local function entry(Buzz)\n" + mod.zip->read(mod.entry) +
+                   "local function entry(Buzz)\n" + mod.script() +
                    "\nend\napi.register('" + mod.id.toLatin1() + "', '" + mod.event.toLatin1() +
                    "', entry(api.context('" + mod.id.toLatin1() + "')))\n";
         require(gameplay.size() <= 256 * 1024, "gameplay script too large");
@@ -795,7 +821,9 @@ QJsonArray list(const QString &runtime) {
 
 void exportClassic(const QString &path) {
     ArchiveWriter writer(path);
-    for (const auto &name : QDir(":/classic").entryList(QDir::Files)) {
+    QDirIterator entries(":/classic", QDir::Files, QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
+        const auto name = entries.next().mid(QString(":/classic/").size());
         QFile f(":/classic/" + name);
         require(f.open(QIODevice::ReadOnly), name);
         writer.add(name, f.readAll());
