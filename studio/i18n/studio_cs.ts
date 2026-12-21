@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Uložit PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Soubor klíče balíčku (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Vyberte 16bajtový soubor klíče</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Soubor klíče musí obsahovat přesně 16 bajtů.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG pro RPCS3/PS3</translation>
+        </message>
+        <message>
             <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
             <translation>Převede se pouze PKG. Projekt, EDAT a instalace ve hře si ponechají kola z modu.</translation>
         </message>

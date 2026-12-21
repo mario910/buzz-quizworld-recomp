@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>PKG speichern (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Paket-Schlüsseldatei (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Schlüsseldatei mit 16 Byte auswählen</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Die Schlüsseldatei muss genau 16 Byte enthalten.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG für RPCS3/PS3</translation>
+        </message>
+        <message>
             <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
             <translation>Nur das PKG wird konvertiert. Projekt, EDAT und Spielinstallation behalten die Mod-Runden.</translation>
         </message>

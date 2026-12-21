@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Tallenna PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Paketin avaintiedosto (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Valitse 16 tavun avaintiedosto</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Avaintiedoston on oltava täsmälleen 16 tavua.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG RPCS3:lle ja PS3:lle</translation>
+        </message>
+        <message>
             <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
             <translation>Vain PKG muunnetaan. Projektissa, EDAT-tiedostossa ja peliin asennetussa versiossa säilyvät modikierrokset.</translation>
         </message>

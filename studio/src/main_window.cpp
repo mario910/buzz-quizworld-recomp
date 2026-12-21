@@ -756,11 +756,11 @@ QWidget *MainWindow::buildHeader() {
             QMessageBox::warning(this, "PKG", QString::fromUtf8(e.what()));
         }
     });
-    auto *packageKey = menu->addAction(tr("Package key file (RPCS3/PS3)…"), this, [this] {
-        auto path = QFileDialog::getOpenFileName(this, tr("Select a 16-byte key file"));
+    auto *packageKey = menu->addAction(T("Plik klucza paczki (RPCS3/PS3)…"), this, [this] {
+        auto path = QFileDialog::getOpenFileName(this, T("Wybierz 16-bajtowy plik klucza"));
         if (path.isEmpty()) return;
         if (QFileInfo(path).size() != 16) {
-            QMessageBox::warning(this, "PKG", tr("The key file must contain exactly 16 bytes."));
+            QMessageBox::warning(this, "PKG", T("Plik klucza musi mieć dokładnie 16 bajtów."));
             return;
         }
         QSettings().setValue("build/packageKeyFile", path);
@@ -4114,7 +4114,7 @@ void MainWindow::openExportDialog() {
     installInGame->setChecked(values["install"].toBool());
     destinations->addWidget(saveCopy);
     destinations->addWidget(installInGame);
-    auto *savePkg = new QCheckBox(tr("Save PKG (RPCS3/PS3)"));
+    auto *savePkg = new QCheckBox(T("Zapisz PKG (RPCS3/PS3)"));
     savePkg->setObjectName("buildSavePkg");
     auto *outputGate = new QCheckBox(dialog);
     auto *runtimeGate = installInGame;
@@ -4981,8 +4981,7 @@ void MainWindow::showPackResult(const QVariantMap &result) {
         if (!result["path"].toString().isEmpty())
             destinations << P("Zapisana paczka") + "\n" + QDir::toNativeSeparators(result["path"].toString());
         if (pkgSaved)
-            destinations << QCoreApplication::translate("PackPkg",
-                                                        "PKG for RPCS3/PS3 (RPCS3: File > Install Packages/Raps/Edats)") +
+            destinations << T("PKG dla RPCS3/PS3") + " (RPCS3: File > Install Packages/Raps/Edats)" +
                                 "\n" + QDir::toNativeSeparators(result["pkgPath"].toString());
         if (installed)
             destinations << P("Paczka w grze") + "\n" + QDir::toNativeSeparators(result["installedPath"].toString());

@@ -761,6 +761,26 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>PKG opslaan (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Sleutelbestand van het pakket (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Selecteer een sleutelbestand van 16 bytes</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Het sleutelbestand moet precies 16 bytes bevatten.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG voor RPCS3/PS3</translation>
+        </message>
+        <message>
             <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
             <translation>Alleen het PKG wordt omgezet. Het project, de EDAT en de installatie in het spel behouden de modrondes.</translation>
         </message>

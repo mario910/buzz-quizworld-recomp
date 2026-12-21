@@ -187,6 +187,10 @@ class UiTest final : public QObject {
                 continue; // Source language; no separate QM.
             QTranslator catalog;
             QVERIFY2(catalog.load(":/i18n/studio_" + language.first + ".qm"), qPrintable(language.first));
+            for (const auto *key : {"Zapisz PKG (RPCS3/PS3)", "Konwertuj bez modów",
+                                    "Zachowaj rundy z modem", "PKG dla RPCS3/PS3",
+                                    "PKG może wymagać modów niedostępnych na PS3 i w RPCS3."})
+                QVERIFY2(!catalog.translate("Main", key).isEmpty(), qPrintable(language.first));
             QVERIFY(!catalog.translate("Main", "Usuń obrazek").isEmpty());
             QVERIFY(!catalog.translate("Document", "Przypisz cztery obrazki odpowiedzi.").isEmpty());
             QVERIFY(catalog.translate("Document", "Lista poprawnych odpowiedzi musi zawierać correct_index.")
