@@ -13,8 +13,12 @@ except ImportError:
 
 
 CLOCK_API = """
+    function react(event) end
+    function praise() end
+    function IsLastRoundIteration() return false end
     clocks = {}
     local function noop() end
+    UI_AvatarInterface = {DoBuzzingFlipOn=noop}
     AvatarInteraction = {DoAnimation=noop, Hide_AvatarFace=noop, Hide_AvatarBody=noop,
                          Update_AvatarFaceText=noop}
     function ShowCountdownTimer(limit, immediate)
@@ -288,7 +292,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           end}
           BuzzStartRound('AllThatApply','title')
           Wait.ForJudgementEnd_DisplayingTimesForTopRank()
-          assert(flips==1 and table.concat(values,',')=='3,13,1,-')
+          assert(flips==1 and table.concat(values,',')=='--3-,1-3-,1---,----')
         """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
@@ -338,7 +342,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           function EnableTauntingForAllContestants() disabled=false end
           function ReAnalyseIterationForComments() analyses=analyses+1 end
         """)
-        lua.execute(bridge + """
+        lua.execute("function react(event) end\n" + bridge + """
           function SetActiveContestantIndex(i) assert(i==2) end
           stealPoints(nil)
           assert(steals==0 and refreshes==0)
@@ -393,7 +397,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
         transfer = source[source.index("local chooseRival"):source.index("-- One press")]
         picker = source[source.index("chooseRival=function"):source.index("local function chooseVirusTarget")]
-        LuaRuntime().execute(transfer + picker + """
+        LuaRuntime().execute(CLOCK_API + transfer + picker + """
           PointStealer = {} -- No four-seat judgement or floor lights in this game.
           local totals, scores, buttons, panels
           function roster() return {1,2,3,4,5,6,7,8} end
@@ -495,7 +499,8 @@ class RoundFileRoutingTest(unittest.TestCase):
           QuestionTabSupport={
             PrepareQuestionTabWithTextString=prepare,
             PrepareQuestion=function() prepare('image') end,
-            PresentQuestionTabWithNamedText=display,PresentQuestion=display,
+            PresentQuestionTabWithNamedText=display,
+            PresentQuestion=function(_,teletype) assert(teletype==false);display() end,
             ForceShowContentsOfQuestionTab=noop,
             WithdrawQuestion=function() assert(active);active=nil end}
           AnswerBarSupport={
@@ -542,6 +547,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           function GetContestantSeatIndex(id) return id+1 end
           local audio={}
           local flights,choices,shown=0,0,false
+          local refreshes=0
           IncludeScript=function(name,from,to,time,...)
             if name=='@buzz-port/travel' then
               assert(from=='pl')
@@ -551,6 +557,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             end
             assert(name=='@buzz-port/globe')
             shown=to~=''
+            if time==-1 and shown and not clock then refreshes=refreshes+1 end
             if time==0 and shown then
               assert(not clock, "clock visible during flight")
               flights=flights+1
@@ -566,13 +573,14 @@ class RoundFileRoutingTest(unittest.TestCase):
           run(choiceTurn,{[26]={1,2}})
           assert(scores[1]==0 and scores[2]==200 and pilot==2)
           assert(#clocks==3 and clocks[3].limit==15 and not clock)
-          assert(flights==1 and choices==0 and not shown)
+          assert(flights==1 and choices==0 and shown)
+          assert(refreshes>=8, "overlay expired while revealing the answer and scores")
           deck={{'Berlin','?','a','b','c','d',2},{'Rome','?','a','b','c','d',2},
                 {'Tokyo','?','a','b','c','d',2}}
           run(choiceTurn,{{1,2}})
           assert(#clocks==5 and clocks[4].limit==15 and clocks[5].limit==15)
           assert(not clock and clocks[5].remaining<1)
-          assert(location=='Tokyo' and flights==2 and choices==1 and not shown and not pilot)
+          assert(location=='Tokyo' and flights==2 and choices==1 and shown and not pilot)
           assert(table.concat(audio,',')=='358601,358800,flight,stop')
           audio={}
           run(function() choose(1,{'A','B'},'City') end,{})
@@ -610,6 +618,9 @@ class RoundFileRoutingTest(unittest.TestCase):
           run(choiceTurn,{{1,2}})
           assert(pot==0 and scores[2]==400)
           mode='Virus'
+          -- A slow decoder must not subtract points after the correct input.
+          local waitFrame=Wait.ForVideoFrameToBeShown
+          Wait.ForVideoFrameToBeShown=function(n) waitFrame(n);tick=tick+30 end
           local function virusTurnWithTarget(base)
             virusTurn(base,chooseVirusTarget())
           end
@@ -620,8 +631,27 @@ class RoundFileRoutingTest(unittest.TestCase):
           run(virusTurnWithTarget,{})
           assert(scores[1]==-100 and frame==112)
           assert(not clock and clocks[#clocks].limit==12 and clocks[#clocks].remaining<1)
+          Wait.ForVideoFrameToBeShown=waitFrame
           withdrawCard(4)
           mode='PicturePerfect'
+          local originalWait=WaitSeconds
+          local originalForce=QuestionTabSupport.ForceShowContentsOfQuestionTab
+          local ready,shown=false,false
+          WaitSeconds=function(t) ready=t>=0.3 end
+          QuestionTabSupport.ForceShowContentsOfQuestionTab=function() assert(ready);shown=true end
+          QuestionTabSupport.PrepareQuestion()
+          presentCurrentQuestion(nil)
+          assert(shown)
+          QuestionTabSupport.WithdrawQuestion()
+          WaitSeconds=originalWait
+          QuestionTabSupport.ForceShowContentsOfQuestionTab=originalForce
+          -- Same-frame buzzers use the draw, not controller iteration order.
+          local random=math.random
+          math.random=function(n) if n==2 and clock and clock.limit==3.5 then return 1 end return n end
+          run(tileTurn,{{2,2},{0,0},{1,3}})
+          assert(scores[2]==700 and scores[1]==200)
+          withdrawCard(4)
+          math.random=random
           run(tileTurn,{{2,2},{0,1},{3,1}})
           assert(not clock and clocks[#clocks].limit==3.5 and clocks[#clocks].reset==5)
           assert(scores[1]==700 and scores[2]==200 and frame==112)
@@ -757,6 +787,26 @@ class RoundFileRoutingTest(unittest.TestCase):
             assert(now<25)
           end
           assert(winner==2 and frame==53 and not clock and clocks[1].limit==14.4)
+          for _,size in ipairs({2,4,8}) do
+            GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers=function() return size end
+            IsButtonPressed=function(i,b) return now==1 end
+            GetCorrectAnswerIndex=function() return 1 end
+            for pick=1,size do
+              local draws=0
+              math.random=function(n)
+                draws=draws+1
+                if draws==1 then return 1 end -- first picture
+                assert(draws==n)
+                return n==pick and 1 or n
+              end
+              now=0
+              local co=coroutine.create(function() winner=pictureQuiz(0,51) end)
+              assert(coroutine.resume(co))
+              now=1
+              assert(coroutine.resume(co))
+              assert(winner==pick and draws==size and not clock)
+            end
+          end
         """)
 
     def test_classic_input_and_scoring(self):
@@ -781,8 +831,11 @@ class RoundFileRoutingTest(unittest.TestCase):
           AnswerBarSupport={CustomHighlightBarXofY=function(i,n) assert(i==2 and n==2) end,
             WithdrawCustomAnswers=noop,PresentCustomAnswers=noop,
             PrepareAnswerBarsWithTextString=function(t)
-              assert(table.concat(t,',')=='2.  1,3.  2,1.  3,4.  4')
+              assert(table.concat(t,',')=='1.  3,2.  1,3.  2,4.  4')
             end}
+          QuestionTabSupport={WithdrawQuestion=noop,PresentQuestionTabWithNamedText=noop,
+            PrepareQuestionTabWithTextString=function(s) assert(s=='why');noteShown=true end,
+            ForceShowContentsOfQuestionTab=noop}
           function IsAnswerCorrect(i) return i==2 end
           function Text.DEBUGGetQuestionText() return "Q" end
           function Text.DEBUGGetAnswerText(i) return tostring(i) end
@@ -811,7 +864,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           run('TopRank',{3,1,2,4},{3,3,2,1,4})
           assert(scores[1]==250 and scores[2]==100)
           run('FactOrFiction',{3,2},{})
-          assert(scores[1]==100 and scores[2]==0)
+          assert(noteShown and scores[1]==100 and scores[2]==0)
           for i,points in ipairs({50,75,100,150,50}) do
             run('HigherLower',{2},{i==1 and 1 or 2})
             assert(scores[1]==points)

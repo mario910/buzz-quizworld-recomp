@@ -4,6 +4,7 @@
 #include "builtin_rounds.h"
 #include "mod_catalog.h"
 #include "round_caption.h"
+#include "round_feedback.h"
 #include "globe_audio.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include <algorithm>
@@ -670,7 +671,8 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
         c->gpr[3]=0;
         return true;
     }
-    if(target==BuzzFrontendInclude::globe || target==BuzzFrontendInclude::travel){
+    if(target==BuzzFrontendInclude::globe || target==BuzzFrontendInclude::travel ||
+       target==BuzzFrontendInclude::reaction){
         const auto base=vm_read32(L+12),top=vm_read32(L+8);
         auto text=[&](uint32_t slot)->std::string {
             if(slot>=top || vm_read32(slot+4)!=4)return {};
@@ -678,14 +680,26 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             if(!arg || vm_read32(arg+12)>512)return {};
             return std::string(reinterpret_cast<const char*>(vm_base+arg+16),vm_read32(arg+12));
         };
+        if(target==BuzzFrontendInclude::reaction){
+            const auto event=text(base+16);
+            buzz_feedback::notify(event);
+#ifdef BUZZ_ROUND_VOICES
+            static const char* names[]={"good","perfect","miss","close","steal","rival",
+                "where","next","grow","pot","virus","cured","tiles","solved","last","order"};
+            for(unsigned i=0;i<sizeof(names)/sizeof(*names);++i)
+                if(event==names[i]) { buzz_round_voice(10+i,text(base+8),{}); break; }
+#endif
+            c->gpr[3]=0;
+            return true;
+        }
         if(target==BuzzFrontendInclude::travel){
             const auto event=text(base+16);
             if(event=="speaking"){
                 c->gpr[4]=buzz_globe::speaking.load();
                 func_0046B8F8(c);drain(c);c->gpr[3]=1;return true;
             }
-            buzz_globe::playAudio(text(base+8),event,text(base+24));
-            c->gpr[3]=0;
+            c->gpr[4]=buzz_globe::playAudio(text(base+8),event,text(base+24));
+            func_0046B8F8(c);drain(c);c->gpr[3]=1;
             return true;
         }
         buzz_globe::Frame frame;
@@ -886,6 +900,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     const char* leaf=strrchr(name,'/');leaf=leaf?leaf+1:name;
     if(!strcmp(name,"@buzz-port/caption"))return Target::caption;
     if(!strcmp(name,"@buzz-port/globe"))return Target::globe;
+    if(!strcmp(name,"@buzz-port/reaction"))return Target::reaction;
     if(!strcmp(name,"@buzz-port/travel"))return Target::travel;
     if(!strcmp(name,"@buzz-port/rounds"))return Target::builtin;
     if(!strcmp(name,"@buzz-port/disc"))return Target::disc;

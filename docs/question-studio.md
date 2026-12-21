@@ -769,6 +769,9 @@ or **Intros, music and question voices** below the editor.
   Rebuild older packs to store the exact locale. For packs without a locale,
   the port matches the translated title, falls back to the base language for
   regional variants and skips announcements if the language is ambiguous.
+  The same voice provides 16 event reactions per language. These require
+  a pack with an explicit locale. Changing the intro movie replaces just
+  the intro. Optional travel prompts take priority during flights.
   Playback requires no downloads, Python or additional game discs.
   Original media and Studio-generated intro movies take priority. Review
   [audio credits and terms](../THIRD_PARTY_NOTICES.md#synthetic-round-announcements)

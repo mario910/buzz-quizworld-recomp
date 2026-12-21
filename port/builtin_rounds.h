@@ -6,13 +6,7 @@ constexpr char classicScript[] = R"lua(
 IncludeScript('PointsBuilderRoundPS3')
 local play = startScript
 local eliminated, step = {}, 0
-local function label(x,y,value)
-  local h = Text.PlaceCustomTextAt(x,y,330,170,1,ClipboardTextFontName,value)
-  Text.SetTextHorizontalJustification('Left',h)
-  Text.SetTextColour('White',h)
-  return h
-end
-
+local stakes={50,75,100,150}
 -- Use the same native display as category selection. These rounds poll
 -- controllers outside retail Judgement, so supply the remaining seconds.
 local function startClock(limit)
@@ -34,16 +28,27 @@ end
 local function panelText(i,value)
   AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,tostring(value))
 end
-local function collect(rank, limit)
+-- Reservoir sampling gives every buzzer on the same frame an equal chance.
+local function sameFrame(previous,id,count)
+  if count==1 or math.random(count)==1 then return id end
+  return previous
+end
+local function collect(rank, limit, compare)
   local players, held = {}, {}
   local count = GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()
   local pending = 0
   for i=1,count do
     if not eliminated[i] and not HasContestantLeftGame(i) then
       players[i] = {order={}, used={}}
+      if compare then
+        UI_AvatarInterface.DoBuzzingFlipOn(i,stakes[step+1],'')
+      end
       held[i] = {}
       pending = pending + 1
       for b=1,4 do held[i][b] = IsButtonPressed(i-1,b) end
+    elseif compare and not HasContestantLeftGame(i) then
+      UI_AvatarInterface.DoBuzzingFlipOn(i,0,'')
+      panelText(i,'X')
     end
   end
   startClock(limit)
@@ -61,6 +66,10 @@ local function collect(rank, limit)
             if rank then
               if #p.order == 1 then UI_AvatarInterface.DoBuzzingFlipOn(i,b,'') end
               panelText(i,table.concat(p.order))
+            else
+              -- Confirm without giving away another contestant's answer.
+              if not compare then UI_AvatarInterface.DoBuzzingFlipOn(i,0,'') end
+              panelText(i,'OK')
             end
             if not rank or #p.order == 4 then
               p.time = GetTimeDifferenceSecondsNow(start)
@@ -74,12 +83,17 @@ local function collect(rank, limit)
     end
   end
   stopClock()
+  if compare then
+    for i=1,count do
+      if not HasContestantLeftGame(i) then closePanel(i) end
+    end
+  end
   return players
 end
 
 local chooseRival
 local function stealPoints(thief)
-  if not thief then return end
+  if not thief then react('miss');return end
   if not PointStealer then IncludeScript('QuizSupportCode_PointStealer') end
   SetActiveContestantIndex(thief)
   DisableTauntingForAllContestants()
@@ -123,6 +137,7 @@ local function stealPoints(thief)
     end
     local gain=GetContestantIterationScore(thief)
     if gain>0 then
+      react('steal')
       if wide then
         -- The Mix transfer choreography references 4P-only models.
         UI_AvatarInterface.DoBuzzingFlipOn(target,gain,'-')
@@ -172,13 +187,20 @@ local function pictureQuiz(stream, base)
     while GetTimeDifferenceSecondsNow(since) < interval do
       UpdateCountdownTimer((8-n)*interval-GetTimeDifferenceSecondsNow(since))
       coroutine.yield()
+      local tied=0
       for i=1,count do
         local down = IsButtonPressed(i-1,0)
         if down and not held[i] and not locked[i] then
           locked[i] = true
           pending = pending - 1
-          if current == correct then winner = i; break end
-          UI_AvatarInterface.DoBuzzingFlipOn(i,0,'+')
+          if current == correct then
+            tied=tied+1
+            winner=sameFrame(winner,i,tied)
+          else
+            UI_AvatarInterface.DoBuzzingFlipOn(i,0,'')
+            panelText(i,'X')
+            react('penalty')
+          end
         end
         held[i] = down
       end
@@ -204,11 +226,11 @@ local function judge(mode)
   if rank then
     for i=1,4 do key[i] = GetShuffledAnswerIndex(i) end
   end
-  local players = collect(rank,rank and 30 or 15)
+  local players = collect(rank,rank and 30 or 15,compare)
   BuzzerSounds.SetToNoButtons()
   local fastest, survivors = 31, 0
   for i,p in pairs(players) do
-    if rank and #p.order>0 then closePanel(i) end
+    if not compare and #p.order>0 then closePanel(i) end
     p.hits = 0
     for j,b in ipairs(p.order) do
       if b == key[j] then p.hits = p.hits + 1 end
@@ -225,17 +247,29 @@ local function judge(mode)
       points = 50*p.hits
       if p.hits == 4 and p.time == fastest then points = points + 50 end
     elseif p.hits == 1 then
-      points = compare and ({50,75,100,150})[step] or 100
+      points = compare and stakes[step] or 100
     end
     SetContestantIterationScore(i,points)
     UI_AvatarInterface.DoBuzzingFlipOn(i,points,'+')
+    if compare and eliminated[i] then
+      AvatarInteraction.Hide_AvatarFace(i,_UI_Panel2D_PosOrNeg)
+      panelText(i,'X')
+    end
+  end
+  if compare and survivors==1 and next(eliminated) and step<4 then
+    react('last')
+  elseif rank then
+    react('order')
+  elseif survivors==0 then
+    react('miss')
+  else
+    praise()
   end
   if survivors == 0 or step == 4 then eliminated,step = {},0 end
-  local reveal
   if rank then
     local answers = {}
     for position,button in ipairs(key) do
-      answers[button] = position..'.  '..Text.DEBUGGetAnswerText(button)
+      answers[position] = position..'.  '..Text.DEBUGGetAnswerText(button)
     end
     AnswerBarSupport.WithdrawCustomAnswers(0.25,4)
     WaitSeconds(0.3)
@@ -243,10 +277,19 @@ local function judge(mode)
     AnswerBarSupport.PresentCustomAnswers(0.2,4)
   else
     AnswerBarSupport.CustomHighlightBarXofY(key[1],2)
-    if note~='' then reveal=label(165,125,note) end
+    if note and note~='' then
+      -- Replace the statement after the reveal. Text on the animated
+      -- studio background was hard to read against bright camera shots.
+      WaitSeconds(1)
+      QuestionTabSupport.WithdrawQuestion(0.35)
+      WaitSeconds(0.4)
+      QuestionTabSupport.PrepareQuestionTabWithTextString(note)
+      QuestionTabSupport.PresentQuestionTabWithNamedText()
+      WaitSeconds(0.3)
+      QuestionTabSupport.ForceShowContentsOfQuestionTab()
+    end
   end
-  WaitSeconds(note == '' and 3 or 6)
-  if reveal then Text.RemoveText(reveal) end
+  WaitSeconds(note and note~='' and 5 or 3)
   for i in pairs(players) do closePanel(i) end
   WaitSeconds(0.35)
   UI_AvatarInterface.SynchronizeAllScores()
@@ -333,7 +376,7 @@ local function travel(place,automatic)
   local buzz=edges(ids,0,0)
   if from then
     travelAudio('flight',place)
-    if automatic then travelAudio(automatic) end
+    if automatic and not travelAudio(automatic) then react('next') end
     BuzzerSounds.SetToAllButtons()
   end
   local duration=from and 5.2 or 2.5
@@ -364,7 +407,7 @@ local function choose(id,options,header)
     -- The PS2 prompts address player numbers. Quiz World centres the
     -- contestants on stage (seats 2 and 3 for players 1 and 2).
     local prompts={'358600','358601','358602','358603','358604','358605','358606','358607'}
-    travelAudio(prompts[id])
+    if not travelAudio(prompts[id]) then react('where') end
   end
   local reminded=false
   local limit=mode=='Globetrotter' and 15 or 8
@@ -451,6 +494,16 @@ local function startCardMedia(q)
   end
 end
 
+-- A suspended Lua round stops refreshing the PC overlay. Keep it alive
+-- through the answer and score animations, even at low frame rates.
+local function holdCard(seconds,showGlobe)
+  if not showGlobe then WaitSeconds(seconds);return end
+  for i=1,4 do
+    globe(-1,nil,location)
+    WaitSeconds(seconds/4)
+  end
+  globe(-1,nil,location)
+end
 local function playCard(q,ids,header,limit)
   local order={1,2,3,4}
   for j=4,2,-1 do local k=math.random(j);order[k],order[j]=order[j],order[k] end
@@ -478,6 +531,10 @@ local function playCard(q,ids,header,limit)
         for b=1,4 do
           if pressed(i,b) then
             answers[i]=b
+            if mode~='Rollover' then
+              UI_AvatarInterface.DoBuzzingFlipOn(i,0,'')
+              panelText(i,'OK')
+            end
             pending=pending-1
             if b==key and firstFrame then
               if fastest then tied=true else fastest=i end
@@ -491,7 +548,10 @@ local function playCard(q,ids,header,limit)
   stopClock()
   BuzzerSounds.SetToNoButtons()
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
-  WaitSeconds(1.6)
+  holdCard(1.6,showGlobe)
+  if mode~='Rollover' then
+    for i in pairs(answers) do closePanel(i) end
+  end
   withdrawCard(4)
   if closeMedia then closeMedia() end
   return fastest,answers,key,tied
@@ -502,7 +562,7 @@ local function settle(scores)
     SetContestantIterationScore(i,p)
     UI_AvatarInterface.DoBuzzingFlipOn(i,math.abs(p),p<0 and '-' or '+')
   end
-  WaitSeconds(1.5)
+  holdCard(1.5,mode=='Globetrotter')
   for i in pairs(scores) do closePanel(i) end
   WaitSeconds(.35)
   UI_AvatarInterface.SynchronizeAllScores()
@@ -526,17 +586,23 @@ local function choiceTurn()
     end
   end
   if #places==0 then places[1]=location;indices[location]=1 end
-  if not world then UI_AvatarInterface.DoBuzzingFlipOn(id,pot+200,'+') end
+  if not world then
+    -- Keep the stake separate from the question text and refresh it
+    -- after the category menu closes, even when the player timed out.
+    UI_AvatarInterface.DoBuzzingFlipOn(id,pot+200,'+')
+  end
   -- The shuffled deck supplies the opening stop and the next one after
   -- an all-wrong card. Only the fastest correct player earns a choice.
-  local k=id and #places>1 and choose(id,places,GetContestantName(id)..'   '..titleText) or 1
+  local header=id and GetContestantName(id)..'   '..titleText
+  if not world then header=header..'   '..(pot+200) end
+  local k=id and #places>1 and choose(id,places,header) or 1
   local place=places[k]
   local q=table.remove(deck,indices[place])
-  if world then travel(place,automaticPrompt) end
+  if world then travel(place,automaticPrompt) else panelText(id,pot+200) end
   local ids=world and roster() or {id}
-  local header=world and place or nil
+  header=world and place or nil
   local fastest,answers,key,tied=playCard(q,ids,header,15)
-  if world then globe(0) end
+  if world then globe(-1,nil,place) end
   local scores={}
   if world then
     for _,i in ipairs(ids) do scores[i]=answers[i]==key and 200 or 0 end
@@ -549,9 +615,13 @@ local function choiceTurn()
     closePanel(id)
     pot=pot+200
     scores[id]=fastest and pot or 0
-    if fastest then pot=0 end
+    if fastest then react('pot');pot=0
+    elseif not IsLastRoundIteration() then react('grow') else react('close') end
   end
   settle(scores)
+  if world then
+    if IsLastRoundIteration() then globe(0) else globe(-1,nil,place) end
+  end
 end
 local function frameAt(base,n)
   Video.SetNextFrame(0,base+n)
@@ -590,6 +660,7 @@ local function chooseVirusTarget()
   local giver=pilot or ids[1]
   if not giver or HasContestantLeftGame(giver) then giver=ids[1] end
   if not giver then return end
+  react(#ids>2 and 'rival' or 'virus')
   local id=chooseRival(giver,GetContestantName(giver)..'   '..titleText) or giver
   pilot=id
   return id
@@ -618,25 +689,29 @@ local function virusTurn(base,id)
       if not tried[b] and pressed(id,b) then
         tried[b]=true
         if b==key then solved=true; break end
+        react('penalty')
         loss=loss+75
         panelText(id,stage*20+loss)
       end
     end
   end
+  -- Freeze the penalty before the video wall decodes the final frame.
+  local seconds=math.min(12,math.floor(GetTimeDifferenceSecondsNow(start)))
+  local points=(solved and 200 or 0)-seconds*20-loss
   stopClock()
   closePanel(id)
   frameAt(base,12)
-  local points=(solved and 200 or 0)-math.min(12,math.floor(GetTimeDifferenceSecondsNow(start)))*20-loss
+  react(solved and 'cured' or 'miss')
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
   settle({[id]=math.max(-GetContestantTotalPointsForGame(id),points)})
 end
 local function presentCurrentQuestion(speech)
-  local voice=QuestionTabSupport.PresentQuestion(speech,true,nil,nil)
-  if voice then
-    Wait.ForSpeechToFinish(voice)
-  else
-    while not HasTeletypeQuestionTextFinished() do coroutine.yield() end
-  end
+  -- Use the named-tab presentation (no teletype). A cached silent
+  -- speech handle can return immediately, before the tab slides in.
+  local voice=QuestionTabSupport.PresentQuestion(speech,false,nil,nil)
+  WaitSeconds(0.35)
+  if voice then Wait.ForSpeechToFinish(voice) end
+  QuestionTabSupport.ForceShowContentsOfQuestionTab()
 end
 local function tileTurn(base)
   local ids=roster()
@@ -659,6 +734,7 @@ local function tileTurn(base)
   end
   local function guess(stage)
     showPicture()
+    if stage==3 or stage==7 then react('tiles') end
     local pressed=edges(ids,0,4)
     BuzzerSounds.SetToAllButtons()
     local window=stage==12 and 6 or 3.5
@@ -675,8 +751,12 @@ local function tileTurn(base)
     while not player and GetTimeDifferenceSecondsNow(since)<window do
       UpdateCountdownTimer(window-GetTimeDifferenceSecondsNow(since))
       coroutine.yield()
+      local tied=0
       for _,i in ipairs(ids) do
-        if not locked[i] and not HasContestantLeftGame(i) and pressed(i,0) then player=i; break end
+        if not locked[i] and not HasContestantLeftGame(i) and pressed(i,0) then
+          tied=tied+1
+          player=sameFrame(player,i,tied)
+        end
       end
     end
     for i in pairs(eligible) do closePanel(i) end
@@ -695,7 +775,14 @@ local function tileTurn(base)
     stopClock()
     closePanel(player)
     if b==key then winner=player;scores[player]=(scores[player] or 0)+500
-    else locked[player]=true end
+    else
+      react('penalty')
+      locked[player]=true
+      UI_AvatarInterface.DoBuzzingFlipOn(player,0,'')
+      panelText(player,'X')
+      WaitSeconds(0.7)
+      closePanel(player)
+    end
   end
   local stage=0
   for attempt=1,12 do
@@ -707,6 +794,7 @@ local function tileTurn(base)
     if fast then
       stage=stage+1
       frameAt(base,stage)
+      react('tile')
       guess(stage)
       local available=false
       for _,i in ipairs(ids) do
@@ -722,6 +810,7 @@ local function tileTurn(base)
     end
   end
   showPicture()
+  react(winner and 'solved' or 'miss')
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
   settle(scores)
 end
@@ -933,6 +1022,12 @@ end
 constexpr char builtinPrelude[] = R"lua(
 function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia,locale)
 local titleText = Text.GetTextFromNamedString(titleKey)
+local function react(event)
+  IncludeScript('@buzz-port/reaction',locale or '',event)
+end
+local function praise()
+  react(math.random(2)==1 and 'good' or 'perfect')
+end
 local function alias(t,to,from)
   if type(t)=='table' and t[to]==nil then t[to]=t[from] end
 end
@@ -998,11 +1093,11 @@ function BuzzAliasRoundTables()
           if not HasContestantLeftGame(i) then
             local selected=''
             for j=1,GetNumberOfAnswers() do
-              if DidContestantPickAnswerButtonX(i,j) then selected=selected..j end
+              selected=selected..(DidContestantPickAnswerButtonX(i,j) and tostring(j) or '-')
             end
-            if selected~=(previous[i] or '') then
+            if selected~=(previous[i] or '----') then
               if not previous[i] then UI_AvatarInterface.DoBuzzingFlipOn(i,0,'') end
-              AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,selected=='' and '-' or selected)
+              AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,selected)
               previous[i]=selected
             end
           end
@@ -1037,6 +1132,11 @@ function BuzzAliasRoundTables()
         return math.max(counts[i] or 0, icons(i))
       end
       reveal(...)
+      local earned=false
+      for i in pairs(counts) do
+        if GetContestantIterationScore(i)>0 then earned=true end
+      end
+      if earned then praise() else react('miss') end
       AvatarInteraction.GetNumberOfMiniAnswers = icons
       ContestantGaveAnswer = gave
     end

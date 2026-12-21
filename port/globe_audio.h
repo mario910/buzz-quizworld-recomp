@@ -46,12 +46,12 @@ inline const Recording stopClip{};
 inline std::atomic<bool> speaking{false};
 inline std::atomic<const Recording*> music{nullptr}, speech{nullptr};
 
-inline void playAudio(const std::string& locale,const std::string& event,const std::string& place){
+inline bool playAudio(const std::string& locale,const std::string& event,const std::string& place){
     if(event=="stop"){
         music.store(&stopClip);
         speech.store(&stopClip);
         sound.store(3);
-        return;
+        return false;
     }
     static const TravelBank bank=[](){
         const std::string id="buzz.globetrotter.audio";
@@ -59,7 +59,7 @@ inline void playAudio(const std::string& locale,const std::string& event,const s
         std::ifstream file(buzz_mods::folder(id)/"travel.bin",std::ios::binary);
         return readBank(file);
     }();
-    if(bank.empty())return;
+    if(bank.empty())return false;
     if(event=="flight"){
         int index=find(place);
         auto it=index<0 ? bank.end() : bank.find(places[index].code);
@@ -69,11 +69,13 @@ inline void playAudio(const std::string& locale,const std::string& event,const s
         auto first=bank.lower_bound(prefix);
         auto end=first;
         while(end!=bank.end() && end->first.compare(0,prefix.size(),prefix)==0)++end;
-        if(first==end)return;
+        if(first==end)return false;
         static std::map<std::string,unsigned> takes;
         std::advance(first,takes[prefix]++ % std::distance(first,end));
         speech.store(&first->second);
+        return true;
     }
+    return false;
 }
 
 struct TravelTrack {

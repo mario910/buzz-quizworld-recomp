@@ -123,6 +123,8 @@ int main(){
         assert(!buzz_mods::activate("disabled",0)); // Cycle
         assert(!buzz_mods::query("disabled",""));
     }
+    assert(select_include("@buzz-port/reaction")==Target::reaction);
+    assert(select_include("@buzz-port/travel")==Target::travel);
     assert(select_include("@buzz-port/disc")==Target::disc);
     assert(select_include("@buzz-port/caption")==Target::caption);
     {

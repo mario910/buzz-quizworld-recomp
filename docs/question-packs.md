@@ -461,6 +461,18 @@ Solo keeps ordinary questions. Rebuild older mixed packs to enable 5–8.
 | Virus | The target has 12 seconds to recognise a gradually sharpening picture. A correct answer earns 200, with deductions of 20 per second and 75 per distinct wrong guess. Scores stop at zero. |
 | Picture Perfect | A correct trivia answer earns 200 and exposes one of 12 tiles. Buzz in with red, then use a colour to identify the picture for 500. A wrong guess locks that player out of further guesses on that picture. |
 
+Top Rank displays the correct sequence from top to bottom. In All That
+Apply the four positions on the avatar panel correspond to the four
+buttons. For example, `1-3-` means blue and green are selected. Higher
+Lower shows the stake before the answer and an X for eliminated players.
+Fact or Fiction replaces the statement with its explanation on the same tab.
+
+Point Stealer and Picture Perfect draw uniformly among eligible buzzers
+on the first frame with a valid press. Controller order gives no advantage.
+Virus stops charging time when the answer is registered, before decoding
+the final frame. Rollover shows the pot during topic selection and keeps
+the question bar free for the question itself.
+
 Quiz World displays one question and one set of answer bars at a time.
 In Picture Perfect, wait for the picture question and the BUZZ! prompt
 before pressing red. If nobody buzzes, the picture stays partly revealed
@@ -541,8 +553,9 @@ Top Rank uses 50 points per correct placement plus 50 for the fastest perfect
 sequence. Fact or Fiction awards 100 points. These are port scoring choices.
 Higher Lower uses the four Mega Quiz values of 50, 75, 100 and 150. Quiz World
 selects the pairs from the subject pool, so the sequence can differ from the
-original disc. Check the pictures in Studio when using Polish Mega Quiz.
-Its media table has known frame offsets and only some ranges are corrected.
+original disc. Studio recognises the original Polish Mega Quiz media table by
+CRC and corrects known frame offsets, including comparison-only rows.
+Preview pictures when using a modified table or a different disc revision.
 
 #### Globetrotter travel audio
 

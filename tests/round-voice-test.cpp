@@ -12,12 +12,14 @@ int main() {
     unsigned pos=0;
     std::set<std::pair<std::string,unsigned>> seen;
     float block[512], gain=0.5f;
+    auto now=std::chrono::steady_clock::now();
     for (const auto& clip : clips) {
         assert(clip.offset==pos && clip.bytes>0 && clip.bytes<=72000);
         pos+=clip.bytes;
         assert(pos<=sizeof(bank)/4097*4096);
         assert(seen.emplace(clip.locale,clip.mode).second);
-        buzz_round_voice(clip.mode,clip.locale,"");
+        now+=std::chrono::seconds(30);
+        playClip(clip.mode,clip.locale,"",now);
         assert(pending.load()==&clip);
         double energy=0;
         for (unsigned i=0;i<clip.bytes*4;i+=256) {
@@ -33,13 +35,30 @@ int main() {
         buzz_round_apply_volume(block,256,&gain);
         for (auto v:block) assert(v==0);
     }
-    assert(seen.size()==234);
+    assert(seen.size()==650);
     for (const char* locale : {"cs","da","de","el","en","en-AU","en-IE","en-US",
                                "es","fi","fr","hr","hu","it","ja","ko","nl","no",
                                "pl","pt","pt-BR","ru","sv","tr","uk","zh"}) {
-        for (unsigned mode=1;mode<=9;++mode)
+        for (unsigned mode=1;mode<=25;++mode)
             assert(seen.count({locale,mode})==1);
     }
+    // A rapid follow-up, a repeat and unavailable languages must not
+    // replace an active line. A new line is eligible once both limits lift.
+    now+=std::chrono::seconds(30);
+    playClip(14,"pl","",now);
+    auto reaction=pending.load();
+    assert(reaction->mode==14);
+    playClip(15,"pl","",now+std::chrono::seconds(1));
+    playClip(14,"pl","",now+std::chrono::seconds(10));
+    playClip(15,"","",now+std::chrono::seconds(11));
+    playClip(15,"xx","",now+std::chrono::seconds(12));
+    assert(pending.load()==reaction);
+    buzz_globe::speaking.store(true);
+    playClip(15,"pl","",now+std::chrono::seconds(13));
+    assert(pending.load()==reaction);
+    buzz_globe::speaking.store(false);
+    playClip(15,"pl","",now+std::chrono::seconds(14));
+    assert(pending.load()->mode==15);
     buzz_round_voice(1,"en-GB","");
     assert(std::string(pending.load()->locale)=="en");
     buzz_round_voice(1,"","Wysoko notowani");
@@ -55,6 +74,20 @@ int main() {
         buzz_round_apply_volume(block,256,&gain);
     }
     for (auto v:block) assert(v==.25f);
+    for (auto event : {"penalty","steal","pot","tile","solved"}) {
+        buzz_feedback::notify(event);
+        double energy=0;
+        for (int i=0;i<140;++i) {
+            std::fill_n(block,512,0.f);
+            buzz_round_apply_volume(block,256,&gain);
+            for (float v:block) {
+                assert(std::abs(v)<=gain);
+                energy+=v*v;
+            }
+        }
+        assert(energy>1);
+        for (float v:block) assert(v==0);
+    }
     // Both flight effects run through the same volume control as the host.
     for (float seconds : {0.f, 3.9f}) {
         buzz_globe::publish({"Polska","Japonia",{},seconds});
