@@ -375,7 +375,7 @@ include these settings. No additional launcher or mod installation is needed.
 After selecting a custom pack in the game, choose **2–4** or **5–8** players.
 The second option requires two connected buzzer receivers.
 
-Studio adds the nine built-in special rounds automatically to both multiplayer
+Studio adds the nine Classic Rounds modes automatically to both multiplayer
 designs based on the question formats in each subject. Rebuild older mixed
 packs to add the selector. With five to eight players, Point Stealer and Virus
 use the coloured answer bars to select a rival. When more than four rivals
@@ -658,7 +658,12 @@ A background/muted game boot opened the new pack from the test runtime. Full
 round progression with players/buzzers has not been retested for this generated
 pack; earlier v7 gameplay verification is not a new Studio gameplay test.
 
-## Nine built-in multiplayer rounds
+## Classic Rounds
+
+The [Classic Rounds mod](mods.md#classic-rounds) supplies the nine scripts
+and their presentation. Install or update it in **Mods**. Installing a pack
+that needs it also installs a missing copy from Studio’s resources. Enable a
+disabled copy manually. Rebuild older packs so they hide when the mod is off.
 
 Use the round selector next to the subcategory to choose a question type.
 Automatic selection recognizes multiple answers and sets of four pictures.

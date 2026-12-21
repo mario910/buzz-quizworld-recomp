@@ -24,7 +24,7 @@ SOFTWARE.
 Scope of the MIT license
 
 The MIT license above covers the project source code. It excludes the
-synthetic announcement bank in port/voices/rounds.adpcm, including when
+synthetic announcement bank in mods/classic-rounds/rounds.adpcm, including when
 embedded in an executable. To the extent BuzzRecomp contributors hold
 rights in that audio, they license it under Creative Commons Attribution-
 NonCommercial 4.0 International (CC BY-NC 4.0).

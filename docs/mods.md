@@ -37,13 +37,53 @@ BuzzQuestionStudio --mods install --runtime runtime --file export/mods/buzz.quiz
 BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 ```
 
-## Built-in rounds and optional recordings
+## Classic Rounds
 
-AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
-Globetrotter, Rollover, Virus and PicturePerfect ship
-in the recomp. A new pack supplies question data, localized titles and a
-small launcher for each applicable round. No other game or round mod is
-required. An older mixed Studio EDAT can be converted with --mods split.
+**Classic Rounds** (`buzz.classic-expansion`) is one optional API 3 mod.
+It supplies AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
+Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
+nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
+The host supplies the game-specific UI, input, texture upload, globe renderer,
+generated effects and audio mixer. Question packs carry localized titles, data,
+plan registration and small launchers. No other game is required.
+
+BuzzSetup offers to install the expansion on first preparation. Studio can
+install or update it from **Mods** without downloading anything. Installing a
+pack using these rounds also installs a missing copy from Studio itself.
+Updates preserve settings and disabled state. Enable a disabled copy before
+installing a dependent pack. Restart the game after changes. Disabling the
+mod hides **the whole dependent pack**. Rebuild older packs to add this guard.
+The legacy single-argument launcher still works with the mod installed.
+
+```sh
+BuzzQuestionStudio --mods classic --runtime runtime
+BuzzQuestionStudio --mods export-classic --file ClassicRounds.buzzmod
+BuzzQuestionStudio --mods disable --runtime runtime --id buzz.classic-expansion
+BuzzQuestionStudio --mods enable --runtime runtime --id buzz.classic-expansion
+```
+
+### Round libraries (API 3)
+
+A global `roundLibrary` publishes a Lua entry of up to 256 KiB. For example,
+
+```json
+{"apiVersion":3,"id":"example.library","name":"Bonus logic","version":"1.0.0",
+ "language":"all","type":"roundLibrary","entry":"scripts/bonus.lua","provides":["Bonus"]}
+```
+
+Declare the library ID in the round package's `requires` list. Call
+`IncludeScript('@buzz-port/rounds','example.library')` in its launcher,
+then call the function defined by the entry. Only the requested, active library
+runs, in the calling guest Lua environment, each time the launcher calls it.
+`provides` describes the methods available to pack authors. It does not
+register ticket layouts. Use the registration example below for new types.
+The Classic Rounds provider reserves its own ID and resource formats.
+See [the manifest](../mods/classic-rounds/manifest.json) and
+[Lua entry](../mods/classic-rounds/rounds.lua).
+
+### Optional recordings
+
+An older mixed Studio EDAT can be converted with --mods split.
 For previously split packs, rebuild from the project or migrate the original
 unsplit EDAT. Keep original game recordings local.
 
@@ -51,8 +91,8 @@ For CLI builds, --split-mods lets the pack use separately installed
 presentations. In Studio this is enabled by default. To export recordings,
 select the relevant option in Advanced settings or pass the flags below.
 The source EDAT always uses Quiz World music and disc animations if the
-optional mod is missing or disabled. The native bumpers play the built-in
-synthetic announcements in the question language unless the port was built
+optional mod is missing or disabled. The native bumpers play the expansion’s
+synthetic announcements in the question language unless Studio or the port was built
 with -DBUZZ_ROUND_VOICES=OFF. A movie with custom audio takes precedence.
 
 | ID | CLI option | Local source |

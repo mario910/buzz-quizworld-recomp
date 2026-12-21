@@ -10,6 +10,11 @@ namespace studio::mods {
 QString split(const QString &source, const QString &out, const QString &content,
               const QStringList &extra = {}, bool narrated = false);
 QJsonArray list(const QString &runtime);
+void exportClassic(const QString &path);
+void installClassic(const QString &runtime);
+// Called by the pack installer while holding its runtime lock.
+void ensureClassicLocked(const QString &runtime);
+inline constexpr char classicGuard[] = "if not IncludeScript('@buzz-port/mod','buzz.classic-expansion') then return end\n";
 QString installGlobeAudio(const QString &runtime, const QString &disc);
 void install(const QString &runtime, const QString &file);
 void uninstall(const QString &runtime, const QString &id);

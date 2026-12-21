@@ -3676,7 +3676,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
                     (mod["enabled"].toBool() ? T("Enabled") : T("Disabled")) + "   " +
                     mod["name"].toString() + "   " + mod["version"].toString() + "   " +
                     mod["language"].toString("all") + "   ·   " + mod["id"].toString() + "\n" +
-                    mod["rounds"].toVariant().toStringList().join(", "), list);
+                    mod[mod["type"] == "roundLibrary" ? "provides" : "rounds"].toVariant().toStringList().join(", "), list);
                 item->setData(Qt::UserRole, mod);
             }
             status->setText(T("Restart the game after changes. Disabling a mod also hides packs that require it."));
@@ -3685,6 +3685,17 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         }
     };
     connect(root, &QLineEdit::textChanged, dialog, refresh);
+    auto *classic = button(T("Classic Rounds • Install / update"));
+    classic->setObjectName("installClassicRounds");
+    col->addWidget(classic);
+    connect(classic, &QPushButton::clicked, dialog, [=] {
+        try {
+            studio::mods::installClassic(root->text());
+            refresh();
+        } catch (const std::exception &e) {
+            QMessageBox::warning(dialog, "Classic Rounds", QString::fromUtf8(e.what()));
+        }
+    });
     auto *globeAudio = button(T("Globetrotter • Mega Quiz (PS2 ISO) → ♫ + VO…"));
     globeAudio->setObjectName("globetrotterAudio");
     col->addWidget(globeAudio);

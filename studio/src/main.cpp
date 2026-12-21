@@ -54,9 +54,11 @@ int main(int argc, char **argv) {
                 QJsonObject response;
                 const auto action = args[i+1], root = option("--runtime"), path = option("--file");
                 try {
-                    if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));
+                    if (action == "export-classic") studio::mods::exportClassic(path);
+                    else if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));
                     else {
-                        if (action == "globe-audio") response["imported"] = studio::mods::installGlobeAudio(root, path);
+                        if (action == "classic") studio::mods::installClassic(root);
+                        else if (action == "globe-audio") response["imported"] = studio::mods::installGlobeAudio(root, path);
                         else if (action == "install") studio::mods::install(root, path);
                         else if (action == "uninstall") studio::mods::uninstall(root, option("--id"));
                         else if (action == "enable" || action == "disable") studio::mods::enable(root, option("--id"), action=="enable");

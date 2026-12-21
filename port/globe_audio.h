@@ -62,7 +62,7 @@ inline bool playAudio(const std::string& locale,const std::string& event,const s
     if(bank.empty())return false;
     if(event=="flight"){
         int index=find(place);
-        auto it=index<0 ? bank.end() : bank.find(places[index].code);
+        auto it=index<0 ? bank.end() : bank.find(atlas().places[index].code);
         music.store(it==bank.end()? &stopClip : &it->second);
     }else{
         const auto prefix=locale+"/"+event+"/";

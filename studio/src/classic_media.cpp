@@ -341,7 +341,7 @@ Assets fromDisc(const QVector<Question> &questions, const QString &path, const Q
                 fail(decoded.error);
             a.film = decoded.video;
             if (disc->contains(music))
-                a.music = writeAsset(dir.filePath(code + ".vag"), disc->read(music, 16000000));
+                a.music = writeAsset(dir.filePath(code + ".wav"), decodeRoundLoop(disc->read(music, 16000000)));
             // COMMENTARY.LUA uses 90, a six-digit cue and a three-digit take.
             QList<int> cues{introduction};
             if (code == "TR") cues << 750 << 760 << 1140 << 1150 << 1160 << 1170 << 1180 << 1200 << 1210 << 1230 << 1240 << 1250;

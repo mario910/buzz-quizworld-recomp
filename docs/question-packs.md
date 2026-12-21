@@ -502,7 +502,7 @@ See [Globetrotter travel audio](#globetrotter-travel-audio) for optional PS2 rec
 
 The Studio project stores the format in `round_type`. The built archive has
 separate question files with suffixes `t`, `f`, `h`, `g`, `r`, `v` and `p`, a route manifest,
-a Lua round controller and `GENERATED/classic.json` for recovering explanations.
+a launcher for the Classic Rounds mod and `GENERATED/classic.json` for recovering explanations.
 The four-answer file layout reserves the last two fields of binary questions.
 Use a recomp build with the corresponding route support.
 
@@ -522,7 +522,7 @@ Studio uses the project language to select text and recordings, even
 when a different language slot is needed to install the pack. It prefers
 the selected region, then a recording in the same base language. PSP
 numbered folders use the disc's LOCALE.TXT or the importer's selection.
-The built-in announcement is the default for the four new rounds when
+The Classic Rounds announcement is the default for the four new rounds when
 no local recording matches. Builds with round voices disabled can display
 the translated bumper without speech. Explicit Quiz TV media exports report
 a missing language archive instead of using an unrelated recording.

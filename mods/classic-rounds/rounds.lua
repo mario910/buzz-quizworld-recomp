@@ -1,8 +1,248 @@
-#pragma once
+-- section roundBumperScript
 
-// Built into the port. Run on the title's Lua thread so we keep the
-// stage, asset loader, question tabs, avatar scores and round transitions.
-constexpr char classicScript[] = R"lua(
+local function playBumper(theme,mode,titleKey,titleText,movie,locale)
+  local native = false
+  if RoundBumpers and SetTheme and SetTheme.BrandingPanels then
+    IncludeScript('RoundBumperOverlays')
+    local r = RoundBumperOverlays.Rounds.default.FastestFingerFirst
+    SetTheme.BrandingPanels.Add()
+    RoundBumpers.Initialise(r.model,r.anim,titleKey,r.buttonTexture,r.centreDiscAnim,r.textAnim,0,1)
+    native = IncludeScript('@buzz-port/disc',mode,movie == '' and (locale or '') or false,titleText)
+    if not native then
+      RoundBumpers.EndRoundBumpers()
+      SetTheme.BrandingPanels.Remove()
+    else
+      SetTheme.SetNewTheme(theme,false)
+      RoundBumpers.StartRoundBumper()
+      -- The retail caption is modelled geometry. Keep the disc and the
+      -- particle pass. The translated title has its own animation.
+      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP',r.model)
+      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP','MO.RB_TEXT_DUMMY')
+      Mix_Studio.SetCamera('CA.CAM_RB_TITLE_CAM_A')
+      ModelAnimation.StartAnimation('CA.CAM_RB_TITLE_CAM_A','CA.CAM_RB_TITLE_CAM_A.RB_TITLE_CAM_A.ANIM')
+      ModelAnimation.StartAnimation('CAM_RB_TITLE_CAM_A','CAM_RB_TITLE_CAM_A.AN.RB_TITLE_CAM_A')
+      Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
+    end
+  end
+  if not native and movie == '' then return false end
+  local caption, played
+  local start = GetTimeNow()
+  local function tick()
+    local elapsed = GetTimeDifferenceSecondsNow(start)
+    -- ShowAndScrollRoundBumperModelText uses the retail category, which
+    -- is unrelated to these imported questions. Show the pack title instead.
+    if native and not caption and not IncludeScript('@buzz-port/caption',titleText,elapsed) then
+      caption = Text.PlaceCustomTextAt(0,365,640,80,2,ClipboardTextFontName,titleText)
+      Text.SetTextHorizontalJustification('Centre',caption)
+      Text.SetTextColour('White',caption)
+    end
+    coroutine.yield()
+  end
+  if movie ~= '' then
+    -- The SDI carries the localized voice mix. Only the fallback needs video.
+    if not native then Video.SetScreensToFmv() end
+    Video.OpenStreamLocalised(0, movie)
+    Video.PlayStream(0)
+    local shown = false
+    while not Video.IsStreamErrored(0) do
+      if Video.IsStreamDisplaying(0) then shown = true end
+      if shown and not Video.IsStreamPlaying(0) then break end
+      if GetTimeDifferenceSecondsNow(start) > (shown and 45 or 5) then shown = false break end
+      tick()
+    end
+    played = shown and not Video.IsStreamErrored(0)
+    Video.CloseStream(0)
+    if not native then Video.SetScreensToOff() end
+  end
+  if native then
+    while GetTimeDifferenceSecondsNow(start) < 6 do tick() end
+    if caption then Text.RemoveText(caption) else IncludeScript('@buzz-port/caption','',0) end
+    WaitSeconds(RoundBumpers.ResetBumpers())
+    IncludeScript('@buzz-port/disc','')
+    RoundBumpers.EndRoundBumpers()
+    SetTheme.BrandingPanels.Remove()
+  end
+  return native or played
+end
+-- section builtinPrelude
+
+function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia,locale)
+local titleText = Text.GetTextFromNamedString(titleKey)
+local function react(event)
+  IncludeScript('@buzz-port/reaction',locale or '',event)
+end
+local function praise()
+  react(math.random(2)==1 and 'good' or 'perfect')
+end
+local function alias(t,to,from)
+  if type(t)=='table' and t[to]==nil then t[to]=t[from] end
+end
+function BuzzAliasRoundTables()
+  for name,like in pairs({AllThatApply='BoilingPoint',PointStealer='PointStealerMix',
+                          Globetrotter='PointBuilder',Rollover='PointBuilder',Virus='PointBuilder',PicturePerfect='PointBuilder',
+                          TopRank='PointBuilder',HigherLower='PointBuilder',FactOrFiction='PointBuilder'}) do
+    if SetTheme then alias(SetTheme.Resources,name,like) end
+    if Mix_Studio_Lighting then
+      alias(Mix_Studio_Lighting.CutsceneNames,name,like)
+      alias(Mix_Studio_Lighting.CutsceneNames,name..'Intro',like..'Intro')
+    end
+    if RoundBumperOverlays then alias(RoundBumperOverlays.Rounds,name,like) end
+  end
+  -- Native question/answer handles can be reused across pack files. Bind
+  -- the current localized strings to the existing widgets in display order.
+  local tab = QuestionTabSupport
+  if tab and tab.PrepareQuestion and tab.PrepareQuestion ~= BuzzPrepareQuestion then
+    local prepare = tab.PrepareQuestion
+    BuzzPrepareQuestion = function(...)
+      local question = Text.DEBUGGetQuestionText()
+      if not question or question == '' then return prepare(...) end
+      tab.PrepareQuestionTabWithTextString(question)
+    end
+    tab.PrepareQuestion = BuzzPrepareQuestion
+  end
+  local bars = AnswerBarSupport
+  if bars and bars.PrepareAnswers and bars.PrepareAnswers ~= BuzzPrepareAnswers then
+    local prepare = bars.PrepareAnswers
+    BuzzPrepareAnswers = function(...)
+      local answers = {}
+      for i=1,GetNumberOfAnswers() do
+        answers[i] = Text.DEBUGGetAnswerText(i)
+        if not answers[i] or answers[i] == '' then return prepare(...) end
+      end
+      if mode=='TopRank' or mode=='AllThatApply' then
+        for i,text in ipairs(answers) do answers[i]='['..i..']  '..text end
+      end
+      if mode=='HigherLower' and answers[1]=='A' and answers[2]=='B' then
+        local sides={
+          cs={'Vlevo','Vpravo'},da={'Venstre','Højre'},de={'Links','Rechts'},
+          el={'Αριστερά','Δεξιά'},es={'Izquierda','Derecha'},fi={'Vasen','Oikea'},
+          fr={'Gauche','Droite'},hr={'Lijevo','Desno'},hu={'Bal','Jobb'},
+          it={'Sinistra','Destra'},ja={'左','右'},ko={'왼쪽','오른쪽'},
+          nl={'Links','Rechts'},no={'Venstre','Høyre'},pl={'Po lewej','Po prawej'},
+          pt={'Esquerda','Direita'},ru={'Слева','Справа'},sv={'Vänster','Höger'},
+          tr={'Sol','Sağ'},uk={'Ліворуч','Праворуч'},zh={'左','右'}
+        }
+        answers=sides[string.sub(locale or '',1,2)] or {'Left','Right'}
+      end
+      bars.PrepareAnswerBarsWithTextString(answers)
+    end
+    bars.PrepareAnswers = BuzzPrepareAnswers
+  end
+  if mode ~= 'AllThatApply' then return end
+  if Wait and Wait.ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes then
+    -- Retail mini-answer icons can be absent on QW. Mirror live toggles
+    -- into the native score tab, which stays open for cumulative scoring.
+    Wait.ForJudgementEnd_DisplayingTimesForTopRank = function()
+      local previous={}
+      Wait.ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes(function()
+        for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+          if not HasContestantLeftGame(i) then
+            local selected=''
+            for j=1,GetNumberOfAnswers() do
+              selected=selected..(DidContestantPickAnswerButtonX(i,j) and tostring(j) or '-')
+            end
+            if selected~=(previous[i] or '----') then
+              if not previous[i] then UI_AvatarInterface.DoBuzzingFlipOn(i,0,'') end
+              AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,selected)
+              previous[i]=selected
+            end
+          end
+        end
+      end)
+    end
+  end
+  -- The old reveal gates its scoring on animated mini-answer icons. A QW
+  -- avatar with no icons can still have a valid native buzzer selection.
+  local ui = UI_AvatarInterface
+  if ui and ui.DoCumulativeScoringOnMultipleAnswers and
+      ui.DoCumulativeScoringOnMultipleAnswers ~= BuzzScoringReveal then
+    local reveal = ui.DoCumulativeScoringOnMultipleAnswers
+    BuzzScoringReveal = function(...)
+      local counts = {}
+      for i = 1, GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
+        if not HasContestantLeftGame(i) then
+          local count = 0
+          for j = 1, GetNumberOfAnswers() do
+            if DidContestantPickAnswerButtonX(i, j) then count = count + 1 end
+          end
+          counts[i] = count
+        end
+      end
+      -- Keep the original reveal, avatar update and running-total commit
+      -- together. SetContestantIterationScore ADDS to the round total:
+      -- writing a "corrected" score after the reveal can award it twice.
+      local gave = ContestantGaveAnswer
+      local icons = AvatarInteraction.GetNumberOfMiniAnswers
+      ContestantGaveAnswer = function(i) return (counts[i] or 0) > 0 or gave(i) end
+      AvatarInteraction.GetNumberOfMiniAnswers = function(i)
+        return math.max(counts[i] or 0, icons(i))
+      end
+      reveal(...)
+      local earned=false
+      for i in pairs(counts) do
+        if GetContestantIterationScore(i)>0 then earned=true end
+      end
+      if earned then praise() else react('miss') end
+      AvatarInteraction.GetNumberOfMiniAnswers = icons
+      ContestantGaveAnswer = gave
+    end
+    ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
+  end
+end
+BuzzAliasRoundTables()
+if not BuzzIncludeHooked then
+  BuzzIncludeHooked = true
+  local include = IncludeScript
+  IncludeScript = function(name,...)
+    local result = {include(name,...)}
+    BuzzAliasRoundTables()
+    return unpack(result)
+  end
+end
+if mode == 'PointStealer' and withMedia then
+  local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+  movie = 'BQC-MX_'..(themes[string.lower(file or '')] or 'Default')..'_PS.sdi'
+end
+if mode == 'AllThatApply' then
+local suffix, ownMovie = 'ATA',movie
+local function playQuizTvIntro()
+  local multiple = suffix == 'ATA'
+  local round = multiple and 'AllThatApply' or 'PointStealer'
+  local studio = multiple and 'BoilingPoint' or 'PointStealerMix'
+  local movie = ownMovie or ''
+  if withMedia and Video and Video.SetScreensToFmv and Video.SetScreensToOff and
+     Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
+     Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored then
+    local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
+    local theme = themes[string.lower(file or '')] or 'Default'
+    movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
+  end
+  local title = Text and Text.GetTextFromNamedString(titleKey)
+  return playBumper(studio,round,titleKey,title,movie,locale)
+end
+local originalIntro = DoRoundIntroduction
+if originalIntro then
+  DoRoundIntroduction = function(name, ...)
+    DoRoundIntroduction = originalIntro
+    if not (DoBriefRoundIntroduction and ResumePauseMenuOverUnsafePeriod and playQuizTvIntro()) then
+      return originalIntro(name, ...)
+    end
+    GLOBAL_RoundName = name
+    ResumePauseMenuOverUnsafePeriod()
+    DoBriefRoundIntroduction()
+    CameraAngles.InitCameraAngles()
+  end
+end
+-- section builtinDispatch
+
+  if AmDoingSofaVsSofaGame == nil then AmDoingSofaVsSofaGame = function() return false end end
+  if CurrentRoundMayContainAssets == nil then CurrentRoundMayContainAssets = function() return false end end
+  IncludeScript('QuizSupportCode_Wait')
+  IncludeScript('AllThatApplyRoundStart')
+  return
+end
+-- section classicScript
+
 IncludeScript('PointsBuilderRoundPS3')
 local play = startScript
 local eliminated, step = {}, 0
@@ -947,252 +1187,5 @@ function startScript()
     loop()
   end)
 end
-)lua";
-
-// Shared by the classic and Quiz TV round entry points.
-constexpr char roundBumperScript[] = R"lua(
-local function playBumper(theme,mode,titleKey,titleText,movie,locale)
-  local native = false
-  if RoundBumpers and SetTheme and SetTheme.BrandingPanels then
-    IncludeScript('RoundBumperOverlays')
-    local r = RoundBumperOverlays.Rounds.default.FastestFingerFirst
-    SetTheme.BrandingPanels.Add()
-    RoundBumpers.Initialise(r.model,r.anim,titleKey,r.buttonTexture,r.centreDiscAnim,r.textAnim,0,1)
-    native = IncludeScript('@buzz-port/disc',mode,movie == '' and (locale or '') or false,titleText)
-    if not native then
-      RoundBumpers.EndRoundBumpers()
-      SetTheme.BrandingPanels.Remove()
-    else
-      SetTheme.SetNewTheme(theme,false)
-      RoundBumpers.StartRoundBumper()
-      -- The retail caption is modelled geometry. Keep the disc and the
-      -- particle pass. The translated title has its own animation.
-      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP',r.model)
-      Scene3d.RemoveModelFromGroup('RoundBumperViewport','DEFAULT_MODELGROUP','MO.RB_TEXT_DUMMY')
-      Mix_Studio.SetCamera('CA.CAM_RB_TITLE_CAM_A')
-      ModelAnimation.StartAnimation('CA.CAM_RB_TITLE_CAM_A','CA.CAM_RB_TITLE_CAM_A.RB_TITLE_CAM_A.ANIM')
-      ModelAnimation.StartAnimation('CAM_RB_TITLE_CAM_A','CAM_RB_TITLE_CAM_A.AN.RB_TITLE_CAM_A')
-      Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')
-    end
-  end
-  if not native and movie == '' then return false end
-  local caption, played
-  local start = GetTimeNow()
-  local function tick()
-    local elapsed = GetTimeDifferenceSecondsNow(start)
-    -- ShowAndScrollRoundBumperModelText uses the retail category, which
-    -- is unrelated to these imported questions. Show the pack title instead.
-    if native and not caption and not IncludeScript('@buzz-port/caption',titleText,elapsed) then
-      caption = Text.PlaceCustomTextAt(0,365,640,80,2,ClipboardTextFontName,titleText)
-      Text.SetTextHorizontalJustification('Centre',caption)
-      Text.SetTextColour('White',caption)
-    end
-    coroutine.yield()
-  end
-  if movie ~= '' then
-    -- The SDI carries the localized voice mix. Only the fallback needs video.
-    if not native then Video.SetScreensToFmv() end
-    Video.OpenStreamLocalised(0, movie)
-    Video.PlayStream(0)
-    local shown = false
-    while not Video.IsStreamErrored(0) do
-      if Video.IsStreamDisplaying(0) then shown = true end
-      if shown and not Video.IsStreamPlaying(0) then break end
-      if GetTimeDifferenceSecondsNow(start) > (shown and 45 or 5) then shown = false break end
-      tick()
-    end
-    played = shown and not Video.IsStreamErrored(0)
-    Video.CloseStream(0)
-    if not native then Video.SetScreensToOff() end
-  end
-  if native then
-    while GetTimeDifferenceSecondsNow(start) < 6 do tick() end
-    if caption then Text.RemoveText(caption) else IncludeScript('@buzz-port/caption','',0) end
-    WaitSeconds(RoundBumpers.ResetBumpers())
-    IncludeScript('@buzz-port/disc','')
-    RoundBumpers.EndRoundBumpers()
-    SetTheme.BrandingPanels.Remove()
-  end
-  return native or played
+-- section finish
 end
-)lua";
-
-
-// Only the localized title, per-question data and optional movie are pack-specific.
-constexpr char builtinPrelude[] = R"lua(
-function BuzzStartRound(mode,titleKey,solutions,themes,movie,withMedia,locale)
-local titleText = Text.GetTextFromNamedString(titleKey)
-local function react(event)
-  IncludeScript('@buzz-port/reaction',locale or '',event)
-end
-local function praise()
-  react(math.random(2)==1 and 'good' or 'perfect')
-end
-local function alias(t,to,from)
-  if type(t)=='table' and t[to]==nil then t[to]=t[from] end
-end
-function BuzzAliasRoundTables()
-  for name,like in pairs({AllThatApply='BoilingPoint',PointStealer='PointStealerMix',
-                          Globetrotter='PointBuilder',Rollover='PointBuilder',Virus='PointBuilder',PicturePerfect='PointBuilder',
-                          TopRank='PointBuilder',HigherLower='PointBuilder',FactOrFiction='PointBuilder'}) do
-    if SetTheme then alias(SetTheme.Resources,name,like) end
-    if Mix_Studio_Lighting then
-      alias(Mix_Studio_Lighting.CutsceneNames,name,like)
-      alias(Mix_Studio_Lighting.CutsceneNames,name..'Intro',like..'Intro')
-    end
-    if RoundBumperOverlays then alias(RoundBumperOverlays.Rounds,name,like) end
-  end
-  -- Native question/answer handles can be reused across pack files. Bind
-  -- the current localized strings to the existing widgets in display order.
-  local tab = QuestionTabSupport
-  if tab and tab.PrepareQuestion and tab.PrepareQuestion ~= BuzzPrepareQuestion then
-    local prepare = tab.PrepareQuestion
-    BuzzPrepareQuestion = function(...)
-      local question = Text.DEBUGGetQuestionText()
-      if not question or question == '' then return prepare(...) end
-      tab.PrepareQuestionTabWithTextString(question)
-    end
-    tab.PrepareQuestion = BuzzPrepareQuestion
-  end
-  local bars = AnswerBarSupport
-  if bars and bars.PrepareAnswers and bars.PrepareAnswers ~= BuzzPrepareAnswers then
-    local prepare = bars.PrepareAnswers
-    BuzzPrepareAnswers = function(...)
-      local answers = {}
-      for i=1,GetNumberOfAnswers() do
-        answers[i] = Text.DEBUGGetAnswerText(i)
-        if not answers[i] or answers[i] == '' then return prepare(...) end
-      end
-      if mode=='TopRank' or mode=='AllThatApply' then
-        for i,text in ipairs(answers) do answers[i]='['..i..']  '..text end
-      end
-      if mode=='HigherLower' and answers[1]=='A' and answers[2]=='B' then
-        local sides={
-          cs={'Vlevo','Vpravo'},da={'Venstre','Højre'},de={'Links','Rechts'},
-          el={'Αριστερά','Δεξιά'},es={'Izquierda','Derecha'},fi={'Vasen','Oikea'},
-          fr={'Gauche','Droite'},hr={'Lijevo','Desno'},hu={'Bal','Jobb'},
-          it={'Sinistra','Destra'},ja={'左','右'},ko={'왼쪽','오른쪽'},
-          nl={'Links','Rechts'},no={'Venstre','Høyre'},pl={'Po lewej','Po prawej'},
-          pt={'Esquerda','Direita'},ru={'Слева','Справа'},sv={'Vänster','Höger'},
-          tr={'Sol','Sağ'},uk={'Ліворуч','Праворуч'},zh={'左','右'}
-        }
-        answers=sides[string.sub(locale or '',1,2)] or {'Left','Right'}
-      end
-      bars.PrepareAnswerBarsWithTextString(answers)
-    end
-    bars.PrepareAnswers = BuzzPrepareAnswers
-  end
-  if mode ~= 'AllThatApply' then return end
-  if Wait and Wait.ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes then
-    -- Retail mini-answer icons can be absent on QW. Mirror live toggles
-    -- into the native score tab, which stays open for cumulative scoring.
-    Wait.ForJudgementEnd_DisplayingTimesForTopRank = function()
-      local previous={}
-      Wait.ForJudgementEnd_DisplayingAnsweredContestantViewportsAndTimes(function()
-        for i=1,GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
-          if not HasContestantLeftGame(i) then
-            local selected=''
-            for j=1,GetNumberOfAnswers() do
-              selected=selected..(DidContestantPickAnswerButtonX(i,j) and tostring(j) or '-')
-            end
-            if selected~=(previous[i] or '----') then
-              if not previous[i] then UI_AvatarInterface.DoBuzzingFlipOn(i,0,'') end
-              AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,selected)
-              previous[i]=selected
-            end
-          end
-        end
-      end)
-    end
-  end
-  -- The old reveal gates its scoring on animated mini-answer icons. A QW
-  -- avatar with no icons can still have a valid native buzzer selection.
-  local ui = UI_AvatarInterface
-  if ui and ui.DoCumulativeScoringOnMultipleAnswers and
-      ui.DoCumulativeScoringOnMultipleAnswers ~= BuzzScoringReveal then
-    local reveal = ui.DoCumulativeScoringOnMultipleAnswers
-    BuzzScoringReveal = function(...)
-      local counts = {}
-      for i = 1, GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() do
-        if not HasContestantLeftGame(i) then
-          local count = 0
-          for j = 1, GetNumberOfAnswers() do
-            if DidContestantPickAnswerButtonX(i, j) then count = count + 1 end
-          end
-          counts[i] = count
-        end
-      end
-      -- Keep the original reveal, avatar update and running-total commit
-      -- together. SetContestantIterationScore ADDS to the round total:
-      -- writing a "corrected" score after the reveal can award it twice.
-      local gave = ContestantGaveAnswer
-      local icons = AvatarInteraction.GetNumberOfMiniAnswers
-      ContestantGaveAnswer = function(i) return (counts[i] or 0) > 0 or gave(i) end
-      AvatarInteraction.GetNumberOfMiniAnswers = function(i)
-        return math.max(counts[i] or 0, icons(i))
-      end
-      reveal(...)
-      local earned=false
-      for i in pairs(counts) do
-        if GetContestantIterationScore(i)>0 then earned=true end
-      end
-      if earned then praise() else react('miss') end
-      AvatarInteraction.GetNumberOfMiniAnswers = icons
-      ContestantGaveAnswer = gave
-    end
-    ui.DoCumulativeScoringOnMultipleAnswers = BuzzScoringReveal
-  end
-end
-BuzzAliasRoundTables()
-if not BuzzIncludeHooked then
-  BuzzIncludeHooked = true
-  local include = IncludeScript
-  IncludeScript = function(name,...)
-    local result = {include(name,...)}
-    BuzzAliasRoundTables()
-    return unpack(result)
-  end
-end
-if mode == 'PointStealer' and withMedia then
-  local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
-  movie = 'BQC-MX_'..(themes[string.lower(file or '')] or 'Default')..'_PS.sdi'
-end
-if mode == 'AllThatApply' then
-local suffix, ownMovie = 'ATA',movie
-local function playQuizTvIntro()
-  local multiple = suffix == 'ATA'
-  local round = multiple and 'AllThatApply' or 'PointStealer'
-  local studio = multiple and 'BoilingPoint' or 'PointStealerMix'
-  local movie = ownMovie or ''
-  if withMedia and Video and Video.SetScreensToFmv and Video.SetScreensToOff and
-     Video.OpenStreamLocalised and Video.PlayStream and Video.CloseStream and
-     Video.IsStreamDisplaying and Video.IsStreamPlaying and Video.IsStreamErrored then
-    local file = GetCurrentRoundPackageInfo and GetCurrentRoundPackageInfo(1)
-    local theme = themes[string.lower(file or '')] or 'Default'
-    movie = 'BQC-MX_' .. theme .. '_' .. suffix .. '.sdi'
-  end
-  local title = Text and Text.GetTextFromNamedString(titleKey)
-  return playBumper(studio,round,titleKey,title,movie,locale)
-end
-local originalIntro = DoRoundIntroduction
-if originalIntro then
-  DoRoundIntroduction = function(name, ...)
-    DoRoundIntroduction = originalIntro
-    if not (DoBriefRoundIntroduction and ResumePauseMenuOverUnsafePeriod and playQuizTvIntro()) then
-      return originalIntro(name, ...)
-    end
-    GLOBAL_RoundName = name
-    ResumePauseMenuOverUnsafePeriod()
-    DoBriefRoundIntroduction()
-    CameraAngles.InitCameraAngles()
-  end
-end
-)lua";
-constexpr char builtinDispatch[] = R"lua(
-  if AmDoingSofaVsSofaGame == nil then AmDoingSofaVsSofaGame = function() return false end end
-  if CurrentRoundMayContainAssets == nil then CurrentRoundMayContainAssets = function() return false end end
-  IncludeScript('QuizSupportCode_Wait')
-  IncludeScript('AllThatApplyRoundStart')
-  return
-end
-)lua";

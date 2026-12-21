@@ -1,4 +1,4 @@
-// Compile with the generated round_audio.inc directory on the include path.
+// Exercise the distributed mod data with the runtime decoders.
 #undef NDEBUG
 #include "../port/round_voice.cpp"
 #include <cassert>
@@ -9,6 +9,10 @@ extern "C" void ps3_host_apply_volume(float *out, size_t frames, float *gain) {
     for (size_t i=0; i<2*frames; ++i) out[i] *= *gain;
 }
 int main() {
+    assert(loadBank(CLASSIC_PATH));
+    std::ifstream atlasInput(std::filesystem::path(CLASSIC_PATH)/"globe.txt");
+    buzz_globe::Atlas map;
+    assert(map.read(atlasInput) && map.places.size()==178);
     unsigned pos=0;
     std::set<std::pair<std::string,unsigned>> seen;
     float block[512], gain=0.5f;
@@ -16,7 +20,7 @@ int main() {
     for (const auto& clip : clips) {
         assert(clip.offset==pos && clip.bytes>0 && clip.bytes<=72000);
         pos+=clip.bytes;
-        assert(pos<=sizeof(bank)/4097*4096);
+        assert(pos<=bank.size());
         assert(seen.emplace(clip.locale,clip.mode).second);
         now+=std::chrono::seconds(30);
         playClip(clip.mode,clip.locale,"",now);

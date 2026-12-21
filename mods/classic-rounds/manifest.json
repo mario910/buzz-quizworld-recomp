@@ -1,0 +1,27 @@
+{
+  "apiVersion": 3,
+  "id": "buzz.classic-expansion",
+  "name": "Classic Rounds",
+  "version": "1.0.0",
+  "language": "all",
+  "type": "roundLibrary",
+  "entry": "rounds.lua",
+  "provides": [
+    "AllThatApply",
+    "PointStealer",
+    "TopRank",
+    "FactOrFiction",
+    "HigherLower",
+    "Globetrotter",
+    "Rollover",
+    "Virus",
+    "PicturePerfect"
+  ],
+  "menu": [
+    {
+      "id": "voice",
+      "label": "Host commentary",
+      "default": true
+    }
+  ]
+}

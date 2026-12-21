@@ -50,6 +50,15 @@ def clock_helpers(source):
     return source[source.index("local function startClock"):source.index("local function collect")]
 
 
+def round_source():
+    lua = (Path(__file__).resolve().parents[1] / "mods/classic-rounds/rounds.lua").read_text(encoding="utf-8")
+    return lua
+
+
+def sections(lua):
+    return dict(re.findall(r'-- section (\w+)\n(.*?)(?=-- section )', lua, re.S))
+
+
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
     def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
@@ -86,10 +95,10 @@ class RoundFileRoutingTest(unittest.TestCase):
         lua.execute("assert(Menu.Callbacks.SetGameLaunch(1,{'GAMEPLAN_PACK_4P','p152QtvPackGame4p'})=='GAMEPLAN_BUZZ_QTV_152')")
 
     def test_quiz_tv_intro_plays_once_and_falls_back_on_error_or_timeout(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        bridge = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', source, re.S)[1]
-        header = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        shared = re.search(r'(local function playBumper.*?)[)]lua"', header, re.S)[1]
+        source = round_source()
+        bridge = re.search(r'(local function playQuizTvIntro.*?)-- section', source, re.S)[1]
+        header = round_source()
+        shared = re.search(r'(local function playBumper.*?)-- section', header, re.S)[1]
         bridge = shared + "\n" + bridge
         for mode in ("play", "error", "timeout", "missing", "stalled"):
             with self.subTest(mode=mode):
@@ -143,8 +152,8 @@ class RoundFileRoutingTest(unittest.TestCase):
 
     def test_quiz_tv_discs_with_and_without_recordings(self):
         src = Path(__file__).resolve().parents[1] / "port"
-        shared = re.search(r'(local function playBumper.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
-        adapter = re.search(r'(local function playQuizTvIntro.*?)[)]lua"', (src / "builtin_rounds.h").read_text(encoding="utf-8"), re.S)[1]
+        shared = re.search(r'(local function playBumper.*?)-- section', round_source(), re.S)[1]
+        adapter = re.search(r'(local function playQuizTvIntro.*?)-- section', round_source(), re.S)[1]
         for suffix, name in (("ATA", "AllThatApply"), ("PS", "PointStealer")):
             for media, movie in ((True, None), (False, None), (False, "BCL-MX_custom.sdi")):
                 with self.subTest(name=name, media=media, movie=movie):
@@ -206,8 +215,8 @@ class RoundFileRoutingTest(unittest.TestCase):
                     """)
 
     def test_round_tabs_replace_cached_question_and_answer_text(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        chunks = dict(re.findall(r'constexpr char (\w+)\[\] = R"lua\((.*?)\)lua";', source, re.S))
+        source = round_source()
+        chunks = sections(source)
         for mode in ("AllThatApply", "TopRank", "HigherLower", "FactOrFiction",
                      "Globetrotter", "Rollover", "PicturePerfect", "Virus", "PointStealer"):
             with self.subTest(mode=mode):
@@ -269,8 +278,8 @@ class RoundFileRoutingTest(unittest.TestCase):
                 """)
 
     def test_multiple_answer_panels_follow_toggles(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        chunks = dict(re.findall(r'constexpr char (\w+)\[\] = R"lua\((.*?)\)lua";', source, re.S))
+        source = round_source()
+        chunks = sections(source)
         lua = LuaRuntime()
         lua.execute(chunks["builtinPrelude"] + chunks["builtinDispatch"] + chunks["classicScript"] + "\nend")
         lua.execute("""
@@ -296,7 +305,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         bridge = re.search(r"(local function stealPoints.*?)-- One press", source, re.S)[1]
         lua = LuaRuntime()
         lua.execute("""
@@ -362,7 +371,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_rival_picker_every_pair_and_disconnected_players(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         picker = source[source.index("chooseRival=function"):source.index("local function chooseVirusTarget")]
         LuaRuntime().execute(picker + """
           local live,buttons
@@ -394,7 +403,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_eighth_player_steals_from_a_pair_and_a_singleton(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         transfer = source[source.index("local chooseRival"):source.index("-- One press")]
         picker = source[source.index("chooseRival=function"):source.index("local function chooseVirusTarget")]
         LuaRuntime().execute(CLOCK_API + transfer + picker + """
@@ -437,7 +446,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_rollover_seats_all_eight_before_repeating(self):
-        src = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        src = round_source()
         script = src[src.index("local pilot, pot"):src.index("local function edges")]
         LuaRuntime().execute(script + """
           function GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers() return 8 end
@@ -448,7 +457,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_picture_trivia_finishes_text_after_tab_opens(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         card = source[source.index("local function presentCard("):source.index("local location,automaticPrompt")]
         LuaRuntime().execute(card + """
           local title,visible,opening
@@ -472,7 +481,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_choice_and_reveal_scoring(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         script = CLOCK_API + clock_helpers(source) + source[source.index("local pilot, pot"):source.index("function RunIteration()")]
         lua = LuaRuntime()
         lua.execute(script + """
@@ -669,7 +678,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_choice_card_media_is_independent_of_cached_question(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         script = source[source.index("local function startCardMedia"):source.index("local function settle")]
         lua = LuaRuntime()
         lua.execute(CLOCK_API + clock_helpers(source) + """
@@ -729,7 +738,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_choice_round_returns_podiums_before_the_native_summary(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         script = source[source.index("local choiceRound ="):source.index("function startScript()")]
         for mode in ("Globetrotter", "Rollover"):
             lua = LuaRuntime()
@@ -757,7 +766,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             """)
 
     def test_picture_cycle_locks_misses_and_accepts_one_buzzer(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
+        source = round_source()
         script = CLOCK_API + clock_helpers(source) + re.search(r"(local function pictureQuiz.*?)local function judge", source, re.S)[1]
         lua = LuaRuntime()
         lua.execute(script + """
@@ -810,8 +819,8 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_classic_input_and_scoring(self):
-        source = (Path(__file__).resolve().parents[1] / "port/builtin_rounds.h").read_text(encoding="utf-8")
-        script = re.search(r'R"lua\((.*?)\)lua";', source, re.S)[1]
+        source = round_source()
+        script = sections(source)["classicScript"]
         lua = LuaRuntime()
         lua.execute("""
           local function noop() end

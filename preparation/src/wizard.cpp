@@ -231,6 +231,7 @@ class Wizard final : public QWidget {
     QTemporaryDir controlFiles;
     QSpinBox jobs;
     QCheckBox installUpdate{T("Install game update 1.02")};
+    QCheckBox classicRounds{T("Install Classic Rounds (9 rounds)")};
     QCheckBox upscaler{T("Download the optional Real-ESRGAN texture upscaler")};
     QPushButton* installUpscalerButton{};
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *discKey{}, *update{}, *resume{};
@@ -395,7 +396,6 @@ class Wizard final : public QWidget {
         if (mods) args << "--show-mods";
         if (!viaAppImage && QFileInfo(gameExe()).isFile())
             args << "--game-dir" << QDir::toNativeSeparators(gameDir());
-        if (mods) args << "--show-mods";
         studio.setArguments(args);
         studio.setWorkingDirectory(QFileInfo(program).absolutePath());
         if (!studio.startDetached()) {
@@ -511,7 +511,7 @@ class Wizard final : public QWidget {
         updateGame->setToolTip(updateGame->isEnabled() ? QString() :
             T("Set up the build tools and local build dependencies in Advanced options."));
         addToSteam->setVisible(ready && linuxHost && !steam::accountConfigDirs().isEmpty());
-        modManager->setVisible(!questionStudioExe().isEmpty());
+        classicRounds.setVisible(!ready && !questionStudioExe().isEmpty());
         questionStudio->setVisible(!questionStudioExe().isEmpty());
         modManager->setVisible(!questionStudioExe().isEmpty());
         prepare->setVisible(!ready);
@@ -935,6 +935,7 @@ class Wizard final : public QWidget {
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(false);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(false);
         installUpdate.setEnabled(false);
+        classicRounds.setEnabled(false);
         upscaler.setEnabled(false);
         jobs.setEnabled(false);
         language.setEnabled(false);
@@ -984,6 +985,7 @@ class Wizard final : public QWidget {
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(true);
         installUpdate.setEnabled(true);
+        classicRounds.setEnabled(true);
         upscaler.setEnabled(true);
         jobs.setEnabled(true);
         language.setEnabled(true);
@@ -1153,8 +1155,23 @@ class Wizard final : public QWidget {
             return;
         }
         if (!resetCancellation()) return;
-        if (nativeToolsReady && upscaler.isChecked())
-            afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
+        const bool installRounds = classicRounds.isChecked() && !questionStudioExe().isEmpty();
+        const bool upscale = nativeToolsReady && upscaler.isChecked();
+        if (installRounds || upscale) {
+            afterSuccess = [this, installRounds, upscale] {
+                QTimer::singleShot(0, this, [this, installRounds, upscale] {
+                    const auto runtime = QDir(gameDir()).filePath("runtime");
+                    if (installRounds && !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/info")) {
+                        if (upscale)
+                            afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
+                        start(questionStudioExe(), {"--mods", "classic", "--runtime", runtime},
+                              T("Installing Classic Rounds…"));
+                    } else if (upscale) {
+                        startUpscaler();
+                    }
+                });
+            };
+        }
         startBuild(useNativePreparation() ? nativeWorker() : toolPython(), preparationArguments(),
                    T("Preparing your game. Keep this window open while the build finishes…"), appendLog);
         cancel->setVisible(busy);
@@ -1502,6 +1519,8 @@ public:
         jobs.setValue(6);
         jobs.setAccessibleName(T("Parallel build jobs"));
         options->addRow(T("Parallel build jobs"), &jobs);
+        classicRounds.setChecked(true);
+        options->addRow(&classicRounds);
         options->addRow(&upscaler);
         installUpscalerButton = new QPushButton(T("Install texture upscaler"));
         connect(installUpscalerButton, &QPushButton::clicked, this, [this] { startUpscaler(); });
@@ -1608,7 +1627,7 @@ public:
         questionStudio = button(*actions, T("Question Studio"), [this] { openQuestionStudio(); });
         questionStudio->setToolTip(T("Write your own questions and install them as a quiz pack for this game."));
         questionStudio->hide();
-        modManager = button(*actions, T("Mods"), [this] { openQuestionStudio(true); });
+        modManager = button(*actions, T("Mods") + " • Classic Rounds", [this] { openQuestionStudio(true); });
         modManager->hide();
         addToSteam = button(*actions, T("Add to Steam"), [this] { addSteamShortcut(); });
         addToSteam->hide();

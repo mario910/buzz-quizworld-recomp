@@ -30,6 +30,14 @@ add_library(studio_build STATIC src/omnivoice.cpp src/omnivoice.h src/omnivoice_
     src/python_setup.cpp src/python_setup.h src/tts.cpp src/tts.h src/pack_format.h src/pack_codec.h src/pack_codec.cpp
     src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/mods.cpp src/mods.h src/classic_media.cpp src/classic_media.h)
 target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui PRIVATE Qt6::Network)
+option(BUZZ_ROUND_VOICES "Bundle the CC BY-NC Classic Rounds voice bank in Studio" ON)
+set(classic_dir "${CMAKE_CURRENT_SOURCE_DIR}/../mods/classic-rounds")
+set(classic_files manifest.json rounds.lua discs.bc1 globe.txt NOTICE.txt)
+if(BUZZ_ROUND_VOICES)
+    list(APPEND classic_files clips.tsv rounds.adpcm)
+endif()
+list(TRANSFORM classic_files PREPEND "${classic_dir}/")
+qt_add_resources(studio_build classic_rounds PREFIX "/classic" BASE "${classic_dir}" FILES ${classic_files})
 qt_add_resources(studio_build studio_tts PREFIX "/tts"
     BASE "resources" FILES resources/omnivoice.py resources/host_voice_bridge.py)
 add_library(studio_app STATIC src/controller.cpp src/controller.h src/media_upscale.cpp src/media_upscale.h src/media_upscale_runtime.cpp src/media_upscale_runtime.h

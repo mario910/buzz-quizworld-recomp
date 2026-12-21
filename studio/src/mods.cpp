@@ -21,6 +21,8 @@ namespace studio::mods {
 using namespace pack;
 namespace {
 const QString spec = "BUZZ/dependencies.json";
+const QString expansion = "buzz.classic-expansion";
+const QStringList resources{"rounds.lua", "discs.bc1", "globe.txt", "clips.tsv", "rounds.adpcm"};
 const QString globeId = "buzz.globetrotter.audio";
 const QString tv = "buzz.quiz-tv", classic = "buzz.classic-rounds";
 const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstart.clu"},
@@ -61,7 +63,7 @@ QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
     const int api = obj.value("apiVersion").toInt();
-    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch")), "unsupported API in " + key);
+    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch" || obj["type"] == "roundLibrary")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -118,7 +120,22 @@ struct Mod {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
-        if (data["type"] == "scriptPatch") {
+        require(id != expansion || data["type"] == "roundLibrary", "reserved expansion ID");
+        if (data["type"] == "roundLibrary") {
+            entry = data["entry"].toString();
+            require(data["apiVersion"].toInt() == 3 && code == "all" && entry.endsWith(".lua") &&
+                    zip->entries.contains(entry) && zip->entries[entry].size > 0 &&
+                    zip->entries[entry].size <= 256 * 1024, "invalid round library");
+            auto names = strings(data["provides"], false);
+            require(!names.isEmpty(), "empty round library");
+            if (id == expansion) {
+                names.sort();
+                require(names == scripts.keys() && zip->entries.value("discs.bc1").size == 9 * 131072 &&
+                        zip->entries.value("globe.txt").size > 0 &&
+                        zip->entries.contains("clips.tsv") == zip->entries.contains("rounds.adpcm"),
+                        "incomplete Classic Rounds");
+            }
+        } else if (data["type"] == "scriptPatch") {
             require(data["apiVersion"].toInt() == 3 && code == "all", "expected API 3 script patches");
             const auto list = data["patches"].toArray();
             require(!list.isEmpty() && list.size() <= 128, "invalid patch count");
@@ -351,7 +368,7 @@ QString split(const QString &source, const QString &out, const QString &content,
             const auto end = bytes.indexOf("\n}\n", begin);
             require(begin >= 0 && end > begin, "missing question context " + key);
             auto data = bytes.mid(begin, end + 3 - begin);
-            data += "IncludeScript('@buzz-port/rounds')\nBuzzStartRound('" + type.toLatin1() + "','BC" +
+            data += "IncludeScript('@buzz-port/rounds','buzz.classic-expansion')\nBuzzStartRound('" + type.toLatin1() + "','BC" +
                     num.toLatin1() + "_" + type.toLatin1() + "',";
             data += provider(type) == tv ? "{},themes," : "solutions,{},";
             data += "--@presentation\n'',false,'" + code.toLatin1() + "')\n";
@@ -428,7 +445,18 @@ void publish(const QString &base, const Mod &mod) {
     }
     info += mod.patches;
     QByteArray frontend;
-    if (mod.data["type"] == "frontend") {
+    if (mod.data["type"] == "roundLibrary") {
+        info += "@library\n";
+        save(folder + "/rounds.lua", mod.zip->read(mod.entry));
+        if (mod.id == expansion) {
+            for (const auto &name : resources.mid(1)) {
+                if (mod.zip->entries.contains(name))
+                    save(folder + "/" + name, mod.zip->read(name));
+                else if (QFileInfo::exists(folder + "/" + name))
+                    require(QFile::remove(folder + "/" + name), name);
+            }
+        }
+    } else if (mod.data["type"] == "frontend") {
         for (auto v : mod.data["state"].toArray()) {
             const auto item = v.toObject();
             const auto key = validId(item["id"].toString());
@@ -550,7 +578,13 @@ void compose(const QString &base, const QString &src, const QString &dest) {
             }
             put(key, bytes);
         }
-    QByteArray launch, registrations = "IncludeScript('RoundThemeNames')\n";
+    QByteArray launch;
+    for (const auto &script : scripts)
+        if (a.entries.contains(root + script) && a.read(root + script).contains("@buzz-port/rounds")) {
+            launch = classicGuard;
+            break;
+        }
+    QByteArray registrations = "IncludeScript('RoundThemeNames')\n";
     QStringList supplied;
     QSet<int> roundIds;
     static const QRegularExpression declaration("AddRoundType\\(\\s*([0-9]+),\\s*'([A-Za-z0-9_]+)'");
@@ -654,6 +688,7 @@ void installOne(const QString &base, const QString &file) {
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
     QStringList indexFiles{"info", "menu.lua", "gameplay.lua", "frontend.lua"};
+    indexFiles += resources;
     if (mod.id == globeId) indexFiles << "travel.bin";
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
@@ -713,6 +748,38 @@ QJsonArray list(const QString &runtime) {
         rows.append(mod.data);
     }
     return rows;
+}
+
+void exportClassic(const QString &path) {
+    ArchiveWriter writer(path);
+    for (const auto &name : QDir(":/classic").entryList(QDir::Files)) {
+        QFile f(":/classic/" + name);
+        require(f.open(QIODevice::ReadOnly), name);
+        writer.add(name, f.readAll());
+    }
+    require(QFileInfo::exists(":/classic/rounds.lua"), "Classic Rounds resources missing");
+    writer.commit();
+}
+
+void installClassic(const QString &runtime) {
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "temporary directory");
+    const auto path = tmp.filePath("ClassicRounds.buzzmod");
+    exportClassic(path);
+    install(runtime, path);
+}
+
+void ensureClassicLocked(const QString &runtime) {
+    const auto base = dir(runtime);
+    const auto folder = base + "/" + expansion;
+    require(!QFileInfo::exists(folder + "/disabled"), "Enable Classic Rounds in Mods first");
+    if (QFileInfo::exists(folder + "/info") && QFileInfo(folder + "/rounds.lua").size() > 0)
+        return;
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "temporary directory");
+    const auto path = tmp.filePath("ClassicRounds.buzzmod");
+    exportClassic(path);
+    installOne(base, path);
 }
 
 QString installGlobeAudio(const QString &runtime, const QString &disc) {
@@ -828,6 +895,7 @@ void uninstall(const QString &runtime, const QString &id) {
         QFile::remove(folder + "/menu.lua");
         QFile::remove(folder + "/frontend.lua");
         QFile::remove(folder + "/gameplay.lua");
+        for (const auto &name : resources) QFile::remove(folder + "/" + name);
         if (id == globeId) QFile::remove(folder + "/travel.bin");
     } catch (...) {
         for (auto file : moved)

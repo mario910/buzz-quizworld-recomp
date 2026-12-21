@@ -44,6 +44,7 @@ struct Mod {
   std::map<std::string, std::string> minimums;
   std::vector<Setting> settings;
   std::map<std::string,std::string> stateLabels;
+  bool library = false;
   bool enabled = false, active = false, visited = false;
 };
 inline std::map<std::string, Mod> catalog;
@@ -180,6 +181,12 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row == "@library") {
+        const auto size = fs::file_size(folder(id)/"rounds.lua",ec);
+        m.library = !ec && size > 0 && size <= 256*1024;
+        if (!m.library) m.enabled = false;
+        continue;
+      }
       if (row.compare(0, 7, "@state ") == 0) {
         const auto tab = row.find('\t');
         const auto key = row.substr(7, tab-7);

@@ -110,7 +110,7 @@ and retain their respective licenses.
 
 ## Synthetic round announcements
 
-The separate audio bank in port/voices/rounds.adpcm contains 234 synthetic
+The separate audio bank in mods/classic-rounds/rounds.adpcm contains 234 synthetic
 announcements and 416 event reactions for nine rounds in 26 language variants. BuzzRecomp contributors
 designed an original presenter with ElevenLabs Voice Design and rendered
 the localized scripts with Eleven v4 under a paid subscription. See the
@@ -124,12 +124,12 @@ with attribution. To the extent the contributors hold rights in the bank,
 they offer it under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 Retain this credit and indicate changes. The MIT license for the source code
 does not cover this asset. To omit the recordings from an executable,
-configure the port with -DBUZZ_ROUND_VOICES=OFF. Omit the bank itself
+configure Question Studio with -DBUZZ_ROUND_VOICES=OFF. Omit the bank itself
 from any source distribution that cannot include noncommercial material.
 
 ## Globetrotter map and destination names
 
-The mesh in port/globe_data.inc uses the public domain
+The mesh in mods/classic-rounds/globe.txt uses the public domain
 [Natural Earth 1:110m Admin 0 countries](https://www.naturalearthdata.com/about/terms-of-use/).
 The destination lookup includes Unicode CLDR territory names via Babel.
 The generator is tools/questions/build_globe.py.

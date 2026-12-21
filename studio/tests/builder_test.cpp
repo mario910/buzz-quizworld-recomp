@@ -14,6 +14,7 @@
 #include "ps3_pkg_export.h"
 #include <QScopeGuard>
 #include "ps3_source.h"
+#include "ps2_media.h"
 #include "source_movie.h"
 #include "project_media.h"
 #include "ps4_pkg.h"
@@ -384,12 +385,56 @@ class BuilderTest final : public QObject {
         QVERIFY2(installed.ok(), qPrintable(installed.error));
         Archive standalone(installed.installedPath);
         QVERIFY(!standalone.entries.contains("POL/VIDEO/BQC-MX_Default_PS.sdi"));
-        QVERIFY(!standalone.read("POL/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+        QVERIFY(standalone.read("POL/SCRIPTS/register.clu").contains("buzz.classic-expansion"));
         QVERIFY(standalone.read("POL/SCRIPTS/buzzpointstealerroundstart.clu").contains("BuzzStartRound"));
         if (qEnvironmentVariableIsSet("BUZZ_TEST_KEEP_LOCAL_PACK")) {
             temp.setAutoRemove(false);
             qInfo() << "Local-only playable pack:" << installed.installedPath;
         }
+    }
+    void masterQuizLoop() {
+        QByteArray vag(48 + 48 + 16, '\0');
+        vag.replace(0, 4, "VAGp");
+        patch(vag, 12, 48, 4, true);
+        patch(vag, 16, 44100, 4, true);
+        vag[49] = 6;
+        vag[65] = 2;
+        vag[81] = 3;
+        vag[50] = 1;
+        vag[96] = char(255); // trailing data is outside the declared loop
+        const auto wav = studio::decodeRoundLoop(vag);
+        QCOMPARE(wav.size(), 44 + 3 * 28 * 2);
+        QCOMPARE(u32(wav, 24), 44100u);
+        QCOMPARE(u16(wav, 22), 1);
+        QCOMPARE(u16(wav, 44), 4096);
+        QVERIFY_EXCEPTION_THROWN(studio::decodeRoundLoop(vag.left(95)), std::runtime_error);
+    }
+    void roundLibrary() {
+        QTemporaryDir tmp;
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(tmp.isValid() && QDir::setCurrent(tmp.path()) && QDir().mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("library.buzzmod");
+        const auto write = [&](const QByteArray &code) {
+            ArchiveWriter zip(src);
+            zip.add("manifest.json", R"({"apiVersion":3,"type":"roundLibrary","id":"example.library",
+                "name":"Test","version":"1.0.0","entry":"scripts/test.lua","provides":["Bonus"]})");
+            zip.add("scripts/test.lua", code);
+            zip.commit();
+        };
+        write("function Bonus() end");
+        studio::mods::install(tmp.path(), src);
+        buzz_mods::load();
+        QVERIFY(buzz_mods::catalog.at("example.library").library);
+        QVERIFY(buzz_mods::query("example.library",""));
+        QVERIFY(QFileInfo("mods/example.library/rounds.lua").size()>0);
+        write(QByteArray(256*1024+1, 'x'));
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(), src), std::runtime_error);
+        studio::mods::enable(tmp.path(), "example.library", false);
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::query("example.library",""));
+        studio::mods::uninstall(tmp.path(), "example.library");
+        QVERIFY(!QFileInfo::exists("mods/example.library/rounds.lua"));
     }
     void frontendState() {
         QTemporaryDir tmp;
@@ -2339,8 +2384,20 @@ class BuilderTest final : public QObject {
         { // Release the archive before replacing this pack on Windows.
             Archive deployed(installed.installedPath);
             QVERIFY(deployed.read(script).contains("BuzzStartRound('TopRank'"));
-            QVERIFY(!deployed.read("ENG/SCRIPTS/register.clu").contains("@buzz-port/mod"));
+            QVERIFY(deployed.read("ENG/SCRIPTS/register.clu").startsWith(studio::mods::classicGuard));
         }
+        const auto expansion = QStringLiteral("buzz.classic-expansion");
+        const auto installedMods = studio::mods::list(runtime);
+        QCOMPARE(installedMods.size(), 1);
+        QCOMPARE(installedMods.first().toObject()["provides"].toArray().size(), 9);
+        studio::mods::enable(runtime, expansion, false);
+        QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        studio::mods::installClassic(runtime);
+        QVERIFY(!studio::mods::list(runtime).first().toObject()["enabled"].toBool());
+        studio::mods::enable(runtime, expansion, true);
+        studio::mods::uninstall(runtime, expansion);
+        QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/rounds.lua"));
+        QVERIFY(!QFileInfo::exists(runtime + "/mods/" + expansion + "/rounds.adpcm"));
         QVERIFY(studio::mods::list(runtime).isEmpty());
 
         QVERIFY_EXCEPTION_THROWN(studio::mods::enable(runtime, "../escape", true), std::runtime_error);
@@ -2448,7 +2505,7 @@ class BuilderTest final : public QObject {
             const auto key = "BC" + QByteArray::number(req.number) + "_" + type.toUtf8();
             QVERIFY(types.contains("'" + key + "'"));
             QVERIFY(script.contains("'" + key + "'"));
-            QVERIFY(script.contains("IncludeScript('@buzz-port/rounds')"));
+            QVERIFY(script.contains("IncludeScript('@buzz-port/rounds','buzz.classic-expansion')"));
             QVERIFY(!script.contains("RoundBumpers.Initialise"));
 
             QCOMPARE(found.value(type).answers, item.answers);
@@ -2503,11 +2560,12 @@ class BuilderTest final : public QObject {
         QVERIFY(readLua(archive.read("ENG/SCRIPTS/GENERATED/addpackinfo.clu")).constants
                     .contains(QVariant(QString("p103QtvWideGame4p"))));
         const auto start = archive.read("ENG/SCRIPTS/buzzallthatapplyroundstart.clu");
-        QVERIFY(start.contains("IncludeScript('@buzz-port/rounds')"));
+        QVERIFY(start.contains("IncludeScript('@buzz-port/rounds','buzz.classic-expansion')"));
         QVERIFY(start.contains("BuzzStartRound('AllThatApply'"));
 
-        const auto registration = readLua(archive.read("ENG/SCRIPTS/register.clu"));
-        QVERIFY(registration.constants.contains(QVariant(QString("Generated/BuzzRoundTypes"))));
+        const auto registration = archive.read("ENG/SCRIPTS/register.clu");
+        QVERIFY(registration.startsWith(studio::mods::classicGuard));
+        QVERIFY(registration.contains("IncludeScript('Generated/BuzzRoundTypes')"));
         const auto setup = readLua(archive.read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
         QVERIFY(setup.constants.contains(QVariant(QString("AllThatApply"))));
         QVERIFY(setup.constants.contains(QVariant(special.first().section('/', -1).chopped(4))));

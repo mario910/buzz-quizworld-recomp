@@ -313,6 +313,21 @@ QString saveSportsImage(const QByteArray &data) {
     return path;
 }
 
+QByteArray pcmHeader(int rate, int channels) {
+    QByteArray wav(44, '\0');
+    wav.replace(0, 4, "RIFF");
+    wav.replace(8, 8, "WAVEfmt ");
+    wav[16] = 16; // PCM format record size.
+    wav[20] = 1;
+    wav[34] = 16;
+    wav.replace(36, 4, "data");
+    qToLittleEndian<quint16>(channels, wav.data() + 22);
+    qToLittleEndian<quint32>(rate, wav.data() + 24);
+    qToLittleEndian<quint32>(rate * channels * 2, wav.data() + 28);
+    qToLittleEndian<quint16>(channels * 2, wav.data() + 32);
+    return wav;
+}
+
 QString saveVgp(const QList<QByteArray> &clips) {
     constexpr int sector = 2336, audio = 2304;
     const auto error = QCoreApplication::translate("MediaTools", "Nieobsługiwana struktura bloku audio PS2 RSV.");
@@ -336,17 +351,7 @@ QString saveVgp(const QList<QByteArray> &clips) {
     if (QFileInfo(path).size() > 0)
         return path;
     const int channelBytes = audio / channels, channelSamples = channelBytes / blockBytes * samplesPerBlock;
-    QByteArray wav(44, '\0');
-    wav.replace(0, 4, "RIFF");
-    wav.replace(8, 8, "WAVEfmt ");
-    wav[16] = 16; // PCM format record size.
-    wav[20] = 1;
-    wav[34] = 16;
-    wav.replace(36, 4, "data");
-    qToLittleEndian<quint16>(channels, wav.data() + 22);
-    qToLittleEndian<quint32>(rate, wav.data() + 24);
-    qToLittleEndian<quint32>(rate * channels * 2, wav.data() + 28);
-    qToLittleEndian<quint16>(channels * 2, wav.data() + 32);
+    auto wav = pcmHeader(rate, channels);
     for (const auto &data : clips) {
         if (wav.size() > 44)
             wav.append(rate / 2 * channels * 2, '\0');
@@ -378,6 +383,37 @@ QString saveVgp(const QList<QByteArray> &clips) {
 
 QByteArray makePs2Ipu(const QByteArray &rsv, std::optional<int> pictureFrame, QByteArray *pcm) {
     return makeIpu(rsv, pictureFrame ? QList<int>{*pictureFrame} : QList<int>{}, !pictureFrame, pcm);
+}
+
+// PSP Master Quiz BPSP_BL_* files have one continuous PS-ADPCM history.
+// Ignore the post-loop guard block. FFmpeg can misidentify these files as
+// stereo and its VAG demuxer cannot seek back to loop an intro soundtrack.
+QByteArray decodeRoundLoop(QByteArray vag) {
+    if (vag.size() < 48 || !vag.startsWith("VAGp"))
+        pack::fail("Invalid VAG header");
+    const auto length = pack::u32(vag, 12, true);
+    const auto rate = pack::u32(vag, 16, true);
+    if (!length || length > 16000000 || length % blockBytes || length > vag.size() - 48 ||
+        rate < 8000 || rate > 96000)
+        pack::fail("Invalid VAG loop length or sample rate");
+    auto wav = pcmHeader(rate, 1);
+    wav.resize(44 + length / blockBytes * samplesPerBlock * 2);
+    int history = 0, older = 0, pos = 44;
+    for (quint32 offset = 0; offset < length; offset += blockBytes) {
+        auto *block = vag.data() + 48 + offset;
+        if (block[1] != 2 && !(offset == 0 && block[1] == 6) &&
+            !(offset + blockBytes == length && block[1] == 3))
+            pack::fail("Unexpected VAG loop marker");
+        block[1] = 0;
+        for (int j = 0; j < samplesPerBlock; ++j) {
+            const int sample = decodeAdpcm(block, j, history, older);
+            qToLittleEndian<quint16>(quint16(sample), wav.data() + pos);
+            pos += 2;
+        }
+    }
+    qToLittleEndian<quint32>(pos - 8, wav.data() + 4);
+    qToLittleEndian<quint32>(pos - 44, wav.data() + 40);
+    return wav;
 }
 
 QString ps2RoundAudio(pack::Archive &archive, const QString &entry) {

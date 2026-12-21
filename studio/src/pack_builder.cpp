@@ -552,7 +552,7 @@ QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFi
                     lua += "  ['" + file.toLatin1() + "'] = '" + quizTvTheme(f) + "',\n";
     }
     lua += "}\nlocal solutions = {\n" + solutions + "}\n";
-    lua += "IncludeScript('@buzz-port/rounds')\n";
+    lua += "IncludeScript('@buzz-port/rounds','buzz.classic-expansion')\n";
     lua += "BuzzStartRound('" + type.toLatin1() + "','BC" + QByteArray::number(number) + "_" +
            type.toLatin1() + "',solutions,themes,'" + movie.toLatin1() + "'," +
            (original ? "true" : "false") + ",'" + languageCode(locale).toLatin1() + "')\n";
@@ -1906,7 +1906,11 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             entries << qMakePair(language + "/SCRIPTS/" + PictureRoundWrapper.toLower() + ".clu",
                                  builtinStart(PictureAnswersType, request.number, files, {}, media.value(PictureAnswersType).movie, request.includeQuizTvRoundMedia, code));
         registration << Call{{"IncludeScript"}, {"Generated/AddPackInfo"}};
-        entries << qMakePair(language + "/SCRIPTS/register.clu", script(registration));
+        const bool usesClassic = hasAllThatApply || !pictureAnswerQuestions.isEmpty() || !classic.isEmpty();
+        const QByteArray guarded = QByteArray(mods::classicGuard) +
+            "IncludeScript('Generated/QuestionCategories')\nIncludeScript('Generated/BuzzRoundTypes')\n"
+            "IncludeScript('Generated/AddPackInfo')\n";
+        entries << qMakePair(language + "/SCRIPTS/register.clu", usesClassic ? guarded : script(registration));
         const auto named = language + "/NAMEDTEXT/default";
         auto texts = decodeHuffman(archive.read(named + ".hdr"), archive.read(named + ".hst"));
         QStringList lines;
@@ -2108,12 +2112,25 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
         }
         if (!QDir().mkpath(QFileInfo(destination).absolutePath()))
             fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu instalacji."));
+        const auto ensureRounds = [&] {
+            for (const auto &key : archive.entries.keys()) {
+                if (!key.startsWith(language + "/SCRIPTS/buzz") || !key.endsWith(".clu"))
+                    continue;
+                const auto bytes = archive.read(key);
+                if (bytes.contains("IncludeScript('@buzz-port/rounds','buzz.classic-expansion')") ||
+                    bytes.contains("IncludeScript('@buzz-port/rounds')")) {
+                    mods::ensureClassicLocked(root);
+                    break;
+                }
+            }
+        };
         if (QFileInfo::exists(destination)) {
             if (!replaceInstalled)
                 fail(QCoreApplication::translate("PackBuilder",
                     "Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie."));
             const auto oldHash = digestFile(destination);
             if (oldHash == result.sha256) {
+                ensureRounds();
                 result.installedPath = destination;
                 result.questions = imported.document.questions.size();
                 result.categories = categories.size();
@@ -2129,6 +2146,7 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
         }
         if (progress)
             progress(98, QCoreApplication::translate("PackBuilder", "Instalowanie paczki…"));
+        ensureRounds();
         if (archive.entries.contains("BUZZ/dependencies.json"))
             mods::deploy(root, source, destination, bundledMods);
         else

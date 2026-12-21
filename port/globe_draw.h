@@ -21,7 +21,7 @@ inline Vec sphere(float lon,float lat){
     lon*=pi/180; lat*=pi/180;
     return {sinf(lon)*cosf(lat),sinf(lat),cosf(lon)*cosf(lat)};
 }
-inline Vec point(int id){return sphere(places[id].lon,places[id].lat);}
+inline Vec point(int id){return sphere(atlas().places[id].lon,atlas().places[id].lat);}
 inline float ease(float v){
     v=std::clamp(v,0.f,1.f);
     return v*v*(3-2*v);
@@ -80,7 +80,7 @@ inline void draw(const Frame& f){
     struct Vertex {ImVec2 xy; float depth; int light;};
     static const auto earth=[]{
         std::vector<Vec> v;
-        for(auto c:coords)v.push_back(sphere(c.lon*.01f,c.lat*.01f));
+        for(auto c:atlas().coords)v.push_back(sphere(c.lon*.01f,c.lat*.01f));
         return v;
     }();
     static std::vector<Vertex> projected(earth.size());
@@ -91,13 +91,13 @@ inline void draw(const Frame& f){
     }
     constexpr ImU32 colors[]={IM_COL32(45,133,255,255),IM_COL32(255,131,20,255),
                               IM_COL32(69,240,73,255),IM_COL32(255,221,42,255)};
-    std::array<int,std::size(places)> slots{};
+    std::vector<int> slots(atlas().places.size());
     for(int i=0;i<4;i++){
         int id=find(f.options[i]);
         if(id>=0)slots[id]=i+1;
     }
     // Shared vertices would blend colours across a national border.
-    for(auto face:faces){
+    for(auto face:atlas().faces){
         const auto &a=projected[face.a],&b=projected[face.b],&c=projected[face.c];
         if(a.depth+b.depth+c.depth<=0)continue;
         int slot=slots[face.country];
@@ -126,14 +126,14 @@ inline void draw(const Frame& f){
     if(picking)for(int i=0;i<4;i++)beacon(find(f.options[i]),colors[i]);
     if(!flying || opening || progress>.87f)beacon(dest,IM_COL32(255,134,0,255));
     auto flag=[&](int id,float x,float y,float zoom){
-        if(id<0 || flags[id]==flags[id+1] || zoom<.1f)return;
+        if(id<0 || atlas().flags[id]==atlas().flags[id+1] || zoom<.1f)return;
         float u=s*zoom;
         float left=centre.x+x*s-20*u,top=centre.y+y*s-15*u;
         auto xy=[&](float a,float b){return ImVec2(roundf(left+a*u),roundf(top+b*u));};
         out->AddRectFilled(xy(-3,-3),xy(43,34),IM_COL32(5,15,53,240),3*u);
         out->AddRectFilled(xy(-1,-1),xy(41,31),IM_COL32_WHITE,1.5f*u);
-        for(unsigned i=flags[id];i<flags[id+1];i++){
-            auto row=stripes[i];
+        for(unsigned i=atlas().flags[id];i<atlas().flags[id+1];i++){
+            auto row=atlas().stripes[i];
             out->AddRectFilled(xy(row.x,row.y),xy(row.x+row.width,row.y+1),
                                IM_COL32(row.r,row.g,row.b,255));
         }

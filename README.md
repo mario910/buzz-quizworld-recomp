@@ -171,7 +171,10 @@ Create your own question packs for **Pack Game** with Buzz! Question Studio, the
 ### Play nine additional rounds
 
 Build a pack with compatible questions in Question Studio, install it and
-select **Pack Game** in Quiz World. The port includes **Top Rank**, **Fact or
+select **Pack Game** in Quiz World. BuzzSetup offers **Classic Rounds**
+by default. Studio installs this [official mod](docs/mods.md#classic-rounds)
+automatically when installing a compatible pack if the mod is missing.
+The expansion includes **Top Rank**, **Fact or
 Fiction**, **Higher Lower**, **All That Apply**, **Point Stealer**,
 **Globetrotter**, **Rollover**, **Virus** and **Picture Perfect**.
 All nine support **2–4** and **5–8** local players. Rebuild older mixed
@@ -181,7 +184,7 @@ You can write your own questions without owning another Buzz! game.
 Globetrotter includes a rotating globe and skippable flights. Question Studio
 can [import optional travel audio](docs/question-packs.md#globetrotter-travel-audio)
 from your own Mega Quiz PS2 disc image.
-[Authoring guide](docs/question-studio.md#nine-built-in-multiplayer-rounds) ·
+[Authoring guide](docs/question-studio.md#classic-rounds) ·
 [Question formats](docs/question-format.md)
 
 Each round has a localized disc intro. The default build includes 234
@@ -298,4 +301,4 @@ Thanks to Ned Heller / sp00nznet and the PS3Recomp contributors, and to the FFmp
 
 Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Rights Reserved. Built with Meta Llama 3. [Tokenizer license](https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE) · [Meta Llama 3 license](https://www.llama.com/llama3/license/).
 
-Buzz! and PlayStation are trademarks of their respective owners. This is an unofficial project independent of Sony and Relentless Software. The repository's [MIT license](LICENSE) covers its source code. The [synthetic announcement bank](THIRD_PARTY_NOTICES.md#synthetic-round-announcements) has a separate CC BY-NC 4.0 license to the extent the contributors hold rights in it. Credit the contributors, identify changes and use the audio only for noncommercial purposes. To build without the bank, configure the port with `-DBUZZ_ROUND_VOICES=OFF` and omit `port/voices/rounds.adpcm` from source bundles. Your locally built game contains material under separate licenses. [Third-party notices](THIRD_PARTY_NOTICES.md).
+Buzz! and PlayStation are trademarks of their respective owners. This is an unofficial project independent of Sony and Relentless Software. The repository's [MIT license](LICENSE) covers its source code. The [synthetic announcement bank](THIRD_PARTY_NOTICES.md#synthetic-round-announcements) has a separate CC BY-NC 4.0 license to the extent the contributors hold rights in it. Credit the contributors, identify changes and use the audio only for noncommercial purposes. To build without the bank, configure Question Studio with `-DBUZZ_ROUND_VOICES=OFF` and omit `mods/classic-rounds/rounds.adpcm` from source bundles. Your locally built game contains material under separate licenses. [Third-party notices](THIRD_PARTY_NOTICES.md).

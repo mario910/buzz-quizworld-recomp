@@ -11,23 +11,36 @@
 
 #ifndef BUZZ_NO_ROUND_VOICES
 namespace {
-struct Clip { const char *locale; unsigned mode, offset, bytes; const char *title; };
-constexpr Clip clips[] = {
-#include "voices/index.inc"
-};
-constexpr char bank[][4097] = {
-#include "round_audio.inc"
-};
-constexpr bool validBank() {
-    unsigned end = 0;
-    for (const auto& clip : clips) {
-        if (clip.offset != end || !clip.bytes || clip.bytes > 72000) return false;
-        end += clip.bytes;
+struct Clip { std::string locale; unsigned mode, offset, bytes; std::string title; };
+std::vector<Clip> clips;
+std::vector<unsigned char> bank;
+// Loaded once by the script thread. The mixer only sees immutable data
+// after the first release-store to pending.
+bool loadBank(const std::filesystem::path& path) {
+    std::ifstream data(path/"rounds.adpcm",std::ios::binary|std::ios::ate);
+    std::ifstream index(path/"clips.tsv");
+    if(!index || data.tellg()<=0 || data.tellg()>64*1024*1024)return false;
+    std::vector<unsigned char> audio(size_t(data.tellg()));
+    data.seekg(0);
+    if(!data.read(reinterpret_cast<char*>(audio.data()),audio.size()))return false;
+    std::vector<Clip> entries;
+    unsigned end=0;
+    std::string row;
+    while(std::getline(index,row)){
+        Clip c;
+        std::istringstream fields(row);
+        if(!(fields>>c.locale>>c.mode>>c.offset>>c.bytes) || fields.get()!='\t' ||
+           c.offset!=end || !c.mode || c.mode>25 || !c.bytes || c.bytes>72000 ||
+           entries.size()>=4096 || (end+=c.bytes)>audio.size())return false;
+        std::getline(fields,c.title);
+        entries.push_back(std::move(c));
     }
-    return end <= sizeof(bank)/4097*4096;
+    if(end!=audio.size())return false;
+    clips.swap(entries);
+    bank.swap(audio);
+    return true;
 }
-static_assert(validBank(), "Invalid round announcement index");
-constexpr Clip stop{};
+const Clip stop{};
 std::atomic<const Clip*> pending{nullptr};
 
 // Mono 24 kHz IMA ADPCM, high nibble first. Only the mixer owns this state.
@@ -43,7 +56,7 @@ struct Player {
             2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,
             10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
         unsigned byte = cursor / 2;
-        unsigned data = static_cast<unsigned char>(bank[byte / 4096][byte % 4096]);
+        unsigned data = static_cast<unsigned char>(bank[byte]);
         unsigned code = (cursor++ & 1) ? data & 15 : data >> 4;
         int step = steps[index];
         int diff = (step >> 3) + ((code & 4) ? step : 0) +
@@ -82,7 +95,7 @@ static void playClip(unsigned mode, const std::string& locale, const std::string
         }
     }
     if (choice != &stop && std::getenv("BUZZ_ROUND_TRACE"))
-        std::fprintf(stderr,"[round-voice] %s mode=%u bytes=%u\n",choice->locale,mode,choice->bytes);
+        std::fprintf(stderr,"[round-voice] %s mode=%u bytes=%u\n",choice->locale.c_str(),mode,choice->bytes);
     if (mode>=10) {
         if (choice==&stop) return;
         last[mode]=now;
@@ -91,7 +104,11 @@ static void playClip(unsigned mode, const std::string& locale, const std::string
     pending.store(choice);
 }
 void buzz_round_voice(unsigned mode, const std::string& locale, const std::string& title) {
-    playClip(mode,locale,title,std::chrono::steady_clock::now());
+    static const bool ready=[]{
+        const std::string id="buzz.classic-expansion";
+        return !clips.empty() || (buzz_mods::query(id,"voice") && loadBank(buzz_mods::folder(id)));
+    }();
+    if(ready)playClip(mode,locale,title,std::chrono::steady_clock::now());
 }
 
 #endif

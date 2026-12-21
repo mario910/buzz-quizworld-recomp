@@ -154,6 +154,18 @@ int main(){
         write32(0x36028,0x02000200);write32(0x3602c,0x00010000);
         write32(0x36010,0x10000);write32(0x36034,0x10000);
         memset(face,42,131072);
+        assert(!invoke(Target::disc) && face[0]==42);
+        // Run against the same BC1 faces as the official archive.
+        namespace fs=std::filesystem;
+        const auto cwd=fs::current_path();
+        const auto root=fs::temp_directory_path()/("buzz-face-"+std::to_string(GetCurrentProcessId()));
+        assert(fs::create_directory(root));
+        fs::current_path(root);
+        const std::string id="buzz.classic-expansion";
+        fs::create_directories(buzz_mods::folder(id));
+        fs::copy_file(cwd/"mods/classic-rounds/discs.bc1",buzz_mods::folder(id)/"discs.bc1");
+        buzz_mods::catalog[id].active=true;
+
         assert(invoke(Target::disc) && face[0]==255);
         assert(invoke(Target::disc));
         write32(0x10008,0x20018);write32(0x20010,0x40600000);write32(0x20014,3);
@@ -166,7 +178,7 @@ int main(){
         assert(invoke(Target::disc) && buzz_caption::snapshot().title.empty());
         for(unsigned i=0;i<131072;i++)assert(face[i]==42);
         unsigned previous=0;
-        for(const char* type:{"AllThatApply","PointStealer"}){
+        for(const char* type:{"AllThatApply","PointStealer","TopRank","Virus","Rollover","FactOrFiction","HigherLower","PicturePerfect","Globetrotter"}){
             write32(0x3400c,uint32_t(strlen(type)));memcpy(vm_base+0x34010,type,strlen(type)+1);
             assert(invoke(Target::disc) && face[0]==255);
             constexpr unsigned center=(64*128+64)*8;
@@ -177,6 +189,9 @@ int main(){
             assert(invoke(Target::disc));
             for(unsigned i=0;i<131072;i++)assert(face[i]==42);
         }
+        buzz_mods::catalog.erase(id);
+        fs::current_path(cwd);
+        fs::remove_all(root);
         write32(0x10008,0x20008);
     }
     const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind, unsigned slots=8){
