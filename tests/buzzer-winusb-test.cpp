@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <winusb.h>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <cstdint>
 #include <stdexcept>
@@ -17,6 +18,8 @@ USHORT vendor = 0x046d, product = 0xc220;
 bool interrupt_out = false;
 unsigned controls = 0, writes = 0, cancellations = 0, releases = 0;
 ULONG result_bytes = 0;
+std::atomic<int> light_mask{-1};
+std::atomic<LPOVERLAPPED> input_op{nullptr};
 PUCHAR read_buffer = nullptr;
 bool online = false;
 uint32_t buttons = 0;
@@ -50,9 +53,13 @@ BOOL fake_pipe(WINUSB_INTERFACE_HANDLE,UCHAR,UCHAR index,PWINUSB_PIPE_INFORMATIO
     return TRUE;
 }
 BOOL output(PUCHAR bytes, ULONG size) {
-    check(size == 7 && std::all_of(bytes,bytes+size,[](UCHAR v){return v == 0;}),
-          "Quiz World initialization is seven zero bytes");
-    result_bytes = size;
+    check(size == 7 && !bytes[0] && !bytes[5] && !bytes[6],"Unnumbered USB light report");
+    int mask = 0;
+    for (unsigned i=0;i<4;i++) {
+        check(!bytes[i+1] || bytes[i+1]==0xff,"One byte per handset");
+        if (bytes[i+1]) mask |= 1<<i;
+    }
+    light_mask = mask;
     return TRUE;
 }
 BOOL fake_control(WINUSB_INTERFACE_HANDLE,WINUSB_SETUP_PACKET packet,PUCHAR bytes,ULONG size,PULONG written,LPOVERLAPPED) {
@@ -67,14 +74,15 @@ BOOL fake_write(WINUSB_INTERFACE_HANDLE,UCHAR pipe,PUCHAR bytes,ULONG size,PULON
     ++writes;
     return output(bytes,size);
 }
-BOOL fake_read(WINUSB_INTERFACE_HANDLE,UCHAR pipe,PUCHAR bytes,ULONG size,PULONG,LPOVERLAPPED) {
+BOOL fake_read(WINUSB_INTERFACE_HANDLE,UCHAR pipe,PUCHAR bytes,ULONG size,PULONG,LPOVERLAPPED op) {
+    input_op = op;
     check(pipe == 0x83 && size == 8,"Use the discovered interrupt IN endpoint and packet size");
     read_buffer = bytes;
     SetLastError(ERROR_IO_PENDING);
     return FALSE;
 }
 BOOL fake_cancel(HANDLE,LPOVERLAPPED) { ++cancellations; return TRUE; }
-BOOL fake_result(WINUSB_INTERFACE_HANDLE,LPOVERLAPPED,PULONG bytes,BOOL) { *bytes = result_bytes; return TRUE; }
+BOOL fake_result(WINUSB_INTERFACE_HANDLE,LPOVERLAPPED op,PULONG bytes,BOOL) { *bytes = op == input_op.load() ? result_bytes : 7; return TRUE; }
 }
 
 #define CreateFileW fake_open
@@ -120,12 +128,16 @@ int main() {
             Receiver receiver(L"logitech",{0x046d,0xc220});
             check(receiver.claim_slot() == 1 && receiver.open(paths),"Open Logitech receiver");
             check(controls == 1 && writes == 0 && !online,"Use HID SET_REPORT and wait for input");
+            check(light_mask == 0,"Reset all lights on connect");
             const auto send = [&](uint32_t mask, ULONG size) {
                 const auto report = buzz_usb::report_mask(mask);
                 std::copy(report.begin(),report.end(),read_buffer);
                 result_bytes = size;
                 check(receiver.finish_read(),"Keep reading after each completion");
             };
+            buzz_hid::lights[1].set(9);
+            for (int i=0;i<200 && light_mask!=9;i++) Sleep(5);
+            check(light_mask == 9,"Blink handsets one and four while a read is pending");
             send(1u << 19,5);
             check(online && buttons == (1u << 19),"Route Logitech input including the fourth handset");
             send(0,4);
@@ -135,14 +147,21 @@ int main() {
             send(0,5);
             check(online && !buttons,"Recover after a neutral report");
         }
+        check(light_mask == 0,"Turn off lights on disconnect");
+        buzz_hid::lights[1].set(0);
         check(!online && cancellations == 1 && releases == 1,"Teardown cancels the outstanding read and releases its slot");
 
         interrupt_out = true;
         {
             Receiver receiver(L"logitech",{0x046d,0xc220});
-            check(receiver.claim_slot() == 1 && receiver.open(paths) && writes == 1 && controls == 1,
+            check(receiver.claim_slot() == 1 && receiver.open(paths) && writes == 1 && controls == 3,
                   "Prefer interrupt OUT when present");
+            buzz_hid::lights[1].set(6);
+            for (int i=0;i<200 && light_mask!=6;i++) Sleep(5);
+            check(light_mask == 6,"Send the middle handset lights through interrupt OUT");
         }
+        check(light_mask == 0,"Reset interrupt OUT on disconnect");
+        buzz_hid::lights[1].set(0);
         interrupt_out = false;
         const std::pair<const wchar_t*,USHORT> sony_instances[] = {
             {L"USB\\VID_054C&PID_0002\\WIRED",0x0002}, {L"usb\\vid_054c&pid_1000&mi_00\\WIRELESS",0x1000}
@@ -160,7 +179,7 @@ int main() {
             result_bytes = static_cast<ULONG>(report.size());
             check(receiver.finish_read() && online && buttons == (1u << 7),"Decode Sony input from WinUSB");
         }
-        check(controls == 3 && writes == 1,"Both Sony receivers use HID SET_REPORT");
+        check(controls == 5 && writes == 3,"Both Sony receivers use HID SET_REPORT");
         check(receiver_id(L"USB\\VID_046D&PID_C220\\LOGITECH") != nullptr,"Recognize Logitech");
         for (const auto* instance : {L"USB\\VID_054C&PID_0042\\OTHER",L"USB\\VID_054C&PID_10001\\OTHER",
                                      L"HID\\VID_054C&PID_0002\\OTHER",L"USB\\VID_054C&PID_0002"}) {
@@ -168,7 +187,7 @@ int main() {
         }
         {
             Receiver receiver(L"mismatched device",{0x054c,0x0002});
-            check(receiver.claim_slot() == 1 && !receiver.open(paths) && controls == 3 && writes == 1,
+            check(receiver.claim_slot() == 1 && !receiver.open(paths) && controls == 5 && writes == 3,
                   "Reject a descriptor that does not match the discovered ID before writing");
         }
         CloseHandle(stop_event);

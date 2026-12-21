@@ -27,8 +27,7 @@ The Windows game supports original Buzz receivers over Raw Input. It recognizes
 Sony wired `054c:0002`, Sony wireless `054c:1000`, and Logitech wireless
 `046d:c220`. All three also have an experimental WinUSB path based on the
 original Quiz World USB driver. The WinUSB path needs verification on
-physical receivers. Gameplay LED control and Linux host HID are outside the
-current implementation.
+physical receivers, including the red light pattern on Logitech handsets.
 
 ## Player experience
 
@@ -83,6 +82,9 @@ generates this fixed payload from four bits. It never forwards guest bytes.
 
 - Windows uses a separate shared [HID write handle](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/sending-hid-reports)
   for receivers exposing an eight-byte output report including the ID.
+- Windows WinUSB uses the interrupt OUT pipe when present and falls back
+  to HID SET_REPORT when there is no suitable pipe. Its seven-byte writes
+  have separate completion events from the ongoing input reads.
 - Linux and macOS use [SDL_hid_write](https://wiki.libsdl.org/SDL2/SDL_hid_write)
   with a leading zero report ID. The joystick fallback provides buttons
   only. On Linux, check both read and write access to the matching hidraw device.
