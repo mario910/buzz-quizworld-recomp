@@ -12,6 +12,8 @@
 ## Add-ons
 
 Use **Mods** in BuzzSetup or Question Studio to install trusted [.buzzmod extensions](docs/mods.md).
+The [official catalog](https://github.com/mario910/buzz-mods/releases/latest) includes Classic Rounds, Remember Language and Skip Buzzer Instructions.
+Open **Esc → Mods → GitHub / Manage mods** in the game to browse it.
 
 ## Features
 

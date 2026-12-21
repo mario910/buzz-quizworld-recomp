@@ -440,6 +440,18 @@ void publish(const QString &base, const Mod &mod) {
         const auto text = mod.data[key].toString().simplified().left(120);
         if (!text.isEmpty()) info += "@" + QByteArray(key) + " " + field(text) + "\n";
     }
+    const auto translations = mod.data["translations"].toObject();
+    require(translations.size() <= 64, "too many translations");
+    for (auto lang = translations.begin(); lang != translations.end(); ++lang) {
+        const auto code = validId(lang.key().toLower()).toLatin1();
+        const auto labels = lang.value().toObject();
+        require(labels.size() <= 128, "too many translated options");
+        for (auto it = labels.begin(); it != labels.end(); ++it) {
+            const auto text = field(it.value().toString());
+            if (!text.isEmpty())
+                info += "@locale " + code + "\t" + validId(it.key()).toLatin1() + "\t" + text + "\n";
+        }
+    }
     QSet<QString> keys;
     for (auto v : mod.data["menu"].toArray()) {
         auto item = v.toObject();
@@ -818,6 +830,36 @@ QJsonArray releaseAssets(const QString &repository, const QJsonObject &release) 
             result.append(asset);
     }
     return result;
+}
+
+// Only construct URLs below this repository's release path. The catalog
+// cannot supply arbitrary URLs or opt out of verifying a package digest.
+QJsonArray catalogAssets(const QJsonObject &catalog) {
+    const auto tag = catalog["tag"].toString();
+    const auto mods = catalog["mods"].toArray();
+    static const QRegularExpression version(R"(^v[0-9]+\.[0-9]+\.[0-9]+\z)");
+    static const QRegularExpression filename(R"(^[A-Za-z0-9_-]+\.buzzmod\z)");
+    static const QRegularExpression hash(R"(^[0-9a-f]{64}\z)");
+    if (catalog["schema"].toInt() != 1 || !version.match(tag).hasMatch() || mods.size() > 256)
+        return {};
+    QSet<QString> ids;
+    QJsonArray assets;
+    for (const auto &entry : mods) {
+        auto mod = entry.toObject();
+        const auto file = mod["file"].toString();
+        const auto digest = mod["sha256"].toString();
+        const auto id = mod["id"].toString();
+        if (!filename.match(file).hasMatch() || !hash.match(digest).hasMatch() ||
+            mod["size"].toInteger() <= 0 || mod["size"].toInteger() > 256LL*1024*1024 ||
+            id.isEmpty() || ids.contains(id) || mod["version"].toString().isEmpty())
+            return {};
+        ids.insert(id);
+        mod["browser_download_url"] = QString("https://github.com/") + officialRepository +
+                                      "/releases/download/" + tag + "/" + file;
+        mod["digest"] = "sha256:" + digest;
+        assets.append(mod);
+    }
+    return assets;
 }
 
 bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes) {

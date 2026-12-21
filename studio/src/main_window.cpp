@@ -3674,7 +3674,10 @@ void MainWindow::openMods() {
         QTimer::singleShot(0, dialog, [dialog] {
             if (auto *b = dialog->findChild<QPushButton *>("installModFile")) b->click();
         });
-    if (view == "github") dialog->findChild<QComboBox *>("modRepository")->setFocus();
+    if (view == "github") {
+        dialog->findChild<QComboBox *>("modRepository")->setFocus();
+        dialog->findChild<QPushButton *>("checkModRelease")->click();
+    }
 }
 
 QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
@@ -3691,7 +3694,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         box.setText(text);
         return box.exec() == QMessageBox::Yes;
     };
-    dialog->resize(940, 580);
+    dialog->resize(980, 600);
     auto *col = new QVBoxLayout(dialog);
     auto *root = pathRow(col, QString::fromUtf8(ui.runtime) + " (runtime)", "modsRuntime", [dialog](QLineEdit *edit) {
         const auto folder = QFileDialog::getExistingDirectory(dialog, dialog->windowTitle(), edit->text());
@@ -3705,21 +3708,40 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     repo->setObjectName("modRepository");
     repo->setEditable(true);
     auto repositories = QSettings().value("mods/repositories").toStringList();
-    const QString officialRepo = "mario910/buzz-quizworld-recomp";
-    if (!repositories.contains(officialRepo)) repositories.append(officialRepo);
+    const QString officialRepo = studio::mods::officialRepository;
+    repositories.removeAll(officialRepo);
+    repositories.prepend(officialRepo);
+    const auto localized = [code = QString::fromUtf8(ui.code)](const QJsonObject &mod, const QString &key) {
+        const auto labels = mod["translations"].toObject().value(code).toObject();
+        return labels.value(key).toString(mod.value(key).toString());
+    };
     repo->addItems(repositories);
     repo->lineEdit()->setPlaceholderText("https://github.com/owner/repository");
     repoRow->addWidget(repo, 1);
     auto *check = button("GitHub  /  " + QString::fromUtf8(ui.check));
     check->setObjectName("checkModRelease");
     auto *assets = new QComboBox;
-    assets->setMinimumWidth(170);
+    assets->setObjectName("catalogMods");
+    assets->setMinimumWidth(220);
+    repoRow->setStretchFactor(repo, 1);
+    assets->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     auto *download = button(QString::fromUtf8(ui.download) + "…");
     download->setObjectName("downloadMod");
     download->setEnabled(false);
     repoRow->addWidget(check);
-    repoRow->addWidget(assets);
+    repoRow->addWidget(assets, 1);
     repoRow->addWidget(download);
+    auto *summary = label({}, "muted");
+    summary->setObjectName("catalogDescription");
+    summary->setWordWrap(true);
+    summary->setTextFormat(Qt::PlainText);
+    col->addWidget(summary);
+    connect(assets, &QComboBox::currentIndexChanged, dialog, [=] {
+        const auto text = localized(assets->currentData().toJsonObject(), "description");
+        summary->setText(text);
+        summary->setVisible(!text.isEmpty());
+    });
+    summary->hide();
     auto *list = new QListWidget;
     list->setObjectName("installedMods");
     list->setSpacing(3);
@@ -3739,13 +3761,13 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
                 const auto id = mod["id"].toString();
                 const auto version = mod["version"].toString();
                 const bool enabled = mod["enabled"].toBool();
-                auto heading = mod["name"].toString() + "    v" + version + "     •     " +
+                auto heading = localized(mod, "name") + "    v" + version + "     •     " +
                     QString::fromUtf8(enabled ? ui.on : ui.off);
                 if (id == "buzz.classic-expansion" &&
                     !buzz_mods::versionAtLeast(version.toStdString(), studio::mods::officialVersion().toStdString()))
                     heading += "     →     " + QString::fromUtf8(ui.available) + " " +
                                studio::mods::officialVersion();
-                auto description = mod["description"].toString();
+                auto description = localized(mod, "description");
                 if (description == buzz_mod_ui::catalog[0].classic) description = ui.classic;
                 else if (QString::fromUtf8(ui.code) == "pl" && !mod["descriptionPl"].toString().isEmpty())
                     description = mod["descriptionPl"].toString();
@@ -3807,12 +3829,18 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             status->setText(QString::fromUtf8(ui.enter) + "  /  github.com");
             return;
         }
-        fetch(QUrl("https://api.github.com/repos/" + slug + "/releases/latest"), 2*1024*1024, [=](QByteArray payload) {
+        const bool official = slug == officialRepo;
+        const QUrl endpoint(official ? "https://github.com/" + slug + "/releases/latest/download/catalog.json"
+                                     : "https://api.github.com/repos/" + slug + "/releases/latest");
+        fetch(endpoint, 2*1024*1024, [=](QByteArray payload) {
             const auto release = QJsonDocument::fromJson(payload).object();
-            const auto tag = release["tag_name"].toString();
-            for (const auto &v : studio::mods::releaseAssets(slug, release)) {
+            const auto tag = release[official ? "tag" : "tag_name"].toString();
+            const auto files = official ? studio::mods::catalogAssets(release) : studio::mods::releaseAssets(slug, release);
+            for (const auto &v : files) {
                 const auto asset = v.toObject();
-                assets->addItem(asset["name"].toString(), asset);
+                auto name = localized(asset, "name");
+                if (official) name += "  v" + asset["version"].toString();
+                assets->addItem(name, asset);
             }
             if (!assets->count()) {
                 status->setText(ui.noFiles);
@@ -3847,6 +3875,8 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             const auto mod = studio::mods::inspect(file.fileName());
             const auto id = mod["id"].toString();
             auto version = mod["version"].toString();
+            if (asset.contains("sha256") && (asset["id"] != mod["id"] || asset["version"] != mod["version"]))
+                throw std::runtime_error(ui.invalid);
             for (auto v : studio::mods::list(target)) {
                 auto installed = v.toObject();
                 if (installed["id"] == id && installed["language"] == mod["language"]) {
@@ -3863,7 +3893,10 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             } else status->clear();
         });
     });
-    auto *classic = button("Classic Rounds • " + QString::fromUtf8(ui.update));
+    QFile embedded(":/classic/manifest.json");
+    const auto bundledName = embedded.open(QIODevice::ReadOnly)
+        ? localized(QJsonDocument::fromJson(embedded.readAll()).object(), "name") : QString("Classic Rounds");
+    auto *classic = button(bundledName + " • " + QString::fromUtf8(ui.update));
     classic->setObjectName("installClassicRounds");
     col->addWidget(classic);
     connect(classic, &QPushButton::clicked, dialog, [=] {

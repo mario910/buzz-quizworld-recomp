@@ -14,8 +14,15 @@ release**, choose a .buzzmod file from the latest stable release and download it
 Review the source, ID, version and destination before installing. The manager
 remembers repositories and checks the download size (up to 256 MiB) and SHA-256
 when GitHub provides it. Community downloads require an explicit install.
-The official repository is prefilled. Releases built with this workflow include
-ClassicRounds.buzzmod. Older releases may have no mod assets.
+The default source is [mario910/buzz-mods](https://github.com/mario910/buzz-mods).
+BuzzSetup and the in-game GitHub button load the catalog when opening the manager.
+In Studio, select **Check release**. Select a localized name to see its description and version.
+The manager reads the latest release’s catalog.json, downloads only from the indicated
+release tag in the official repository, and checks file size, SHA-256, ID and version.
+The catalog and downloads come from the same publisher. These checks do not replace
+reviewing the publisher. You can also [download individual packages](https://github.com/mario910/buzz-mods/releases/latest)
+and install them offline. Remember Language and Skip Buzzer Instructions are optional.
+Classic Rounds remains available from the bundled installer without network access.
 
 The game reads the installed catalog on startup. Open **Mods** in the PC
 menu to change enabled mods and their options. Restart after changes.
@@ -487,4 +494,16 @@ language flow. This does not change the language of installed question packs.
 
 The Windows job in [Native preparation](https://github.com/mario910/buzz-quizworld-recomp/actions/workflows/native-preparation.yml) uploads a separate **ClassicRounds** artifact for 14 days. Sign in to GitHub, choose a trusted build, unzip the artifact and install `ClassicRounds.buzzmod` in the Mods manager. For normal installations use the official release. Only install scripts from sources you trust.
 
-The game, BuzzSetup and Question Studio share the Mods menu translations in `port/mod_strings.h`. The English regional editions share English strings. Brazilian and European Portuguese have separate translations. The launcher passes the interface language to the game. For a direct launch set `BUZZ_MOD_LANGUAGE` (for example `pl` or `pt-BR`) to override system language detection. This does not change question packs or narration. Author-provided mod names and custom labels remain as supplied.
+The game, BuzzSetup and Question Studio share the Mods menu translations in `port/mod_strings.h`. The English regional editions share English strings. Brazilian and European Portuguese have separate translations. The launcher passes the interface language to the game. For a direct launch set `BUZZ_MOD_LANGUAGE` (for example `pl` or `pt-BR`) to override system language detection. This does not change question packs or narration. Authors can supply a `translations` object in manifest.json. Each locale maps
+`name`, `description`, and the IDs of menu options and visible state selectors to
+plain single-line strings of up to 120 characters. Keep IDs distinct from the two
+reserved labels. Missing translations fall back to the original manifest labels.
+Reinstall with an updated Studio to refresh the game's local translation index.
+
+```json
+{
+  "translations": {
+    "pl": {"name": "Zapamiętaj język", "description": "Użyj ostatnio wybranego języka.", "ask": "Zawsze pytaj przy uruchomieniu", "locale": "Język gry"}
+  }
+}
+```

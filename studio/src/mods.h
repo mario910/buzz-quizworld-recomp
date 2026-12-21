@@ -12,6 +12,8 @@ QString split(const QString &source, const QString &out, const QString &content,
 QJsonArray list(const QString &runtime);
 void exportClassic(const QString &path);
 QString officialVersion();
+inline constexpr char officialRepository[] = "mario910/buzz-mods";
+QJsonArray catalogAssets(const QJsonObject &catalog);
 QString githubRepository(QString input);
 QJsonArray releaseAssets(const QString &repository, const QJsonObject &release);
 bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes);

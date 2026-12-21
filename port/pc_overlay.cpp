@@ -1021,7 +1021,7 @@ void draw_mods(float ui,bool scroll){
             draw->AddRectFilled({x,y},{x+12*ui,y+12*ui},i==3?IM_COL32(175,106,255,255):accent,3*ui);
         }
         ImGui::SetCursorScreenPos({p.x+56*ui,p.y+6*ui});
-        std::string nameText=mod.name;
+        std::string nameText=mod.localized(tr.code,"name",mod.name);
         if(auto pos=nameText.find("♫");pos!=std::string::npos)nameText.replace(pos,3,"audio");
         draw->PushClipRect(p,{p.x+w-138*ui,p.y+58*ui},true);
         ImGui::Text("%s   v%s",nameText.c_str(),mod.version.c_str());
@@ -1031,8 +1031,8 @@ void draw_mods(float ui,bool scroll){
         ImGui::SetCursorScreenPos({p.x+w-133*ui,p.y+11*ui});
         button(enabled?tr.on:tr.off,122*ui,enabled);
         ImGui::SetCursorScreenPos({p.x,p.y+62*ui});
-        const auto& desc=mod.description==buzz_mod_ui::catalog[0].classic?std::string(tr.classic):
-            std::string_view(tr.code)=="pl"&&!mod.descriptionPl.empty()?mod.descriptionPl:mod.description;
+        const auto desc=mod.localized(tr.code,"description",mod.description==buzz_mod_ui::catalog[0].classic?std::string(tr.classic):
+            std::string_view(tr.code)=="pl"&&!mod.descriptionPl.empty()?mod.descriptionPl:mod.description);
         if(!desc.empty())ImGui::TextWrapped("%s",desc.c_str());
         if(!mod.reason.empty())ImGui::TextWrapped("%s",modReason(mod.reason).c_str());
         if(!std::filesystem::exists(root/"info",ec))ImGui::TextDisabled("%s",(std::string(tr.removed)+". "+tr.restart).c_str());
@@ -1046,7 +1046,8 @@ void draw_mods(float ui,bool scroll){
             if(label.empty())continue;
             const auto state=buzz_mods::stateChoice(id,key);
             ImGui::PushID(key.c_str());
-            if(ImGui::BeginCombo(label=="Game language"?tr.language:label.c_str(),state.current.empty()?tr.ask:state.current.c_str())){
+            const auto title=mod.localized(tr.code,key,label=="Game language"?tr.language:label);
+            if(ImGui::BeginCombo(title.c_str(),state.current.empty()?tr.ask:state.current.c_str())){
                 if(ImGui::Selectable(tr.ask,state.current.empty()) &&
                    !buzz_mods::stateAction(id,key,"reset",""))error=std::string(tr.failed)+"  "+label;
                 for(const auto& value:state.values)
@@ -1060,7 +1061,7 @@ void draw_mods(float ui,bool scroll){
             std::ifstream f(root/("setting-"+opt.key));
             bool value=f?f.get()=='1':opt.value;
             f.close();
-            std::string label=opt.label=="Host commentary"?tr.host:opt.label;
+            const auto label=mod.localized(tr.code,opt.key,opt.label=="Host commentary"?tr.host:opt.label);
             button(label+"   /   "+(value?tr.on:tr.off),-1,value);
         }
         ImGui::Separator();

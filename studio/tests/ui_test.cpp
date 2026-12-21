@@ -64,6 +64,50 @@ class UiTest final : public QObject {
             QVERIFY(button->text().contains(QString::fromUtf8(ui.check)));
         }
     }
+    void liveModsCatalog() {
+        if (!qEnvironmentVariableIsSet("BUZZ_TEST_MOD_CATALOG"))
+            QSKIP("Set BUZZ_TEST_MOD_CATALOG to test a live release in a temporary runtime");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkpath("dev_hdd0"));
+        Localization locale(nullptr, "pl");
+        StudioController controller(nullptr, "pl");
+        MainWindow window(controller, locale);
+        window.openMods();
+        auto *runtime = find<QLineEdit>(window, "modsRuntime");
+        auto *list = find<QListWidget>(window, "installedMods");
+        auto *repo = find<QComboBox>(window, "modRepository");
+        auto *mods = find<QComboBox>(window, "catalogMods");
+        auto *check = find<QPushButton>(window, "checkModRelease");
+        auto *download = find<QPushButton>(window, "downloadMod");
+        QVERIFY(runtime && list && repo && mods && check && download);
+        runtime->setText(tmp.path());
+        QCOMPARE(repo->currentText(), QString("mario910/buzz-mods"));
+        check->click();
+        QTRY_VERIFY_WITH_TIMEOUT(check->isEnabled(), 45000);
+        QVERIFY(mods->count() >= 3);
+        QTimer confirm;
+        connect(&confirm, &QTimer::timeout, &window, [&] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!box) return;
+            if (box->text().startsWith("https://github.com/mario910/buzz-mods/releases/download/") &&
+                box->text().contains(tmp.path()))
+                box->button(QMessageBox::Yes)->click();
+            else box->reject();
+        });
+        confirm.start(50);
+        int installed = 0;
+        for (const auto &name : {"Klasyczne rundy", "Zapamiętaj język", "Pomiń instrukcje buzzerów"}) {
+            const int index = mods->findText(QString::fromUtf8(name), Qt::MatchStartsWith);
+            QVERIFY(index >= 0);
+            mods->setCurrentIndex(index);
+            QVERIFY(!find<QLabel>(window, "catalogDescription")->text().isEmpty());
+            download->click();
+            ++installed;
+            QTRY_COMPARE_WITH_TIMEOUT(list->count(), installed, 45000);
+            QVERIFY(!list->findItems(QString::fromUtf8(name), Qt::MatchStartsWith).isEmpty());
+        }
+    }
+
     void manageModsFromStudio() {
         QTemporaryDir tmp;
         QVERIFY(QDir(tmp.path()).mkpath("dev_hdd0"));
@@ -83,7 +127,7 @@ class UiTest final : public QObject {
         QCOMPARE(list->count(), 0);
         install->click();
         QCOMPARE(list->count(), 1);
-        QVERIFY(list->currentItem()->text().contains("Classic Rounds"));
+        QVERIFY(list->currentItem()->text().contains("Klasyczne rundy"));
         repo->setEditText("https://example.org/not/github");
         check->click();
         QVERIFY(!download->isEnabled());

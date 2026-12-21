@@ -398,7 +398,10 @@ class Wizard final : public QWidget {
         QStringList args;
         if (viaAppImage)
             args << "--studio";
-        if (mods) args << "--show-mods" << "--ui-language" << language.currentData().toString();
+        if (mods) {
+            args << "--show-mods" << "--ui-language" << language.currentData().toString()
+                 << "--mod-view" << "github" << "--mod-runtime" << QDir(gameDir()).filePath("runtime");
+        }
         if (!viaAppImage && QFileInfo(gameExe()).isFile())
             args << "--game-dir" << QDir::toNativeSeparators(gameDir());
         studio.setArguments(args);

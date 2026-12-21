@@ -2357,6 +2357,31 @@ class BuilderTest final : public QObject {
         QCOMPARE(studio::mediaLanguageRank("fr", "POL"), 0);
         QCOMPARE(classicTitle("TopRank", "BRA"), classicTitle("TopRank", "pt-BR"));
     }
+    void officialCatalog() {
+        QJsonObject entry{{"file", "Test.buzzmod"}, {"id", "example.test"}, {"version", "1.0.0"},
+                          {"sha256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+                          {"size", 3}};
+        QJsonObject catalog{{"schema", 1}, {"tag", "v1.0.1"}, {"mods", QJsonArray{entry}}};
+        const auto files = studio::mods::catalogAssets(catalog);
+        QCOMPARE(files.size(), 1);
+        auto asset = files.first().toObject();
+        QCOMPARE(asset["browser_download_url"].toString(),
+                 QString("https://github.com/mario910/buzz-mods/releases/download/v1.0.1/Test.buzzmod"));
+        QVERIFY(studio::mods::verifyDownload(asset, "abc"));
+        QVERIFY(!studio::mods::verifyDownload(asset, "bad"));
+        catalog["mods"] = QJsonArray{entry, entry};
+        QVERIFY(studio::mods::catalogAssets(catalog).isEmpty());
+        for (auto key : {"file", "sha256", "size"}) {
+            auto broken = entry;
+            broken[key] = "../other.buzzmod";
+            catalog["mods"] = QJsonArray{broken};
+            QVERIFY(studio::mods::catalogAssets(catalog).isEmpty());
+        }
+        catalog["mods"] = QJsonArray{entry};
+        catalog["tag"] = "v1/../../other";
+        QVERIFY(studio::mods::catalogAssets(catalog).isEmpty());
+    }
+
     void modReleaseSources() {
         using studio::mods::githubRepository;
         QCOMPARE(githubRepository("https://github.com/Test/rounds/releases/latest"), "Test/rounds");
