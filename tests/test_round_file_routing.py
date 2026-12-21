@@ -310,7 +310,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           end}
           BuzzStartRound('AllThatApply','title')
           Wait.ForJudgementEnd_DisplayingTimesForTopRank()
-          assert(flips==1 and table.concat(values,'|')=='3|1,3|1|-')
+          assert(flips==1 and table.concat(values,'|')=='3|1, 3|1|-')
         """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
@@ -499,9 +499,10 @@ class RoundFileRoutingTest(unittest.TestCase):
                               SynchronizeAllScores=noop,UpdateRankings=noop}
           BuzzerSounds={SetToNoButtons=noop,SetToAllButtons=noop,SetToAnswerButtonsOnly=noop}
           Text={RemoveText=noop,SetTextString=noop,DEBUGGetAnswerText=tostring}
-          local active,prepared,bars
+          local active,prepared,bars,menu
           local function prepare(title)
             assert(not active and not bars, 'two question sets')
+            if mode=="Rollover" and not menu then menu=title end
             prepared=title
           end
           local function display()
@@ -643,6 +644,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           mode='Rollover'
           deck={{'Rome','?','a','b','c','d',2},{'Berlin','?','a','b','c','d',2}}
           run(choiceTurn,{{1,2},{},{1,2}})
+          assert(menu=='1 — Wybierz kategorię     test: 200')
           assert(pot==200 and scores[1]==0 and scores[2]==nil)
           assert(not clock and clocks[#clocks-1].limit==8 and clocks[#clocks].limit==15)
           run(choiceTurn,{{1,2}})
@@ -684,18 +686,18 @@ class RoundFileRoutingTest(unittest.TestCase):
           QuestionTabSupport.ForceShowContentsOfQuestionTab=originalForce
           -- Same-frame buzzers use the draw, not controller iteration order.
           local random=math.random
-          math.random=function(n) if n==2 and clock and clock.limit==3.5 then return 1 end return n end
+          math.random=function(n) if n==2 and clock and clock.limit==4 then return 1 end return n end
           run(tileTurn,{{2,2},{0,0},{1,3}})
           assert(scores[2]==700 and scores[1]==200)
           withdrawCard(4)
           math.random=random
           run(tileTurn,{{2,2},{0,1},{3,1}})
-          assert(not clock and clocks[#clocks].limit==3.5 and clocks[#clocks].reset==5)
+          assert(not clock and clocks[#clocks].limit==4 and clocks[#clocks].reset==5)
           assert(scores[1]==700 and scores[2]==200 and frame==112)
           assert(active=='image')
           withdrawCard(4)
           -- Skip the first chance to solve, then return to the picture.
-          run(tileTurn,{[1]={2,2},[37]={2,2},[38]={1,0},[39]={1,3}})
+          run(tileTurn,{[1]={2,2},[42]={2,2},[43]={1,0},[44]={1,3}})
           assert(active=='image' and scores[2]==900)
           withdrawCard(4)
           -- A full sequence of timed-out trivia cards still opens the final guess.
@@ -773,6 +775,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             lua.globals().mode = mode
             lua.execute(script + """
               local function noop() end
+              traceScore=noop
               local events={}
               local function event(key) return function() table.insert(events,key) end end
               Host={DisableIdling=noop,SetToDefaultPosition=noop,RotateStageOut=event('stage')}
@@ -915,6 +918,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           AvatarInteraction.Hide_AvatarBody=function(i) assert(panels[i]); panels[i]=nil end
           AvatarInteraction.Update_AvatarFaceText=function(i,_,s)
             if s=='3-1-2-4' then sawOrder=true end
+            if i==2 and s=='2/4' then sawPartial=true end
             panels[i]=s
           end
           BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
@@ -961,7 +965,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             assert(next(panels)==nil)
           end
           run('TopRank',{3,1,2,4},{3,3,2,1,4})
-          assert(sawOrder and scores[1]==250 and scores[2]==100)
+          assert(sawOrder and sawPartial and scores[1]==250 and scores[2]==100)
           assert(greens[1] and not greens[2])
           run('TopRank',{1,2,4,3},{3,1,2,4})
           assert(scores[1]==0 and not greens[1] and greens[2])

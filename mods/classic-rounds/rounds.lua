@@ -71,8 +71,10 @@ local titleText = Text.GetTextFromNamedString(titleKey)
 local function react(event)
   IncludeScript('@buzz-port/reaction',locale or '',event)
 end
-local function praise()
-  react(math.random(2)==1 and 'good' or 'perfect')
+local function traceScore()
+  if IncludeScript and IncludeScript('@buzz/trace')==1 then
+    IncludeScript('@buzz/log/scored/'..mode..'/'..tostring(IsLastRoundIteration()))
+  end
 end
 local function alias(t,to,from)
   if type(t)=='table' and t[to]==nil then t[to]=t[from] end
@@ -168,7 +170,7 @@ function BuzzAliasRoundTables()
             for j=1,GetNumberOfAnswers() do
               if DidContestantPickAnswerButtonX(i,j) then table.insert(picks,j) end
             end
-            local selected=#picks>0 and table.concat(picks,',') or '-'
+            local selected=#picks>0 and table.concat(picks,', ') or '-'
             if selected~=(previous[i] or '-') then
               if not previous[i] then UI_AvatarInterface.DoBuzzingFlipOn(i,0,'') end
               AvatarInteraction.Update_AvatarFaceText(i,_UI_Panel2D_PointDiff,selected)
@@ -212,12 +214,13 @@ function BuzzAliasRoundTables()
       end
       reveal(...)
       SetContestantIterationScore=commit
-      local earned=false
+      local earned,all=false,true
       for i in pairs(counts) do
         scoreLight(i,0)
-        if GetContestantIterationScore(i)>0 then earned=true end
+        if GetContestantIterationScore(i)>0 then earned=true else all=false end
       end
-      if earned then praise() else react('miss') end
+      react(not earned and 'miss' or all and 'perfect' or 'good')
+      traceScore()
       AvatarInteraction.GetNumberOfMiniAnswers = icons
       ContestantGaveAnswer = gave
     end
@@ -396,6 +399,7 @@ local function stealPoints(thief)
   DisableTauntingForAllContestants()
   local before = GetContestantTotalPointsForGame(thief)
   local target
+  if GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()>2 then react('rival') end
   local wide=GetNumberOfContestantsCurrentlyPlayingIncludingLeftPlayers()>4
   if wide then
     -- The retail steal judgement addresses only four floor lights.
@@ -498,7 +502,6 @@ local function pictureQuiz(stream, base)
           else
             UI_AvatarInterface.DoBuzzingFlipOn(i,0,'')
             answerFace(i,false)
-            react('penalty')
           end
         end
         held[i] = down
@@ -527,20 +530,30 @@ local function judge(mode)
   end
   local players = collect(rank,rank and 30 or 15,compare)
   BuzzerSounds.SetToNoButtons()
-  local fastest, survivors = 31, 0
+  local fastest, survivors, active, best = 31, 0, 0, 0
   for i,p in pairs(players) do
     if rank and #p.order>0 then closePanel(i) end
     p.hits = 0
     for j,b in ipairs(p.order) do
       if b == key[j] then p.hits = p.hits + 1 end
     end
+    active=active+1
+    best=math.max(best,p.hits)
     if not rank and #p.order>0 then answerFace(i,p.hits==1) end
     if p.hits == #key then
       fastest = math.min(fastest,p.time)
       survivors = survivors + 1
     elseif compare then eliminated[i] = true end
   end
-  if not rank then WaitSeconds(1) end
+  if rank then
+    for i,p in pairs(players) do
+      UI_AvatarInterface.DoBuzzingFlipOn(i,0,'')
+      panelText(i,p.hits..'/4')
+    end
+    WaitSeconds(1.45)
+  else
+    WaitSeconds(1)
+  end
   if compare then step = step + 1 end
   for i,p in pairs(players) do
     local points = 0
@@ -561,13 +574,13 @@ local function judge(mode)
   if compare and survivors==1 and next(eliminated) and step<4 then
     react('last')
   elseif rank then
-    react('order')
+    react(best==4 and 'perfect' or best==3 and 'close' or 'order')
   elseif survivors==0 then
     react('miss')
   else
-    praise()
+    react(survivors==active and 'perfect' or 'good')
   end
-  if survivors == 0 or step == 4 then eliminated,step = {},0 end
+  local reset=survivors==0 or step==4 or IsLastRoundIteration()
   if rank then
     local answers = {}
     for position,button in ipairs(key) do
@@ -592,7 +605,18 @@ local function judge(mode)
     end
   end
   WaitSeconds(note and note~='' and 5 or 3)
-  for i in pairs(players) do closePanel(i) end
+  for i in pairs(players) do
+    closePanel(i)
+    if compare and not reset and eliminated[i] then
+      AvatarInteraction.SetBackgroundTexture_ToIncorrect(i)
+    end
+  end
+  if compare and reset then
+    for i in pairs(eliminated) do
+      if not HasContestantLeftGame(i) then resetFace(i) end
+    end
+    eliminated,step={},0
+  end
   WaitSeconds(0.35)
   UI_AvatarInterface.SynchronizeAllScores()
   UI_AvatarInterface.UpdateRankings()
@@ -637,11 +661,17 @@ local function edges(ids,lo,hi)
 end
 -- Use the same tab and coloured bars for a menu, a trivia card and the
 -- active QAK question. Withdraw the old set before replacing its text.
+local function markStake(id)
+  if AvatarInteraction.DoColouredGlow_TimeTab_OnIndex then
+    lit[id]=2 -- Orange for a stake. Green is reserved for awarded points.
+    AvatarInteraction.DoColouredGlow_TimeTab_OnIndex(id,_UI_ScorePanel_ShaderOn,2)
+  end
+end
 local function withdrawCard(count)
   BuzzerSounds.SetToNoButtons()
   QuestionTabSupport.WithdrawQuestion(0.5)
   AnswerBarSupport.WithdrawCustomAnswers(0.35,count)
-  WaitSeconds(0.25)
+  WaitSeconds(0.5)
 end
 local function presentCard(title,items)
   if items then
@@ -964,7 +994,7 @@ local function playCard(q,ids,header,limit)
     options[i]=q[b+2]
     if b==q[7] then key=i end
   end
-  presentCard(header and (header..'   '..q[2]) or q[2],options)
+  presentCard(header and (header..' — '..q[2]) or q[2],options)
   local closeMedia=startCardMedia(q)
   local showGlobe=location and not q[9] and (q[8] or 0)==0
   startClock(limit)
@@ -1000,6 +1030,7 @@ local function playCard(q,ids,header,limit)
   stopClock()
   BuzzerSounds.SetToNoButtons()
   AnswerBarSupport.CustomHighlightBarXofY(key,4)
+  if mode=='Rollover' then scoreLight(ids[1],0) end
   for i,b in pairs(answers) do answerFace(i,b==key) end
   holdCard(1.6,showGlobe)
   if mode~='Rollover' then
@@ -1044,11 +1075,25 @@ local function choiceTurn()
     -- Keep the stake separate from the question text and refresh it
     -- after the category menu closes, even when the player timed out.
     UI_AvatarInterface.DoBuzzingFlipOn(id,pot+200,'+')
+    markStake(id)
   end
   -- The shuffled deck supplies the opening stop and the next one after
   -- an all-wrong card. Only the fastest correct player earns a choice.
   local header=id and GetContestantName(id)..'   '..titleText
-  if not world then header=header..'   '..(pot+200) end
+  if not world then
+    local prompt={
+      cs='Vyber kategorii',da='Vælg en kategori',de='Wähle eine Kategorie',
+      el='Διάλεξε κατηγορία',es='Elige una categoría',fi='Valitse aihe',
+      fr='Choisis une catégorie',hr='Odaberi kategoriju',hu='Válassz kategóriát',
+      it='Scegli una categoria',ja='カテゴリーを選んでください',ko='카테고리를 선택하세요',
+      nl='Kies een categorie',no='Velg en kategori',pl='Wybierz kategorię',
+      pt='Escolhe uma categoria',['pt-BR']='Escolha uma categoria',
+      ru='Выбери категорию',sv='Välj en kategori',tr='Kategori seç',
+      uk='Вибери категорію',zh='请选择类别'
+    }
+    local instruction=prompt[locale] or prompt[string.sub(locale or '',1,2)] or 'Choose a category'
+    header=GetContestantName(id)..' — '..instruction..'     '..titleText..': '..(pot+200)
+  end
   local k=id and #places>1 and choose(id,places,header) or 1
   local place=places[k]
   local q=table.remove(deck,indices[place])
@@ -1059,9 +1104,14 @@ local function choiceTurn()
   if world then globe(-1,nil,place) end
   local scores={}
   if world then
-    for _,i in ipairs(ids) do scores[i]=answers[i]==key and 200 or 0 end
+    local hits=0
+    for _,i in ipairs(ids) do
+      scores[i]=answers[i]==key and 200 or 0
+      if scores[i]>0 then hits=hits+1 end
+    end
     -- Equal first-frame answers score normally. Neither player gets
     -- priority simply because their controller was polled first.
+    react(hits==0 and 'miss' or hits==#ids and 'perfect' or 'good')
     pilot,automaticPrompt=fastest,nil
     if tied then pilot,automaticPrompt=nil,'388400'
     elseif not fastest then automaticPrompt=next(answers) and '388900' or '388800' end
@@ -1151,6 +1201,12 @@ local function virusTurn(base,id)
   BuzzerSounds.SetToAnswerButtonsOnly()
   local tried,wrongUntil={},nil
   scoreLight(id,0)
+  markStake(id)
+  local function showLoss()
+    panelText(id,stage*20+loss)
+    local tint=AvatarInteraction.SetTextTransitionColourMorph
+    if tint and stage*20+loss>0 then tint(id,_UI_Panel2D_PointDiff,'Red','White',0.8) end
+  end
   while not solved and GetTimeDifferenceSecondsNow(start)<12 do
     local elapsed=GetTimeDifferenceSecondsNow(start)
     UpdateCountdownTimer(12-elapsed)
@@ -1159,24 +1215,24 @@ local function virusTurn(base,id)
       resetFace(id)
       AvatarInteraction.Show_AvatarFace(id,_UI_Panel2D_PosOrNeg)
       AvatarInteraction.Show_AvatarFace(id,_UI_Panel2D_PointDiff)
+      showLoss()
     end
     elapsed=math.floor(elapsed)
     if stage~=elapsed then
       stage=elapsed
       -- Keep polling buzzers while the next frame is decoded.
       Video.SetNextFrame(0,base+math.min(11,stage))
-      panelText(id,stage*20+loss)
+      showLoss()
     end
     coroutine.yield()
     for b=1,4 do
       if not tried[b] and pressed(id,b) then
         tried[b]=true
         if b==key then solved=true; break end
-        react('penalty')
         loss=loss+75
         wrongUntil=GetTimeDifferenceSecondsNow(start)+0.55
         answerFace(id,false)
-        panelText(id,stage*20+loss)
+        showLoss()
       end
     end
   end
@@ -1239,7 +1295,7 @@ local function tileTurn(base)
     if stage==3 or stage==7 then react('tiles') end
     local pressed=edges(ids,0,4)
     BuzzerSounds.SetToAllButtons()
-    local window=stage==12 and 6 or 3.5
+    local window=stage==12 and 6 or 4
     startClock(window)
     local since=GetTimeNow()
     local player
@@ -1278,7 +1334,6 @@ local function tileTurn(base)
     closePanel(player)
     if b==key then winner=player;scores[player]=(scores[player] or 0)+500
     else
-      react('penalty')
       locked[player]=true
       UI_AvatarInterface.DoBuzzingFlipOn(player,0,'')
       answerFace(player,false)
@@ -1296,7 +1351,7 @@ local function tileTurn(base)
     if fast then
       stage=stage+1
       frameAt(base,stage)
-      react('tile')
+      WaitSeconds(0.25)
       guess(stage)
       local available=false
       for _,i in ipairs(ids) do
@@ -1352,6 +1407,7 @@ function RunIteration()
     choiceTurn()
     restoreStage()
     if not IsLastRoundIteration() then CacheQuestionForNextIteration() end
+    traceScore()
     CloseIteration()
     return
   end
@@ -1381,7 +1437,12 @@ function RunIteration()
     -- Selecting a victim uses the same native widgets as the question.
     -- Finish that menu before binding any question text or answer bars.
     target=chooseVirusTarget()
-    QuestionTabSupport.PrepareQuestion()
+    local question=Text.DEBUGGetQuestionText()
+    if target and question and question~='' then
+      QuestionTabSupport.PrepareQuestionTabWithTextString(GetContestantName(target)..' — '..question)
+    else
+      QuestionTabSupport.PrepareQuestion()
+    end
     AnswerBarSupport.PrepareAnswers()
   end
   if not pictures then AssetPresentation.PreQuestionSpeechPresentation() end
@@ -1418,6 +1479,7 @@ function RunIteration()
     WaitSeconds(Animation.GetDuration('SHADER_ANIM_JUMBOTRON_ASSET_OFF') + 0.1)
   end
   restoreStage()
+  traceScore()
   CloseIteration()
 end
 
