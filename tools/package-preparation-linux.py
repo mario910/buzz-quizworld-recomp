@@ -66,6 +66,11 @@ if [ "$#" -eq 0 ] && [ "${RECOMPLAUNCHER:-}" = 1 ]; then set -- --play; fi
 case "$1" in
     --play)
         shift
+        export BUZZ_MOD_STUDIO="$here/usr/bin/BuzzQuestionStudio"
+        if [ -n "$APPIMAGE" ]; then export BUZZ_MOD_STUDIO="$APPIMAGE" BUZZ_MOD_APPIMAGE=1; fi
+        if [ -f "$game/runtime/mods/buzz.classic-expansion/info" ]; then
+            "$here/usr/bin/BuzzQuestionStudio" --mods update-official --runtime "$game/runtime" || exit 1
+        fi
         if [ -x "$game/BuzzQuizWorldRecomp" ]; then exec "$dst/Launch-Buzz.sh" "$@"; fi
         # Older AppImage builds used BUZZ_HOME even when started through RecompLauncher.
         if [ "$data" != "$portable" ]; then
@@ -152,6 +157,10 @@ elif [ ! -x "$game/BuzzQuizWorldRecomp" ] && [ -x "$sources/dist/BuzzQuizWorldRe
     game="$sources/dist"
 fi
 if [ -x "$game/BuzzQuizWorldRecomp" ]; then
+    export BUZZ_MOD_STUDIO="$here/bin/BuzzQuestionStudio"
+    if [ -f "$game/runtime/mods/buzz.classic-expansion/info" ]; then
+        "$BUZZ_MOD_STUDIO" --mods update-official --runtime "$game/runtime" || exit 1
+    fi
     exec "$sources/Launch-Buzz.sh" "$@"
 fi
 exec "$here/BuzzSetup"

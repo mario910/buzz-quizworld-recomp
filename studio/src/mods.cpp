@@ -1,12 +1,17 @@
 #include "mods.h"
-#include "../../port/mod_version.h"
+#include "disc_image.h"
+#include "ps2_media.h"
+#include <QtEndian>
 #include "languages.h"
 #include "pack_codec.h"
+#include <QCryptographicHash>
+#include "../../port/mod_version.h"
 #include <QDir>
 #include <QSet>
 #include <QDirIterator>
 #include <QJsonDocument>
 #include <QLockFile>
+#include <QCryptographicHash>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
@@ -16,6 +21,21 @@
 namespace studio::mods {
 using namespace pack;
 namespace {
+const QString spec = "BUZZ/dependencies.json";
+const QString expansion = "buzz.classic-expansion";
+const QStringList resources{"rounds.lua", "scene.txt", "effects.bin", "discs.bc1", "clips.tsv", "rounds.adpcm"};
+const QString globeId = "buzz.globetrotter.audio";
+const QString tv = "buzz.quiz-tv", classic = "buzz.classic-rounds";
+const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstart.clu"},
+                                     {"PointStealer", "buzzpointstealerroundstart.clu"},
+                                     {"TopRank", "buzzclassictoprank.clu"},
+                                     {"FactOrFiction", "buzzclassicfactorfiction.clu"},
+                                     {"HigherLower", "buzzclassichigherlower.clu"},
+                                     {"Globetrotter", "buzzclassicglobetrotter.clu"},
+                                     {"Rollover", "buzzclassicrollover.clu"},
+                                     {"Virus", "buzzclassicvirus.clu"},
+                                     {"PicturePerfect", "buzzclassicpictureperfect.clu"}};
+
 void require(bool ok, const QString &msg) {
     if (!ok)
         fail("BuzzMod: " + msg);
@@ -37,11 +57,14 @@ void copy(const QString &src, const QString &dst) {
     }
     require(out.commit(), dst);
 }
+QByteArray json(const QJsonObject &o) {
+    return QJsonDocument(o).toJson(QJsonDocument::Compact);
+}
 QJsonObject object(Archive &a, const QString &key) {
     require(a.entries.contains(key) && a.entries.value(key).size <= 8 * 1024 * 1024, key);
     auto obj = QJsonDocument::fromJson(a.read(key)).object();
     const int api = obj.value("apiVersion").toInt();
-    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch")), "unsupported API in " + key);
+    require(api == 1 || api == 2 || (api == 3 && (obj["type"] == "frontend" || obj["type"] == "gameplay" || obj["type"] == "scriptPatch" || obj["type"] == "roundLibrary")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -63,6 +86,9 @@ QStringList strings(QJsonValue v, bool identifiers = true) {
         result << id;
     }
     return result;
+}
+QString provider(const QString &type) {
+    return type == "AllThatApply" || type == "PointStealer" ? tv : classic;
 }
 QString dir(const QString &root) {
     const QDir runtime(root);
@@ -95,7 +121,42 @@ struct Mod {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
-        if (data["type"] == "scriptPatch") {
+        require(id != expansion || data["type"] == "roundLibrary", "reserved expansion ID");
+        if (data["type"] == "roundLibrary") {
+            entry = data["entry"].toString();
+            require(data["apiVersion"].toInt() == 3 && code == "all" && entry.endsWith(".lua") &&
+                    zip->entries.contains(entry) && zip->entries[entry].size > 0 &&
+                    zip->entries[entry].size <= 256 * 1024, "invalid round library");
+            auto names = strings(data["provides"], false);
+            require(!names.isEmpty() && names.size() <= 64, "invalid round library");
+            const auto layout = data.value("presentation").toObject();
+            const auto discs = strings(layout["discs"], false);
+            const auto cues = strings(layout["reactions"], false);
+            require(discs.size() + cues.size() <= 255, "too many sound cues");
+            for (const auto &type : discs)
+                require(names.contains(type), "unknown disc " + type);
+            require(!layout["legacyDefault"].toBool() || id == expansion, "reserved legacy launcher");
+            require(data.value("packFiles").isUndefined() || data.value("packFiles").isArray(), "expected packFiles array");
+            for (auto v : data.value("packFiles").toArray())
+                require(QRegularExpression("^[a-z0-9_-]{1,55}[.](clu|sdi|rsf)\\z").match(v.toString()).hasMatch(),
+                        "invalid pack file");
+            require(data.value("resources").isUndefined() || data.value("resources").isArray(), "expected resources array");
+            for (auto v : data.value("resources").toArray()) {
+                const auto file = v.toString();
+                require(resources.mid(1).contains(file) && zip->entries.value(file).size > 0 &&
+                        zip->entries.value(file).size <= (file == "scene.txt" ? 8 : 64) * 1024 * 1024, "invalid resource " + file);
+            }
+            if (!discs.isEmpty())
+                require(zip->entries.value("discs.bc1").size == discs.size() * 131072, "invalid disc atlas");
+            if (id == expansion) {
+                names.sort();
+                require(names == scripts.keys() && zip->entries.value("discs.bc1").size == 9 * 131072 &&
+                        zip->entries.value("scene.txt").size > 0 && discs.size() == 9 &&
+                        zip->entries.value("effects.bin").size > 0 &&
+                        zip->entries.contains("clips.tsv") == zip->entries.contains("rounds.adpcm"),
+                        "incomplete Classic Rounds");
+            }
+        } else if (data["type"] == "scriptPatch") {
             require(data["apiVersion"].toInt() == 3 && code == "all", "expected API 3 script patches");
             const auto list = data["patches"].toArray();
             require(!list.isEmpty() && list.size() <= 128, "invalid patch count");
@@ -193,6 +254,7 @@ struct Mod {
                 QRegularExpression("^[0-9]+[.][0-9]+[.][0-9]+$").match(data["version"].toString()).hasMatch(),
             "invalid name/version for " + id);
         for (const auto &type : types) {
+            require(!scripts.contains(type) || id == provider(type), "reserved round " + type);
             require(zip->entries.contains("rounds/" + type + "/register.lua"),
                     "missing registration for " + type);
         }
@@ -211,7 +273,7 @@ QString locate(const QString &base, const QString &id, const QString &code) {
     auto path = modFile(base, id, code);
     return QFileInfo::exists(path) ? path : modFile(base, id, "all");
 }
-QList<Mod> resolve(const QString &base, const Mod &root, const QString &code) {
+QList<Mod> resolve(const QString &base, const QStringList &ids, const QString &code, const Mod *root = nullptr) {
     QMap<QString, QString> versions;
     auto checkMinimum = [&](const Mod &parent, const QString &dep) {
         const auto minimum = parent.minimums.value(dep);
@@ -241,12 +303,124 @@ QList<Mod> resolve(const QString &base, const Mod &root, const QString &code) {
         visiting.remove(id);
         ordered << mod;
     };
-    for (const auto &id : root.deps) {
+    for (const auto &id : ids) {
         visit(id);
-        checkMinimum(root, id);
+        if (root) checkMinimum(*root, id);
     }
     return ordered;
 }
+QString owner(const QString &key) {
+    if (key.contains("/CLASSIC/")) {
+        // Bank 7 contains explanations tied to individual Fact or Fiction questions.
+        if (key.contains("/CLASSIC/FOF/") && key.section('/', -1).startsWith('7'))
+            return {};
+        const auto code = key.section('/', 2, 2);
+        return code == "TR" ? "TopRank" : code == "FOF" ? "FactOrFiction" :
+               code == "GT" ? "Globetrotter" : code == "VI" ? "Virus" :
+               code == "PP" ? "PicturePerfect" : code == "RO" ? "Rollover" : "HigherLower";
+    }
+    const auto leaf = key.section('/', -1);
+    if (key.contains("/SCRIPTS/")) {
+        if (leaf.startsWith("buzzqtvpointstealer"))
+            return "PointStealer";
+        return scripts.key(leaf);
+    }
+    if (key.contains("/QUESTIONASSETS/"))
+        return {};
+    if (leaf == "BQC-RoundBumper.rsf")
+        return "common";
+    if (leaf == "BCL-MX_ATA.sdi")
+        return "AllThatApply";
+    if (leaf == "BCL-MX_PS.sdi")
+        return "PointStealer";
+    if (leaf == "BCL-MX_GT.sdi" || leaf == "BCL-BL_GT.rsf") return "Globetrotter";
+    if (leaf == "BCL-MX_RO.sdi" || leaf == "BCL-BL_RO.rsf") return "Rollover";
+    if (leaf == "BCL-MX_VI.sdi" || leaf == "BCL-BL_VI.rsf") return "Virus";
+    if (leaf == "BCL-MX_PP.sdi" || leaf == "BCL-BL_PP.rsf") return "PicturePerfect";
+    if (leaf.startsWith("BCL-"))
+        return leaf.contains("_TR.") ? "TopRank" : leaf.contains("_FOF.") ? "FactOrFiction" : "HigherLower";
+    if (leaf.startsWith("BQC-") || leaf.startsWith("90239450000") || leaf.startsWith("90239190000"))
+        return leaf.contains("_PS.") || leaf.startsWith("90239190000") ? "PointStealer" : "AllThatApply";
+    return {};
+}
+} // namespace
+
+QString split(const QString &source, const QString &out, const QString &content, const QStringList &extra,
+              bool narrated) {
+    require(!out.isEmpty(), "missing output directory");
+    const auto name = QFileInfo(source).fileName();
+    require(QRegularExpression("^[A-Z]{3}PACK[0-9]{4}\\.edat$").match(name).hasMatch(), name);
+    const auto slot = name.left(3), pack = name.mid(3, 8), num = QString::number(pack.right(4).toInt());
+    const auto code = variant(content.isEmpty() ? languageCode(slot) : languageCode(content));
+    const auto dest = out + "/" + pack + "/" + name, base = out + "/mods";
+    mkdir(out + "/" + pack);
+    mkdir(base);
+    require(QFileInfo(source) != QFileInfo(dest), "choose another export folder");
+    Archive a(source);
+    const auto design = slot + "/SCRIPTS/GENERATED/buzzroundtypes.clu";
+    require(!a.entries.contains(spec) && a.entries.contains(design), "expected a mixed Studio pack");
+    auto lua = a.read(design);
+    require(lua.contains("CreateGamePlanDesign("), "unknown game plan");
+    // Older Studio packs embedded scripts and original soundtrack names.
+    // Normalize those to the same portable launchers produced by new builds.
+    lua.replace("'BQC-BL_ATA'", "RoundThemeTuneNames.BoilingPoint");
+    lua.replace("'BQC-BL_PS'", "RoundThemeTuneNames.PointStealer");
+    for (auto loop : {"'BCL-BL_TR'", "'BCL-BL_FOF'", "'BCL-BL_WSO'", "'BCL-BL_GT'", "'BCL-BL_RO'",
+                      "'BCL-BL_VI'", "'BCL-BL_PP'"})
+        lua.replace(loop, "RoundThemeTuneNames.PointBuilder");
+    ArchiveWriter packOut(dest);
+    QMap<QString, QStringList> media;
+    QStringList optional;
+    for (const auto &key : a.entries.keys()) {
+        const auto type = owner(key);
+        if (key == design) {
+            packOut.add(key, lua);
+        } else if (type.isEmpty() || narrated) {
+            packOut.add(key, a.read(key));
+        } else if (key.contains("/SCRIPTS/")) {
+            if (!key.endsWith("/" + scripts[type]))
+                continue; // obsolete imported bytecode
+            const auto bytes = a.read(key);
+            const auto id = provider(type) + ".media";
+            if (!optional.contains(id))
+                optional << id;
+            const auto marker = provider(type) == tv ? "local themes = {" : "local solutions = {";
+            const auto begin = bytes.indexOf(marker);
+            const auto end = bytes.indexOf("\n}\n", begin);
+            require(begin >= 0 && end > begin, "missing question context " + key);
+            auto data = bytes.mid(begin, end + 3 - begin);
+            data += "IncludeScript('@buzz-port/rounds','buzz.classic-expansion')\nBuzzStartRound('" + type.toLatin1() + "','BC" +
+                    num.toLatin1() + "_" + type.toLatin1() + "',";
+            data += provider(type) == tv ? "{},themes," : "solutions,{},";
+            data += "--@presentation\n'',false,'" + code.toLatin1() + "')\n";
+            packOut.add(key, data);
+        } else {
+            const auto id = (type == "common" ? tv : provider(type)) + ".media";
+            media[id] << key;
+        }
+    }
+    for (const auto &id : media.keys()) {
+        const auto path = modFile(base, id, code);
+        ArchiveWriter w(path);
+        for (const auto &key : media[id])
+            w.add("media/" + (key.startsWith(slot + "/") ? "local" + key.mid(3) : key), a.read(key));
+        w.add("manifest.json",
+              json({{"apiVersion", 1},
+                    {"id", id},
+                    {"language", code},
+                    {"name", id == tv + ".media" ? "Quiz TV • Audio & video" : "Classic • Audio & video"},
+                    {"version", "1.0.0"}}));
+        w.commit();
+    }
+    packOut.add(spec, json({{"apiVersion", 1},
+                            {"language", code},
+                            {"optional", QJsonArray::fromStringList(optional)},
+                            {"requires", QJsonArray::fromStringList(extra)}}));
+    packOut.commit();
+    return dest;
+}
+
+namespace {
 QString catalog(const QString &base, const QString &id) {
     const auto path = base + "/" + validId(id);
     mkdir(path);
@@ -262,6 +436,22 @@ void publish(const QString &base, const Mod &mod) {
                       "\n" + mod.deps.join(',').toLatin1() + "\n";
     for (auto it = mod.minimums.cbegin(); it != mod.minimums.cend(); ++it)
         info += "@min " + it.key().toLatin1() + " " + it.value().toLatin1() + "\n";
+    for (const auto &key : {"description", "descriptionPl"}) {
+        const auto text = mod.data[key].toString().simplified().left(120);
+        if (!text.isEmpty()) info += "@" + QByteArray(key) + " " + field(text) + "\n";
+    }
+    const auto translations = mod.data["translations"].toObject();
+    require(translations.size() <= 64, "too many translations");
+    for (auto lang = translations.begin(); lang != translations.end(); ++lang) {
+        const auto code = validId(lang.key().toLower()).toLatin1();
+        const auto labels = lang.value().toObject();
+        require(labels.size() <= 128, "too many translated options");
+        for (auto it = labels.begin(); it != labels.end(); ++it) {
+            const auto text = field(it.value().toString());
+            if (!text.isEmpty())
+                info += "@locale " + code + "\t" + validId(it.key()).toLatin1() + "\t" + text + "\n";
+        }
+    }
     QSet<QString> keys;
     for (auto v : mod.data["menu"].toArray()) {
         auto item = v.toObject();
@@ -272,6 +462,12 @@ void publish(const QString &base, const Mod &mod) {
                 field(item["label"].toString()) + "\n";
     }
     const auto folder = catalog(base, mod.id);
+    if (mod.id == globeId) {
+        require(mod.code == "all" && mod.zip->entries.contains("travel.bin"), "missing travel bank");
+        const auto bank = mod.zip->read("travel.bin");
+        require(bank.startsWith("BGT1") && bank.size() <= 64 * 1024 * 1024, "invalid travel bank");
+        save(folder + "/travel.bin", bank);
+    }
     save(folder + "/menu.lua",
          mod.zip->entries.contains("menu.lua") ? mod.zip->read("menu.lua") : QByteArray());
     // Compile extensions independently in the guest. Only publish a callback
@@ -286,7 +482,22 @@ void publish(const QString &base, const Mod &mod) {
     }
     info += mod.patches;
     QByteArray frontend;
-    if (mod.data["type"] == "frontend") {
+    if (mod.data["type"] == "roundLibrary") {
+        info += "@library\n";
+        save(folder + "/rounds.lua", mod.zip->read(mod.entry));
+        const auto layout = mod.data.value("presentation").toObject();
+        if (layout["legacyDefault"].toBool()) info += "@default-library\n";
+        for (auto type : strings(mod.data["provides"], false)) info += "@type " + type.toLatin1() + "\n";
+        for (auto type : strings(layout["discs"], false)) info += "@disc " + type.toLatin1() + "\n";
+        for (auto cue : strings(layout["reactions"], false)) info += "@cue " + cue.toLatin1() + "\n";
+        for (auto file : mod.data.value("packFiles").toArray()) info += "@pin " + file.toString().toLatin1() + "\n";
+        for (const auto &name : resources.mid(1)) {
+            if (mod.zip->entries.contains(name))
+                save(folder + "/" + name, mod.zip->read(name));
+            else if (QFileInfo::exists(folder + "/" + name))
+                require(QFile::remove(folder + "/" + name), name);
+        }
+    } else if (mod.data["type"] == "frontend") {
         for (auto v : mod.data["state"].toArray()) {
             const auto item = v.toObject();
             const auto key = validId(item["id"].toString());
@@ -320,13 +531,197 @@ void publish(const QString &base, const Mod &mod) {
     save(folder + "/gameplay.lua", gameplay);
     save(folder + "/info", info);
 }
+void compose(const QString &base, const QString &src, const QString &dest) {
+    Archive a(src);
+    const auto cfg = object(a, spec);
+    const auto code = variant(cfg["language"].toString());
+    const auto wanted = strings(cfg["rounds"], false);
+    const auto pack = QFileInfo(src).fileName();
+    require(QRegularExpression("^[A-Z]{3}PACK[0-9]{4}\\.edat$").match(pack).hasMatch(), pack);
+    auto slot = pack.left(3);
+    auto number = QByteArray::number(pack.mid(7, 4).toInt());
+    const auto root = slot + "/SCRIPTS/";
+    const auto design = root + "GENERATED/buzzroundtypes.clu";
+    const auto reg = root + "register.clu";
+    auto plan = a.read(design);
+    ArchiveWriter out(dest);
+    QSet<QString> seen;
+    auto put = [&](QString key, const QByteArray &data) {
+        require(!seen.contains(key.toLower()), "asset conflict: " + key);
+        seen.insert(key.toLower());
+        out.add(key, data);
+    };
+    QMap<QString, QByteArray> presentation;
+    QSet<QByteArray> movies;
+    for (const auto &id : strings(cfg["optional"])) {
+        require(id == tv + ".media" || id == classic + ".media", "unknown optional media");
+        const auto path = locate(base, id, code);
+        if (!QFileInfo::exists(path))
+            continue;
+        Mod mod(path);
+        require(mod.id == id && mod.types.isEmpty(), "invalid presentation mod");
+        const auto enabled = "IncludeScript('@buzz-port/mod','" + id.toLatin1() + "')";
+        for (const auto &key : mod.zip->entries.keys()) {
+            if (!key.startsWith("media/"))
+                continue;
+            auto dst = key.mid(6);
+            if (dst.startsWith("local/"))
+                dst = slot + dst.mid(5);
+            const auto type = owner(dst);
+            if (type.isEmpty() || dst.contains("/SCRIPTS/") ||
+                (type != "common" && !a.entries.contains(root + scripts[type])))
+                continue;
+            put(dst, mod.zip->read(key));
+            const auto filename = dst.section('/', -1);
+            // Presentation filenames are interpolated as Lua string literals.
+            if (filename.startsWith("BCL-"))
+                require(QRegularExpression("^[A-Za-z0-9_.-]+$").match(filename).hasMatch(), "invalid media name");
+            const auto leaf = filename.toLatin1();
+            if (leaf.startsWith("BQC-MX_"))
+                movies.insert(leaf);
+            if (leaf.startsWith("BQC-MX_Default_"))
+                presentation[type] = "''," + enabled;
+            if (leaf.startsWith("BCL-MX_"))
+                presentation[type] = enabled + " and '" + leaf + "' or '',false";
+            if (leaf.startsWith("BCL-BL_") || leaf == "BQC-BL_PS.rsf" || leaf == "BQC-BL_ATA.rsf") {
+                const auto start = plan.indexOf("AddRoundType(" +
+                                                QByteArray::number(type == "AllThatApply"    ? 20
+                                                                   : type == "PointStealer"  ? 21
+                                                                   : type == "TopRank"       ? 22
+                                                                   : type == "FactOrFiction" ? 23
+                                                                   : type == "Globetrotter"  ? 25
+                                                                   : type == "Rollover"      ? 26
+                                                                   : type == "Virus"         ? 27
+                                                                   : type == "PicturePerfect"? 28
+                                                                                             : 24) +
+                                                ",");
+                if (start < 0)
+                    continue;
+                const auto music = plan.indexOf("RoundThemeTuneNames.", start);
+                if (music > start && music < plan.indexOf(")\n", start))
+                    plan.insert(music, enabled + " and '" + leaf.chopped(4) + "' or ");
+            }
+        }
+    }
+    for (const auto &key : a.entries.keys())
+        if (key != reg && key != design && key != spec) {
+            auto bytes = a.read(key);
+            const auto type = owner(key);
+            if (key.startsWith(root) && presentation.contains(type)) {
+                // A media mod can originate from a pack with different subjects.
+                if (provider(type) == tv) {
+                    const auto suffix = type == "PointStealer" ? "_PS.sdi" : "_ATA.sdi";
+                    for (QByteArray theme : {"music", "sports", "TVCinema", "Lifestyle", "Knowledge"})
+                        if (!movies.contains("BQC-MX_" + theme + suffix))
+                            bytes.replace("] = '" + theme + "',", "] = 'Default',");
+                }
+                bytes.replace("--@presentation\n'',false", presentation[type]);
+            }
+            put(key, bytes);
+        }
+    QByteArray launch;
+    for (const auto &script : scripts)
+        if (a.entries.contains(root + script) && a.read(root + script).contains("@buzz-port/rounds")) {
+            launch = classicGuard;
+            break;
+        }
+    QByteArray registrations = "IncludeScript('RoundThemeNames')\n";
+    QStringList supplied;
+    QSet<int> roundIds;
+    static const QRegularExpression declaration("AddRoundType\\(\\s*([0-9]+),\\s*'([A-Za-z0-9_]+)'");
+    // Older third-party mods may use 25–28. Accept those IDs only when the
+    // selected pack leaves the corresponding built-in slots free.
+    auto registered = declaration.globalMatch(QString::fromUtf8(plan));
+    while (registered.hasNext())
+        roundIds.insert(registered.next().captured(1).toInt());
+    for (const auto &mod : resolve(base, strings(cfg["requires"]), code)) {
+        launch += "if not IncludeScript('@buzz-port/mod','" + mod.id.toLatin1() + "') then return end\n";
+        for (const auto &key : mod.zip->entries.keys())
+            if (key.startsWith("common/Global/") && !key.endsWith('/'))
+                put(key.mid(7), mod.zip->read(key));
+        for (const auto &type : mod.types) {
+            if (scripts.contains(type) && !wanted.contains(type))
+                continue;
+            const auto prefix = "rounds/" + type + "/";
+            auto definition = mod.zip->read(prefix + "register.lua").replace("@PACK@", number);
+            const auto match = declaration.match(QString::fromUtf8(definition));
+            const int id = match.captured(1).toInt();
+            require(match.captured(2) == type && id >= (scripts.contains(type) ? 20 : 25) && id < 256 &&
+                        !roundIds.contains(id),
+                    "invalid or conflicting round " + type);
+            roundIds.insert(id);
+            supplied << type;
+            registrations += definition + "\n";
+            for (const auto &key : mod.zip->entries.keys()) {
+                if (!key.startsWith(prefix) || key.endsWith('/') || key == prefix + "register.lua")
+                    continue;
+                auto target = key.mid(prefix.size());
+                require(target.startsWith("local/") || target.startsWith("Global/"), target);
+                if (target.startsWith("local/"))
+                    target = slot + target.mid(5);
+                auto bytes = mod.zip->read(key);
+                if (target.endsWith(".clu") && !bytes.startsWith("\x1bLua")) {
+                    bytes.replace("@PACK@", number);
+                    bytes.replace("--@BUZZ_CONTEXT@\n", cfg["bindings"].toObject()[type].toString().toUtf8());
+                }
+                put(target, bytes);
+            }
+        }
+    }
+    for (const auto &type : wanted)
+        require(supplied.contains(type), "missing round " + type);
+    put(design, registrations + plan);
+    put(reg, launch + "IncludeScript('Generated/QuestionCategories')\nIncludeScript('Generated/"
+                      "BuzzRoundTypes')\nIncludeScript('Generated/AddPackInfo')\n");
+    out.commit();
+}
+QString stamp(const QString &path) {
+    QFile f(path);
+    QCryptographicHash h(QCryptographicHash::Sha256);
+    require(f.open(QIODevice::ReadOnly) && h.addData(&f), path);
+    return h.result().toHex();
+}
+void remember(const QString &base, const QString &src, const QString &dest) {
+    const auto title = QFileInfo(dest).dir().absoluteFilePath("../..");
+    const auto folder = base + "/packs/" + QDir(QDir::cleanPath(title)).dirName();
+    mkdir(base + "/packs");
+    mkdir(folder);
+    const auto file = folder + "/" + QFileInfo(src).fileName();
+    copy(src, file);
+    save(file + ".sha256", stamp(dest).toLatin1());
+}
+void refresh(const QString &base, const Mod &mod) {
+    const QDir packs(base + "/packs");
+    if (!packs.exists())
+        return;
+    for (const auto &title : packs.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
+        require(QRegularExpression("^[A-Z]{4}[0-9]{5}$").match(title).hasMatch(), title);
+        QDir files(packs.filePath(title));
+        for (auto file : files.entryList({"???PACK????.edat"}, QDir::Files | QDir::NoSymLinks)) {
+            const auto src = files.filePath(file);
+            Archive a(src);
+            auto cfg = object(a, spec);
+            if ((!strings(cfg["requires"]).contains(mod.id) && !strings(cfg["optional"]).contains(mod.id)) ||
+                (mod.code != "all" && cfg["language"].toString() != mod.code))
+                continue;
+            const auto dest = base + "/../dev_hdd0/game/" + title + "/USRDIR/" + file.mid(3, 8) + "/" + file;
+            QFile expected(src + ".sha256");
+            if (!QFileInfo::exists(dest) || !expected.open(QIODevice::ReadOnly) ||
+                stamp(dest) != QString::fromLatin1(expected.readAll()))
+                continue;
+            expected.close();
+            compose(base, src, dest);
+            save(src + ".sha256", stamp(dest).toLatin1());
+        }
+    }
+}
 void installOne(const QString &base, const QString &file) {
     Mod mod(file);
     const auto path = modFile(base, mod.id, mod.code);
     for (const auto &key : mod.zip->entries.keys())
         mod.zip->read(key); // verify CRC before publishing
     require(!mod.deps.contains(mod.id), "circular dependency");
-    for (const auto &dep : resolve(base, mod, mod.code))
+    for (const auto &dep : resolve(base, mod.deps, mod.code, &mod))
         require(dep.id != mod.id, "dependency cycle");
     QTemporaryDir tmp(base + "/.update-XXXXXX");
     require(tmp.isValid(), base);
@@ -334,6 +729,9 @@ void installOne(const QString &base, const QString &file) {
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
     QStringList indexFiles{"info", "menu.lua", "gameplay.lua", "frontend.lua"};
+    indexFiles += resources;
+    if (mod.id == expansion) indexFiles << "globe.txt";
+    if (mod.id == globeId) indexFiles << "travel.bin";
     for (const auto &name : indexFiles)
         if (QFileInfo::exists(folder + "/" + name))
             copy(folder + "/" + name, tmp.filePath(name));
@@ -353,6 +751,9 @@ void installOne(const QString &base, const QString &file) {
                 save(staged + "/" + name, mod.zip->read("assets/" + name));
         }
         publish(base, mod);
+        if (mod.id == expansion) QFile::remove(folder + "/globe.txt");
+        refresh(base, mod);
+
         const bool hadAssets = QFileInfo::exists(live);
         if (hadAssets)
             require(!QFileInfo(live).isSymLink() && QDir().rename(live, old), live);
@@ -371,6 +772,8 @@ void installOne(const QString &base, const QString &file) {
         }
         if (replacing) {
             copy(backup, path);
+            Mod old(path);
+            refresh(base, old);
         } else {
             QFile::remove(path);
         }
@@ -388,6 +791,189 @@ QJsonArray list(const QString &runtime) {
         rows.append(mod.data);
     }
     return rows;
+}
+
+void exportClassic(const QString &path) {
+    ArchiveWriter writer(path);
+    for (const auto &name : QDir(":/classic").entryList(QDir::Files)) {
+        QFile f(":/classic/" + name);
+        require(f.open(QIODevice::ReadOnly), name);
+        writer.add(name, f.readAll());
+    }
+    require(QFileInfo::exists(":/classic/rounds.lua"), "Classic Rounds resources missing");
+    writer.commit();
+}
+
+void installClassic(const QString &runtime) {
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "temporary directory");
+    const auto path = tmp.filePath("ClassicRounds.buzzmod");
+    exportClassic(path);
+    install(runtime, path);
+}
+
+QString githubRepository(QString input) {
+    static const QRegularExpression pattern(
+        R"(\A(?:https://github\.com/)?([a-z0-9][a-z0-9-]{0,38}/[a-z0-9_][a-z0-9_.-]{0,99}?)(?:\.git)?(?:/releases(?:/latest)?)?/?\z)",
+        QRegularExpression::CaseInsensitiveOption);
+    return pattern.match(input.trimmed()).captured(1);
+}
+
+QJsonArray releaseAssets(const QString &repository, const QJsonObject &release) {
+    QJsonArray result;
+    if (repository.isEmpty() || githubRepository(repository) != repository) return result;
+    const auto prefix = "https://github.com/" + repository + "/releases/download/";
+    for (const auto &v : release["assets"].toArray()) {
+        auto asset = v.toObject();
+        if (asset["name"].toString().endsWith(".buzzmod", Qt::CaseInsensitive) &&
+            asset["browser_download_url"].toString().startsWith(prefix, Qt::CaseInsensitive))
+            result.append(asset);
+    }
+    return result;
+}
+
+// Only construct URLs below this repository's release path. The catalog
+// cannot supply arbitrary URLs or opt out of verifying a package digest.
+QJsonArray catalogAssets(const QJsonObject &catalog) {
+    const auto tag = catalog["tag"].toString();
+    const auto mods = catalog["mods"].toArray();
+    static const QRegularExpression version(R"(^v[0-9]+\.[0-9]+\.[0-9]+\z)");
+    static const QRegularExpression filename(R"(^[A-Za-z0-9_-]+\.buzzmod\z)");
+    static const QRegularExpression hash(R"(^[0-9a-f]{64}\z)");
+    if (catalog["schema"].toInt() != 1 || !version.match(tag).hasMatch() || mods.size() > 256)
+        return {};
+    QSet<QString> ids;
+    QJsonArray assets;
+    for (const auto &entry : mods) {
+        auto mod = entry.toObject();
+        const auto file = mod["file"].toString();
+        const auto digest = mod["sha256"].toString();
+        const auto id = mod["id"].toString();
+        if (!filename.match(file).hasMatch() || !hash.match(digest).hasMatch() ||
+            mod["size"].toInteger() <= 0 || mod["size"].toInteger() > 256LL*1024*1024 ||
+            id.isEmpty() || ids.contains(id) || mod["version"].toString().isEmpty())
+            return {};
+        ids.insert(id);
+        mod["browser_download_url"] = QString("https://github.com/") + officialRepository +
+                                      "/releases/download/" + tag + "/" + file;
+        mod["digest"] = "sha256:" + digest;
+        assets.append(mod);
+    }
+    return assets;
+}
+
+bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes) {
+    const auto digest = asset["digest"].toString();
+    return !bytes.isEmpty() && bytes.size() == asset["size"].toInteger() &&
+           (digest.isEmpty() || digest == "sha256:" + QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+}
+
+QJsonObject inspect(const QString &path) {
+    return Mod(path).data;
+}
+
+QString officialVersion() {
+    QFile f(":/classic/manifest.json");
+    require(f.open(QIODevice::ReadOnly), "missing Classic Rounds manifest");
+    return QJsonDocument::fromJson(f.readAll()).object()["version"].toString();
+}
+
+// Never reinstall a removed library, downgrade a newer one or reset user settings.
+static bool updateLibrary(const QString &base, bool required) {
+    const auto folder = base + "/" + expansion;
+    QFile info(folder + "/info");
+    if (info.open(QIODevice::ReadOnly)) {
+        info.readLine();
+        const auto installed = info.readLine().trimmed().toStdString();
+        const auto bundled = officialVersion().toStdString();
+        if (buzz_mods::versionAtLeast(installed, bundled) &&
+            (!buzz_mods::versionAtLeast(bundled, installed) ||
+             (QFileInfo(folder + "/rounds.lua").size() > 0 && QFileInfo(folder + "/scene.txt").size() > 0)))
+            return false;
+        info.close();
+    } else if (!required) {
+        return false;
+    }
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "temporary directory");
+    const auto path = tmp.filePath("ClassicRounds.buzzmod");
+    exportClassic(path);
+    installOne(base, path);
+    return true;
+}
+
+bool updateOfficial(const QString &runtime) {
+    const auto base = dir(runtime);
+    QLockFile lock(runtime + "/.question-studio-install.lock");
+    require(lock.tryLock(0), "installation busy");
+    return updateLibrary(base, false);
+}
+
+void ensureClassicLocked(const QString &runtime) {
+    const auto base = dir(runtime);
+    const auto folder = base + "/" + expansion;
+    require(!QFileInfo::exists(folder + "/disabled"), "Enable Classic Rounds in Mods first");
+    updateLibrary(base, true);
+}
+
+QString installGlobeAudio(const QString &runtime, const QString &disc) {
+    DiscImage image(disc);
+    require(image.contains("SLOTSOUN.PAK"), "Buzz! Mega Quiz – SLOTSOUN.PAK");
+    auto music = openPs2Archive(disc, "SLOTSOUN.PAK");
+    QByteArray bank("BGT1");
+    auto add = [&](Archive &archive, const QString &entry, QByteArray name) {
+        QFile wav(ps2RoundAudio(archive, entry));
+        require(wav.open(QIODevice::ReadOnly) && wav.size() > 44 && wav.size() <= 4*1024*1024, entry);
+        const auto data = wav.readAll();
+        require(data.size() == wav.size() && name.size() < 32, entry);
+        bank.append(name.leftJustified(32, '\0'));
+        const auto size = qToLittleEndian<quint32>(data.size());
+        bank.append(reinterpret_cast<const char *>(&size), sizeof(size));
+        bank.append(data);
+        require(bank.size() <= 64*1024*1024, "travel bank too large");
+    };
+    const auto countries = QStringLiteral(
+        "AR Argentina AU Australia AT Austria BE Belgium BR Brazil CA Canada CL Chile CN China "
+        "CR Costa-Rica HR Croatia CU Cuba CY Cyprus CZ Czech-Republic DK Denmark EG Egypt FI Finland "
+        "FR France DE Germany GR Greece IS Iceland IN India IR Iran IQ Iraq IE Ireland IT Italy JM Jamaica "
+        "JP Japan MY Malaysia MX Mexico NL Netherlands NZ New-Zealand NG Nigeria NO Norway PK Pakistan "
+        "PL Poland PT Portugal RO Romania RU Russia SA Saudi-Arabia SG Singapore ZA South-Africa ES Spain "
+        "SE Sweden CH Switzerland TH Thailand TR Turkey GB UK US USA VN Vietnam ZW Zimbabwe").split(' ');
+    int anthems = 0, lines = 0;
+    for (int i=0; i+1<countries.size(); i+=2) {
+        const auto entry = "Sound/BQ2-Anthem-" + countries[i+1] + ".vgp";
+        if (!music->entries.contains(entry)) continue;
+        add(*music, entry, countries[i].toLatin1());
+        ++anthems;
+    }
+    require(anthems > 0, "Buzz! Mega Quiz – BQ2-Anthem");
+    QStringList languages;
+    const QRegularExpression take("^Sound/902(35860[0-7]|358700|358800|388800|388900|388400)_([0-9]{3})[.]vgp$");
+    for (const auto &path : image.files().keys()) {
+        if (!path.endsWith("SPEAK.PAK")) continue;
+        const auto lang = legacyLanguageCode(path.section('/',0,0));
+        if (lang.isEmpty() || languages.contains(lang)) continue;
+        auto speech = openPs2Archive(disc, path);
+        int before = lines;
+        for (const auto &entry : speech->entries.keys()) {
+            const auto match = take.match(entry);
+            if (!match.hasMatch()) continue;
+            add(*speech, entry, (lang + "/" + match.captured(1) + "/" + match.captured(2)).toLatin1());
+            ++lines;
+        }
+        if (lines > before) languages << lang;
+    }
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "temporary directory");
+    const auto path = tmp.filePath("globetrotter.buzzmod");
+    ArchiveWriter writer(path);
+    writer.add("travel.bin", bank);
+    const auto summary = QString("Globetrotter • %1 audio • %2 VO (%3)").arg(anthems).arg(lines).arg(languages.join(", "));
+    writer.add("manifest.json", json({{"apiVersion",1},{"id",globeId},{"version","1.0.0"},
+                                     {"language","all"},{"name",summary}}));
+    writer.commit();
+    install(runtime, path);
+    return summary;
 }
 
 void install(const QString &runtime, const QString &file) {
@@ -443,6 +1029,9 @@ void uninstall(const QString &runtime, const QString &id) {
         QFile::remove(folder + "/menu.lua");
         QFile::remove(folder + "/frontend.lua");
         QFile::remove(folder + "/gameplay.lua");
+        for (const auto &name : resources) QFile::remove(folder + "/" + name);
+        if (id == expansion) QFile::remove(folder + "/globe.txt");
+        if (id == globeId) QFile::remove(folder + "/travel.bin");
     } catch (...) {
         for (auto file : moved)
             if (!QFile::rename(tmp.filePath(file), base + "/" + file))
@@ -458,5 +1047,61 @@ void enable(const QString &runtime, const QString &id, bool enabled) {
         save(path + "/disabled", "1");
     else if (QFileInfo::exists(path + "/disabled"))
         require(QFile::remove(path + "/disabled"), id);
+}
+QStringList rounds(const QString &runtime, const QStringList &ids, const QString &code) {
+    QStringList result;
+    if (!ids.isEmpty())
+        for (const auto &mod : resolve(dir(runtime), ids, code))
+            for (const auto &type : mod.types)
+                if (!scripts.contains(type))
+                    result << type;
+    return result;
+}
+void deploy(const QString &runtime, const QString &source, const QString &destination, bool bundled) {
+    const auto base = dir(runtime);
+    Archive a(source);
+    auto cfg = object(a, spec);
+    const auto code = variant(cfg["language"].toString());
+    for (auto id : strings(cfg["requires"]) + strings(cfg["optional"])) {
+        const auto file = locate(QFileInfo(source).dir().absoluteFilePath("../mods"), id, code);
+        if (!bundled || !QFileInfo::exists(file))
+            continue;
+        Mod incoming(file);
+        require(incoming.id == id && (incoming.code == code || incoming.code == "all"),
+                "incorrect bundled mod " + id);
+        const auto installed = locate(base, id, code);
+        if (!QFileInfo::exists(installed)) {
+            installOne(base, file);
+            continue;
+        }
+        // Never replace an installed implementation just because another
+        // question set ships with it. Add missing built-in round types only.
+        if (id != tv && id != classic)
+            continue;
+        Mod current(installed);
+        QStringList added = incoming.types;
+        for (const auto &type : current.types)
+            added.removeAll(type);
+        if (added.isEmpty())
+            continue;
+        QTemporaryDir tmp(base + "/.merge-XXXXXX");
+        require(tmp.isValid(), base);
+        const auto merged = tmp.filePath("merged.buzzmod");
+        ArchiveWriter w(merged);
+        current.data["rounds"] = QJsonArray::fromStringList(current.types + added);
+        w.add("manifest.json", json(current.data));
+        for (const auto &key : current.zip->entries.keys())
+            if (key != "manifest.json")
+                w.add(key, current.zip->read(key));
+        for (const auto &key : incoming.zip->entries.keys())
+            if ((key.startsWith("common/") ||
+                 (key.startsWith("rounds/") && added.contains(key.section('/', 1, 1)))) &&
+                !current.zip->entries.contains(key))
+                w.add(key, incoming.zip->read(key));
+        w.commit();
+        installOne(base, merged);
+    }
+    compose(base, source, destination);
+    remember(base, source, destination);
 }
 } // namespace studio::mods

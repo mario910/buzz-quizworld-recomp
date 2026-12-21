@@ -25,8 +25,8 @@ spu = build / "spu"
 sys.path.insert(0, str(sources / "ps3recomp/tools"))
 from ppu_lifter import HEADER_PREAMBLE
 
-# These Lua hooks are the only named guest calls used by the reference host.
-hooks = ("0046B8F8", "0046B388", "0047CD10", "0046C3F0", "0046B3A0")
+# Guest calls for Lua hooks and native disc texture lookup.
+hooks = ("002C51E0", "0046B8F8", "0046B388", "0047CD10", "0046C3F0", "0046B3A0")
 (lift / "ppu_recomp.h").write_text(HEADER_PREAMBLE + "".join(
     f"void func_{pc}(ppu_context*);\n" for pc in hooks), encoding="utf-8")
 (lift / "fixture.cpp").write_text('#include "ppu_recomp.h"\n' + "".join(

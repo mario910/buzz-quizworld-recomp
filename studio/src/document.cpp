@@ -15,6 +15,9 @@
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QSaveFile>
+#include <QStandardPaths>
+#include <QImageReader>
+#include <QPainter>
 #include <QSet>
 #include <QUrl>
 #include <QUuid>
@@ -220,6 +223,12 @@ bool adaptImportedAnswers(Question &question, const QList<int> &correctAnswers) 
         {"no", {"Begge svarene", "Ingen av alternativene", "Velg alternativet med alle de riktige svarene."}},
         {"pt", {"Ambas as respostas", "Nenhuma das anteriores", "Escolhe a opção com todas as respostas certas."}},
         {"ru", {"Оба ответа", "Ни один из вариантов", "Выберите вариант со всеми правильными ответами."}},
+        {"hu", {"Mindkét válasz", "Egyik sem", "Válaszd ki az összes helyes választ tartalmazó lehetőséget!"}},
+        {"tr", {"Her iki yanıt", "Hiçbiri", "Tüm doğru yanıtları içeren seçeneği seç."}},
+        {"uk", {"Обидві відповіді", "Жодна з наведених", "Виберіть повний набір правильних відповідей."}},
+        {"ja", {"両方", "どれでもない", "正解をすべて含む組み合わせを選んでください。"}},
+        {"ko", {"둘 다", "해당 없음", "정답을 모두 포함한 항목을 선택하세요."}},
+        {"zh", {"两者都是", "以上都不是", "请选择包含所有正确答案的组合。"}},
         {"sv", {"Båda svaren", "Inget av alternativen", "Välj alternativet med alla rätta svar."}},
     };
     const auto label = labels.constFind(question.language.section('-', 0, 0));
@@ -265,6 +274,166 @@ bool adaptImportedAnswers(Question &question, const QList<int> &correctAnswers) 
     question.correct = 0;
     return true;
 }
+namespace {
+bool modQuestion(const Question &q) {
+    return q.allThatApply() || q.pictureAnswers() || !q.classicRound().isEmpty() ||
+           q.extra["shared_rollover"].toBool();
+}
+
+QString firstInOrderPrompt(const QString &language) {
+    static const QMap<QString, QString> prompts = {
+        {"pl", "Co jest pierwsze w tej kolejności?"}, {"en", "Which comes first in this order?"},
+        {"cs", "Co je v tomto pořadí první?"}, {"da", "Hvad kommer først i denne rækkefølge?"},
+        {"de", "Was kommt in dieser Reihenfolge zuerst?"}, {"el", "Τι έρχεται πρώτο σε αυτή τη σειρά;"},
+        {"es", "¿Qué va primero en este orden?"}, {"fi", "Mikä tulee tässä järjestyksessä ensin?"},
+        {"fr", "Quel élément vient en premier dans cet ordre ?"}, {"hr", "Što je prvo u ovom redoslijedu?"},
+        {"it", "Quale viene per primo in questo ordine?"}, {"nl", "Wat komt eerst in deze volgorde?"},
+        {"no", "Hva kommer først i denne rekkefølgen?"}, {"pt", "Qual vem primeiro nesta ordem?"},
+        {"hu", "Mi az első ebben a sorrendben?"}, {"tr", "Bu sıralamada ilk hangisi gelir?"},
+        {"uk", "Що перше в цьому порядку?"}, {"ja", "この順序で最初に来るのはどれ？"},
+        {"ko", "이 순서에서 첫 번째는 무엇일까요?"}, {"zh", "按此顺序哪一个排在第一？"},
+        {"ru", "Что идёт первым в этом порядке?"}, {"sv", "Vad kommer först i den här ordningen?"},
+    };
+    return prompts.value(language.section('-', 0, 0), prompts.value("en"));
+}
+
+// Quiz World shuffles text answers, so numbers point to positions on a single
+// still image, never to the color or position of a buzzer button.
+bool numberedBoard(Question &q) {
+    if (q.answerImages.size() != 4 || !q.image.isEmpty() || !q.video.isEmpty() || q.multipleCorrect())
+        return false;
+    QImage board(640, 360, QImage::Format_RGB32);
+    board.fill(Qt::black);
+    QPainter painter(&board);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    QFont font;
+    font.setPixelSize(28);
+    font.setBold(true);
+    painter.setFont(font);
+    painter.setPen(Qt::white);
+    for (int i = 0; i < 4; ++i) {
+        QImageReader reader(q.answerImages[i]);
+        reader.setAutoTransform(true);
+        const auto image = reader.read();
+        if (image.isNull()) return false;
+        const QRect cell(320 * (i % 2), 180 * (i / 2), 320, 180);
+        const auto area = cell.adjusted(40, 4, -4, -4);
+        QRect fit(QPoint(), image.size().scaled(area.size(), Qt::KeepAspectRatio));
+        fit.moveCenter(area.center());
+        painter.drawImage(fit, image);
+        painter.drawText(cell.adjusted(0, 0, -280, 0), Qt::AlignCenter, QString::number(i + 1));
+    }
+    painter.end();
+    const auto cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (cache.isEmpty() || !QDir(cache).mkpath("quiz-world-boards")) return false;
+    const auto pixels = QByteArray::fromRawData(reinterpret_cast<const char *>(board.constBits()), board.sizeInBytes());
+    const auto hash = QCryptographicHash::hash(pixels, QCryptographicHash::Sha256).toHex();
+    const auto path = QDir(cache).filePath("quiz-world-boards/" + hash + ".png");
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || !board.save(&file, "PNG") || !file.commit()) return false;
+    q.image = path;
+    q.answers = {"1", "2", "3", "4"};
+    q.answerImages.clear();
+    return true;
+}
+
+bool convertVariant(Question &q) {
+    if (q.pictureAnswers()) return numberedBoard(q);
+    const auto type = q.classicRound();
+    if (type == "TopRank") {
+        q.text += '\n' + firstInOrderPrompt(q.language);
+        q.correct = 0;
+    } else if (type == "FactOrFiction" || type == "HigherLower") {
+        if (q.correct < 0 || q.correct > 1 || q.answers.size() < 2) return false;
+        q.answers = q.answers.mid(0, 2);
+        if (type == "HigherLower") {
+            static const QMap<QString, QStringList> sides{
+                {"pl", {"Lewa", "Prawa"}}, {"en", {"Left", "Right"}}, {"de", {"Links", "Rechts"}},
+                {"fr", {"Gauche", "Droite"}}, {"es", {"Izquierda", "Derecha"}}, {"it", {"Sinistra", "Destra"}},
+                {"nl", {"Links", "Rechts"}}, {"pt", {"Esquerda", "Direita"}}, {"cs", {"Vlevo", "Vpravo"}},
+                {"fi", {"Vasen", "Oikea"}}, {"sv", {"Vänster", "Höger"}}, {"da", {"Venstre", "Højre"}},
+                {"no", {"Venstre", "Høyre"}}, {"ru", {"Слева", "Справа"}}, {"hr", {"Lijevo", "Desno"}},
+                {"hu", {"Bal", "Jobb"}}, {"tr", {"Sol", "Sağ"}}, {"uk", {"Ліворуч", "Праворуч"}},
+                {"ja", {"左", "右"}}, {"ko", {"왼쪽", "오른쪽"}}, {"zh", {"左", "右"}},
+                {"el", {"Αριστερά", "Δεξιά"}}};
+            q.answers = sides.value(q.language.section('-', 0, 0), sides.value("en"));
+        }
+        if (!adaptImportedAnswers(q, {q.correct})) return false;
+    } else if (q.multipleCorrect()) {
+        QList<int> correct;
+        for (int i = 0; i < 4; ++i)
+            if (q.isCorrect(i)) correct << i;
+        if (!adaptImportedAnswers(q, correct)) return false;
+        q.correctMask = 0;
+    }
+    return true;
+}
+
+void clearRoundMetadata(QJsonObject &obj) {
+    if (obj.value("source_round").toString().endsWith("_allthatapply", Qt::CaseInsensitive))
+        obj["original_round"] = obj.take("source_round");
+    for (auto key : {"round_type", "shared_rollover", "correct_indices", "answer_images",
+                     "source_answer_sheet", "source_answer_group"})
+        obj.remove(key);
+}
+
+bool convertQuestion(Question &q) {
+    const auto active = q.language;
+    auto variants = q.translations;
+    variants[active] = q.localized();
+    for (const auto &code : variants.keys()) {
+        q.language = code;
+        q.loadLocalized(variants[code].toObject());
+        if (!convertVariant(q)) return false;
+        auto local = q.localized();
+        clearRoundMetadata(local);
+        variants[code] = local;
+    }
+    clearRoundMetadata(q.extra);
+    q.translations = variants;
+    q.language = active;
+    q.loadLocalized(variants[active].toObject());
+    return !modQuestion(q);
+}
+} // namespace
+
+bool convertActiveForQuizWorld(Question &q) {
+    if (!modQuestion(q)) return true;
+    if (!convertVariant(q)) return false;
+    auto local = q.localized();
+    clearRoundMetadata(local);
+    clearRoundMetadata(q.extra);
+    q.translations[q.language] = local;
+    return !modQuestion(q);
+}
+
+int modQuestionCount(const Document &doc) {
+    return std::count_if(doc.questions.begin(), doc.questions.end(), modQuestion);
+}
+
+LoadResult convertToQuizWorld(LoadResult input) {
+    int converted = 0, skipped = 0;
+    auto &doc = input.document;
+    QVector<Question> output;
+    output.reserve(doc.questions.size());
+    for (auto &q : doc.questions) {
+        if (modQuestion(q)) {
+            if (!convertQuestion(q)) {
+                ++skipped;
+                continue;
+            }
+            ++converted;
+        }
+        output.append(std::move(q));
+    }
+    doc.questions = std::move(output);
+    if (converted) input.warnings << adaptedAnswersWarning(converted);
+    if (skipped) input.warnings << unsupportedAnswersWarning(skipped);
+    if (doc.questions.isEmpty()) input.error = unsupportedAnswersWarning(skipped);
+    doc.rootExtra["quiz_world_only"] = true;
+    return input;
+}
+
 QString adaptedAnswersWarning(int count) {
     return QCoreApplication::translate("Document", "Pytania przekształcone na jednokrotny wybór: %1.").arg(count);
 }
@@ -306,6 +475,10 @@ bool Question::hasUnresolvedMusic() const {
     return music.isEmpty() ? !sourceMusic().isEmpty() : !QFileInfo(music).isFile();
 }
 bool Question::hasUnresolvedVisualMedia() const {
+    if (answerImages.size() == 4 &&
+        (extra.contains("source_answer_group") || translations.value(language).toObject().contains("source_answer_group")) &&
+        std::any_of(answerImages.cbegin(), answerImages.cend(), [](const QString &p) { return !QFileInfo(p).isFile(); }))
+        return true;
     if (!image.isEmpty() || !video.isEmpty())
         return false;
     const auto refs = sourceMedia();
@@ -316,6 +489,29 @@ bool Question::hasUnresolvedVisualMedia() const {
 bool Question::hasUnresolvedSourceMedia() const {
     return hasUnresolvedMusic() || hasUnresolvedVisualMedia();
 }
+void Question::setCorrectAnswers(int mask) {
+    mask &= 15;
+    if (!mask)
+        mask = 1 << std::clamp(correct, 0, 3);
+    for (int i = 0; i < 4; ++i)
+        if ((mask >> i) & 1) {
+            correct = i;
+            break;
+        }
+    correctMask = (mask & (mask - 1)) ? mask : 0;
+}
+// Quiz TV sometimes gives a single correct answer in All That Apply.
+// Older projects also retain the original round filename.
+bool Question::allThatApply() const {
+    if (pictureAnswers() || !classicRound().isEmpty())
+        return false;
+    if (multipleCorrect() || extra["round_type"].toString() == "AllThatApply")
+        return true;
+    const auto localized = translations.value(language).toObject();
+    const auto round = localized.value("source_round").toString(extra["source_round"].toString());
+    return round.endsWith("_allthatapply", Qt::CaseInsensitive);
+}
+
 bool Question::includedIn(const QString &code) const {
     return includedLanguages.isEmpty() || includedLanguages.contains(code);
 }
@@ -326,15 +522,38 @@ void Question::resolveSharedMedia() {
 }
 QStringList Question::problems() const {
     QStringList out;
+    const auto classic = classicRound();
+    if (!classic.isEmpty()) {
+        const int lastAnswer = classic == "TopRank" ? 0 : (revealRound() || choiceRound()) ? 3 : 1;
+        if (pictureAnswers() || multipleCorrect() || correct > lastAnswer)
+            out << QCoreApplication::translate("Document", "Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.");
+        if (revealRound() && (image.isEmpty() || !video.isEmpty()))
+            out << classic + " · " + QCoreApplication::translate("Document", "Wybierz obraz.");
+        if (classic == "Globetrotter" && topic.trimmed().isEmpty())
+            out << QCoreApplication::translate("Document", "Wpisz kraj lub miasto.");
+        if (classic == "HigherLower" && (image.isEmpty() || !video.isEmpty()))
+            out << QCoreApplication::translate("Document", "Higher Lower wymaga obrazu z parą zdjęć.");
+    }
     if (text.trimmed().isEmpty())
         out << QCoreApplication::translate("Document", "Wpisz treść pytania.");
-    if (answers.size() != 4 ||
-        std::any_of(answers.begin(), answers.end(), [](const QString &a) { return a.trimmed().isEmpty(); }))
+    if (pictureAnswers()) {
+        if (answerImages.size() != 4 ||
+            std::any_of(answerImages.begin(), answerImages.end(),
+                        [](const QString &a) { return a.isEmpty() || !QFileInfo::exists(a); }))
+            out << QCoreApplication::translate("Document", "Przypisz cztery obrazki odpowiedzi.");
+        if (multipleCorrect())
+            out << QCoreApplication::translate(
+                "Document", "Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.");
+        if (!image.isEmpty() || !video.isEmpty())
+            out << QCoreApplication::translate(
+                "Document", "Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.");
+    } else if (answers.size() != 4 || std::any_of(answers.begin(), answers.end(),
+                                                  [](const QString &a) { return a.trimmed().isEmpty(); }))
         out << QCoreApplication::translate("Document", "Uzupełnij cztery odpowiedzi.");
     if (correct < 0 || correct >= answers.size())
         out << QCoreApplication::translate("Document", "Wskaż poprawną odpowiedź.");
     QSet<QString> seen;
-    for (const auto &a : answers) {
+    for (const auto &a : pictureAnswers() ? QStringList() : answers) {
         const auto key = a.simplified().toCaseFolded();
         if (!key.isEmpty() && seen.contains(key)) {
             out << QCoreApplication::translate("Document", "Odpowiedzi nie mogą się powtarzać.");
@@ -361,6 +580,22 @@ QJsonObject Question::localized(const QString &baseDir) const {
     o["answers"] = QJsonArray::fromStringList(answers);
     o["correct_index"] = correct;
     o.remove("correct");
+    if (correctMask) {
+        QJsonArray indices;
+        for (int i = 0; i < 4; ++i)
+            if (isCorrect(i))
+                indices << i;
+        o["correct_indices"] = indices;
+    } else
+        o.remove("correct_indices"); // Single-answer projects stay byte-identical.
+    if (answerImages.isEmpty())
+        o.remove("answer_images");
+    else {
+        QJsonArray images;
+        for (const auto &path : answerImages)
+            images << persistedPath(path, baseDir);
+        o["answer_images"] = images;
+    }
     o["topic"] = topic;
     o["image"] = persistedPath(image, baseDir);
     o["speech"] = persistedPath(speech, baseDir);
@@ -423,6 +658,7 @@ void Question::loadLocalized(const QJsonObject &next) {
     for (int i = 0; i < 4; ++i)
         answers << (i < nextAnswers.size() ? nextAnswers[i].toString() : QString());
     correct = next["correct_index"].toInt();
+    loadAnswerExtras(next);
     topic = next["topic"].toString();
     image = next["image"].toString();
     speech = next["speech"].toString();
@@ -430,6 +666,17 @@ void Question::loadLocalized(const QJsonObject &next) {
     music = next["music"].toString();
     ttsText = next["tts_text"].toString();
     pronounce = next["pronounce"].toObject();
+}
+void Question::loadAnswerExtras(const QJsonObject &value) {
+    int mask = 0;
+    for (const auto &index : value["correct_indices"].toArray())
+        mask |= 1 << index.toInt();
+    correctMask = 0;
+    if (mask)
+        setCorrectAnswers(mask);
+    answerImages.clear();
+    for (const auto &path : value["answer_images"].toArray())
+        answerImages << path.toString();
 }
 QJsonObject Question::json(const QString &baseDir) const {
     QJsonObject o = extra;
@@ -449,6 +696,12 @@ QJsonObject Question::json(const QString &baseDir) const {
             v["video"] = persistedPath(v["video"].toString(), baseDir);
         if (v.contains("music"))
             v["music"] = persistedPath(v["music"].toString(), baseDir);
+        if (v.contains("answer_images")) {
+            QJsonArray images;
+            for (const auto &path : v["answer_images"].toArray())
+                images << persistedPath(path.toString(), baseDir);
+            v["answer_images"] = images;
+        }
         it.value() = v;
     }
     variants[language] = active;
@@ -794,6 +1047,38 @@ static QJsonObject readLocalized(QJsonObject o, const QString &baseDir) {
                 .toStdString());
     o["correct_index"] = correct;
     o.remove("correct");
+    if (o.contains("correct_indices")) {
+        int mask = 0;
+        for (const auto &index : o["correct_indices"].toArray()) {
+            if (!index.isDouble() || index.toDouble() != index.toInt() || index.toInt() < 0 || index.toInt() > 3)
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document", "Poprawna odpowiedź musi mieć indeks 0–3.")
+                        .toStdString());
+            mask |= 1 << index.toInt();
+        }
+        if (!((mask >> correct.toInt()) & 1))
+            throw std::runtime_error(
+                QCoreApplication::translate("Document",
+                                            "Lista poprawnych odpowiedzi musi zawierać correct_index.")
+                    .toStdString());
+        if (!(mask & (mask - 1)))
+            o.remove("correct_indices");
+    }
+    if (o.contains("answer_images")) {
+        const auto images = o["answer_images"].toArray();
+        if (images.size() != 4)
+            throw std::runtime_error(
+                QCoreApplication::translate("Document", "Wymagane są cztery obrazki odpowiedzi.").toStdString());
+        QJsonArray resolved;
+        for (const auto &path : images) {
+            if (!path.isString())
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document", "Wymagane są cztery obrazki odpowiedzi.")
+                        .toStdString());
+            resolved << localPath(path.toString(), baseDir);
+        }
+        o["answer_images"] = resolved;
+    }
     o["image"] = localPath(o["image"].toString(), baseDir);
     o["speech"] = localPath(o["speech"].toString(), baseDir);
     if (o.contains("video"))
@@ -1059,6 +1344,7 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
                 q.answers << answer.toString();
             }
             q.correct = t["correct_index"].toInt();
+            q.loadAnswerExtras(t);
             q.topic = t["topic"].toString();
             q.ttsText = t["tts_text"].toString();
             q.pronounce = t["pronounce"].toObject();
@@ -1212,6 +1498,12 @@ QByteArray serialize(const Document &doc, const QString &baseDir, bool legacy) {
                     QCoreApplication::translate("Document",
                                                 "Eksport do buzzpack nie obsługuje kategorii własnych. "
                                                 "Zbuduj paczkę .edat w Studiu.")
+                        .toStdString());
+            if (q.allThatApply() || q.pictureAnswers() || !q.classicRound().isEmpty())
+                throw std::runtime_error(
+                    QCoreApplication::translate("Document",
+                                                "Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi "
+                                                "ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.")
                         .toStdString());
             if (q.subjectId == 0 || q.categoryId == 0 || !q.problems().isEmpty())
                 throw std::runtime_error(

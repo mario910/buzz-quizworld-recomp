@@ -65,7 +65,7 @@ class ImportWizard final : public QDialog {
     QStackedWidget *pages_;
     QWidget *sourcePage_, *reviewPage_, *licensePage_, *summaryPage_;
     QLabel *step_, *heading_, *error_, *sourceName_, *languageLabel_, *reviewNote_, *licenseMessage_, *summary_,
-           *summaryNote_, *mediaSummary_, *mediaResult_, *warningsLabel_;
+           *summaryNote_, *mediaSummary_, *hostSummary_, *mediaResult_, *warningsLabel_;
     QLineEdit *sourcePath_;
     QComboBox *destination_, *language_;
     QPlainTextEdit *warnings_;

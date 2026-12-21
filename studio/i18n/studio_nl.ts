@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Het blad met antwoordafbeeldingen is niet gevonden.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Aantal geïmporteerde vragen met meerdere juiste antwoorden: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Aantal geïmporteerde vragen met afbeeldingen als antwoord: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Overgeslagen vragen (%1). Antwoorden met afbeeldingen: %2. Geen juist antwoord: %3. Aantal antwoorden buiten 2–4: %4. Vier verschillende antwoorden maken lukte niet: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Het buzzpack-formaat ondersteunt geen meerdere juiste antwoorden of afbeeldingen als antwoord. Bouw in Studio een .edat-pakket.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>De lijst met juiste antwoorden moet correct_index bevatten.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Kies alle vier de antwoordafbeeldingen.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Een vraag met afbeeldingen als antwoord moet precies één juist antwoord hebben.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Een vraag met afbeeldingen als antwoord kan niet ook een eigen afbeelding of video hebben.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Er zijn vier antwoordafbeeldingen nodig.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Vraag %1: ongeldig veld also_in.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Een aangepast rondeplan vereist een .edat-pakket. Bouw het in Studio.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Kies een afbeelding.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Kies een tekstvraag.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Voer een land of stad in.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>PKG opslaan (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Sleutelbestand van het pakket (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Selecteer een sleutelbestand van 16 bytes</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Het sleutelbestand moet precies 16 bytes bevatten.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG voor RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Alleen het PKG wordt omgezet. Het project, de EDAT en de installatie in het spel behouden de modrondes.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>Het PKG kan mods vereisen die niet beschikbaar zijn op PS3 en RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Vragen uit Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Behoud de speciale rondes in Recomp met de mod Classic Rounds of zet ze om in vragen met één juist antwoord voor Quiz World, PS3 en RPCS3. Vragen die niet kunnen worden omgezet, worden overgeslagen en in het verslag geteld.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Dit project bevat al rondes waarvoor een mod nodig is. Deze keuze geldt alleen voor de geïmporteerde vragen.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Modrondes behouden</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Omzetten zonder mods</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio installeert Python en bibliotheken. Het gedeelde model neemt %1 GB in beslag.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Schattingen voor Windows. De installatie vereist extra tijdelijke ruimte.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Vrij op %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Gebruiken bij genereren</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Geen ondersteunde GPU gevonden. Kies CPU of controleer het stuurprogramma.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automatische installatie vereist Windows of Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Geen PACK0100 voor %1. Stemvoorbeeld toevoegen?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Intro’s, muziek en stemmen…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Teksten opnieuw maken</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Presentatorteksten · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Exacte transcriptie</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Stemvoorbeeld</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio zoekt in PACK0100 naar een stem voor %1.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Stemvoorbeeld opgeslagen.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Gereed.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Installatie vereist.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassieke rondes · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>geïnstalleerd</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>uitgeschakeld</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod ontbreekt</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>runtime kiezen</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Discs en muziek van Quiz World zijn ingebouwd.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Ontbrekende bron voor klassieke rondes (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Originele media voor klassieke rondes als mod exporteren</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Optionele audio- en videomods gebruiken</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Stemvoorbeeld voor %1 toevoegen…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Alleen ontbrekende vraagopnames maken</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Introteksten…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Intro’s in de taal van de vragen</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ingebouwde rondeaankondigingen</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Stemmen en media · %1 rondes · %2 vragen zonder stem</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Afbeelding verwijderen</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Selecteer alle juiste antwoorden</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>eigen instellingen</translation>
@@ -1885,6 +2113,14 @@ Projecten verwijzen naar mediabestanden. Pakketten bouwen in de app en draagbare
             <translation>Laatste aftelling</translation>
         </message>
         <message>
+            <source>Kraj lub miasto</source>
+            <translation>Land of stad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Categorie</translation>
+        </message>
+        <message>
             <source>Import nagrań lektora</source>
             <translation>Gesproken clips importeren</translation>
         </message>
@@ -1993,6 +2229,30 @@ Elke bestandsnaam eindigt met de vraag-ID tussen vierkante haken. Neem de clips 
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Voeg voor de finale aan categorie %1 vragen met één juist antwoord toe, zonder afbeeldingen, video's of muziek.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Bestand %1 is niet gevonden in je exemplaar van Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Een pakket kan maximaal 85 vragen met afbeeldingen als antwoord bevatten.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Voor afbeeldingen als antwoord zijn de rondescripts uit je exemplaar van Buzz! Quiz TV nodig. Selecteer een schijfkopie, een uitgepakte schijfmap of GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Blad met antwoordafbeeldingen wordt gemaakt…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Het geselecteerde exemplaar van Buzz! Quiz TV bevat geen scripts voor de ronde Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Ongeldige extra categorie %1 / %2.</translation>
@@ -2503,6 +2763,10 @@ Elke bestandsnaam eindigt met de vraag-ID tussen vierkante haken. Neem de clips 
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Video’s en muziek van rondes uit Quiz TV kopiëren (alleen voor lokaal gebruik)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3430,6 +3694,14 @@ Gebouwd bestand: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Vragen zonder stem (%1). OmniVoice kan ze bij de export inspreken.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Ingebouwde rondes (%1). Voeg intro’s en muziek toe bij het bouwen.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

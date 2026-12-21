@@ -8,13 +8,189 @@ Install a trusted .buzzmod file or a folder containing manifest.json. Install
 dependencies first. Lua runs inside the game and has access to its script
 bindings. There is no separate sandbox for mod code.
 
-The game reads the installed catalog on startup. Open **ADD-ONS** in the PC
+The desktop **Mods** tab opens the same manager for local files and GitHub.
+Paste a public GitHub repository URL or owner/repository, select **Check GitHub
+release**, choose a .buzzmod file from the latest stable release and download it.
+Review the source, ID, version and destination before installing. The manager
+remembers repositories and checks the download size (up to 256 MiB) and SHA-256
+when GitHub provides it. Community downloads require an explicit install.
+The default source is [mario910/buzz-mods](https://github.com/mario910/buzz-mods).
+BuzzSetup and the in-game GitHub button load the catalog when opening the manager.
+In Studio, select **Check release**. Select a localized name to see its description and version.
+The manager reads the latest release’s catalog.json, downloads only from the indicated
+release tag in the official repository, and checks file size, SHA-256, ID and version.
+The catalog and downloads come from the same publisher. These checks do not replace
+reviewing the publisher. You can also [download individual packages](https://github.com/mario910/buzz-mods/releases/latest)
+and install them offline. Remember Language and Skip Buzzer Instructions are optional.
+Classic Rounds remains available from the bundled installer without network access.
+
+The game reads the installed catalog on startup. Open **Mods** in the PC
 menu to change enabled mods and their options. Restart after changes.
 Activation and menu settings apply to every language variant of an ID.
-A disabled or missing dependency deactivates dependent mods. Launch with the
+A disabled or missing dependency deactivates dependent mods and hides dependent packs. Launch with the
 environment variable BUZZ_NO_MODS=1 to skip mod activation and menu hooks.
 Uninstall removes the installed archives and menu hook for the selected ID
-and keeps user settings.
+and keeps user settings and question packs.
+
+## Export and migrate
+
+Build in Question Studio with separate mod export enabled (the GUI default).
+Select the local source in advanced settings when needed. The output is a
+PACKnnnn folder plus a sibling mods folder. Ordinary packs still work alone.
+Use **Split old pack** to migrate a mixed Studio EDAT into an empty folder.
+Install the resulting EDAT with the trusted mods option or install its mods
+first. Keep original files for backup. A modular EDAT requires Studio
+installation before play. For a pack whose content language differs from its
+three-letter template slot, pass the content language on the command line.
+
+```sh
+BuzzQuestionStudio --mods split --file old/PACK0150/POLPACK0150.edat --language pl --out export
+BuzzQuestionStudio --install-pack export/PACK0150/POLPACK0150.edat --runtime runtime --with-mods
+BuzzQuestionStudio --mods list --runtime runtime
+BuzzQuestionStudio --mods disable --runtime runtime --id buzz.quiz-tv.media
+BuzzQuestionStudio --mods enable --runtime runtime --id buzz.quiz-tv.media
+BuzzQuestionStudio --mods install --runtime runtime --file export/mods/buzz.quiz-tv.media.pl.buzzmod
+BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
+```
+
+## Classic Rounds
+
+**Classic Rounds** (`buzz.classic-expansion`) is one optional API 3 mod.
+It supplies AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
+Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
+nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
+Version 1.1.0 draws the globe, routes, plane and markers from Lua and ships
+its own sound effects. The host provides input, native UI, texture upload,
+scene primitives and audio mixing. BuzzSetup upgrades Classic Rounds when you update the game or use Play.
+The offline command is `BuzzQuestionStudio --mods update-official --runtime runtime`.
+It preserves disabled flags and menu options, skips newer versions and leaves
+uninstalled mods alone. Question packs carry localized titles, data,
+plan registration and small launchers. No other game is required.
+
+BuzzSetup offers to install the expansion on first preparation. Studio can
+install or update it from **Mods** without downloading anything. Installing a
+pack using these rounds also installs a missing copy from Studio itself.
+Updates preserve settings and disabled state. Enable a disabled copy before
+installing a dependent pack. Restart the game after changes. Disabling the
+mod hides **the whole dependent pack**. Rebuild older packs to add this guard.
+The legacy single-argument launcher still works with the mod installed.
+
+```sh
+BuzzQuestionStudio --mods classic --runtime runtime
+BuzzQuestionStudio --mods export-classic --file ClassicRounds.buzzmod
+BuzzQuestionStudio --mods disable --runtime runtime --id buzz.classic-expansion
+BuzzQuestionStudio --mods enable --runtime runtime --id buzz.classic-expansion
+```
+
+### Round libraries (API 3)
+
+A global `roundLibrary` publishes a Lua entry of up to 256 KiB. For example,
+
+```json
+{"apiVersion":3,"id":"example.library","name":"Bonus logic","version":"1.0.0",
+ "language":"all","type":"roundLibrary","entry":"scripts/bonus.lua","provides":["Bonus"]}
+```
+
+Declare the library ID in the round package's `requires` list. Call
+`IncludeScript('@buzz-port/rounds','example.library')` in its launcher,
+then call the function defined by the entry. Only the requested, active library
+runs, in the calling guest Lua environment, each time the launcher calls it.
+`provides` describes the methods available to pack authors. It does not
+register ticket layouts. Use the registration example below for new types.
+The Classic Rounds provider reserves its own ID and resource formats.
+See [the manifest](../mods/classic-rounds/manifest.json) and
+[Lua entry](../mods/classic-rounds/rounds.lua).
+
+### Scenes and audio (API 3)
+
+A round library can draw without an asset file. Call this from the guest Lua
+update loop, then call `scene('hide')` when leaving the scene.
+
+```lua
+local function scene(op, ...)
+  return IncludeScript('@buzz-port/scene', 'example.library', op, ...)
+end
+if scene('begin') then
+  scene('circle', 0, 0, 60, 0x2266cc, 255, 0)
+  scene('line', -60, 0, 60, 0, 0xffffff, 255, 3)
+  scene('show')
+end
+```
+
+Check the return from `begin` so gameplay continues without overlay support.
+Each `show` publishes up to 512 commands together. The frame expires after
+two seconds without a refresh. Coordinates are relative to the centre of a
+1280 × 720 canvas, with Y increasing downwards. Use RGB integers and alpha
+from 0 to 255.
+
+| Operation | Arguments |
+| --- | --- |
+| circle | x, y, radius, RGB, alpha, stroke width (0 fills) |
+| line | x1, y1, x2, y2, RGB, alpha, width |
+| triangle | x1, y1, x2, y2, x3, y3, RGB, alpha |
+| shade | y, fade height, RGB, alpha |
+| sprite | group, x, y, scale |
+| tint | face group, RGB, before drawing the mesh |
+| mesh | x, y, scale, then four XYZ vectors (right, up, front, light) and light intensity |
+| anchor | name, returns index and XYZ (index 0 for unknown names) |
+
+List optional files in the manifest, e.g. `"resources":["scene.txt","effects.bin"]`.
+The UTF-8 scene file (8 MiB maximum) uses one record per line. Define vertices
+with `v x y z`, faces with `f i j k group RRGGBB` (zero-based indices),
+segments with `l x1 y1 z1 x2 y2 z2 RRGGBB alpha` and sprite rectangles with
+`r group x y width height RRGGBB`. Define anchors with `p index x y z key`
+and aliases with `a index localized name`. One mesh per frame uses orthographic
+projection and draws faces whose centres have positive depth.
+
+`IncludeScript('@buzz-port/audio','example.library','effect','bell')` plays
+a named clip from effects.bin. The bank starts with BGT1 followed by entries
+with a zero-padded 32-byte name, little-endian uint32 byte count and canonical
+PCM16 WAV (mono or stereo, 8–48 kHz). See the [bank generator](../tools/questions/build_round_sounds.py).
+The music and speech channels use travel.bin from an optional audio provider.
+Pass the scene library ID after a music name to resolve an alias to an anchor
+key. Use `speaking` to check speech playback and `stop` to fade the channels.
+
+Studio indexes `provides` for routing. Optional `packFiles` entries are lower-case
+pack filenames ending in .clu, .rsf or .sdi. The legacy launcher uses
+`presentation.discs` for the atlas and intro order followed by
+`presentation.reactions` for voice cues. Only Classic Rounds may set
+`presentation.legacyDefault`.
+
+### Optional recordings
+
+An older mixed Studio EDAT can be converted with --mods split.
+For previously split packs, rebuild from the project or migrate the original
+unsplit EDAT. Keep original game recordings local.
+
+For CLI builds, --split-mods lets the pack use separately installed
+presentations. In Studio this is enabled by default. To export recordings,
+select the relevant option in Advanced settings or pass the flags below.
+The source EDAT always uses Quiz World music and disc animations if the
+optional mod is missing or disabled. The native bumpers play the expansion’s
+synthetic announcements in the question language unless Studio or the port was built
+with -DBUZZ_ROUND_VOICES=OFF. A movie with custom audio takes precedence.
+
+| ID | CLI option | Local source |
+| --- | --- | --- |
+| buzz.quiz-tv.media | --quiztv-round-media --quiztv PATH | Quiz TV ISO or extracted disc, matching language PAK |
+| buzz.classic-rounds.media | --classic-round-media | Legacy game references in the project |
+
+Use --intro-voice omnivoice for locally generated round introductions.
+Studio selects a Quiz World question and matching transcript in the requested
+language from PACK0100, its sibling packs or the selected runtime, then falls back to the saved
+language profile. It sends a batch to the local OmniVoice worker. This needs
+FFmpeg, a video template and an installed model. The first setup can require
+a large download. The generated introductions travel in the question pack.
+This option and original round media export are mutually exclusive.
+System voices remain available for the separate question narration editor.
+
+Bundled installation retains an existing implementation of a round. Use
+**Install .buzzmod** explicitly to update it, including to switch narrator.
+Studio remembers the source EDAT and deployed digest under runtime/mods/packs.
+Each deployed pack includes a native copy of the selected mod files, so
+allow disk space for both the installed mod and the game copy. Direct
+updates refresh matching managed packs. A changed or removed game copy
+is skipped. Rebuild a project when changing its round list.
 
 ## Command line
 
@@ -55,6 +231,29 @@ Use a lowercase ASCII ID, a three-part numeric version and a canonical
 language code or all. Dependencies are IDs. The installer prefers an exact
 language match, then all.
 
+To add a multiplayer round using ordinary questions, add a rounds array
+such as `["Bonus"]`, write rounds/Bonus/register.lua and supply the
+corresponding start script under rounds/Bonus/local/SCRIPTS/buzzmod_bonus.clu.
+Use a unique type and numeric ID from 29 through 255. For example, a
+registration using the host game's existing scoring convention looks like this.
+
+```lua
+AddRoundType(29, 'Bonus', 'RoundNamePointBuilder', 17, 'BuzzMod_Bonus',
+  'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'Normal', 'Normal',
+  RoundThemeTuneNames.PointBuilder, 'Music-Loop-PB', '802442208', 6, 0, 2, 0, 2, 1, 2)
+```
+
+Install the extension, then select it under advanced build options or specify
+--runtime runtime --addons example.menu. Studio adds ordinary question tickets
+and inserts the round before FinalCountdown. New question binary layouts
+require separate importer and builder support.
+
+The installer maps local/ to the pack language slot and Global/ to the
+archive root's Global/ directory. Put shared files in common/Global/.
+The installer substitutes @PACK@ in textual registration and start scripts.
+The pack-specific theme and answer tables and Fact or Fiction explanations
+stay in the question pack. Mod IDs and round type names must be unique
+within the resolved set. File collisions fail installation.
 ## Gameplay API 2 (preview)
 
 The same manager accepts API 1 add-ons and API 2 gameplay packages. Use
@@ -232,7 +431,7 @@ Reinstall older Double Points packages to publish this requirement.
 Among ready mods the smallest priority runs first, then the original dependency traversal order. Each phase
 uses this order. The first around callback is outermost. Cycles, mods
 blocked by cycles and competing replacements of one target are disabled
-at startup. Required dependents are disabled transitively. ADD-ONS shows
+at startup. Required dependents are disabled transitively. Mods shows
 active order, declared targets, patch operations and reasons for blocks.
 A declaration does not mean the current round has loaded that target.
 API 2 event arbitration still uses the first successfully registered provider.
@@ -267,7 +466,7 @@ token (letters, digits, dot, underscore or dash, up to 60 bytes) under the
 installed mod folder. It emits frontend.save with key and value for that
 package after a successful script write. Buzz.matches(key,value) compares
 against disk. Buzz.choice(key,value) registers an available token for this
-session. Labeled keys expose a dropdown and reset in desktop ADD-ONS.
+session. Labeled keys expose a dropdown and reset in desktop Mods.
 Menu edits take effect on restart. State survives updates and uninstall,
 as do menu preferences. Only install trusted scripts. BUZZ_NO_MODS=1
 disables all frontend extensions.
@@ -285,8 +484,26 @@ connected receivers at boot, before players join.
 Install examples/mods/remember-language separately. On a disc with a
 language picker, confirm the first language in the game. The mod stores
 its data code, not the position of its flag. On Windows press Escape and
-open ADD-ONS. Game language lists the current disc's codes. Select another
+open Mods. Game language lists the current disc's codes. Select another
 code to use after restarting, or select Ask on next launch to clear it.
 Always ask on startup forces the original picker every time. Missing codes
 fall back to the original picker. Editions without a picker keep their native
 language flow. This does not change the language of installed question packs.
+
+## Downloads and menu languages
+
+The Windows job in [Native preparation](https://github.com/mario910/buzz-quizworld-recomp/actions/workflows/native-preparation.yml) uploads a separate **ClassicRounds** artifact for 14 days. Sign in to GitHub, choose a trusted build, unzip the artifact and install `ClassicRounds.buzzmod` in the Mods manager. For normal installations use the official release. Only install scripts from sources you trust.
+
+The game, BuzzSetup and Question Studio share the Mods menu translations in `port/mod_strings.h`. The English regional editions share English strings. Brazilian and European Portuguese have separate translations. The launcher passes the interface language to the game. For a direct launch set `BUZZ_MOD_LANGUAGE` (for example `pl` or `pt-BR`) to override system language detection. This does not change question packs or narration. Authors can supply a `translations` object in manifest.json. Each locale maps
+`name`, `description`, and the IDs of menu options and visible state selectors to
+plain single-line strings of up to 120 characters. Keep IDs distinct from the two
+reserved labels. Missing translations fall back to the original manifest labels.
+Reinstall with an updated Studio to refresh the game's local translation index.
+
+```json
+{
+  "translations": {
+    "pl": {"name": "Zapamiętaj język", "description": "Użyj ostatnio wybranego języka.", "ask": "Zawsze pytaj przy uruchomieniu", "locale": "Język gry"}
+  }
+}
+```

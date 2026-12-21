@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Tavola delle immagini delle risposte non trovata.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Domande importate con più risposte corrette: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Domande importate con risposte illustrate: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Domande escluse (%1). Risposte con immagini: %2. Nessuna risposta corretta: %3. Numero di risposte fuori dall’intervallo 2–4: %4. Impossibile ottenere quattro risposte distinte: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Il formato buzzpack non supporta più risposte corrette o risposte illustrate. Crea invece un pacchetto .edat in Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>L’elenco delle risposte corrette deve includere correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Seleziona tutte e quattro le immagini delle risposte.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Una domanda con risposte illustrate deve avere una sola risposta corretta.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Una domanda con risposte illustrate non può avere anche un’immagine o un video propri.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Sono necessarie quattro immagini per le risposte.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Domanda %1: campo also_in non valido.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Un piano dei round personalizzato richiede un pacchetto .edat. Crealo in Studio.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Scegli un’immagine.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Scegli una domanda di testo.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Inserisci un paese o una città.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Salva PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>File della chiave del pacchetto (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Seleziona un file della chiave di 16 byte</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Il file della chiave deve contenere esattamente 16 byte.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG per RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Verrà convertito solo il PKG. Il progetto, l’EDAT e l’installazione nel gioco manterranno i round della mod.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>Il PKG potrebbe richiedere mod non disponibili su PS3 e RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Domande di Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Mantieni i round speciali in Recomp con la mod Classic Rounds oppure convertili in domande a risposta singola per Quiz World, PS3 e RPCS3. Le domande non convertibili verranno saltate e conteggiate nel rapporto.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Il progetto contiene già round che richiedono una mod. La scelta vale solo per le domande importate.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Mantieni i round della mod</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Converti senza mod</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio installerà Python e le librerie. Il modello condiviso occupa %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Stime per Windows. L’installazione richiede spazio temporaneo aggiuntivo.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Spazio libero su %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Usa per la generazione</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Nessuna GPU supportata rilevata. Scegli CPU o verifica il driver.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>L’installazione automatica richiede Windows o Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>PACK0100 per %1 non trovato. Aggiungere una voce?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Annunci, musica e voci delle domande…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Rigenera testi</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Testi del presentatore · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Trascrizione esatta</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Campione vocale</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio cercherà una voce per %1 in PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Campione vocale salvato.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Pronto.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Installazione necessaria.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Round classici · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>installato</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>disattivato</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod assente</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>scegli runtime</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Dischi e musica di Quiz World sono integrati.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Sorgente mancante dei round classici (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Esporta i media originali dei round classici come mod</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Usa mod audio e video opzionali</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Aggiungi voce per %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Genera solo le voci mancanti delle domande</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Testi degli annunci…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Annunci nella lingua delle domande</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Annunci di turno integrati</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Voci e media · %1 round · %2 domande senza voce</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Rimuovi immagine</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Seleziona tutte le risposte corrette</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>impostazioni personalizzate</translation>
@@ -1885,6 +2113,14 @@ I progetti collegano i file multimediali. La creazione di pacchetti nell'app e g
             <translation>Conto alla rovescia finale</translation>
         </message>
         <message>
+            <source>Kraj lub miasto</source>
+            <translation>Paese o città</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Categoria</translation>
+        </message>
+        <message>
             <source>Import nagrań lektora</source>
             <translation>Importa clip di narrazione</translation>
         </message>
@@ -1993,6 +2229,30 @@ Ogni nome di file termina con l’ID della domanda tra parentesi quadre. Registr
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Per la finale, aggiungi alla categoria %1 domande con una sola risposta corretta, senza immagini, video o musica.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Il file %1 non è stato trovato nella tua copia di Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Un pacchetto può contenere al massimo 85 domande con risposte illustrate.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Per le risposte illustrate servono gli script del turno della tua copia di Buzz! Quiz TV. Seleziona un’immagine disco, la cartella del disco estratto o GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Creazione della tavola delle immagini delle risposte…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>La copia selezionata di Buzz! Quiz TV non contiene gli script del turno Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Categoria aggiuntiva non valida %1 / %2.</translation>
@@ -2503,6 +2763,10 @@ Ogni nome di file termina con l’ID della domanda tra parentesi quadre. Registr
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Copia i video e la musica dei round da Quiz TV (solo per uso locale)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3430,6 +3694,14 @@ File creato: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Domande senza voce (%1). OmniVoice può leggerle durante l’esportazione.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Round integrati (%1). Aggiungi annunci e musica creando il pacchetto.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

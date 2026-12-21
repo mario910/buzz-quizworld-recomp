@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Arket med svarbilleder blev ikke fundet.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Antal importerede spørgsmål med flere rigtige svar: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Antal importerede spørgsmål med billedsvar: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Udeladte spørgsmål (%1). Billedsvar: %2. Intet korrekt svar: %3. Antal svar uden for 2–4: %4. Kunne ikke danne fire forskellige svar: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Formatet buzzpack understøtter ikke flere rigtige svar eller billedsvar. Byg i stedet en .edat-pakke i Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Listen over rigtige svar skal indeholde correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Vælg alle fire svarbilleder.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Et spørgsmål med billedsvar skal have præcis ét rigtigt svar.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Et spørgsmål med billedsvar kan ikke også have sit eget billede eller sin egen video.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Der kræves fire svarbilleder.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Spørgsmål %1: ugyldigt felt also_in.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>En ændret rundeplan kræver en .edat-pakke. Byg den i Studio.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Vælg et billede.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Vælg et tekstspørgsmål.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Angiv et land eller en by.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,54 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Gem PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Nøglefil til pakken (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Vælg en nøglefil på 16 byte</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Nøglefilen skal indeholde præcis 16 byte.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG til RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Kun PKG-filen konverteres. Projektet, EDAT-filen og installationen i spillet beholder modrunderne.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>PKG-filen kan kræve mods, der ikke findes på PS3 og RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Spørgsmål fra Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Behold specialrunderne i Recomp med Classic Rounds, eller konvertér dem til spørgsmål med ét korrekt svar til Quiz World, PS3 og RPCS3. Spørgsmål, der ikke kan konverteres, springes over og tælles med i rapporten.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projektet indeholder allerede runder, der kræver et mod. Valget gælder kun de importerede spørgsmål.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Behold modrunder</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Konvertér uden mods</translation>
+        </message>
 
         <message>
             <source>własne ustawienia</source>
@@ -804,6 +900,138 @@
         <message>
             <source>Wszystkie wersje, także dodane w przyszłości</source>
             <translation>Alle versioner, også fremtidige</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio installerer Python og biblioteker. Den fælles model fylder %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Skøn for Windows. Installationen kræver ekstra midlertidig plads.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Ledig plads på %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Brug ved generering</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Ingen understøttet GPU fundet. Vælg CPU eller kontrollér driveren.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automatisk installation kræver Windows eller Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Ingen PACK0100 til %1. Tilføj stemmeprøve?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Introer, musik og oplæsning…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Generér tekster igen</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Værtstekster · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Nøjagtig transskription</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Stemmeprøve</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio søger efter en stemme til %1 i PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Stemmeprøve gemt.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Klar.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Kræver installation.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassiske runder · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>installeret</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>deaktiveret</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod mangler</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>vælg spilmiljø</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Diske og musik fra Quiz World er indbygget.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Manglende kilde til klassiske runder (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Eksportér originale medier fra klassiske runder som et mod</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Brug valgfrie lyd- og videomods</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Tilføj stemmeprøve for %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Generér kun manglende oplæsninger</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Introtekster…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Introer på spørgsmålenes sprog</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Indbyggede rundeintroduktioner</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Stemmer og medier · %1 runder · %2 spørgsmål uden stemme</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Fjern billede</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Markér alle korrekte svar</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -1886,6 +2114,14 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <translation>Sidste nedtælling</translation>
         </message>
         <message>
+            <source>Kraj lub miasto</source>
+            <translation>Land eller by</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategori</translation>
+        </message>
+        <message>
             <source>Import nagrań lektora</source>
             <translation>Importér fortællerklip</translation>
         </message>
@@ -1994,6 +2230,30 @@ Hvert filnavn slutter med spørgsmålets id i firkantede parenteser. Optag eller
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Føj spørgsmål med ét rigtigt svar uden billeder, video eller musik til kategori %1 til finalen.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Filen %1 blev ikke fundet i din kopi af Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>En pakke kan højst indeholde 85 spørgsmål med billedsvar.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Billedsvar kræver rundescripts fra din kopi af Buzz! Quiz TV. Vælg en diskafbildning, en udpakket diskmappe eller GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Opretter arket med svarbilleder…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Den valgte kopi af Buzz! Quiz TV indeholder ikke scripts til runden Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Ugyldig ekstra kategori %1 / %2.</translation>
@@ -2504,6 +2764,10 @@ Hvert filnavn slutter med spørgsmålets id i firkantede parenteser. Optag eller
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopiér rundernes videoer og musik fra Quiz TV (kun til lokal brug)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3431,6 +3695,14 @@ Bygget fil: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Spørgsmål uden stemme (%1). OmniVoice kan læse dem op ved eksport.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Indbyggede runder (%1). Tilføj introer og musik ved oprettelse af pakken.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

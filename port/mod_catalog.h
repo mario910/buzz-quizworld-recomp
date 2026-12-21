@@ -39,11 +39,20 @@ struct Mod {
   std::vector<std::string> after, hooks;
   std::string event;
   int priority = 0;
-  std::string name, version, reason;
+  std::string name, version, reason, description, descriptionPl;
   std::vector<std::string> deps;
   std::map<std::string, std::string> minimums;
   std::vector<Setting> settings;
   std::map<std::string,std::string> stateLabels;
+  std::map<std::pair<std::string,std::string>,std::string> translations;
+  std::string localized(const std::string& code, const std::string& key, const std::string& fallback) const {
+    const auto it = translations.find({code,key});
+    return it == translations.end() ? fallback : it->second;
+  }
+  std::vector<std::string> types, discs, cues;
+  std::set<std::string> pinned;
+  bool legacyDefault = false;
+  bool library = false;
   bool enabled = false, active = false, visited = false;
 };
 inline std::map<std::string, Mod> catalog;
@@ -180,6 +189,32 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.rfind("@locale ", 0) == 0) {
+        std::istringstream fields(row.substr(8));
+        std::string code, key, text;
+        if (std::getline(fields,code,'\t') && std::getline(fields,key,'\t') && std::getline(fields,text) &&
+            valid(code) && valid(key) && !text.empty() && text.size() <= 480)
+          m.translations.emplace(std::make_pair(code=="pt-br" ? "pt-BR" : code,key),text);
+        continue;
+      }
+      if (row.rfind("@descriptionPl ", 0) == 0) { m.descriptionPl=row.substr(15); continue; }
+      if (row.rfind("@description ", 0) == 0) { m.description=row.substr(13); continue; }
+      if (row == "@default-library") { m.legacyDefault=true; continue; }
+      if (row.compare(0,5,"@pin ")==0) { m.pinned.insert(row.substr(5)); continue; }
+      if (row.compare(0,6,"@type ")==0 || row.compare(0,6,"@disc ")==0 || row.compare(0,5,"@cue ")==0){
+        auto name=row.substr(row.find(' ')+1);
+        auto& list=row[1]=='t'?m.types:row[1]=='d'?m.discs:m.cues;
+        if(!name.empty() && name.size()<=32 && list.size()<255 &&
+           name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")==name.npos)
+          list.push_back(name);
+        continue;
+      }
+      if (row == "@library") {
+        const auto size = fs::file_size(folder(id)/"rounds.lua",ec);
+        m.library = !ec && size > 0 && size <= 256*1024;
+        if (!m.library) m.enabled = false;
+        continue;
+      }
       if (row.compare(0, 7, "@state ") == 0) {
         const auto tab = row.find('\t');
         const auto key = row.substr(7, tab-7);
@@ -238,6 +273,9 @@ inline void load() {
         value = setting.get() == '1';
       m.settings.push_back({key, row.substr(tab + 3), value});
     }
+    // An older index lacks routing metadata and may invoke retired host APIs.
+    // Keep dependent packs hidden until Studio republishes the library.
+    if (m.library && m.types.empty()) m.enabled = false;
     catalog.emplace(id, std::move(m));
   }
   const auto *safe = std::getenv("BUZZ_NO_MODS");
@@ -245,6 +283,13 @@ inline void load() {
     for (auto &it : catalog)
       activate(it.first, 0);
   schedule();
+}
+inline std::string defaultLibrary() {
+  for (const auto& id : order) {
+    const auto& mod=catalog.at(id);
+    if(mod.active && mod.library && mod.legacyDefault)return id;
+  }
+  return {};
 }
 inline bool query(const std::string &id, const std::string &key) {
   auto it = catalog.find(id);

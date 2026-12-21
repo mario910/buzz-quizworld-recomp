@@ -203,8 +203,8 @@ bool isMovieTemplate(const QByteArray &bytes) {
            bytes.mid(start + 3 * MoviePackSize + 0x12, 7) == "CRITAGS";
 }
 
-QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
-                       const std::atomic_bool *cancel) {
+static QByteArray encodeMovieImpl(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
+                                  const std::atomic_bool *cancel, const QByteArray &introAudio) {
     if (!isMovieTemplate(templateBytes))
         fail(QCoreApplication::translate(
             "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
@@ -214,15 +214,17 @@ QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, c
     const auto esPath = temporary.filePath("video.m1v"), adxPath = temporary.filePath("audio.adx");
     const auto input = QStringList{"-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file,pipe",
                                    "-i", QFileInfo(source).absoluteFilePath()};
+    // The Quiz TV studio wall is a 1280x368 canvas. Its MPEG-1 aspect code
+    // describes neither the canvas nor the fullscreen Quiz World viewport.
+    // Halve both axes, then centre it within a stock 640x368 movie.
+    const QString filter = !introAudio.isEmpty()
+        ? "scale=640:184:flags=lanczos,setsar=1,pad=640:368:0:92"
+        : "fps=30000/1001:start_time=0:eof_action=pass,"
+          "scale='max(2,2*trunc(min(640,368*dar)/2))':"
+          "'max(2,2*trunc(min(368,640/dar)/2))',setsar=1,"
+          "pad=640:368:(ow-iw)/2:(oh-ih)/2";
     runMedia(ffmpeg,
-             input + QStringList{"-map", "0:v:0", "-an", "-sn",
-                                 // Compute square-pixel dimensions from the display aspect ratio.
-                                 // This also works on FFmpeg versions without scale=reset_sar.
-                                 // Resample before scaling so fps sees the input frame durations.
-                                 "-vf", "fps=30000/1001:start_time=0:eof_action=pass,"
-                                        "scale='max(2,2*trunc(min(640,368*dar)/2))':"
-                                        "'max(2,2*trunc(min(368,640/dar)/2))',setsar=1,"
-                                        "pad=640:368:(ow-iw)/2:(oh-ih)/2",
+             input + QStringList{"-map", "0:v:0", "-an", "-sn", "-vf", filter,
                                  "-frames:v", QString::number(MovieMaxFrames + 1), "-threads", "1",
                                  "-c:v", "mpeg1video", "-pix_fmt", "yuv420p", "-g", "1", "-bf", "0",
                                  "-q:v", "4", "-f", "mpeg1video", esPath},
@@ -242,22 +244,27 @@ QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, c
             "PackBuilder", "Film do pytania musi zawierać obraz i trwać najwyżej %1 sekund.").arg(MovieMaxSeconds));
     frames << es.size();
     const auto duration = QString::number(count * 1001.0 / 30000, 'f', 6);
-    // Raw ADX has no timestamps. Bake any initial audio offset into the samples before muxing.
-    const QStringList adx{"-t", duration, "-ar", "48000", "-ac", "2", "-c:a", "adpcm_adx", "-f", "adx", adxPath};
-    try {
-        runMedia(ffmpeg, input + QStringList{"-map", "0:a:0", "-vn", "-sn", "-af",
-                                              "aresample=48000:async=1:first_pts=0,apad"} + adx,
-                 cancel, adxPath);
-    } catch (const std::runtime_error &e) {
-        checkCancelled(cancel);
-        if (!QByteArray(e.what()).contains("matches no streams"))
-            throw;
-        // Some discs, including Sports Quiz, keep narration in separate files.
-        // Quiz World's movie container still expects an ADX stream.
-        runMedia(ffmpeg, QStringList{"-nostdin", "-v", "error", "-y", "-f", "lavfi",
-                                    "-i", "anullsrc=r=48000:cl=stereo"} + adx, cancel, adxPath);
+    QByteArray audio = introAudio;
+    if (audio.isEmpty()) {
+        // Raw ADX has no timestamps. Bake any initial audio offset into the samples before muxing.
+        const QStringList adx{"-t", duration, "-ar", "48000", "-ac", "2", "-c:a", "adpcm_adx", "-f", "adx", adxPath};
+        try {
+            runMedia(ffmpeg, input + QStringList{"-map", "0:a:0", "-vn", "-sn", "-af",
+                                                  "aresample=48000:async=1:first_pts=0,apad"} + adx,
+                     cancel, adxPath);
+        } catch (const std::runtime_error &e) {
+            checkCancelled(cancel);
+            if (!QByteArray(e.what()).contains("matches no streams"))
+                throw;
+            // Some discs, including Sports Quiz, keep narration in separate files.
+            // Quiz World's movie container still expects an ADX stream.
+            runMedia(ffmpeg, QStringList{"-nostdin", "-v", "error", "-y", "-f", "lavfi",
+                                        "-i", "anullsrc=r=48000:cl=stereo"} + adx, cancel, adxPath);
+        }
+        audio = readFile(adxPath);
+    } else if (count != 300) {
+        fail(QStringLiteral("Expected 300 frames in the Quiz TV intro"));
     }
-    const auto audio = readFile(adxPath);
     check(audio, 0, 20);
     const int adxHeader = u16(audio, 2, true) + 4;
     if (u16(audio, 0, true) != 0x8000 || adxHeader != AdxPairBytes ||
@@ -436,11 +443,7 @@ QByteArray editableAudioWave(const QString &path, const QString &ffmpeg) {
     return readFile(output);
 }
 
-QByteArray previewAudioWave(const QString &path) {
-    const auto bytes = readFile(path);
-    if (path.endsWith(".wem", Qt::CaseInsensitive))
-        return unwrapWem(bytes);
-
+static QByteArray rsfWave(const QByteArray &bytes) {
     QByteArray frames;
     int channels = 1, frameSize = 152;
     if (isLegacyRsfSpeech(bytes)) {
@@ -453,18 +456,20 @@ QByteArray previewAudioWave(const QString &path) {
             u32(bytes, 16, true) != quint32(frameSize) || length + 32ull != quint64(bytes.size()))
             fail(QCoreApplication::translate("PackBuilder", "Nieprawidłowy plik nagrania RSF."));
         frames = bytes.mid(32);
-    } else if (!bytes.isEmpty() && quint8(bytes[0]) == 6) {
+    } else if (bytes.size() >= 32 && bytes[2] == 2 && (bytes[0] == 5 || bytes[0] == 6)) {
         constexpr qsizetype blockSize = 65536, headerSize = 32;
-        if (!isStreamedMusic(bytes) || bytes.size() % blockSize)
+        if ((bytes[0] == 6 && !isStreamedMusic(bytes)) || bytes.size() % blockSize ||
+            bytes.size() > maxMusicBytes || u16(bytes, 4, true) != 48000 || u32(bytes, 20, true) > bytes.size())
             fail(QCoreApplication::translate("PackBuilder", "Plik klipu muzycznego RSF jest uszkodzony."));
         channels = 2;
-        frameSize = 384;
+        frameSize = bytes[0] == 5 ? 304 : 384;
         const auto length = u32(bytes, 20, true);
         frames.reserve(length);
         for (qsizetype start = 0; start < bytes.size(); start += blockSize) {
             // Each 64 KiB chunk has its own header, ATRAC3 frames and trailing padding.
             const auto size = u32(bytes, start + 8, true);
-            if (bytes[start] != 6 || !size || size % frameSize || size > blockSize - headerSize ||
+            if (bytes[start] != bytes[0] || u32(bytes, start + 16, true) != quint32(frameSize) ||
+                !size || size % frameSize || size > blockSize - headerSize ||
                 frames.size() + size > length)
                 fail(QCoreApplication::translate("PackBuilder", "Plik klipu muzycznego RSF jest uszkodzony."));
             frames.append(bytes.constData() + start + headerSize, size);
@@ -489,6 +494,55 @@ QByteArray previewAudioWave(const QString &path) {
     QByteArray result("RIFF");
     put(result, body.size(), 4);
     return result + body;
+}
+QByteArray previewAudioWave(const QString &path) {
+    const auto bytes = readFile(path);
+    return path.endsWith(".wem", Qt::CaseInsensitive) ? unwrapWem(bytes) : rsfWave(bytes);
+}
+
+// Quiz TV plays a separate music bed and localised host voice over the silent
+// SDI. Quiz World selects host lines through its own commentary database, so
+// keep the disc originals and render one deterministic intro cue for its mixer.
+QByteArray quizTvIntroMusic(const QByteArray &bed, const QByteArray &voice, const QString &ffmpeg,
+                            const std::atomic_bool *cancel) {
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        fail(temp.errorString());
+    auto wave = [&](const QString &name, const QByteArray &rsf) {
+        const auto data = rsfWave(rsf);
+        QFile file(temp.filePath(name));
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size())
+            fail(file.errorString());
+        return file.fileName();
+    };
+    const auto out = temp.filePath("intro.adx");
+    runMedia(ffmpeg, {"-v", "error", "-nostdin", "-y", "-i", wave("bed.wav", bed),
+                      "-i", wave("voice.wav", voice), "-filter_complex",
+                      "[0:a]volume=0.65[m];[1:a]pan=stereo|c0=c0|c1=c0,volume=0.78[v];"
+                      "[m][v]amix=inputs=2:duration=longest:normalize=0,apad",
+                      "-ac", "2", "-ar", "48000", "-t", "10.01", "-c:a", "adpcm_adx",
+                      "-f", "adx", out}, cancel, out);
+    return readFile(out);
+}
+QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
+                       const std::atomic_bool *cancel) {
+    return encodeMovieImpl(templateBytes, source, ffmpeg, cancel, {});
+}
+
+QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model,
+                       const QString &ffmpeg, const std::atomic_bool *cancel) {
+    validateSdi(film);
+    if (u32(film, 16, true) != 1280 || u32(film, 20, true) != MovieHeight ||
+        u32(film, 28, true) != MovieFps || u32(film, 52, true) != 300 || audio.isEmpty())
+        fail(QStringLiteral("Unsupported Quiz TV intro SDI layout"));
+    QTemporaryDir temp;
+    if (!temp.isValid())
+        throw MediaEnvironmentError(temp.errorString());
+    QFile source(temp.filePath("intro.sdi"));
+    if (!source.open(QIODevice::WriteOnly) || source.write(film) != film.size())
+        fail(source.errorString());
+    source.close();
+    return encodeMovieImpl(model, source.fileName(), ffmpeg, cancel, audio);
 }
 namespace {
 QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain, bool music,
@@ -577,7 +631,7 @@ QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::
     return encodeAudio(source, ffmpeg, 0, true, cancel);
 }
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
-                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages) {
+                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, int firstComparison) {
     QTemporaryDir temp;
     if (!temp.isValid())
         fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego mediów."));
@@ -601,6 +655,17 @@ QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &imag
             image = image.scaled(640, 360, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             QPainter painter(&canvas);
             painter.drawImage((640 - image.width()) / 2, (360 - image.height()) / 2, image);
+            // The final slots are independent two-choice boards. Keep the
+            // borders inside the screen safe area, even after SDI scaling.
+            if (firstComparison >= 0 && i - 1 >= firstComparison) {
+                for (int side = 0; side < 2; ++side) {
+                    const QRect rect(320 * side + 9, 9, 302, 342);
+                    painter.setPen(QPen(Qt::black, 12));
+                    painter.drawRect(rect);
+                    painter.setPen(QPen(side ? QColor(255, 132, 0) : QColor(30, 103, 255), 8));
+                    painter.drawRect(rect);
+                }
+            }
         }
         if (framesWritten >= MaxPictureFrames - PictureTailFrames)
             fail(QCoreApplication::translate("PackBuilder",

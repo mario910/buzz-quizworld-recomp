@@ -12,6 +12,8 @@
 ## Add-ons
 
 Use **Mods** in BuzzSetup or Question Studio to install trusted [.buzzmod extensions](docs/mods.md).
+The [official catalog](https://github.com/mario910/buzz-mods/releases/latest) includes Classic Rounds, Remember Language and Skip Buzzer Instructions.
+Open **Esc → Mods → GitHub / Manage mods** in the game to browse it.
 
 ## Features
 
@@ -168,6 +170,46 @@ Create your own question packs for **Pack Game** with Buzz! Question Studio, the
 2. Choose a language and review the import. Studio keeps the original categories where available. You can also assign a category to a whole section at once.
 3. Use **Recover game media** to attach supported clips in bulk. Use **Play** on an individual question to check its video, music or narration. Studio can recover the selected clip on demand. **Build Pack** shows which questions are ready and lets you leave out entries that still need attention.
 
+### Play nine additional rounds
+
+Build a pack with compatible questions in Question Studio, install it and
+select **Pack Game** in Quiz World. BuzzSetup offers **Classic Rounds**
+by default. Studio installs this [official mod](docs/mods.md#classic-rounds)
+automatically when installing a compatible pack if the mod is missing.
+The expansion includes **Top Rank**, **Fact or
+Fiction**, **Higher Lower**, **All That Apply**, **Point Stealer**,
+**Globetrotter**, **Rollover**, **Virus** and **Picture Perfect**.
+All nine support **2–4** and **5–8** local players. Rebuild older mixed
+packs in Question Studio, then select the pack by name. The second option
+requires two buzzer receivers (set the input configuration to eight players).
+You can write your own questions without owning another Buzz! game.
+Classic Rounds 1.1.0 animates the Globetrotter globe, flags and skippable
+flights in Lua using the [scene and audio API](docs/mods.md#scenes-and-audio-api-3).
+BuzzSetup updates an installed Classic Rounds from its bundled Question Studio
+when updating the game or starting it with **Play**. Disabled mods stay disabled.
+Use **Esc → Mods** for settings and **GitHub / Manage mods** to install or
+remove packages. See [mod installation and updates](docs/mods.md#install-and-play). Question Studio
+can [import optional travel audio](docs/question-packs.md#globetrotter-travel-audio)
+from your own Mega Quiz PS2 disc image.
+[Authoring guide](docs/question-studio.md#classic-rounds) ·
+[Question formats](docs/question-format.md)
+
+Each round has a localized disc intro. The default build includes 234
+announcements and 416 in-game reactions across 26 language variants
+(about 20 MB). The host reacts to events such as a successful steal,
+a growing jackpot or a solved picture. Repeated lines have a cooldown.
+All variants feature the same original presenter created with ElevenLabs
+Voice Design and Eleven v4. Playback follows the question language and
+works offline without an API key, Python or a model download.
+Rebuild older packs in Studio to record the exact language. Choose **Build
+pack → Voices and media** to replace the announcements with locally generated
+narration or import supported original media from a disc you own.
+
+Install trusted `.buzzmod` add-ons through **Mods** in BuzzSetup or Question
+Studio. Use **Mods** in the game's PC menu to change settings, then restart.
+Mods can run Lua scripts. Keep imported game files and voice samples local.
+[Mod installation and authoring](docs/mods.md)
+
 ### Game editions tested for question import
 
 | Platform | Tested sources |
@@ -181,7 +223,7 @@ Media and languages vary by edition. *Brain Bender* on PSP was also checked and 
 
 ### Generate narration offline
 
-Choose **… → OmniVoice…** to add optional local text-to-speech. Studio installs the OmniVoice 0.2.1 package and downloads the multilingual `k2-fsa/OmniVoice` checkpoint and its Higgs Audio 2 tokenizer when you confirm setup. The first install needs several GB. You can preview a voice, narrate one question, or fill missing narration for a language in one pass. When the installed game has a matching voice, Studio can select a reference recording for you.
+Choose **… → OmniVoice…** to add optional local text-to-speech. Studio installs the OmniVoice 0.2.1 package and downloads the multilingual `k2-fsa/OmniVoice` checkpoint and its Higgs Audio 2 tokenizer when you confirm setup. When building a pack, choose CPU (about 7.3 GB) or GPU (about 11.5 GB on NVIDIA) on first use. These Windows estimates include the shared model. Allow extra temporary space during setup. You can preview a voice, narrate one question, or fill missing narration for a language in one pass. When the installed game has a matching voice, Studio can select a reference recording for you.
 
 The OmniVoice code is Apache-2.0. The downloaded model weights are licensed for noncommercial use under CC BY-NC, and the tokenizer has separate Boson and Meta terms. The weights and reference recordings stay outside the BuzzSetup release. Clone only voices you have permission to use. [OmniVoice model card](https://huggingface.co/k2-fsa/OmniVoice#license) · [Question Studio setup](docs/question-studio.md#local-voice-cloning-with-omnivoice) · [Third-party notices](THIRD_PARTY_NOTICES.md#optional-omnivoice-narration).
 
@@ -266,4 +308,4 @@ Thanks to Ned Heller / sp00nznet and the PS3Recomp contributors, and to the FFmp
 
 Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Rights Reserved. Built with Meta Llama 3. [Tokenizer license](https://huggingface.co/k2-fsa/OmniVoice/blob/3fc979d1cd72492cd679c5ac2611e0d7ac047ba1/audio_tokenizer/LICENSE) · [Meta Llama 3 license](https://www.llama.com/llama3/license/).
 
-Buzz! and PlayStation are trademarks of their respective owners. This is an unofficial project independent of Sony and Relentless Software. The repository's MIT license covers its source code. Your locally built game contains material under separate licenses. [Third-party notices](THIRD_PARTY_NOTICES.md).
+Buzz! and PlayStation are trademarks of their respective owners. This is an unofficial project independent of Sony and Relentless Software. The repository's [MIT license](LICENSE) covers its source code. The [synthetic announcement bank](THIRD_PARTY_NOTICES.md#synthetic-round-announcements) has a separate CC BY-NC 4.0 license to the extent the contributors hold rights in it. Credit the contributors, identify changes and use the audio only for noncommercial purposes. To build without the bank, configure Question Studio with `-DBUZZ_ROUND_VOICES=OFF` and omit `mods/classic-rounds/rounds.adpcm` from source bundles. Your locally built game contains material under separate licenses. [Third-party notices](THIRD_PARTY_NOTICES.md).

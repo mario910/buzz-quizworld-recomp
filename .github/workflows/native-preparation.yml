@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/windows-sdk-recovery-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/windows-qt-tools.ps1', 'scripts/find-visual-studio.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/find-vc-runtime.ps1', 'tests/windows-vc-runtime-test.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/windows-sdk-recovery-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/windows-qt-tools.ps1', 'scripts/find-visual-studio.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/find-vc-runtime.ps1', 'tests/windows-vc-runtime-test.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   pull_request:
-    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/windows-sdk-recovery-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/windows-qt-tools.ps1', 'scripts/find-visual-studio.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/find-vc-runtime.ps1', 'tests/windows-vc-runtime-test.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
+    paths: ['preparation/**', 'third_party/zlib', 'ps3recomp', '.gitmodules', 'cmake/**', 'port/**', 'scripts/Build-Buzz.ps1', 'scripts/build-windows.ps1', 'scripts/prepare-recomplauncher.ps1', 'tools/prepare-game.py', 'tools/desktop_adapters.py', 'tools/studio_adapter.py', 'tools/regional_ppu*', 'tools/codegen/generate-ppu-kernels.py', 'tools/codegen/generate-spu-records.py', 'tools/codegen/generate-video-idct.py', 'tools/build-linux.py', 'tests/windows-game-build.py', 'tests/recomplauncher-missing-sdk-test.ps1', 'tests/windows-sdk-recovery-test.ps1', 'tests/recomplauncher-play-window-test.ps1', 'tests/test_studio_adapter.py', 'tests/test_ps3_import.py', 'tests/test_setup_pipeline.py', 'tests/test_game_update.py', 'launcher/game_update.py', 'launcher/update_sources.py', 'tools/update-game.py', 'tools/preparation_version.py', 'Prepare-Buzz.cmd', 'scripts/build-preparation.ps1', 'scripts/windows-qt-tools.ps1', 'scripts/find-visual-studio.ps1', 'scripts/build-preparation-linux.sh', 'launcher/setup_pipeline.py', 'launcher/disc_image.py', 'launcher/disc_keys.py', 'launcher/ps3_crypto.py', 'launcher/ps3_import.py', 'requirements.txt', 'recomplauncher.json', 'tools/package-preparation.py', 'tools/package-preparation-linux.py', 'tools/build-preparation-tools.py', 'tools/preparation_tool_bundle.py', 'tests/native-tool-bundle/**', 'scripts/build-native-game.ps1', 'scripts/find-vc-runtime.ps1', 'tests/windows-vc-runtime-test.ps1', 'scripts/linux-build-container.sh', 'Prepare-Buzz.sh', 'Launch-Buzz.sh', 'studio/**', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/native-preparation.yml']
   workflow_dispatch:
     inputs:
       android_tag:
@@ -233,6 +233,13 @@ jobs:
             -WorkingDirectory $env:RUNNER_TEMP -WindowStyle Hidden -PassThru
           if (-not $studio.WaitForExit(60000)) { Stop-Process -Id $studio.Id; throw 'Question Studio did not finish its smoke test' }
           if ($studio.ExitCode) { throw "Question Studio smoke test failed ($($studio.ExitCode))" }
+          # Export the exact library embedded in the packaged Studio.
+          $out = "$env:GITHUB_WORKSPACE/dist-preparation/release"
+          $mod = "$out/ClassicRounds.buzzmod"
+          & "$package/BuzzQuestionStudio.exe" --mods export-classic --file $mod | Out-Host
+          if ($LASTEXITCODE -or !(Test-Path -LiteralPath $mod)) { throw 'Classic Rounds export failed' }
+          $hash = (Get-FileHash -LiteralPath $mod -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Content -LiteralPath "$out/SHA256SUMS.txt" -Value "$hash  ClassicRounds.buzzmod" -Encoding ascii
       - name: Build and start the Windows Vulkan game host from the release ZIP
         if: runner.os == 'Windows'
         shell: pwsh
@@ -247,6 +254,13 @@ jobs:
           if ($LASTEXITCODE) { throw 'Game update tests failed' }
           & "$tools/python.exe" tests/windows-game-build.py $project "$env:RUNNER_TEMP/game"
           if ($LASTEXITCODE) { throw 'Packaged native Vulkan game host failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os == 'Windows'
+        with:
+          name: ClassicRounds
+          path: dist-preparation/release/ClassicRounds.buzzmod
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: runner.os == 'Windows'
         with:
@@ -326,6 +340,6 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "BuzzSetup $TAG" \
             --notes-file "$notes" \
-            BuzzPrepare-windows-x64.zip SHA256SUMS.txt qtbase-everywhere-src-6.8.3.tar.xz qtmultimedia-everywhere-src-6.8.3.tar.xz \
+            BuzzPrepare-windows-x64.zip ClassicRounds.buzzmod SHA256SUMS.txt qtbase-everywhere-src-6.8.3.tar.xz qtmultimedia-everywhere-src-6.8.3.tar.xz \
             BuzzSetup-x86_64.AppImage BuzzPrepare-linux-x86_64.tar.gz SHA256SUMS-linux.txt \
             BuzzSetup-android-arm64.apk SHA256SUMS-android.txt BuzzPrepare-macos-arm64.zip SHA256SUMS-macos.txt

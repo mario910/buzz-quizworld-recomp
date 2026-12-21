@@ -203,6 +203,21 @@ int main(int argc, char **argv) {
         const auto install = QCoreApplication::applicationDirPath();
         const QDir sources(install + "/build-files");
         const auto tools = qEnvironmentVariable("BUZZ_NATIVE_TOOLS", sources.filePath("native-tools"));
+        const auto studio = QDir(install).filePath("BuzzQuestionStudio.exe");
+        // Easy Setup bypasses the interactive wizard. Use the same offline
+        // installer on a fresh game and only update existing mods on rebuild.
+        auto syncMods = [&](const QDir &game, bool fresh) {
+            const auto runtime = game.filePath("runtime");
+            if (!QFileInfo(studio).isFile() ||
+                (!fresh && !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/info")))
+                return true;
+            QProcess proc;
+            configureWindowsChild(proc);
+            proc.setWorkingDirectory(install);
+            proc.start(studio, {"--mods", fresh ? "classic" : "update-official", "--runtime", runtime});
+            return proc.waitForStarted() && proc.waitForFinished(-1) &&
+                   proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
+        };
         if (parser.isSet("launcher-prepare")) {
             auto data = prepare::launcherData(sources);
             if (data.isEmpty())
@@ -233,6 +248,7 @@ int main(int argc, char **argv) {
                 if (QFileInfo(game.filePath(gameName)).isFile() || game.exists(".buzz-update-previous")) {
                     const auto changed = prepare::rebuildGame(sources.absolutePath(), tools, app.applicationFilePath(),
                                                                inputs.jobs, inputs, log, cancel);
+                    prepare::require(syncMods(game, false), "Could not update Classic Rounds. Check Mods in BuzzSetup.");
                     log(changed ? "progress 1 Ready" : "progress 1 Already built");
                 } else {
                     log("progress 0.02 Checking the Windows C++ build tools and SDK");
@@ -242,6 +258,7 @@ int main(int argc, char **argv) {
                     log("progress 0.1 Reading the selected inputs and preparing Buzz");
                     prepare::buildGame(inputs, sources.absolutePath(), tools, app.applicationFilePath(),
                                        newBuildSession(sources), false, log, cancel);
+                    prepare::require(syncMods(game, true), "Could not install Classic Rounds. Check Mods in BuzzSetup.");
                     log("progress 1 Ready");
                 }
                 return 0;
@@ -260,6 +277,13 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "Buzz is not prepared yet. Use Easy Setup in RecompLauncher or open BuzzSetup.exe.\n");
             return 1;
         }
+        if (!syncMods(game, false)) {
+            std::fprintf(stderr, "Could not update Classic Rounds. Check Mods in BuzzSetup.\n");
+            return 1;
+        }
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("BUZZ_MOD_STUDIO", studio);
+        child.setProcessEnvironment(env);
         child.setProgram(exe);
         child.setArguments(parser.positionalArguments());
         child.setWorkingDirectory(game.absolutePath());

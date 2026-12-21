@@ -1,4 +1,5 @@
 #include "wizard.h"
+#include "../../port/mod_strings.h"
 #include "game_build.h"
 #include "windows_child_process.h"
 #include "install_folders.h"
@@ -98,6 +99,10 @@ QSettings setupSettings() { return QSettings("BuzzRecomp", "BuzzSetup"); }
 QString savedLanguage() {
     const auto saved = setupSettings().value("interfaceLanguage").toString();
     return supportedLanguage(saved) ? saved : systemLanguage();
+}
+
+const buzz_mod_ui::Strings& modUi() {
+    return buzz_mod_ui::strings(savedLanguage().toStdString());
 }
 
 void applyLanguage(const QString& code) {
@@ -231,6 +236,7 @@ class Wizard final : public QWidget {
     QTemporaryDir controlFiles;
     QSpinBox jobs;
     QCheckBox installUpdate{T("Install game update 1.02")};
+    QCheckBox classicRounds{QString::fromUtf8(modUi().install) + " Classic Rounds (" + modUi().rounds + ": 9)"};
     QCheckBox upscaler{T("Download the optional Real-ESRGAN texture upscaler")};
     QPushButton* installUpscalerButton{};
     QLineEdit *project{}, *game{}, *firmware{}, *keys{}, *discKey{}, *update{}, *resume{};
@@ -392,7 +398,10 @@ class Wizard final : public QWidget {
         QStringList args;
         if (viaAppImage)
             args << "--studio";
-        if (mods) args << "--show-mods";
+        if (mods) {
+            args << "--show-mods" << "--ui-language" << language.currentData().toString()
+                 << "--mod-view" << "github" << "--mod-runtime" << QDir(gameDir()).filePath("runtime");
+        }
         if (!viaAppImage && QFileInfo(gameExe()).isFile())
             args << "--game-dir" << QDir::toNativeSeparators(gameDir());
         studio.setArguments(args);
@@ -442,6 +451,39 @@ class Wizard final : public QWidget {
                (!installUpdate.isChecked() || hasUpdateFile());
     }
 
+    void launchPreparedGame() {
+        QProcess gameProcess;
+        configureWindowsChild(gameProcess, true);
+        auto env = gameProcess.processEnvironment();
+        if (env.isEmpty()) env = QProcessEnvironment::systemEnvironment();
+        const auto image = qEnvironmentVariable("APPIMAGE");
+        env.insert("BUZZ_MOD_STUDIO", linuxHost && !image.isEmpty() ? image : questionStudioExe());
+        if (linuxHost && !image.isEmpty()) env.insert("BUZZ_MOD_APPIMAGE", "1");
+        env.insert("BUZZ_MOD_LANGUAGE", language.currentData().toString());
+        gameProcess.setProcessEnvironment(env);
+        gameProcess.setProgram(gameExe());
+        gameProcess.setWorkingDirectory(gameDir());
+        if (gameProcess.startDetached()) {
+            play->setEnabled(false);
+            close();
+            return;
+        }
+        guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
+        log.appendPlainText(T("Could not start the prepared game."));
+        details.setChecked(true);
+    }
+
+    void updateOfficialMods(bool launch) {
+        const auto runtime = QDir(gameDir()).filePath("runtime");
+        const auto studio = questionStudioExe();
+        if (studio.isEmpty() || !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/info")) {
+            if (launch) launchPreparedGame();
+            return;
+        }
+        if (launch) afterSuccess = [this] { QTimer::singleShot(0, this, [this] { launchPreparedGame(); }); };
+        start(studio, {"--mods", "update-official", "--runtime", runtime}, QString::fromUtf8(modUi().updating) + "…");
+    }
+
     void startGameUpdate(bool bundledOnly) {
         details.setChecked(true);
         QStringList args = useNativePreparation()
@@ -449,6 +491,7 @@ class Wizard final : public QWidget {
             : QStringList{root() + "/tools/update-game.py"};
         args << "--jobs" << QString::number(jobs.value());
         if (bundledOnly && !useNativePreparation()) args << "--bundled-only";
+        afterSuccess = [this] { QTimer::singleShot(0, this, [this] { updateOfficialMods(false); }); };
         startBuild(useNativePreparation() ? nativeWorker() : toolPython(), args,
                    T("Updating the installed game. Keep this window open while it builds…"));
     }
@@ -510,8 +553,9 @@ class Wizard final : public QWidget {
         updateGame->setToolTip(updateGame->isEnabled() ? QString() :
             T("Set up the build tools and local build dependencies in Advanced options."));
         addToSteam->setVisible(ready && linuxHost && !steam::accountConfigDirs().isEmpty());
-        modManager->setVisible(!questionStudioExe().isEmpty());
+        classicRounds.setVisible(!ready && !questionStudioExe().isEmpty());
         questionStudio->setVisible(!questionStudioExe().isEmpty());
+        modManager->setVisible(!questionStudioExe().isEmpty());
         prepare->setVisible(!ready);
         upscaler.setVisible(!ready);
         installUpscalerButton->setVisible(ready && QFileInfo(nativeWorker()).isExecutable());
@@ -933,6 +977,7 @@ class Wizard final : public QWidget {
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(false);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(false);
         installUpdate.setEnabled(false);
+        classicRounds.setEnabled(false);
         upscaler.setEnabled(false);
         jobs.setEnabled(false);
         language.setEnabled(false);
@@ -982,6 +1027,7 @@ class Wizard final : public QWidget {
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(true);
         installUpdate.setEnabled(true);
+        classicRounds.setEnabled(true);
         upscaler.setEnabled(true);
         jobs.setEnabled(true);
         language.setEnabled(true);
@@ -1151,8 +1197,23 @@ class Wizard final : public QWidget {
             return;
         }
         if (!resetCancellation()) return;
-        if (nativeToolsReady && upscaler.isChecked())
-            afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
+        const bool installRounds = classicRounds.isChecked() && !questionStudioExe().isEmpty();
+        const bool upscale = nativeToolsReady && upscaler.isChecked();
+        if (installRounds || upscale) {
+            afterSuccess = [this, installRounds, upscale] {
+                QTimer::singleShot(0, this, [this, installRounds, upscale] {
+                    const auto runtime = QDir(gameDir()).filePath("runtime");
+                    if (installRounds && !QFileInfo::exists(runtime + "/mods/buzz.classic-expansion/scene.txt")) {
+                        if (upscale)
+                            afterSuccess = [this] { QTimer::singleShot(0, this, [this] { startUpscaler(); }); };
+                        start(questionStudioExe(), {"--mods", "classic", "--runtime", runtime},
+                              QString::fromUtf8(modUi().installing) + " Classic Rounds…");
+                    } else if (upscale) {
+                        startUpscaler();
+                    }
+                });
+            };
+        }
         startBuild(useNativePreparation() ? nativeWorker() : toolPython(), preparationArguments(),
                    T("Preparing your game. Keep this window open while the build finishes…"), appendLog);
         cancel->setVisible(busy);
@@ -1369,18 +1430,7 @@ public:
         checkUpdate->setVisible(!macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         hero->addLayout(header);
         play = button(*hero, T("Play Buzz!"), [this] {
-            QProcess gameProcess;
-            configureWindowsChild(gameProcess, true);
-            gameProcess.setProgram(gameExe());
-            gameProcess.setWorkingDirectory(gameDir());
-            if (gameProcess.startDetached()) {
-                play->setEnabled(false);
-                close();
-                return;
-            }
-            guidance->setText(T("Could not start the game. Open the game folder to check your copy."));
-            log.appendPlainText(T("Could not start the prepared game."));
-            details.setChecked(true);
+            updateOfficialMods(true);
         });
         play->setObjectName("playGame");
 
@@ -1500,6 +1550,8 @@ public:
         jobs.setValue(6);
         jobs.setAccessibleName(T("Parallel build jobs"));
         options->addRow(T("Parallel build jobs"), &jobs);
+        classicRounds.setChecked(true);
+        options->addRow(&classicRounds);
         options->addRow(&upscaler);
         installUpscalerButton = new QPushButton(T("Install texture upscaler"));
         connect(installUpscalerButton, &QPushButton::clicked, this, [this] { startUpscaler(); });
@@ -1606,7 +1658,7 @@ public:
         questionStudio = button(*actions, T("Question Studio"), [this] { openQuestionStudio(); });
         questionStudio->setToolTip(T("Write your own questions and install them as a quiz pack for this game."));
         questionStudio->hide();
-        modManager = button(*actions, T("Mods"), [this] { openQuestionStudio(true); });
+        modManager = button(*actions, QString::fromUtf8(modUi().mods) + "  /  GitHub", [this] { openQuestionStudio(true); });
         modManager->hide();
         addToSteam = button(*actions, T("Add to Steam"), [this] { addSteamShortcut(); });
         addToSteam->hide();

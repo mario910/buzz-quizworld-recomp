@@ -82,6 +82,7 @@ class StudioController final : public QObject {
     Q_PROPERTY(int buildProgress READ buildProgress NOTIFY buildProgressChanged)
     Q_PROPERTY(QVariantMap lastBuild READ lastBuild NOTIFY buildProgressChanged)
   public:
+    enum class ImportRounds { Keep, Convert, Cancel };
     enum class NarrationScope { Preview, Question, Missing };
     explicit StudioController(QObject *parent = nullptr, const QString &newProjectLanguage = QStringLiteral("pl"));
     ~StudioController() override;
@@ -120,7 +121,7 @@ class StudioController final : public QObject {
     }
     Q_INVOKABLE void buildPack(const QVariantMap &options, bool install = false);
     Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
-                                bool replaceInstalled = true);
+                                bool replaceInstalled = true, bool bundledMods = false);
     Q_INVOKABLE void cancelBuild();
     Q_INVOKABLE void revealFile(const QUrl &url);
     Q_INVOKABLE void newProject(bool example = false, const QString &exampleLanguage = {});
@@ -167,6 +168,7 @@ class StudioController final : public QObject {
     void recoverCurrentMusic(bool narration = false);
     bool hasUnresolvedSourceMedia() const;
     bool hasRecoverableSourceMedia() const;
+    QVariantMap mediaNeeds(const QString &language = {}, bool latestOnly = false) const;
     QVariantList unresolvedMediaQuestions() const;
     studio::SourceMediaStatus sourceMediaStatus(const QString &language = {}, bool latestOnly = false) const;
     bool packNeedsFfmpeg() const;
@@ -234,6 +236,9 @@ class StudioController final : public QObject {
     void errorOccurred(const QString &message);
     void importLanguageRequested(const QVariantList &choices, const QString &preferred);
     void importSourcePrepared(const QVariantList &choices, const QString &preferred, bool wholeProject);
+    // A synchronous question for the active window. Headless callers keep the source rounds.
+    StudioController::ImportRounds chooseImportRounds(int count, bool existingModRounds);
+    void importRoundsCancelled();
     void importFinished(int added, int updated, int unchanged);
     // A PS3 DLC needs its .rap license; import again with append after adding it.
     void licenseRequested(const QUrl &source, bool append, const QString &contentId, const QString &message);

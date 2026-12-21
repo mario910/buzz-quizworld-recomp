@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>List sa slikama odgovora nije pronađen.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Broj uvezenih pitanja s više točnih odgovora: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Broj uvezenih pitanja sa slikovnim odgovorima: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Preskočena pitanja (%1). Slikovni odgovori: %2. Nema točnog odgovora: %3. Broj odgovora izvan 2–4: %4. Nije bilo moguće sastaviti četiri različita odgovora: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Format buzzpack ne podržava više točnih odgovora ni slikovne odgovore. Umjesto toga izradite paket .edat u Studiju.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Popis točnih odgovora mora sadržavati correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Odaberite sve četiri slike odgovora.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Pitanje sa slikovnim odgovorima mora imati točno jedan točan odgovor.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Pitanje sa slikovnim odgovorima ne može imati i vlastitu sliku ili videozapis.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Potrebne su četiri slike odgovora.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Pitanje %1: neispravno polje also_in.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Prilagođeni plan rundi zahtijeva .edat paket. Izradi ga u Studiju.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Odaberite sliku.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Odaberite tekstualno pitanje.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Unesite državu ili grad.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Spremi PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Datoteka ključa paketa (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Odaberi datoteku ključa od 16 bajtova</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Datoteka ključa mora sadržavati točno 16 bajtova.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG za RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Pretvorit će se samo PKG. Projekt, EDAT i instalacija u igri zadržat će runde dodatka.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>PKG može zahtijevati dodatke koji nisu dostupni na PS3 i RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Pitanja iz dodatka Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Zadrži posebne runde u Recompu uz dodatak Classic Rounds ili ih pretvori u pitanja s jednim točnim odgovorom za Quiz World, PS3 i RPCS3. Pitanja koja se ne mogu pretvoriti preskočit će se i njihov će broj biti naveden u izvješću.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projekt već sadrži runde koje zahtijevaju dodatak. Odabir vrijedi samo za uvezena pitanja.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Zadrži runde dodatka</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Pretvori bez dodataka</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio će instalirati Python i biblioteke. Zajednički model zauzima %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Procjene za Windows. Za instalaciju je privremeno potreban dodatni prostor.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Slobodno na %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Koristi pri generiranju</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Nije pronađen podržani GPU. Odaberite CPU ili provjerite upravljački program.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automatska instalacija zahtijeva Windows ili Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Nema paketa PACK0100 za %1. Dodati uzorak glasa?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Najave, glazba i glasovi…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Ponovno izradi tekstove</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Tekstovi voditelja · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Točan prijepis</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Uzorak glasa</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio će potražiti glas za %1 u paketu PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Uzorak glasa spremljen.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Spremno.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Potrebna je instalacija.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klasične runde · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>instaliran</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>isključen</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>dodatak nedostaje</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>odaberite okruženje igre</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Diskovi i glazba iz igre Quiz World već su uključeni.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Izvor klasičnih rundi koji nedostaje (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Izvezi izvorne medije klasičnih rundi kao dodatak</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Upotrijebi neobavezne zvučne i videododatke</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Dodaj uzorak glasa za %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Izradi samo snimke pitanja koje nedostaju</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Tekstovi najava…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Najave na jeziku pitanja</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ugrađene najave rundi</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Glasovi i mediji · Runde (%1) · Pitanja bez snimke (%2)</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Ukloni sliku</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Označite sve točne odgovore</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>vlastite postavke</translation>
@@ -1885,6 +2113,14 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <translation>Završno odbrojavanje</translation>
         </message>
         <message>
+            <source>Kraj lub miasto</source>
+            <translation>Država ili grad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategorija</translation>
+        </message>
+        <message>
             <source>Import nagrań lektora</source>
             <translation>Uvezi isječke naracije</translation>
         </message>
@@ -1993,6 +2229,30 @@ Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili ur
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Za finale dodajte u kategoriju %1 pitanja s jednim točnim odgovorom bez slika, videozapisa ili glazbe.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Datoteka %1 nije pronađena u vašem primjerku igre Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Paket može sadržavati najviše 85 pitanja sa slikovnim odgovorima.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Slikovni odgovori zahtijevaju skripte runde iz vašeg primjerka igre Buzz! Quiz TV. Odaberite sliku diska, mapu raspakiranog diska ili GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Izrada lista sa slikama odgovora…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Odabrani primjerak igre Buzz! Quiz TV ne sadrži skripte za rundu Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Neispravna dodatna kategorija %1 / %2.</translation>
@@ -2503,6 +2763,10 @@ Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili ur
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopiraj videozapise i glazbu rundi iz igre Quiz TV (samo za lokalnu uporabu)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3430,6 +3694,14 @@ Izgrađena datoteka: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Pitanja bez snimke (%1). OmniVoice ih može pročitati pri izvozu.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Ugrađene runde (%1). Dodajte najave i glazbu pri izradi paketa.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

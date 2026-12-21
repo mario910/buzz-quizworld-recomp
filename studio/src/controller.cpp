@@ -1,3 +1,4 @@
+#include "omnivoice.h"
 #include "pack_media.h"
 #include "controller.h"
 #include "buzz_import.h"
@@ -23,6 +24,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUndoCommand>
@@ -38,8 +40,8 @@ QString displaySource(const QString &source) {
 }
 bool textValid(const studio::Question &q) {
     return !q.text.trimmed().isEmpty() && q.correct >= 0 && q.correct < 4 && q.answers.size() == 4 &&
-           std::none_of(
-               q.answers.begin(), q.answers.end(), [](const QString &s) { return s.trimmed().isEmpty(); });
+           (q.pictureAnswers() || std::none_of(q.answers.begin(), q.answers.end(),
+                                               [](const QString &s) { return s.trimmed().isEmpty(); }));
 }
 studio::Question narrationVariant(const studio::Question &question, const QString &language) {
     auto translated = question;
@@ -214,6 +216,12 @@ StudioController::~StudioController() {
 }
 QVariantMap StudioController::buildSettings() const {
     auto values = studio::suggestBuildSettings(model_.document.language);
+    // An add-on list remembered from a previous build can turn even an
+    // ordinary quiz into a mod-dependent pack.
+    if (model_.document.rootExtra["quiz_world_only"].toBool()) {
+        values.remove("addons");
+        values["splitMods"] = false;
+    }
     const int number = model_.document.packExtra["number"].toInt();
     const bool hasNumber = number >= 101 && number <= 9999;
     values["automaticNumber"] = !hasNumber;
@@ -254,7 +262,7 @@ void StudioController::startPackJob(
         const auto result = watcher->result();
         watcher->deleteLater();
         busy_ = false;
-        if (result.categoryBase)
+        if (result.categoryBase && !(result.nativePkg && result.path.isEmpty() && result.installedPath.isEmpty()))
             rememberBuildSlots(result.number, result.categoryBase);
         buildCancel_.reset();
         lastBuild_ = result.map();
@@ -293,30 +301,56 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.outputDirectory = studio::localPath(options["outputDirectory"].toString());
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
+    request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.includeClassicMedia = options["classicMedia"].toBool();
+    request.introVoice = options["introVoice"].toString();
+    request.hostLines = options["hostLines"].toMap();
+    request.narrateMissing = options["narrateMissing"].toBool();
+    request.classicSource = studio::localPath(options["classicSource"].toString());
+    request.splitMods = options["splitMods"].toBool();
+    for (const auto &id : options["addons"].toString().split(',', Qt::SkipEmptyParts))
+        request.modIds << id.trimmed();
+    request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
     request.savePkg = options.value("savePkg").toBool();
+    request.nativePkg = options.value("nativePkg", true).toBool();
     request.saveCopy = options.value("saveCopy", true).toBool();
     request.install = install;
+    const bool nativeOnly = request.savePkg && request.nativePkg && !request.saveCopy && !install;
+    if (nativeOnly) request.introVoice.clear();
     request.skipInvalid = options["skipInvalid"].toBool();
     request.automaticNumber = options["automaticNumber"].toBool();
     request.replaceInstalled = options.value("replaceInstalled", true).toBool();
     const auto name = options["packName"].toString().trimmed();
     if (!name.isEmpty()) {
-        setPackTitle(name);
+        if (!nativeOnly) setPackTitle(name);
         request.namedOutput = true;
     }
-    if (!request.automaticNumber)
+    if (!request.automaticNumber && !nativeOnly)
         rememberBuildSlots(request.number, request.categoryBase);
     request.document = model_.document;
+    if (nativeOnly && !name.isEmpty()) request.document.title = name;
     QSettings settings;
-    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg", "savePkg"})
-        if (options.contains(key))
+    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg", "savePkg", "splitMods", "classicSource", "mediaSetup", "addons", "quizTvSource", "quizTvRoundMedia", "classicMedia", "narrateMissing"})
+        if (options.contains(key) && !(nativeOnly && (QString(key) == "classicMedia" || QString(key) == "quizTvRoundMedia")))
             settings.setValue("build/" + QString::fromLatin1(key), options.value(key));
     if (!request.automaticNumber) {
         settings.setValue("build/number", request.number);
         settings.setValue("build/categoryBase", request.categoryBase);
     }
-    startPackJob([request](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+    startPackJob([request, setup = options["installOmniVoice"].toString()](const studio::pack::Progress &progress,
+                                                                      std::atomic_bool *cancel) {
+        if (!setup.isEmpty() && (request.narrateMissing || request.introVoice == "omnivoice")) {
+            const auto result = studio::installOmniVoice(setup, *cancel, [&](int step) {
+                progress(step, QString("OmniVoice · %1/3").arg(step + 1));
+            });
+            if (!result.ok() || cancel->load()) {
+                studio::BuildResult failure;
+                failure.error = result.error;
+                failure.cancelled = cancel->load();
+                return failure;
+            }
+        }
         return studio::buildPack(request, progress, cancel);
     });
 }
@@ -332,15 +366,15 @@ void StudioController::rememberBuildSlots(int number, int categoryBase) {
         }));
 }
 void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
-                                   bool replaceInstalled) {
+                                   bool replaceInstalled, bool bundledMods) {
     if (busy_ || !source.isLocalFile())
         return;
     const auto root = studio::localPath(runtimeRoot);
     QSettings settings;
     settings.setValue("build/runtimeRoot", root);
     settings.setValue("build/titleId", titleId);
-    startPackJob([source, root, titleId, replaceInstalled](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
-        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, replaceInstalled);
+    startPackJob([source, root, titleId, replaceInstalled, bundledMods](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, replaceInstalled, bundledMods);
     });
 }
 void StudioController::cancelBuild() {
@@ -543,6 +577,24 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
     auto *watcher = new QFutureWatcher<studio::LoadResult>(this);
     connect(watcher, &QFutureWatcher<studio::LoadResult>::finished, this, [this, watcher, path, append] {
         auto result = watcher->result();
+        const int count = result.ok() && result.gameImport ? studio::modQuestionCount(result.document) : 0;
+        if (count) {
+            const auto choice = emit chooseImportRounds(count, append && studio::modQuestionCount(model_.document));
+            if (choice == ImportRounds::Convert) {
+                watcher->setFuture(QtConcurrent::run([input = std::move(result)]() mutable {
+                    return studio::convertToQuizWorld(std::move(input));
+                }));
+                return;
+            }
+            if (choice == ImportRounds::Cancel) {
+                watcher->deleteLater();
+                busy_ = false;
+                emit busyChanged();
+                cancelImport();
+                emit importRoundsCancelled();
+                return;
+            }
+        }
         watcher->deleteLater();
         busy_ = false;
         emit busyChanged();
@@ -565,6 +617,8 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
         if (appending) {
             auto before = model_.document;
             auto after = before;
+            if (result.document.rootExtra["quiz_world_only"].toBool())
+                after.rootExtra["quiz_world_only"] = true;
             QMap<QString, int> ids;
             for (int i = 0; i < before.questions.size(); ++i)
                 ids.insert(before.questions[i].id, i);
@@ -860,6 +914,34 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         return;
     const auto before = model_.document.questions[row];
     auto q = before;
+    if (patch.contains("topic")) q.topic = patch["topic"].toString().trimmed();
+    if (patch.contains("explanation"))
+        q.extra["explanation"] = patch["explanation"].toString();
+    if (patch.contains("round_type")) {
+        const auto type = patch["round_type"].toString();
+        if (type.isEmpty()) q.extra.remove("round_type");
+        else q.extra["round_type"] = type;
+        if (type == "PointStealer") {
+            if (q.answerImages.isEmpty()) q.answerImages = {"", "", "", ""};
+            q.correctMask = 0;
+        } else if (!type.isEmpty() || q.answerImages == QStringList{"", "", "", ""}) {
+            q.answerImages.clear();
+        }
+        if (q.revealRound() || q.choiceRound()) q.correctMask = 0;
+        if (type == "TopRank") q.setCorrectAnswers(1);
+        if (type == "FactOrFiction" || type == "HigherLower") {
+            q.setCorrectAnswers(q.correct == 1 ? 2 : 1);
+            q.answers[2] = "—";
+            q.answers[3] = "···";
+            if (q.answers[0].isEmpty() && q.answers[1].isEmpty()) {
+                q.answers[0] = type == "HigherLower" ? "A" : tr("Prawda");
+                q.answers[1] = type == "HigherLower" ? "B" : tr("Fałsz");
+            }
+        } else if (!before.classicRound().isEmpty() && q.answers[2] == "—" && q.answers[3] == "···") {
+            q.answers[2].clear();
+            q.answers[3].clear();
+        }
+    }
     if (patch.contains("question"))
         q.text = patch["question"].toString();
     if (patch.contains("category_name"))
@@ -884,14 +966,40 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         if (!original.isEmpty() && !q.extra["source_category_path"].isArray())
             q.extra["source_category_path"] = QJsonArray::fromStringList(original);
     }
-    if (patch.contains("correct_index"))
+    if (patch.contains("correct_index")) {
         q.correct = std::clamp(patch["correct_index"].toInt(), 0, 3);
+        q.correctMask = 0;
+    }
+    if (patch.contains("correct_mask"))
+        q.setCorrectAnswers(patch["correct_mask"].toInt());
+    if (patch.contains("answer_images")) {
+        q.answerImages.clear();
+        const auto images = patch["answer_images"].toStringList();
+        if (images.size() == 4 && std::any_of(images.begin(), images.end(),
+                                              [](const QString &path) { return !path.isEmpty(); }))
+            for (const auto &path : images)
+                q.answerImages << (path.isEmpty() ? QString() : studio::localPath(path));
+    }
+    if (patch.contains("answer_image_index")) {
+        const int i = patch["answer_image_index"].toInt();
+        if (i >= 0 && i < 4) {
+            if (q.answerImages.size() != 4)
+                q.answerImages = QStringList{"", "", "", ""};
+            const auto path = patch["answer_image"].toString();
+            q.answerImages[i] = path.isEmpty() ? QString() : studio::localPath(path);
+            if (std::all_of(q.answerImages.begin(), q.answerImages.end(),
+                            [](const QString &p) { return p.isEmpty(); }))
+                q.answerImages.clear();
+        }
+    }
     if (patch.contains("tts_text"))
         q.ttsText = patch["tts_text"].toString();
     if (patch.contains("image"))
         q.image = studio::localPath(patch["image"].toString());
     if (patch.contains("speech"))
         q.speech = studio::localPath(patch["speech"].toString());
+    if (patch.contains("music"))
+        q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("video"))
         q.video = studio::localPath(patch["video"].toString());
     if (patch.contains("pronounce")) {
@@ -1276,6 +1384,49 @@ bool StudioController::hasUnresolvedSourceMedia() const {
                            return q.includedIn(packLanguage()) && q.hasUnresolvedSourceMedia();
                        });
 }
+QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnly) const {
+    QStringList rounds;
+    QString tv, classic;
+    int missing = 0;
+    QSet<QString> checked;
+    static const QRegularExpression inner(":(?:PS3_GAME|USRDIR)/", QRegularExpression::CaseInsensitiveOption);
+    for (auto q : model_.document.questions) {
+        if (latestOnly && !lastImportedQuestions_.contains(q.id)) continue;
+        if (!language.isEmpty() && q.language != language) q.switchLanguage(language);
+        if ((q.speech.isEmpty() || !QFileInfo(q.speech).isFile()) && (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
+            ++missing;
+        const bool shared = q.extra["shared_rollover"].toBool() && q.classicRound().isEmpty();
+        const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" :
+                             shared ? "Rollover" : q.classicRound();
+        if (type.isEmpty()) continue;
+        if (!rounds.contains(type)) rounds << type;
+        const bool legacy = type != "AllThatApply" && type != "PointStealer";
+        if (legacy ? !classic.isEmpty() : !tv.isEmpty() || q.source != "Buzz! Quiz TV") continue;
+        auto path = q.translations.value(q.language).toObject()["source_archive"].toString(
+            q.extra["source_archive"].toString());
+        if (path.isEmpty() || checked.contains(path)) continue;
+        checked.insert(path);
+        const auto split = inner.match(path).capturedStart();
+        if (split >= 0) path.truncate(split);
+        if (!QFileInfo::exists(path)) continue;
+        if (legacy) {
+            if (QFileInfo(path).isDir() || path.endsWith(".iso", Qt::CaseInsensitive)) classic = path;
+        } else if (path.endsWith(".iso", Qt::CaseInsensitive)) {
+            tv = path;
+        } else {
+            auto dir = QFileInfo(path).absoluteDir();
+            for (int i = 0; i < 6; ++i) {
+                if (QFileInfo(dir.filePath("GAME/GLOBALSCRIPTS.PAK")).isFile()) {
+                    tv = dir.filePath("GAME/GLOBALSCRIPTS.PAK");
+                    break;
+                }
+                if (!dir.cdUp()) break;
+            }
+        }
+    }
+    return {{"rounds", rounds}, {"missing", missing}, {"tv", tv}, {"classic", classic}};
+}
+
 bool StudioController::hasRecoverableSourceMedia() const {
     const auto &questions = model_.document.questions;
     return std::any_of(questions.cbegin(), questions.cend(), [this](auto question) {
@@ -1599,12 +1750,16 @@ bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool 
             report();
         }
         if (!ffmpeg.isEmpty() && !stills.isEmpty() && !cancel->load()) {
+            const auto originalStills = stills; // Qt containers share storage until a recovered field changes.
             studio::importPs2Pictures(stills, ffmpeg, result.errors, cancel.get(), true);
             studio::recoverBuzzPictures(stills, ffmpeg, result.errors, cancel.get());
             studio::recoverPspPictures(stills, result.errors, cancel.get());
             for (qsizetype i = 0; i < stills.size(); ++i)
-                if (!stills[i].image.isEmpty())
-                    attach(pictureTargets[i], [&](auto &q) { q.image = stills[i].image; });
+                if (originalStills[i].image != stills[i].image || originalStills[i].answerImages != stills[i].answerImages)
+                    attach(pictureTargets[i], [&](auto &q) {
+                        q.image = stills[i].image;
+                        q.answerImages = stills[i].answerImages;
+                    });
             report();
         }
         for (const auto &job : jobs) {

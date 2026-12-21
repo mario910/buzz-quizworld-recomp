@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Vastauskuvien kuva-arkkia ei löytynyt.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Tuotuja kysymyksiä, joissa on useita oikeita vastauksia: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Tuotuja kuvavastauskysymyksiä: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Ohitetut kysymykset (%1). Kuvavastaukset: %2. Ei oikeaa vastausta: %3. Vastausten määrä ei ole 2–4: %4. Neljää eri vastausta ei voitu muodostaa: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>buzzpack-muoto ei tue useita oikeita vastauksia eikä kuvavastauksia. Luo sen sijaan .edat-paketti Studiossa.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Oikeiden vastausten luettelon on sisällettävä correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Valitse kaikki neljä vastauskuvaa.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Kuvavastauskysymyksellä on oltava täsmälleen yksi oikea vastaus.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Kuvavastauskysymyksellä ei voi lisäksi olla omaa kuvaa tai videota.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Tarvitaan neljä vastauskuvaa.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Kysymys %1: virheellinen also_in-kenttä.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Muokattu kierrossuunnitelma vaatii .edat-paketin. Luo se Studiossa.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Valitse kuva.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Valitse tekstikysymys.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Syötä maa tai kaupunki.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Tallenna PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Paketin avaintiedosto (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Valitse 16 tavun avaintiedosto</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Avaintiedoston on oltava täsmälleen 16 tavua.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG RPCS3:lle ja PS3:lle</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Vain PKG muunnetaan. Projektissa, EDAT-tiedostossa ja peliin asennetussa versiossa säilyvät modikierrokset.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>PKG voi edellyttää modeja, joita ei ole saatavilla PS3:lle tai RPCS3:lle.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Classic Rounds -kysymyksiä: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Säilytä erikoiskierrokset Recompissa Classic Rounds -modilla tai muunna ne yhden oikean vastauksen kysymyksiksi Quiz Worldia, PS3:a ja RPCS3:a varten. Muuntamatta jäävät kysymykset ohitetaan ja niiden määrä näkyy raportissa.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projektissa on jo modia edellyttäviä kierroksia. Valinta koskee vain tuotavia kysymyksiä.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Säilytä modikierrokset</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Muunna ilman modeja</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio asentaa Pythonin ja kirjastot. Yhteinen malli vie %1 Gt.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Windows-arviot. Asennus vaatii tilapäisesti lisätilaa.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Vapaana asemalla %1 · %2 Gt</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Käytä luonnissa</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Tuettua GPU:ta ei löytynyt. Valitse CPU tai tarkista ajuri.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automaattinen asennus vaatii Windowsin tai Linuxin (x86-64).</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Kielelle %1 ei löydy PACK0100-pakettia. Lisätäänkö ääninäyte?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Esittelyt, musiikki ja kysymysäänet…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Luo tekstit uudelleen</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Juontajan tekstit · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Tarkka litterointi</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Ääninäyte</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio etsii kielelle %1 ääntä PACK0100-paketista.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Ääninäyte tallennettu.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Valmis.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Vaatii asennuksen.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassiset kierrokset · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>asennettu</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>pois käytöstä</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>modi puuttuu</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>valitse peliympäristö</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Quiz Worldin levyt ja musiikki sisältyvät peliin.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Klassisten kierrosten puuttuva lähde (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Vie klassisten kierrosten alkuperäinen media modina</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Käytä valinnaisia ääni- ja videomodeja</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Lisää ääninäyte kielelle %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Luo vain puuttuvat kysymysäänet</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Esittelytekstit…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Esittelyt kysymysten kielellä</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Sisäänrakennetut kierrosesittelyt</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Äänet ja media · %1 kierrosta · %2 kysymystä ilman ääntä</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Poista kuva</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Valitse kaikki oikeat vastaukset</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>omat asetukset</translation>
@@ -1885,6 +2113,14 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <translation>Loppulaskenta</translation>
         </message>
         <message>
+            <source>Kraj lub miasto</source>
+            <translation>Maa tai kaupunki</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Luokka</translation>
+        </message>
+        <message>
             <source>Import nagrań lektora</source>
             <translation>Tuo kertojaklipit</translation>
         </message>
@@ -1993,6 +2229,30 @@ Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänit�
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Lisää luokkaan %1 finaalia varten kysymyksiä, joissa on yksi oikea vastaus eikä kuvia, videoita tai musiikkia.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Tiedostoa %1 ei löytynyt Buzz! Quiz TV -pelikopiostasi.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Paketissa voi olla enintään 85 kuvavastauskysymystä.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Kuvavastaukset tarvitsevat kierroksen skriptit Buzz! Quiz TV -pelikopiostasi. Valitse levykuva, puretun levyn kansio tai GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Luodaan vastauskuvien kuva-arkkia…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Valittu Buzz! Quiz TV -pelikopio ei sisällä Point Stealer -kierroksen skriptejä.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Virheellinen lisäluokka %1 / %2.</translation>
@@ -2503,6 +2763,10 @@ Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänit�
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopioi kierrosten videot ja musiikki Quiz TV:stä (vain paikalliseen käyttöön)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3430,6 +3694,14 @@ Rakennettu tiedosto: </translation>
     </context>
     <context>
         <name>ImportWizard</name>
+        <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Äänettömät kysymykset (%1). OmniVoice voi lukea ne viennin aikana.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Sisäänrakennetut kierrokset (%1). Lisää esittelyt ja musiikki pakettia luodessasi.</translation>
+        </message>
         <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>

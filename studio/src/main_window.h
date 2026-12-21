@@ -15,7 +15,7 @@ class QListWidget;
 class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
-class QRadioButton;
+class QCheckBox;
 class QStackedWidget;
 class ImportWizard;
 class Localization;
@@ -36,6 +36,7 @@ class MainWindow final : public QMainWindow {
     MainWindow(StudioController &studio, Localization &localization, QWidget *parent = nullptr);
     // Pushes unsaved edits of the open question (text fields) to the controller.
     Q_INVOKABLE void commitEdits();
+    Q_INVOKABLE void openBuild();
     // Mod host-voice: BuzzToolkit host voice (tab 1: pronunciation) and the open question's pronunciation.
     Q_INVOKABLE void openHostVoice(int initialTab = 0);
     Q_INVOKABLE void openQuestionPronounce();
@@ -57,8 +58,9 @@ class MainWindow final : public QMainWindow {
 
     QPushButton *speechExport = nullptr, *musicAdd = nullptr, *musicExport = nullptr, *musicRemove = nullptr;
   private:
+    QDialog *modsDialog(QWidget *parent, const QString &runtime);
+
     bool advancedStudio = false;
-    void openBuild();
     void editRounds(bool beforeBuild);
     class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;
@@ -86,16 +88,20 @@ class MainWindow final : public QMainWindow {
     QPushButton *languageButton = nullptr, *clearButton = nullptr, *undoButton = nullptr, *redoButton = nullptr,
                 *imageRemove = nullptr, *speechPlay = nullptr, *speechRemove = nullptr, *videoPlay = nullptr,
                 *videoRemove = nullptr, *musicPlay = nullptr, *overlayCancel = nullptr,
-                *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
+                *mediaSetupButton = nullptr, *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
                 *importWarningsButton = nullptr, *recoverMediaButton = nullptr;
     QList<QPushButton *> filterButtons, tabButtons, busyDisabled;
     QListWidget *categories = nullptr;
     QListView *questionList = nullptr;
     QLineEdit *search = nullptr;
     QList<QLineEdit *> answerEdits;
-    QList<QRadioButton *> correctButtons;
+    QList<QCheckBox *> correctButtons;
+    QList<QPushButton *> answerPictures, removeAnswerPictures;
+    QLabel *answerHint = nullptr;
     QList<QFrame *> answerRows;
     QPlainTextEdit *questionText = nullptr;
+    QComboBox *roundCombo = nullptr;
+    QLineEdit *factExplanation = nullptr;
     QComboBox *subjectCombo = nullptr, *difficultyCombo = nullptr, *subCombo = nullptr;
     QStackedWidget *pages = nullptr, *editorPages = nullptr;
     QWidget *preview = nullptr, *emptyState = nullptr;

@@ -15,6 +15,10 @@ QByteArray encodeStreamedMusicPcm(const QByteArray &pcm, const std::atomic_bool 
 QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::atomic_bool *cancel);
 QByteArray silentSpeech();
 QByteArray unwrapWem(const QByteArray &bytes);
+QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model,
+                       const QString &ffmpeg, const std::atomic_bool *cancel);
+QByteArray quizTvIntroMusic(const QByteArray &bed, const QByteArray &voice, const QString &ffmpeg,
+                            const std::atomic_bool *cancel);
 QByteArray previewAudioWave(const QString &path);
 // True when a clip is not plain PCM audio that ordinary audio editors open
 // (game RSF/WEM/AT3/VAG, or a WAV that wraps ATRAC or another codec).
@@ -24,7 +28,8 @@ QByteArray editableAudioWave(const QString &path, const QString &ffmpeg);
 void validateSdi(const QByteArray &bytes);
 void validateRsfSpeech(const QByteArray &bytes);
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
-                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages = nullptr);
+                        const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages = nullptr,
+                        int firstComparison = -1);
 bool isMovieTemplate(const QByteArray &bytes);
 QByteArray encodeMovie(const QByteArray &templateBytes, const QString &source, const QString &ffmpeg,
                        const std::atomic_bool *cancel);

@@ -2,3 +2,10 @@
 /cmake/BuzzLinuxVulkan.patch -whitespace
 # Shell scripts run on Linux, WSL and Android devices: never CRLF.
 *.sh text eol=lf
+# A blank fifth column denotes reaction audio without an intro title.
+/mods/classic-rounds/clips.tsv text eol=lf whitespace=-blank-at-eol
+/mods/classic-rounds/scene.txt text eol=lf
+/mods/classic-rounds/rounds.lua text eol=lf
+/mods/classic-rounds/effects.bin binary
+*.adpcm binary
+*.bc1 binary

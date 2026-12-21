@@ -2,6 +2,7 @@
 // regular sans-serif face, or nullptr to keep ImGui's built-in font.
 #pragma once
 #include <filesystem>
+#include <string_view>
 #include <system_error>
 
 inline const char* buzz_system_ui_font()
@@ -34,4 +35,22 @@ inline const char* buzz_system_ui_font()
         if (std::filesystem::is_regular_file(path, error)) return path;
     }
     return nullptr;
+}
+
+// Merge a CJK face only for menus that need one.
+inline const char* buzz_script_font(std::string_view code) {
+    if(code!="ja" && code!="ko" && code!="zh")return nullptr;
+#ifdef _WIN32
+    const char* path=code=="ja"?"C:/Windows/Fonts/YuGothM.ttc":
+                     code=="ko"?"C:/Windows/Fonts/malgun.ttf":"C:/Windows/Fonts/msyh.ttc";
+#elif defined(__APPLE__)
+    const char* path=code=="ja"?"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc":
+                     code=="ko"?"/System/Library/Fonts/AppleSDGothicNeo.ttc":"/System/Library/Fonts/PingFang.ttc";
+#elif defined(__ANDROID__)
+    const char* path="/system/fonts/NotoSansCJK-Regular.ttc";
+#else
+    const char* path="/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
+#endif
+    std::error_code ec;
+    return std::filesystem::is_regular_file(path,ec)?path:nullptr;
 }

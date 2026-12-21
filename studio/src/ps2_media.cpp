@@ -1,4 +1,5 @@
 #include "ps2_media.h"
+#include <map>
 #include "disc_image.h"
 #include "pack_format.h"
 #include "media_tools.h"
@@ -9,6 +10,7 @@
 #include <QImage>
 #include <QJsonArray>
 #include <QMap>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -22,11 +24,12 @@ struct Reference {
     QString archive, path, entry;
     int frame = -1;
     bool video = false;
+    int other = -1, aspect = 0, otherAspect = 0;
 };
 
 Reference reference(const Question &q) {
     static const QRegularExpression container(
-        R"(^(?:([A-Z0-9_]+/[A-Z0-9_]+/VIDEOS\.PAK):(Videos/(pics[0-9]{3}|[0-9]{7})\.rsv)|(QVIDEOS\.PAK):(questionvideos/[A-Z0-9_-]+\.ipu)|(QIMAGES\.PAK):(questiondata/[A-Z0-9_-]+\.img))$)",
+        R"(^(?:([A-Z0-9_]+/[A-Z0-9_]+/(?:VIDEOS|V_[A-Z]{3})\.PAK):(Videos/(pics[0-9]{3}|[0-9]{7}|(?:BQ2_|BHW_|BZL-)RB_(?:WSO|TR|FOF|LOOP_GT)_[A-Z]{3})\.rsv)|(QVIDEOS\.PAK):(questionvideos/[A-Z0-9_-]+\.ipu)|(QIMAGES\.PAK):(questiondata/[A-Z0-9_-]+\.img))$)",
         QRegularExpression::CaseInsensitiveOption);
     const auto media = q.translations.isEmpty() ? q.extra["source_media"].toArray()
                                                  : q.localized()["source_media"].toArray();
@@ -47,7 +50,8 @@ Reference reference(const Question &q) {
         const auto pathGroup = match.capturedStart(1) >= 0 ? 1 : video ? 4 : 6;
         const auto archive = ref["archive"].toString(q.extra["source_archive"].toString());
         if (!archive.isEmpty())
-            return {archive, match.captured(pathGroup), match.captured(pathGroup + 1), frame, video};
+            return {archive, match.captured(pathGroup), match.captured(pathGroup + 1), frame, video,
+                    ref["other_frame"].toInt(-1), ref["aspect"].toInt(), ref["other_aspect"].toInt()};
     }
     return {};
 }
@@ -309,6 +313,21 @@ QString saveSportsImage(const QByteArray &data) {
     return path;
 }
 
+QByteArray pcmHeader(int rate, int channels) {
+    QByteArray wav(44, '\0');
+    wav.replace(0, 4, "RIFF");
+    wav.replace(8, 8, "WAVEfmt ");
+    wav[16] = 16; // PCM format record size.
+    wav[20] = 1;
+    wav[34] = 16;
+    wav.replace(36, 4, "data");
+    qToLittleEndian<quint16>(channels, wav.data() + 22);
+    qToLittleEndian<quint32>(rate, wav.data() + 24);
+    qToLittleEndian<quint32>(rate * channels * 2, wav.data() + 28);
+    qToLittleEndian<quint16>(channels * 2, wav.data() + 32);
+    return wav;
+}
+
 QString saveVgp(const QList<QByteArray> &clips) {
     constexpr int sector = 2336, audio = 2304;
     const auto error = QCoreApplication::translate("MediaTools", "Nieobsługiwana struktura bloku audio PS2 RSV.");
@@ -332,17 +351,7 @@ QString saveVgp(const QList<QByteArray> &clips) {
     if (QFileInfo(path).size() > 0)
         return path;
     const int channelBytes = audio / channels, channelSamples = channelBytes / blockBytes * samplesPerBlock;
-    QByteArray wav(44, '\0');
-    wav.replace(0, 4, "RIFF");
-    wav.replace(8, 8, "WAVEfmt ");
-    wav[16] = 16; // PCM format record size.
-    wav[20] = 1;
-    wav[34] = 16;
-    wav.replace(36, 4, "data");
-    qToLittleEndian<quint16>(channels, wav.data() + 22);
-    qToLittleEndian<quint32>(rate, wav.data() + 24);
-    qToLittleEndian<quint32>(rate * channels * 2, wav.data() + 28);
-    qToLittleEndian<quint16>(channels * 2, wav.data() + 32);
+    auto wav = pcmHeader(rate, channels);
     for (const auto &data : clips) {
         if (wav.size() > 44)
             wav.append(rate / 2 * channels * 2, '\0');
@@ -376,6 +385,41 @@ QByteArray makePs2Ipu(const QByteArray &rsv, std::optional<int> pictureFrame, QB
     return makeIpu(rsv, pictureFrame ? QList<int>{*pictureFrame} : QList<int>{}, !pictureFrame, pcm);
 }
 
+// PSP Master Quiz BPSP_BL_* files have one continuous PS-ADPCM history.
+// Ignore the post-loop guard block. FFmpeg can misidentify these files as
+// stereo and its VAG demuxer cannot seek back to loop an intro soundtrack.
+QByteArray decodeRoundLoop(QByteArray vag) {
+    if (vag.size() < 48 || !vag.startsWith("VAGp"))
+        pack::fail("Invalid VAG header");
+    const auto length = pack::u32(vag, 12, true);
+    const auto rate = pack::u32(vag, 16, true);
+    if (!length || length > 16000000 || length % blockBytes || length > vag.size() - 48 ||
+        rate < 8000 || rate > 96000)
+        pack::fail("Invalid VAG loop length or sample rate");
+    auto wav = pcmHeader(rate, 1);
+    wav.resize(44 + length / blockBytes * samplesPerBlock * 2);
+    int history = 0, older = 0, pos = 44;
+    for (quint32 offset = 0; offset < length; offset += blockBytes) {
+        auto *block = vag.data() + 48 + offset;
+        if (block[1] != 2 && !(offset == 0 && block[1] == 6) &&
+            !(offset + blockBytes == length && block[1] == 3))
+            pack::fail("Unexpected VAG loop marker");
+        block[1] = 0;
+        for (int j = 0; j < samplesPerBlock; ++j) {
+            const int sample = decodeAdpcm(block, j, history, older);
+            qToLittleEndian<quint16>(quint16(sample), wav.data() + pos);
+            pos += 2;
+        }
+    }
+    qToLittleEndian<quint32>(pos - 8, wav.data() + 4);
+    qToLittleEndian<quint32>(pos - 44, wav.data() + 40);
+    return wav;
+}
+
+QString ps2RoundAudio(pack::Archive &archive, const QString &entry) {
+    return saveVgp({readAsset(archive, entry)});
+}
+
 bool hasPs2Media(const Question &question) { return !reference(question).entry.isEmpty(); }
 namespace {
 QStringList musicEntries(const QJsonObject &ref) {
@@ -398,6 +442,37 @@ bool hasPs2Music(const Question &question) {
     return entries.size() <= 4 && std::all_of(entries.cbegin(), entries.cend(), [&](const QString &name) {
         return entry.match(name).hasMatch();
     });
+}
+
+void recoverClassicNarrations(QVector<Question> &questions, const std::atomic_bool *cancel, bool fillMissing) {
+    // One central directory per disc and locale, even for large question sets.
+    std::map<QPair<QString, QString>, std::unique_ptr<Archive>> opened;
+    for (auto &q : questions) {
+        const bool standard = fillMissing && hasPs2Narration(q);
+        if ((!standard && q.classicRound().isEmpty()) || !q.speech.isEmpty())
+            continue;
+        const auto ref = q.localized()["source_speech"].toObject();
+        const auto source = ref["archive"].toString();
+        const auto pack = ref["pack"].toString();
+        const auto name = ref["entry"].toString();
+        static const QRegularExpression allowedPack(R"(^([A-Z]{3})/\1SPEAK\.PAK$)");
+        static const QRegularExpression allowedName(R"(^Sound/6[0-9]{9}\.vgp$)");
+        if ((!standard && (!allowedPack.match(pack).hasMatch() || !allowedName.match(name).hasMatch())) ||
+            !QFileInfo::exists(source))
+            continue;
+        checkCancelled(cancel);
+        try {
+            auto &archive = opened[{source, pack}];
+            if (!archive)
+                archive = openPs2Archive(source, pack);
+            q.speech = standard ? saveVgp({readAsset(*archive, name)}) : ps2RoundAudio(*archive, name);
+        } catch (const std::runtime_error &) {
+            checkCancelled(cancel);
+            if (!fillMissing || (q.text.trimmed().isEmpty() && q.ttsText.trimmed().isEmpty()))
+                throw;
+            // Keep the text eligible for local narration when the source is unreadable.
+        }
+    }
 }
 
 bool hasPs2Narration(const Question &question) {
@@ -471,11 +546,13 @@ int importPs2Pictures(QVector<Question> &questions, const QString &ffmpeg, QStri
             continue;
         const auto ref = reference(question);
         if (ref.entry.isEmpty() || ref.video ||
-            (!includeMegaQuiz && ref.path.startsWith("BG2/", Qt::CaseInsensitive)))
+            (!includeMegaQuiz && ref.other < 0 && ref.path.startsWith("BG2/", Qt::CaseInsensitive)))
             continue;
         const auto key = ref.archive + '\n' + ref.path + ':' + ref.entry;
         refs[key] = ref;
         sheets[key][ref.frame] << i;
+        if (ref.other >= 0)
+            sheets[key][ref.other] << i;
     }
     if (sheets.isEmpty())
         return 0;
@@ -597,7 +674,40 @@ int importPs2Pictures(QVector<Question> &questions, const QString &ffmpeg, QStri
                     continue;
                 for (const auto row : i.value()) {
                     auto &q = questions[row];
-                    q.image = path;
+                    const auto pair = reference(q);
+                    if (pair.other >= 0) {
+                        if (pair.frame != i.key() || quint32(pair.other) >= frameCount)
+                            continue;
+                        const auto composite = cache.filePath(QString("board-%1-%2-%3-%4.png")
+                                .arg(pair.frame).arg(pair.other).arg(pair.aspect).arg(pair.otherAspect));
+                        if (QFileInfo(composite).size() <= 0) {
+                            QImage left(path), right(image(pair.other));
+                            if (left.isNull() || right.isNull())
+                                continue;
+                            QImage board(640, 360, QImage::Format_RGB32);
+                            board.fill(Qt::black);
+                            QPainter painter(&board);
+                            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+                            for (int side : {0, 1}) {
+                                const auto &pic = side ? right : left;
+                                QRect box(side * 320, 0, 320, 360);
+                                painter.fillRect(box, side ? QColor(232, 108, 12) : QColor(10, 78, 221));
+                                // Both PS2 shapes occupy a 320x240 raster. The game
+                                // displays comparison portraits at 2:3 and album covers at 1:1.
+                                const int aspect = side ? pair.otherAspect : pair.aspect;
+                                const QSize display = aspect == 2 ? QSize(2, 3) : aspect == 3 ? QSize(1, 1) : pic.size();
+                                QRect fit(QPoint(), display.scaled(304, 336, Qt::KeepAspectRatio));
+                                fit.moveCenter(box.center());
+                                painter.drawImage(fit, pic);
+                            }
+                            painter.end();
+                            QSaveFile file(composite);
+                            if (!file.open(QIODevice::WriteOnly) || !board.save(&file, "PNG") || !file.commit())
+                                fail(file.errorString());
+                        }
+                        q.image = composite;
+                    } else
+                        q.image = path;
                     q.translations[q.language] = q.localized();
                     ++imported;
                 }
@@ -615,6 +725,14 @@ Ps2Media decodePs2Media(const Question &question, const QString &ffmpeg, const s
     try {
         checkCancelled(cancel);
         const auto ref = reference(question);
+        if (ref.other >= 0) {
+            QVector<Question> pair{question};
+            pair.first().image.clear();
+            QStringList errors;
+            if (importPs2Pictures(pair, ffmpeg, errors, cancel, true) != 1)
+                fail(errors.isEmpty() ? QStringLiteral("Missing comparison picture") : errors.first());
+            return {pair.first().image, {}, {}};
+        }
         if (ref.entry.isEmpty())
             fail(QCoreApplication::translate(
                 "MediaTools", "Pytanie nie ma obsługiwanego odwołania do mediów PS2. "
