@@ -2,7 +2,7 @@
   "apiVersion": 3,
   "id": "buzz.classic-expansion",
   "name": "Classic Rounds",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "language": "all",
   "type": "roundLibrary",
   "entry": "rounds.lua",

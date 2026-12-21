@@ -20,6 +20,9 @@ CLOCK_API = """
     local function noop() end
     UI_AvatarInterface = {DoBuzzingFlipOn=noop}
     AvatarInteraction = {DoAnimation=noop, Hide_AvatarFace=noop, Hide_AvatarBody=noop,
+                         Show_AvatarFace=noop, Update_AvatarFaceIcon=noop,
+                         SetBackgroundTexture_ToCorrect=noop, SetBackgroundTexture_ToIncorrect=noop,
+                         SetBackgroundTexture_ToNeutral=noop,
                          Update_AvatarFaceText=noop}
     function ShowCountdownTimer(limit, immediate)
       assert(not clock and immediate and limit>0)
@@ -53,6 +56,12 @@ def clock_helpers(source):
 def round_source():
     lua = (Path(__file__).resolve().parents[1] / "mods/classic-rounds/rounds.lua").read_text(encoding="utf-8")
     return lua
+
+
+# Some tests isolate a single Lua section that closes over this helper.
+source = round_source()
+LIGHT_API = source[source.index("local lit={}"):source.index("function BuzzAliasRoundTables()")]
+CLOCK_API += LIGHT_API
 
 
 def sections(lua):
@@ -301,7 +310,7 @@ class RoundFileRoutingTest(unittest.TestCase):
           end}
           BuzzStartRound('AllThatApply','title')
           Wait.ForJudgementEnd_DisplayingTimesForTopRank()
-          assert(flips==1 and table.concat(values,',')=='--3-,1-3-,1---,----')
+          assert(flips==1 and table.concat(values,'|')=='3|1,3|1|-')
         """)
 
     def test_picture_results_delegate_to_the_title_only_on_a_steal(self):
@@ -643,17 +652,24 @@ class RoundFileRoutingTest(unittest.TestCase):
           local waitFrame=Wait.ForVideoFrameToBeShown
           Wait.ForVideoFrameToBeShown=function(n) waitFrame(n);tick=tick+30 end
           local function virusTurnWithTarget(base)
-            virusTurn(base,chooseVirusTarget())
+            local target=chooseVirusTarget()
+            presentCard()
+            virusTurn(base,target)
+            withdrawCard(4)
           end
-          presentCard()
           pilot=1
+          local icons={}
+          AvatarInteraction.Update_AvatarFaceIcon=function(i,_,name) table.insert(icons,name) end
           run(virusTurnWithTarget,{{3,1},{3,3}})
+          assert(table.concat(icons,',')=='BZ3_GUI_Cross,BZ3_GUI_Tick')
           assert(scores[1]==nil and scores[2]==125 and frame==112)
           run(virusTurnWithTarget,{})
           assert(scores[1]==-100 and frame==112)
+          assert(icons[3]=='BZ3_GUI_Cross')
           assert(not clock and clocks[#clocks].limit==12 and clocks[#clocks].remaining<1)
+          run(virusTurnWithTarget,{{0,1},{0,2},{0,4},{0,3}})
+          assert(scores[2]==-25 and icons[#icons]=='BZ3_GUI_TickSlow')
           Wait.ForVideoFrameToBeShown=waitFrame
-          withdrawCard(4)
           mode='PicturePerfect'
           local originalWait=WaitSeconds
           local originalForce=QuestionTabSupport.ForceShowContentsOfQuestionTab
@@ -830,6 +846,58 @@ class RoundFileRoutingTest(unittest.TestCase):
           end
         """)
 
+    def test_virus_prompts_the_active_player(self):
+        src = round_source()
+        picker = src[src.index("local function chooseVirusTarget"):src.index("local function virusTurn")]
+        LuaRuntime().execute(CLOCK_API + picker + """
+          function roster() return {1,2,3} end
+          function GetContestantName(i) return 'P'..i end
+          function HasContestantLeftGame() return false end
+          function chooseRival(i,prompt)
+            assert(prompt=='P'..i..' - '..expected)
+            return i+1
+          end
+          locale='pl'
+          expected='Wybierz, komu przekazujesz wirusa.'
+          assert(chooseVirusTarget()==2)
+          locale='en-US'
+          expected='Choose who gets the virus.'
+          assert(chooseVirusTarget()==3)
+        """)
+
+    def test_native_answer_faces_and_signed_score(self):
+        LuaRuntime().execute(CLOCK_API + clock_helpers(round_source()) + """
+          _UI_ScorePanel_ShaderOn='on'
+          _UI_ScorePanel_ShaderOff='off'
+          _UI_Panel2D_ReactionIcon='clock'
+          _UI_Panel2D_TickCross='result'
+          local a,icon,shown,color,glow=AvatarInteraction
+          a.Show_AvatarFace=function(i,face) shown=face end
+          a.Update_AvatarFaceIcon=function(i,face,key) icon=key end
+          a.SetTextTransitionColourMorph=function(i,face,c) color=c end
+          local cleared=false
+          a.DoShaderAnimation=function(i,model,state,instant)
+            assert(state=='off' and instant)
+            cleared=true
+          end
+          a.DoColouredGlow_TimeTab_OnIndex=function(i,state,index) glow=state end
+          answerFace(1)
+          assert(not icon and shown=='clock')
+          answerFace(1,true)
+          assert(icon=='BZ3_GUI_Tick' and shown=='result')
+          answerFace(1,false)
+          assert(icon=='BZ3_GUI_Cross')
+          scoreLight(1,100)
+          assert(color=='Green' and glow=='on')
+          scoreLight(1,-100)
+          assert(color=='Red' and glow=='off')
+          closePanel(1)
+          assert(glow=='off' and cleared)
+          color=nil
+          scoreLight(1,0)
+          assert(not color and glow=='off')
+        """)
+
     def test_classic_input_and_scoring(self):
         source = round_source()
         script = sections(source)["classicScript"]
@@ -845,7 +913,10 @@ class RoundFileRoutingTest(unittest.TestCase):
               panels[i]=n
             end}
           AvatarInteraction.Hide_AvatarBody=function(i) assert(panels[i]); panels[i]=nil end
-          AvatarInteraction.Update_AvatarFaceText=function(i,_,s) panels[i]=s end
+          AvatarInteraction.Update_AvatarFaceText=function(i,_,s)
+            if s=='3-1-2-4' then sawOrder=true end
+            panels[i]=s
+          end
           BuzzerSounds = {SetToNoButtons=noop,SetToAllButtons=noop}
           Text = {PlaceCustomTextAt=function() return 1 end, RemoveText=noop,
                   SetTextColour=noop, SetTextHorizontalJustification=noop, SetTextString=noop}
@@ -870,8 +941,15 @@ class RoundFileRoutingTest(unittest.TestCase):
           function GetShuffledAnswerIndex(i) return ({3,1,2,4})[i] end
           solutions = {Q="why"}
         """)
-        lua.execute(script + """
+        lua.execute(LIGHT_API + script + """
+          local greens={}
+          _UI_ScorePanel_ShaderOn='on'
+          _UI_ScorePanel_ShaderOff='off'
+          AvatarInteraction.DoColouredGlow_TimeTab_OnIndex=function(i,state)
+            if state=='on' then greens[i]=true end
+          end
           function run(kind,a,b)
+            greens={}
             scores,panels,now,input={},{},0,{a,b}
             local task=coroutine.create(function() judge(kind) end)
             while coroutine.status(task)~="dead" do
@@ -883,7 +961,10 @@ class RoundFileRoutingTest(unittest.TestCase):
             assert(next(panels)==nil)
           end
           run('TopRank',{3,1,2,4},{3,3,2,1,4})
-          assert(scores[1]==250 and scores[2]==100)
+          assert(sawOrder and scores[1]==250 and scores[2]==100)
+          assert(greens[1] and not greens[2])
+          run('TopRank',{1,2,4,3},{3,1,2,4})
+          assert(scores[1]==0 and not greens[1] and greens[2])
           run('FactOrFiction',{3,2},{})
           assert(noteShown and scores[1]==100 and scores[2]==0)
           for i,points in ipairs({50,75,100,150,50}) do
