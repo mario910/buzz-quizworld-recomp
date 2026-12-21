@@ -44,13 +44,13 @@ public:
         return desired;
     }
 #ifndef __ANDROID__
-    template<class Write> void attach(unsigned slot,Write write) {
+    template<class Write> void attach(unsigned slot,Write write,int initial=-1) {
         std::lock_guard guard(lifetime);
         if (worker.joinable()) return;
         stopping=false;
         try {
-            worker=std::thread([this,slot,write] {
-                int last=-1;
+            worker=std::thread([this,slot,write,initial] {
+                int last=initial;
                 for (;;) {
                     std::unique_lock lock(mutex);
                     changed.wait(lock,[&]{return stopping || desired!=last;});

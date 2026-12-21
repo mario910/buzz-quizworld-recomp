@@ -1,5 +1,6 @@
 #include "buzzer_winusb.h"
 #include "buzzer_hid.h"
+#include "buzzer_led.h"
 #include "buzzer_input.h"
 #include "buzzer_protocol.h"
 
@@ -201,32 +202,47 @@ private:
         if (!io_.hEvent) return false;
 
         // Quiz World's shared Buzz LDD clears the four handsets' output state before polling.
-        if (!initialize_receiver(usb_interface.bInterfaceNumber,pipe_out)) {
+        const UCHAR number = usb_interface.bInterfaceNumber;
+        const bool reset = write_lights(number,pipe_out,{});
+        if (!reset) {
             if (WaitForSingleObject(stop_event,0) == WAIT_OBJECT_0) return false;
             fprintf(stderr,"[buzz-winusb] %04x:%04x LED reset failed; trying input\n",
                     unsigned(id_.vendor),unsigned(id_.product));
         }
-        return begin_read();
+        if (!begin_read()) return false;
+        buzz_hid::lights[slot_].attach(unsigned(slot_),
+            [this,number,pipe_out](const buzz_hid::LedReport& report) {
+                return write_lights(number,pipe_out,report);
+            },reset ? 0 : -1);
+        return true;
     }
 
-    bool initialize_receiver(UCHAR interface_number, UCHAR pipe_out)
+    // The light worker can write while the input thread has a pending read.
+    // Keep its event, cancellation and completion completely independent.
+    bool write_lights(UCHAR number, UCHAR pipe, const buzz_hid::LedReport& report)
     {
-        reset_operation();
+        OVERLAPPED operation{};
+        operation.hEvent = CreateEventW(nullptr,TRUE,FALSE,nullptr);
+        if (!operation.hEvent) return false;
         std::array<UCHAR,7> output{};
-        const WINUSB_SETUP_PACKET set_report{0x21,0x09,0x0200,interface_number,
-                                             static_cast<USHORT>(output.size())};
+        std::copy(report.begin()+1,report.end(),output.begin()); // omit HIDAPI report ID
+        const WINUSB_SETUP_PACKET set_report{0x21,0x09,0x0200,number,static_cast<USHORT>(output.size())};
         ULONG bytes = 0;
-        pending_ = submitted(pipe_out ?
-            WinUsb_WritePipe(usb_,pipe_out,output.data(),static_cast<ULONG>(output.size()),&bytes,&io_) :
-            WinUsb_ControlTransfer(usb_,set_report,output.data(),static_cast<ULONG>(output.size()),&bytes,&io_));
-        if (!pending_) return false;
-        HANDLE events[]{stop_event,io_.hEvent};
-        if (WaitForMultipleObjects(2,events,FALSE,500) != WAIT_OBJECT_0+1) {
-            cancel();
-            return false;
+        const BOOL sent = pipe ?
+            WinUsb_WritePipe(usb_,pipe,output.data(),static_cast<ULONG>(output.size()),&bytes,&operation) :
+            WinUsb_ControlTransfer(usb_,set_report,output.data(),static_cast<ULONG>(output.size()),&bytes,&operation);
+        bool ok = false;
+        if (sent || GetLastError() == ERROR_IO_PENDING) {
+            HANDLE events[]{operation.hEvent,stop_event};
+            if (sent || WaitForMultipleObjects(2,events,FALSE,500) == WAIT_OBJECT_0) {
+                ok = WinUsb_GetOverlappedResult(usb_,&operation,&bytes,FALSE) && bytes == output.size();
+            } else {
+                CancelIoEx(file_,&operation);
+                WinUsb_GetOverlappedResult(usb_,&operation,&bytes,TRUE);
+            }
         }
-        pending_ = false;
-        return WinUsb_GetOverlappedResult(usb_,&io_,&bytes,FALSE) && bytes == output.size();
+        CloseHandle(operation.hEvent);
+        return ok;
     }
 
     void reset_operation()
@@ -255,6 +271,7 @@ private:
 
     void close()
     {
+        if (slot_ >= 0) buzz_hid::lights[slot_].detach();
         cancel();
         if (io_.hEvent) CloseHandle(io_.hEvent);
         if (usb_) WinUsb_Free(usb_);

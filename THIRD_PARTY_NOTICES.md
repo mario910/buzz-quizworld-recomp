@@ -200,7 +200,9 @@ SOFTWARE.
 
 ## BuzzQWMods
 
-The optional gameplay examples and their host adapters adapt Pie Fight scoring from 8-Player Rounds 0.16 and No Answer = Wrong Answer by eftsev.
+The [gameplay mods](https://github.com/mario910/buzz-mods) and their host adapters adapt Pie Fight scoring from 8-Player Rounds 0.16 and No Answer = Wrong Answer by eftsev.
+
+The SPU command buffer correction follows eftsev’s 8P Pie Fight Fix. The host sets the larger size in the reviewed configuration function during code generation.
 
 Question Studio and the built-in Lua policies adapt RoundFix, Multiple Categories + No Repeats, Big Packs and the quiz pack player selector from 8-Player Rounds in [BuzzQWMods](https://github.com/eftsev/BuzzQWMods).
 
