@@ -1,6 +1,7 @@
 #pragma once
 // Shared player preferences. No renderer, SDL, guest memory or platform API.
 // Live consumers poll State::active(); restart-only changes remain requested.
+#include "studio_graphics.h"
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -19,7 +20,8 @@ struct Preferences {
     bool performance_overlay = false; // Live, non-interactive FPS/draw/resolution HUD.
     // Controller button icons beside the answer boards (port/answer_hints.h). Live.
     bool button_hints = true;
-    std::optional<unsigned> studio_effects; // Unset inherits BUZZ_STUDIO_DETAIL.
+    buzz::StudioProfile studio_profile = buzz::StudioProfile::automatic;
+    std::optional<unsigned> studio_effects; // Manual override, including legacy v2 masks.
     bool fullscreen = true; // Borderless at the desktop resolution of the window's monitor.
     // Windowed client size in physical pixels. 0x0 keeps the backend's own
     // default size; the backend shrinks it to fit the monitor's work area.

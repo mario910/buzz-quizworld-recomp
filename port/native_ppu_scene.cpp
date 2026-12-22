@@ -76,8 +76,9 @@ void ppu_scene_command(ppu_context& c, PpuSceneTargets targets)
                 vm_write32(c.gpr[1] + 0x94, index);
                 continue;
             }
-            if (target == targets.audience && opcode == 11 &&
-                skip_audience_light(uint32_t(c.gpr[28]), uint32_t(c.gpr[29]), uint32_t(index))) {
+            if ((opcode == 10 && skip_reflected_layer(uint32_t(c.gpr[28]), uint32_t(c.gpr[29]), uint32_t(index))) ||
+                (target == targets.audience && opcode == 11 &&
+                 skip_audience_light(uint32_t(c.gpr[28]), uint32_t(c.gpr[29]), uint32_t(index)))) {
                 vm_write32(c.gpr[1] + 0x94, ++index);
                 continue;
             }

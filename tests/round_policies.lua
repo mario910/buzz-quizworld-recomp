@@ -31,6 +31,7 @@ function IncludeScript(path, flags, count)
     local action, key = path:match("^@buzz/(%a+)/?(.*)$")
     if action == "add" then plans[key] = {flags, count}
     elseif action == "start" then active, asked = key, {}
+    elseif action == "gameplay" then studio_players = flags
     elseif action == "reset" then asked = {}
     elseif action == "round" then return unpack(plans[active .. "/" .. key] or {0, 0})
     elseif action == "seen" then
@@ -170,7 +171,17 @@ function SetQuestionIntoCacheForCurrentIteration()
 end
 install("questions")
 install("questions")
+ContestantSelection = {
+    GetNumberOfCompletedParticipants = function() return 4 end,
+    IsParticipantActive = function(slot) return slot == 1 or slot == 4 end,
+}
 PrepareForAndStartGame()
+assert(studio_players == 2)
+ContestantSelection.GetNumberOfCompletedParticipants = function() return 8 end
+ContestantSelection.IsParticipantActive = function() return true end
+PrepareForAndStartGame()
+assert(studio_players == 8)
+ContestantSelection = nil
 SetQuestionForCurrentIteration()
 SetQuestionForCurrentIteration()
 assert(draws == 0)

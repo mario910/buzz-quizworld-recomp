@@ -5,6 +5,8 @@
 #include "studio_graphics.h"
 #include "pc_runtime.h"
 #include "pc_performance.h"
+#include "pc_settings_file.h"
+#include <fstream>
 #include "buzzer_hid_win32.h"
 #include "phone_server.h"
 #include "answer_hints.h"
@@ -342,7 +344,15 @@ bool save_all() {
     return true;
 }
 void toggle_studio_effect(buzz::StudioEffect effect) {
-    preferences.studio_effects=preferences.studio_effects.value_or(buzz::default_studio_effects()) ^ effect;
+    unsigned mask=buzz::active_studio_effects().load();
+    if(effect==buzz::floor_reflections && !mobile_ui) {
+        const unsigned mode=mask & (buzz::floor_reflections | buzz::simple_reflections);
+        mask &= ~(buzz::floor_reflections | buzz::simple_reflections);
+        if(!mode)mask |= buzz::floor_reflections | buzz::simple_reflections;
+        else if(mode & buzz::simple_reflections)mask |= buzz::floor_reflections;
+    } else mask ^= effect;
+    preferences.studio_profile=buzz::StudioProfile::automatic;
+    preferences.studio_effects=mask;
     apply_live();
 }
 void mod_action(int row);
@@ -445,6 +455,13 @@ void act(buzz_pc::MenuAction action) {
                 status="FSR 1 sharpens when the window is larger than the internal resolution.";
         }
         else if(setting==row_sharpness&&!accept){preferences.fsr_sharpness=unsigned(std::clamp(int(preferences.fsr_sharpness)+direction*10,0,100));apply_live();}
+        else if(setting==row_studio_profile) {
+            const int pos=int(preferences.studio_profile);
+            preferences.studio_profile=preferences.studio_effects ? buzz::StudioProfile::automatic :
+                buzz::StudioProfile((pos+(direction<0?3:1))%4);
+            preferences.studio_effects.reset();
+            apply_live();
+        }
         else if(setting==row_studio_reflections)toggle_studio_effect(buzz::floor_reflections);
         else if(setting==row_studio_bloom)toggle_studio_effect(buzz::bloom);
         else if(setting==row_studio_audience)toggle_studio_effect(buzz::audience_lighting);
@@ -752,7 +769,18 @@ std::string row_label(int row) {
             }
             case row_upscaler:return std::string("UPSCALING FILTER    ")+(preferences.upscaler==Upscaler::fsr1?"AMD FSR 1":"BILINEAR");
             case row_sharpness:return "FSR SHARPNESS                         "+std::to_string(preferences.fsr_sharpness)+"%";
-            case row_studio_reflections:return std::string("STUDIO FLOOR REFLECTIONS    ")+(buzz::studio_effect_enabled(buzz::floor_reflections)?"ON":"OFF");
+            case row_studio_profile: {
+                std::string label="STUDIO PROFILE     ";
+                if(preferences.studio_effects)return label+"custom";
+                if(preferences.studio_profile==buzz::StudioProfile::automatic) {
+                    if(buzz::default_studio_effects())return label+"environment";
+                    return label+"auto ("+buzz::profile_name(buzz::automatic_choice.load())+")";
+                }
+                return label+buzz::profile_name(preferences.studio_profile);
+            }
+            case row_studio_reflections:return std::string("STUDIO FLOOR REFLECTIONS    ")+
+                ((buzz::active_studio_effects().load() & buzz::simple_reflections)?"SIMPLE":
+                 buzz::studio_effect_enabled(buzz::floor_reflections)?"ON":"OFF");
             case row_studio_bloom:return std::string("STUDIO BLOOM                ")+(buzz::studio_effect_enabled(buzz::bloom)?"ON":"OFF");
             case row_studio_audience:return std::string("EXTRA AUDIENCE LIGHTING     ")+(buzz::studio_effect_enabled(buzz::audience_lighting)?"ON":"OFF");
             case row_texture_replace:return std::string("REPLACE TEXTURES [restart]  ")+(preferences.texture_replace?"ON":"OFF");
@@ -1419,7 +1447,87 @@ void test_actions() {
     if(test_stage==7&&elapsed>=11500){menu.select(menu.rows()-1);++test_stage;fprintf(stderr,"[pc-menu] test: controllers page, last row selected\n");}
     if(test_stage==8&&elapsed>=13000){key_down(8,false);key_down(27,false);++test_stage;fprintf(stderr,"[pc-menu] test: keyboard close/reopen and controller page completed\n");}
 }
+#if defined(BUZZ_STUDIO_CONTROLS) && !defined(__ANDROID__)
+std::string studio_device(const ps3_host_overlay_frame& frame) {
+#ifdef BUZZ_EXPERIMENTAL_VULKAN
+    if(frame.api==PS3_HOST_OVERLAY_VULKAN && frame.vulkan) {
+        const auto& vk=*frame.vulkan;
+        auto get=reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
+            vk.get_instance_proc_addr(vk.instance,"vkGetPhysicalDeviceProperties"));
+        if(get) {
+            VkPhysicalDeviceProperties info{};
+            get(static_cast<VkPhysicalDevice>(vk.physical_device),&info);
+            return "vk-"+std::to_string(info.vendorID)+"-"+std::to_string(info.deviceID)+"-"+std::to_string(info.driverVersion);
+        }
+    }
+#endif
+#ifdef _WIN32
+    if(frame.api==PS3_HOST_OVERLAY_D3D12 && frame.device) {
+        auto id=static_cast<ID3D12Device*>(frame.device)->GetAdapterLuid();
+        return "dx-"+std::to_string(id.HighPart)+"-"+std::to_string(id.LowPart);
+    }
+#endif
+    return {};
+}
+
+void update_studio(const ps3_host_overlay_frame& frame) {
+    using Profile=buzz::StudioProfile;
+    static buzz_pc::StudioCalibration calibration;
+    static unsigned width=0,height=0,rw=0,rh=0,players=0;
+    static void* device=nullptr;
+    static std::string key;
+    static std::filesystem::path file;
+    const auto count=buzz::studio_players.load();
+    if(!count || preferences.studio_effects || preferences.studio_profile!=Profile::automatic ||
+       buzz::default_studio_effects()) {
+        calibration.restart();
+        return;
+    }
+    const unsigned target=preferences.fps_limit ? preferences.fps_limit : 60;
+    if(width!=frame.width || height!=frame.height || rw!=frame.render_width || rh!=frame.render_height ||
+       device!=frame.device || target!=calibration.target || count!=players) {
+        players=count;
+        device=frame.device;
+        width=frame.width; height=frame.height; rw=frame.render_width; rh=frame.render_height;
+        calibration={};
+        calibration.target=target;
+        key=studio_device(frame);
+        if(!key.empty()) {
+            key+="-v1-"+std::to_string(width)+"x"+std::to_string(height)+"-"+std::to_string(rw)+"x"+
+                std::to_string(rh)+"-"+std::to_string(target);
+            std::error_code ec;
+            file=std::filesystem::current_path(ec)/("studio-auto-"+std::to_string(count)+".cache");
+            if(ec)key.clear();
+            else {
+                std::ifstream input(file);
+                std::string saved;
+                unsigned profile=0;
+                if(input>>saved>>profile && key==saved && profile>=1 && profile<=3) {
+                    calibration.choice=Profile(profile);
+                    calibration.confirmed=true;
+                }
+            }
+        }
+        buzz::automatic_choice.store(calibration.choice);
+        buzz::active_studio_effects().store(buzz::profile_effects(calibration.choice));
+        fprintf(stderr,"[studio] auto start %s target=%u key=%s\n",buzz::profile_name(calibration.choice),target,key.c_str());
+    }
+    if(!calibration.sample(menu_ticks(),frame.game_frame,
+            !menu.open() && frame.draw_calls>50))return;
+    buzz::automatic_choice.store(calibration.choice);
+    buzz::active_studio_effects().store(buzz::profile_effects(calibration.choice));
+    fprintf(stderr,"[studio] auto selected %s target=%u\n",buzz::profile_name(calibration.choice),target);
+    if(!key.empty()) {
+        try { buzz_pc_write_file_atomic(file,key+" "+std::to_string(unsigned(calibration.choice))+"\n"); }
+        catch(const std::exception& e){fprintf(stderr,"[studio] cannot cache calibration: %s\n",e.what());}
+    }
+}
+#endif
+
 void draw(const ps3_host_overlay_frame* frame) {
+#if defined(BUZZ_STUDIO_CONTROLS) && !defined(__ANDROID__)
+    update_studio(*frame);
+#endif
     if(failed)return;
 #ifdef __APPLE__
     process_mac_events(*frame);
@@ -1513,6 +1621,7 @@ void buzz_mac_overlay_focus_lost() {
 }
 #endif
 void buzz_pc_overlay_register(){
+    preferences=buzz_pc_requested_preferences();
     const char* enabled=getenv("BUZZ_PC_OVERLAY");menu_ui_enabled=!(enabled&&std::string(enabled)=="0");
     // BUZZ_PC_MENU_PAUSE=0: leave the game running behind the menu.
     const char* pause=getenv("BUZZ_PC_MENU_PAUSE");pause_guest=!(pause&&std::string(pause)=="0");

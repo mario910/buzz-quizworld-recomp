@@ -1,6 +1,7 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
+#include "studio_graphics.h"
 
 #include "mod_catalog.h"
 #include "round_caption.h"
@@ -364,6 +365,15 @@ function M.install()
         local original = PrepareForAndStartGame
         M.start = function(...)
             reset()
+            local selection = ContestantSelection
+            -- Completed slots include unused handsets (e.g. two players on a four-slot receiver).
+            local players = 0
+            if selection and selection.GetNumberOfCompletedParticipants and selection.IsParticipantActive then
+                for slot = 1, selection.GetNumberOfCompletedParticipants() do
+                    if selection.IsParticipantActive(slot) then players = players + 1 end
+                end
+            end
+            bridge('@buzz/gameplay', players)
             return original(...)
         end
         PrepareForAndStartGame = M.start
@@ -556,9 +566,14 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         if (flags >= 1 && flags <= 31 && count >= 0 && count <= 16777216)
             plans[msg.substr(4)] = {flags, count};
     } else if (msg.compare(0, 6, "start/") == 0) {
+        buzz::studio_players.store(0);
         active_game = msg.substr(6);
         asked.clear();
+    } else if (msg == "gameplay") {
+        const auto count = top == base+16 ? number(base+8) : 0;
+        buzz::studio_players.store(count >= 1 && count <= 8 ? unsigned(count) : 0);
     } else if (msg == "reset") {
+        buzz::studio_players.store(0);
         asked.clear();
     } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {
         const auto it = plans.find(active_game + "/" + msg.substr(6));

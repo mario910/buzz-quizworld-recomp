@@ -72,7 +72,7 @@ void save_phone_hosting(const buzz_pc::Preferences& p,const buzz_pc::Preferences
     fprintf(stderr,"[phone] hosting %s is remembered for the next start\n",p.phone_buzzers?"on":"off");
 }
 void apply_live(const buzz_pc::Preferences& p) {
-    buzz::active_studio_effects().store(p.studio_effects.value_or(buzz::default_studio_effects()),std::memory_order_relaxed);
+    buzz::active_studio_effects().store(p.studio_effects.value_or(buzz::selected_effects(p.studio_profile)),std::memory_order_relaxed);
     performance_overlay.store(p.performance_overlay,std::memory_order_relaxed);
     button_hints.store(p.button_hints,std::memory_order_relaxed);
     ps3_host_set_volume(p.volume_percent);
@@ -137,7 +137,7 @@ bool buzz_pc_runtime_init() {
 #if defined(__ANDROID__) || defined(__APPLE__)
             apply_live(p);
 #else
-            buzz::active_studio_effects().store(buzz::default_studio_effects(),std::memory_order_relaxed);
+            buzz::active_studio_effects().store(buzz::selected_effects(p.studio_profile),std::memory_order_relaxed);
             ps3_host_set_frame_limit(p.fps_limit);
             ps3_host_set_fullscreen(p.fullscreen);
 #endif
