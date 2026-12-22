@@ -1,4 +1,5 @@
 #pragma once
+#include "host_voice.h"
 #include "document.h"
 #include "media_upscale.h"
 #include "pack_builder.h"
@@ -15,6 +16,12 @@
 
 namespace studio {
 struct VoiceProfile;
+// Result of exporting or importing narration/music clips as a folder of files
+// (mod refined-media).
+struct ClipTransfer {
+    int exported = 0, missing = 0, imported = 0, unchanged = 0, unmatched = 0;
+    QString list, error;
+};
 struct ImportedSection {
     QString game;
     QStringList path;
@@ -75,6 +82,7 @@ class StudioController final : public QObject {
     Q_PROPERTY(int buildProgress READ buildProgress NOTIFY buildProgressChanged)
     Q_PROPERTY(QVariantMap lastBuild READ lastBuild NOTIFY buildProgressChanged)
   public:
+    enum class ImportRounds { Keep, Convert, Cancel };
     enum class NarrationScope { Preview, Question, Missing };
     explicit StudioController(QObject *parent = nullptr, const QString &newProjectLanguage = QStringLiteral("pl"));
     ~StudioController() override;
@@ -113,7 +121,7 @@ class StudioController final : public QObject {
     }
     Q_INVOKABLE void buildPack(const QVariantMap &options, bool install = false);
     Q_INVOKABLE void installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
-                                bool replaceInstalled = true);
+                                bool replaceInstalled = true, bool bundledMods = false);
     Q_INVOKABLE void cancelBuild();
     Q_INVOKABLE void revealFile(const QUrl &url);
     Q_INVOKABLE void newProject(bool example = false, const QString &exampleLanguage = {});
@@ -160,6 +168,7 @@ class StudioController final : public QObject {
     void recoverCurrentMusic(bool narration = false);
     bool hasUnresolvedSourceMedia() const;
     bool hasRecoverableSourceMedia() const;
+    QVariantMap mediaNeeds(const QString &language = {}, bool latestOnly = false) const;
     QVariantList unresolvedMediaQuestions() const;
     studio::SourceMediaStatus sourceMediaStatus(const QString &language = {}, bool latestOnly = false) const;
     bool packNeedsFfmpeg() const;
@@ -184,7 +193,27 @@ class StudioController final : public QObject {
     Q_INVOKABLE void recover();
     // Remembers the user's PS3 .rap license; returns an error message or empty.
     Q_INVOKABLE QString addLicense(const QString &contentId, const QUrl &rap);
+    // Host voice (mod host-voice, BuzzToolkit by HandyLemons).
+    std::optional<studio::Question> hostVoiceQuestion(const QString &language) const;
+    QJsonArray hostVoiceProjectLines(const QString &language) const;
+    void updateQuestionPronunciation(const QString &language, const QString &ttsText, const QJsonObject &pronounce);
+    bool startHostVoice(const QString &toolkit, const QString &python, const QString &language,
+                        const studio::hostVoice::HostVoiceSettings &settings, NarrationScope scope,
+                        const std::optional<QString> &textOverride = std::nullopt,
+                        const std::optional<QJsonObject> &pronounceOverride = std::nullopt);
+    // Puts another of the generated takes in use for the question (undoable).
+    bool useHostVoiceTake(const QString &questionId, const QString &language, const QString &path);
+    void cancelHostVoice();
+    // Narration (music = false) or music clips of the active language: export copies
+    // them into a folder with a CSV list; import attaches files named by question id.
+    studio::ClipTransfer exportClips(const QString &folder, bool music) const;
+    studio::ClipTransfer importClips(const QString &folder, bool music);
   signals:
+    void hostVoiceProgress(int done, int total);
+    void hostVoiceFinished(const QString &preview, int written, int total, bool cancelled, const QStringList &errors);
+    // Generate for one question: every take, to listen to and choose from (the best is in use).
+    void hostVoiceTakes(const QString &questionId, const QString &language,
+                        const QVector<studio::hostVoice::HostVoiceTake> &takes);
     void contentChanged();
     void projectReplaced();
     void selectionChanged();
@@ -207,6 +236,9 @@ class StudioController final : public QObject {
     void errorOccurred(const QString &message);
     void importLanguageRequested(const QVariantList &choices, const QString &preferred);
     void importSourcePrepared(const QVariantList &choices, const QString &preferred, bool wholeProject);
+    // A synchronous question for the active window. Headless callers keep the source rounds.
+    StudioController::ImportRounds chooseImportRounds(int count, bool existingModRounds);
+    void importRoundsCancelled();
     void importFinished(int added, int updated, int unchanged);
     // A PS3 DLC needs its .rap license; import again with append after adding it.
     void licenseRequested(const QUrl &source, bool append, const QString &contentId, const QString &message);
@@ -231,6 +263,7 @@ class StudioController final : public QObject {
     std::shared_ptr<std::atomic_bool> buildCancel_;
     std::shared_ptr<std::atomic_bool> sourceMediaCancel_;
     std::shared_ptr<std::atomic_bool> upscaleCancel_;
+    std::shared_ptr<std::atomic_bool> hostVoiceCancel_;
     std::shared_ptr<std::atomic_bool> omniVoiceCancel_;
     int sourceMediaPercent_ = 0;
     int buildProgress_ = 0;

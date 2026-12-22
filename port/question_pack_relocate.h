@@ -181,9 +181,12 @@ struct Mapping {
             }
             // Extra round IDs use 32 slots per category beyond the normal pack blocks.
             if (fn == "AddRoundNew" && arg == 1 && v >= 10000000) {
-                require(v < 10032000 && unsigned(v) == v);
-                const auto offset = unsigned(v) - 10000000;
-                return float(10000000 + cats.at(offset / 32) * 32 + offset % 32);
+                // A mixed pack can register over 32 tickets per category
+                // across both multiplayer plans. Keep the legacy range intact.
+                const unsigned base = v >= 10100000 ? 10100000 : 10000000;
+                require(v < base + 32000 && unsigned(v) == v);
+                const auto offset = unsigned(v) - base;
+                return float(base + cats.at(offset / 32) * 32 + offset % 32);
             }
             if ((fn == "AddGame" && arg == 2) || (fn == "AddRoundNew" && arg == 1)) {
                 require(v >= from * 1000 && v < (from + 1) * 1000);

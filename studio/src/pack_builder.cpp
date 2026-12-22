@@ -1,18 +1,28 @@
+#include "ps3_pkg_export.h"
 #include "pack_builder.h"
+#include "mods.h"
+#include "omnivoice.h"
+#include "classic_media.h"
 #include "media_tools.h"
 #include "buzz_import.h"
+#include "disc_image.h"
 #include "languages.h"
 #include "pack_codec.h"
 #include "ps3_source.h"
 #include "psp_media.h"
+#include "ps2_media.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
+#include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLockFile>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -168,7 +178,8 @@ void validateFile(Archive &archive, const QString &name, const QByteArray &bytes
                   int number) {
     if (!name.startsWith(language + "/"))
         return;
-    if (name.endsWith(".clu") && writeLua(readLua(bytes)) != bytes)
+    // Lua source scripts (round types added by Studio) are compiled by the title.
+    if (name.endsWith(".clu") && bytes.startsWith("\x1bLua") && writeLua(readLua(bytes)) != bytes)
         fail(QCoreApplication::translate("PackBuilder", "Walidacja skryptu CLU nie powiodła się."));
     if (name.endsWith(".sdi"))
         validateSdi(bytes);
@@ -258,12 +269,23 @@ void validateGenerated(const QString &path, const QString &language, const QVect
         byId[q.extra["source_question_id"].toDouble()] = q;
     for (const auto &q : source) {
         const auto actual = byId.value(ids.value(q.id));
-        QStringList expected{q.answers[q.correct]};
-        for (int i = 0; i < 4; ++i)
-            if (i != q.correct)
-                expected << q.answers[i];
+        QStringList expected;
+        int expectedMask = 0, actualMask = 0;
+        const auto order = q.writtenAnswerOrder();
+        for (int i = 0; i < 4; ++i) {
+            // Picture answers are media rows; the import leaves their texts empty.
+            expected << (q.pictureAnswers() ? QString() : q.answers[order[i]]);
+            if (q.isCorrect(order[i]))
+                expectedMask |= 1 << i;
+            if (actual.isCorrect(i))
+                actualMask |= 1 << i;
+        }
         if (actual.text != q.text || actual.answers.size() != 4 || actual.answers != expected ||
-            actual.difficulty != q.difficulty || actual.answers[actual.correct] != q.answers[q.correct])
+            actual.difficulty != q.difficulty || actualMask != expectedMask ||
+            actual.classicRound() != q.classicRound() || actual.pictureAnswers() != q.pictureAnswers() ||
+            actual.allThatApply() != q.allThatApply() ||
+            (q.classicRound() == "FactOrFiction" &&
+             actual.extra.value("explanation").toString() != q.extra.value("explanation").toString()))
             fail(QCoreApplication::translate("PackBuilder",
                                              "Treść lub poprawna odpowiedź zmieniła się podczas zapisu."));
         if (!q.music.isEmpty() && actual.sourceMusic().isEmpty())
@@ -271,9 +293,274 @@ void validateGenerated(const QString &path, const QString &language, const QVect
     }
     Q_UNUSED(categories);
 }
+enum class RoundKind { Ordinary, AllThatApply, PictureAnswers, TopRank, FactOrFiction, HigherLower,
+                       Globetrotter, Rollover, Virus, PicturePerfect };
+const QMap<RoundKind, QString> classicNames{{RoundKind::TopRank, "TopRank"},
+                                            {RoundKind::FactOrFiction, "FactOrFiction"},
+                                            {RoundKind::HigherLower, "HigherLower"},
+                                            {RoundKind::Globetrotter, "Globetrotter"},
+                                            {RoundKind::Rollover, "Rollover"},
+                                            {RoundKind::Virus, "Virus"},
+                                            {RoundKind::PicturePerfect, "PicturePerfect"}};
+RoundKind kindOf(const Question &q) {
+    if (!q.classicRound().isEmpty())
+        return classicNames.key(q.classicRound());
+    return q.pictureAnswers()    ? RoundKind::PictureAnswers
+           : q.allThatApply() ? RoundKind::AllThatApply
+                                 : RoundKind::Ordinary;
+}
+// Question files of one subject; an empty name means none of that kind.
+struct RoundFiles {
+    QString ordinary, allThatApply, pictureAnswers;
+    QMap<QString, QString> classic;
+};
+// Native extensions registered for the compatible subjects in this pack.
+const QString AllThatApplyType = QStringLiteral("AllThatApply");
+const QString PictureAnswersType = QStringLiteral("PointStealer");
+const QString PictureRoundWrapper = QStringLiteral("BuzzPointStealerRoundStart");
+// The overview frame of a picture-answer question: its four pictures in a 2x2 grid.
+void answerOverview(const QStringList &paths, const QString &output) {
+    QImage canvas(640, 360, QImage::Format_RGB32);
+    canvas.fill(Qt::black);
+    QPainter painter(&canvas);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    for (int i = 0; i < 4; ++i) {
+        QImageReader reader(paths[i]);
+        reader.setAutoTransform(true);
+        const auto image = reader.read();
+        if (image.isNull())
+            fail(QCoreApplication::translate("PackBuilder", "Nie można odczytać obrazka: ") + paths[i]);
+        const QRect cell((i % 2) * 320 + 2, (i / 2) * 180 + 2, 316, 176);
+        const auto scaled = image.scaled(cell.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        painter.drawImage(cell.x() + (cell.width() - scaled.width()) / 2,
+                          cell.y() + (cell.height() - scaled.height()) / 2, scaled);
+    }
+    painter.end();
+    if (!canvas.save(output, "PNG"))
+        fail(QCoreApplication::translate("PackBuilder", "Nie można zapisać obrazu roboczego."));
+}
+QByteArray movieHeaderSource(Archive &archive, const QString &language, std::atomic_bool *cancel, bool required = true) {
+    const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
+    QByteArray movieTemplate;
+    for (auto it = archive.entries.lowerBound(prefix);
+         it != archive.entries.cend() && it.key().startsWith(prefix); ++it) {
+        checkCancelled(cancel);
+        if (!it.key().endsWith(".sdi") || !it.key().at(prefix.size()).isDigit())
+            continue;
+        auto sourceMovie = archive.read(it.key());
+        if (isMovieTemplate(sourceMovie)) {
+            movieTemplate = std::move(sourceMovie);
+            break;
+        }
+    }
+    if (required && movieTemplate.isEmpty())
+        fail(QCoreApplication::translate(
+            "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
+    return movieTemplate;
+}
+QByteArray quizTvTheme(const RoundFiles &f) {
+    const auto subject = f.ordinary.section('_', 1);
+    return subject == "music" ? "music"
+                           : subject == "sport" ? "sports"
+                           : subject == "movies" || subject == "tv" ? "TVCinema"
+                           : subject == "leisure" ? "Lifestyle" : "Knowledge";
+}
+
+// Read individual entries from the disc/PAK, not the entire language archive
+// (POL.PAK alone is nearly 1 GB). Only copy known round presentation assets.
+int copyQuizTvRoundMedia(ArchiveWriter &writer, QString source, const QString &language, const QString &contentCode,
+                         bool multiple, bool pictures, const QString &ffmpeg, std::atomic_bool *cancel,
+                         Archive &archive, const QMap<int, RoundFiles> &files) {
+    if (!multiple && !pictures)
+        return 0;
+    if (QFileInfo(source).isDir())
+        source = QDir(source).filePath("PS3_GAME/PARAM.SFO");
+    else if (QFileInfo(source).fileName().compare("GLOBALSCRIPTS.PAK", Qt::CaseInsensitive) == 0)
+        source = QFileInfo(source).dir().absoluteFilePath("../../PARAM.SFO");
+    auto candidates = mediaLanguageFolders(contentCode);
+    if (languageCode(language) == contentCode) {
+        candidates.removeAll(language);
+        candidates.prepend(language);
+    }
+    QString sourceLanguage;
+    auto sourcePak = ps3::openGameLanguageArchive(source, candidates, sourceLanguage);
+    if (!sourcePak)
+        fail(QStringLiteral("--quiztv-round-media: no Quiz TV recording for %1 (GAME: %2).")
+                 .arg(contentCode, candidates.join(", ")));
+    const QString bed = "global/audio/music/streamed/bqc-roundbumper.rsf";
+    QSet<QString> wanted{bed};
+    QMap<QString, QString> voices;
+    QMap<QString, QByteArray> audio;
+    QMap<QString, QString> films;
+    QList<QByteArray> themes{"Default"};
+    for (const auto &file : files) {
+        const auto theme = quizTvTheme(file);
+        if (!themes.contains(theme))
+            themes.append(theme);
+    }
+    for (const QString &suffix : {QStringLiteral("ATA"), QStringLiteral("PS")}) {
+        if (suffix == "ATA" ? !multiple : !pictures)
+            continue;
+        voices[suffix] = language.toLower() + "/audio/commentary/ondemand/" +
+                         (suffix == "ATA" ? "90239450000.rsf" : "90239190000.rsf");
+        wanted.insert(voices[suffix]);
+        for (const auto *theme : {"Default", "Knowledge", "Lifestyle", "Music", "Sports", "TVCinema"})
+            wanted.insert(QString("%1/VIDEO/BQC-RB_%2_%3.sdi").arg(language, theme, suffix).toLower());
+        wanted.insert(QString("Global/Audio/MUSIC/STREAMED/BQC-BL_%1.rsf").arg(suffix).toLower());
+    }
+    if (multiple)
+        wanted.insert("global/audio/music/streamed/bqc-bl_ata_clock.rsf");
+    int copied = 0;
+    for (auto it = sourcePak->entries.cbegin(); it != sourcePak->entries.cend(); ++it) {
+        auto target = it.key();
+        if (target.startsWith(sourceLanguage + "/", Qt::CaseInsensitive))
+            target.replace(0, sourceLanguage.size(), language);
+        const auto key = target.toLower();
+        if (!wanted.remove(key))
+            continue;
+        checkCancelled(cancel);
+        const auto data = sourcePak->read(it.key());
+        if (key == bed || voices.values().contains(key))
+            audio.insert(key, data);
+        if (key.endsWith(".sdi"))
+            films.insert(key, it.key());
+        writer.add(target, data);
+        ++copied;
+    }
+    if (!wanted.isEmpty())
+        fail(QStringLiteral("--quiztv-round-media: missing %1").arg(QStringList(wanted.values()).join(", ")));
+    const auto model = movieHeaderSource(archive, language, cancel);
+    for (auto it = voices.cbegin(); it != voices.cend(); ++it) {
+        const auto adx = quizTvIntroMusic(audio[bed], audio[it.value()], ffmpeg, cancel);
+        for (const auto &theme : themes) {
+            checkCancelled(cancel);
+            const auto tail = QString("_%1_%2.sdi").arg(QString::fromLatin1(theme), it.key());
+            const auto prefix = language + "/VIDEO/BQC-";
+            const auto film = sourcePak->read(films.value((prefix + "RB" + tail).toLower()));
+            writer.add(prefix + "MX" + tail, quizTvMovie(film, adx, model, ffmpeg, cancel));
+        }
+    }
+    return copied;
+}
+// Lua source run at registration: registers the extra round types and adds them
+// to the pack game plan. Fixed text, no project data.
+QByteArray routeManifest(const QString &dir, const QMap<int, RoundFiles> &files) {
+    QString lua = "BuzzPackRoundFiles = BuzzPackRoundFiles or {}\n";
+    for (const auto &f : files) {
+        lua += QStringLiteral("BuzzPackRoundFiles['%1'] = {").arg((dir + "/" + f.ordinary).toLower());
+        if (!f.allThatApply.isEmpty())
+            lua += QStringLiteral("AllThatApply='%1',").arg(f.allThatApply);
+        if (!f.pictureAnswers.isEmpty())
+            lua += QStringLiteral("PointStealer='%1',").arg(f.pictureAnswers);
+        for (auto it = f.classic.begin(); it != f.classic.end(); ++it)
+            lua += QStringLiteral("%1='%2',").arg(it.key(), it.value());
+        lua += "}\n";
+    }
+    return lua.toUtf8();
+}
+const QStringList mixedPhaseOne{"Eliminator", "BoilingPoint", "PieFight", "FastestFingerFirst"};
+const QStringList widePhaseOne{"BoilingPoint", "FastestFingerFirst"};
+const QStringList widePhaseTwo{"FastestFingerFirst", "TriggerFinger"};
+const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
+QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
+                           bool picturesEverywhere, bool roundMedia, const QMap<QString, int> &classic, int subjects,
+                           const QMap<QString, ClassicMedia> &media) {
+    QString lua = QStringLiteral(
+        "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
+        "IncludeScript('RoundThemeNames')\n");
+    // AddRoundType(id, name, display key, intro id, start script, question plan,
+    // answer order, scoring, judgement, mode, theme tune, music loop, speech,
+    // then the numeric tail of a comparable Quiz World type). Ids 20 and 21
+    // follow the title's 19 types.
+    if (allThatApply)
+        lua += QStringLiteral(
+            "AddRoundType(20, 'AllThatApply', 'BC%2_AllThatApply', 10, 'BuzzAllThatApplyRoundStart',\n"
+            "  'RoundPlanNonAsset', 'AnswerOrderRANDOM', 'PointsBased', 'AllThatApply', 'Normal',\n"
+            "  %1, 'MusicStartAllBP',\n"
+            "  '802442203', 8, 0, 1, 0, 2, 1, 2)\n")
+                   .arg(roundMedia ? "'BQC-BL_ATA'" : "RoundThemeTuneNames.AllThatApply or RoundThemeTuneNames.BoilingPoint").arg(number);
+    if (pictureAnswers)
+        // Numeric argument 16 is the minimum contestant count (round type
+        // offset 0xec in EU 1.02). The stock Mix requires three. Our picture
+        // round can steal from one rival; with 3 the planner drops this slot
+        // entirely from an otherwise valid two-buzzer match.
+        lua += QStringLiteral(
+            "AddRoundType(21, 'PointStealer', 'BC%3_PointStealer', 27, '%1',\n"
+            "  'RoundPlanNonAsset', 'AnswerOrderUNSHUFFLED', 'PointsBased', 'PointStealer', 'Normal',\n"
+            "  %2, 'MusicStartPS', '802442209', 8, 0, 2, 0, 2, 1, 3)\n")
+                   .arg(PictureRoundWrapper, roundMedia ? "'BQC-BL_PS'" : "RoundThemeTuneNames.PointStealer").arg(number);
+    QStringList fixed, optional;
+    int id = 21;
+    for (const auto &name : classicNames) {
+        ++id;
+        if (!classic.contains(name))
+            continue;
+        lua += QStringLiteral(
+            "AddRoundType(%1, '%2', 'BC%7_%2', 17, 'BuzzClassic%2',\n"
+            "  '%3', '%4', 'PointsBased', 'Normal', 'Normal',\n"
+            "  %6, 'Music-Loop-PB', '802442208', %5, 0, 2, 0, 2, 1, 2)\n")
+                   .arg(id).arg(name, (name == "HigherLower" || name == "Virus" || name == "PicturePerfect") ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
+                                (name == "TopRank" || name == "Virus" || name == "PicturePerfect") ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
+                   // Rollover gives only one player a turn per card.
+                   .arg((name == "HigherLower" || name == "Rollover") ? 8 : name == "PicturePerfect" ? 2 : 6)
+                   .arg(media.value(name).loop.isEmpty() ? "RoundThemeTuneNames.PointBuilder" :
+                        "'" + media.value(name).loop + "'").arg(number);
+        (classic.value(name) == subjects ? fixed : optional) << name;
+    }
+    // Keep the retail six-round structure without redefining the shared DLC
+    // design. Reserve a slot only if every subject can supply that format;
+    // otherwise leave it in the corresponding pool of phased candidates.
+    const auto phase = [](const QStringList &types, const QString &extra) {
+        QString out;
+        for (const auto &type : types)
+            out += QStringLiteral("AddGamePlanDesignPhasedRound('%1')\n").arg(type);
+        if (!extra.isEmpty())
+            out += QStringLiteral("AddGamePlanDesignPhasedRound('%1')\n").arg(extra);
+        return out;
+    };
+    QStringList roundSlots{"", multiEverywhere ? AllThatApplyType : QString(),
+                      multiEverywhere ? QString("TriggerFinger") : QString(),
+                      picturesEverywhere ? PictureAnswersType : QString()};
+    for (int i : {0, 2, 1, 3})
+        if (!fixed.isEmpty() && (roundSlots[i].isEmpty() || roundSlots[i] == "TriggerFinger"))
+            roundSlots[i] = fixed.takeFirst();
+    roundSlots += fixed;
+    for (bool wide : {false, true}) {
+        lua += QStringLiteral("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_%1%2')\nAddGamePlanDesignChoice('SUBJECT')\n"
+                              "CreateGamePlanPhaseSet(1)\n").arg(number).arg(wide ? "_8P" : "");
+        lua += phase((wide ? widePhaseOne : mixedPhaseOne) + optional,
+                     allThatApply && !multiEverywhere ? AllThatApplyType : QString());
+        lua += QStringLiteral("CreateGamePlanPhaseSet(2)\n");
+        lua += phase(wide ? widePhaseTwo : mixedPhaseTwo,
+                     pictureAnswers && !picturesEverywhere ? PictureAnswersType : QString());
+        lua += "AddGamePlanDesignRound('PointBuilder', 0)\n";
+        for (int i = 0; i < roundSlots.size(); ++i)
+            lua += roundSlots[i].isEmpty() ? QStringLiteral("AddGamePlanDesignPhase(%1, 0)\n").arg(i < 2 ? 1 : 2)
+                                          : QStringLiteral("AddGamePlanDesignRound('%1', 0)\n").arg(roundSlots[i]);
+        lua += QStringLiteral("AddGamePlanDesignRound('FinalCountdown', 3)\nSaveGamePlanDesign()\n");
+    }
+    return lua.toUtf8();
+}
+// The port owns the implementations. Only data varies between packs.
+QByteArray builtinStart(const QString &type, int number, const QMap<int, RoundFiles> &files,
+                        const QByteArray &solutions, const QString &movie, bool original, const QString &locale) {
+    QByteArray lua = "local themes = {\n";
+    if (type == AllThatApplyType || type == PictureAnswersType) {
+        for (const auto &f : files)
+            for (const auto &file : {f.ordinary, f.allThatApply, f.pictureAnswers})
+                if (!file.isEmpty())
+                    lua += "  ['" + file.toLatin1() + "'] = '" + quizTvTheme(f) + "',\n";
+    }
+    lua += "}\nlocal solutions = {\n" + solutions + "}\n";
+    lua += "IncludeScript('@buzz-port/rounds','buzz.classic-expansion')\n";
+    lua += "BuzzStartRound('" + type.toLatin1() + "','BC" + QByteArray::number(number) + "_" +
+           type.toLatin1() + "',solutions,themes,'" + movie.toLatin1() + "'," +
+           (original ? "true" : "false") + ",'" + languageCode(locale).toLatin1() + "')\n";
+    return lua;
+}
 QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QString> &games,
-                         const QVector<QPair<QString, QString>> &categories, const RoundPlans &plans,
-                         int categoryBase, bool hasSettings) {
+                         const QVector<QPair<QString, RoundFiles>> &categories, const RoundPlans &plans,
+                         bool mixedDesign, const QStringList &modRounds, int categoryBase, bool hasSettings) {
     const QMap<QString, QString> kinds{
         {"1p", "1PPACKSPECIFIC"}, {"4p", "4PPACKSPECIFIC"}, {"8p", "8PPACKSPECIFIC"}};
     const QMap<QString, QString> maxPlayers{
@@ -300,20 +587,45 @@ QVector<Call> roundSetup(int number, const QString &dir, const QMap<QString, QSt
     int categoryId = categoryBase;
     for (const auto &category : categories) {
         int slot = 0;
+        auto nextRoundId = [&] {
+            if (roundId < (number + 1) * 1000) return roundId++;
+            const int index = slot++;
+            return (index < 32 ? 10000000 : 10100000) + categoryId * 32 + index % 32;
+        };
         for (const auto &mode : {QString("1p"), QString("4p"), QString("8p")}) {
             QSet<QString> seen;
-            for (const auto &round : plans[mode]) {
-                const auto &type = round.type;
+            const auto channel = channels.value(category.first, "Knowledge");
+            const auto name = internalName(number, category.first);
+            auto registerOrdinary = [&](const QString &type) {
                 if (seen.contains(type))
-                    continue;
+                    return;
                 seen.insert(type);
-                // Only 700 round IDs fit in a pack block. Spill into a separate
-                // range indexed by the globally unique category (see question_pack_relocate.h).
-                const int id = roundId < (number + 1) * 1000 ? roundId++ : 10000000 + categoryId * 32 + slot++;
-                calls << Call{{"AddRoundNew"},
-                              {id, games[mode], channels.value(category.first, "Knowledge"), type,
-                               internalName(number, category.first), dir, category.second}};
+                calls << Call{{"AddRoundNew"}, {nextRoundId(), games[mode], channel, type, name, dir,
+                                                category.second.ordinary}};
+            };
+            for (const auto &round : plans[mode])
+                registerOrdinary(round.type);
+            if (mixedDesign && mode != "1p") {
+                // The named pack uses its own design, not the editable plan.
+                // Every phase candidate needs a ticket for this subject.
+                if (mode == "4p")
+                    for (const auto &type : modRounds) registerOrdinary(type);
+                registerOrdinary("PointBuilder");
+                registerOrdinary("FinalCountdown");
+                for (const auto &type : (mode == "8p" ? widePhaseOne : mixedPhaseOne)) registerOrdinary(type);
+                for (const auto &type : (mode == "8p" ? widePhaseTwo : mixedPhaseTwo)) registerOrdinary(type);
             }
+            if (mode == "1p")
+                continue;
+            const auto &classic = category.second.classic;
+            for (auto it = classic.begin(); it != classic.end(); ++it)
+                calls << Call{{"AddRoundNew"}, {nextRoundId(), games[mode], channel, it.key(), name, dir, it.value()}};
+            if (!category.second.allThatApply.isEmpty())
+                calls << Call{{"AddRoundNew"}, {nextRoundId(), games[mode], channel, AllThatApplyType, name, dir,
+                                                category.second.allThatApply}};
+            if (!category.second.pictureAnswers.isEmpty())
+                calls << Call{{"AddRoundNew"}, {nextRoundId(), games[mode], channel, PictureAnswersType, name, dir,
+                                                category.second.pictureAnswers}};
         }
         ++categoryId;
     }
@@ -478,7 +790,10 @@ QVector<NumberedPack> numberedPacks(const QString &directory, const QString &lan
         const int number = match.captured(1).toInt();
         if (number < 101)
             continue;
-        const auto files = QDir(folder.absoluteFilePath()).entryInfoList({packFileName(prefix, number)}, QDir::Files);
+        QStringList names{packFileName(prefix, number)};
+        if (namedFolders)
+            names << prefix + directoryName(number) + ".pkg";
+        const auto files = QDir(folder.absoluteFilePath()).entryInfoList(names, QDir::Files);
         for (const auto &file : files)
             packs << NumberedPack{number, file.absoluteFilePath()};
     }
@@ -637,6 +952,9 @@ QVariantMap BuildResult::map() const {
     return {{"error", error},
             {"path", path},
             {"installedPath", installedPath},
+            {"pkgPath", pkgPath},
+            {"pkgQuestions", pkgQuestions},
+            {"nativePkg", nativePkg},
             {"backupPath", backupPath},
             {"language", language},
             {"sha256", sha256},
@@ -648,6 +966,7 @@ QVariantMap BuildResult::map() const {
             {"categories", categories},
             {"pictures", pictures},
             {"movies", movies},
+            {"quizTvRoundMediaFiles", quizTvRoundMediaFiles},
             {"cancelled", cancelled}};
 }
 QString preflightBuildProblem(const Question &question) {
@@ -690,8 +1009,15 @@ BuildReadiness checkBuildReadiness(const Document &document) {
     return result;
 }
 
-BuildResult buildPack(const BuildRequest &request, const Progress &progress,
-                      std::atomic_bool *externalCancel) {
+static BuildResult buildVariant(BuildRequest request, bool native, const Progress &progress,
+                                std::atomic_bool *externalCancel) {
+    if (native) {
+        request.modIds.clear();
+        request.splitMods = false;
+        request.includeClassicMedia = request.includeQuizTvRoundMedia = false;
+        request.introVoice.clear();
+        request.hostLines.clear();
+    }
     BuildResult result;
     result.number = request.number;
     std::atomic_bool localCancel{false};
@@ -719,12 +1045,18 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             (!request.automaticNumber && (request.categoryBase < 500 || request.categoryBase > 999)))
             fail(QCoreApplication::translate("PackBuilder",
                                              "Numer własnej paczki: 101–9999; baza kategorii: 500–999."));
-        if (!request.saveCopy && !request.install)
+        if (!request.saveCopy && !request.install && !request.savePkg)
             fail(QCoreApplication::translate("PackBuilder", "Wybierz zapis kopii lub instalację paczki."));
-        if (request.saveCopy && (request.outputDirectory.isEmpty() || request.templatePath.isEmpty()))
+        if ((request.saveCopy || request.savePkg) &&
+            (request.outputDirectory.isEmpty() || request.templatePath.isEmpty()))
             fail(QCoreApplication::translate("PackBuilder", "Wybierz szablon gry i katalog wyjściowy."));
-        if (!request.saveCopy && request.runtimeRoot.isEmpty())
+        if (request.install && request.runtimeRoot.isEmpty())
             fail(QCoreApplication::translate("PackBuilder", "Wybierz katalog runtime zawierający dev_hdd0."));
+        ps3::GameKey pkgKey;
+        if (request.savePkg) {
+            if (!isSupportedTitleId(request.titleId)) fail("Unsupported title ID");
+            pkgKey = ps3::packageKey();
+        }
         Archive archive(request.templatePath);
         const auto code = languageCode(request.document.language);
         if (code.isEmpty())
@@ -760,16 +1092,6 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         QMap<QString, QString> games{{"1p", QString("p%1PackGame1p").arg(request.number)},
                                      {"4p", QString("p%1PackGame4p").arg(request.number)},
                                      {"8p", QString("p%1PackGame8p").arg(request.number)}};
-        if (replaceConstants(info,
-                             {{"PACK0100", dir},
-                              {"PackTitlePk100Pack", QString("PackTitlePk%1Pack").arg(request.number)},
-                              {"PackDescPk100Pack", QString("PackDescPk%1Pack").arg(request.number)},
-                              {"p100PackGame1p", games["1p"]},
-                              {"p100PackGame4p", games["4p"]},
-                              {"p100PackGame8p", games["8p"]}},
-                             100, request.number) != 7)
-            fail(QCoreApplication::translate("PackBuilder",
-                                             "To nie jest obsługiwany szablon Quiz World PACK0100."));
         QVector<Question> questions;
         QSet<QString> identities;
         const auto validPair = [&cats](int subject, int category) {
@@ -796,9 +1118,22 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 if (!cats.contains(q.categoryId) || cats[q.categoryId].parent != q.subjectId)
                     q.categoryId = keys.value(q.extra["source_category_key"].toString());
             }
+            if (request.narrateMissing && !q.speech.isEmpty() && !QFileInfo(q.speech).isFile() &&
+                (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
+                q.speech.clear();
             if (const auto problem = buildContentProblem(q); !problem.isEmpty()) {
                 exclude(q, problem);
                 continue;
+            }
+            if (native) {
+                if (!convertActiveForQuizWorld(q)) {
+                    exclude(q, unsupportedAnswersWarning(1));
+                    continue;
+                }
+                if (const auto problem = buildContentProblem(q); !problem.isEmpty()) {
+                    exclude(q, problem);
+                    continue;
+                }
             }
             if (!validPair(q.subjectId, q.categoryId)) {
                 exclude(q, QCoreApplication::translate(
@@ -838,16 +1173,76 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             fail(QCoreApplication::translate("PackBuilder",
                                              "Wzmocnienie nagrań musi mieścić się w zakresie −24…24 dB."));
         report(5, QCoreApplication::translate("PackBuilder", "Kodowanie nagrań…"));
+        recoverClassicNarrations(questions, cancel, request.narrateMissing);
         const auto sourceNarrationErrors = recoverPspNarrationsForBuild(questions, cancel);
         if (!sourceNarrationErrors.isEmpty()) {
             questions.removeIf([&](const Question &q) {
                 const auto error = sourceNarrationErrors.constFind(q.id);
-                if (error == sourceNarrationErrors.constEnd())
+                if (error == sourceNarrationErrors.constEnd() ||
+                    (request.narrateMissing && q.speech.isEmpty() &&
+                     (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty())))
                     return false;
                 exclude(q, *error);
                 return true;
             });
             requireQuestions(questions);
+        }
+        // Cache by the actual reference, transcript, locale and spoken line.
+        // Generated files are local to Studio and never replace project recordings.
+        VoiceProfile host;
+        QString referenceKey;
+        const auto narrate = [&](const QStringList &lines, int stage) {
+            QStringList files;
+            if (lines.isEmpty()) return files;
+            if (referenceKey.isEmpty()) {
+                host = omniVoiceInstalledProfile(code, request.templatePath, request.runtimeRoot);
+                if (!host.ready()) host = omniVoiceProfile(code);
+                if (!host.ready()) fail("OmniVoice: no Quiz World recording or saved profile for " + code);
+                referenceKey = digestFile(host.recording) + "/" + code + "/" + host.transcript;
+            }
+            const auto root = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+            const auto dir = QDir(root).filePath("host-voice-v1");
+            if (root.isEmpty() || !QDir().mkpath(dir)) fail("Cannot create OmniVoice cache");
+            QSet<QString> queued;
+            QVector<VoiceJob> jobs;
+            for (const auto &line : lines) {
+                if (line.trimmed().isEmpty()) fail("Missing host text for " + code);
+                const auto key = QCryptographicHash::hash((referenceKey + QChar(0) + line).toUtf8(),
+                                                          QCryptographicHash::Sha256).toHex();
+                const auto path = QDir(dir).filePath(QString::fromLatin1(key) + ".wav");
+                files << path;
+                if (queued.contains(path)) continue;
+                QFile cached(path);
+                if (cached.open(QIODevice::ReadOnly) && cached.size() > 44) {
+                    const auto header = cached.read(12);
+                    if (header.startsWith("RIFF") && header.endsWith("WAVE") &&
+                        quint64(u32(header, 4, false)) + 8 == quint64(cached.size()))
+                        continue;
+                }
+                queued.insert(path);
+                jobs << VoiceJob{line, path};
+            }
+            if (!jobs.isEmpty()) {
+                const auto batch = generateOmniVoice(omniVoicePython(), ffmpeg, code, host, jobs, cancel,
+                    [&](int done, int total) { report(stage, QString("OmniVoice %1/%2").arg(done).arg(total)); });
+                checkCancelled(cancel);
+                if (batch.written.size() != jobs.size()) fail("OmniVoice: " + batch.errors.join("\n"));
+            }
+            return files;
+        };
+        if (request.narrateMissing) {
+            QStringList lines;
+            QVector<int> indices;
+            for (int i = 0; i < questions.size(); ++i) {
+                const auto &q = questions.at(i);
+                if (!q.speech.isEmpty()) continue;
+                const auto line = q.ttsText.trimmed().isEmpty() ? q.text.trimmed() : q.ttsText.trimmed();
+                if (line.isEmpty()) continue;
+                indices << i;
+                lines << line;
+            }
+            const auto files = narrate(lines, 5);
+            for (int i = 0; i < indices.size(); ++i) questions[indices[i]].speech = files[i];
         }
         const auto pending = std::as_const(questions).constData();
         const int questionCount = questions.size();
@@ -899,7 +1294,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         requireQuestions(questions);
 
         QString outputRoot;
-        if (request.saveCopy) {
+        if (request.saveCopy || request.savePkg) {
             if (!QDir().mkpath(request.outputDirectory))
                 fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu wyjściowego."));
             outputRoot = QDir::fromNativeSeparators(QFileInfo(request.outputDirectory).canonicalFilePath());
@@ -913,12 +1308,12 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                     "PackBuilder",
                     "Buduj poza katalogami danych gry. Do instalacji użyj instalatora z kopią zapasową."));
         }
-        const QDir stagingRoot(request.saveCopy ? outputRoot : QDir::tempPath());
+        const QDir stagingRoot(request.saveCopy || request.savePkg ? outputRoot : QDir::tempPath());
         QTemporaryDir temporary(stagingRoot.filePath(".studio-build-XXXXXX"));
         if (!temporary.isValid())
             fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego paczki."));
         const auto fileName = packFileName(language, request.number);
-        const auto candidate = temporary.filePath(fileName);
+        auto candidate = temporary.filePath(fileName);
         ArchiveWriter writer(candidate);
         Entries entries;
         QHash<QString, QByteArray> musicClips;
@@ -954,21 +1349,7 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         }
         if (!moviePaths.isEmpty()) {
             const auto prefix = language + "/QUESTIONASSETS/VIDEO/";
-            QByteArray movieTemplate;
-            for (auto it = archive.entries.lowerBound(prefix);
-                 it != archive.entries.cend() && it.key().startsWith(prefix); ++it) {
-                checkCancelled(cancel);
-                if (!it.key().endsWith(".sdi") || !it.key().at(prefix.size()).isDigit())
-                    continue;
-                auto sourceMovie = archive.read(it.key());
-                if (isMovieTemplate(sourceMovie)) {
-                    movieTemplate = std::move(sourceMovie);
-                    break;
-                }
-            }
-            if (movieTemplate.isEmpty())
-                fail(QCoreApplication::translate(
-                    "PackBuilder", "Wybrany szablon Quiz World nie zawiera zgodnego nagłówka filmu SDI."));
+            const auto movieTemplate = movieHeaderSource(archive, language, cancel);
             QHash<QString, QString> invalidMovies;
             for (qsizetype i = 0; i < moviePaths.size(); ++i) {
                 checkCancelled(cancel);
@@ -1009,26 +1390,84 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 return true;
             });
         }
+        // A reveal uses consecutive intra frames, so it works with the native
+        // video wall. The last frame is the original still for reimport.
+        QHash<QString, QString> revealStart;
         QStringList images;
+        for (const auto &q : questions) {
+            if (!q.revealRound()) continue;
+            QImageReader reader(q.image);
+            reader.setAutoTransform(true);
+            auto original = reader.read();
+            if (original.isNull()) continue; // pictureSheet handles skipInvalid
+            original = original.scaled(640, 360, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            const int start = images.size();
+            for (int step = 0; step < 12; ++step) {
+                QImage frame;
+                if (q.classicRound() == "Virus") {
+                    int width = 6 + step * step;
+                    frame = original.scaledToWidth(width, Qt::SmoothTransformation).scaled(original.size());
+                } else {
+                    frame = original.convertToFormat(QImage::Format_RGB32);
+                    QPainter paint(&frame);
+                    static const int order[] = {5,2,8,7,0,10,3,9,4,11,1,6};
+                    for (int n = step; n < 12; ++n) {
+                        const int x = order[n] % 4, y = order[n] / 4;
+                        const QRect tile(QPoint(x*frame.width()/4,y*frame.height()/3),
+                                         QPoint((x+1)*frame.width()/4-1,(y+1)*frame.height()/3-1));
+                        paint.fillRect(tile, QColor("#172042"));
+                        paint.fillRect(tile.adjusted(2,2,-2,-2), QColor("#5848bc"));
+                        // The CLI can build packs without any system fonts installed.
+                        paint.setPen(Qt::NoPen);
+                        paint.setBrush(QColor("#9689f1"));
+                        const int radius = std::min(tile.width(), tile.height()) / 10;
+                        paint.drawEllipse(tile.center(), radius, radius);
+                    }
+                }
+                auto path = temporary.filePath(QString("reveal-%1-%2.png").arg(start).arg(step));
+                if (!frame.save(path)) fail("Could not write reveal frame");
+                if (!step) revealStart.insert(q.id,path);
+                images << path;
+            }
+            images << q.image;
+        }
         QSet<QString> seenImages;
         for (const auto &q : questions) {
-            if (q.video.isEmpty() && !q.image.isEmpty() && !seenImages.contains(q.image)) {
+            if (q.classicRound() != "HigherLower" && !revealStart.contains(q.id) &&
+                q.video.isEmpty() && !q.image.isEmpty() && !seenImages.contains(q.image)) {
                 seenImages.insert(q.image);
                 images << q.image;
             }
+            // Answer pictures also get pics001 slots: their QAK media rows need one.
+            for (const auto &path : q.answerImages)
+                if (!seenImages.contains(path)) {
+                    seenImages.insert(path);
+                    images << path;
+                }
+        }
+        // The resource-based planner excludes pictures already used this round.
+        // Give every comparison its own frame even if the board is reused.
+        const int firstComparison = images.size();
+        for (const auto &q : questions) {
+            if (q.classicRound() != "HigherLower" || q.image.isEmpty())
+                continue;
+            images << q.image;
         }
         if (!images.isEmpty()) {
             report(73, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków…"));
             const auto sheet = language + "/QUESTIONASSETS/VIDEO/pics002.sdi";
             QHash<QString, QString> invalidImages;
             auto bytes = pictureSheet(archive.read(sheet), images, ffmpeg, cancel,
-                                      request.skipInvalid ? &invalidImages : nullptr);
+                                      request.skipInvalid ? &invalidImages : nullptr, firstComparison);
             if (!bytes.isEmpty())
                 entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics001.sdi", std::move(bytes));
             images.removeIf([&](const QString &path) { return invalidImages.contains(path); });
             questions.removeIf([&](const Question &q) {
-                const auto it = invalidImages.constFind(q.image);
-                if (!q.video.isEmpty() || it == invalidImages.cend())
+                auto it = invalidImages.constFind(q.image);
+                for (const auto &path : q.answerImages)
+                    if (it == invalidImages.cend())
+                        it = invalidImages.constFind(path);
+                if ((!q.video.isEmpty() && !q.pictureAnswers()) || it == invalidImages.cend())
                     return false;
                 exclude(q, it.value());
                 return true;
@@ -1056,9 +1495,87 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 questions << copy;
             }
         }
+        // Resolve indices after unreadable images have been removed.
+        QHash<QString, int> comparisonSlots;
+        int slot = images.size() - std::count_if(questions.cbegin(), questions.cend(), [&](const Question &q) {
+            return q.classicRound() == "HigherLower" && !copyOf.contains(q.id);
+        });
+        for (const auto &q : questions) {
+            if (q.classicRound() == "HigherLower" && !copyOf.contains(q.id))
+                comparisonSlots.insert(q.id, ++slot);
+        }
+        QVector<const Question *> pictureAnswerQuestions;
+        QMap<QString, int> classic;
+        QJsonObject explanations;
+        QByteArray reveal;
+        QMap<QString, QByteArray> decks;
+        QSet<int> sharedRollover;
+        bool hasAllThatApply = false;
+        for (const auto &q : questions) {
+            if (q.pictureAnswers())
+                pictureAnswerQuestions << &q;
+            hasAllThatApply |= q.allThatApply();
+            if (!q.classicRound().isEmpty())
+                classic.insert(q.classicRound(), 0);
+            else if (q.extra["shared_rollover"].toBool() && kindOf(q) == RoundKind::Ordinary)
+                sharedRollover.insert(q.subjectId);
+        }
+        // An explicitly authored deck takes precedence over shared PSP trivia.
+        if (classic.contains("Rollover")) sharedRollover.clear();
+        if (!sharedRollover.isEmpty()) classic.insert("Rollover", 0);
+        const auto modRounds = mods::rounds(request.runtimeRoot, request.modIds, code);
+        const bool mixedDesign = !modRounds.isEmpty() || !classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty();
+        if (native && mixedDesign)
+            fail("PKG: unexpected mod dependency after Quiz World conversion");
+        if (mixedDesign) {
+            games["4p"] = QString("p%1QtvWideGame4p").arg(request.number);
+            games["8p"] = QString("p%1QtvWideGame8p").arg(request.number);
+        }
+        if (replaceConstants(info,
+                             {{"PACK0100", dir},
+                              {"PackTitlePk100Pack", QString("PackTitlePk%1Pack").arg(request.number)},
+                              {"PackDescPk100Pack", QString("PackDescPk%1Pack").arg(request.number)},
+                              {"p100PackGame1p", games["1p"]},
+                              {"p100PackGame4p", games["4p"]},
+                              {"p100PackGame8p", games["8p"]}},
+                             100, request.number) != 7)
+            fail(QCoreApplication::translate("PackBuilder",
+                                             "To nie jest obsługiwany szablon Quiz World PACK0100."));
+        // pics002.sdi: frame 0 placeholder, then five frames per question.
+        if (pictureAnswerQuestions.size() > 85)
+            fail(QCoreApplication::translate("PackBuilder",
+                                             "Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach."));
+        QTemporaryDir overviews;
+        if (!pictureAnswerQuestions.isEmpty()) {
+            report(74, QCoreApplication::translate("PackBuilder", "Tworzenie planszy obrazków odpowiedzi…"));
+            if (!overviews.isValid())
+                fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu roboczego mediów."));
+            QStringList frames;
+            for (int i = 0; i < pictureAnswerQuestions.size(); ++i) {
+                QStringList paths;
+                for (int a : pictureAnswerQuestions[i]->writtenAnswerOrder())
+                    paths << pictureAnswerQuestions[i]->answerImages[a];
+                const auto overview = overviews.filePath(QString("overview%1.png").arg(i));
+                answerOverview(paths, overview);
+                frames << overview << paths;
+            }
+            entries << qMakePair(language + "/QUESTIONASSETS/VIDEO/pics002.sdi",
+                                 pictureSheet(archive.read(language + "/QUESTIONASSETS/VIDEO/pics002.sdi"), frames,
+                                              ffmpeg, cancel));
+        }
         QSet<int> roots;
         for (const auto &q : questions)
             roots.insert(q.subjectId);
+        for (int root : roots)
+            if (std::none_of(questions.begin(), questions.end(), [&](const Question &q) {
+                    return q.subjectId == root && kindOf(q) == RoundKind::Ordinary &&
+                           ((classic.isEmpty() && !hasAllThatApply && pictureAnswerQuestions.isEmpty()) ||
+                            (q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty()));
+                }))
+                fail(QCoreApplication::translate(
+                         "PackBuilder",
+                         "Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.")
+                         .arg(cats[root].name));
         auto usedRoots = roots.values();
         std::sort(usedRoots.begin(), usedRoots.end(), [&](int a, int b) {
             return cats[a].round == cats[b].round ? a < b : cats[a].round < cats[b].round;
@@ -1140,61 +1657,172 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         }
         report(78, QCoreApplication::translate("PackBuilder", "Zapisywanie pytań i planów rund…"));
         QMap<int, QPair<int, int>> counts;
-        QMap<int, QString> files;
+        QMap<int, RoundFiles> files;
         QMap<QString, quint32> ids;
         QVector<Call> packages;
         int nextQuestion = request.number * 100000;
         QSet<QString> filenames;
+        // Special questions get their own files, played only by their round type:
+        // "all that apply" (several correct answers) and Quiz TV picture answers.
+        // Their round numbers follow the subject rounds.
+        int nextRoundNumber = usedRoots.size();
+        QVector<QPair<QString, QVector<RoundQuestion>>> roundFiles;
+        QVector<int> roundNumbers;
         for (int root : usedRoots) {
             QString plain = cats[root].name.toLower();
             plain.remove(QRegularExpression("[^a-z]"));
-            const auto name = QString("p%1_%2").arg(request.number).arg(plain).left(24);
-            if (filenames.contains(name))
-                fail(QCoreApplication::translate("PackBuilder", "Powtórzona nazwa pliku rundy."));
-            filenames.insert(name);
-            files[root] = name;
-            QVector<Question> group;
-            for (const auto &q : questions)
-                if (q.subjectId == root)
-                    group << q;
-            std::stable_sort(group.begin(), group.end(), [](const Question &a, const Question &b) {
-                return (!a.image.isEmpty() || !a.video.isEmpty() || !a.music.isEmpty()) &&
-                         b.image.isEmpty() && b.video.isEmpty() && b.music.isEmpty();
-            });
-            QVector<RoundQuestion> round;
-            for (const auto &q : group) {
-                QStringList answers{q.answers[q.correct]};
-                for (int i = 0; i < 4; ++i)
-                    if (i != q.correct)
-                        answers << q.answers[i];
-                const int movie = movies.value(q.video);
-                const int slot = movie || q.image.isEmpty() ? 0 : images.indexOf(q.image) + 1;
-                const int music = musicAssets.value(q.music);
-                const auto id = quint32(++nextQuestion);
-                ids[q.id] = id;
-                round << RoundQuestion{
-                    id,          speech[q.id],
-                    q.text,      q.topic.isEmpty() ? request.document.packExtra["topic"].toString() : q.topic,
-                    answers,     q.difficulty,
-                    remap[root], remap[q.categoryId],
-                    slot, movie, music};
-                for (int c : {root, q.categoryId}) {
-                    if (slot || movie || music)
-                        ++counts[c].first;
-                    else
-                        ++counts[c].second;
+            for (const auto kind : {RoundKind::Ordinary, RoundKind::AllThatApply, RoundKind::PictureAnswers,
+                                    RoundKind::TopRank, RoundKind::FactOrFiction, RoundKind::HigherLower,
+                                    RoundKind::Globetrotter, RoundKind::Rollover, RoundKind::Virus, RoundKind::PicturePerfect}) {
+                QVector<Question> group;
+                for (const auto &q : questions)
+                    if (q.subjectId == root && kindOf(q) == kind)
+                        group << q;
+                if (group.isEmpty())
+                    continue;
+                const auto name = QString("p%1%2_%3")
+                                      .arg(request.number)
+                                      .arg(kind == RoundKind::Ordinary       ? ""
+                                           : kind == RoundKind::AllThatApply ? "a"
+                                                                             : kind == RoundKind::TopRank ? "t"
+                                           : kind == RoundKind::FactOrFiction ? "f"
+                                           : kind == RoundKind::HigherLower ? "h"
+                                           : kind == RoundKind::Globetrotter ? "g"
+                                           : kind == RoundKind::Rollover ? "r"
+                                           : kind == RoundKind::Virus ? "v"
+                                           : kind == RoundKind::PicturePerfect ? "p" : "s")
+                                      .arg(plain)
+                                      .left(24);
+                if (filenames.contains(name))
+                    fail(QCoreApplication::translate("PackBuilder", "Powtórzona nazwa pliku rundy."));
+                filenames.insert(name);
+                if (classicNames.contains(kind)) {
+                    files[root].classic[classicNames[kind]] = name;
+                    ++classic[classicNames[kind]];
+                } else if (kind == RoundKind::Ordinary)
+                    files[root].ordinary = name;
+                else if (kind == RoundKind::AllThatApply)
+                    files[root].allThatApply = name;
+                else
+                    files[root].pictureAnswers = name;
+                std::stable_sort(group.begin(), group.end(), [](const Question &a, const Question &b) {
+                    return (!a.image.isEmpty() || !a.video.isEmpty() || !a.music.isEmpty()) &&
+                             b.image.isEmpty() && b.video.isEmpty() && b.music.isEmpty();
+                });
+                QVector<RoundQuestion> round;
+                QByteArray deck, rollover;
+                for (const auto &q : group) {
+                    const auto order = q.writtenAnswerOrder();
+                    QStringList answers;
+                    int mask = 0;
+                    for (int i = 0; i < 4; ++i) {
+                        answers << q.answers[order[i]];
+                        if (q.isCorrect(order[i]))
+                            mask |= 1 << i;
+                    }
+                    const int movie = movies.value(q.video);
+                    const int slot = movie || q.image.isEmpty() ? 0
+                                     : q.revealRound() ? images.indexOf(revealStart.value(copyOf.value(q.id,q.id))) + 1
+                                     : kind == RoundKind::HigherLower ? comparisonSlots.value(copyOf.value(q.id,q.id))
+                                                                     : images.indexOf(q.image) + 1;
+                    const int music = musicAssets.value(q.music);
+                    const auto id = quint32(++nextQuestion);
+                    ids[q.id] = id;
+                    if (kind == RoundKind::FactOrFiction) {
+                        const auto explanation = q.extra.value("explanation").toString();
+                        if (!explanation.isEmpty())
+                            explanations.insert(QString::number(id), explanation);
+                        // Only numeric escapes cross the Lua source boundary, including edited strings.
+                        const auto literal = [](const QString &text) {
+                            QByteArray out("'");
+                            for (unsigned char c : text.toUtf8())
+                                out += "\\" + QByteArray::number(c).rightJustified(3, '0');
+                            return out + "'";
+                        };
+                        reveal += "[" + literal(q.text) + "]=" + literal(explanation) + ",\n";
+                    }
+                    // The player selects a card independently of the QAK cursor.
+                    // Keep media on that card, using pack-local frame and stream IDs.
+                    const bool shared = kind == RoundKind::Ordinary && sharedRollover.contains(root) &&
+                                        q.extra["shared_rollover"].toBool();
+                    if (q.choiceRound() || shared || (classic.contains("PicturePerfect") &&
+                        kind == RoundKind::Ordinary && !slot && !movie && !music)) {
+                        const auto quote = [](QString value) {
+                            QByteArray out("'");
+                            for (auto c : value.simplified().toUtf8()) {
+                                const auto v = static_cast<unsigned char>(c);
+                                if (v < 32 || v == 39 || v == 92)
+                                    out += "\\" + QByteArray::number(v).rightJustified(3, '0');
+                                else out += c;
+                            }
+                            return out + "'";
+                        };
+                        const auto topic = q.topic.trimmed().isEmpty() ? q.category : q.topic;
+                        QByteArray row = "{" + quote(topic) + "," + quote(q.text);
+                        for (const auto &answer : q.answers) row += "," + quote(answer);
+                        row += "," + QByteArray::number(q.correct+1);
+                        if (slot || movie || music) {
+                            const auto stream = [](int asset) -> QByteArray {
+                                return asset ? "'" + questionAssetStem(asset).toLatin1() + "'" : QByteArray("nil");
+                            };
+                            row += "," + QByteArray::number(slot) + "," + stream(movie) + "," + stream(music);
+                        }
+                        row += "},\n";
+                        if (shared) {
+                            rollover += row;
+                            explanations.insert("rollover_" + QString::number(id), true);
+                        }
+                        if (q.choiceRound() || (classic.contains("PicturePerfect") && !slot && !movie && !music)) deck += row;
+                    }
+                    RoundQuestion written{
+                        id,          speech[q.id],
+                        q.text,      q.topic.isEmpty() ? request.document.packExtra["topic"].toString() : q.topic,
+                        answers,     q.difficulty,
+                        remap[root], remap[q.categoryId],
+                        slot,        movie,
+                        music};
+                    written.correctMask = mask == 1 ? 0 : mask;
+                    if (q.pictureAnswers()) {
+                        for (int a : order)
+                            written.answerPictures << images.indexOf(q.answerImages[a]) + 1;
+                        written.answerSheet = 2;
+                        for (int g = 0; g < pictureAnswerQuestions.size(); ++g)
+                            if (pictureAnswerQuestions[g]->id == q.id)
+                                written.answerGroup = g + 1;
+                    }
+                    round << written;
+                    for (int c : {root, q.categoryId}) {
+                        if (slot || movie || music || q.pictureAnswers())
+                            ++counts[c].first;
+                        else
+                            ++counts[c].second;
+                    }
                 }
+                if (!rollover.isEmpty()) {
+                    files[root].classic["Rollover"] = name;
+                    ++classic["Rollover"];
+                    decks["Rollover"] += "['" + name.toLatin1() + "']={\n" + rollover + "},\n";
+                }
+                if (!deck.isEmpty()) {
+                    auto type = kind == RoundKind::Ordinary ? QString("PicturePerfect") : classicNames[kind];
+                    decks[type] += "['" + name.toLatin1() + "']={\n" + deck + "},\n";
+                }
+                roundFiles << qMakePair(name, round);
+                roundNumbers << (kind == RoundKind::Ordinary ? roundOf[root] : ++nextRoundNumber);
             }
-            const auto data =
-                writeRound(name, language, request.number, roundOf[root], usedRoots.size(), round);
+        }
+        for (int i = 0; i < roundFiles.size(); ++i) {
+            const auto &name = roundFiles[i].first;
+            const auto data = writeRound(name, language, request.number, roundNumbers[i], roundFiles.size(),
+                                         roundFiles[i].second);
             const auto base = language + "/ROUNDS/" + name;
             entries << qMakePair(base + ".hdr", data.header) << qMakePair(base + ".hst", data.stream)
                     << qMakePair(base + ".qak", data.little) << qMakePair(base + ".kaq", data.big);
             packages << Call{{"PackageData", "NewPackage"}, {name}}
-                     << Call{{"PackageData", "AddRoundFile"}, {roundOf[root], 0, name, name}};
+                     << Call{{"PackageData", "AddRoundFile"}, {roundNumbers[i], 0, name, name}};
         }
         QVector<Call> categoryCalls;
-        QVector<QPair<QString, QString>> roundCategories;
+        QVector<QPair<QString, RoundFiles>> roundCategories;
         for (int id : categoryOrder) {
             const auto &c = cats[id];
             const int root = c.parent ? c.parent : id;
@@ -1219,13 +1847,91 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             entries << qMakePair(gen + "/roundfix.clu", roundFixSettings(games, plans));
         entries << qMakePair(gen + "/roundsetup.clu",
                              script(roundSetup(request.number, dir, games, roundCategories,
-                                               plans, categoryBase, hasSettings)));
+                                               plans, mixedDesign, modRounds, categoryBase, hasSettings)));
         packages.prepend(Call{{"IncludeScript"}, {"Generated/RoundSetup"}});
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
-        entries << qMakePair(language + "/SCRIPTS/register.clu",
-                             script({Call{{"IncludeScript"}, {"Generated/QuestionCategories"}},
-                                     Call{{"IncludeScript"}, {"Generated/AddPackInfo"}}}));
+        QVector<Call> registration{Call{{"IncludeScript"}, {"Generated/QuestionCategories"}}};
+        QMap<QString, ClassicMedia> media;
+        auto introTypes = classic.keys();
+        if (!request.includeClassicMedia && request.introVoice.isEmpty()) introTypes.clear();
+        if (!request.introVoice.isEmpty()) {
+            if (request.includeQuizTvRoundMedia || request.includeClassicMedia)
+                fail("Choose either OmniVoice or original round media");
+            if (hasAllThatApply) introTypes << "AllThatApply";
+            if (!pictureAnswerQuestions.isEmpty()) introTypes << "PointStealer";
+        }
+        if (!introTypes.isEmpty() && !ffmpeg.isEmpty()) {
+            const auto model = movieHeaderSource(archive, language, cancel, false);
+            if (!model.isEmpty() && qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+                QMap<QString, QString> voices;
+                if (!request.introVoice.isEmpty()) {
+                    if (request.introVoice != "omnivoice") fail("Select OmniVoice for round introductions");
+                    QStringList lines;
+                    for (const auto &type : introTypes)
+                        lines << request.hostLines.value(type, hostIntroduction(type, code)).toString().trimmed();
+                    const auto files = narrate(lines, 84);
+                    for (int i = 0; i < introTypes.size(); ++i) voices.insert(introTypes[i], files[i]);
+                }
+                auto mediaQuestions = questions;
+                if (request.includeClassicMedia && !request.classicSource.isEmpty()) {
+                    for (auto &q : mediaQuestions)
+                        if (!q.classicRound().isEmpty() && !QFileInfo::exists(q.extra["source_archive"].toString()))
+                            q.extra["source_archive"] = request.classicSource;
+                }
+                for (const auto &type : introTypes) {
+                    report(85, classicTitle(type, code));
+                    media[type] = exportClassicMedia(writer, mediaQuestions, type, language, code, model, ffmpeg, cancel,
+                                                     voices.value(type));
+                }
+            }
+        }
+        if (!request.introVoice.isEmpty() && media.size() != introTypes.size())
+            fail("Local narration requires FFmpeg and a Quiz World video template");
+        if (request.includeQuizTvRoundMedia)
+            result.quizTvRoundMediaFiles = copyQuizTvRoundMedia(
+                writer, request.quizTvSource, language, code, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
+                ffmpeg, cancel, archive, files);
+        // Round types the Quiz World plans lack (Lua source; the title compiles it).
+        if (mixedDesign) {
+            entries << qMakePair(gen + "/buzzroutes" + dir.right(4) + ".clu", routeManifest(dir, files));
+            auto design = roundTypesScript(request.number, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
+                                     std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.allThatApply.isEmpty(); }),
+                                     std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); }),
+                                     request.includeQuizTvRoundMedia, classic, files.size(), media);
+            for (const auto &type : modRounds)
+                design.insert(design.indexOf("AddGamePlanDesignRound('FinalCountdown', 3)"),
+                              "AddGamePlanDesignRound('" + type.toLatin1() + "', 0)\n");
+            entries << qMakePair(gen + "/buzzroundtypes.clu", design);
+            registration << Call{{"IncludeScript"}, {"Generated/BuzzRoundTypes"}};
+        }
+        if (!classic.isEmpty()) {
+            entries << qMakePair(gen + "/classic.json", QJsonDocument(explanations).toJson(QJsonDocument::Compact));
+            // The title can report a different name during transitions. Bind the mode
+            // to its start script. The frontend resolves it on the active pack mount.
+            for (const auto &type : classic.keys()) {
+                const auto scriptName = QString("/SCRIPTS/buzzclassic%1.clu").arg(type.toLower());
+                auto notes = type == "FactOrFiction" ? reveal : decks.value(type);
+                if (type == "PicturePerfect")
+                    for (const auto &f : files)
+                        if (f.classic.contains(type))
+                            notes.replace("['" + f.ordinary.toLatin1() + "']={", "['" + f.classic[type].toLatin1() + "']={");
+                entries << qMakePair(language + scriptName,
+                                     builtinStart(type, request.number, files, notes, media.value(type).movie, false, code));
+            }
+        }
+        if (hasAllThatApply)
+            entries << qMakePair(language + "/SCRIPTS/buzzallthatapplyroundstart.clu",
+                                 builtinStart(AllThatApplyType, request.number, files, {}, media.value(AllThatApplyType).movie, request.includeQuizTvRoundMedia, code));
+        if (!pictureAnswerQuestions.isEmpty())
+            entries << qMakePair(language + "/SCRIPTS/" + PictureRoundWrapper.toLower() + ".clu",
+                                 builtinStart(PictureAnswersType, request.number, files, {}, media.value(PictureAnswersType).movie, request.includeQuizTvRoundMedia, code));
+        registration << Call{{"IncludeScript"}, {"Generated/AddPackInfo"}};
+        const bool usesClassic = hasAllThatApply || !pictureAnswerQuestions.isEmpty() || !classic.isEmpty();
+        const QByteArray guarded = QByteArray(mods::classicGuard) +
+            "IncludeScript('Generated/QuestionCategories')\nIncludeScript('Generated/BuzzRoundTypes')\n"
+            "IncludeScript('Generated/AddPackInfo')\n";
+        entries << qMakePair(language + "/SCRIPTS/register.clu", usesClassic ? guarded : script(registration));
         const auto named = language + "/NAMEDTEXT/default";
         auto texts = decodeHuffman(archive.read(named + ".hdr"), archive.read(named + ".hst"));
         QStringList lines;
@@ -1244,6 +1950,15 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
             {games["4p"], request.document.title},
             {games["8p"], request.document.title}};
         extra << ownTexts;
+        auto bumperTypes = classic.keys();
+        if (hasAllThatApply)
+            bumperTypes << AllThatApplyType;
+        if (!pictureAnswerQuestions.isEmpty())
+            bumperTypes << PictureAnswersType;
+        for (const auto &type : bumperTypes) {
+            const QString title = classicTitle(type, code);
+            extra << qMakePair(QString("BC%1_").arg(request.number) + type, title);
+        }
         for (const auto &item : extra) {
             const auto hash = qint32(crc32(item.first.toUtf8()) ^ 0xffffffffu ^ 0xfabcdef7u);
             if (hashes.contains(hash))
@@ -1269,8 +1984,41 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
         report(90, QCoreApplication::translate("PackBuilder", "Walidacja zapisanej paczki…"));
         validateGenerated(candidate, language, questions, ids, request.number, cancel);
         checkCancelled(cancel);
+        if (mixedDesign && (request.includeQuizTvRoundMedia || request.includeClassicMedia || !request.modIds.isEmpty() ||
+                            (request.splitMods && request.introVoice.isEmpty())))
+            candidate = mods::split(candidate, temporary.filePath("export"), code, request.modIds, !request.introVoice.isEmpty());
         result.sha256 = digestFile(candidate);
-        if (request.saveCopy) {
+        auto pkgCandidate = candidate;
+        if (request.savePkg) {
+            result.nativePkg = request.nativePkg;
+            result.pkgQuestions = int(questions.size() - copyOf.size());
+        }
+        // A combined export needs two different packs. Stage the native pack
+        // before publishing anything, using the same category slots and pack ID.
+        if (request.savePkg && request.nativePkg && mixedDesign) {
+            auto console = request;
+            console.outputDirectory = temporary.filePath("console");
+            console.saveCopy = true;
+            console.savePkg = console.install = console.automaticNumber = console.namedOutput = false;
+            console.categoryBase = categoryBase;
+            const auto pkg = buildVariant(console, true, [&](int percent, const QString &message) {
+                report(90 + percent * 8 / 100, "PKG · " + message);
+            }, cancel);
+            for (const auto &entry : pkg.excluded) {
+                if (result.excluded.contains(entry)) continue;
+                auto issue = entry.toMap();
+                issue["reason"] = "PKG · " + issue["reason"].toString();
+                result.excluded << issue;
+            }
+            if (!pkg.ok()) {
+                result.error = "PKG · " + pkg.error;
+                result.cancelled = pkg.cancelled;
+                return result;
+            }
+            pkgCandidate = pkg.path;
+            result.pkgQuestions = pkg.questions;
+        }
+        if (request.saveCopy || request.savePkg) {
             QLockFile lock(QDir(outputRoot).filePath(".question-studio-build.lock"));
             if (!lock.tryLock(0))
                 fail(QCoreApplication::translate("PackBuilder", "Trwa zapisywanie innej paczki w tym katalogu."));
@@ -1284,22 +2032,47 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
                 request.namedOutput ? namedDirectory(dir, request.document.title) : dir));
             if (!QDir().mkpath(folder))
                 fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
-            const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
-            if (QFileInfo::exists(path) &&
-                QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
-                fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
-            atomicCopy(candidate, path, result.sha256, cancel);
-            result.path = path;
-            result.categoryBase = categoryBase;
+            const auto pkg = request.savePkg
+                ? checkedPath(outputRoot, QDir(folder).filePath(QFileInfo(fileName).completeBaseName() + ".pkg"))
+                : QString();
+            if (request.savePkg && QFileInfo::exists(pkg))
+                fail(QCoreApplication::translate("PackBuilder", "PKG already exists. Choose another number or move the file first.") + " " + pkg);
+            const QDir stagedMods(temporary.filePath("export/mods"));
+            for (const auto &mod : stagedMods.entryList({"*.buzzmod"}, QDir::Files)) {
+                const auto modDir = checkedPath(outputRoot, QDir(outputRoot).filePath("mods"));
+                if (!QDir().mkpath(modDir))
+                    fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu paczki."));
+                atomicCopy(stagedMods.filePath(mod), checkedPath(outputRoot, QDir(modDir).filePath(mod)), {}, cancel);
+            }
+            if (request.saveCopy) {
+                const auto path = checkedPath(outputRoot, QDir(folder).filePath(fileName));
+                if (QFileInfo::exists(path) &&
+                    QFileInfo(path).canonicalFilePath() == QFileInfo(request.templatePath).canonicalFilePath())
+                    fail(QCoreApplication::translate("PackBuilder", "Katalog wyjściowy nadpisałby szablon gry."));
+                atomicCopy(candidate, path, result.sha256, cancel);
+                result.path = path;
+                result.categoryBase = categoryBase;
+            }
+            if (request.savePkg) {
+                QFile built(pkgCandidate);
+                if (!built.open(QIODevice::ReadOnly))
+                    fail(built.errorString());
+                checkCancelled(cancel);
+                result.pkgPath = ps3::writePackPkg(
+                    pkg,
+                    request.titleId, request.number, dir, fileName, built.readAll(), pkgKey);
+                result.categoryBase = categoryBase;
+            }
         }
         result.questions = int(questions.size() - copyOf.size());
-        result.rounds = usedRoots.size();
+        result.rounds = roundFiles.size();
         result.categories = remap.size();
         result.pictures = images.size();
         result.movies = movies.size();
         if (request.install) {
             const auto installed = installPack(candidate, request.runtimeRoot, request.titleId, progress, cancel,
-                                               request.replaceInstalled && !request.automaticNumber);
+                                               request.replaceInstalled && !request.automaticNumber,
+                                               request.includeQuizTvRoundMedia || request.includeClassicMedia);
             result.installedPath = installed.installedPath;
             result.backupPath = installed.backupPath;
             if (!installed.ok()) {
@@ -1316,8 +2089,13 @@ BuildResult buildPack(const BuildRequest &request, const Progress &progress,
     }
     return result;
 }
+BuildResult buildPack(const BuildRequest &request, const Progress &progress, std::atomic_bool *cancel) {
+    const bool nativeOnly = request.savePkg && request.nativePkg && !request.saveCopy && !request.install;
+    return buildVariant(request, nativeOnly, progress, cancel);
+}
+
 BuildResult installPack(const QString &source, const QString &runtimeRoot, const QString &titleId,
-                        const Progress &progress, std::atomic_bool *cancel, bool replaceInstalled) {
+                        const Progress &progress, std::atomic_bool *cancel, bool replaceInstalled, bool bundledMods) {
     BuildResult result;
     result.path = source;
     try {
@@ -1390,12 +2168,25 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
         }
         if (!QDir().mkpath(QFileInfo(destination).absolutePath()))
             fail(QCoreApplication::translate("PackBuilder", "Nie można utworzyć katalogu instalacji."));
+        const auto ensureRounds = [&] {
+            for (const auto &key : archive.entries.keys()) {
+                if (!key.startsWith(language + "/SCRIPTS/buzz") || !key.endsWith(".clu"))
+                    continue;
+                const auto bytes = archive.read(key);
+                if (bytes.contains("IncludeScript('@buzz-port/rounds','buzz.classic-expansion')") ||
+                    bytes.contains("IncludeScript('@buzz-port/rounds')")) {
+                    mods::ensureClassicLocked(root);
+                    break;
+                }
+            }
+        };
         if (QFileInfo::exists(destination)) {
             if (!replaceInstalled)
                 fail(QCoreApplication::translate("PackBuilder",
                     "Paczka jest już zainstalowana. Wybierz inny numer albo potwierdź zastąpienie."));
             const auto oldHash = digestFile(destination);
             if (oldHash == result.sha256) {
+                ensureRounds();
                 result.installedPath = destination;
                 result.questions = imported.document.questions.size();
                 result.categories = categories.size();
@@ -1411,7 +2202,11 @@ BuildResult installPack(const QString &source, const QString &runtimeRoot, const
         }
         if (progress)
             progress(98, QCoreApplication::translate("PackBuilder", "Instalowanie paczki…"));
-        atomicCopy(source, destination, result.sha256, cancel);
+        ensureRounds();
+        if (archive.entries.contains("BUZZ/dependencies.json"))
+            mods::deploy(root, source, destination, bundledMods);
+        else
+            atomicCopy(source, destination, result.sha256, cancel);
         result.installedPath = destination;
         result.questions = imported.document.questions.size();
         result.categories = categories.size();
@@ -1439,8 +2234,10 @@ QVariantMap suggestBuildSettings(const QString &language, const QString &applica
                                                                           QStandardPaths::DocumentsLocation))
                                                                      .filePath("BuzzPacks"))},
                         {"runtimeRoot", settings.value("build/runtimeRoot", QString())},
+                        {"quizTvSource", settings.value("build/quizTvSource", QString())},
                         {"titleId", settings.value("build/titleId", "BCES00647")},
-                        {"ffmpeg", settings.value("build/ffmpeg", defaultFfmpeg())}};
+                        {"ffmpeg", settings.value("build/ffmpeg", defaultFfmpeg())},
+                        {"savePkg", settings.value("build/savePkg", false)}};
     // Forget remembered paths that no longer exist (moved or deleted copies).
     if (!QFileInfo(options["templatePath"].toString()).isFile())
         options["templatePath"] = QString();

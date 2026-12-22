@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Arket med svarbilleder blev ikke fundet.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Antal importerede spørgsmål med flere rigtige svar: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Antal importerede spørgsmål med billedsvar: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Udeladte spørgsmål (%1). Billedsvar: %2. Intet korrekt svar: %3. Antal svar uden for 2–4: %4. Kunne ikke danne fire forskellige svar: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Formatet buzzpack understøtter ikke flere rigtige svar eller billedsvar. Byg i stedet en .edat-pakke i Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Listen over rigtige svar skal indeholde correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Vælg alle fire svarbilleder.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Et spørgsmål med billedsvar skal have præcis ét rigtigt svar.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Et spørgsmål med billedsvar kan ikke også have sit eget billede eller sin egen video.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Der kræves fire svarbilleder.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Spørgsmål %1: ugyldigt felt also_in.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>En ændret rundeplan kræver en .edat-pakke. Byg den i Studio.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Vælg et billede.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Vælg et tekstspørgsmål.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Angiv et land eller en by.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,54 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Gem PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Nøglefil til pakken (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Vælg en nøglefil på 16 byte</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Nøglefilen skal indeholde præcis 16 byte.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG til RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Kun PKG-filen konverteres. Projektet, EDAT-filen og installationen i spillet beholder modrunderne.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>PKG-filen kan kræve mods, der ikke findes på PS3 og RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Spørgsmål fra Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Behold specialrunderne i Recomp med Classic Rounds, eller konvertér dem til spørgsmål med ét korrekt svar til Quiz World, PS3 og RPCS3. Spørgsmål, der ikke kan konverteres, springes over og tælles med i rapporten.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projektet indeholder allerede runder, der kræver et mod. Valget gælder kun de importerede spørgsmål.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Behold modrunder</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Konvertér uden mods</translation>
+        </message>
 
         <message>
             <source>własne ustawienia</source>
@@ -804,6 +900,138 @@
         <message>
             <source>Wszystkie wersje, także dodane w przyszłości</source>
             <translation>Alle versioner, også fremtidige</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio installerer Python og biblioteker. Den fælles model fylder %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Skøn for Windows. Installationen kræver ekstra midlertidig plads.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Ledig plads på %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Brug ved generering</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Ingen understøttet GPU fundet. Vælg CPU eller kontrollér driveren.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automatisk installation kræver Windows eller Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Ingen PACK0100 til %1. Tilføj stemmeprøve?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Introer, musik og oplæsning…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Generér tekster igen</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Værtstekster · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Nøjagtig transskription</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Stemmeprøve</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio søger efter en stemme til %1 i PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Stemmeprøve gemt.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Klar.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Kræver installation.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassiske runder · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>installeret</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>deaktiveret</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>mod mangler</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>vælg spilmiljø</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Diske og musik fra Quiz World er indbygget.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Manglende kilde til klassiske runder (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Eksportér originale medier fra klassiske runder som et mod</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Brug valgfrie lyd- og videomods</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Tilføj stemmeprøve for %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Generér kun manglende oplæsninger</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Introtekster…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Introer på spørgsmålenes sprog</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Indbyggede rundeintroduktioner</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Stemmer og medier · %1 runder · %2 spørgsmål uden stemme</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Fjern billede</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Markér alle korrekte svar</translation>
         </message>
         <message>
             <location filename="../src/main_window.cpp" />
@@ -1885,9 +2113,147 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
             <source>Odliczanie finałowe</source>
             <translation>Sidste nedtælling</translation>
         </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Land eller by</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategori</translation>
+        </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Importér fortællerklip</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Importér musikuddrag</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Mappen %1 blev ikke fundet.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Kan ikke skrive %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Tilknyttede klip: %1
+Uændrede: %2
+Filer uden matchende spørgsmål: %3
+Spørgsmålssprog: %4
+
+Du kan fortryde importen.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Denne mappe har ingen lydfiler, der passer til spørgsmål i projektet.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Eksporterede klip: %1
+Spørgsmål uden klip: %2
+Spørgsmålssprog: %3
+
+Hvert filnavn slutter med spørgsmålets id i firkantede parenteser. Optag eller redigér klippene, behold id'et, og importér mappen igen. Spørgsmålsliste: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Der er ingen spørgsmål at eksportere.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Fortællerklip</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Musikuddrag</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Skift musik</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Ingen musik</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importér…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Vælg musik</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Tilføj musik</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Eksportér…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Importér musikuddrag…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Eksportér musikuddrag…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Importér fortællerklip…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Eksportér fortællerklip…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Fortæller- og musikklip</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorier</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Føj spørgsmål med ét rigtigt svar uden billeder, video eller musik til kategori %1 til finalen.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Filen %1 blev ikke fundet i din kopi af Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>En pakke kan højst indeholde 85 spørgsmål med billedsvar.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Billedsvar kræver rundescripts fra din kopi af Buzz! Quiz TV. Vælg en diskafbildning, en udpakket diskmappe eller GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Opretter arket med svarbilleder…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Den valgte kopi af Buzz! Quiz TV indeholder ikke scripts til runden Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Ugyldig ekstra kategori %1 / %2.</translation>
@@ -2398,6 +2764,10 @@ Projekter linker til mediefiler. Bygning af pakker i programmet og bærbare arki
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopiér rundernes videoer og musik fra Quiz TV (kun til lokal brug)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3326,6 +3696,14 @@ Bygget fil: </translation>
     <context>
         <name>ImportWizard</name>
         <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Spørgsmål uden stemme (%1). OmniVoice kan læse dem op ved eksport.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Indbyggede runder (%1). Tilføj introer og musik ved oprettelse af pakken.</translation>
+        </message>
+        <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>
             <translation>Spring over og gå til editoren</translation>
@@ -4057,6 +4435,795 @@ Bygget fil: </translation>
         <message>
             <source>Za mało wolnego miejsca na instalację środowiska.</source>
             <translation>Der er ikke nok ledig diskplads til installation.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Genererer prøve…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Kunne ikke starte talesyntese.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Afspilning af udtale</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Klar.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Vælg først BuzzToolkit og en stemmemodel i Værtstemme (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Fejl i sprogfilen: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Ikke-matchede ord (findes ikke i spørgsmålet): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Tekst til modellen (%1 · tal: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Efter spørgsmålsudskiftninger: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Konfigurer BuzzToolkit-mappen under Værtstemme (BuzzToolkit)… for at se udtalen.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Gem udtale</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Lyt (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Sprogets ordliste…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Opdater forhåndsvisning</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Forhåndsvisning af tekst til stemmen (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Fjern valgte</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Tilføj række</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Tilføj ord fra spørgsmål</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Udtal som (f.eks. lydret)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Ord eller sætning</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Ordudskiftninger for dette spørgsmål (ord = udtal som):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Indsæt pause</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Pause ved markøren (kun værtsstemme):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Lad stå tomt for at læse spørgsmålet med ordudskiftningerne nedenfor</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Læs hele spørgsmålet som (valgfrit):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Tom spørgsmålstekst)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Spørgsmålstekst:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Spørgsmålets udtale — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Annullerer aktuel opgave…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Åbn fil</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Test markeret ord</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Stemmerapport — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Rapport gemt: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Genererer stemmerapport…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Træning afbrudt af fejl — tjek loggen.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Træning stoppet (fremskridt gemt på disk).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Træning færdig. Model gemt i: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Forhåndsvisningstræning færdig — tjek loggen og mappen preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Træner værtstemme (du kan stoppe og genoptage senere)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Kører kort forhåndsvisningstræning…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>AMD ROCm-opsætning mislykkedes — tjek loggen.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>AMD ROCm-miljøet er klar (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>Konfigurerer AMD ROCm (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>Kør tools\setup_amd.ps1 fra BuzzToolkit for at oprette clone_venv_amd med PyTorch ROCm 7.2.1?
+
+Krav: Python 3.12 (med py-launcher) og AMD Adrenalin-driver 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>AMD ROCm-opsætning</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>GPU-test mislykkedes — brug CPU eller tjek driveren.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>GPU-test bestået.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>Kontrollerer GPU (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Luk</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Brug denne optagelse</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Hørt: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Optagelse %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Optagelse %1 (i brug)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Der blev lavet %1 optagelser. Lyt til hver af dem, og vælg den, der skal bruges.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Gemt %1 af %2 optagelser.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Annulleret. Gemt %1 af %2 optagelser.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Udtalevisning opdateret.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Færdig: genererede %1 forsøg, ægte klip: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Ægte vært %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Forsøg %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Listefejl: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Til model (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Genererer forsøg på ordudtale…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Kontrollerer udtalestavning…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Sprogets udtaleliste blev gemt.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Gemt: %1 · poster: %2 · tal: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Gemte værtstemmeindstillinger for %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Buzz-pakker (*.dat *.pak);;Alle filer (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Vælg dekrypterede DLC-pakker</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Vælg mappen med udpakket spildisk</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Vælg arbejdsmappe til træning</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Vælg reference-WAV-optagelse</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Vælg Python-fortolker (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>Vælg BuzzToolkit-mappe</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Klar. Fandt %1 model(ler)/reference(r).</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Ingen trænede modeller for %1 — du kan træne en under fanen Stemmetræning.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Egen WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (kun reference)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (trænet)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Vælg BuzzToolkit-mappen (f.eks. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Syntaksfejl: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · poster: %2 · tal: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Vælg BuzzToolkit-mappen for at redigere udtalelisten.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Til stemmen (%1 · tal: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(ingen)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Spørgsmål: %1
+Fuld teksterstatning: %2 · Ordregler: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Vælg et spørgsmål i editoren for at se den talte tekst.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Stemmetræning (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Logge fra stemmetræning, GPU-test og AMD ROCm-opsætning vises her…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Stemmerapport (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Start stemmetræning</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Gentræn udtale forfra (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Gentræn stemme forfra (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Genberegn kun tekst efter ændring i udtaleliste (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>DLC-pakker (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Fjern</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>Tilføj DLC .DAT/.PAK…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Modelnavn og tilstand</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Bedst (4000 stemme + 1000 udtale)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Standard (1500 stemme + 500 udtale)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Forhåndsvisning (~500 klip + tidsestimat)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Træningssti (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Spildisk (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Vælg disk…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Udtrukket PS3-spildiskmappe (med PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Udtale og ordtester</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Åbn resultatmappe</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Afspil valgte</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Udtal (3 forsøg)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Medtag ægte værtklip</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Vis stavning</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Indtast et ord, tal eller en sætning at teste…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Test bestemt ord eller sætning (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Åbn i ekstern editor…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Gem liste</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Stemme og generering</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Udfyld manglende indtaling (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Generer til spørgsmål</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Hør prøve</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Gem sprogindstillinger</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Rediger udtale for dette spørgsmål (ord / fuld tekst)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Aktuelt spørgsmål og udtale</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Gendan standard</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Variation</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Lavere = roligere og mere ensartet; højere = større forskel mellem optagelser. Standard 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Tempo og diktion</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Lavere = langsommere, mere afslappet tempo; højere = hurtigere og tættere på teksten. Standard 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Udtryksfuldhed</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Højere = livligere, mere følelsesfuld intonation. Standard 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Stemmestil</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Lydkvalitet</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Master til spillets lydstyrke (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Bekræft udtale med Whisper (op til 4 forsøg)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Enhed</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: spring MIOpen-kerner over (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Processor (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automatisk (GPU hvis tilgængelig)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Træningssti</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Arbejdssti til stemmetræning (klip, funktioner, kontrolpunkter)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Referencefil</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Stemmemodel</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Egen WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Opdater</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>Konfigurer AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>Test GPU</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Registreret hardware: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Vælg Python…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Python-fortolker fra tools/clone_venv eller tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>BuzzToolkit-mappe</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Vælg mappe…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Vælg BuzzToolkit-mappen (med buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>BuzzToolkit-miljø og hardware</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Værtstemme — BuzzToolkit (Chatterbox / Træning / Udtale)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Automatisk ROCm-opsætning via setup_amd.ps1 er kun tilgængelig i Windows.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Scriptet afsluttede uden at oprette clone_venv_amd.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>AMD ROCm-opsætning annulleret.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>powershell.exe blev ikke fundet.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>Mappen BuzzToolkit mangler tools/setup_amd.ps1.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>GPU-test annulleret.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>Kunne ikke forberede GPU-testen.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Stemmetræning annulleret.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Kunne ikke starte stemmetræningen.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Indtast et navn til stemmemodellen.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Vælg arbejdsmappen til stemmetræning.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Vælg mappen med den udpakkede spildisk (med PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Kunne ikke forberede stemmerapporten.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Vælg en trænet stemmemodel (med info.json) for at generere en rapport.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Annulleret.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Kunne ikke forberede ordtesten.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit genererede ikke alle optagelser. Tjek Python-miljøet og loggene.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Kunne ikke gemme manifestet til talegenerering.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Vælg en trænet stemmemodel eller en reference-WAV-fil.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Kunne ikke forberede udtalefilen.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Kunne ikke forberede udtaleforespørgslen.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>Kunne ikke forberede BuzzToolkit-hjælpescriptet.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>Ingen fungerende Python-fortolker fundet til BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Vælg en gyldig BuzzToolkit-mappe (med buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>Kunne ikke læse svar fra BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Python-kommando mislykkedes (kode %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Kunne ikke starte Python-processen.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Ingen Python-fortolker valgt.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Vælg værtens optagelse</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Udfyld indtaling (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Genererer værtstemmelyd…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Kunne ikke forberede den lokale værtstemmeopgave.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Rediger spørgsmålets udtale</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Standardudtale for spørgsmål</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Tilpasset taletekst angivet</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Ordudtaleregler: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Tilpasset taletekst · ordregler: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Værtstemme…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Udtale…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Værtstemme (BuzzToolkit)…</translation>
         </message>
     </context>
 </TS>

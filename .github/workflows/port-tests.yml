@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,18 @@ jobs:
           python-version: '3.12'
       - name: Install build tools
         run: python -m pip install cmake==3.31.10 ninja==1.13.0
+      - name: Test Question Studio round routing and Lua adapters
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --only-binary=:all: lupa==2.8
+          python -c "from lupa.lua51 import LuaRuntime"
+          python tests/test_round_file_routing.py -v
+      - name: Test embedded round policies with Lua 5.1
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1
+          lua5.1 tests/round_policies.lua
       - name: Configure Windows compiler
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
@@ -52,3 +64,24 @@ jobs:
         run: cmake --build build-ci/tests --parallel 3
       - name: Test (no game files, firmware, controllers or desktop input)
         run: ctest --test-dir build-ci/tests --output-on-failure --timeout 60
+      - name: Fetch gameplay mods for integration tests
+        if: runner.os == 'Linux'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: mario910/buzz-mods
+          ref: 81377eb835c5692ed749952a0c333d56a1feed07
+          persist-credentials: false
+          path: build-ci/buzz-mods
+          sparse-checkout: |
+            mods/eight-player-rounds
+            mods/pie-scoring
+            mods/no-answer
+            mods/double-points
+      - name: Test gameplay callbacks and example packs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          BUZZ_MODS_DIR=build-ci/buzz-mods/mods lua5.1 tests/gameplay_mods.lua
+          lua5.1 tests/hooks.lua
+          lua5.1 tests/frontend_mods.lua

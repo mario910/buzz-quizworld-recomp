@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>No se ha encontrado la hoja de imágenes de respuesta.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Preguntas importadas con varias respuestas correctas: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Preguntas importadas con respuestas en imágenes: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Preguntas omitidas (%1). Respuestas con imágenes: %2. Sin respuesta correcta: %3. Número de respuestas fuera de 2–4: %4. No se pudieron formar cuatro respuestas distintas: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>El formato buzzpack no admite varias respuestas correctas ni respuestas en imágenes. Crea un paquete .edat en Studio.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>La lista de respuestas correctas debe incluir correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Selecciona las cuatro imágenes de respuesta.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Una pregunta con respuestas en imágenes debe tener una sola respuesta correcta.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Una pregunta con respuestas en imágenes no puede tener además su propia imagen o vídeo.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Se necesitan cuatro imágenes de respuesta.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Pregunta %1: campo also_in no válido.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Un plan de rondas personalizado requiere un paquete .edat. Créalo en Studio.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Elige una imagen.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Elige una pregunta de texto.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Introduce un país o una ciudad.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Guardar PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Archivo de clave del paquete (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Selecciona un archivo de clave de 16 bytes</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>El archivo de clave debe contener exactamente 16 bytes.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG para RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Solo se convertirá el PKG. El proyecto, el EDAT y la instalación en el juego conservarán las rondas del mod.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>El PKG podría necesitar mods no disponibles en PS3 y RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Preguntas de Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Conserva las rondas especiales en Recomp con el mod Classic Rounds o conviértelas en preguntas de respuesta única para Quiz World, PS3 y RPCS3. Las preguntas que no se puedan convertir se omitirán y se contarán en el informe.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>El proyecto ya contiene rondas que requieren un mod. La elección solo afecta a las preguntas importadas.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Conservar rondas del mod</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Convertir sin mods</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio instalará Python y las bibliotecas. El modelo compartido ocupa %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Estimaciones para Windows. La instalación requiere espacio temporal adicional.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Libre en %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Usar al generar</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>No se detectó una GPU compatible. Elige CPU o revisa el controlador.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>La instalación automática requiere Windows o Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>No hay PACK0100 para %1. ¿Añadir una muestra?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Presentaciones, música y voces…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Regenerar textos</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Textos del presentador · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Transcripción exacta</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Muestra de voz</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio buscará una voz para %1 en PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Muestra de voz guardada.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Listo.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Requiere instalación.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Rondas clásicas · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>instalado</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>desactivado</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>falta el mod</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>elegir entorno</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Los discos y la música de Quiz World están integrados.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Origen de rondas clásicas que falta (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Exportar los medios originales de las rondas clásicas como mod</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Usar mods opcionales de audio y vídeo</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Añadir muestra de voz para %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Generar solo las voces que faltan</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Textos de presentación…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Presentaciones en el idioma de las preguntas</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Presentaciones de ronda integradas</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Voces y medios · %1 rondas · %2 preguntas sin voz</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Quitar imagen</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Marca todas las respuestas correctas</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>ajustes propios</translation>
@@ -1884,9 +2112,147 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
             <source>Odliczanie finałowe</source>
             <translation>Cuenta atrás final</translation>
         </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>País o ciudad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Categoría</translation>
+        </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Importar clips de narración</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Importar fragmentos musicales</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>No se encontró la carpeta %1.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>No se puede escribir %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Clips añadidos: %1
+Sin cambios: %2
+Archivos sin pregunta correspondiente: %3
+Idioma de las preguntas: %4
+
+Puedes deshacer la importación.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Esta carpeta no tiene archivos de audio que coincidan con preguntas del proyecto.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Clips exportados: %1
+Preguntas sin clip: %2
+Idioma de las preguntas: %3
+
+Cada nombre de archivo termina con el ID de la pregunta entre corchetes. Graba o edita los clips, conserva ese ID e importa de nuevo la carpeta. Lista de preguntas: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>No hay preguntas para exportar.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Clips de narración</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Fragmentos musicales</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Cambiar música</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Sin música</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Importar…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Elegir música</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Añadir música</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Exportar…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Importar fragmentos musicales…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Exportar fragmentos musicales…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Importar clips de narración…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Exportar clips de narración…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Clips de narración y música</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Categorías</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Para la final, añade a la categoría %1 preguntas con una sola respuesta correcta, sin imágenes, vídeos ni música.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>No se ha encontrado el archivo %1 en tu copia de Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Un paquete puede contener como máximo 85 preguntas con respuestas en imágenes.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Las respuestas en imágenes necesitan los scripts de ronda de tu copia de Buzz! Quiz TV. Selecciona una imagen de disco, un disco extraído o GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Creando la hoja de imágenes de respuesta…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>La copia de Buzz! Quiz TV seleccionada no contiene los scripts de la ronda Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Categoría adicional no válida %1 / %2.</translation>
@@ -2397,6 +2763,10 @@ Los proyectos enlazan a archivos de medios. La creación de packs en la aplicaci
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Copiar los vídeos y la música de las rondas de Quiz TV (solo para uso local)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3325,6 +3695,14 @@ Archivo creado: </translation>
     <context>
         <name>ImportWizard</name>
         <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Preguntas sin voz (%1). OmniVoice puede leerlas al exportar.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Rondas integradas (%1). Añade presentaciones y música al crear el paquete.</translation>
+        </message>
+        <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>
             <translation>Omitir e ir al editor</translation>
@@ -4056,6 +4434,795 @@ Archivo creado: </translation>
         <message>
             <source>Za mało wolnego miejsca na instalację środowiska.</source>
             <translation>No hay espacio libre suficiente en el disco para la instalación.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Generando muestra…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>No se pudo iniciar la síntesis de voz.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Escucha de pronunciación</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Listo.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Primero elige BuzzToolkit y un modelo de voz en Voz del presentador (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Errores en la lista del idioma: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Palabras sin coincidencia (no están en la pregunta): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Texto para el modelo (%1 · números: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Tras reemplazos de la pregunta: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Configura la carpeta BuzzToolkit en Voz del presentador (BuzzToolkit)… para ver la vista previa.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Guardar pronunciación</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Escuchar (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Lista de palabras del idioma…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Actualizar vista previa</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Vista previa del texto enviado a la voz (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Eliminar selección</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Añadir fila</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Añadir palabra de la pregunta</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Pronunciar como (p. ej. con tilde o fonética)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Palabra o frase</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Reemplazos de palabras para esta pregunta (palabra = pronunciar como):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Insertar pausa</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Pausa en la posición del cursor (solo voz del presentador):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Déjalo vacío para leer la pregunta con los reemplazos de abajo</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Leer la pregunta completa como (opcional):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Sin texto de pregunta)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Texto de la pregunta:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Pronunciación de la pregunta — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Cancelando tarea actual…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Abrir archivo</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Probar palabra seleccionada</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Informe de voz — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Informe guardado: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Generando informe de voz…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>El entrenamiento falló — revisa el registro.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Entrenamiento detenido (progreso guardado en disco).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Entrenamiento finalizado. Modelo guardado en: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Entrenamiento de prueba terminado — revisa el registro y preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Entrenando voz del presentador (puedes detener y reanudar luego)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Ejecutando entrenamiento breve de prueba…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>Error en la configuración de AMD ROCm — revisa el registro.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>El entorno AMD ROCm está listo (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>Configurando AMD ROCm (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>¿Ejecutar tools\setup_amd.ps1 de BuzzToolkit para crear clone_venv_amd con PyTorch ROCm 7.2.1?
+
+Requisitos: Python 3.12 (con lanzador py) y controlador AMD Adrenalin 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>Configuración AMD ROCm</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>Error en la prueba de GPU — usa la CPU o revisa el controlador.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>Prueba de GPU superada.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>Comprobando GPU (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Cerrar</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Usar esta toma</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Reconocido: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Toma %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Toma %1 (en uso)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Se generaron %1 tomas. Escucha cada una y elige la que quieras usar.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Grabaciones guardadas: %1 de %2.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Cancelado. Grabaciones guardadas: %1 de %2.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Vista previa de pronunciación actualizada.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Listo: %1 toma(s) generada(s), clips reales: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Presentador real %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Toma %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Errores de lista: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Al modelo (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Generando tomas de pronunciación…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Comprobando escritura de pronunciación…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Lista de pronunciación del idioma guardada.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Guardado: %1 · entradas: %2 · números: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Ajustes de voz del presentador guardados para %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Paquetes Buzz (*.dat *.pak);;Todos los archivos (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Seleccionar paquetes DLC descifrados</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Seleccionar carpeta del disco extraído</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Seleccionar carpeta de trabajo de entrenamiento</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Seleccionar grabación WAV de referencia</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Seleccionar intérprete de Python (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>Seleccionar carpeta BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Listo. Modelos/referencias encontrados: %1.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>No hay modelos entrenados para %1 — puedes entrenar uno en la pestaña Entrenador de voz.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>WAV propio: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (solo referencia)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (entrenado)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Selecciona la carpeta BuzzToolkit (p. ej. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Errores de sintaxis: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · entradas: %2 · números: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Indica la carpeta BuzzToolkit para editar la lista de pronunciación.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Enviado a la voz (%1 · números: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(ninguno)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Pregunta: %1
+Texto alternativo: %2 · Reglas de palabras: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Selecciona una pregunta en el editor para ver su texto hablado.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Entrenador de voz (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Los registros de entrenamiento, prueba de GPU y configuración AMD ROCm aparecerán aquí…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Informe de voz (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Iniciar entrenamiento</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Reentrenar dicción desde cero (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Reentrenar voz desde cero (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Recalcular solo el texto tras cambiar la lista (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>Paquetes DLC (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Eliminar</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>Añadir DLC .DAT/.PAK…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Nombre del modelo y modo</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Óptimo (4000 voz + 1000 dicción)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Estándar (1500 voz + 500 dicción)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Vista previa (~500 clips + tiempo estimado)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Ruta de trabajo (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Disco del juego (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Elegir disco…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Carpeta del disco PS3 extraído (con PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Pronunciación y prueba de palabras</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Abrir carpeta de resultados</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Reproducir seleccionado</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Pronunciar (3 tomas)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Incluir clips reales del presentador</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Mostrar texto preparado</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Escribe una palabra, número o frase para probar…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Probar palabra o frase específica (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Abrir en editor externo…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Guardar lista</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Voz y generación</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Rellenar locuciones faltantes (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Generar para la pregunta</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Escuchar muestra</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Guardar ajustes de idioma</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Editar pronunciación de esta pregunta (palabras / texto completo)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Pregunta actual y pronunciación</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Restaurar valores predeterminados</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Variación</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Menos = más tranquilo y constante; más = más diferencias entre tomas. Predeterminado 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Ritmo y dicción</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Menos = ritmo más lento y relajado; más = más rápido y fiel al texto. Predeterminado 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Expresividad</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Más = entonación más viva y emotiva. Predeterminado 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Estilo de voz</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Calidad de audio</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Masterizar al volumen del juego (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Verificar pronunciación con Whisper (máx. 4 tomas)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Dispositivo</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: omitir núcleos MIOpen (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Procesador (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automático (GPU si está disponible)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Ruta de entrenamiento</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Ruta de trabajo del entrenamiento (clips, características, puntos de control)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Archivo de referencia</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Modelo de voz</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>WAV propio…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Actualizar</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>Configurar AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>Probar GPU</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Hardware detectado: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Elegir Python…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Intérprete de Python de tools/clone_venv o tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>Carpeta BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Elegir carpeta…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Elige la carpeta BuzzToolkit (que contenga buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>Entorno BuzzToolkit y hardware</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Voz del presentador — BuzzToolkit (Chatterbox / Entrenamiento / Pronunciación)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>La configuración automática de ROCm mediante setup_amd.ps1 solo está disponible en Windows.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>El script terminó sin crear clone_venv_amd.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>Configuración de AMD ROCm cancelada.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>No se encontró powershell.exe.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>Falta tools/setup_amd.ps1 en la carpeta de BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>Prueba de GPU cancelada.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>No se pudo preparar la prueba de GPU.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Entrenamiento de voz cancelado.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>No se pudo iniciar el entrenamiento de voz.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Introduce un nombre para el modelo de voz.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Selecciona la carpeta de trabajo del entrenamiento de voz.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Selecciona la carpeta del disco del juego extraído (que contenga PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>No se pudo preparar el informe de voz.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Selecciona un modelo de voz entrenado (con info.json) para generar un informe.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Cancelado.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>No se pudo preparar la prueba de palabra.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit no generó todas las grabaciones. Revisa el entorno de Python y los registros.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>No se pudo guardar el manifiesto de generación de voz.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Selecciona un modelo de voz entrenado o un archivo WAV de referencia.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>No se pudo preparar el archivo de pronunciación.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>No se pudo preparar la consulta de pronunciación.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>No se pudo preparar el script auxiliar de BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>No se encontró un intérprete de Python válido para BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Elige una carpeta BuzzToolkit válida (que contenga buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>No se pudo leer la respuesta de BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>El comando de Python falló (código %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>No se pudo iniciar el proceso de Python.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>No se seleccionó ningún intérprete de Python.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Elegir toma del presentador</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Rellenar locución (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Generando voz del presentador…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>No se pudo preparar la tarea local de voz del presentador.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Editar pronunciación de la pregunta</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Pronunciación predeterminada de la pregunta</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Texto hablado propio definido</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Reglas de pronunciación de palabras: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Texto hablado propio · reglas de palabras: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Voz del presentador…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Pronunciación…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Voz del presentador (BuzzToolkit)…</translation>
         </message>
     </context>
 </TS>

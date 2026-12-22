@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>List sa slikama odgovora nije pronađen.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Broj uvezenih pitanja s više točnih odgovora: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Broj uvezenih pitanja sa slikovnim odgovorima: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Preskočena pitanja (%1). Slikovni odgovori: %2. Nema točnog odgovora: %3. Broj odgovora izvan 2–4: %4. Nije bilo moguće sastaviti četiri različita odgovora: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Format buzzpack ne podržava više točnih odgovora ni slikovne odgovore. Umjesto toga izradite paket .edat u Studiju.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Popis točnih odgovora mora sadržavati correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Odaberite sve četiri slike odgovora.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Pitanje sa slikovnim odgovorima mora imati točno jedan točan odgovor.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Pitanje sa slikovnim odgovorima ne može imati i vlastitu sliku ili videozapis.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Potrebne su četiri slike odgovora.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Pitanje %1: neispravno polje also_in.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Prilagođeni plan rundi zahtijeva .edat paket. Izradi ga u Studiju.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Odaberite sliku.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Odaberite tekstualno pitanje.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Unesite državu ili grad.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Spremi PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Datoteka ključa paketa (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Odaberi datoteku ključa od 16 bajtova</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Datoteka ključa mora sadržavati točno 16 bajtova.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG za RPCS3/PS3</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Pretvorit će se samo PKG. Projekt, EDAT i instalacija u igri zadržat će runde dodatka.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>PKG može zahtijevati dodatke koji nisu dostupni na PS3 i RPCS3.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Pitanja iz dodatka Classic Rounds: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Zadrži posebne runde u Recompu uz dodatak Classic Rounds ili ih pretvori u pitanja s jednim točnim odgovorom za Quiz World, PS3 i RPCS3. Pitanja koja se ne mogu pretvoriti preskočit će se i njihov će broj biti naveden u izvješću.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projekt već sadrži runde koje zahtijevaju dodatak. Odabir vrijedi samo za uvezena pitanja.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Zadrži runde dodatka</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Pretvori bez dodataka</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio će instalirati Python i biblioteke. Zajednički model zauzima %1 GB.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Procjene za Windows. Za instalaciju je privremeno potreban dodatni prostor.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Slobodno na %1 · %2 GB</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Koristi pri generiranju</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Nije pronađen podržani GPU. Odaberite CPU ili provjerite upravljački program.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automatska instalacija zahtijeva Windows ili Linux x86-64.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Nema paketa PACK0100 za %1. Dodati uzorak glasa?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Najave, glazba i glasovi…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Ponovno izradi tekstove</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Tekstovi voditelja · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Točan prijepis</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Uzorak glasa</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio će potražiti glas za %1 u paketu PACK0100.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Uzorak glasa spremljen.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Spremno.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Potrebna je instalacija.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klasične runde · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>instaliran</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>isključen</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>dodatak nedostaje</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>odaberite okruženje igre</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Diskovi i glazba iz igre Quiz World već su uključeni.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Izvor klasičnih rundi koji nedostaje (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Izvezi izvorne medije klasičnih rundi kao dodatak</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Upotrijebi neobavezne zvučne i videododatke</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Dodaj uzorak glasa za %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Izradi samo snimke pitanja koje nedostaju</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Tekstovi najava…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Najave na jeziku pitanja</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Ugrađene najave rundi</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Glasovi i mediji · Runde (%1) · Pitanja bez snimke (%2)</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Ukloni sliku</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Označite sve točne odgovore</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>vlastite postavke</translation>
@@ -1884,9 +2112,147 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
             <source>Odliczanie finałowe</source>
             <translation>Završno odbrojavanje</translation>
         </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Država ili grad</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Kategorija</translation>
+        </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Uvezi isječke naracije</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Uvezi glazbene isječke</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Mapa %1 nije pronađena.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Nije moguće zapisati %1.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Priloženi isječci: %1
+Bez promjene: %2
+Datoteke bez odgovarajućeg pitanja: %3
+Jezik pitanja: %4
+
+Uvoz možete poništiti.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Ova mapa nema audiodatoteka koje odgovaraju pitanjima projekta.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Izvezeni isječci: %1
+Pitanja bez isječka: %2
+Jezik pitanja: %3
+
+Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili uredite isječke, zadržite taj ID i ponovno uvezite mapu. Popis pitanja: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Nema pitanja za izvoz.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Isječci naracije</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Glazbeni isječci</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Promijeni glazbu</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Bez glazbe</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Uvezi…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Odaberi glazbu</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Dodaj glazbu</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Izvezi…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Uvezi glazbene isječke…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Izvezi glazbene isječke…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Uvezi isječke naracije…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Izvezi isječke naracije…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Isječci naracije i glazbe</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategorije</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Za finale dodajte u kategoriju %1 pitanja s jednim točnim odgovorom bez slika, videozapisa ili glazbe.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Datoteka %1 nije pronađena u vašem primjerku igre Buzz! Quiz TV.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Paket može sadržavati najviše 85 pitanja sa slikovnim odgovorima.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Slikovni odgovori zahtijevaju skripte runde iz vašeg primjerka igre Buzz! Quiz TV. Odaberite sliku diska, mapu raspakiranog diska ili GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Izrada lista sa slikama odgovora…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Odabrani primjerak igre Buzz! Quiz TV ne sadrži skripte za rundu Point Stealer.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Neispravna dodatna kategorija %1 / %2.</translation>
@@ -2397,6 +2763,10 @@ Projekti sadrže poveznice na medijske datoteke. Izgradnja paketa u aplikaciji i
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopiraj videozapise i glazbu rundi iz igre Quiz TV (samo za lokalnu uporabu)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3325,6 +3695,14 @@ Izgrađena datoteka: </translation>
     <context>
         <name>ImportWizard</name>
         <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Pitanja bez snimke (%1). OmniVoice ih može pročitati pri izvozu.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Ugrađene runde (%1). Dodajte najave i glazbu pri izradi paketa.</translation>
+        </message>
+        <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>
             <translation>Preskoči i idi u uređivač</translation>
@@ -4056,6 +4434,795 @@ Izgrađena datoteka: </translation>
         <message>
             <source>Za mało wolnego miejsca na instalację środowiska.</source>
             <translation>Nema dovoljno slobodnog prostora na disku za instalaciju.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Generiranje uzorka…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Nije moguće pokrenuti sintezu govora.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Preslušavanje izgovora</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Spremno.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Prvo odaberite BuzzToolkit i glasovni model u prozoru Glas voditelja (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Pogreške u datoteci jezika: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Nepodudarne riječi (nema ih u tekstu pitanja): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Tekst za model (%1 · brojevi: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Nakon zamjena pitanja: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Postavite mapu BuzzToolkit u prozoru Glas voditelja (BuzzToolkit)… za pregled izgovora.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Spremi izgovor</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Poslušaj (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Popis riječi jezika…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Osvježi pregled</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Pregled teksta koji se šalje glasu (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Ukloni odabrano</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Dodaj redak</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Dodaj riječ iz pitanja</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Izgovaraj kao (npr. fonetski)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Riječ ili fraza</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Zamjene pojedinih riječi za ovo pitanje (riječ = izgovori kao):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Umetni stanku</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Stanka na mjestu pokazivača (samo glas voditelja):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Ostavite prazno za čitanje pitanja uz zamjene riječi u nastavku</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Pročitaj cijelo pitanje kao (neobavezno):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Prazan tekst pitanja)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Tekst pitanja:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Izgovor pitanja — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Otkazivanje trenutnog zadatka…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Otvori datoteku</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Testiraj odabranu riječ</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Izvješće glasa — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Izvješće spremljeno: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Generiranje izvješća glasa…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Trening prekinut greškom — provjerite zapisnik.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Trening zaustavljen (napredak spremljen na disk).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Trening završen. Model spremljen u: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Probni trening dovršen — provjerite zapisnik i mapu preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Treniranje glasa voditelja u tijeku (možete zaustaviti i nastaviti kasnije)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>U tijeku je kratki probni trening…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>Postavljanje AMD ROCm-a nije uspjelo — provjerite zapisnik.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>AMD ROCm okruženje je spremno (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>Postavljanje AMD ROCm-a (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>Pokrenuti tools\setup_amd.ps1 iz BuzzToolkita za stvaranje okruženja clone_venv_amd s PyTorch ROCm 7.2.1?
+
+Zahtjevi: Python 3.12 (s py pokretačem) i AMD Adrenalin upravljački program 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>Postavljanje AMD ROCm-a</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>GPU test nije uspio — koristite CPU ili provjerite upravljački program.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>GPU test uspješno završen.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>Provjera GPU-a (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Zatvori</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Koristi ovu snimku</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Prepoznato: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Snimka %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Snimka %1 (u upotrebi)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Izrađeno je %1 snimki. Poslušajte svaku i odaberite onu koju želite koristiti.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Spremljeno snimki: %1 od %2.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Otkazano. Spremljeno snimki: %1 od %2.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Pregled izgovora ažuriran.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Gotovo: generirano %1 pokušaja, pravih isječaka: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Pravi voditelj %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Pokušaj %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Pogreške popisa: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Za model (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Generiranje pokušaja izgovora riječi…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Provjera zapisa izgovora…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Popis izgovora jezika spremljen.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Spremljeno: %1 · unosi: %2 · brojevi: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Postavke glasa voditelja spremljene za %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Buzz paketi (*.dat *.pak);;Sve datoteke (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Odaberi dešifrirane DLC pakete</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Odaberi mapu raspakiranog diska igre</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Odaberi radnu mapu treninga</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Odaberi referentnu WAV snimku</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Odaberi Python tumač (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>Odaberi mapu BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Spremno. Pronađeno modela/uzoraka: %1.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Nema istreniranih modela za %1 — možete ga istrenirati na kartici Trener glasa.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Vlastiti WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (samo uzorak)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (istreniran)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Odaberite mapu BuzzToolkit (npr. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Sintaksne pogreške: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · unosi: %2 · brojevi: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Odaberite mapu BuzzToolkit za uređivanje popisa izgovora.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Za glas (%1 · brojevi: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(nema)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Pitanje: %1
+Zamjena cijelog teksta: %2 · Pravila riječi: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Odaberite pitanje u uređivaču kako biste vidjeli tekst izgovora.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Trener glasa (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Zapisnici treninga glasa, GPU testa i postavljanja AMD ROCm-a pojavit će se ovdje…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Izvješće glasa (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Pokreni treniranje glasa</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Ponovno treniraj dikciju (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Ponovno treniraj glas (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Preračunaj samo tekst nakon izmjene popisa izgovora (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>DLC paketi (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Ukloni</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>Dodaj DLC .DAT/.PAK…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Naziv modela i način</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Najbolji (4000 glas + 1000 dikcija)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Standardni (1500 glas + 500 dikcija)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Pregled (~500 isječaka + procjena vremena)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Radna putanja (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Disk igre (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Odaberi disk…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Mapa raspakiranog PS3 diska (koja sadrži PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Izgovor i test riječi</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Otvori izlaznu mapu</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Reproduciraj odabrano</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Izgovori (3 pokušaja)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Uključi prave isječke voditelja</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Prikaži zapis</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Unesite riječ, broj ili frazu za testiranje…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Testiraj određenu riječ ili frazu (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Otvori u vanjskom uređivaču…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Spremi popis</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Glas i generiranje</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Dopuni nedostajuću naraciju (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Generiraj za pitanje</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Preslušaj uzorak</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Spremi postavke jezika</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Uredi izgovor ovog pitanja (riječi / cijeli tekst)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Trenutno pitanje i izgovor</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Vrati zadano</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Varijacija</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Manje = mirnije i ujednačenije; više = veće razlike među pokušajima. Zadano 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Tempo i dikcija</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Manje = sporiji, opušteniji tempo; više = brži i bliži tekstu. Zadano 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Izražajnost</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Više = živahnija, emotivnija intonacija. Zadano 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Stil glasa</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Kvaliteta zvuka</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Masteriraj na glasnoću igre (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Provjeri izgovor putem Whispera (najviše 4 pokušaja)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Uređaj</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: preskoči MIOpen kernele (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Procesor (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automatski (GPU ako je dostupan)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Putanja treninga</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Radna putanja treninga glasa (isječci, značajke, kontrolne točke)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Referentna datoteka</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Glasovni model</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Vlastiti WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Osvježi</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>Postavi AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>Testiraj GPU</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Prepoznati hardver: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Odaberi Python…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Python tumač iz tools/clone_venv ili tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>Mapa BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Odaberi mapu…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Odaberite mapu BuzzToolkit (koja sadrži buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>BuzzToolkit okruženje i hardver</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Glas voditelja — BuzzToolkit (Chatterbox / Trening / Izgovor)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Automatsko postavljanje ROCm-a putem setup_amd.ps1 dostupno je samo na Windowsu.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Skripta je završila bez stvaranja okruženja clone_venv_amd.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>Postavljanje AMD ROCm-a otkazano.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>powershell.exe nije pronađen.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>U mapi BuzzToolkit nedostaje tools/setup_amd.ps1.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>GPU test otkazan.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>Nije moguće pripremiti GPU test.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Treniranje glasa otkazano.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Nije moguće pokrenuti treniranje glasa.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Unesite naziv glasovnog modela.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Odaberite radnu mapu za treniranje glasa.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Odaberite mapu raspakiranog diska igre (koja sadrži PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Nije moguće pripremiti izvješće glasa.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Odaberite istrenirani glasovni model (s info.json) za generiranje izvješća.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Otkazano.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Nije moguće pripremiti test riječi.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit nije generirao sve snimke. Provjerite Python okruženje i zapisnike.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Nije moguće spremiti manifest za generiranje govora.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Odaberite istrenirani glasovni model ili referentnu WAV datoteku.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Nije moguće pripremiti datoteku izgovora.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Nije moguće pripremiti upit za izgovor.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>Nije moguće pripremiti pomoćnu skriptu BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>Nije pronađen ispravan Python tumač za BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Odaberite valjanu mapu BuzzToolkit (koja sadrži buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>Nije moguće pročitati odgovor iz BuzzToolkit.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Python naredba nije uspjela (kôd %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Nije moguće pokrenuti Python proces.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Nije odabran Python tumač.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Odaberi snimku voditelja</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Dopuni naraciju (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Generiranje glasa voditelja…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Nije moguće pripremiti lokalni zadatak glasa voditelja.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Uredi izgovor pitanja</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Zadani izgovor pitanja</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Postavljen prilagođeni tekst govora</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Pravila izgovora riječi: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Prilagođeni tekst govora · pravila riječi: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Glas voditelja…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Izgovor…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Glas voditelja (BuzzToolkit)…</translation>
         </message>
     </context>
 </TS>

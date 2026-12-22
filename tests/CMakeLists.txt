@@ -38,6 +38,11 @@ function(buzz_test name)
     add_test(NAME ${name} COMMAND ${target})
 endfunction()
 
+if(EXISTS "${root}/ps3recomp/include/ps3emu/host_controls.h" AND EXISTS "${root}/mods/classic-rounds/rounds.adpcm")
+    buzz_test(round-voice SOURCES round-voice-test.cpp INCLUDES "${root}/ps3recomp/include")
+    target_compile_definitions(round_voice_test PRIVATE CLASSIC_PATH="${root}/mods/classic-rounds")
+endif()
+
 buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sessions.cpp)
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)

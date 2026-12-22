@@ -22,7 +22,8 @@ from pathlib import Path
 PACK = 2048
 PES_PAYLOAD = PACK - 12 - 6        # pack header 12, PES header 6 -> 2030-byte PES
 WIDTH, HEIGHT = 640, 368
-MAX_PICTURE_FRAMES = 512 * 1024 * 1024 // (WIDTH * HEIGHT)
+PICTURE_TAIL_FRAMES = 5  # Sofdec reads ahead when displaying a still.
+MAX_PICTURE_FRAMES = 512 * 1024 * 1024 // (WIDTH * HEIGHT)  # Before read-ahead padding.
 DISPLAY_WIDTH, DISPLAY_HEIGHT = 640, 360   # 16:9 scene; stored video rows are 368
 TICKS_PER_FRAME = 3600             # 90 kHz / 25 fps
 MUX_RATE = 0x040F39                # units of 50 B/s, from the shipped sheets
@@ -154,6 +155,7 @@ def build_picture_sheet(template, images, name="pics004", quality=2):
         raise ValueError("invalid picture sheet template offsets")
     head_packs = bytearray(t[template_start:template_start + 3 * PACK])
     frames = encode_frames(images, quality)
+    frames.extend([frames[0]] * PICTURE_TAIL_FRAMES)
     n = len(frames)
     video, starts = _video_packs(frames, 3)
 

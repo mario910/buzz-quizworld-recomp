@@ -4,6 +4,18 @@
     <context>
         <name>BuzzImport</name>
         <message>
+            <source>Nie znaleziono arkusza obrazków odpowiedzi.</source>
+            <translation>Vastauskuvien kuva-arkkia ei löytynyt.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z kilkoma poprawnymi odpowiedziami.</source>
+            <translation>Tuotuja kysymyksiä, joissa on useita oikeita vastauksia: %1.</translation>
+        </message>
+        <message>
+            <source>Zaimportowano %1 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Tuotuja kuvavastauskysymyksiä: %1.</translation>
+        </message>
+        <message>
             <location filename="../src/buzz_import.cpp" />
             <source>Pominięte pytania (%1). Odpowiedzi obrazkowe: %2. Brak poprawnej odpowiedzi: %3. Liczba odpowiedzi poza zakresem 2–4: %4. Nie udało się utworzyć czterech różnych odpowiedzi: %5.</source>
             <translation>Ohitetut kysymykset (%1). Kuvavastaukset: %2. Ei oikeaa vastausta: %3. Vastausten määrä ei ole 2–4: %4. Neljää eri vastausta ei voitu muodostaa: %5.</translation>
@@ -200,6 +212,30 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>buzzpack-muoto ei tue useita oikeita vastauksia eikä kuvavastauksia. Luo sen sijaan .edat-paketti Studiossa.</translation>
+        </message>
+        <message>
+            <source>Lista poprawnych odpowiedzi musi zawierać correct_index.</source>
+            <translation>Oikeiden vastausten luettelon on sisällettävä correct_index.</translation>
+        </message>
+        <message>
+            <source>Przypisz cztery obrazki odpowiedzi.</source>
+            <translation>Valitse kaikki neljä vastauskuvaa.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach może mieć tylko jedną poprawną odpowiedź.</source>
+            <translation>Kuvavastauskysymyksellä on oltava täsmälleen yksi oikea vastaus.</translation>
+        </message>
+        <message>
+            <source>Pytanie z obrazkami w odpowiedziach nie może mieć własnego obrazka ani filmu.</source>
+            <translation>Kuvavastauskysymyksellä ei voi lisäksi olla omaa kuvaa tai videota.</translation>
+        </message>
+        <message>
+            <source>Wymagane są cztery obrazki odpowiedzi.</source>
+            <translation>Tarvitaan neljä vastauskuvaa.</translation>
+        </message>
+        <message>
             <source>Pytanie %1: niepoprawne pole also_in.</source>
             <translation>Kysymys %1: virheellinen also_in-kenttä.</translation>
         </message>
@@ -379,6 +415,18 @@
             <location filename="../src/document.cpp" />
             <source>Zmieniony plan rund wymaga paczki .edat. Zbuduj ją w Studio.</source>
             <translation>Muokattu kierrossuunnitelma vaatii .edat-paketin. Luo se Studiossa.</translation>
+        </message>
+        <message>
+            <source>Wybierz obraz.</source>
+            <translation>Valitse kuva.</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie tekstowe.</source>
+            <translation>Valitse tekstikysymys.</translation>
+        </message>
+        <message>
+            <source>Wpisz kraj lub miasto.</source>
+            <translation>Syötä maa tai kaupunki.</translation>
         </message>
     </context>
     <context>
@@ -712,6 +760,186 @@
     </context>
     <context>
         <name>Main</name>
+        <message>
+            <source>Zapisz PKG (RPCS3/PS3)</source>
+            <translation>Tallenna PKG (RPCS3/PS3)</translation>
+        </message>
+        <message>
+            <source>Plik klucza paczki (RPCS3/PS3)…</source>
+            <translation>Paketin avaintiedosto (RPCS3/PS3)…</translation>
+        </message>
+        <message>
+            <source>Wybierz 16-bajtowy plik klucza</source>
+            <translation>Valitse 16 tavun avaintiedosto</translation>
+        </message>
+        <message>
+            <source>Plik klucza musi mieć dokładnie 16 bajtów.</source>
+            <translation>Avaintiedoston on oltava täsmälleen 16 tavua.</translation>
+        </message>
+        <message>
+            <source>PKG dla RPCS3/PS3</source>
+            <translation>PKG RPCS3:lle ja PS3:lle</translation>
+        </message>
+        <message>
+            <source>Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.</source>
+            <translation>Vain PKG muunnetaan. Projektissa, EDAT-tiedostossa ja peliin asennetussa versiossa säilyvät modikierrokset.</translation>
+        </message>
+        <message>
+            <source>PKG może wymagać modów niedostępnych na PS3 i w RPCS3.</source>
+            <translation>PKG voi edellyttää modeja, joita ei ole saatavilla PS3:lle tai RPCS3:lle.</translation>
+        </message>
+        <message>
+            <source>Pytania z rund Classic Rounds: %1</source>
+            <translation>Classic Rounds -kysymyksiä: %1</translation>
+        </message>
+        <message>
+            <source>Zachowaj specjalne rundy w Recompie z modem Classic Rounds albo zamień je na pytania jednokrotnego wyboru dla Quiz World, PS3 i RPCS3. Pytania, których nie da się przekształcić, zostaną pominięte i uwzględnione w raporcie.</source>
+            <translation>Säilytä erikoiskierrokset Recompissa Classic Rounds -modilla tai muunna ne yhden oikean vastauksen kysymyksiksi Quiz Worldia, PS3:a ja RPCS3:a varten. Muuntamatta jäävät kysymykset ohitetaan ja niiden määrä näkyy raportissa.</translation>
+        </message>
+        <message>
+            <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
+            <translation>Projektissa on jo modia edellyttäviä kierroksia. Valinta koskee vain tuotavia kysymyksiä.</translation>
+        </message>
+        <message>
+            <source>Zachowaj rundy z modem</source>
+            <translation>Säilytä modikierrokset</translation>
+        </message>
+        <message>
+            <source>Konwertuj bez modów</source>
+            <translation>Muunna ilman modeja</translation>
+        </message>
+        <message>
+            <source>Studio zainstaluje Pythona i biblioteki. Wspólny model zajmuje %1 GB.</source>
+            <translation>Studio asentaa Pythonin ja kirjastot. Yhteinen malli vie %1 Gt.</translation>
+        </message>
+        <message>
+            <source>Szacunki dla Windows. Instalacja wymaga dodatkowego miejsca tymczasowego.</source>
+            <translation>Windows-arviot. Asennus vaatii tilapäisesti lisätilaa.</translation>
+        </message>
+        <message>
+            <source>Wolne miejsce na %1 · %2 GB</source>
+            <translation>Vapaana asemalla %1 · %2 Gt</translation>
+        </message>
+        <message>
+            <source>Użyj przy generowaniu</source>
+            <translation>Käytä luonnissa</translation>
+        </message>
+        <message>
+            <source>Nie wykryto obsługiwanego GPU. Wybierz CPU lub sprawdź sterownik.</source>
+            <translation>Tuettua GPU:ta ei löytynyt. Valitse CPU tai tarkista ajuri.</translation>
+        </message>
+        <message>
+            <source>Instalacja automatyczna wymaga Windows lub Linux x86-64.</source>
+            <translation>Automaattinen asennus vaatii Windowsin tai Linuxin (x86-64).</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono PACK0100 dla języka %1. Dodać próbkę głosu?</source>
+            <translation>Kielelle %1 ei löydy PACK0100-pakettia. Lisätäänkö ääninäyte?</translation>
+        </message>
+        <message>
+            <source>Zapowiedzi, muzyka i głosy pytań…</source>
+            <translation>Esittelyt, musiikki ja kysymysäänet…</translation>
+        </message>
+        <message>
+            <source>Wygeneruj teksty od nowa</source>
+            <translation>Luo tekstit uudelleen</translation>
+        </message>
+        <message>
+            <source>Teksty prowadzącego · %1</source>
+            <translation>Juontajan tekstit · %1</translation>
+        </message>
+        <message>
+            <source>Dokładny tekst nagrania</source>
+            <translation>Tarkka litterointi</translation>
+        </message>
+        <message>
+            <source>Próbka głosu</source>
+            <translation>Ääninäyte</translation>
+        </message>
+        <message>
+            <source>Studio poszuka głosu w PACK0100 dla języka %1.</source>
+            <translation>Studio etsii kielelle %1 ääntä PACK0100-paketista.</translation>
+        </message>
+        <message>
+            <source>Zapisano próbkę głosu.</source>
+            <translation>Ääninäyte tallennettu.</translation>
+        </message>
+        <message>
+            <source>OmniVoice gotowy.</source>
+            <translation>OmniVoice · Valmis.</translation>
+        </message>
+        <message>
+            <source>OmniVoice wymaga instalacji.</source>
+            <translation>OmniVoice · Vaatii asennuksen.</translation>
+        </message>
+        <message>
+            <source>Klasyczne rundy · </source>
+            <translation>Klassiset kierrokset · </translation>
+        </message>
+        <message>
+            <source>zainstalowany</source>
+            <translation>asennettu</translation>
+        </message>
+        <message>
+            <source>wyłączony</source>
+            <translation>pois käytöstä</translation>
+        </message>
+        <message>
+            <source>brak dodatku</source>
+            <translation>modi puuttuu</translation>
+        </message>
+        <message>
+            <source>wybierz runtime</source>
+            <translation>valitse peliympäristö</translation>
+        </message>
+        <message>
+            <source>Dyski i muzyka Quiz World są wbudowane.</source>
+            <translation>Quiz Worldin levyt ja musiikki sisältyvät peliin.</translation>
+        </message>
+        <message>
+            <source>Brakujące źródło klasycznych rund (ISO)</source>
+            <translation>Klassisten kierrosten puuttuva lähde (ISO)</translation>
+        </message>
+        <message>
+            <source>Eksportuj oryginalne multimedia klasycznych rund jako opcjonalny mod</source>
+            <translation>Vie klassisten kierrosten alkuperäinen media modina</translation>
+        </message>
+        <message>
+            <source>Korzystaj z opcjonalnych modów audio i wideo</source>
+            <translation>Käytä valinnaisia ääni- ja videomodeja</translation>
+        </message>
+        <message>
+            <source>Dodaj próbkę głosu dla języka %1…</source>
+            <translation>Lisää ääninäyte kielelle %1…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · wygeneruj tylko brakujące nagrania pytań</source>
+            <translation>OmniVoice · Luo vain puuttuvat kysymysäänet</translation>
+        </message>
+        <message>
+            <source>Teksty zapowiedzi…</source>
+            <translation>Esittelytekstit…</translation>
+        </message>
+        <message>
+            <source>OmniVoice · zapowiedzi w języku pytań</source>
+            <translation>OmniVoice · Esittelyt kysymysten kielellä</translation>
+        </message>
+        <message>
+            <source>Wbudowane zapowiedzi rund</source>
+            <translation>Sisäänrakennetut kierrosesittelyt</translation>
+        </message>
+        <message>
+            <source>Głosy i multimedia · %1 rund · %2 pytań bez nagrania</source>
+            <translation>Äänet ja media · %1 kierrosta · %2 kysymystä ilman ääntä</translation>
+        </message>
+        <message>
+            <source>Usuń obrazek</source>
+            <translation>Poista kuva</translation>
+        </message>
+        <message>
+            <source>Zaznacz wszystkie poprawne odpowiedzi</source>
+            <translation>Valitse kaikki oikeat vastaukset</translation>
+        </message>
         <message>
             <source>własne ustawienia</source>
             <translation>omat asetukset</translation>
@@ -1884,9 +2112,147 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
             <source>Odliczanie finałowe</source>
             <translation>Loppulaskenta</translation>
         </message>
+        <message>
+            <source>Kraj lub miasto</source>
+            <translation>Maa tai kaupunki</translation>
+        </message>
+        <message>
+            <source>Kategoria</source>
+            <translation>Luokka</translation>
+        </message>
+        <message>
+            <source>Import nagrań lektora</source>
+            <translation>Tuo kertojaklipit</translation>
+        </message>
+        <message>
+            <source>Import fragmentów muzycznych</source>
+            <translation>Tuo musiikkikatkelmat</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono folderu %1.</source>
+            <translation>Kansiota %1 ei löytynyt.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać %1.</source>
+            <translation>Tiedostoa %1 ei voi kirjoittaa.</translation>
+        </message>
+        <message>
+            <source>Dołączone klipy: %1
+Bez zmian: %2
+Pliki bez pasującego pytania: %3
+Język pytań: %4
+
+Import można cofnąć.</source>
+            <translation>Liitetyt klipit: %1
+Muuttumattomat: %2
+Tiedostot ilman vastaavaa kysymystä: %3
+Kysymysten kieli: %4
+
+Tuonnin voi kumota.</translation>
+        </message>
+        <message>
+            <source>W tym folderze nie ma plików audio pasujących do pytań projektu.</source>
+            <translation>Tässä kansiossa ei ole projektin kysymyksiin sopivia äänitiedostoja.</translation>
+        </message>
+        <message>
+            <source>Wyeksportowane klipy: %1
+Pytania bez klipu: %2
+Język pytań: %3
+
+Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych. Nagraj lub edytuj klipy, zachowaj ten identyfikator i zaimportuj folder z powrotem. Lista pytań: %4</source>
+            <translation>Viedyt klipit: %1
+Kysymykset ilman klippiä: %2
+Kysymysten kieli: %3
+
+Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänitä tai muokkaa klipit, säilytä tunniste ja tuo kansio takaisin. Kysymysluettelo: %4</translation>
+        </message>
+        <message>
+            <source>Brak pytań do eksportu.</source>
+            <translation>Vietäviä kysymyksiä ei ole.</translation>
+        </message>
+        <message>
+            <source>Nagrania lektora</source>
+            <translation>Kertojaklipit</translation>
+        </message>
+        <message>
+            <source>Fragmenty muzyczne</source>
+            <translation>Musiikkikatkelmat</translation>
+        </message>
+        <message>
+            <source>Zmień muzykę</source>
+            <translation>Vaihda musiikki</translation>
+        </message>
+        <message>
+            <source>Brak muzyki</source>
+            <translation>Ei musiikkia</translation>
+        </message>
+        <message>
+            <source>Importuj…</source>
+            <translation>Tuo…</translation>
+        </message>
+        <message>
+            <source>Wybierz muzykę</source>
+            <translation>Valitse musiikki</translation>
+        </message>
+        <message>
+            <source>Dodaj muzykę</source>
+            <translation>Lisää musiikki</translation>
+        </message>
+        <message>
+            <source>Eksportuj…</source>
+            <translation>Vie…</translation>
+        </message>
+        <message>
+            <source>Importuj fragmenty muzyczne…</source>
+            <translation>Tuo musiikkikatkelmat…</translation>
+        </message>
+        <message>
+            <source>Eksportuj fragmenty muzyczne…</source>
+            <translation>Vie musiikkikatkelmat…</translation>
+        </message>
+        <message>
+            <source>Importuj nagrania lektora…</source>
+            <translation>Tuo kertojaklipit…</translation>
+        </message>
+        <message>
+            <source>Eksportuj nagrania lektora…</source>
+            <translation>Vie kertojaklipit…</translation>
+        </message>
+        <message>
+            <source>Klipy lektora i muzyki</source>
+            <translation>Kertoja- ja musiikkiklipit</translation>
+        </message>
+        <message>
+            <source>Kategorie</source>
+            <translation>Kategoriat</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
+        <message>
+            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
+            <translation>Lisää luokkaan %1 finaalia varten kysymyksiä, joissa on yksi oikea vastaus eikä kuvia, videoita tai musiikkia.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
+            <translation>Tiedostoa %1 ei löytynyt Buzz! Quiz TV -pelikopiostasi.</translation>
+        </message>
+        <message>
+            <source>Paczka może zawierać najwyżej 85 pytań z obrazkami w odpowiedziach.</source>
+            <translation>Paketissa voi olla enintään 85 kuvavastauskysymystä.</translation>
+        </message>
+        <message>
+            <source>Pytania z obrazkami w odpowiedziach potrzebują skryptów rundy z Twojej kopii Buzz! Quiz TV. Wskaż obraz płyty, rozpakowaną płytę lub plik GAME/GLOBALSCRIPTS.PAK.</source>
+            <translation>Kuvavastaukset tarvitsevat kierroksen skriptit Buzz! Quiz TV -pelikopiostasi. Valitse levykuva, puretun levyn kansio tai GAME/GLOBALSCRIPTS.PAK.</translation>
+        </message>
+        <message>
+            <source>Tworzenie planszy obrazków odpowiedzi…</source>
+            <translation>Luodaan vastauskuvien kuva-arkkia…</translation>
+        </message>
+        <message>
+            <source>Wskazana kopia nie zawiera skryptów rundy Point Stealer z Buzz! Quiz TV.</source>
+            <translation>Valittu Buzz! Quiz TV -pelikopio ei sisällä Point Stealer -kierroksen skriptejä.</translation>
+        </message>
         <message>
             <source>Niepoprawna dodatkowa kategoria %1 / %2.</source>
             <translation>Virheellinen lisäluokka %1 / %2.</translation>
@@ -2397,6 +2763,10 @@ Projektit linkittävät mediatiedostoihin. Pakettien rakentaminen sovelluksessa 
     </context>
     <context>
         <name>PackDialogs</name>
+        <message>
+            <source>Skopiuj filmy i muzykę rund z Quiz TV (tylko do użytku lokalnego)</source>
+            <translation>Kopioi kierrosten videot ja musiikki Quiz TV:stä (vain paikalliseen käyttöön)</translation>
+        </message>
         <message>
             <location filename="../src/main_window.cpp" />
             <source>Sprawdzanie pytań…</source>
@@ -3325,6 +3695,14 @@ Rakennettu tiedosto: </translation>
     <context>
         <name>ImportWizard</name>
         <message>
+            <source>Bez nagrania pytania: %1. OmniVoice może uzupełnić brakujące głosy przy budowaniu.</source>
+            <translation>Äänettömät kysymykset (%1). OmniVoice voi lukea ne viennin aikana.</translation>
+        </message>
+        <message>
+            <source>Wbudowane rundy (%1). W kreatorze paczki możesz dodać zapowiedzi i muzykę.</source>
+            <translation>Sisäänrakennetut kierrokset (%1). Lisää esittelyt ja musiikki pakettia luodessasi.</translation>
+        </message>
+        <message>
             <location filename="../src/import_wizard.cpp" />
             <source>Pomiń i przejdź do edytora</source>
             <translation>Ohita ja siirry editoriin</translation>
@@ -4056,6 +4434,795 @@ Rakennettu tiedosto: </translation>
         <message>
             <source>Za mało wolnego miejsca na instalację środowiska.</source>
             <translation>Asennukselle ei ole riittävästi vapaata levytilaa.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HostVoice</name>
+        <message>
+            <source>Generowanie próbki…</source>
+            <translation>Luodaan näytettä…</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić syntezy mowy.</source>
+            <translation>Puhesynteesiä ei voitu käynnistää.</translation>
+        </message>
+        <message>
+            <source>Odsłuch wymowy</source>
+            <translation>Ääntämisen kuuntelu</translation>
+        </message>
+        <message>
+            <source>Gotowe.</source>
+            <translation>Valmis.</translation>
+        </message>
+        <message>
+            <source>Najpierw wybierz BuzzToolkit i model głosu w oknie Głos hosta (BuzzToolkit)…</source>
+            <translation>Valitse ensin BuzzToolkit ja äänimalli ikkunassa Juontajan ääni (BuzzToolkit)…</translation>
+        </message>
+        <message>
+            <source>Błędy w pliku języka: %1</source>
+            <translation>Kielitiedoston virheet: %1</translation>
+        </message>
+        <message>
+            <source>Niepasujące słowa (brak w treści pytania): %1</source>
+            <translation>Täsmäämättömät sanat (puuttuvat kysymyksestä): %1</translation>
+        </message>
+        <message>
+            <source>Tekst dla modelu (%1 · liczby: %2): %3</source>
+            <translation>Lopullinen malliteksti (%1 · luvut: %2): %3</translation>
+        </message>
+        <message>
+            <source>Po zamianach pytania: %1</source>
+            <translation>Kysymyksen korvausten jälkeen: %1</translation>
+        </message>
+        <message>
+            <source>Skonfiguruj folder BuzzToolkit w oknie Głos hosta (BuzzToolkit)…, aby zobaczyć podgląd wymowy.</source>
+            <translation>Määritä BuzzToolkit-kansio ikkunassa Juontajan ääni (BuzzToolkit)… ääntämisen esikatselua varten.</translation>
+        </message>
+        <message>
+            <source>Zapisz wymowę</source>
+            <translation>Tallenna ääntäminen</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj (BuzzToolkit)</source>
+            <translation>Kuuntele (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Lista słów języka…</source>
+            <translation>Kielen sanaluettelo…</translation>
+        </message>
+        <message>
+            <source>Odśwież podgląd</source>
+            <translation>Päivitä esikatselu</translation>
+        </message>
+        <message>
+            <source>Podgląd tekstu przekazywanego do głosu (%1):</source>
+            <translation>Äänimallille lähetettävän tekstin esikatselu (%1):</translation>
+        </message>
+        <message>
+            <source>Usuń zaznaczone</source>
+            <translation>Poista valitut</translation>
+        </message>
+        <message>
+            <source>+ Dodaj wiersz</source>
+            <translation>+ Lisää rivi</translation>
+        </message>
+        <message>
+            <source>Dodaj słowo z pytania</source>
+            <translation>Lisää sana kysymyksestä</translation>
+        </message>
+        <message>
+            <source>Wymawiaj jako (np. z akcentem)</source>
+            <translation>Äännä muodossa (esim. ääntämisohje)</translation>
+        </message>
+        <message>
+            <source>Słowo lub fraza</source>
+            <translation>Sana tai ilmaus</translation>
+        </message>
+        <message>
+            <source>Zamiany konkretnych słów dla tego pytania (słowo = wymawiaj jako):</source>
+            <translation>Sanakohtaiset korvaukset tälle kysymykselle (sana = äännä muodossa):</translation>
+        </message>
+        <message>
+            <source>Wstaw pauzę</source>
+            <translation>Lisää tauko</translation>
+        </message>
+        <message>
+            <source>%1 s</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>Pauza w miejscu kursora (tylko głos hosta):</source>
+            <translation>Tauko kohdistimen kohdalle (vain juontajan ääni):</translation>
+        </message>
+        <message>
+            <source>Pozostaw puste, aby czytać treść pytania z zamianą słów poniżej</source>
+            <translation>Jätä tyhjäksi lukeaksesi kysymyksen alla olevilla sanakorvauksilla</translation>
+        </message>
+        <message>
+            <source>Czytaj całe pytanie jako (opcjonalnie):</source>
+            <translation>Lue koko kysymys muodossa (valinnainen):</translation>
+        </message>
+        <message>
+            <source>(Brak treści pytania)</source>
+            <translation>(Tyhjä kysymysteksti)</translation>
+        </message>
+        <message>
+            <source>Treść pytania:</source>
+            <translation>Kysymyksen teksti:</translation>
+        </message>
+        <message>
+            <source>Wymowa pytania — BuzzToolkit</source>
+            <translation>Kysymyksen ääntäminen — BuzzToolkit</translation>
+        </message>
+        <message>
+            <source>Anulowanie bieżącego zadania…</source>
+            <translation>Peruutetaan nykyistä tehtävää…</translation>
+        </message>
+        <message>
+            <source>Otwórz plik</source>
+            <translation>Avaa tiedosto</translation>
+        </message>
+        <message>
+            <source>Testuj zaznaczone słowo</source>
+            <translation>Testaa valittua sanaa</translation>
+        </message>
+        <message>
+            <source>Raport głosu — VOICE_REPORT.txt</source>
+            <translation>Ääniraportti — VOICE_REPORT.txt</translation>
+        </message>
+        <message>
+            <source>Raport zapisany: %1</source>
+            <translation>Raportti tallennettu: %1</translation>
+        </message>
+        <message>
+            <source>Generowanie raportu głosu…</source>
+            <translation>Luodaan ääniraporttia…</translation>
+        </message>
+        <message>
+            <source>Trening przerwany błędem — sprawdź log.</source>
+            <translation>Koulutus keskeytyi virheeseen — tarkista loki.</translation>
+        </message>
+        <message>
+            <source>Trening zatrzymany (postęp zapisany na dysku).</source>
+            <translation>Koulutus pysäytetty (edistyminen tallennettu levylle).</translation>
+        </message>
+        <message>
+            <source>Trening zakończony. Model zapisano w: %1</source>
+            <translation>Koulutus valmis. Malli tallennettu kohteeseen: %1</translation>
+        </message>
+        <message>
+            <source>Podgląd treningu gotowy — sprawdź log i folder preview/samples.</source>
+            <translation>Esikatselukoulutus valmis — tarkista loki ja kansio preview/samples.</translation>
+        </message>
+        <message>
+            <source>Trwa trening głosu hosta (można przerwać i wznowić później)…</source>
+            <translation>Koulutetaan juontajan ääntä (voit keskeyttää ja jatkaa myöhemmin)…</translation>
+        </message>
+        <message>
+            <source>Trwa krótki trening podglądowy…</source>
+            <translation>Suoritetaan lyhyttä esikatselukoulutusta…</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm nie powiodła się — sprawdź log.</source>
+            <translation>AMD ROCm -asennus epäonnistui — tarkista loki.</translation>
+        </message>
+        <message>
+            <source>Środowisko AMD ROCm jest gotowe (%1).</source>
+            <translation>AMD ROCm -ympäristö on valmis (%1).</translation>
+        </message>
+        <message>
+            <source>Konfigurowanie AMD ROCm (clone_venv_amd)…</source>
+            <translation>Määritetään AMD ROCm -ympäristöä (clone_venv_amd)…</translation>
+        </message>
+        <message>
+            <source>Uruchomić tools\setup_amd.ps1 z BuzzToolkit, aby utworzyć środowisko clone_venv_amd z PyTorch ROCm 7.2.1?
+
+Wymagania: Python 3.12 (z launcherem py) oraz sterownik AMD Adrenalin 26.2.2+.</source>
+            <translation>Suoritetaanko BuzzToolkitin tools\setup_amd.ps1 luodaksesi ympäristön clone_venv_amd (PyTorch ROCm 7.2.1)?
+
+Vaatimukset: Python 3.12 (py-käynnistimellä) ja AMD Adrenalin -ajuri 26.2.2+.</translation>
+        </message>
+        <message>
+            <source>Konfiguracja AMD ROCm</source>
+            <translation>AMD ROCm -asennus</translation>
+        </message>
+        <message>
+            <source>Test GPU nie powiódł się — użyj CPU lub sprawdź sterownik.</source>
+            <translation>GPU-testi epäonnistui — käytä suoritinta tai tarkista ajuri.</translation>
+        </message>
+        <message>
+            <source>Test GPU zakończony pomyślnie.</source>
+            <translation>GPU-testi onnistui.</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie GPU (voice_trainer.gpu_check)…</source>
+            <translation>Tarkistetaan GPU:ta (voice_trainer.gpu_check)…</translation>
+        </message>
+        <message>
+            <source>Zamknij</source>
+            <translation>Sulje</translation>
+        </message>
+        <message>
+            <source>Użyj tej próby</source>
+            <translation>Käytä tätä ottoa</translation>
+        </message>
+        <message>
+            <source>Rozpoznano: %1</source>
+            <translation>Tunnistettu: %1</translation>
+        </message>
+        <message>
+            <source>Próba %1</source>
+            <translation>Otto %1</translation>
+        </message>
+        <message>
+            <source>Próba %1 (w użyciu)</source>
+            <translation>Otto %1 (käytössä)</translation>
+        </message>
+        <message>
+            <source>Wygenerowano %1 prób. Odsłuchaj każdą i wybierz tę, której chcesz użyć.</source>
+            <translation>Luotiin %1 ottoa. Kuuntele jokainen ja valitse käytettävä.</translation>
+        </message>
+        <message>
+            <source>Zapisane nagrania: %1 z %2.</source>
+            <translation>Tallennettu %1 / %2 äänitystä.</translation>
+        </message>
+        <message>
+            <source>Anulowano. Zapisane nagrania: %1 z %2.</source>
+            <translation>Peruutettu. Tallennettu %1 / %2 äänitystä.</translation>
+        </message>
+        <message>
+            <source>Podgląd wymowy zaktualizowany.</source>
+            <translation>Ääntämisen esikatselu päivitetty.</translation>
+        </message>
+        <message>
+            <source>Gotowe: wygenerowano %1 prób(y), prawdziwych klipów: %2.</source>
+            <translation>Valmis: luotu %1 ottoa, aitoja leikkeitä: %2.</translation>
+        </message>
+        <message>
+            <source>Prawdziwy host %1: %2</source>
+            <translation>Aito juontaja %1: %2</translation>
+        </message>
+        <message>
+            <source>Próba %1: %2</source>
+            <translation>Otto %1: %2</translation>
+        </message>
+        <message>
+            <source>Błędy listy: %1</source>
+            <translation>Luettelovirheet: %1</translation>
+        </message>
+        <message>
+            <source>Do modelu (%1): %2</source>
+            <translation>Mallille (%1): %2</translation>
+        </message>
+        <message>
+            <source>Generowanie prób wymowy słowa…</source>
+            <translation>Luodaan sanan ääntämisottoja…</translation>
+        </message>
+        <message>
+            <source>Sprawdzanie zapisu wymowy…</source>
+            <translation>Tarkistetaan ääntämisasua…</translation>
+        </message>
+        <message>
+            <source>Zapisano listę wymowy języka.</source>
+            <translation>Kielen ääntämislista tallennettu.</translation>
+        </message>
+        <message>
+            <source>Zapisano: %1 · wpisy: %2 · liczby: %3</source>
+            <translation>Tallennettu: %1 · merkinnät: %2 · luvut: %3</translation>
+        </message>
+        <message>
+            <source>Zapisano ustawienia głosu hosta dla języka %1.</source>
+            <translation>Juontajaäänen asetukset tallennettu kielelle %1.</translation>
+        </message>
+        <message>
+            <source>Paczki Buzz (*.dat *.pak);;Wszystkie pliki (*.*)</source>
+            <translation>Buzz-paketit (*.dat *.pak);;Kaikki tiedostot (*.*)</translation>
+        </message>
+        <message>
+            <source>Wybierz odszyfrowane paczki DLC</source>
+            <translation>Valitse puretut DLC-paketit</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry</source>
+            <translation>Valitse puretun pelilevyn kansio</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu hosta</source>
+            <translation>Valitse koulutuksen työkansio</translation>
+        </message>
+        <message>
+            <source>Wybierz nagranie referencyjne WAV</source>
+            <translation>Valitse referenssi-WAV-äänitys</translation>
+        </message>
+        <message>
+            <source>Wybierz interpreter Python (clone_venv / clone_venv_amd)</source>
+            <translation>Valitse Python-tulkki (clone_venv / clone_venv_amd)</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit</source>
+            <translation>Valitse BuzzToolkit-kansio</translation>
+        </message>
+        <message>
+            <source>Gotowe. Znaleziono modeli/próbek: %1.</source>
+            <translation>Valmis. Löydetty %1 mallia/näytettä.</translation>
+        </message>
+        <message>
+            <source>Brak wytrenowanych modeli dla języka %1 — możesz wytrenować model w zakładce Trening głosu.</source>
+            <translation>Ei koulutettuja malleja kielelle %1 — voit kouluttaa mallin Äänen koulutus -välilehdellä.</translation>
+        </message>
+        <message>
+            <source>Własny WAV: %1</source>
+            <translation>Oma WAV: %1</translation>
+        </message>
+        <message>
+            <source> (tylko próbka)</source>
+            <translation> (vain näyte)</translation>
+        </message>
+        <message>
+            <source> (wytrenowany)</source>
+            <translation> (koulutettu)</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit (np. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</source>
+            <translation>Valitse BuzzToolkit-kansio (esim. BuzzToolkit-0.1.6-beta.3\BuzzToolkit).</translation>
+        </message>
+        <message>
+            <source>Błędy składni: %1</source>
+            <translation>Syntaksivirheet: %1</translation>
+        </message>
+        <message>
+            <source>%1 · wpisy: %2 · liczby: %3</source>
+            <translation>%1 · merkinnät: %2 · luvut: %3</translation>
+        </message>
+        <message>
+            <source>Wskaż folder BuzzToolkit, aby edytować listę wymowy.</source>
+            <translation>Valitse BuzzToolkit-kansio ääntämislistan muokkaamiseksi.</translation>
+        </message>
+        <message>
+            <source>Do głosu (%1 · liczby: %2): %3</source>
+            <translation>Äänimallille (%1 · luvut: %2): %3</translation>
+        </message>
+        <message>
+            <source>(brak)</source>
+            <translation>(ei mitään)</translation>
+        </message>
+        <message>
+            <source>Pytanie: %1
+Zastąpienie pełnego tekstu: %2 · Reguły słów: %3</source>
+            <translation>Kysymys: %1
+Koko tekstin korvaus: %2 · Sanasäännöt: %3</translation>
+        </message>
+        <message>
+            <source>Wybierz pytanie w edytorze, aby zobaczyć tekst wymowy.</source>
+            <translation>Valitse kysymys editorista nähdäksesi sen puhutun tekstin.</translation>
+        </message>
+        <message>
+            <source>Trening głosu (voice_trainer)</source>
+            <translation>Äänen koulutus (voice_trainer)</translation>
+        </message>
+        <message>
+            <source>Logi treningu głosu, testu GPU i konfiguracji AMD ROCm pojawią się tutaj…</source>
+            <translation>Äänikoulutuksen, GPU-testin ja AMD ROCm -asennuksen lokit näkyvät täällä…</translation>
+        </message>
+        <message>
+            <source>Raport głosu (VOICE_REPORT)…</source>
+            <translation>Ääniraportti (VOICE_REPORT)…</translation>
+        </message>
+        <message>
+            <source>Rozpocznij trening głosu</source>
+            <translation>Aloita äänikoulutus</translation>
+        </message>
+        <message>
+            <source>Trenuj dykcję od nowa (--retrain-t3)</source>
+            <translation>Kouluta artikulaatio uudelleen alusta (--retrain-t3)</translation>
+        </message>
+        <message>
+            <source>Trenuj głos od nowa (--retrain-s3gen)</source>
+            <translation>Kouluta ääni uudelleen alusta (--retrain-s3gen)</translation>
+        </message>
+        <message>
+            <source>Przelicz tylko tekst po zmianie listy wymowy (--retext)</source>
+            <translation>Laske vain teksti uudelleen ääntämislistan muokkauksen jälkeen (--retext)</translation>
+        </message>
+        <message>
+            <source>Paczki DLC (--pack)</source>
+            <translation>DLC-paketit (--pack)</translation>
+        </message>
+        <message>
+            <source>Usuń</source>
+            <translation>Poista</translation>
+        </message>
+        <message>
+            <source>Dodaj DLC .DAT/.PAK…</source>
+            <translation>Lisää DLC .DAT/.PAK…</translation>
+        </message>
+        <message>
+            <source>Nazwa modelu i tryb</source>
+            <translation>Mallin nimi ja tila</translation>
+        </message>
+        <message>
+            <source>Najlepszy (4000 głos + 1000 dykcja)</source>
+            <translation>Paras (4000 ääni + 1000 artikulaatio)</translation>
+        </message>
+        <message>
+            <source>Standardowy (1500 głos + 500 dykcja)</source>
+            <translation>Vakio (1500 ääni + 500 artikulaatio)</translation>
+        </message>
+        <message>
+            <source>Podgląd (~500 klipów + szacowany czas)</source>
+            <translation>Esikatselu (~500 leikettä + aika-arvio)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu (--work)</source>
+            <translation>Työkansio (--work)</translation>
+        </message>
+        <message>
+            <source>Płyta gry (--disc)</source>
+            <translation>Pelilevy (--disc)</translation>
+        </message>
+        <message>
+            <source>Wybierz płytę…</source>
+            <translation>Valitse levy…</translation>
+        </message>
+        <message>
+            <source>Folder rozpakowanej płyty PS3 (zawierający PS3_GAME)</source>
+            <translation>Puretun PS3-pelilevyn kansio (jossa on PS3_GAME)</translation>
+        </message>
+        <message>
+            <source>Wymowa i test słów</source>
+            <translation>Ääntäminen ja sanatesti</translation>
+        </message>
+        <message>
+            <source>Otwórz folder wyników</source>
+            <translation>Avaa tuloskansio</translation>
+        </message>
+        <message>
+            <source>Odtwórz zaznaczone</source>
+            <translation>Toista valittu</translation>
+        </message>
+        <message>
+            <source>Wymów (3 próby)</source>
+            <translation>Äännä (3 ottoa)</translation>
+        </message>
+        <message>
+            <source>Pokaż prawdziwe klipy hosta</source>
+            <translation>Sisällytä aidot juontajaleikkeet</translation>
+        </message>
+        <message>
+            <source>Pokaż zapis</source>
+            <translation>Näytä kirjoitusasu</translation>
+        </message>
+        <message>
+            <source>Wpisz słowo, liczbę lub frazę do przetestowania…</source>
+            <translation>Kirjoita testattava sana, luku tai ilmaus…</translation>
+        </message>
+        <message>
+            <source>Test konkretnego słowa lub frazy (voice_trainer.say)</source>
+            <translation>Testaa yksittäistä sanaa tai ilmausta (voice_trainer.say)</translation>
+        </message>
+        <message>
+            <source>Otwórz w edytorze…</source>
+            <translation>Avaa ulkoisessa editorissa…</translation>
+        </message>
+        <message>
+            <source>Zapisz listę</source>
+            <translation>Tallenna luettelo</translation>
+        </message>
+        <message>
+            <source>Głos i generowanie</source>
+            <translation>Ääni ja luonti</translation>
+        </message>
+        <message>
+            <source>Uzupełnij brakującego lektora (%1)</source>
+            <translation>Täytä puuttuva kerronta (%1)</translation>
+        </message>
+        <message>
+            <source>Generuj dla pytania</source>
+            <translation>Luo kysymykselle</translation>
+        </message>
+        <message>
+            <source>Odsłuchaj próbkę</source>
+            <translation>Esikuuntele ääni</translation>
+        </message>
+        <message>
+            <source>Zapisz ustawienia języka</source>
+            <translation>Tallenna kielen asetukset</translation>
+        </message>
+        <message>
+            <source>Edytuj wymowę tego pytania (słowa / pełny tekst)…</source>
+            <translation>Muokkaa tämän kysymyksen ääntämistä (sanat / koko teksti)…</translation>
+        </message>
+        <message>
+            <source>Aktywne pytanie i wymowa pytania</source>
+            <translation>Nykyinen kysymys ja ääntäminen</translation>
+        </message>
+        <message>
+            <source>Przywróć domyślne</source>
+            <translation>Palauta oletukset</translation>
+        </message>
+        <message>
+            <source>Zmienność</source>
+            <translation>Vaihtelu</translation>
+        </message>
+        <message>
+            <source>Mniej = spokojniej i powtarzalnie; więcej = większe różnice między próbami. Domyślnie 0,80.</source>
+            <translation>Vähemmän = rauhallisempi ja tasaisempi; enemmän = enemmän eroja ottojen välillä. Oletus 0,80.</translation>
+        </message>
+        <message>
+            <source>Tempo i dykcja</source>
+            <translation>Tahti ja ääntäminen</translation>
+        </message>
+        <message>
+            <source>Mniej = wolniejsze, swobodniejsze tempo; więcej = szybsze i ściślej według tekstu. Domyślnie 0,50.</source>
+            <translation>Vähemmän = hitaampi, rennompi tahti; enemmän = nopeampi ja lähempänä tekstiä. Oletus 0,50.</translation>
+        </message>
+        <message>
+            <source>Ekspresja</source>
+            <translation>Ilmeikkyys</translation>
+        </message>
+        <message>
+            <source>Więcej = żywsza, bardziej emocjonalna intonacja. Domyślnie 0,50.</source>
+            <translation>Enemmän = eloisampi, tunteikkaampi intonaatio. Oletus 0,50.</translation>
+        </message>
+        <message>
+            <source>Styl głosu</source>
+            <translation>Äänen tyyli</translation>
+        </message>
+        <message>
+            <source>Jakość dźwięku</source>
+            <translation>Äänenlaatu</translation>
+        </message>
+        <message>
+            <source>Masteruj do poziomu gry (-13.5 LUFS, 48 kHz)</source>
+            <translation>Masteroi pelin äänenvoimakkuuteen (-13.5 LUFS, 48 kHz)</translation>
+        </message>
+        <message>
+            <source>Weryfikuj wymowę przez Whisper (maks. 4 próby)</source>
+            <translation>Varmista ääntäminen Whisperillä (enintään 4 ottoa)</translation>
+        </message>
+        <message>
+            <source>Urządzenie</source>
+            <translation>Laite</translation>
+        </message>
+        <message>
+            <source>AMD: pomiń kernele MIOpen (--no-miopen)</source>
+            <translation>AMD: ohita MIOpen-ytimet (--no-miopen)</translation>
+        </message>
+        <message>
+            <source>Procesor (CPU)</source>
+            <translation>Suoritin (CPU)</translation>
+        </message>
+        <message>
+            <source>GPU (CUDA / AMD ROCm)</source>
+            <translation>GPU (CUDA / AMD ROCm)</translation>
+        </message>
+        <message>
+            <source>Automatycznie (GPU jeśli dostępne)</source>
+            <translation>Automaattinen (GPU jos saatavilla)</translation>
+        </message>
+        <message>
+            <source>Ścieżka treningu hosta</source>
+            <translation>Koulutuspolku</translation>
+        </message>
+        <message>
+            <source>Ścieżka robocza treningu głosu hosta (klipy, cechy, checkpointy)</source>
+            <translation>Äänikoulutuksen työkansio (leikkeet, piirteet, tarkistuspisteet)</translation>
+        </message>
+        <message>
+            <source>Plik referencyjny</source>
+            <translation>Referenssitiedosto</translation>
+        </message>
+        <message>
+            <source>Model głosu</source>
+            <translation>Äänimalli</translation>
+        </message>
+        <message>
+            <source>Własny WAV…</source>
+            <translation>Oma WAV…</translation>
+        </message>
+        <message>
+            <source>Odśwież</source>
+            <translation>Päivitä</translation>
+        </message>
+        <message>
+            <source>Konfiguruj AMD ROCm…</source>
+            <translation>Määritä AMD ROCm…</translation>
+        </message>
+        <message>
+            <source>Testuj GPU</source>
+            <translation>Testaa GPU</translation>
+        </message>
+        <message>
+            <source>Wykryto sprzęt: %1</source>
+            <translation>Havaittu laitteisto: %1</translation>
+        </message>
+        <message>
+            <source>Wybierz Python…</source>
+            <translation>Valitse Python…</translation>
+        </message>
+        <message>
+            <source>Interpreter Python z tools/clone_venv lub tools/clone_venv_amd</source>
+            <translation>Python-tulkki kansiosta tools/clone_venv tai tools/clone_venv_amd</translation>
+        </message>
+        <message>
+            <source>Folder BuzzToolkit</source>
+            <translation>BuzzToolkit-kansio</translation>
+        </message>
+        <message>
+            <source>Wybierz folder…</source>
+            <translation>Valitse kansio…</translation>
+        </message>
+        <message>
+            <source>Wybierz folder BuzzToolkit (zawierający buzz_voice.py)</source>
+            <translation>Valitse BuzzToolkit-kansio (jossa on buzz_voice.py)</translation>
+        </message>
+        <message>
+            <source>Środowisko BuzzToolkit i sprzęt</source>
+            <translation>BuzzToolkit-ympäristö ja laitteisto</translation>
+        </message>
+        <message>
+            <source>Głos hosta — BuzzToolkit (Chatterbox / Trening / Wymowa)</source>
+            <translation>Juontajan ääni — BuzzToolkit (Chatterbox / Koulutus / Ääntäminen)</translation>
+        </message>
+        <message>
+            <source>Automatyczna konfiguracja ROCm przez setup_amd.ps1 jest dostępna w systemie Windows.</source>
+            <translation>Automaattinen ROCm-asennus setup_amd.ps1-skriptillä on käytettävissä vain Windowsissa.</translation>
+        </message>
+        <message>
+            <source>Skrypt zakończył się bez utworzenia środowiska clone_venv_amd.</source>
+            <translation>Skripti päättyi luomatta ympäristöä clone_venv_amd.</translation>
+        </message>
+        <message>
+            <source>Anulowano konfigurację AMD ROCm.</source>
+            <translation>AMD ROCm -asennus peruutettu.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono powershell.exe.</source>
+            <translation>powershell.exe-tiedostoa ei löytynyt.</translation>
+        </message>
+        <message>
+            <source>W folderze BuzzToolkit brakuje skryptu tools/setup_amd.ps1.</source>
+            <translation>BuzzToolkit-kansiosta puuttuu tools/setup_amd.ps1.</translation>
+        </message>
+        <message>
+            <source>Anulowano test GPU.</source>
+            <translation>GPU-testi peruutettu.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu GPU.</source>
+            <translation>GPU-testiä ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Anulowano trening głosu.</source>
+            <translation>Äänikoulutus peruutettu.</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić treningu głosu.</source>
+            <translation>Äänikoulutusta ei voitu käynnistää.</translation>
+        </message>
+        <message>
+            <source>Podaj nazwę modelu głosu.</source>
+            <translation>Anna äänimallille nimi.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder roboczy treningu głosu.</source>
+            <translation>Valitse äänikoulutuksen työkansio.</translation>
+        </message>
+        <message>
+            <source>Wybierz folder rozpakowanej płyty gry (zawierający PS3_GAME).</source>
+            <translation>Valitse puretun pelilevyn kansio (jossa on PS3_GAME).</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować raportu głosu.</source>
+            <translation>Ääniraporttia ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu (z plikiem info.json), aby wygenerować raport.</source>
+            <translation>Valitse koulutettu äänimalli (jossa on info.json) raportin luomiseksi.</translation>
+        </message>
+        <message>
+            <source>Anulowano.</source>
+            <translation>Peruutettu.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować testu słowa.</source>
+            <translation>Sanatestiä ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>BuzzToolkit nie wygenerował wszystkich nagrań. Sprawdź środowisko Python i logi.</source>
+            <translation>BuzzToolkit ei luonut kaikkia äänityksiä. Tarkista Python-ympäristö ja lokit.</translation>
+        </message>
+        <message>
+            <source>Nie można zapisać manifestu generowania mowy.</source>
+            <translation>Puheenluonnin luettelotiedostoa ei voitu tallentaa.</translation>
+        </message>
+        <message>
+            <source>Wybierz wytrenowany model głosu lub plik referencyjny WAV.</source>
+            <translation>Valitse koulutettu äänimalli tai referenssi-WAV-tiedosto.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować pliku wymowy.</source>
+            <translation>Ääntämistiedostoa ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować zapytania wymowy.</source>
+            <translation>Ääntämispyyntöä ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować skryptu pomocniczego BuzzToolkit.</source>
+            <translation>BuzzToolkit-apuskriptiä ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Nie znaleziono działającego interpretera Python dla BuzzToolkit.</source>
+            <translation>BuzzToolkitille ei löytynyt toimivaa Python-tulkkia.</translation>
+        </message>
+        <message>
+            <source>Wybierz poprawny folder BuzzToolkit (zawierający plik buzz_voice.py).</source>
+            <translation>Valitse kelvollinen BuzzToolkit-kansio (jossa on buzz_voice.py).</translation>
+        </message>
+        <message>
+            <source>Nie udało się odczytać odpowiedzi z BuzzToolkit.</source>
+            <translation>BuzzToolkitin vastausta ei voitu lukea.</translation>
+        </message>
+        <message>
+            <source>Polecenie Python zakończyło się błędem (kod %1).</source>
+            <translation>Python-komento epäonnistui (koodi %1).</translation>
+        </message>
+        <message>
+            <source>Nie można uruchomić procesu Python.</source>
+            <translation>Python-prosessia ei voitu käynnistää.</translation>
+        </message>
+        <message>
+            <source>Nie wybrano interpretera Python.</source>
+            <translation>Python-tulkkia ei ole valittu.</translation>
+        </message>
+        <message>
+            <source>Wybierz próbę lektora</source>
+            <translation>Valitse juontajan otto</translation>
+        </message>
+        <message>
+            <source>Uzupełnij lektora (BuzzToolkit)</source>
+            <translation>Täytä kerronta (BuzzToolkit)</translation>
+        </message>
+        <message>
+            <source>Generowanie nagrania głosem hosta…</source>
+            <translation>Luodaan juontajan ääntä…</translation>
+        </message>
+        <message>
+            <source>Nie można przygotować lokalnego zadania głosu hosta.</source>
+            <translation>Paikallista juontajaäänityötä ei voitu valmistella.</translation>
+        </message>
+        <message>
+            <source>Edycja wymowy pytania</source>
+            <translation>Muokkaa kysymyksen ääntämistä</translation>
+        </message>
+        <message>
+            <source>Domyślna wymowa pytania</source>
+            <translation>Kysymyksen oletusääntäminen</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora ustawiony</source>
+            <translation>Mukautettu puheteksti asetettu</translation>
+        </message>
+        <message>
+            <source>Reguły wymowy słów: %1</source>
+            <translation>Sanojen ääntämissäännöt: %1</translation>
+        </message>
+        <message>
+            <source>Własny tekst lektora · reguły słów: %1</source>
+            <translation>Mukautettu puheteksti · sanasäännöt: %1</translation>
+        </message>
+        <message>
+            <source>Głos hosta…</source>
+            <translation>Juontajan ääni…</translation>
+        </message>
+        <message>
+            <source>Wymowa…</source>
+            <translation>Ääntäminen…</translation>
+        </message>
+        <message>
+            <source>Głos hosta (BuzzToolkit)…</source>
+            <translation>Juontajan ääni (BuzzToolkit)…</translation>
         </message>
     </context>
 </TS>

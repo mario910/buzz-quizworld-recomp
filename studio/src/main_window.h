@@ -15,7 +15,7 @@ class QListWidget;
 class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
-class QRadioButton;
+class QCheckBox;
 class QStackedWidget;
 class ImportWizard;
 class Localization;
@@ -32,10 +32,15 @@ enum class UpscaleScope;
 class MainWindow final : public QMainWindow {
     Q_OBJECT
   public:
+    void openMods();
     MainWindow(StudioController &studio, Localization &localization, QWidget *parent = nullptr);
     // Pushes unsaved edits of the open question (text fields) to the controller.
     Q_INVOKABLE void commitEdits();
     Q_INVOKABLE void openBuild();
+    // Mod host-voice: BuzzToolkit host voice (tab 1: pronunciation) and the open question's pronunciation.
+    Q_INVOKABLE void openHostVoice(int initialTab = 0);
+    Q_INVOKABLE void openQuestionPronounce();
+    Q_INVOKABLE void openExportDialog();
     Q_INVOKABLE void openTts();
     void openOmniVoice();
     Q_INVOKABLE void openProjectLanguages();
@@ -51,7 +56,12 @@ class MainWindow final : public QMainWindow {
     bool eventFilter(QObject *watched, QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
 
+    QPushButton *speechExport = nullptr, *musicAdd = nullptr, *musicExport = nullptr, *musicRemove = nullptr;
   private:
+    QDialog *modsDialog(QWidget *parent, const QString &runtime);
+
+    bool advancedStudio = false;
+    void editRounds(bool beforeBuild);
     class QVBoxLayout *alsoInList = nullptr;
     StudioController &studio;
     Localization &i18n;
@@ -78,16 +88,20 @@ class MainWindow final : public QMainWindow {
     QPushButton *languageButton = nullptr, *clearButton = nullptr, *undoButton = nullptr, *redoButton = nullptr,
                 *imageRemove = nullptr, *speechPlay = nullptr, *speechRemove = nullptr, *videoPlay = nullptr,
                 *videoRemove = nullptr, *musicPlay = nullptr, *overlayCancel = nullptr,
-                *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
+                *mediaSetupButton = nullptr, *buildButton = nullptr, *imageButton = nullptr, *decodeMediaButton = nullptr,
                 *importWarningsButton = nullptr, *recoverMediaButton = nullptr;
     QList<QPushButton *> filterButtons, tabButtons, busyDisabled;
     QListWidget *categories = nullptr;
     QListView *questionList = nullptr;
     QLineEdit *search = nullptr;
     QList<QLineEdit *> answerEdits;
-    QList<QRadioButton *> correctButtons;
+    QList<QCheckBox *> correctButtons;
+    QList<QPushButton *> answerPictures, removeAnswerPictures;
+    QLabel *answerHint = nullptr;
     QList<QFrame *> answerRows;
     QPlainTextEdit *questionText = nullptr;
+    QComboBox *roundCombo = nullptr;
+    QLineEdit *factExplanation = nullptr;
     QComboBox *subjectCombo = nullptr, *difficultyCombo = nullptr, *subCombo = nullptr;
     QStackedWidget *pages = nullptr, *editorPages = nullptr;
     QWidget *preview = nullptr, *emptyState = nullptr;
@@ -101,6 +115,8 @@ class MainWindow final : public QMainWindow {
     QPushButton *mediaUpscaleButton = nullptr;
 
     void buildUi();
+    QWidget *voiceTools = nullptr;
+    QLabel *pronounceSummary = nullptr;
     QWidget *buildHeader();
     QWidget *buildSidebar();
     QWidget *buildList();
@@ -140,6 +156,10 @@ class MainWindow final : public QMainWindow {
     void confirmDelete();
     void showAbout();
     void recoverSourceMedia();
+    // Mod refined-media: narration (music = false) or music clips as a folder, or the open question's clip.
+    void exportClips(bool music);
+    void importClips(bool music);
+    void exportCurrentClip(bool music);
     void openMediaUpscale(studio::UpscaleScope scope, const QString &language, QWidget *parent);
     void refreshUpscaleHint();
     void previewMedia(const char *field, const QString &title, bool video = false);

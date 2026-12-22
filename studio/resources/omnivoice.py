@@ -66,7 +66,15 @@ def main():
 
     manifest = Path(sys.argv[1])
     request = json.loads(manifest.read_text(encoding="utf-8"))
-    device = usable_gpu(torch) or "cpu"
+    backend = request.get("backend")
+    if backend == "cpu":
+        device = "cpu"
+    elif backend in ("cuda", "rocm"):
+        device = usable_gpu(torch)
+        if device is None:
+            raise RuntimeError(f"No usable {backend} GPU. Switch to CPU in Question Studio.")
+    else:
+        device = usable_gpu(torch) or "cpu"
     dtype = torch.float16 if device.startswith("cuda:") else torch.float32
     model = OmniVoice.from_pretrained(model_path(), device_map=device, dtype=dtype)
     with torch.inference_mode():

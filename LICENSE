@@ -20,3 +20,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Scope of the MIT license
+
+The MIT license above covers the project source code. It excludes the
+synthetic announcement bank in mods/classic-rounds/rounds.adpcm, including when
+embedded in an executable. To the extent BuzzRecomp contributors hold
+rights in that audio, they license it under Creative Commons Attribution-
+NonCommercial 4.0 International (CC BY-NC 4.0).
+https://creativecommons.org/licenses/by-nc/4.0/
+
+See THIRD_PARTY_NOTICES.md for audio credits, processing details and
+the separate terms for upstream components.

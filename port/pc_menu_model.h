@@ -5,9 +5,9 @@
 #include "buzzer_input.h"
 namespace buzz_pc {
 enum class MenuAction {toggle,up,down,left,right,accept,back};
-enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats,trophies};
-enum class MenuTab {general,display,graphics,controllers,phones,trophies,count};
-inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones","Trophies"};
+enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats,mods,trophies};
+enum class MenuTab {general,display,graphics,controllers,phones,mods,trophies,count};
+inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones","Mods","Trophies"};
 // Same five colours for physical handsets and configured keyboard buzzers.
 inline MenuAction buzzer_menu_action(unsigned button){
     return button==1?MenuAction::accept:button==2?MenuAction::left:
@@ -67,6 +67,7 @@ class MenuModel {
     bool opened_=false;
     MenuPage page_=MenuPage::settings;
     MenuTab tab_=MenuTab::general;
+    int mod_rows_=1;
     int selection_=0;
     bool tabs_focused_=false;
     inline static constexpr SettingsRow general_rows_[]={row_volume,row_frame_lock,row_performance_overlay,row_offline};
@@ -81,13 +82,13 @@ public:
     bool open()const{return opened_;}
     MenuPage page()const{return page_;}
     MenuTab tab()const{return tab_;}
-    bool root()const{return page_==MenuPage::settings||page_==MenuPage::controllers||page_==MenuPage::phones||page_==MenuPage::trophies;}
+    bool root()const{return page_==MenuPage::settings||page_==MenuPage::controllers||page_==MenuPage::phones||page_==MenuPage::mods||page_==MenuPage::trophies;}
     bool tabs_focused()const{return tabs_focused_;}
     void focus_tabs(){tabs_focused_=true;}
     void enter_options(){tabs_focused_=false;selection_=0;}
     void set_tab(MenuTab tab){
         tab_=tab;page_=tab==MenuTab::controllers?MenuPage::controllers:tab==MenuTab::phones?MenuPage::phones:
-            tab==MenuTab::trophies?MenuPage::trophies:MenuPage::settings;
+            tab==MenuTab::mods?MenuPage::mods:tab==MenuTab::trophies?MenuPage::trophies:MenuPage::settings;
         selection_=0;tabs_focused_=true;
     }
     int tab_count()const{return trophy_count_?int(MenuTab::count):int(MenuTab::trophies);}
@@ -95,7 +96,9 @@ public:
         set_tab(MenuTab((int(tab_)+direction+tab_count())%tab_count()));
     }
     int selection()const{return selection_;}
+    void set_mod_rows(int rows){mod_rows_=rows;}
     int option_rows()const{
+        if(page_==MenuPage::mods)return mod_rows_;
         if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:6):tab_==MenuTab::graphics?(studio_controls_?(mobile_?6:7):3):4;
         if(page_==MenuPage::trophies)return trophy_count_;
         // Mobile: Controls adds the on-screen buzzer row, Quit adds Restart.

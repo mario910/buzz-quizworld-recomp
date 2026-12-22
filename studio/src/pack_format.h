@@ -15,7 +15,9 @@
 // Bounds-checked ZIP and PS2 BPAK reader and binary primitives.
 namespace studio::pack {
 inline constexpr quint32 MaxArchiveEntryBytes = 512u * 1024 * 1024;
-inline constexpr quint64 MaxSdiPicturePixels = 512ull * 1024 * 1024;
+// Keep the full 2,278-picture capacity plus the placeholder and Sofdec read-ahead.
+inline constexpr int PictureTailFrames = 5;
+inline constexpr quint64 MaxSdiPicturePixels = 512ull * 1024 * 1024 + PictureTailFrames * 640 * 368;
 [[noreturn]] inline void fail(const QString &message) { throw std::runtime_error(message.toStdString()); }
 inline void check(const QByteArray &b, qint64 off, qint64 size) {
     if (off < 0 || size < 0 || off > b.size() || size > b.size() - off)

@@ -12,11 +12,47 @@ enum class QuestionContentType { Text, Picture, Video };
 struct Question {
     QString id, text, category, topic, image, speech, video, music, ttsText, source, language = QStringLiteral("pl");
     QStringList answers;
-    int correct = 0, difficulty = 2, subjectId = 0, categoryId = 0;
-    // Additional subject and subcategory pairs shared by all translations.
-    QVector<QPair<int, int>> alsoIn;
+    // `correct` is the first correct answer. `correctMask` (bit i = answer i) is
+    // set only when two or more answers are correct ("all that apply" questions).
+    int correct = 0, correctMask = 0, difficulty = 2, subjectId = 0, categoryId = 0;
+    // Four pictures shown instead of the answer texts (Quiz TV Point Stealer
+    // style); empty for ordinary questions.
+    QStringList answerImages;
+    QJsonObject pronounce;
     QJsonObject extra;
     QJsonObject translations;
+    bool multipleCorrect() const { return correctMask != 0; }
+    bool revealRound() const {
+        return extra["round_type"] == "Virus" || extra["round_type"] == "PicturePerfect";
+    }
+    bool choiceRound() const {
+        return extra["round_type"] == "Globetrotter" || extra["round_type"] == "Rollover";
+    }
+    QString classicRound() const {
+        const auto type = extra.value("round_type").toString();
+        return type == "TopRank" || type == "FactOrFiction" || type == "HigherLower" ||
+               revealRound() || choiceRound() ? type : QString();
+    }
+    bool allThatApply() const;
+    bool pictureAnswers() const { return !answerImages.isEmpty() || extra["round_type"].toString() == "PointStealer"; }
+    bool isCorrect(int answer) const {
+        return correctMask ? (correctMask >> answer) & 1 : answer == correct;
+    }
+    // Answer order in a built pack: the correct answer first, like the original
+    // games (the game shuffles it), or the project order for All That Apply.
+    QVector<int> writtenAnswerOrder() const {
+        if (allThatApply() || !classicRound().isEmpty())
+            return {0, 1, 2, 3};
+        QVector<int> order{correct};
+        for (int i = 0; i < 4; ++i)
+            if (i != correct)
+                order << i;
+        return order;
+    }
+    // Sets the correct answers from a bit mask; one bit keeps a plain question.
+    void setCorrectAnswers(int mask);
+    // Additional subject and subcategory pairs shared by all translations.
+    QVector<QPair<int, int>> alsoIn;
     QStringList includedLanguages; // Empty means all project languages, including future additions.
     QJsonObject sharedMedia;
     static constexpr std::pair<const char *, QString Question::*> mediaFields[] = {
@@ -35,6 +71,8 @@ struct Question {
     QJsonObject json(const QString &baseDir = {}) const;
     QJsonObject localized(const QString &baseDir = {}) const;
     void loadLocalized(const QJsonObject &value);
+    // Reads correct_indices and answer_images of a localized object.
+    void loadAnswerExtras(const QJsonObject &value);
     void switchLanguage(const QString &code);
     QStringList languages() const;
     QStringList sourceCategoryPath() const;
@@ -107,6 +145,10 @@ struct LoadResult {
     bool gameImport = false;
     bool ok() const { return error.isEmpty(); }
 };
+int modQuestionCount(const Document &document);
+LoadResult convertToQuizWorld(LoadResult input);
+// Build only the already selected language on a working copy.
+bool convertActiveForQuizWorld(Question &question);
 QString categoryName(int id);
 // Valid, distinct extra category pairs other than the question's own pair.
 QVector<QPair<int, int>> cleanAlsoIn(const QVector<QPair<int, int>> &pairs, int subject, int category);

@@ -1,3 +1,5 @@
+#include "omnivoice.h"
+#include "pack_media.h"
 #include "controller.h"
 #include "buzz_import.h"
 #include "languages.h"
@@ -19,8 +21,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUndoCommand>
@@ -36,8 +40,8 @@ QString displaySource(const QString &source) {
 }
 bool textValid(const studio::Question &q) {
     return !q.text.trimmed().isEmpty() && q.correct >= 0 && q.correct < 4 && q.answers.size() == 4 &&
-           std::none_of(
-               q.answers.begin(), q.answers.end(), [](const QString &s) { return s.trimmed().isEmpty(); });
+           (q.pictureAnswers() || std::none_of(q.answers.begin(), q.answers.end(),
+                                               [](const QString &s) { return s.trimmed().isEmpty(); }));
 }
 studio::Question narrationVariant(const studio::Question &question, const QString &language) {
     auto translated = question;
@@ -58,6 +62,8 @@ bool emptyTranslation(const QJsonObject &value) {
     for (const auto &key : {"question", "image", "speech", "video", "music", "topic", "tts_text"})
         if (!value[key].toString().isEmpty())
             return false;
+    if (!value["pronounce"].toObject().isEmpty())
+        return false;
     for (const auto &answer : value["answers"].toArray())
         if (!answer.toString().isEmpty())
             return false;
@@ -204,10 +210,18 @@ StudioController::~StudioController() {
         buildCancel_->store(true);
     if (omniVoiceCancel_)
         omniVoiceCancel_->store(true);
+    if (hostVoiceCancel_)
+        hostVoiceCancel_->store(true);
     cancelMediaUpscale();
 }
 QVariantMap StudioController::buildSettings() const {
     auto values = studio::suggestBuildSettings(model_.document.language);
+    // An add-on list remembered from a previous build can turn even an
+    // ordinary quiz into a mod-dependent pack.
+    if (model_.document.rootExtra["quiz_world_only"].toBool()) {
+        values.remove("addons");
+        values["splitMods"] = false;
+    }
     const int number = model_.document.packExtra["number"].toInt();
     const bool hasNumber = number >= 101 && number <= 9999;
     values["automaticNumber"] = !hasNumber;
@@ -248,11 +262,12 @@ void StudioController::startPackJob(
         const auto result = watcher->result();
         watcher->deleteLater();
         busy_ = false;
-        if (result.categoryBase)
+        if (result.categoryBase && !(result.nativePkg && result.path.isEmpty() && result.installedPath.isEmpty()))
             rememberBuildSlots(result.number, result.categoryBase);
         buildCancel_.reset();
         lastBuild_ = result.map();
-        const auto file = result.path.isEmpty() ? result.installedPath : result.path;
+        const auto file = !result.path.isEmpty() ? result.path
+                          : !result.installedPath.isEmpty() ? result.installedPath : result.pkgPath;
         lastBuild_["fileUrl"] = file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
         emit busyChanged();
         emit buildProgressChanged();
@@ -286,29 +301,56 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.outputDirectory = studio::localPath(options["outputDirectory"].toString());
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
+    request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.includeClassicMedia = options["classicMedia"].toBool();
+    request.introVoice = options["introVoice"].toString();
+    request.hostLines = options["hostLines"].toMap();
+    request.narrateMissing = options["narrateMissing"].toBool();
+    request.classicSource = studio::localPath(options["classicSource"].toString());
+    request.splitMods = options["splitMods"].toBool();
+    for (const auto &id : options["addons"].toString().split(',', Qt::SkipEmptyParts))
+        request.modIds << id.trimmed();
+    request.includeQuizTvRoundMedia = options["quizTvRoundMedia"].toBool();
     request.titleId = options["titleId"].toString();
+    request.savePkg = options.value("savePkg").toBool();
+    request.nativePkg = options.value("nativePkg", true).toBool();
     request.saveCopy = options.value("saveCopy", true).toBool();
     request.install = install;
+    const bool nativeOnly = request.savePkg && request.nativePkg && !request.saveCopy && !install;
+    if (nativeOnly) request.introVoice.clear();
     request.skipInvalid = options["skipInvalid"].toBool();
     request.automaticNumber = options["automaticNumber"].toBool();
     request.replaceInstalled = options.value("replaceInstalled", true).toBool();
     const auto name = options["packName"].toString().trimmed();
     if (!name.isEmpty()) {
-        setPackTitle(name);
+        if (!nativeOnly) setPackTitle(name);
         request.namedOutput = true;
     }
-    if (!request.automaticNumber)
+    if (!request.automaticNumber && !nativeOnly)
         rememberBuildSlots(request.number, request.categoryBase);
     request.document = model_.document;
+    if (nativeOnly && !name.isEmpty()) request.document.title = name;
     QSettings settings;
-    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg"})
-        if (options.contains(key))
+    for (const auto &key : {"templatePath", "outputDirectory", "runtimeRoot", "titleId", "ffmpeg", "savePkg", "splitMods", "classicSource", "mediaSetup", "addons", "quizTvSource", "quizTvRoundMedia", "classicMedia", "narrateMissing"})
+        if (options.contains(key) && !(nativeOnly && (QString(key) == "classicMedia" || QString(key) == "quizTvRoundMedia")))
             settings.setValue("build/" + QString::fromLatin1(key), options.value(key));
     if (!request.automaticNumber) {
         settings.setValue("build/number", request.number);
         settings.setValue("build/categoryBase", request.categoryBase);
     }
-    startPackJob([request](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+    startPackJob([request, setup = options["installOmniVoice"].toString()](const studio::pack::Progress &progress,
+                                                                      std::atomic_bool *cancel) {
+        if (!setup.isEmpty() && (request.narrateMissing || request.introVoice == "omnivoice")) {
+            const auto result = studio::installOmniVoice(setup, *cancel, [&](int step) {
+                progress(step, QString("OmniVoice · %1/3").arg(step + 1));
+            });
+            if (!result.ok() || cancel->load()) {
+                studio::BuildResult failure;
+                failure.error = result.error;
+                failure.cancelled = cancel->load();
+                return failure;
+            }
+        }
         return studio::buildPack(request, progress, cancel);
     });
 }
@@ -324,15 +366,15 @@ void StudioController::rememberBuildSlots(int number, int categoryBase) {
         }));
 }
 void StudioController::installPack(const QUrl &source, const QString &runtimeRoot, const QString &titleId,
-                                   bool replaceInstalled) {
+                                   bool replaceInstalled, bool bundledMods) {
     if (busy_ || !source.isLocalFile())
         return;
     const auto root = studio::localPath(runtimeRoot);
     QSettings settings;
     settings.setValue("build/runtimeRoot", root);
     settings.setValue("build/titleId", titleId);
-    startPackJob([source, root, titleId, replaceInstalled](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
-        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, replaceInstalled);
+    startPackJob([source, root, titleId, replaceInstalled, bundledMods](const studio::pack::Progress &progress, std::atomic_bool *cancel) {
+        return studio::installPack(source.toLocalFile(), root, titleId, progress, cancel, replaceInstalled, bundledMods);
     });
 }
 void StudioController::cancelBuild() {
@@ -535,6 +577,24 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
     auto *watcher = new QFutureWatcher<studio::LoadResult>(this);
     connect(watcher, &QFutureWatcher<studio::LoadResult>::finished, this, [this, watcher, path, append] {
         auto result = watcher->result();
+        const int count = result.ok() && result.gameImport ? studio::modQuestionCount(result.document) : 0;
+        if (count) {
+            const auto choice = emit chooseImportRounds(count, append && studio::modQuestionCount(model_.document));
+            if (choice == ImportRounds::Convert) {
+                watcher->setFuture(QtConcurrent::run([input = std::move(result)]() mutable {
+                    return studio::convertToQuizWorld(std::move(input));
+                }));
+                return;
+            }
+            if (choice == ImportRounds::Cancel) {
+                watcher->deleteLater();
+                busy_ = false;
+                emit busyChanged();
+                cancelImport();
+                emit importRoundsCancelled();
+                return;
+            }
+        }
         watcher->deleteLater();
         busy_ = false;
         emit busyChanged();
@@ -557,6 +617,8 @@ void StudioController::openFile(const QUrl &url, bool append, const QString &lan
         if (appending) {
             auto before = model_.document;
             auto after = before;
+            if (result.document.rootExtra["quiz_world_only"].toBool())
+                after.rootExtra["quiz_world_only"] = true;
             QMap<QString, int> ids;
             for (int i = 0; i < before.questions.size(); ++i)
                 ids.insert(before.questions[i].id, i);
@@ -852,6 +914,34 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         return;
     const auto before = model_.document.questions[row];
     auto q = before;
+    if (patch.contains("topic")) q.topic = patch["topic"].toString().trimmed();
+    if (patch.contains("explanation"))
+        q.extra["explanation"] = patch["explanation"].toString();
+    if (patch.contains("round_type")) {
+        const auto type = patch["round_type"].toString();
+        if (type.isEmpty()) q.extra.remove("round_type");
+        else q.extra["round_type"] = type;
+        if (type == "PointStealer") {
+            if (q.answerImages.isEmpty()) q.answerImages = {"", "", "", ""};
+            q.correctMask = 0;
+        } else if (!type.isEmpty() || q.answerImages == QStringList{"", "", "", ""}) {
+            q.answerImages.clear();
+        }
+        if (q.revealRound() || q.choiceRound()) q.correctMask = 0;
+        if (type == "TopRank") q.setCorrectAnswers(1);
+        if (type == "FactOrFiction" || type == "HigherLower") {
+            q.setCorrectAnswers(q.correct == 1 ? 2 : 1);
+            q.answers[2] = "—";
+            q.answers[3] = "···";
+            if (q.answers[0].isEmpty() && q.answers[1].isEmpty()) {
+                q.answers[0] = type == "HigherLower" ? "A" : tr("Prawda");
+                q.answers[1] = type == "HigherLower" ? "B" : tr("Fałsz");
+            }
+        } else if (!before.classicRound().isEmpty() && q.answers[2] == "—" && q.answers[3] == "···") {
+            q.answers[2].clear();
+            q.answers[3].clear();
+        }
+    }
     if (patch.contains("question"))
         q.text = patch["question"].toString();
     if (patch.contains("category_name"))
@@ -876,16 +966,57 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         if (!original.isEmpty() && !q.extra["source_category_path"].isArray())
             q.extra["source_category_path"] = QJsonArray::fromStringList(original);
     }
-    if (patch.contains("correct_index"))
+    if (patch.contains("correct_index")) {
         q.correct = std::clamp(patch["correct_index"].toInt(), 0, 3);
+        q.correctMask = 0;
+    }
+    if (patch.contains("correct_mask"))
+        q.setCorrectAnswers(patch["correct_mask"].toInt());
+    if (patch.contains("answer_images")) {
+        q.answerImages.clear();
+        const auto images = patch["answer_images"].toStringList();
+        if (images.size() == 4 && std::any_of(images.begin(), images.end(),
+                                              [](const QString &path) { return !path.isEmpty(); }))
+            for (const auto &path : images)
+                q.answerImages << (path.isEmpty() ? QString() : studio::localPath(path));
+    }
+    if (patch.contains("answer_image_index")) {
+        const int i = patch["answer_image_index"].toInt();
+        if (i >= 0 && i < 4) {
+            if (q.answerImages.size() != 4)
+                q.answerImages = QStringList{"", "", "", ""};
+            const auto path = patch["answer_image"].toString();
+            q.answerImages[i] = path.isEmpty() ? QString() : studio::localPath(path);
+            if (std::all_of(q.answerImages.begin(), q.answerImages.end(),
+                            [](const QString &p) { return p.isEmpty(); }))
+                q.answerImages.clear();
+        }
+    }
     if (patch.contains("tts_text"))
         q.ttsText = patch["tts_text"].toString();
     if (patch.contains("image"))
         q.image = studio::localPath(patch["image"].toString());
     if (patch.contains("speech"))
         q.speech = studio::localPath(patch["speech"].toString());
+    if (patch.contains("music"))
+        q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("video"))
         q.video = studio::localPath(patch["video"].toString());
+    if (patch.contains("pronounce")) {
+        QJsonObject cleaned;
+        const auto map = patch["pronounce"].toMap();
+        for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
+            const auto k = it.key().trimmed();
+            const auto v = it.value().toString().trimmed();
+            if (!k.isEmpty() && !v.isEmpty())
+                cleaned[k] = v;
+        }
+        q.pronounce = cleaned;
+        if (cleaned.isEmpty())
+            q.extra.remove("pronounce");
+    }
+    if (patch.contains("music"))
+        q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("answer_index")) {
         const int i = patch["answer_index"].toInt();
         if (i >= 0 && i < 4)
@@ -1253,6 +1384,49 @@ bool StudioController::hasUnresolvedSourceMedia() const {
                            return q.includedIn(packLanguage()) && q.hasUnresolvedSourceMedia();
                        });
 }
+QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnly) const {
+    QStringList rounds;
+    QString tv, classic;
+    int missing = 0;
+    QSet<QString> checked;
+    static const QRegularExpression inner(":(?:PS3_GAME|USRDIR)/", QRegularExpression::CaseInsensitiveOption);
+    for (auto q : model_.document.questions) {
+        if (latestOnly && !lastImportedQuestions_.contains(q.id)) continue;
+        if (!language.isEmpty() && q.language != language) q.switchLanguage(language);
+        if ((q.speech.isEmpty() || !QFileInfo(q.speech).isFile()) && (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
+            ++missing;
+        const bool shared = q.extra["shared_rollover"].toBool() && q.classicRound().isEmpty();
+        const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" :
+                             shared ? "Rollover" : q.classicRound();
+        if (type.isEmpty()) continue;
+        if (!rounds.contains(type)) rounds << type;
+        const bool legacy = type != "AllThatApply" && type != "PointStealer";
+        if (legacy ? !classic.isEmpty() : !tv.isEmpty() || q.source != "Buzz! Quiz TV") continue;
+        auto path = q.translations.value(q.language).toObject()["source_archive"].toString(
+            q.extra["source_archive"].toString());
+        if (path.isEmpty() || checked.contains(path)) continue;
+        checked.insert(path);
+        const auto split = inner.match(path).capturedStart();
+        if (split >= 0) path.truncate(split);
+        if (!QFileInfo::exists(path)) continue;
+        if (legacy) {
+            if (QFileInfo(path).isDir() || path.endsWith(".iso", Qt::CaseInsensitive)) classic = path;
+        } else if (path.endsWith(".iso", Qt::CaseInsensitive)) {
+            tv = path;
+        } else {
+            auto dir = QFileInfo(path).absoluteDir();
+            for (int i = 0; i < 6; ++i) {
+                if (QFileInfo(dir.filePath("GAME/GLOBALSCRIPTS.PAK")).isFile()) {
+                    tv = dir.filePath("GAME/GLOBALSCRIPTS.PAK");
+                    break;
+                }
+                if (!dir.cdUp()) break;
+            }
+        }
+    }
+    return {{"rounds", rounds}, {"missing", missing}, {"tv", tv}, {"classic", classic}};
+}
+
 bool StudioController::hasRecoverableSourceMedia() const {
     const auto &questions = model_.document.questions;
     return std::any_of(questions.cbegin(), questions.cend(), [this](auto question) {
@@ -1576,12 +1750,16 @@ bool StudioController::recoverSourceMedia(const QString &selectedLanguage, bool 
             report();
         }
         if (!ffmpeg.isEmpty() && !stills.isEmpty() && !cancel->load()) {
+            const auto originalStills = stills; // Qt containers share storage until a recovered field changes.
             studio::importPs2Pictures(stills, ffmpeg, result.errors, cancel.get(), true);
             studio::recoverBuzzPictures(stills, ffmpeg, result.errors, cancel.get());
             studio::recoverPspPictures(stills, result.errors, cancel.get());
             for (qsizetype i = 0; i < stills.size(); ++i)
-                if (!stills[i].image.isEmpty())
-                    attach(pictureTargets[i], [&](auto &q) { q.image = stills[i].image; });
+                if (originalStills[i].image != stills[i].image || originalStills[i].answerImages != stills[i].answerImages)
+                    attach(pictureTargets[i], [&](auto &q) {
+                        q.image = stills[i].image;
+                        q.answerImages = stills[i].answerImages;
+                    });
             report();
         }
         for (const auto &job : jobs) {
@@ -1780,6 +1958,410 @@ bool StudioController::startOmniVoice(const QString &language, const studio::Voi
 void StudioController::cancelOmniVoice() {
     if (omniVoiceCancel_)
         omniVoiceCancel_->store(true);
+}
+
+// Host voice (mod host-voice): BuzzToolkit narration with takes, and per-question pronunciation.
+std::optional<studio::Question> StudioController::hostVoiceQuestion(const QString &language) const {
+    return omniVoiceQuestion(language);
+}
+
+QJsonArray StudioController::hostVoiceProjectLines(const QString &language) const {
+    QJsonArray lines;
+    const auto target = studio::languageCode(language);
+    for (const auto &question : model_.document.questions) {
+        const auto variant = target.isEmpty() ? question : narrationVariant(question, target);
+        if (!variant.text.trimmed().isEmpty() || !variant.ttsText.trimmed().isEmpty()) {
+            lines.append(QJsonObject{
+                {QStringLiteral("text"), variant.text},
+                {QStringLiteral("say"), variant.ttsText},
+                {QStringLiteral("pronounce"), variant.pronounce},
+            });
+        }
+        for (const auto &ans : variant.answers)
+            if (!ans.trimmed().isEmpty())
+                lines.append(ans);
+    }
+    return lines;
+}
+
+void StudioController::updateQuestionPronunciation(const QString &language, const QString &ttsText,
+                                                   const QJsonObject &pronounce) {
+    if (busy_)
+        return;
+    const int row = model_.find(selected_);
+    if (row < 0)
+        return;
+    const auto target = studio::languageCode(language);
+    QJsonObject cleaned;
+    for (auto it = pronounce.constBegin(); it != pronounce.constEnd(); ++it) {
+        const auto k = it.key().trimmed();
+        const auto v = it.value().toString().trimmed();
+        if (!k.isEmpty() && !v.isEmpty())
+            cleaned[k] = v;
+    }
+    if (target.isEmpty() || target == model_.document.language) {
+        QVariantMap pronMap;
+        for (auto it = cleaned.constBegin(); it != cleaned.constEnd(); ++it)
+            pronMap[it.key()] = it.value().toString();
+        QVariantMap patch{{QStringLiteral("tts_text"), ttsText.trimmed()}, {QStringLiteral("pronounce"), pronMap}};
+        updateCurrent(patch);
+        return;
+    }
+    const auto before = model_.document.questions[row];
+    auto q = before;
+    const auto active = q.language;
+    q.switchLanguage(target);
+    q.ttsText = ttsText.trimmed();
+    q.pronounce = cleaned;
+    if (cleaned.isEmpty())
+        q.extra.remove("pronounce");
+    q.translations[target] = q.localized();
+    q.switchLanguage(active);
+    if (q.json() != before.json())
+        edit(row, before, q, QCoreApplication::translate("HostVoice", "Edycja wymowy pytania"));
+}
+
+bool StudioController::startHostVoice(const QString &toolkit, const QString &python, const QString &language,
+                                      const studio::hostVoice::HostVoiceSettings &settings, NarrationScope scope,
+                                      const std::optional<QString> &textOverride,
+                                      const std::optional<QJsonObject> &pronounceOverride) {
+    if (busy_ || !studio::hostVoice::isValidToolkitDir(toolkit) || python.isEmpty() || !settings.ready())
+        return false;
+    const auto root = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QDir dir(QDir(root).filePath("host-voice"));
+    if (root.isEmpty() || !QDir().mkpath(dir.path())) {
+        emit errorOccurred(QCoreApplication::translate("HostVoice", "Nie można przygotować lokalnego zadania głosu hosta."));
+        return false;
+    }
+    QVector<studio::hostVoice::HostVoiceJob> jobs;
+    QVector<qsizetype> rows;
+    const auto append = [&](const studio::Question &q, const QString &sayText, const QJsonObject &pron, qsizetype row) {
+        jobs.append({q.text, sayText, pron, dir.filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + ".wav")});
+        rows.append(row);
+    };
+    const auto &questions = model_.document.questions;
+    if (scope == NarrationScope::Missing) {
+        for (qsizetype row = 0; row < questions.size(); ++row) {
+            const auto question = narrationVariant(questions[row], language);
+            if (needsNarration(question))
+                append(question, question.ttsText, question.pronounce, row);
+        }
+    } else if (scope == NarrationScope::Preview) {
+        const auto selected = hostVoiceQuestion(language);
+        const auto base = selected ? *selected : studio::Question{};
+        const auto effectiveSay = textOverride.has_value() ? *textOverride : base.ttsText;
+        const auto effectivePron = pronounceOverride.has_value() ? *pronounceOverride : base.pronounce;
+        if (!base.text.trimmed().isEmpty() || !effectiveSay.trimmed().isEmpty())
+            append(base, effectiveSay, effectivePron, -1);
+    } else if (const auto selected = hostVoiceQuestion(language)) {
+        const auto effectiveSay = textOverride.has_value() ? *textOverride : selected->ttsText;
+        const auto effectivePron = pronounceOverride.has_value() ? *pronounceOverride : selected->pronounce;
+        append(*selected, effectiveSay, effectivePron, model_.find(selected_));
+    }
+    if (jobs.isEmpty())
+        return false;
+    const auto ffmpeg = studio::configuredMediaFfmpeg();
+    busy_ = true;
+    hostVoiceCancel_ = std::make_shared<std::atomic_bool>(false);
+    const auto cancel = hostVoiceCancel_;
+    setStatus(QCoreApplication::translate("HostVoice", "Generowanie nagrania głosem hosta…"));
+    emit busyChanged();
+    auto *watcher = new QFutureWatcher<studio::hostVoice::HostVoiceBatch>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, jobs, rows, language, scope] {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        QString preview;
+        if (!result.written.isEmpty()) {
+            if (scope == NarrationScope::Preview) {
+                preview = jobs.front().destination;
+            } else {
+                const auto before = model_.document;
+                auto after = before;
+                for (const auto index : result.written) {
+                    auto &question = after.questions[rows[index]];
+                    const auto active = question.language;
+                    question.switchLanguage(language);
+                    question.speech = jobs[index].destination;
+                    if (scope == NarrationScope::Question) {
+                        question.ttsText = jobs[index].say;
+                        question.pronounce = jobs[index].pronounce;
+                        if (question.pronounce.isEmpty())
+                            question.extra.remove("pronounce");
+                    }
+                    question.translations[language] = question.localized();
+                    question.switchLanguage(active);
+                }
+                history_.push(new Command(QCoreApplication::translate("HostVoice", "Uzupełnij lektora (BuzzToolkit)"),
+                                          [this, before, after](bool forward) {
+                    model_.reset(forward ? after : before);
+                    notifyContent();
+                }));
+            }
+        }
+        hostVoiceCancel_.reset();
+        busy_ = false;
+        setStatus(tr("Gotowe do tworzenia"));
+        emit busyChanged();
+        if (scope == NarrationScope::Question && result.written.contains(0) && result.takes.contains(0) &&
+            rows.value(0, -1) >= 0 && rows[0] < model_.document.questions.size())
+            emit hostVoiceTakes(model_.document.questions[rows[0]].id, language, result.takes.value(0));
+        emit hostVoiceFinished(preview, int(result.written.size()), int(jobs.size()), result.cancelled, result.errors);
+    });
+    const QPointer<StudioController> guard(this);
+    auto run = settings;
+    run.keepTakes = scope == NarrationScope::Question;
+    watcher->setFuture(QtConcurrent::run([toolkit, python, ffmpeg, language, run, jobs, cancel, guard] {
+        return studio::hostVoice::generateSpeech(toolkit, python, ffmpeg, language, run, jobs, cancel.get(),
+                                                 [guard](int done, int total) {
+            if (guard)
+                QMetaObject::invokeMethod(guard.data(), [guard, done, total] {
+                    if (guard)
+                        emit guard->hostVoiceProgress(done, total);
+                }, Qt::QueuedConnection);
+        });
+    }));
+    return true;
+}
+
+bool StudioController::useHostVoiceTake(const QString &questionId, const QString &language, const QString &path) {
+    const auto row = model_.find(questionId);
+    if (busy_ || row < 0 || !QFileInfo(path).isFile())
+        return false;
+    const auto before = model_.document;
+    auto after = before;
+    auto &question = after.questions[row];
+    const auto active = question.language;
+    question.switchLanguage(language);
+    question.speech = path;
+    question.translations[language] = question.localized();
+    question.switchLanguage(active);
+    history_.push(new Command(QCoreApplication::translate("HostVoice", "Wybierz próbę lektora"),
+                              [this, before, after](bool forward) {
+        model_.reset(forward ? after : before);
+        notifyContent();
+    }));
+    return true;
+}
+
+void StudioController::cancelHostVoice() {
+    if (hostVoiceCancel_)
+        hostVoiceCancel_->store(true);
+}
+
+
+namespace {
+QString clipNamePart(const QString &text, int limit) {
+    QString out;
+    for (const QChar c : text.simplified()) {
+        if (c.unicode() < 32 || QStringLiteral("<>:\"/\\|?*[]").contains(c))
+            out += QLatin1Char(' ');
+        else
+            out += c;
+    }
+    out = out.simplified().left(limit).trimmed();
+    while (out.endsWith(QLatin1Char('.')))
+        out.chop(1);
+    return out.trimmed();
+}
+QString clipKey(const QString &id) {
+    QString key = clipNamePart(id, 200);
+    key.replace(QLatin1Char(' '), QLatin1Char('_'));
+    return key.toCaseFolded();
+}
+QString csvField(QString value) {
+    value.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+    return QLatin1Char('"') + value + QLatin1Char('"');
+}
+// The first three fields are stable across languages. Parse quoted filenames,
+// escaped quotes and embedded line breaks without treating question text as rows.
+bool clipIndex(QFile &csv, QHash<QString, QString> &byFile, const QString &language, QString &mismatch) {
+    if (!csv.exists()) return true;
+    if (!csv.open(QIODevice::ReadOnly) || csv.size() > 64 * 1024 * 1024) return false;
+    auto text = QString::fromUtf8(csv.readAll());
+    if (text.startsWith(QChar::ByteOrderMark)) text.remove(0, 1);
+    QStringList fields;
+    QString cell;
+    bool quoted = false, header = true;
+    text += '\n';
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const auto c = text[i];
+        if (c == '"') {
+            if (quoted && i + 1 < text.size() && text[i+1] == '"') {
+                cell += '"';
+                ++i;
+            } else quoted = !quoted;
+        } else if (!quoted && (c == ',' || c == '\n')) {
+            fields.append(cell);
+            cell.clear();
+            if (c != '\n') continue;
+            if (fields.size() == 1 && fields.first().isEmpty()) { fields.clear(); continue; }
+            if (fields.size() < 4) return false;
+            if (header) {
+                if (fields[0] != "file" || fields[2] != "id" || fields[3] != "language") return false;
+                header = false;
+            } else {
+                if (fields[0].isEmpty() || fields[2].isEmpty() || byFile.contains(fields[0])) return false;
+                if (fields[3].trimmed().isEmpty()) return false;
+                if (fields[3] != language) {
+                    mismatch = fields[3];
+                    return false;
+                }
+                byFile.insert(fields[0], fields[2]);
+            }
+            fields.clear();
+        } else if (quoted || c != '\r') cell += c;
+    }
+    return !quoted && !header;
+}
+const QStringList &clipSuffixes() {
+    static const QStringList suffixes{"wav", "mp3", "ogg", "flac", "m4a", "aac", "wma", "opus", "rsf", "wem", "at3"};
+    return suffixes;
+}
+} // namespace
+
+static bool clipCandidate(const studio::Question &question, bool music) {
+    return music ? question.usesMusic() : !question.text.trimmed().isEmpty() || !question.speech.isEmpty();
+}
+
+studio::ClipTransfer StudioController::exportClips(const QString &folder, bool music) const {
+    studio::ClipTransfer result;
+    QDir dir(folder);
+    if (folder.isEmpty() || (!dir.exists() && !QDir().mkpath(folder))) {
+        result.error = QCoreApplication::translate("ProjectMedia", "Nie można utworzyć folderu %1.").arg(folder);
+        return result;
+    }
+    QStringList lines{QStringLiteral("file,status,id,language,question,answers,narration_text")};
+    const auto &questions = model_.document.questions;
+    for (qsizetype row = 0; row < questions.size(); ++row) {
+        const auto &q = questions[row];
+        if (!clipCandidate(q, music))
+            continue;
+        const QString source = music ? q.music : q.speech;
+        const QFileInfo info(source);
+        QString stem = QStringLiteral("%1").arg(row + 1, 4, 10, QLatin1Char('0'));
+        if (const auto start = clipNamePart(q.text, 48); !start.isEmpty())
+            stem += QLatin1Char(' ') + start;
+        stem += QStringLiteral(" [") + clipNamePart(q.id, 200).replace(QLatin1Char(' '), QLatin1Char('_')) +
+                QLatin1Char(']');
+        QString name, status;
+        if (!source.isEmpty() && info.isFile()) {
+            // Game formats (RSF/WEM, ATRAC in WAV) become 16-bit PCM WAV so any
+            // audio editor opens them.
+            QByteArray wave;
+            const auto suffix = info.suffix().toLower();
+            if (studio::pack::needsEditableConversion(info.absoluteFilePath())) {
+                try {
+                    wave = studio::pack::editableAudioWave(info.absoluteFilePath(), studio::configuredMediaFfmpeg());
+                } catch (const std::exception &error) {
+                    result.error = QFileInfo(source).fileName() + QStringLiteral(": ") + QString::fromUtf8(error.what());
+                    return result;
+                }
+            }
+            name = stem + QLatin1Char('.') + (wave.isEmpty() ? suffix : QStringLiteral("wav"));
+            const auto target = dir.filePath(name);
+            if (!wave.isEmpty()) {
+                QFile out(target);
+                if (!out.open(QIODevice::WriteOnly | QIODevice::NewOnly) || out.write(wave) != wave.size()) {
+                    result.error = QCoreApplication::translate("Main", "Nie można zapisać %1.").arg(target);
+                    return result;
+                }
+            } else if (QFileInfo(target).absoluteFilePath() != info.absoluteFilePath()) {
+                if (!QFile::copy(info.absoluteFilePath(), target)) {
+                    result.error = QCoreApplication::translate("Main", "Nie można zapisać %1.").arg(target);
+                    return result;
+                }
+            }
+            ++result.exported;
+            status = QStringLiteral("exported");
+        } else {
+            name = stem + QStringLiteral(".wav");
+            ++result.missing;
+            status = QStringLiteral("missing");
+        }
+        lines << QStringList{csvField(name), status, csvField(q.id), q.language, csvField(q.text),
+                             csvField(q.answers.join(QStringLiteral(" | "))),
+                             csvField(q.ttsText.isEmpty() ? q.text : q.ttsText)}
+                     .join(QLatin1Char(','));
+    }
+    result.list = dir.filePath(music ? QStringLiteral("music-clips.csv") : QStringLiteral("narration-clips.csv"));
+    QFile csv(result.list);
+    if (!csv.open(QIODevice::WriteOnly | QIODevice::NewOnly) ||
+        csv.write("\xEF\xBB\xBF" + lines.join(QStringLiteral("\r\n")).toUtf8() + "\r\n") < 0) {
+        result.error = QCoreApplication::translate("Main", "Nie można zapisać %1.").arg(result.list);
+        result.list.clear();
+    }
+    return result;
+}
+
+studio::ClipTransfer StudioController::importClips(const QString &folder, bool music) {
+    studio::ClipTransfer result;
+    if (busy_)
+        return result;
+    const QDir dir(folder);
+    if (folder.isEmpty() || !dir.exists()) {
+        result.error = QCoreApplication::translate("Main", "Nie znaleziono folderu %1.").arg(folder);
+        return result;
+    }
+    const auto before = model_.document;
+    auto after = before;
+    QFile csv(dir.filePath(music ? "music-clips.csv" : "narration-clips.csv"));
+    QHash<QString, QString> byFile;
+    QString mismatch;
+    if (!clipIndex(csv, byFile, before.language, mismatch)) {
+        if (!mismatch.isEmpty()) {
+            result.error = tr("Clip language %1 differs from the active language %2. Switch languages before importing.")
+                               .arg(mismatch, before.language);
+            return result;
+        }
+        result.error = tr("Invalid clip index: %1").arg(csv.fileName());
+        return result;
+    }
+    QHash<QString, int> rows, exact;
+    for (int row = 0; row < after.questions.size(); ++row) {
+        const auto id = after.questions[row].id;
+        exact.insert(id, row);
+        auto key = clipKey(id);
+        rows.insert(key, rows.contains(key) ? -1 : row);
+    }
+    static const QRegularExpression bracketed(QStringLiteral("\\[([^\\[\\]]+)\\]\\s*$"));
+    QSet<int> assigned;
+    auto files = dir.entryInfoList(QDir::Files | QDir::NoSymLinks, QDir::Name);
+    // A named entry in the CSV takes precedence over an inferred filename.
+    std::stable_partition(files.begin(), files.end(), [&](const QFileInfo &f) {
+        return byFile.contains(f.fileName());
+    });
+    for (const auto &file : files) {
+        if (!clipSuffixes().contains(file.suffix().toLower()))
+            continue;
+        const auto stem = file.completeBaseName();
+        const auto match = bracketed.match(stem);
+        const auto row = byFile.contains(file.fileName()) ? exact.value(byFile[file.fileName()], -1)
+            : rows.value(clipKey(match.hasMatch() ? match.captured(1) : stem), -1);
+        if (row < 0 || assigned.contains(row)) {
+            ++result.unmatched;
+            continue;
+        }
+        assigned.insert(row);
+        auto &q = after.questions[row];
+        QString &field = music ? q.music : q.speech;
+        const auto path = file.absoluteFilePath();
+        if (QFileInfo(field).absoluteFilePath() == path && QFileInfo(field).isFile()) {
+            ++result.unchanged;
+            continue;
+        }
+        field = path;
+        q.translations[q.language] = q.localized();
+        ++result.imported;
+    }
+    if (result.imported) {
+        history_.push(new Command(music ? QCoreApplication::translate("Main", "Import fragmentów muzycznych")
+                                        : QCoreApplication::translate("Main", "Import nagrań lektora"),
+                                  [this, before, after](bool forward) {
+            model_.reset(forward ? after : before);
+            notifyContent();
+        }));
+    }
+    return result;
 }
 
 void StudioController::recover() {

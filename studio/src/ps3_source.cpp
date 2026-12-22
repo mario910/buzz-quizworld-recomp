@@ -1,3 +1,4 @@
+#include "ps3_pkg_export.h"
 #include "ps3_source.h"
 #include "disc_image.h"
 #include "pack_format.h"
@@ -321,6 +322,8 @@ QStringList findLicenses(const QString &contentId, const QStringList &folders) {
 QByteArray embeddedKey(const Npd &npd) {
     if (npd.flags & sdatFlag)
         return xorBytes(npd.devHash(), sdatKey);
+    if (npd.contentId.contains("_00-BUZZQPACK") && npd.license == 3)
+        return packageKey().klic;
     // dev_hash = CMAC(klicensee ^ NP_OMAC_KEY_2) over the first 0x60 header bytes:
     // the file names the free key it is under.
     for (const auto &klic : freeLicenses)
@@ -778,23 +781,37 @@ LoadResult importPs3(const QString &path, const QString &language, bool extractS
 }
 
 std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QString &language) {
+    QString selected;
+    return openGameLanguageArchive(sourcePath, QStringList{language}, selected);
+}
+
+std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QStringList &candidates,
+                                                       QString &selected) {
+    selected.clear();
     static const QRegularExpression folder("^[A-Za-z]{3}$");
-    if (!folder.match(language).hasMatch())
-        return {};
-    const auto fileName = language.toUpper() + ".PAK";
-    if (sourcePath.endsWith(".iso", Qt::CaseInsensitive) && DiscImage::isDiscImage(sourcePath)) {
-        auto disc = std::make_shared<DiscImage>(sourcePath);
-        const auto path = "PS3_GAME/USRDIR/GAME/" + fileName;
-        const auto file = disc->files().constFind(path);
-        if (file != disc->files().cend())
-            return std::make_unique<Archive>(std::make_unique<DiscFileRange>(disc, *file));
-    } else {
-        const QFileInfo source(sourcePath);
-        if (source.fileName().compare("PARAM.SFO", Qt::CaseInsensitive) == 0) {
-            const QDir game(source.absoluteDir().filePath("USRDIR/GAME"));
-            for (const auto &file : game.entryInfoList(QDir::Files))
-                if (file.fileName().compare(fileName, Qt::CaseInsensitive) == 0)
-                    return std::make_unique<Archive>(file.absoluteFilePath());
+    std::shared_ptr<DiscImage> disc;
+    QMap<QString, QString> files;
+    const QFileInfo source(sourcePath);
+    if (sourcePath.endsWith(".iso", Qt::CaseInsensitive) && DiscImage::isDiscImage(sourcePath))
+        disc = std::make_shared<DiscImage>(sourcePath);
+    else if (source.fileName().compare("PARAM.SFO", Qt::CaseInsensitive) == 0) {
+        const QDir game(source.absoluteDir().filePath("USRDIR/GAME"));
+        for (const auto &file : game.entryInfoList(QDir::Files))
+            files.insert(file.fileName().toUpper(), file.absoluteFilePath());
+    }
+    for (const auto &language : candidates) {
+        if (!folder.match(language).hasMatch())
+            continue;
+        const auto fileName = language.toUpper() + ".PAK";
+        if (disc) {
+            const auto file = disc->files().constFind("PS3_GAME/USRDIR/GAME/" + fileName);
+            if (file != disc->files().cend()) {
+                selected = language.toUpper();
+                return std::make_unique<Archive>(std::make_unique<DiscFileRange>(disc, *file));
+            }
+        } else if (files.contains(fileName)) {
+            selected = language.toUpper();
+            return std::make_unique<Archive>(files.value(fileName));
         }
     }
     return {};

@@ -1,0 +1,33 @@
+{
+  "id": "buzz.front.buzzers",
+  "name": "Skip Buzzer Instructions",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "type": "frontend",
+  "entry": "scripts/init.lua",
+  "menu": [
+    {
+      "id": "basic",
+      "label": "Skip connection instructions",
+      "default": true
+    },
+    {
+      "id": "warning",
+      "label": "Skip two-set warning",
+      "default": true
+    },
+    {
+      "id": "first",
+      "label": "Show instructions on first use",
+      "default": false
+    }
+  ],
+  "state": [
+    {
+      "id": "one"
+    },
+    {
+      "id": "two"
+    }
+  ]
+}
