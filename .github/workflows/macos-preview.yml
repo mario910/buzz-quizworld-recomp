@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
       - name: Install native dependencies and Qt
         run: |
-          brew install ninja openssl@3
+          brew install ninja openssl@3 ffmpeg
           python -m pip install aqtinstall==3.3.0
           python -m aqt install-qt -O "$RUNNER_TEMP/qt" mac desktop 6.8.3 clang_64 -m qtmultimedia --archives qtbase qttools qtmultimedia
           echo "QT_ROOT=$RUNNER_TEMP/qt/6.8.3/macos" >> "$GITHUB_ENV"
