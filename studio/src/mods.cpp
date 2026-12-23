@@ -177,8 +177,9 @@ struct Mod {
             for (auto v : data.value("packFiles").toArray())
                 require(QRegularExpression("^[a-z0-9_-]{1,55}[.](clu|sdi|rsf)\\z").match(v.toString()).hasMatch(),
                         "invalid pack file");
-            require(data.value("resources").isUndefined() || data.value("resources").isArray(), "expected resources array");
-            for (auto v : data.value("resources").toArray()) {
+            const auto bundled = data.value(data["apiVersion"].toInt()==5 ? "bundledResources" : "resources");
+            require(bundled.isUndefined() || bundled.isArray(), "expected bundled resource array");
+            for (auto v : bundled.toArray()) {
                 const auto file = v.toString();
                 require(resources.mid(1).contains(file) && zip->entries.value(file).size > 0 &&
                         zip->entries.value(file).size <= (file == "scene.txt" ? 8 : 64) * 1024 * 1024, "invalid resource " + file);

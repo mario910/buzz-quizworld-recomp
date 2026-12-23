@@ -566,6 +566,19 @@ class BuilderTest final : public QObject {
         QCOMPARE(word(p+176),1u);
         QVERIFY(!session.cast.parse(d,save.size()));
     }
+    void roundLibraryWithResourceContract() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto src = tmp.filePath("test.buzzmod");
+        ArchiveWriter zip(src);
+        zip.add("manifest.json", R"({"apiVersion":5,"type":"roundLibrary","name":"API5","id":"test","version":"1.0.0","entry":"scripts/init.lua","provides":["Demo"],"resources":{"id":"local","schema":1},"bundledResources":[]})");
+        zip.add("scripts/init.lua", "function BuzzStartRound() end");
+        zip.commit();
+        studio::mods::install(tmp.path(),src);
+        const auto row=studio::mods::list(tmp.path()).first().toObject();
+        QVERIFY(!row["blocked"].toString().isEmpty());
+        QVERIFY(!row["enabled"].toBool());
+    }
     void installApiFour() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
