@@ -154,6 +154,8 @@ void bindDiscHost(const QByteArray &bytes, const ElfImage &elf, const PpuAnalysi
     const auto lua = luaBindings(elf, findPpuFunctions(elf, analysis.functions, cancel), us, cancel);
     for (auto it = lua.cbegin(); it != lua.cend(); ++it)
         replaceRequired(frontend, it.key(), it.value());
+    // The bumper texture lookup is only mapped for EU 1.02. Report no texture on both 1.00 discs.
+    replaceRequired(frontend, "func_002C51E0(call)", "call->gpr[3]=0");
     replaceRequired(frontend, "0x833098", "0x" + hex(account.cbegin()->reference));
     replaceRequired(frontend, "0x6e5980", "0x" + hex(account.cbegin()->string));
     replaceRequired(frontend, "0x83f008", "0x" + hex(account.cbegin()->opd));
