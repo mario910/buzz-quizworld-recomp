@@ -706,6 +706,22 @@ class BuilderTest final : public QObject {
         info("independent");
         const QString left = "mods/left/assets/GLOBAL.PAK", right = "mods/right/assets/GLOBAL.PAK";
         write("original", "a\nb\nc\n", "old", "old");
+        {
+            ArchiveWriter first("bank1");
+            first.add("m.bin","changed");
+            first.commit();
+            ArchiveWriter second("bank2");
+            second.add("s.bin","voice");
+            second.commit();
+            buzz_mods::merge::combine<TestArchive>("original", {"bank1"}, "with-base", {}, {"bank1"});
+            Archive stock(QStringLiteral("with-base"));
+            QCOMPARE(stock.read("m.bin"),QByteArray("changed"));
+            QCOMPARE(stock.read("s.bin"),QByteArray("old"));
+            buzz_mods::merge::combine<TestArchive>({}, {"bank1","bank2"}, "added", {}, {"bank1","bank2"});
+            Archive fresh(QStringLiteral("added"));
+            QCOMPARE(fresh.read("m.bin"),QByteArray("changed"));
+            QCOMPARE(fresh.read("s.bin"),QByteArray("voice"));
+        }
         using buzz_mods::Patch;
         const Patch first{"GLOBAL.PAK","a.lua","insertAfter","a","!",1};
         const Patch second{"GLOBAL.PAK","a.lua","replace","b","B",1};
@@ -813,6 +829,22 @@ class BuilderTest final : public QObject {
                     return f.text
                 end
             })";
+        const QByteArray incremental = R"(
+            return Studio.tools.register {
+                sources={{id="mode",kind="choice",options="Replace|Extend",default="Extend"},
+                         {id="flag",kind="check",default="1"},
+                         {id="input",kind="file",default="unexpected"}},
+                build=function(f)
+                    assert(f.flag=="1" and not f.input)
+                    if f.mode=="Extend" then Studio.read("previous","GLOBAL.PAK","Global/test.txt") end
+                    Studio.write("GLOBAL.PAK","Global/test.txt",f.mode)
+                    return f.mode
+                end
+            })";
+        build(1,incremental);
+        QCOMPARE(studio::mods::tool(tmp.path(),"provider",{},res)["report"].toString(),"Extend");
+        QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider",{{"mode","Bad"}},res),std::exception);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider",{{"typo","1"}},res),std::exception);
         build(1,script);
         QCOMPARE(studio::mods::tool(tmp.path(),"provider")["sources"].toArray().size(),1);
         QVERIFY_EXCEPTION_THROWN(studio::mods::enable(tmp.path(),"provider",true), std::exception);
@@ -829,6 +861,10 @@ class BuilderTest final : public QObject {
         buzz_mods::load();
         QVERIFY(buzz_mods::catalog.at("provider").active);
         std::ofstream(dir/"GLOBAL.PAK",std::ios::binary|std::ios::in).put('X');
+        build(1,incremental);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider",{},res),std::exception);
+        QCOMPARE(studio::mods::tool(tmp.path(),"provider",{{"mode","Replace"}},tmp.filePath("new.buzzresources"))["report"].toString(),"Replace");
+        build(1,script);
         buzz_mods::load();
         QVERIFY(!buzz_mods::catalog.at("provider").active);
         QVERIFY_EXCEPTION_THROWN(studio::mods::enable(tmp.path(),"provider",true),std::exception);

@@ -25,6 +25,7 @@ struct Worker {
     Document document;
     QByteArray text;
     buzz_mods::ResourceSet previous;
+    bool hasPrevious = false;
     QTemporaryDir tmp;
     QElapsedTimer clock;
     std::map<QString, std::unique_ptr<Archive>> opened;
@@ -227,6 +228,10 @@ struct Worker {
                 w.text += data;
                 return 0;
             }
+            // An absent provider is a first import. A damaged installed generation
+            // must never silently turn an incremental import into a replacement.
+            if ((op == 5 || op == 7) && id == "previous" && w.hasPrevious && !w.previous.issue.empty())
+                fail(QString::fromStdString(w.previous.issue));
             auto name = QString::fromUtf8(arg(L, 2));
             if (op == 7) {
                 Archive *a = nullptr;
@@ -297,6 +302,8 @@ struct Worker {
             lua_pushcclosure(L, call, 1);
             lua_setfield(L, -2, k);
         }
+        lua_pushboolean(L, w.hasPrevious);
+        lua_setfield(L, -2, "hasPrevious");
         lua_setglobal(L, "Studio");
         if (luaL_dostring(L, "Studio.tools={register=function(t) return t end}"))
             return lua_error(L);
@@ -327,6 +334,20 @@ struct Worker {
             if (!QRegularExpression("^[a-z][a-z0-9_-]{0,59}$").match(id).hasMatch() || id == "game" ||
                 id == "previous" || ids.contains(id))
                 return luaL_error(L, "Bad input id");
+            const auto kind = item["kind"].toString();
+            if (kind == "choice") {
+                const auto options = item["options"].toString().split('|');
+                if (options.contains(QString()) || (item.contains("default") &&
+                    !options.contains(item["default"].toString())))
+                    return luaL_error(L, "Invalid choice options");
+                if (!item.contains("default")) item["default"] = options.first();
+            } else if (kind == "check") {
+                if (!item.contains("default")) item["default"] = "0";
+                if (item["default"] != "0" && item["default"] != "1")
+                    return luaL_error(L, "Invalid checkbox default");
+            } else if (kind != "text" && kind != "file" && kind != "disc") {
+                return luaL_error(L, "Unknown input kind");
+            }
             ids.insert(id);
             fields.append(item);
             lua_pop(L, 1);
@@ -334,18 +355,28 @@ struct Worker {
         lua_pop(L, 1);
         w.result["sources"] = fields;
         if (!w.request.isEmpty() || w.run) {
+            for (auto it = w.request.constBegin(); it != w.request.constEnd(); ++it)
+                if (!ids.contains(it.key()) || !it.value().isString())
+                    return luaL_error(L, "Unknown input or non-string value");
             w.building = true;
             lua_getfield(L, -1, "build");
             lua_newtable(L);
             for (auto v : fields) {
                 auto f = v.toObject();
                 auto id = f["id"].toString();
-                if (!w.request.contains(id))
-                    continue;
-                auto input = w.request[id].toString();
-                if (f["kind"] == "choice" || f["kind"] == "text" || f["kind"] == "check")
+                const auto kind = f["kind"].toString();
+                const bool path = kind == "file" || kind == "disc";
+                // File handles must always originate in a user selection.
+                if (!w.request.contains(id) && (path || !f.contains("default"))) continue;
+                auto input = w.request.value(id).toString(f.value("default").toString());
+                if (kind == "choice" && !f["options"].toString().split('|').contains(input))
+                    return luaL_error(L, "Invalid choice");
+                if (kind == "check" && input != "0" && input != "1")
+                    return luaL_error(L, "Invalid checkbox");
+                if (!path) {
                     push(L, input.toUtf8());
-                else {
+                } else {
+                    if (input.isEmpty()) continue;
                     w.inputs[id] = input;
                     push(L, id.toUtf8());
                 }
@@ -367,9 +398,11 @@ QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonO
     if (!w.tmp.isValid())
         fail("No temporary storage");
     w.run = !out.isEmpty();
-    if (w.run)
-        w.previous.verify(QDir(runtime + "/mods/" + manifest["id"].toString()).filesystemAbsolutePath(),
-                          contract.toStdString());
+    if (w.run && !contract.isEmpty()) {
+        QDir root(runtime + "/mods/" + manifest["id"].toString());
+        w.hasPrevious = root.exists("current");
+        w.previous.verify(root.filesystemAbsolutePath(), contract.toStdString());
+    }
     w.request = w.run ? inputs : QJsonObject{};
     auto src = package.read(manifest["studio"].toObject()["entry"].toString());
     std::unique_ptr<lua_State, decltype(&lua_close)> state(lua_newstate(Worker::allocate, &w), lua_close);

@@ -57,8 +57,10 @@ int main(int argc, char **argv) {
                     if (action == "export-classic") studio::mods::exportClassic(path);
                     else if (action == "tool" || action == "build-resources") {
                         if (action == "build-resources" && path.isEmpty()) throw std::runtime_error("missing --file");
-                        response["tool"] = studio::mods::tool(root, option("--id"),
-                            QJsonDocument::fromJson(option("--inputs").toUtf8()).object(),
+                        const auto inputs = option("--inputs");
+                        const auto form = QJsonDocument::fromJson(inputs.toUtf8());
+                        if (!inputs.isEmpty() && !form.isObject()) throw std::runtime_error("expected JSON object for --inputs");
+                        response["tool"] = studio::mods::tool(root, option("--id"), form.object(),
                             action=="tool" ? QString() : path);
                     }
                     else if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));

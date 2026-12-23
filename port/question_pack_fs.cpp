@@ -647,7 +647,10 @@ extern "C" void buzz_register_question_packs() {
                 const auto &set = buzz_mods::catalog.at(id).resources;
                 if (set.files.count(name)) sparse.insert(set.dir / name);
             }
-            buzz_mods::merge::combine<Archive>(base, paths, copy->path, patches, sparse);
+            const bool newBank = name.starts_with("CHRSND") && !fs::exists(base);
+            if (newBank && paths.size()==1 && patches.empty() && sparse.count(paths.front()))
+                return paths.front();
+            buzz_mods::merge::combine<Archive>(newBank ? fs::path{} : base, paths, copy->path, patches, sparse);
             const auto result = copy->path;
             mergedAssets.push_back(std::move(copy));
             fprintf(stderr, "[mods] Merged %zu sources for %s\n", paths.size(), name.c_str());

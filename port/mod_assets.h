@@ -104,7 +104,7 @@ template<class Combine> OverlayMap overlays(Combine combine) {
                     const auto &m = catalog.at(id);
                     return m.active && !m.patches.empty();
                 });
-                files[name] = paths.size() == 1 && !patched && (!sparse || name.starts_with("CHRSND")) ? paths.front() : combine(name, paths);
+                files[name] = paths.size() == 1 && !patched && !sparse ? paths.front() : combine(name, paths);
             } catch (const std::exception &e) {
                 const auto reason = name + " (" + participants + "): " + e.what();
                 for (const auto &id : ids)

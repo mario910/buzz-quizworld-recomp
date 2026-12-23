@@ -967,7 +967,11 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
         for(const auto& hook:gameplay_hooks)run_policy(original,L,hook);
         run_policy(original,L,target==Target::pie ? pie : target==Target::eliminator ? eliminator : support);
         break;
-    case Target::home: frontend(home_ready); break;
+    case Target::home:
+        // menubranch_home also installs the 4P/8P selector for custom packs.
+        run_policy(original,L,rounds);
+        frontend(home_ready);
+        break;
     case Target::menu:
         if(hide_store)run_policy(original,L,store);
         run_policy(original,L,rounds);

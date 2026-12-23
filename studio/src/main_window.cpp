@@ -4005,8 +4005,8 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
                 if(kind=="choice"){
                     auto *combo=new QComboBox;
                     for(const auto &value:src["options"].toString().split('|')){
-                        auto text=localized(m,value.toLower());
-                        combo->addItem(text.isEmpty()?value:text,value);
+                        auto label=localized(m,value.toLower());
+                        combo->addItem(label.isEmpty()?value:label,value);
                     }
                     combo->setCurrentIndex(qMax(0,combo->findData(src["default"].toString())));
                     values[key]=[combo]{return combo->currentData().toString();};
@@ -4049,7 +4049,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             QJsonObject inputs;
             for(auto it=values.begin();it!=values.end();++it) {
                 auto value=it.value()();
-                if(!value.isEmpty()) inputs[it.key()]=value;
+                inputs[it.key()]=value;
             }
             auto output=m["studio"].toObject()["output"].toString();
             const QString suffix=m["type"]=="studio" ? (output=="questions" ? ".buzz.json" : ".txt") : ".buzzresources";

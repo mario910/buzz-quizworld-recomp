@@ -136,6 +136,8 @@ struct Mod {
             require(code == "all", "API 5 uses global packages");
             const auto resourceSpec = data.value("resources").toObject();
             if (data.contains("resources") || data["type"] == "assets") {
+                require(!resourceSpec.contains("required") || resourceSpec["required"].isArray(),
+                        "expected required archive array");
                 const auto schema = resourceSpec["schema"].toInt();
                 const auto target = resourceSpec["target"].toString("any");
                 require(schema > 0 && QRegularExpression(R"(^(any|[A-Z]{4}[0-9]{5})\z)").match(target).hasMatch(),
@@ -148,6 +150,8 @@ struct Mod {
                 }
             }
             if (data.contains("studio")) {
+                require(data["type"] == "studio" || !contract.isEmpty(),
+                        "game tools require a resource contract");
                 auto toolPath = data["studio"].toObject()["entry"].toString();
                 require(toolPath.startsWith("studio/") && toolPath.endsWith(".lua") && !toolPath.contains("..") &&
                         zip->entries.contains(toolPath) && zip->entries[toolPath].size <= 256 * 1024, "invalid Studio entry");
@@ -524,7 +528,7 @@ void publish(const QString &base, const Mod &mod) {
     QByteArray gameplay;
     QByteArray eventSet;
     if (mod.api4()) {
-        info += "@api 4\n";
+        info += mod.data["apiVersion"].toInt()==5 ? "@api 5\n" : "@api 4\n";
         for (const auto &name : mod.lua.events) {
             info += "@event " + name.toLatin1() + "\n";
             eventSet += "['" + name.toLatin1() + "']=true,";
