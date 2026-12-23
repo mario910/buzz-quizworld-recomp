@@ -3,6 +3,7 @@
 #include "media_tools.h"
 #include <QJsonDocument>
 #include "mod_catalog.h"
+#include "profile_cast.h"
 #include "mod_assets.h"
 #include "mod_merge.h"
 #include "mods.h"
@@ -536,6 +537,35 @@ class BuilderTest final : public QObject {
         QVERIFY(index.open(QIODevice::ReadOnly));
         QVERIFY(index.readAll().contains("@patch GLOBALSCRIPTS.PAK"));
     }
+    void profileCharacterRoundTrip() {
+        using namespace buzz_profiles;
+        Profiles session;
+        std::vector<Byte> save(196608);
+        auto d=save.data(), p=d+35060;
+        std::memcpy(d+16,"MAGICSAVESUPPORT",16);
+        std::memcpy(d+336,"ProfileManager",14);
+        std::memcpy(d+63728,"[SENTINEL-BYTES]",16);
+        put(d+352,400); put(d+356,34592); put(d+35008,0xd0d0baba);
+        p[1]='A'; put(p+172,13); put(p+176,16);
+        const auto original=save;
+        QCOMPARE(session.load(d,save.size()-1),0u);
+        QCOMPARE(session.load(d,save.size()),1u);
+        QCOMPARE(word(p+172),7u);
+        QCOMPARE(word(p+176),0u);
+        session.preserve(d,save.size());
+        QVERIFY(save==original);
+        session.cast.ids[12]=13;
+        session.cast.size=13;
+        QCOMPARE(session.load(d,save.size()),1u);
+        QCOMPARE(word(p+176),12u);
+        session.cast=Cast{};
+        QCOMPARE(session.load(d,save.size()),1u);
+        put(p+172,40); put(p+176,1);
+        session.preserve(d,save.size());
+        QCOMPARE(word(p+172),40u);
+        QCOMPARE(word(p+176),1u);
+        QVERIFY(!session.cast.parse(d,save.size()));
+    }
     void installApiFour() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid() && QDir(tmp.path()).mkdir("dev_hdd0"));
@@ -743,6 +773,64 @@ class BuilderTest final : public QObject {
         QVERIFY(info.open(QIODevice::ReadOnly));
         QVERIFY(info.readAll().contains(" remove 2 "));
     }
+    void studioResources() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto old = QDir::currentPath();
+        auto restore = qScopeGuard([&] { QDir::setCurrent(old); buzz_mods::load(); });
+        QVERIFY(QDir::setCurrent(tmp.path()));
+        QVERIFY(QDir().mkdir("dev_hdd0"));
+        const auto mod = tmp.filePath("provider.buzzmod");
+        const auto res = tmp.filePath("sample.buzzresources");
+        auto build = [&](int version, QByteArray body) {
+            ArchiveWriter zip(mod);
+            zip.add("manifest.json", R"({"apiVersion":5,"id":"provider","version":"1.0.0","type":"assets",
+              "name":"Test","studio":{"entry":"studio/main.lua"},
+              "resources":{"id":"files","required":["GLOBAL.PAK"],"schema":)" + QByteArray::number(version) + "}}");
+            zip.add("studio/main.lua",body);
+            zip.commit();
+            studio::mods::install(tmp.path(),mod);
+        };
+        const QByteArray script = R"(
+            assert(not io and not os and not require and not debug and not loadfile and not package)
+            return Studio.tools.register {
+                sources={{id="text",kind="text",label="Name"}},
+                build=function(f)
+                    Studio.write("GLOBAL.PAK","Global/test.txt",f.text)
+                    return f.text
+                end
+            })";
+        build(1,script);
+        QCOMPARE(studio::mods::tool(tmp.path(),"provider")["sources"].toArray().size(),1);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::enable(tmp.path(),"provider",true), std::exception);
+        QVERIFY(QFile::remove("mods/provider/disabled"));
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::catalog.at("provider").active);
+        QCOMPARE(studio::mods::tool(tmp.path(),"provider",{{"text","hello"}},res)["report"].toString(),"hello");
+        studio::mods::install(tmp.path(),res);
+        studio::mods::enable(tmp.path(),"provider",true);
+        buzz_mods::load();
+        QVERIFY(buzz_mods::catalog.at("provider").active);
+        const auto dir = buzz_mods::catalog.at("provider").resources.dir;
+        build(1,script);
+        buzz_mods::load();
+        QVERIFY(buzz_mods::catalog.at("provider").active);
+        std::ofstream(dir/"GLOBAL.PAK",std::ios::binary|std::ios::in).put('X');
+        buzz_mods::load();
+        QVERIFY(!buzz_mods::catalog.at("provider").active);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::enable(tmp.path(),"provider",true),std::exception);
+        studio::mods::install(tmp.path(),res);
+        studio::mods::tool(tmp.path(),"provider",{{"text","changed"}},res);
+        studio::mods::install(tmp.path(),res);
+        studio::mods::rollbackResources(tmp.path(),"provider");
+        buzz_mods::load();
+        QVERIFY(buzz_mods::catalog.at("provider").active);
+        build(2,script);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(),res),std::exception);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::enable(tmp.path(),"provider",true),std::exception);
+        build(2,"while true do end");
+        QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider"),std::exception);
+    }
     void assetPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -774,6 +862,17 @@ class BuilderTest final : public QObject {
         studio::mods::enable(tmp.path(), "second", false);
         buzz_mods::load();
         QCOMPARE(buzz_mods::overlays().size(), size_t(1));
+        build("actors", "BCES00647_GLOBALSCRIPTS.SDAT");
+        const auto key = buzz_mods::archiveKey("/dev_hdd0/game/BCES00647/USRDIR/Patched/globalscripts.sdat");
+        QVERIFY(buzz_mods::overlays().count(key));
+        QVERIFY(buzz_mods::archiveKey("/GAME/BCES00647_GLOBALSCRIPTS.SDAT").empty());
+        QVERIFY(buzz_mods::archiveKey("/dev_hdd0/game/OTHER/USRDIR/Patched/POL.EDAT").empty());
+        QVERIFY_EXCEPTION_THROWN(build("actors", "BCES00647_EBOOT.BIN"), std::exception);
+        build("actors", "BCES00647_POL.EDAT");
+        QCOMPARE(buzz_mods::archiveKey("/dev_hdd0/game/BCES00647/USRDIR/Patched/POL.EDAT"),
+                 std::string("BCES00647_POL.EDAT"));
+        QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(), "actors"), std::exception);
+        QVERIFY(studio::mods::inspect(src)["id"].toString() == "actors");
         build("actors", "CHRSND02.PAK");
         QVERIFY(!QFileInfo::exists("mods/actors/assets/GLOBAL.PAK"));
         QVERIFY(buzz_mods::overlays().count("CHRSND02.PAK"));

@@ -14,19 +14,29 @@ def build(root, output):
         raise ValueError("Links are not supported")
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     api = manifest["apiVersion"]
-    if api == 4 and {"event", "events", "hooks"} & manifest.keys():
+    if api in (4, 5) and {"event", "events", "hooks"} & manifest.keys():
         raise ValueError("Declare API 4 events and hooks in Lua")
-    if api not in (1, 2, 3, 4):
+    if api not in (1, 2, 3, 4, 5):
         raise ValueError("Unknown API version")
-    if api == 2 and manifest.get("type") == "assets":
+    if api == 5 and manifest.get("type") == "studio":
+        if not (root / manifest["studio"]["entry"]).is_file():
+            raise ValueError("Missing Studio tool")
+    elif api == 5 and manifest.get("type") == "assets":
+        if not manifest.get("resources", {}).get("id") or not (root / manifest["studio"]["entry"]).is_file():
+            raise ValueError("Missing resource provider or Studio tool")
+    elif api == 2 and manifest.get("type") == "assets":
         import re
         paths = [p.relative_to(root).as_posix() for p in files if p.is_file() and p != root / "manifest.json"]
-        if not paths or any(not re.fullmatch(r"assets/(?:GLOBAL(?:SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK)", p) for p in paths):
+        allowed = re.compile(
+            r"assets/(?:GLOBAL(?:SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK|"
+            r"BCES00647_(?:GLOBALSCRIPTS[.]SDAT|(?:POL|CRO|CZE|GRC|RUS)(?:[.]EDAT|SCRIPTS[.]SDAT)))"
+        )
+        if not paths or any(not allowed.fullmatch(p) for p in paths):
             raise ValueError("Invalid asset layout")
     elif api == 3 and manifest.get("type") == "scriptPatch":
         if not isinstance(manifest.get("patches"), list) or not manifest["patches"]:
             raise ValueError("Missing source patches")
-    elif api == 4 and manifest.get("type") == "roundLibrary":
+    elif api in (4, 5) and manifest.get("type") == "roundLibrary":
         if root / manifest["entry"] not in files:
             raise ValueError("Missing library entry")
     elif api >= 2:

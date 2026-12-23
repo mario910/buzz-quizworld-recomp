@@ -492,17 +492,24 @@ LuaChunk api{gameplay_api, sizeof(gameplay_api)-1, "@buzz-port/gameplay"};
 LuaChunk pie{pie_install, sizeof(pie_install)-1, "@buzz-port/pie"};
 LuaChunk eliminator{eliminator_install, sizeof(eliminator_install)-1, "@buzz-port/eliminator"};
 constexpr char early_run[] = "BuzzFrontend.run(false)";
+constexpr char home_run[] = "BuzzFrontend.home()";
+LuaChunk home_ready{home_run,sizeof(home_run)-1,"@buzz-port/home"};
 constexpr char menu_run[] = "BuzzFrontend.run(true)";
 LuaChunk front{frontend_api, sizeof(frontend_api)-1, "@buzz-port/frontend"};
 LuaChunk early{early_run, sizeof(early_run)-1, "@buzz-port/early"};
 LuaChunk menu_ready{menu_run, sizeof(menu_run)-1, "@buzz-port/menu"};
 std::vector<LuaChunk> menu_hooks, gameplay_hooks, frontend_hooks;
+bool developmentLibrary(const std::string &id) {
+    const char *selected=std::getenv("BUZZ_DEV_ROUND");
+    return selected && id==selected;
+}
 void load_hook(const std::string& id, const char* file, std::vector<LuaChunk>& hooks) {
     std::ifstream input(buzz_mods::folder(id)/file,std::ios::binary|std::ios::ate);
     const auto size=input.tellg();
     if(size<=0 || size>256*1024)return;
     const auto length=uint32_t(size);
-    const auto bytes=length+uint32_t(id.size())+1;
+    const bool live=developmentLibrary(id) && !strcmp(file,"rounds.lua");
+    const auto bytes=(live ? 256u*1024 : length)+uint32_t(id.size())+1;
     const auto ptr=vm_stack_allocate(&g_vm_stack_alloc,bytes);
     if(!ptr || vm_commit(ptr,bytes)!=0)return;
     input.seekg(0);
@@ -638,7 +645,25 @@ bool buzz_frontend_route_call(ppu_context* c, uint32_t L, BuzzFrontendInclude ta
             if(!ptr || vm_read32(ptr+12)>60){c->gpr[3]=0;return true;}
             id.assign(reinterpret_cast<const char*>(vm_base+ptr+16),vm_read32(ptr+12));
         }
-        for(const auto& lib:libraries)if(id==lib.name){run_policy(c,L,lib);break;}
+        for(auto& lib:libraries)if(id==lib.name){
+            // The dev buffer is reserved once. Read a complete new script before
+            // replacing it, only at the guest's next explicit library request.
+            if(developmentLibrary(id)){
+                std::ifstream in(buzz_mods::folder(id)/"rounds.lua",std::ios::binary|std::ios::ate);
+                const auto n=in.tellg();
+                if(n>0 && n<=256*1024){
+                    std::string next(size_t(n),'\0');
+                    if(in.seekg(0).read(next.data(),n)){
+                        lib.length=uint32_t(n);
+                        memcpy(vm_base+lib.address,next.data(),lib.length);
+                        memcpy(vm_base+lib.address+lib.length,id.c_str(),id.size()+1);
+                        fprintf(stderr,"[frontend] reloaded %s (%u bytes)\n",lib.name,lib.length);
+                    }
+                }
+            }
+            run_policy(c,L,lib);
+            break;
+        }
         c->gpr[3]=0;
         return true;
     }
@@ -845,6 +870,19 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
             return std::string(reinterpret_cast<const char*>(vm_base+str+16),vm_read32(str+12));
         };
         const auto key=arg(base+16);
+        if(state && top==base+40 && arg(base+24)=="byte") {
+            const auto id=arg(base+8);
+            const auto index=number(base+32);
+            unsigned byte=0;
+            if(index>=1 && index<=60 && buzz_mods::query(id,"") &&
+               buzz_mods::catalog.at(id).stateLabels.count(key)){
+                const auto value=buzz_mods::stateChoice(id,key).current;
+                if(index<=value.size())byte=uint8_t(value[size_t(index)-1]);
+            }
+            result(base,float(byte));
+            vm_write32(L+8,base+8);
+            return Target::one_result;
+        }
         const bool enabled=state ?
             (top==base+40 && buzz_mods::stateAction(arg(base+8),key,arg(base+24),arg(base+32))) :
             (top==base+16 || (top==base+24 && !key.empty())) &&
@@ -889,6 +927,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
            matches("passthebombround") || matches("pointstealermixround"))
             return Target::round_support;
     }
+    if(!frontend_hooks.empty() && matches("menubranch_home"))return Target::home;
     if(matches("menu_callbacks"))return Target::menu;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
     if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
@@ -928,6 +967,7 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
         for(const auto& hook:gameplay_hooks)run_policy(original,L,hook);
         run_policy(original,L,target==Target::pie ? pie : target==Target::eliminator ? eliminator : support);
         break;
+    case Target::home: frontend(home_ready); break;
     case Target::menu:
         if(hide_store)run_policy(original,L,store);
         run_policy(original,L,rounds);
@@ -970,7 +1010,7 @@ void buzz_register_frontend_policy(){
     routing+="}\n";
     routing+=round_packages_policy;
     round_packages={routing.c_str(),uint32_t(routing.size()),"@buzz-port/round-packages"};
-    const auto policies = {&store, &buzzer_test, &round_packages, &rounds, &questions, &registration, &api, &pie, &eliminator, &support, &front, &early, &menu_ready};
+    const auto policies = {&store, &buzzer_test, &round_packages, &rounds, &questions, &registration, &api, &pie, &eliminator, &support, &front, &early, &home_ready, &menu_ready};
     uint32_t bytes = 0;
     for (auto chunk : policies) bytes += chunk->length + uint32_t(strlen(chunk->name)) + 1;
     script_memory=vm_stack_allocate(&g_vm_stack_alloc,bytes);

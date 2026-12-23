@@ -993,6 +993,7 @@ void mod_action(int row){
             std::error_code ec;
             bool ok=true;
             if(row==0){
+                if(!mod.resources.issue.empty()){status=mod.resources.issue;return;}
                 auto file=root/"disabled";
                 if(std::filesystem::exists(file,ec))ok=std::filesystem::remove(file,ec);
                 else if(!ec)ok=bool(std::ofstream(file)<<"1");
@@ -1038,7 +1039,7 @@ void draw_mods(float ui,bool scroll){
         ImGui::PushID(id.c_str());
         const auto root=buzz_mods::folder(id);
         std::error_code ec;
-        const bool enabled=!std::filesystem::exists(root/"disabled",ec);
+        const bool enabled=mod.resources.issue.empty()&&!std::filesystem::exists(root/"disabled",ec);
         auto p=ImGui::GetCursorScreenPos();
         auto* draw=ImGui::GetWindowDrawList();
         const float w=ImGui::GetContentRegionAvail().x;
@@ -1057,7 +1058,9 @@ void draw_mods(float ui,bool scroll){
         ImGui::TextDisabled("%s   /   %s",id.c_str(),mod.active?tr.active:tr.inactive);
         draw->PopClipRect();
         ImGui::SetCursorScreenPos({p.x+w-133*ui,p.y+11*ui});
+        ImGui::BeginDisabled(!mod.resources.issue.empty());
         button(enabled?tr.on:tr.off,122*ui,enabled);
+        ImGui::EndDisabled();
         ImGui::SetCursorScreenPos({p.x,p.y+62*ui});
         const auto desc=mod.localized(tr.code,"description",mod.description==buzz_mod_ui::catalog[0].classic?std::string(tr.classic):
             std::string_view(tr.code)=="pl"&&!mod.descriptionPl.empty()?mod.descriptionPl:mod.description);

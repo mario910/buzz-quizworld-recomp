@@ -4,20 +4,20 @@
 #include <cstdio>
 
 namespace buzz_mods {
-inline bool archiveName(const std::string &name) {
-    return name == "GLOBAL.PAK" || name == "GLOBALSCRIPTS.PAK" ||
-           (name.size() == 12 && name.substr(0, 6) == "CHRSND" &&
-            name.find_first_not_of("0123456789", 6) == 8 && name.substr(8) == ".PAK");
-}
 inline std::string archiveKey(std::string path) {
     for (auto &c : path)
         if (c >= 'a' && c <= 'z')
             c -= 'a' - 'A';
+    const std::string update = "/DEV_HDD0/GAME/BCES00647/USRDIR/PATCHED/";
+    if (path.compare(0, update.size(), update) == 0) {
+        const auto key = "BCES00647_" + path.substr(update.size());
+        return updateArchive(key) ? key : "";
+    }
     for (const std::string prefix : {"/DEV_BDVD/PS3_GAME/USRDIR/GAME/", "/APP_HOME/USRDIR/GAME/",
                                      "/APP_HOME/GAME/", "/GAME/", "GAME/"}) {
         if (path.compare(0, prefix.size(), prefix) == 0) {
             const auto name = path.substr(prefix.size());
-            return archiveName(name) ? name : "";
+            return !updateArchive(name) && archiveName(name) ? name : "";
         }
     }
     return "";
@@ -54,6 +54,11 @@ template<class Combine> OverlayMap overlays(Combine combine) {
             }
             continue;
         }
+        const auto &set = catalog.at(id).resources;
+        if (!set.contract.empty()) {
+            for (const auto &name : set.files) owners[name].push_back(id);
+            continue;
+        }
         const auto dir = folder(id) / "assets";
         std::error_code ec;
         const auto status = fs::symlink_status(dir, ec);
@@ -79,10 +84,15 @@ template<class Combine> OverlayMap overlays(Combine combine) {
         bool retry = false;
         for (const auto &[name, ids] : owners) {
             Sources paths;
+            bool sparse=false;
             std::string participants;
             for (const auto &id : ids) {
                 if (!catalog.at(id).active) continue;
-                if (catalog.at(id).patches.empty()) paths.push_back(folder(id) / "assets" / name);
+                const auto &set = catalog.at(id).resources;
+                if (!set.contract.empty()) {
+                    paths.push_back(set.dir / name);
+                    sparse = true;
+                } else if (catalog.at(id).patches.empty()) paths.push_back(folder(id) / "assets" / name);
                 if (!participants.empty()) participants += ", ";
                 participants += id;
             }
@@ -94,7 +104,7 @@ template<class Combine> OverlayMap overlays(Combine combine) {
                     const auto &m = catalog.at(id);
                     return m.active && !m.patches.empty();
                 });
-                files[name] = paths.size() == 1 && !patched ? paths.front() : combine(name, paths);
+                files[name] = paths.size() == 1 && !patched && (!sparse || name.starts_with("CHRSND")) ? paths.front() : combine(name, paths);
             } catch (const std::exception &e) {
                 const auto reason = name + " (" + participants + "): " + e.what();
                 for (const auto &id : ids)

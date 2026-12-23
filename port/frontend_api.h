@@ -3,7 +3,7 @@ constexpr char frontend_api[] = R"lua(
 if BuzzFrontend then return end
 local bridge, loaded, listeners = IncludeScript, {}, {}
 local allowed = {['frontend.boot']=true,['frontend.locale']=true,['frontend.buzzers']=true,
-                 ['frontend.menu']=true,['frontend.settings']=true,['frontend.save']=true}
+                 ['frontend.home']=true,['frontend.menu']=true,['frontend.settings']=true,['frontend.save']=true}
 local function log(id, message)
     bridge('@buzz/log/'..id..'/'..tostring(message))
 end
@@ -46,6 +46,9 @@ function BuzzFrontend.register(id, entry, events)
         listeners[h.event]=listeners[h.event] or {}
         table.insert(listeners[h.event],h)
     end
+end
+function BuzzFrontend.home()
+    if Menu and Menu.Home then fire('frontend.home',Menu.Home) end
 end
 local booted=false
 function BuzzFrontend.run(menu)

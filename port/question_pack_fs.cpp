@@ -31,6 +31,28 @@
 #include <openssl/evp.h>
 #endif
 
+#include "profile_cast.h"
+namespace {
+buzz_profiles::Profiles profiles;
+std::mutex profileMutex;
+}
+extern "C" size_t buzz_profile_read(void *data,size_t size,size_t count,FILE *fp) {
+    auto got=std::fread(data,size,count,fp);
+    if (size==1 && got==196608) {
+        std::lock_guard lock(profileMutex);
+        auto changes=profiles.load(static_cast<unsigned char *>(data),got);
+        fprintf(stderr,"[profiles] resolved %u selections for %u characters\n",changes,profiles.cast.size);
+    }
+    return got;
+}
+extern "C" size_t buzz_profile_write(const void *data,size_t size,size_t count,FILE *fp) {
+    if (size!=1 || count!=196608) return std::fwrite(data,size,count,fp);
+    std::lock_guard lock(profileMutex);
+    auto *bytes=static_cast<const unsigned char *>(data);
+    std::vector<unsigned char> copy(bytes,bytes+count);
+    profiles.preserve(copy.data(),count);
+    return std::fwrite(copy.data(),size,count,fp);
+}
 namespace {
 namespace fs = std::filesystem;
 struct Pack {
@@ -554,10 +576,10 @@ void statPack(ppu_context *ctx) {
         write_stat((uint32_t)ctx->gpr[4], CELL_FS_S_IFREG | 0444, pack->size);
     ctx->gpr[3] = CELL_OK;
 }
-void openPack(ppu_context *ctx) {
+void openPackOrFallback(ppu_context *ctx, void (*fallback)(ppu_context *)) {
     const auto *pack = lookup(ctx);
     if (!pack)
-        return cellFsOpen(ctx);
+        return fallback(ctx);
     if (ctx->gpr[4] & (3 | CELL_FS_O_CREAT | CELL_FS_O_APPEND | CELL_FS_O_TRUNC)) {
         ctx->gpr[3] = (uint64_t)(int64_t)CELL_FS_EINVAL;
         return;
@@ -592,6 +614,12 @@ void openPack(ppu_context *ctx) {
     fprintf(stderr, "[packs] Open %s\n", pack->name.c_str());
     ctx->gpr[3] = CELL_OK;
 }
+void openPack(ppu_context *ctx) { openPackOrFallback(ctx, cellFsOpen); }
+void openUpdate(ppu_context *ctx) {
+    if (!buzz_mods::updateArchive(buzz_mods::archiveKey(guestPath(ctx))))
+        return cellFsSdataOpen(ctx);
+    openPackOrFallback(ctx, cellFsSdataOpen);
+}
 } // namespace
 
 // Desktop POSIX builds bypass static destructors via _Exit.
@@ -607,12 +635,19 @@ extern "C" void buzz_register_question_packs() {
         buzz_mods::load();
         const auto resolve = [](const std::string &name, const buzz_mods::Sources &paths) {
             auto copy = std::make_unique<WorkingCopy>(name);
-            const auto base = fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name;
+            const auto base = buzz_mods::updateArchive(name)
+                ? fs::path("dev_hdd0/game/BCES00647/USRDIR/Patched") / (name.substr(10) + ".dec")
+                : fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name;
             std::vector<buzz_mods::Patch> patches;
             for (const auto &id : buzz_mods::order)
                 for (const auto &patch : buzz_mods::catalog.at(id).patches)
                     if (patch.archive == name) patches.push_back(patch);
-            buzz_mods::merge::combine<Archive>(base, paths, copy->path, patches);
+            std::set<fs::path> sparse;
+            for (const auto &id : buzz_mods::order) {
+                const auto &set = buzz_mods::catalog.at(id).resources;
+                if (set.files.count(name)) sparse.insert(set.dir / name);
+            }
+            buzz_mods::merge::combine<Archive>(base, paths, copy->path, patches, sparse);
             const auto result = copy->path;
             mergedAssets.push_back(std::move(copy));
             fprintf(stderr, "[mods] Merged %zu sources for %s\n", paths.size(), name.c_str());
@@ -620,6 +655,28 @@ extern "C" void buzz_register_question_packs() {
         };
         for (const auto &[name, source] : buzz_mods::overlays(resolve))
             overlays.emplace(name, Pack{source, "", name, fs::file_size(source), 0, ""});
+        for (auto name : {"BCES00647_GLOBALSCRIPTS.SDAT","GLOBALSCRIPTS.PAK"}) {
+            auto it=overlays.find(name);
+            if (it==overlays.end()) continue;
+            Archive scripts(it->second.source);
+            if (unzLocateFile(scripts.zip,"Global/SCRIPTS/characterlist.clu",2)!=UNZ_OK ||
+                unzOpenCurrentFile(scripts.zip)!=UNZ_OK) continue;
+            unsigned char code[8192];
+            int n=unzReadCurrentFile(scripts.zip,code,sizeof code);
+            if (unzCloseCurrentFile(scripts.zip)==UNZ_OK && n>0 && profiles.cast.parse(code,n))
+                break;
+        }
+        // The game enumerates voice banks before it ever opens a character.
+        // Expose added archives once, leaving existing disc entries in place.
+        for (const auto &[name, pack] : overlays) {
+            if (!name.starts_with("CHRSND")) continue;
+            std::error_code ec;
+            if (fs::exists(fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name, ec) || ec)
+                continue;
+            for (const auto *path : {"/dev_bdvd/PS3_GAME/USRDIR/GAME", "/app_home/USRDIR/GAME",
+                                     "/app_home/GAME", "/GAME", "GAME"})
+                directories[path].push_back({name, &pack});
+        }
         if (fs::is_directory(fs::symlink_status(dir)))
             discover(dir);
     } catch (const std::exception &e) {
@@ -632,6 +689,7 @@ extern "C" void buzz_register_question_packs() {
     ps3_hle_register_ctx(ps3_compute_nid("cellFsReaddir"), "cellFsReaddir", readDirectory);
     ps3_hle_register_ctx(ps3_compute_nid("cellFsGetDirectoryEntries"), "cellFsGetDirectoryEntries",
                          readEntries);
+    ps3_hle_register_ctx(ps3_compute_nid("cellFsSdataOpen"), "cellFsSdataOpen", openUpdate);
     ps3_hle_register_ctx(ps3_compute_nid("cellFsOpen"), "cellFsOpen", openPack);
     ps3_hle_register_ctx(ps3_compute_nid("cellFsStat"), "cellFsStat", statPack);
 }

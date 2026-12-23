@@ -232,7 +232,7 @@ template<class Archive> struct Reader {
 
 template<class Archive>
 void combine(const fs::path &basePath, const std::vector<fs::path> &mods, const fs::path &output,
-             const std::vector<Patch> &patches = {}) {
+             const std::vector<Patch> &patches = {}, const std::set<fs::path> &sparse = {}) {
     std::vector<std::string> names;
     std::map<std::string, std::string> known;
     Reader<Archive> base(basePath, names, known);
@@ -249,8 +249,9 @@ void combine(const fs::path &basePath, const std::vector<fs::path> &mods, const 
         auto original = base.read(name);
         std::vector<Bytes> versions;
         size_t size = 0;
-        for (auto &reader : readers) {
-            auto v = reader->read(name);
+        for (size_t r = 0; r < readers.size(); ++r) {
+            auto v = readers[r]->read(name);
+            if (!v && sparse.count(mods[r])) continue;
             // Missing members may mean a different disc revision or an
             // incomplete archive. Never infer a deletion from absence.
             check(!original || v.has_value(), "missing original member: " + name);
