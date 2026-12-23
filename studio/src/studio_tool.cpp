@@ -15,6 +15,7 @@
 #include <zlib.h>
 
 namespace studio::mods {
+QByteArray runWasm(QByteArray, const QByteArray &);
 namespace {
 using namespace pack;
 using Hash = QCryptographicHash;
@@ -33,7 +34,8 @@ struct Worker {
     qsizetype bytes = 0;
     quint64 output = 0, reads = 0;
     unsigned ticks = 0;
-    bool building = false;
+    bool building = false, api6 = false;
+    unsigned calls = 0;
     Worker(QString r, Archive &p) : root(r), package(p) { clock.start(); }
     static void *allocate(void *ptr, void *old, size_t prev, size_t next) {
         auto &w = *static_cast<Worker *>(ptr);
@@ -149,6 +151,27 @@ struct Worker {
                     fail("Invalid compressed block");
                 return push(L, raw);
             }
+            if (op==11 || op==12) {
+                if (!w.api6 || !w.building) fail("Compression requires an API 6 build");
+                auto data=arg(L,1);
+                if (data.size()>65536 || (w.reads+=65536)>4ull*1024*1024*1024)
+                    fail("Invalid DEFLATE block");
+                QByteArray buf(66000,Qt::Uninitialized);
+                z_stream z{};
+                z.next_in=reinterpret_cast<Bytef*>(const_cast<char*>(data.constData()));
+                z.avail_in=uInt(data.size());
+                z.next_out=reinterpret_cast<Bytef*>(buf.data());
+                z.avail_out=uInt(buf.size());
+                bool compress=op==12;
+                if ((compress ? deflateInit2(&z,5,Z_DEFLATED,-15,8,Z_DEFAULT_STRATEGY)
+                              : inflateInit2(&z,-15))!=Z_OK) fail("Cannot initialize DEFLATE");
+                int rc=compress ? deflate(&z,Z_FINISH) : inflate(&z,Z_FINISH);
+                if (compress) deflateEnd(&z); else inflateEnd(&z);
+                if (rc!=Z_STREAM_END || z.avail_in || (!compress && z.total_out>65536))
+                    fail("Invalid DEFLATE data");
+                buf.resize(z.total_out);
+                return push(L,buf);
+            }
             auto id = QString::fromUtf8(arg(L, 1));
             if (op == 3) {
                 if (!id.startsWith("studio/") || !id.endsWith(".lua") || id.contains("..") ||
@@ -162,6 +185,13 @@ struct Worker {
             }
             if (!w.building)
                 fail("No input access during registration");
+            if (op == 10) {
+                if (!w.api6 || ++w.calls > 512 || w.clock.elapsed()>120000 ||
+                    !QRegularExpression(R"(^studio/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+[.]wasm\z)").match(id).hasMatch() ||
+                    !w.package.entries.contains(id) || w.package.entries.value(id).size > 4*1024*1024)
+                    fail("Invalid or over-budget WASM tool");
+                return push(L,runWasm(w.package.read(id),arg(L,2)));
+            }
             if (op == 4) {
                 QFile f(w.inputs[id].toString());
                 if (!f.open(QIODevice::ReadOnly) || f.size() > 512 * 1024 * 1024)
@@ -297,7 +327,8 @@ struct Worker {
         lua_newtable(L);
         int i = 0;
         for (const char *k : {"json", "sha1", "inflate", "include", "file", "read", "write", "members",
-                              "question", "print"}) {
+                              "question", "print", "wasm", "inflateRaw", "deflateRaw"}) {
+            if (i==10 && !w.api6) break;
             lua_pushinteger(L, i++);
             lua_pushcclosure(L, call, 1);
             lua_setfield(L, -2, k);
@@ -395,6 +426,7 @@ struct Worker {
 QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonObject &manifest,
                           QByteArray contract, QJsonObject inputs, QString out) {
     Worker w(runtime, package);
+    w.api6 = manifest["apiVersion"].toInt()==6;
     if (!w.tmp.isValid())
         fail("No temporary storage");
     w.run = !out.isEmpty();

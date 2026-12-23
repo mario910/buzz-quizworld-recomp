@@ -70,7 +70,7 @@ QJsonObject object(Archive &a, const QString &key) {
     const auto type = obj["type"].toString();
     const bool lua = type == "frontend" || type == "gameplay" || type == "roundLibrary";
     require(api == 1 || api == 2 || (api == 3 && (lua || type == "scriptPatch")) ||
-            (api == 4 && lua) || (api == 5 && (lua || type == "assets" || type == "studio")), "unsupported API in " + key);
+            (api == 4 && lua) || ((api == 5 || api == 6) && (lua || type == "assets" || type == "studio")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -132,7 +132,7 @@ struct Mod {
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
         require(id != expansion || data["type"] == "roundLibrary", "reserved expansion ID");
-        if (data["apiVersion"].toInt() == 5) {
+        if (data["apiVersion"].toInt() >= 5) {
             require(code == "all", "API 5 uses global packages");
             const auto resourceSpec = data.value("resources").toObject();
             if (data.contains("resources") || data["type"] == "assets") {
@@ -160,7 +160,7 @@ struct Mod {
         if (api4()) {
             require(!data.contains("event") && !data.contains("events") && !data.contains("hooks"), "API 4 declares events and hooks in Lua");
             lua.build(*zip, data["entry"].toString(), data["type"].toString());
-            require(!lua.events.contains("frontend.home") || data["apiVersion"].toInt()==5,"frontend.home requires API 5");
+            require(!lua.events.contains("frontend.home") || data["apiVersion"].toInt()>=5,"frontend.home requires API 5");
             data["events"] = QJsonArray::fromStringList(lua.events);
         }
         if (data["type"] == "roundLibrary") {
@@ -181,7 +181,7 @@ struct Mod {
             for (auto v : data.value("packFiles").toArray())
                 require(QRegularExpression("^[a-z0-9_-]{1,55}[.](clu|sdi|rsf)\\z").match(v.toString()).hasMatch(),
                         "invalid pack file");
-            const auto bundled = data.value(data["apiVersion"].toInt()==5 ? "bundledResources" : "resources");
+            const auto bundled = data.value(data["apiVersion"].toInt()>=5 ? "bundledResources" : "resources");
             require(bundled.isUndefined() || bundled.isArray(), "expected bundled resource array");
             for (auto v : bundled.toArray()) {
                 const auto file = v.toString();
@@ -222,7 +222,7 @@ struct Mod {
                            op.toLatin1() + " " + QByteArray::number(count) + " " + find.toHex() + " " + value.toHex() + "\n";
                 require(patches.size() <= 512 * 1024, "patch set too large");
             }
-        } else if (data.value("type")=="studio" && data["apiVersion"].toInt()==5) {
+        } else if (data.value("type")=="studio" && data["apiVersion"].toInt()>=5) {
             const auto output=data["studio"].toObject()["output"].toString();
             require(contract.isEmpty() && (output=="questions" || output=="text"),"expected Studio output format");
         } else if (data.value("type") == "assets" && !contract.isEmpty()) {
@@ -528,7 +528,7 @@ void publish(const QString &base, const Mod &mod) {
     QByteArray gameplay;
     QByteArray eventSet;
     if (mod.api4()) {
-        info += mod.data["apiVersion"].toInt()==5 ? "@api 5\n" : "@api 4\n";
+        info += "@api " + QByteArray::number(mod.data["apiVersion"].toInt()) + "\n";
         for (const auto &name : mod.lua.events) {
             info += "@event " + name.toLatin1() + "\n";
             eventSet += "['" + name.toLatin1() + "']=true,";
@@ -545,7 +545,7 @@ void publish(const QString &base, const Mod &mod) {
     if (!mod.contract.isEmpty()) info += "@resources " + mod.contract + "\n";
     info += mod.patches;
     QByteArray frontend, api;
-    if (mod.data["apiVersion"].toInt()==5 && !mod.entry.isEmpty()) {
+    if (mod.data["apiVersion"].toInt()>=5 && !mod.entry.isEmpty()) {
         QFile sdk(":/mods/api5.lua");
         require(sdk.open(QIODevice::ReadOnly),"missing API 5 adapters");
         if (mod.data["type"]=="roundLibrary")
@@ -868,7 +868,7 @@ void installOne(const QString &base, const QString &file) {
 QJsonObject tool(const QString &runtime, const QString &id, QJsonObject inputs, QString out) {
     auto base=dir(runtime);
     Mod m(modFile(base,validId(id),"all"));
-    require(m.data["apiVersion"].toInt()==5 && m.data.contains("studio"), "no Studio tool");
+    require(m.data["apiVersion"].toInt()>=5 && m.data.contains("studio"), "no Studio tool");
     const auto suffix=m.data["type"]=="studio" ?
         (m.data["studio"].toObject()["output"]=="questions" ? ".buzz.json" : ".txt") : ".buzzresources";
     require(out.isEmpty() || (out.endsWith(suffix,Qt::CaseInsensitive) && (m.data["type"]=="studio" || !m.contract.isEmpty())),

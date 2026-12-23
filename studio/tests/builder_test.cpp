@@ -802,6 +802,46 @@ class BuilderTest final : public QObject {
         QVERIFY(info.open(QIODevice::ReadOnly));
         QVERIFY(info.readAll().contains(" remove 2 "));
     }
+    void studioWasm() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(QDir(tmp.path()).mkdir("dev_hdd0"));
+        const auto mod=tmp.filePath("wasm.buzzmod"), res=tmp.filePath("test.txt");
+        const auto prefix=QByteArray::fromHex(
+            "0061736d01000000" "01060160017f017e" "03020100" "050401011111"
+            "070c010862757a7a5f72756e0000");
+        auto build=[&](QByteArray module, int api=6) {
+            ArchiveWriter zip(mod);
+            zip.add("manifest.json", R"({"apiVersion":)" + QByteArray::number(api)
+                + R"(,"id":"wasm","version":"1.0.0","type":"studio","name":"Echo","studio":{"entry":"studio/tool.lua","output":"text"}})");
+            zip.add("studio/tool.lua", R"(return Studio.tools.register {
+                sources={},build=function()
+                    local data=Studio.inflateRaw(Studio.deflateRaw("ok"))
+                    Studio.print(Studio.wasm("studio/test.wasm",data))
+                    return "done"
+                end
+            })");
+            zip.add("studio/test.wasm",module);
+            zip.commit();
+            studio::mods::install(tmp.path(),mod);
+        };
+        // buzz_run(n) returns (1 MiB << 32) | n.
+        auto echo=prefix+QByteArray::fromHex("0a10010e00428080c0004220862000ad840b");
+        build(echo);
+        QCOMPARE(studio::mods::tool(tmp.path(),"wasm",{},res)["report"].toString(),"done");
+        QFile f(res);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll().trimmed(),QByteArray("ok"));
+        f.close();
+        for (auto bad : {QByteArray("invalid"),echo+QByteArray::fromHex("080100"),
+                         prefix+QByteArray::fromHex("0a0601040042000b"),
+                         prefix+QByteArray::fromHex("0a0a01080003400c000b000b")}) {
+            build(bad);
+            QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"wasm",{},res),std::exception);
+        }
+        build(echo,5);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"wasm",{},res),std::exception);
+    }
     void studioResources() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
