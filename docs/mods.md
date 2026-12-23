@@ -374,7 +374,7 @@ Studio reads GLOBAL.PAK and the required CHRSND archives directly. Source eligib
 
 Quiz World supplies definitions and voices for Razor, Vampire, Ballerina and General. RobotSuit uses CHRSND46.PAK from Music Quiz. For each target language, the converter prefers matching recordings, then Polish, US or English variants (including INE), then the first available language in alphabetical order. This can produce foreign-language audio. The converter does not synthesize voices.
 
-Music Quiz has no Bomb body clips. The mod combines substitute poses with Quiz World prop animations. Some taunts also use another take. Quiz TV uses substitutes for some Over the Edge clips. Effects and character materials can differ from the original games.
+The mod builds seven Pass the Bomb body animations and six matching prop tracks per outfit from the local Quiz World disc. It uses Gran for Ballerina, Razor and Vampire, Quizman for General and Wrestler for RobotSuit. The converter adapts the arm reach to each character, keeps the transfer frames fixed and starts the catch prop 17 frames into the body movement. Regenerate existing resource packs to get the new animations. Some taunts also use another take. Quiz TV uses substitutes for some Over the Edge clips. Effects and character materials can differ from the original games.
 
 #### Command line import
 
