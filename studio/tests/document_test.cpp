@@ -264,6 +264,31 @@ class DocumentTest final : public QObject {
         q.setCorrectAnswers(0b0010);
         QVERIFY(!q.localized().contains("correct_indices"));
     }
+    void clearingLocalizedFieldsAfterReload() {
+        auto q = studio::newQuestion();
+        q.language = "en";
+        q.answers = {"A", "B", "C", "D"};
+        q.setCorrectAnswers(0b1010);
+        q.answerImages = {"a.png", "b.png", "c.png", "d.png"};
+        q.video = "clip.mp4";
+        q.music = "music.wav";
+        q.extra = q.localized();
+        q.extra["custom_field"] = "preserved";
+        q.translations["pl"] = q.localized();
+        q.setCorrectAnswers(0b1000);
+        q.answerImages.clear();
+        q.video.clear();
+        q.music.clear();
+        auto saved = q.json();
+        QCOMPARE(saved["correct_index"].toInt(), 3);
+        QCOMPARE(saved["custom_field"].toString(), "preserved");
+        const auto variants = saved["translations"].toObject();
+        for (auto key : {"correct_indices", "answer_images", "video", "music"}) {
+            QVERIFY(!saved.contains(key));
+            QVERIFY(!variants["en"].toObject().contains(key));
+            QVERIFY(variants["pl"].toObject().contains(key));
+        }
+    }
     void retainsAndEditsEveryKipLanguage() {
         auto q = validQuestion();
         auto pl = q;

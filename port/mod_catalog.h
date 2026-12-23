@@ -1,5 +1,6 @@
 #pragma once
 #include "mod_version.h"
+#include "mod_resources.h"
 #include <cstdlib>
 #include <mutex>
 #include <set>
@@ -35,10 +36,11 @@ inline std::string fromHex(const std::string &hex) {
   return out;
 }
 struct Mod {
+  ResourceSet resources;
   std::vector<Patch> patches;
   std::vector<std::string> after, hooks;
   std::vector<std::string> events;
-  bool api4 = false;
+  bool api4 = false, studioOnly = false;
   int priority = 0;
   std::string name, version, reason, description, descriptionPl;
   std::vector<std::string> deps;
@@ -207,6 +209,14 @@ inline void load() {
       m.deps.push_back(row);
     m.enabled = !fs::exists(folder(id) / "disabled", ec) && !ec;
     while (std::getline(in, row)) {
+      if (row.rfind("@resources ",0)==0) {
+        m.resources.verify(folder(id),row.substr(11));
+        if (!m.resources.issue.empty()) {
+          m.reason=m.resources.issue;
+          m.enabled=false;
+        }
+        continue;
+      }
       if (row.rfind("@locale ", 0) == 0) {
         std::istringstream fields(row.substr(8));
         std::string code, key, text;
@@ -257,7 +267,8 @@ inline void load() {
         m.hooks.push_back(hook);
         continue;
       }
-      if (row == "@api 4") { m.api4 = true; continue; }
+      if (row == "@studio-only") { m.studioOnly = true; continue; }
+      if (row == "@api 4" || row == "@api 5") { m.api4 = true; continue; }
       if (row.compare(0, 7, "@event ") == 0) { m.events.push_back(row.substr(7)); continue; }
       if (row.compare(0, 7, "@after ") == 0) { m.after.push_back(row.substr(7)); continue; }
       if (row.compare(0, 10, "@priority ") == 0) {
@@ -295,6 +306,7 @@ inline void load() {
     // An older index lacks routing metadata and may invoke retired host APIs.
     // Keep dependent packs hidden until Studio republishes the library.
     if (m.library && m.types.empty()) m.enabled = false;
+    if (m.studioOnly) continue;
     catalog.emplace(id, std::move(m));
   }
   const auto *safe = std::getenv("BUZZ_NO_MODS");

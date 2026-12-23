@@ -15,7 +15,7 @@ struct LuaBundle {
         const bool front = type == "frontend";
         const QStringList allowed = front
             ? QStringList{"frontend.boot", "frontend.locale", "frontend.buzzers",
-                          "frontend.menu", "frontend.settings", "frontend.save"}
+                          "frontend.menu", "frontend.home", "frontend.settings", "frontend.save"}
             : QStringList{"eliminator.no_answers", "pie.scoring", "round.support"};
         for (const auto &name : events)
             if (type == "roundLibrary" || !allowed.contains(name))
@@ -114,7 +114,7 @@ private:
             } else {
                 expect(",");
                 if (op == "on") {
-                    if (events.size() >= 6 || events.contains(name)) error("duplicate event " + name);
+                    if (events.size() >= 7 || events.contains(name)) error("duplicate event " + name);
                     events << name;
                 } else {
                     if (hooks.size() >= 128) error("too many hooks");

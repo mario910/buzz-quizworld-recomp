@@ -331,6 +331,53 @@ file and 1 GiB total. The loader mounts exact paths read-only at startup and
 preserves the original disc. Restart after enabling or disabling.
 BUZZ_NO_MODS=1 disables overlays.
 
+For the BCES00647 update, use complete plaintext archives named
+`assets/BCES00647_GLOBALSCRIPTS.SDAT`, `assets/BCES00647_POL.EDAT` or
+`assets/BCES00647_POLSCRIPTS.SDAT`. The language can also be CRO, CZE,
+GRC or RUS. Only the matching file under the title’s `USRDIR/Patched`
+directory is overlaid. Newly added CHRSND archives appear in the virtual
+disc directory. This requires a desktop build with update overlay support.
+
+### Mod API 5
+
+Use matching desktop builds of the game and Question Studio. Existing API 1–4 mods keep their original behaviour. The [SDK](https://github.com/mario910/buzz-mods/tree/main/sdk) includes Lua language server annotations, command-line tools and examples for menu actions, question import and local asset conversion.
+
+A `.buzzmod` can provide a Studio tool through `studio.entry`. A Studio-only importer uses `type: studio`. For a tool that also supplies a game mod, declare `resources` with an ID, schema version and required archives. Studio builds a native form from the tool's Lua declarations. The user selects files locally. The mod and its converted data install separately.
+
+Install the provider first, then import the generated `.buzzresources` in Mods. Game activation stays blocked if the required resources are missing, incompatible or damaged. Studio can still run the tool to repair them. Installations retain old resource generations on disk. Use Undo in Studio or `--mods rollback-resources` to switch back to the previous installation. Restart the game to apply changes.
+
+### Character Roster Expansion
+
+Based on [eftsev’s Character Roster Expansion 1.0](https://github.com/eftsev/BuzzQWMods), MIT, copyright 2026 eftsev. The port contains a Studio Lua converter. No disc files or recipe are bundled.
+
+1. Prepare Quiz World BCES00647, including the plaintext update, and install CharacterRoster.buzzmod in Mods. Undo legacy in-place changes before importing. Keep the mod disabled until you have a compatible resource set.
+2. Select the Studio action on the installed mod. Choose [recipe.bmm](https://media.githubusercontent.com/media/eftsev/BuzzQWMods/a7e0238b9459b8acd22524dcd4856d5e6b469c6c/Legacy%20Mods%20(version%200.3.29)/Character%20Roster%20Expansion/recipe.bmm) from eftsev’s legacy release. The pinned file is 214,087,219 bytes. An LFS pointer will fail validation.
+3. Pick one or more decrypted ISOs or extracted PS3_GAME/PARAM.SFO files. The converter reads each matching source independently. There is no requirement to own all three discs. The result lists only complete characters. Leave selection blank for all or enter names such as Stevie,Nerd.
+4. Save the .buzzresources file and accept installation, or install it later via Mods. Enable the provider and restart. Keep exported data local. The original source games are not needed to play.
+5. Extend preserves the order of the installed API 5 roster and appends newly available characters. Replace starts over. Desktop Quiz World profiles store the character ID and its position. The game resolves added slots by ID at load. When a character disappears, a stock stand-in is shown and the original choice survives autosaves. Reinstall the character to restore it. Choosing a different character or changing the profile name while using a stand-in replaces that preference. This applies to the supported BCES00647 profile layout.
+
+| Input | Candidates |
+|---|---|
+| Quiz TV Europe BCES00303 or Poland BCES00305 | Stevie, Nerd, ActionGirl, Gina, Ash, Napoleon and CaveGirl verified from the Polish disc |
+| Quiz TV USA BCUS98145 | Tries shared Quiz TV files and US components of Pelvis and Sakura. Some missing ranges may still need the EU edition |
+| Ultimate Music Quiz BCES00831 | RobotSuit and unlocked Quiz World characters Razor, Ballerina and General. Vampire needs assets from both families |
+
+US and Ultimate Music Quiz need real-disc testing. The pinned delta recipe can reference the other editions even for a single model. Target hashes determine eligibility. If the combined portrait texture needs Quiz TV data which is absent, the converter uses a matching independent compressed page from stock Quiz World. On single-language sources other locales use fallback voices. Archive keys target the five BCES00647 languages.
+
+Extending uses already exported characters, not partial chunks of excluded characters. Supply the original discs together when a single character needs data from more than one disc.
+
+#### Command line import
+
+```powershell
+$rt = 'D:\Buzz\recompdata\game\runtime'
+$id = 'eftsev.character-roster'
+$inputs = @{recipe='D:\recipe.bmm'; qtv_eu='D:\QuizTV.iso'; mode='Extend'} | ConvertTo-Json -Compress
+BuzzQuestionStudio.exe --mods install --runtime $rt --file .\CharacterRoster.buzzmod
+BuzzQuestionStudio.exe --mods build-resources --runtime $rt --id $id --inputs $inputs --file .\Cast.buzzresources
+BuzzQuestionStudio.exe --mods install --runtime $rt --file .\Cast.buzzresources
+BuzzQuestionStudio.exe --mods enable --runtime $rt --id $id
+```
+
 ### Combining multiple replacements
 
 On startup the desktop game combines competing complete PAKs in temporary
@@ -388,7 +435,7 @@ any changes made before the error remain in the Lua environment.
 
 ## Gameplay API 4
 
-Use API 4 for new `gameplay`, `frontend` and `roundLibrary` packages. Upgrade
+API 4 introduced Lua registration for `gameplay`, `frontend` and `roundLibrary` packages. Upgrade
 the game and Studio together. Older releases cannot install API 4 packages.
 The installer still reads APIs 1–3 using their original rules, including
 returned event handlers, manifest hook declarations and API 3 script patches.

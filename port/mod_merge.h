@@ -232,25 +232,33 @@ template<class Archive> struct Reader {
 
 template<class Archive>
 void combine(const fs::path &basePath, const std::vector<fs::path> &mods, const fs::path &output,
-             const std::vector<Patch> &patches = {}) {
+             const std::vector<Patch> &patches = {}, const std::set<fs::path> &sparse = {}) {
     std::vector<std::string> names;
     std::map<std::string, std::string> known;
-    Reader<Archive> base(basePath, names, known);
+    // A mod can introduce a new voice bank. All other overlays require a
+    // real base archive so an unreadable disc never becomes an empty base.
+    std::unique_ptr<Reader<Archive>> base;
+    if (!basePath.empty())
+        base = std::make_unique<Reader<Archive>>(basePath, names, known);
+    else
+        check(!mods.empty() && patches.empty() && std::all_of(mods.begin(), mods.end(),
+              [&](const auto &path) { return sparse.count(path); }), "missing base archive");
     std::vector<std::unique_ptr<Reader<Archive>>> readers;
     check(mods.size() <= 64, "too many PAKs");
     for (const auto &p : mods) readers.push_back(std::make_unique<Reader<Archive>>(p, names, known));
     std::map<std::string, std::vector<Patch>> changes;
     for (const auto &patch : patches) {
-        check(base.index.count(patch.target), "missing patch target: " + patch.target);
+        check(base && base->index.count(patch.target), "missing patch target: " + patch.target);
         changes[patch.target].push_back(patch);
     }
     Writer writer(output);
     for (const auto &name : names) {
-        auto original = base.read(name);
+        auto original = base ? base->read(name) : Bytes{};
         std::vector<Bytes> versions;
         size_t size = 0;
-        for (auto &reader : readers) {
-            auto v = reader->read(name);
+        for (size_t r = 0; r < readers.size(); ++r) {
+            auto v = readers[r]->read(name);
+            if (!v && sparse.count(mods[r])) continue;
             // Missing members may mean a different disc revision or an
             // incomplete archive. Never infer a deletion from absence.
             check(!original || v.has_value(), "missing original member: " + name);

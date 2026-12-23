@@ -785,10 +785,9 @@ std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath
     return openGameLanguageArchive(sourcePath, QStringList{language}, selected);
 }
 
-std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QStringList &candidates,
-                                                       QString &selected) {
+static std::unique_ptr<pack::Archive> openGameArchive(const QString &sourcePath, const QStringList &candidates,
+                                                       QString &selected, const QRegularExpression &folder) {
     selected.clear();
-    static const QRegularExpression folder("^[A-Za-z]{3}$");
     std::shared_ptr<DiscImage> disc;
     QMap<QString, QString> files;
     const QFileInfo source(sourcePath);
@@ -815,6 +814,18 @@ std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath
         }
     }
     return {};
+}
+
+std::unique_ptr<pack::Archive> openGameLanguageArchive(const QString &sourcePath, const QStringList &candidates,
+                                                       QString &selected) {
+    static const QRegularExpression language("^[A-Za-z]{3}$");
+    return openGameArchive(sourcePath, candidates, selected, language);
+}
+
+std::unique_ptr<pack::Archive> openDiscArchive(const QString &sourcePath, const QString &stem) {
+    static const QRegularExpression allowed("^[A-Z0-9_]{1,48}$");
+    QString selected;
+    return openGameArchive(sourcePath, {stem}, selected, allowed);
 }
 
 std::unique_ptr<pack::Archive> openQuestionArchive(const QString &sourcePath, const QString &packLabel) {

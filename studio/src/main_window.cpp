@@ -1,3 +1,9 @@
+#include <QProcess>
+#include <QElapsedTimer>
+#include <QProgressDialog>
+#include <QFormLayout>
+#include <QDialogButtonBox>
+#include <QCheckBox>
 #include "classic_media.h"
 #include "omnivoice.h"
 #include "tts.h"
@@ -3784,6 +3790,10 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
                 const bool enabled = mod["enabled"].toBool();
                 auto heading = localized(mod, "name") + "    v" + version + "     •     " +
                     QString::fromUtf8(enabled ? ui.on : ui.off);
+                if (mod.contains("blocked")) {
+                    auto hint=localized(mod,"prepare");
+                    heading+="     •     "+(hint.isEmpty()?mod["blocked"].toString():hint);
+                }
                 if (id == "buzz.classic-expansion" &&
                     !buzz_mods::versionAtLeast(version.toStdString(), studio::mods::officialVersion().toStdString()))
                     heading += "     →     " + QString::fromUtf8(ui.available) + " " +
@@ -3937,6 +3947,130 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             QMessageBox::warning(dialog, "Classic Rounds", QString::fromUtf8(e.what()));
         }
     });
+    auto *configure = button("Studio • " + QString::fromUtf8(ui.mods) + "…");
+    configure->setObjectName("configureStudioTool");
+    configure->setVisible(false);
+    col->addWidget(configure);
+    connect(list, &QListWidget::currentItemChanged, dialog, [=](QListWidgetItem *item) {
+        auto m = item ? item->data(Qt::UserRole).toJsonObject() : QJsonObject{};
+        configure->setVisible(m.contains("studio") && m["apiVersion"].toInt()==5);
+        configure->setText("Studio • " + localized(m,"name") + "…");
+    });
+    connect(configure, &QPushButton::clicked, dialog, [=] {
+        if (!list->currentItem()) return;
+        auto m = list->currentItem()->data(Qt::UserRole).toJsonObject();
+        auto id = m["id"].toString(), target = root->text(), title = localized(m,"name");
+        auto invoke = [&](QStringList args, int timeout) {
+            QProcess proc;
+            proc.start(QCoreApplication::applicationFilePath(), args + QStringList{"--runtime",target,"--id",id});
+            QProgressDialog wait(title,T("Anuluj"),0,0,dialog);
+            wait.setWindowModality(Qt::WindowModal);
+            wait.setMinimumDuration(250);
+            QElapsedTimer clock;
+            clock.start();
+            while (!proc.waitForFinished(50) && proc.state()!=QProcess::NotRunning) {
+                QCoreApplication::processEvents();
+                if (wait.wasCanceled() || clock.elapsed()>timeout) {
+                    proc.kill();
+                    proc.waitForFinished();
+                    throw std::runtime_error("Studio tool stopped");
+                }
+            }
+            auto reply=QJsonDocument::fromJson(proc.readAllStandardOutput()).object();
+            if (!reply["ok"].toBool()) throw std::runtime_error(reply["error"].toString("Studio tool failed").toStdString());
+            return reply["tool"].toObject();
+        };
+        try {
+            auto spec=invoke({"--mods","tool"},10000);
+            QDialog wizard(dialog);
+            wizard.setWindowTitle(title);
+            wizard.resize(660,320);
+            auto *form=new QFormLayout(&wizard);
+            auto *help=new QLabel(localized(m,"description"));
+            help->setTextFormat(Qt::PlainText);
+            help->setWordWrap(true);
+            form->addRow(help);
+            if(m["rollbackAvailable"].toBool()){
+                auto *rollback=button(T("Cofnij")+" • "+title);
+                form->addRow(rollback);
+                connect(rollback,&QPushButton::clicked,&wizard,[&wizard]{wizard.done(3);});
+            }
+            QMap<QString,std::function<QString()>> values;
+            for (auto v:spec["sources"].toArray()) {
+                auto src=v.toObject();
+                auto key=src["id"].toString(), kind=src["kind"].toString(), text=localized(m,key);
+                if (text.isEmpty()) text=src["label"].toString(key);
+                auto *caption=new QLabel(text);
+                caption->setTextFormat(Qt::PlainText);
+                if(kind=="choice"){
+                    auto *combo=new QComboBox;
+                    for(const auto &value:src["options"].toString().split('|')){
+                        auto label=localized(m,value.toLower());
+                        combo->addItem(label.isEmpty()?value:label,value);
+                    }
+                    combo->setCurrentIndex(qMax(0,combo->findData(src["default"].toString())));
+                    values[key]=[combo]{return combo->currentData().toString();};
+                    form->addRow(caption,combo);
+                } else if(kind=="check"){
+                    auto *box=new QCheckBox;
+                    box->setChecked(src["default"].toString()=="1");
+                    values[key]=[box]{return QString::number(box->isChecked());};
+                    form->addRow(caption,box);
+                } else {
+                    auto *line=new QHBoxLayout;
+                    auto *edit=new QLineEdit;
+                    line->addWidget(edit);
+                    if(kind!="text"){
+                        auto *browse=button(QString::fromUtf8(ui.browse)+"…");
+                        line->addWidget(browse);
+                        connect(browse,&QPushButton::clicked,edit,[edit,text,kind]{
+                            auto f=QFileDialog::getOpenFileName(edit,text,edit->text(),
+                                kind=="disc"?"PS3 (*.iso *.ISO PARAM.SFO)":"*");
+                            if(!f.isEmpty()) edit->setText(f);
+                        });
+                    } else edit->setText(src["default"].toString());
+                    values[key]=[edit]{return edit->text();};
+                    form->addRow(caption,line);
+                }
+            }
+            auto *buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);
+            form->addRow(buttons);
+            connect(buttons,&QDialogButtonBox::accepted,&wizard,&QDialog::accept);
+            connect(buttons,&QDialogButtonBox::rejected,&wizard,&QDialog::reject);
+            const auto code=wizard.exec();
+            if(code==3){
+                if(confirmMod(title,T("Cofnij")+"?")){
+                    studio::mods::rollbackResources(target,id);
+                    refresh();
+                }
+                return;
+            }
+            if(code!=QDialog::Accepted) return;
+            QJsonObject inputs;
+            for(auto it=values.begin();it!=values.end();++it) {
+                auto value=it.value()();
+                inputs[it.key()]=value;
+            }
+            auto output=m["studio"].toObject()["output"].toString();
+            const QString suffix=m["type"]=="studio" ? (output=="questions" ? ".buzz.json" : ".txt") : ".buzzresources";
+            auto out=QFileDialog::getSaveFileName(dialog,title,id+suffix,"Buzz (*"+suffix+")");
+            if(out.isEmpty()) return;
+            auto result=invoke({"--mods","build-resources","--inputs",
+                QString::fromUtf8(QJsonDocument(inputs).toJson(QJsonDocument::Compact)),"--file",out},150000);
+            if(m["type"]=="studio"){
+                status->setText(out+"  "+result["report"].toString());
+                if(output=="questions" && !QCoreApplication::arguments().contains("--show-mods") &&
+                   confirmMod(title,T("Importuj")+"?")) studio.openFile(QUrl::fromLocalFile(out),true);
+                return;
+            }
+            if(confirmMod(title,result["report"].toString()+"\n"+QString::fromUtf8(ui.install)+"?")){
+                studio::mods::install(target,out);
+                refresh();
+                for(int i=0;i<list->count();++i)
+                    if(list->item(i)->data(Qt::UserRole).toJsonObject()["id"].toString()==id) list->setCurrentRow(i);
+            }
+        } catch(const std::exception &e){QMessageBox::warning(dialog,title,QString::fromUtf8(e.what()));}
+    });
     auto *globeAudio = button("Globetrotter • " + QString::fromUtf8(ui.audio) + " — Mega Quiz (PS2 ISO)…");
     globeAudio->setObjectName("globetrotterAudio");
     col->addWidget(globeAudio);
@@ -3963,6 +4097,11 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     const auto action = [=](QString text, std::function<void()> run) {
         auto *b = button(text);
         actions->addWidget(b);
+        if (text == QString::fromUtf8(ui.toggle)) {
+            connect(list, &QListWidget::currentItemChanged,b,[b](QListWidgetItem *item){
+                b->setEnabled(item && !item->data(Qt::UserRole).toJsonObject().contains("blocked"));
+            });
+        }
         if (text.contains(".buzzmod")) b->setObjectName("installModFile");
         connect(b, &QPushButton::clicked, dialog, [=] {
             try {
@@ -3976,7 +4115,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     for (bool folder : {false, true})
         action(folder ? QString::fromUtf8(ui.folder) + "…" : QString::fromUtf8(ui.install) + " .buzzmod…", [=] {
             const auto path = folder ? QFileDialog::getExistingDirectory(dialog, ui.mods)
-                                     : QFileDialog::getOpenFileName(dialog, ui.mods, {}, "BuzzMod (*.buzzmod)");
+                                     : QFileDialog::getOpenFileName(dialog, ui.mods, {}, "BuzzMod (*.buzzmod *.buzzresources)");
             if (!path.isEmpty() && confirmMod(ui.mods, ui.trust))
                 studio::mods::install(root->text(), path);
         });

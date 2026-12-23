@@ -55,12 +55,21 @@ int main(int argc, char **argv) {
                 const auto action = args[i+1], root = option("--runtime"), path = option("--file");
                 try {
                     if (action == "export-classic") studio::mods::exportClassic(path);
+                    else if (action == "tool" || action == "build-resources") {
+                        if (action == "build-resources" && path.isEmpty()) throw std::runtime_error("missing --file");
+                        const auto inputs = option("--inputs");
+                        const auto form = QJsonDocument::fromJson(inputs.toUtf8());
+                        if (!inputs.isEmpty() && !form.isObject()) throw std::runtime_error("expected JSON object for --inputs");
+                        response["tool"] = studio::mods::tool(root, option("--id"), form.object(),
+                            action=="tool" ? QString() : path);
+                    }
                     else if (action == "split") response["path"] = studio::mods::split(path, option("--out"), option("--language"));
                     else {
                         if (action == "update-official") response["updated"] = studio::mods::updateOfficial(root);
                         else if (action == "classic") studio::mods::installClassic(root);
                         else if (action == "globe-audio") response["imported"] = studio::mods::installGlobeAudio(root, path);
                         else if (action == "install") studio::mods::install(root, path);
+                        else if (action == "rollback-resources") studio::mods::rollbackResources(root,option("--id"));
                         else if (action == "uninstall") studio::mods::uninstall(root, option("--id"));
                         else if (action == "enable" || action == "disable") studio::mods::enable(root, option("--id"), action=="enable");
                         else if (action != "list") throw std::runtime_error("unknown mod command");

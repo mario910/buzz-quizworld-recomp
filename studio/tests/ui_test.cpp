@@ -582,6 +582,46 @@ class UiTest final : public QObject {
             }
         }
     }
+    void deselectAfterReopeningAllThatApply() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Localization localization(nullptr, "en");
+        auto doc = studio::loadDocument(QFINDTESTDATA("fixtures/build-source-en.json")).document;
+        QVERIFY(!doc.questions.isEmpty());
+        doc.questions.resize(1);
+        auto &q = doc.questions.first();
+        q.extra["round_type"] = "AllThatApply";
+        q.setCorrectAnswers(0b0101);
+        const auto path = tmp.filePath("multiple.buzz.json");
+        QString error;
+        QVERIFY2(studio::saveDocument(doc, path, &error), qPrintable(error));
+        StudioController controller;
+        controller.openFile(QUrl::fromLocalFile(path));
+        QTRY_VERIFY(!controller.busy());
+        MainWindow window(controller, localization);
+        auto *a = find<QCheckBox>(window, "correctAnswer0");
+        auto *b = find<QCheckBox>(window, "correctAnswer1");
+        auto *c = find<QCheckBox>(window, "correctAnswer2");
+        QVERIFY(a && b && c && a->isChecked() && !b->isChecked() && c->isChecked());
+        c->click();
+        QVERIFY(a->isChecked() && !b->isChecked() && !c->isChecked());
+        QVERIFY(!controller.current().contains("correct_indices"));
+        controller.undo();
+        QVERIFY(a->isChecked() && c->isChecked());
+        controller.redo();
+        QVERIFY(a->isChecked() && !c->isChecked());
+        b->click();
+        a->click();
+        QVERIFY(!a->isChecked() && b->isChecked() && !c->isChecked());
+        b->click(); // Keep at least one correct answer.
+        QVERIFY(b->isChecked());
+        QVERIFY(controller.saveFile(QUrl::fromLocalFile(path)));
+        const auto saved = studio::loadDocument(path);
+        QCOMPARE(saved.document.questions.size(), 1);
+        QCOMPARE(saved.document.questions.first().correct, 1);
+        QVERIFY(!saved.document.questions.first().multipleCorrect());
+        QVERIFY(saved.document.questions.first().allThatApply());
+    }
     void editsMultipleAndPictureAnswers() {
         Localization localization(nullptr, "en");
         StudioController controller;

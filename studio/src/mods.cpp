@@ -1,5 +1,7 @@
 #include "mods.h"
 #include "mod_lua.h"
+#include "../../port/mod_resources.h"
+#include <QUuid>
 #include "disc_image.h"
 #include "ps2_media.h"
 #include <QtEndian>
@@ -68,7 +70,7 @@ QJsonObject object(Archive &a, const QString &key) {
     const auto type = obj["type"].toString();
     const bool lua = type == "frontend" || type == "gameplay" || type == "roundLibrary";
     require(api == 1 || api == 2 || (api == 3 && (lua || type == "scriptPatch")) ||
-            (api == 4 && lua), "unsupported API in " + key);
+            (api == 4 && lua) || (api == 5 && (lua || type == "assets" || type == "studio")), "unsupported API in " + key);
     return obj;
 }
 QString validId(const QString &id) {
@@ -116,7 +118,8 @@ struct Mod {
     QString id, code, event, entry;
     LuaBundle lua;
     QStringList hooks;
-    bool api4() const { return data["apiVersion"].toInt() == 4; }
+    QByteArray contract;
+    bool api4() const { return data["apiVersion"].toInt() >= 4 && data["type"] != "assets" && data["type"] != "studio"; }
     QByteArray script() const { return api4() ? lua.source : zip->read(entry); }
     QByteArray patches;
     QStringList deps, types, assets;
@@ -129,9 +132,35 @@ struct Mod {
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
         require(id != expansion || data["type"] == "roundLibrary", "reserved expansion ID");
+        if (data["apiVersion"].toInt() == 5) {
+            require(code == "all", "API 5 uses global packages");
+            const auto resourceSpec = data.value("resources").toObject();
+            if (data.contains("resources") || data["type"] == "assets") {
+                require(!resourceSpec.contains("required") || resourceSpec["required"].isArray(),
+                        "expected required archive array");
+                const auto schema = resourceSpec["schema"].toInt();
+                const auto target = resourceSpec["target"].toString("any");
+                require(schema > 0 && QRegularExpression(R"(^(any|[A-Z]{4}[0-9]{5})\z)").match(target).hasMatch(),
+                        "invalid resource schema or target");
+                contract = validId(resourceSpec["id"].toString()).toLatin1() + " " + QByteArray::number(schema) + " " + target.toLatin1();
+                for (auto v : resourceSpec["required"].toArray()) {
+                    auto name = v.toString();
+                    require(buzz_mods::archiveName(name.toStdString()), "invalid required archive");
+                    contract += " " + name.toLatin1();
+                }
+            }
+            if (data.contains("studio")) {
+                require(data["type"] == "studio" || !contract.isEmpty(),
+                        "game tools require a resource contract");
+                auto toolPath = data["studio"].toObject()["entry"].toString();
+                require(toolPath.startsWith("studio/") && toolPath.endsWith(".lua") && !toolPath.contains("..") &&
+                        zip->entries.contains(toolPath) && zip->entries[toolPath].size <= 256 * 1024, "invalid Studio entry");
+            }
+        }
         if (api4()) {
             require(!data.contains("event") && !data.contains("events") && !data.contains("hooks"), "API 4 declares events and hooks in Lua");
             lua.build(*zip, data["entry"].toString(), data["type"].toString());
+            require(!lua.events.contains("frontend.home") || data["apiVersion"].toInt()==5,"frontend.home requires API 5");
             data["events"] = QJsonArray::fromStringList(lua.events);
         }
         if (data["type"] == "roundLibrary") {
@@ -152,8 +181,9 @@ struct Mod {
             for (auto v : data.value("packFiles").toArray())
                 require(QRegularExpression("^[a-z0-9_-]{1,55}[.](clu|sdi|rsf)\\z").match(v.toString()).hasMatch(),
                         "invalid pack file");
-            require(data.value("resources").isUndefined() || data.value("resources").isArray(), "expected resources array");
-            for (auto v : data.value("resources").toArray()) {
+            const auto bundled = data.value(data["apiVersion"].toInt()==5 ? "bundledResources" : "resources");
+            require(bundled.isUndefined() || bundled.isArray(), "expected bundled resource array");
+            for (auto v : bundled.toArray()) {
                 const auto file = v.toString();
                 require(resources.mid(1).contains(file) && zip->entries.value(file).size > 0 &&
                         zip->entries.value(file).size <= (file == "scene.txt" ? 8 : 64) * 1024 * 1024, "invalid resource " + file);
@@ -192,10 +222,16 @@ struct Mod {
                            op.toLatin1() + " " + QByteArray::number(count) + " " + find.toHex() + " " + value.toHex() + "\n";
                 require(patches.size() <= 512 * 1024, "patch set too large");
             }
+        } else if (data.value("type")=="studio" && data["apiVersion"].toInt()==5) {
+            const auto output=data["studio"].toObject()["output"].toString();
+            require(contract.isEmpty() && (output=="questions" || output=="text"),"expected Studio output format");
+        } else if (data.value("type") == "assets" && !contract.isEmpty()) {
+            require(!data.contains("entry"), "asset providers have no game entry");
         } else if (data.value("type") == "assets") {
             require(data.value("apiVersion").toInt() == 2 && code == "all", "expected global asset package");
             static const QRegularExpression allowed(
-                "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK)\\z");
+                "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK|"
+                "BCES00647_(GLOBALSCRIPTS[.]SDAT|(POL|CRO|CZE|GRC|RUS)([.]EDAT|SCRIPTS[.]SDAT)))\\z");
             quint64 total = 0;
             for (const auto &key : zip->entries.keys()) {
                 if (key == "manifest.json")
@@ -492,7 +528,7 @@ void publish(const QString &base, const Mod &mod) {
     QByteArray gameplay;
     QByteArray eventSet;
     if (mod.api4()) {
-        info += "@api 4\n";
+        info += mod.data["apiVersion"].toInt()==5 ? "@api 5\n" : "@api 4\n";
         for (const auto &name : mod.lua.events) {
             info += "@event " + name.toLatin1() + "\n";
             eventSet += "['" + name.toLatin1() + "']=true,";
@@ -505,11 +541,30 @@ void publish(const QString &base, const Mod &mod) {
         for (const auto &dep : strings(mod.data.value("loadAfter")))
             info += "@after " + dep.toLatin1() + "\n";
     }
+    if (mod.data["type"]=="studio") info+="@studio-only\n";
+    if (!mod.contract.isEmpty()) info += "@resources " + mod.contract + "\n";
     info += mod.patches;
-    QByteArray frontend;
+    QByteArray frontend, api;
+    if (mod.data["apiVersion"].toInt()==5 && !mod.entry.isEmpty()) {
+        QFile sdk(":/mods/api5.lua");
+        require(sdk.open(QIODevice::ReadOnly),"missing API 5 adapters");
+        if (mod.data["type"]=="roundLibrary")
+            api="local Buzz={id='"+mod.id.toLatin1()+"'}\n";
+        api+=sdk.readAll()+"\n";
+        if (mod.data["type"]!="frontend") {
+            for(auto v:mod.data["state"].toArray()){
+                auto item=v.toObject();
+                auto key=validId(item["id"].toString());
+                require(!keys.contains(key),"duplicate state");
+                keys.insert(key);
+                info+="@state "+key.toLatin1()+"\t"+field(item["label"].toString())+"\n";
+            }
+        }
+    }
     if (mod.data["type"] == "roundLibrary") {
         info += "@library\n";
-        save(folder + "/rounds.lua", mod.script());
+        require(api.size()+mod.script().size()<=256*1024,"round library too large");
+        save(folder + "/rounds.lua", api+mod.script());
         const auto layout = mod.data.value("presentation").toObject();
         if (layout["legacyDefault"].toBool()) info += "@default-library\n";
         for (auto type : strings(mod.data["provides"], false)) info += "@type " + type.toLatin1() + "\n";
@@ -531,7 +586,7 @@ void publish(const QString &base, const Mod &mod) {
             info += "@state " + key.toLatin1() + "\t" + field(item["label"].toString()) + "\n";
         }
         frontend = "BuzzFrontend.register('" + mod.id.toLatin1() + "',function(Buzz)\n" +
-                   mod.script() + "\nend" + (mod.api4() ? ",{" + eventSet + "}" : QByteArray()) + ")\n";
+                   api + mod.script() + "\nend" + (mod.api4() ? ",{" + eventSet + "}" : QByteArray()) + ")\n";
         require(frontend.size() <= 256 * 1024, "frontend script too large");
     } else if (!mod.entry.isEmpty() && mod.data["apiVersion"].toInt() >= 3) {
         QByteArray declarations;
@@ -541,7 +596,7 @@ void publish(const QString &base, const Mod &mod) {
         }
         const auto provider = mod.api4() ? "{" + eventSet + "}" : "'" + mod.event.toLatin1() + "'";
         gameplay = "BuzzGameplay.extension('" + mod.id.toLatin1() + "'," + provider +
-                   ",{" + declarations + "},function(Buzz)\n" + mod.script() + "\nend)\n";
+                   ",{" + declarations + "},function(Buzz)\n" + api + mod.script() + "\nend)\n";
         require(gameplay.size() <= 256 * 1024, "gameplay script too large");
     } else if (!mod.entry.isEmpty()) {
         gameplay = "local api = assert(BuzzGameplay)\n"
@@ -754,7 +809,7 @@ void installOne(const QString &base, const QString &file) {
     // Variants share one menu and activation record. Restore that record
     // even if the failed update was the first install for this language.
     const auto folder = catalog(base, mod.id);
-    QStringList indexFiles{"info", "menu.lua", "gameplay.lua", "frontend.lua"};
+    QStringList indexFiles{"disabled", "info", "menu.lua", "gameplay.lua", "frontend.lua"};
     indexFiles += resources;
     if (mod.id == expansion) indexFiles << "globe.txt";
     if (mod.id == globeId) indexFiles << "travel.bin";
@@ -776,6 +831,8 @@ void installOne(const QString &base, const QString &file) {
             for (const auto &name : mod.assets)
                 save(staged + "/" + name, mod.zip->read("assets/" + name));
         }
+        if (!mod.contract.isEmpty() && (!replacing || Mod(backup).contract != mod.contract))
+            save(folder + "/disabled","1");
         publish(base, mod);
         if (mod.id == expansion) QFile::remove(folder + "/globe.txt");
         refresh(base, mod);
@@ -808,12 +865,36 @@ void installOne(const QString &base, const QString &file) {
 }
 } // namespace
 
+QJsonObject tool(const QString &runtime, const QString &id, QJsonObject inputs, QString out) {
+    auto base=dir(runtime);
+    Mod m(modFile(base,validId(id),"all"));
+    require(m.data["apiVersion"].toInt()==5 && m.data.contains("studio"), "no Studio tool");
+    const auto suffix=m.data["type"]=="studio" ?
+        (m.data["studio"].toObject()["output"]=="questions" ? ".buzz.json" : ".txt") : ".buzzresources";
+    require(out.isEmpty() || (out.endsWith(suffix,Qt::CaseInsensitive) && (m.data["type"]=="studio" || !m.contract.isEmpty())),
+            "wrong output file extension");
+    return runStudioTool(runtime, *m.zip, m.data, m.contract, inputs, out);
+}
+
 QJsonArray list(const QString &runtime) {
     QJsonArray rows;
     auto base = dir(runtime);
     for (const auto &file : QDir(base).entryList({"*.buzzmod"}, QDir::Files | QDir::NoSymLinks)) {
         Mod mod(base + "/" + file);
         mod.data["enabled"] = !QFileInfo::exists(base + "/" + mod.id + "/disabled");
+        if (!mod.contract.isEmpty()) {
+            buzz_mods::ResourceSet set;
+            set.verify(QDir(base + "/" + mod.id).filesystemAbsolutePath(), mod.contract.toStdString());
+            mod.data["rollbackAvailable"] = QFileInfo::exists(base + "/" + mod.id + "/previous");
+            if (!set.issue.empty()) {
+                mod.data["blocked"] = QString::fromStdString(set.issue);
+                mod.data["enabled"] = false;
+            }
+        }
+        if (mod.data["type"]=="studio") {
+            mod.data["enabled"]=false;
+            mod.data["blocked"]="Studio";
+        }
         rows.append(mod.data);
     }
     return rows;
@@ -1004,10 +1085,63 @@ QString installGlobeAudio(const QString &runtime, const QString &disc) {
     return summary;
 }
 
+// Publish one immutable generation. Only a successful import changes the pointer.
+static void importResources(const QString &base, const QString &file) {
+    Archive pack(file);
+    require(pack.entries.value("resources.json").size<=128*1024,"oversized resource manifest");
+    const auto meta = QJsonDocument::fromJson(pack.read("resources.json")).object();
+    const auto inventory = meta["files"].toObject();
+    const auto id = validId(meta["owner"].toString());
+    Mod mod(modFile(base, id, "all"));
+    require(!mod.contract.isEmpty() && meta["contract"].toString().toLatin1() == mod.contract, "incompatible resources");
+    const auto root = catalog(base, id);
+    const auto gen = QUuid::createUuid().toString(QUuid::Id128);
+    const auto dest = root + "/gen-" + gen;
+    require(QDir().mkdir(dest), dest);
+    try {
+        auto files = pack.entries.keys();
+        files.removeOne("resources.json");
+        require(!files.isEmpty() && files.size() == inventory.size() && files.size() <= 128, "empty or oversized resource pack");
+        auto info = mod.contract + "\n" + gen.toLatin1() + "\n" + QByteArray::number(files.size()) + "\n";
+        quint64 total = 0;
+        for (auto key : files) {
+            auto name = key.mid(7);
+            require(key.startsWith("assets/") && buzz_mods::archiveName(name.toStdString()), key);
+            auto data = pack.read(key);
+            require(inventory.value(name).toString().toLatin1()==QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex(),
+                    "resource digest mismatch: "+name);
+            require((total += data.size()) <= 1024ull*1024*1024, "resource limit");
+            Archive archive(data);
+            require(!archive.entries.isEmpty(), name);
+            quint64 expanded = 0;
+            for (const auto &member : archive.entries.keys()) {
+                require(!member.isEmpty() && !member.startsWith('/') && !member.contains("..") &&
+                        !member.contains(':') && !member.contains('\\') && !member.contains(QChar(0)) &&
+                        (expanded += archive.entries[member].size) <= 1024ull*1024*1024, member);
+                archive.read(member);
+            }
+            save(dest + "/" + name, data);
+            info += name.toLatin1() + " " + QByteArray::number(data.size()) + " " +
+                    QByteArray::number(pack.entries[key].crc) + "\n";
+        }
+        for (auto v : mod.data["resources"].toObject()["required"].toArray())
+            require(files.contains("assets/" + v.toString()), "missing " + v.toString());
+        auto current=root + "/current";
+        buzz_mods::ResourceSet old;
+        old.verify(QDir(root).filesystemAbsolutePath(),mod.contract.toStdString());
+        if (old.issue.empty()) copy(current,root+"/previous");
+        save(current,info);
+    } catch (...) {
+        QDir(dest).removeRecursively();
+        throw;
+    }
+}
+
 void install(const QString &runtime, const QString &file) {
     const auto base = dir(runtime);
     QLockFile lock(runtime + "/.question-studio-install.lock");
     require(lock.tryLock(0), "installation busy");
+    if (file.endsWith(".buzzresources", Qt::CaseInsensitive)) return importResources(base, file);
     if (!QFileInfo(file).isDir())
         return installOne(base, file);
     QTemporaryDir temp;
@@ -1067,10 +1201,35 @@ void uninstall(const QString &runtime, const QString &id) {
         throw;
     }
 }
+void rollbackResources(const QString &runtime, const QString &id) {
+    auto base=dir(runtime);
+    QLockFile lock(runtime + "/.question-studio-install.lock");
+    require(lock.tryLock(0),"installation busy");
+    const auto root=catalog(base,id);
+    Mod mod(modFile(base,id,"all"));
+    require(!mod.contract.isEmpty(),"no resource provider");
+    buzz_mods::ResourceSet set;
+    set.verify(QDir(root).filesystemAbsolutePath(),mod.contract.toStdString(),"previous");
+    require(set.issue.empty(),QString::fromStdString(set.issue));
+    copy(root+"/previous",root+"/current");
+}
+
 void enable(const QString &runtime, const QString &id, bool enabled) {
     const auto base = dir(runtime);
     const auto path = catalog(base, id);
     require(QFileInfo::exists(path + "/info"), "not installed " + id);
+    if (enabled) {
+        const auto src = modFile(base, id, "all");
+        if (QFileInfo::exists(src)) {
+            Mod m(src);
+            require(m.data["type"]!="studio","Studio tool has no game component");
+            if (!m.contract.isEmpty()) {
+                buzz_mods::ResourceSet set;
+                set.verify(QDir(path).filesystemAbsolutePath(), m.contract.toStdString());
+                require(set.issue.empty(), QString::fromStdString(set.issue));
+            }
+        }
+    }
     if (!enabled)
         save(path + "/disabled", "1");
     else if (QFileInfo::exists(path + "/disabled"))

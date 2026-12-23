@@ -682,11 +682,13 @@ QJsonObject Question::json(const QString &baseDir) const {
     QJsonObject o = extra;
     if (!translations.isEmpty())
         o.remove("source_media");
+    // A loaded project also has a snapshot of the old active language in extra.
+    // Optional keys omitted by localized() must not survive from that snapshot.
+    for (const auto *key : {"correct", "correct_indices", "answer_images", "video", "music", "pronounce"})
+        o.remove(key);
     const auto active = localized(baseDir);
     for (auto it = active.constBegin(); it != active.constEnd(); ++it)
         o[it.key()] = it.value();
-    if (pronounce.isEmpty())
-        o.remove("pronounce");
     auto variants = translations;
     for (auto it = variants.begin(); it != variants.end(); ++it) {
         auto v = it.value().toObject();
