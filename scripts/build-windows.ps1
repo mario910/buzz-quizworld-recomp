@@ -6,6 +6,8 @@ param(
     [switch]$VulkanExperimental,
     [switch]$Standalone,
     [switch]$DesktopOptimizations,
+    [switch]$Research,
+    [switch]$PrintBuildPlan,
     [ValidateSet('sse2','sse41','avx2','avx512')][string]$SpuIsa = 'avx2',
     [switch]$NativeSpuFloat = $true,
     [switch]$HotPpu = $true,
@@ -37,6 +39,31 @@ param(
 $projectRoot = (Split-Path -Parent $PSScriptRoot)
 
 $ErrorActionPreference = 'Stop'
+$toolEnvironment = if($env:BUZZ_TOOL_ENV){$env:BUZZ_TOOL_ENV}else{Join-Path $projectRoot 'toolenv'}
+$toolScripts = Join-Path $toolEnvironment 'Scripts'
+if (-not $CheckTools) {
+    if (-not (Test-Path -LiteralPath (Join-Path $toolScripts 'python.exe'))) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
+    $env:PATH = "$toolScripts;$env:PATH"
+}
+# Direct builds (including standalone QA copies) use the same verified
+# compiler plan as Build-Buzz. Keep isolated experiments and tool checks
+# independent of the installed game and its firmware.
+if (!$CheckTools -and !$ReferenceOnly -and !$Research) {
+    $profilePython = Join-Path $toolScripts 'python.exe'
+    $plan = & $profilePython (Join-Path $projectRoot 'tools/verify-game.py') --build-options
+    if ($LASTEXITCODE) { throw 'Game validation failed. Cannot select the desktop build profile.' }
+    if (!$PSBoundParameters.ContainsKey('VulkanExperimental')) { $VulkanExperimental = $true }
+    if (!$PSBoundParameters.ContainsKey('DesktopOptimizations')) { $DesktopOptimizations = $true }
+    foreach ($option in ($plan | ConvertFrom-Json).PSObject.Properties) {
+        $parameter = $MyInvocation.MyCommand.Parameters[$option.Name]
+        if ($option.Value -isnot [bool] -or $parameter.ParameterType -ne [switch]) {
+            throw "Invalid game profile option: $($option.Name)"
+        }
+        if (!$PSBoundParameters.ContainsKey($option.Name)) {
+            Set-Variable -Name $option.Name -Value ([switch]$option.Value)
+        }
+    }
+}
 if ($NativeImage39Request -and !$NativeImage39) {
     throw 'NativeImage39Request requires NativeImage39 and a verified image 39 profile.'
 }
@@ -54,15 +81,19 @@ if ($SpuIsa -notin @('avx2','avx512') -and -not $PSBoundParameters.ContainsKey('
 }
 $experimentRoot = $projectRoot
 $buildName=if($VulkanExperimental){'build-vulkan-windows'}else{'build-windows'}
+if ($PrintBuildPlan) {
+    $resolved = [ordered]@{BuildDirectory=$buildName;SpuIsa=$SpuIsa;SpuOpt=$SpuOpt}
+    foreach ($parameter in $MyInvocation.MyCommand.Parameters.Values) {
+        if ($parameter.ParameterType -eq [switch]) {
+            $resolved[$parameter.Name] = [bool](Get-Variable -Name $parameter.Name -ValueOnly)
+        }
+    }
+    $resolved | ConvertTo-Json
+    return
+}
 $expectedExe = Join-Path $experimentRoot ($buildName+'\BuzzQuizWorldRecomp.exe')
 if (Get-Process -Name BuzzQuizWorldRecomp -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $expectedExe }) {
     throw 'Close this checkout''s running game before building; it will not be stopped for you.'
-}
-$toolEnvironment = if($env:BUZZ_TOOL_ENV){$env:BUZZ_TOOL_ENV}else{Join-Path $experimentRoot 'toolenv'}
-$toolScripts = Join-Path $toolEnvironment 'Scripts'
-if (-not $CheckTools) {
-    if (-not (Test-Path -LiteralPath (Join-Path $toolScripts 'python.exe'))) { throw 'Run .\scripts\Setup-Buzz.ps1 first.' }
-    $env:PATH = "$toolScripts;$env:PATH"
 }
 # VsDevCmd.bat runs under cmd.exe, whose 8191-character line limit a duplicated PATH overflows (issue #9).
 $pathSeen = @{}

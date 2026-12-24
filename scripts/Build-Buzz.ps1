@@ -19,15 +19,13 @@ foreach($vulkan in $variants) {
         throw 'Close this checkout''s running game before generating/building. It will not be stopped for you.'
     }
 }
-$profileOptions = & $python (Join-Path $root 'tools/verify-game.py') --build-options
-if ($LASTEXITCODE) { throw 'Game validation failed; no generation/build was started.' }
-$nativeOptions = @{}
-foreach($option in ($profileOptions | ConvertFrom-Json).PSObject.Properties) {
-    $nativeOptions[$option.Name] = [bool]$option.Value
+if (-not $SkipGeneration) {
+    & $python (Join-Path $root 'tools/verify-game.py')
+    if ($LASTEXITCODE) { throw 'Game validation failed; no generation/build was started.' }
+    & (Join-Path $root 'scripts/generate.ps1') -Jobs $Jobs
 }
-if (-not $SkipGeneration) { & (Join-Path $root 'scripts/generate.ps1') -Jobs $Jobs }
 foreach($vulkan in $variants) {
-    & (Join-Path $root 'scripts/build-windows.ps1') -Jobs $Jobs -VulkanExperimental:$vulkan -Standalone:$Standalone -DesktopOptimizations @nativeOptions
+    & (Join-Path $root 'scripts/build-windows.ps1') -Jobs $Jobs -VulkanExperimental:$vulkan -Standalone:$Standalone
 }
 if($Standalone){return}
 Write-Output ("Build ready ({0}). Start it with scripts\Launch-Buzz.ps1 (or scripts\run-windows.ps1 -Seconds 0 -MenuBootstrap)." -f $Renderer)

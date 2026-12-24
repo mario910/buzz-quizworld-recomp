@@ -251,11 +251,22 @@ not establish comparable desktop conditions. `--cpu-load` adds aggregate
 system and game CPU counters without enumerating unrelated processes. It can
 show coincident CPU-load changes, not prove their cause or measure GPU load.
 
-On Windows, `BUZZ_WINDOWS_HIGH_QOS=1` opts into process-level HighQoS at
+The Windows port requests a 1 ms timer period at startup. By default it
+also asks Windows to honor that request when the window is covered or
+minimized, including during background gameplay tests. This is scoped to
+the game process. Keeping short waits precise can increase power use in
+the background. Set `BUZZ_WINDOWS_TIMER_RESOLUTION=0` to leave handling of
+the request to Windows. Check the boot log for `timer-resolution=honor-request`
+or `timer-resolution=system`. Older systems may only support the latter.
+Keep this setting fixed across benchmark arms. See Microsoft's
+[process power throttling documentation](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation).
+
+Separately, `BUZZ_WINDOWS_HIGH_QOS=1` opts into process-level HighQoS at
 startup; the default is OS-managed policy (unset or `0`). It explicitly
 disables execution-speed throttling through `SetProcessInformation`, with
 dynamic API lookup and a nonfatal fallback on unsupported systems. Startup
-logs report requested, unavailable or failed policy. It changes neither
+logs report the effective request as `HighQoS=requested` or `HighQoS=system`.
+This switch changes neither
 priority, affinity, timer policy nor the system power plan. Linux and Android
 do not use this Windows-only option. Battery/thermal behavior and other
 Windows versions remain unqualified; keep it opt-in.

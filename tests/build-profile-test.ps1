@@ -1,7 +1,8 @@
 # Test profile -> compiler parameter compatibility, without game data/building.
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$python=Join-Path $root 'toolenv\Scripts\python.exe'
+$toolEnvironment = if ($env:BUZZ_TOOL_ENV) { $env:BUZZ_TOOL_ENV } else { Join-Path $root 'toolenv' }
+$python=Join-Path $toolEnvironment 'Scripts\python.exe'
 Push-Location $root
 try {
     $options=& $python -c 'import json; from launcher.game_profiles import PROFILES; print(json.dumps(PROFILES[0].compiler_options()))'
@@ -16,5 +17,38 @@ try {
             throw "Profile requests an unknown/non-switch compiler option: $name"
         }
     }
-    'PASS: profile adapter plan matches compiler switch parameters, with explicit native-float policy.'
+    # Exercise the actual PowerShell parameter binding without game data or a compiler.
+    $fixture=Join-Path ([IO.Path]::GetTempPath()) ("buzz-profile-"+[guid]::NewGuid().ToString('N'))
+    $savedPath=$env:PATH
+    $savedTools=$env:BUZZ_TOOL_ENV
+    try {
+        New-Item -ItemType Directory "$fixture/scripts","$fixture/tools" | Out-Null
+        $build=Join-Path $fixture 'scripts/build-windows.ps1'
+        Copy-Item -LiteralPath $command.Path -Destination $build
+        $env:BUZZ_TOOL_ENV=$toolEnvironment
+        Set-Content "$fixture/tools/verify-game.py" "print('$options')" -Encoding ascii
+        $normal=& $build -Standalone -PrintBuildPlan | ConvertFrom-Json
+        if (!$normal.DesktopOptimizations -or !$normal.VulkanExperimental) { throw 'Missing desktop defaults' }
+        foreach ($property in $properties) {
+            if ($normal.($property.Name) -ne $property.Value) { throw "Missing default: $($property.Name)" }
+        }
+        $overrides=& $build -VulkanExperimental:$false -StageF:$false -PrintBuildPlan | ConvertFrom-Json
+        if ($overrides.StageF -or $overrides.VulkanExperimental -or !$overrides.NativeImage40) { throw 'Explicit override lost' }
+        Set-Content "$fixture/tools/verify-game.py" 'raise SystemExit(1)' -Encoding ascii
+        $failed=$false
+        try { & $build -PrintBuildPlan } catch { $failed=$true }
+        if (!$failed) { throw 'Invalid game silently accepted' }
+        foreach ($mode in 'Research','ReferenceOnly','CheckTools') {
+            $switches=@{$mode=$true}
+            $raw=& $build @switches -PrintBuildPlan | ConvertFrom-Json
+            if ($raw.StageF -or $raw.NativeImage40 -or $raw.DesktopOptimizations) { throw "Unexpected profile in $mode" }
+        }
+    } finally {
+        $env:PATH=$savedPath
+        $env:BUZZ_TOOL_ENV=$savedTools
+        foreach ($file in 'scripts/build-windows.ps1','tools/verify-game.py','scripts','tools','') {
+            Remove-Item -LiteralPath (Join-Path $fixture $file) -ErrorAction SilentlyContinue
+        }
+    }
+    'PASS: verified desktop defaults, overrides, validation and research builds.'
 } finally {Pop-Location}
