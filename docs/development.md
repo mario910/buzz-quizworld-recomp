@@ -36,7 +36,7 @@ ps3recomp/       Pinned SDK submodule (normal fork master, validated v0.17.0 cod
 | Runtime host settings prototype | `config/pc-settings.example.ini`, `port/pc_runtime.*`, SDK `ps3emu/host_controls.h` |
 | Direct native start | `scripts/run-windows.ps1 -Seconds 0 -MenuBootstrap` |
 | Generation only | `scripts/generate.ps1 [-Jobs 6]` (ELF hash checked before writing) |
-| Experimental compiler/kernel variants | `scripts/build-windows.ps1` |
+| Experimental compiler/kernel variants | `scripts/build-windows.ps1 -Research` |
 | Windows renderer architecture and diagnostics | [Vulkan and D3D12](renderer.md) |
 | Performance experiments | `perf/` and `tools/inspect/` |
 | Android ARM64 APK and device staging | [Android build guide](../android/README.md), `android/profiles/reference29.properties` |
@@ -44,14 +44,18 @@ ps3recomp/       Pinned SDK submodule (normal fork master, validated v0.17.0 cod
 | 30 FPS cap checks | `tests/scripts/test-frame-limit.ps1`; `perf/measure-frame-limit.ps1 -LiveSwitches` |
 | Renderer frame-time A/B (menu, solo round) | `perf/measure-vulkan-scene.ps1`; `perf/scene-window-stats.py`; [measurement rules](performance.md) |
 
-The supported Build-Buzz configuration expands to:
+Both Windows build scripts select the verified game's native compiler switches and desktop optimizations by default. After generation, build the standalone Vulkan executable or inspect the resolved switches with
 
 ```powershell
-.\scripts\build-windows.ps1 -NativeCompletion -NativeImage40 -NativeImage39 -NativeImage36 -ResultGuardFP -StageF -NativeImage7 -MStreamModules
+.\scripts\build-windows.ps1 -Standalone
+.\scripts\build-windows.ps1 -Standalone -PrintBuildPlan
 ```
 
-Do not treat a bare `scripts/build-windows.ps1` as the supported performance/audio
-configuration. Other geometry flags are experiments, not cumulative upgrades.
+Use `Build-Buzz.ps1 -Renderer D3D12` to select the fallback. Explicit switch
+values override the profile. Use `-Research` on the lower-level script to
+choose individual adapters from scratch, or `-ReferenceOnly` for the reference build.
+For 1.02 Vulkan QA, check the executable hash and the geometry and animation
+profiles in `game-build.json` before comparing performance.
 `BUZZ_IMAGE36=0` selects the lifted reference; `2` compares against it.
 Keep `SPURS_NATIVE_IMAGE39_FP=0` for the established correctness baseline.
 
