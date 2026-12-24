@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(BuzzQuestionStudio VERSION 0.3.0 LANGUAGES CXX)
+project(BuzzQuestionStudio VERSION 0.3.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -28,11 +28,12 @@ endif()
 target_include_directories(studio_core PUBLIC src)
 add_library(studio_build STATIC src/omnivoice.cpp src/omnivoice.h src/omnivoice_runtime.cpp src/omnivoice_runtime.h
     src/python_setup.cpp src/python_setup.h src/tts.cpp src/tts.h src/pack_format.h src/pack_codec.h src/pack_codec.cpp
-    src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/studio_tool.cpp src/mods.cpp src/mods.h src/classic_media.cpp src/classic_media.h)
+    src/pack_media.h src/pack_media.cpp src/pack_atrac.cpp src/pack_builder.h src/pack_builder.cpp src/studio_tool.cpp src/studio_wasm.cpp src/mods.cpp src/mods.h src/classic_media.cpp src/classic_media.h)
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 include(FetchContent)
+add_subdirectory(wasm)
 FetchContent_Declare(studio_lua
     URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
     URL_HASH SHA256=4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae)
@@ -43,7 +44,7 @@ list(FILTER lua_sources EXCLUDE REGEX "/(lua|luac|linit|loadlib|liolib|loslib|ld
 set_source_files_properties(${lua_sources} PROPERTIES LANGUAGE CXX)
 add_library(studio_lua_vm STATIC ${lua_sources})
 target_include_directories(studio_lua_vm PUBLIC "${studio_lua_SOURCE_DIR}/src")
-target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui PRIVATE Qt6::Network studio_lua_vm ZLIB::ZLIBSTATIC)
+target_link_libraries(studio_build PUBLIC studio_core Qt6::Gui PRIVATE Qt6::Network studio_wasm_vm studio_lua_vm ZLIB::ZLIBSTATIC)
 option(BUZZ_ROUND_VOICES "Bundle the CC BY-NC Classic Rounds voice bank in Studio" ON)
 set(classic_dir "${CMAKE_CURRENT_SOURCE_DIR}/../mods/classic-rounds")
 set(classic_files manifest.json rounds.lua discs.bc1 scene.txt effects.bin NOTICE.txt)

@@ -12,7 +12,7 @@
 ## Add-ons
 
 Use **Mods** in BuzzSetup or Question Studio to install trusted [.buzzmod extensions](docs/mods.md).
-[Mod API 5](docs/mods.md#mod-api-5) adds Studio tools, local resource packs and native menu actions. [Character Roster Expansion](docs/mods.md#character-roster-expansion) can import available characters from your own source discs using eftsev’s recipe.
+[Mod API 5](docs/mods.md#mod-api-5) adds Studio tools, local resource packs and native menu actions. [Character Roster Expansion](docs/mods.md#character-roster-expansion) uses [API 6](docs/mods.md#studio-webassembly-in-api-6) to convert Quiz TV and Ultimate Music Quiz characters directly from your discs.
 The [API 4 mod guide](docs/mods.md#gameplay-api-4) covers Lua event registration, hooks and splitting a mod into files. Existing API 1–3 packages remain supported.
 
 The [official catalog](https://github.com/mario910/buzz-mods/releases/latest) includes Classic Rounds, Remember Language and Skip Buzzer Instructions.

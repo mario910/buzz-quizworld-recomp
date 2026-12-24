@@ -3953,7 +3953,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     col->addWidget(configure);
     connect(list, &QListWidget::currentItemChanged, dialog, [=](QListWidgetItem *item) {
         auto m = item ? item->data(Qt::UserRole).toJsonObject() : QJsonObject{};
-        configure->setVisible(m.contains("studio") && m["apiVersion"].toInt()==5);
+        configure->setVisible(m.contains("studio") && m["apiVersion"].toInt()>=5);
         configure->setText("Studio • " + localized(m,"name") + "…");
     });
     connect(configure, &QPushButton::clicked, dialog, [=] {

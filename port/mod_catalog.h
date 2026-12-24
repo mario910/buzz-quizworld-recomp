@@ -268,7 +268,7 @@ inline void load() {
         continue;
       }
       if (row == "@studio-only") { m.studioOnly = true; continue; }
-      if (row == "@api 4" || row == "@api 5") { m.api4 = true; continue; }
+      if (row == "@api 4" || row == "@api 5" || row == "@api 6") { m.api4 = true; continue; }
       if (row.compare(0, 7, "@event ") == 0) { m.events.push_back(row.substr(7)); continue; }
       if (row.compare(0, 7, "@after ") == 0) { m.after.push_back(row.substr(7)); continue; }
       if (row.compare(0, 10, "@priority ") == 0) {
