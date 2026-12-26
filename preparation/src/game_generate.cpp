@@ -150,17 +150,10 @@ void bindDiscHost(const QByteArray &bytes, const ElfImage &elf, const PpuAnalysi
     const auto account = bindings(bytes, elf, "HasUserNpAccount", toc, cancel);
     const auto video = bindings(bytes, elf, "OpenStreamLocalised", toc, cancel);
     require(account.size() == 1 && video.size() == 1, "Cannot identify the disc frontend binding tables.");
-    auto frontend = read("frontend_policy.cpp");
     const auto lua = luaBindings(elf, findPpuFunctions(elf, analysis.functions, cancel), us, cancel);
-    for (auto it = lua.cbegin(); it != lua.cend(); ++it)
-        replaceRequired(frontend, it.key(), it.value());
-    // The bumper texture lookup is only mapped for EU 1.02. Report no texture on both 1.00 discs.
-    replaceRequired(frontend, "func_002C51E0(call)", "call->gpr[3]=0");
-    replaceRequired(frontend, "0x833098", "0x" + hex(account.cbegin()->reference));
-    replaceRequired(frontend, "0x6e5980", "0x" + hex(account.cbegin()->string));
-    replaceRequired(frontend, "0x83f008", "0x" + hex(account.cbegin()->opd));
-    replaceRequired(frontend, "0x12b760", "0x" + hex(account.firstKey()));
-    write("frontend_policy.cpp", frontend);
+    const auto &binding = account.first();
+    write("frontend_policy.cpp", bindDiscFrontend(read("frontend_policy.cpp"), lua, binding.reference,
+                                                  binding.string, binding.opd, account.firstKey()));
 
     static const QRegularExpression probe(R"rx(\{0x[0-9a-fA-F]+,"([^"]+)"\})rx");
     const auto original = read("boot_trace.cpp");
@@ -297,6 +290,19 @@ void canonicalUsImages(QDir images, const Cancel &cancel) {
     }
 }
 } // namespace
+
+QString bindDiscFrontend(QString source, const QMap<QString, QString> &lua,
+                         quint32 reference, quint32 stringAddress, quint32 opd, quint32 code) {
+    for (auto it = lua.cbegin(); it != lua.cend(); ++it)
+        replaceRequired(source, it.key(), it.value());
+    // The bumper texture lookup is only mapped for EU 1.02. Report no texture on both 1.00 discs.
+    replaceRequired(source, "func_002C51E0(call)", "call->gpr[3]=0");
+    replaceRequired(source, "0x833098", "0x" + hex(reference));
+    replaceRequired(source, "0x6e5980", "0x" + hex(stringAddress));
+    replaceRequired(source, "0x83f008", "0x" + hex(opd));
+    replaceRequired(source, "0x12b760", "0x" + hex(code));
+    return source;
+}
 
 QJsonObject generateGameSources(const QByteArray &executable, const QString &title,
                                 const QString &firmware, const QString &portSources,
