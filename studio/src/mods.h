@@ -16,6 +16,11 @@ QJsonObject runStudioTool(const QString &, pack::Archive &, const QJsonObject &,
 void exportClassic(const QString &path);
 QString officialVersion();
 inline constexpr char officialRepository[] = "mario910/buzz-mods";
+inline constexpr char communityRepository[] = "eftsev/BuzzQWMods";
+QJsonArray treeAssets(const QString &repository, const QJsonObject &tree);
+QJsonObject packageMetadata(const QJsonObject &asset, const QByteArray &bytes);
+QString catalogUrl(const QString &repository, const QJsonObject &release);
+QJsonArray catalogAssets(const QString &repository, const QJsonObject &catalog);
 QJsonArray catalogAssets(const QJsonObject &catalog);
 QString githubRepository(QString input);
 QJsonArray releaseAssets(const QString &repository, const QJsonObject &release);

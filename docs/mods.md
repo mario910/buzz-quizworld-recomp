@@ -9,18 +9,34 @@ dependencies first. Lua runs inside the game and has access to its script
 bindings. There is no separate sandbox for mod code.
 
 The desktop **Mods** tab opens the same manager for local files and GitHub.
-Paste a public GitHub repository URL or owner/repository, select **Check GitHub
-release**, choose a .buzzmod file from the latest stable release and download it.
-Review the source, ID, version and destination before installing. The manager
-remembers repositories and checks the download size (up to 256 MiB) and SHA-256
-when GitHub provides it. Community downloads require an explicit install.
-The default source is [mario910/buzz-mods](https://github.com/mario910/buzz-mods).
-BuzzSetup and the in-game GitHub button load the catalog when opening the manager.
-In Studio, select **Check release**. Select a localized name to see its description and version.
-The manager reads the latest release’s catalog.json, downloads only from the indicated
-release tag in the official repository, and checks file size, SHA-256, ID and version.
-The catalog and downloads come from the same publisher. These checks do not replace
-reviewing the publisher. You can also [download individual packages](https://github.com/mario910/buzz-mods/releases/latest)
+Paste a public GitHub repository URL or owner/repository and select **Check GitHub
+release**. BuzzSetup and the in-game GitHub button start a check when opening the
+manager. [mario910/buzz-mods](https://github.com/mario910/buzz-mods) and
+[eftsev/BuzzQWMods](https://github.com/eftsev/BuzzQWMods) are preset choices.
+The same discovery rules apply to every repository, in order.
+
+1. Publish a schema 1 `catalog.json` in the latest stable release alongside the
+   packages. The tag must match the release. Studio verifies the size, SHA-256,
+   mod ID, version and declared API against the package. A broken catalog stops
+   discovery instead of silently bypassing its checks.
+2. Without a catalog, Studio lists standalone `.buzzmod` release assets and
+   checks the size and GitHub digest when available.
+3. Without a stable release or package assets, Studio searches the default
+   branch recursively for regular `.buzzmod` files in any folder or at the root.
+   Downloads must match the listed size and Git blob ID. Refresh after changes.
+
+Studio checks the embedded `manifest.json` with the installer’s package validator
+without running mod scripts. Unsupported APIs and packages requiring an external
+`configure` step are excluded regardless of file name or folder. For Character
+Roster Expansion, choose the package with the built-in Studio converter.
+
+A listing supports up to 256 packages of up to 256 MiB each. Studio previews
+up to 24 packages within 32 MiB and caches verified downloads for that listing.
+Other packages, including catalog entries over 2 MiB, may appear before validation.
+Studio checks them when you download them, before asking for install confirmation.
+
+Review the publisher, ID, version and destination before installing. Checksums
+come from the same publisher and do not establish trust. You can also [download individual packages](https://github.com/mario910/buzz-mods/releases/latest)
 and install them offline. Remember Language and Skip Buzzer Instructions are optional.
 Classic Rounds remains available from the bundled installer without network access.
 
