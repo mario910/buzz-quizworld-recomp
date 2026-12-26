@@ -855,7 +855,7 @@ class BuilderTest final : public QObject {
             ArchiveWriter zip(mod);
             zip.add("manifest.json", R"({"apiVersion":5,"id":"provider","version":"1.0.0","type":"assets",
               "name":"Test","studio":{"entry":"studio/main.lua"},
-              "resources":{"id":"files","required":["GLOBAL.PAK"],"schema":)" + QByteArray::number(version) + "}}");
+              "resources":{"id":"files","target":"BCES00647","required":["GLOBAL.PAK"],"schema":)" + QByteArray::number(version) + "}}");
             zip.add("studio/main.lua",body);
             zip.commit();
             studio::mods::install(tmp.path(),mod);
@@ -893,6 +893,10 @@ class BuilderTest final : public QObject {
         QVERIFY(!buzz_mods::catalog.at("provider").active);
         QCOMPARE(studio::mods::tool(tmp.path(),"provider",{{"text","hello"}},res)["report"].toString(),"hello");
         studio::mods::enable(tmp.path(),"provider",false);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(),res),std::exception);
+        QVERIFY(!QFileInfo::exists("mods/provider/current"));
+        QVERIFY(QFileInfo::exists("mods/provider/disabled"));
+        QVERIFY(QDir().mkpath("dev_hdd0/game/BCES00647/USRDIR/Patched"));
         studio::mods::install(tmp.path(),res);
         QVERIFY(!QFileInfo::exists("mods/provider/disabled"));
         studio::mods::enable(tmp.path(),"provider",false);

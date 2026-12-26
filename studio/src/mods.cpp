@@ -1132,14 +1132,20 @@ static void importResources(const QString &runtime, const QString &base, const Q
         old.verify(QDir(root).filesystemAbsolutePath(),mod.contract.toStdString());
         if (old.issue.empty()) copy(current,root+"/previous");
         save(current,info);
+        // Keep explicit on/off choices across subsequent imports. A failed
+        // first verification must leave a retry eligible for auto-activation.
+        if (firstInstall) {
+            try {
+                enable(runtime, id, true);
+            } catch (...) {
+                require(QFile::remove(current), current);
+                throw;
+            }
+        }
     } catch (...) {
         QDir(dest).removeRecursively();
         throw;
     }
-    // Only remove the initial resource gate after committing and verifying the generation.
-    // Later imports preserve the user's explicit disabled state.
-    if (firstInstall)
-        enable(runtime, id, true);
 }
 
 void install(const QString &runtime, const QString &file) {
