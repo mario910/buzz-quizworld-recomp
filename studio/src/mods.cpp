@@ -1,3 +1,4 @@
+#include <QUrl>
 #include "mods.h"
 #include "mod_lua.h"
 #include "../../port/mod_resources.h"
@@ -971,7 +972,45 @@ QJsonArray catalogAssets(const QJsonObject &catalog) {
     return assets;
 }
 
+// This publisher checks packages into main under <display name>/<file>.buzzmod.
+// Keep legacy tools, patches, links and external builders out of the picker.
+QJsonArray communityAssets(const QJsonObject &tree) {
+    if (tree["truncated"].toBool(true)) return {};
+    const auto entries = tree["tree"].toArray();
+    QSet<QString> excluded{"Patches", "Character Roster Expansion"};
+    for (auto v : entries) {
+        const auto path = v.toObject()["path"].toString();
+        if (path.endsWith("/source/builder", Qt::CaseInsensitive))
+            excluded.insert(path.section('/', 0, 0));
+    }
+    static const QRegularExpression package(
+        R"(^([A-Za-z0-9][A-Za-z0-9 _().+-]{0,95})/[A-Za-z0-9_-]+[.]buzzmod\z)");
+    static const QRegularExpression objectId(R"(^[0-9a-f]{40}\z)");
+    QJsonArray result;
+    for (auto v : entries) {
+        const auto entry = v.toObject();
+        const auto path = entry["path"].toString();
+        const auto folder = package.match(path).captured(1);
+        const auto size = entry["size"].toInteger();
+        const auto sha = entry["sha"].toString();
+        if (folder.isEmpty() || excluded.contains(folder) || folder.startsWith("Legacy Mods", Qt::CaseInsensitive) ||
+            entry["type"] != "blob" || entry["mode"] != "100644" || !objectId.match(sha).hasMatch() ||
+            size <= 0 || size > 256LL * 1024 * 1024) continue;
+        result.append(QJsonObject{{"name", folder}, {"description", path}, {"size", size}, {"gitBlob", sha},
+            {"browser_download_url", QString("https://raw.githubusercontent.com/") + communityRepository +
+                "/main/" + QString::fromLatin1(QUrl::toPercentEncoding(path, "/"))}});
+    }
+    return result;
+}
+
 bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes) {
+    if (asset.contains("gitBlob")) {
+        if (bytes.isEmpty() || bytes.size()!=asset["size"].toInteger()) return false;
+        QCryptographicHash hash(QCryptographicHash::Sha1);
+        hash.addData("blob " + QByteArray::number(bytes.size()) + '\0');
+        hash.addData(bytes);
+        return hash.result().toHex() == asset["gitBlob"].toString().toLatin1();
+    }
     const auto digest = asset["digest"].toString();
     return !bytes.isEmpty() && bytes.size() == asset["size"].toInteger() &&
            (digest.isEmpty() || digest == "sha256:" + QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());

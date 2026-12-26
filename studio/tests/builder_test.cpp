@@ -2615,6 +2615,30 @@ class BuilderTest final : public QObject {
         QCOMPARE(studio::mediaLanguageRank("fr", "POL"), 0);
         QCOMPARE(classicTitle("TopRank", "BRA"), classicTitle("TopRank", "pt-BR"));
     }
+    void communityCatalog() {
+        QJsonObject entry{{"type","blob"},{"mode","100644"},{"size",3},
+                          {"path","Example Mod/Example.buzzmod"},{"sha","f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"}};
+        QJsonObject tree{{"truncated",false},{"tree",QJsonArray{entry}}};
+        auto files=studio::mods::communityAssets(tree);
+        QCOMPARE(files.size(),1);
+        auto asset=files.first().toObject();
+        QCOMPARE(asset["browser_download_url"].toString(),
+                 QString("https://raw.githubusercontent.com/eftsev/BuzzQWMods/main/Example%20Mod/Example.buzzmod"));
+        QVERIFY(studio::mods::verifyDownload(asset,"abc"));
+        QVERIFY(!studio::mods::verifyDownload(asset,"abd"));
+        for (auto path : {"Patches/A.buzzmod","Legacy Mods (old)/A.buzzmod","Example/../A.buzzmod",
+                          "Example/setup.cmd","Example/A.buzzmod?extra","Example/A.zip"}) {
+            auto bad=entry;
+            bad["path"]=path;
+            tree["tree"]=QJsonArray{bad};
+            QVERIFY(studio::mods::communityAssets(tree).isEmpty());
+        }
+        tree["tree"]=QJsonArray{entry,QJsonObject{{"path","Example Mod/source/builder"}}};
+        QVERIFY(studio::mods::communityAssets(tree).isEmpty());
+        tree["tree"]=QJsonArray{entry};
+        tree["truncated"]=true;
+        QVERIFY(studio::mods::communityAssets(tree).isEmpty());
+    }
     void officialCatalog() {
         QJsonObject entry{{"file", "Test.buzzmod"}, {"id", "example.test"}, {"version", "1.0.0"},
                           {"sha256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},

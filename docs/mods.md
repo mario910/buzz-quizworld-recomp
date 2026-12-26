@@ -15,6 +15,13 @@ Review the source, ID, version and destination before installing. The manager
 remembers repositories and checks the download size (up to 256 MiB) and SHA-256
 when GitHub provides it. Community downloads require an explicit install.
 The default source is [mario910/buzz-mods](https://github.com/mario910/buzz-mods).
+The second built-in source is [eftsev/BuzzQWMods](https://github.com/eftsev/BuzzQWMods).
+Select it and check GitHub to list standalone packages such as **Even Higher Stakes**.
+This repository publishes packages in folders on `main`. Studio compares each download
+with the size and Git blob ID from the listing. Refresh the list if a file changes.
+Legacy mods, Studio patches and external builders are excluded. For Character Roster
+Expansion, use the official catalog's version with the built-in Studio converter.
+
 BuzzSetup and the in-game GitHub button load the catalog when opening the manager.
 In Studio, select **Check release**. Select a localized name to see its description and version.
 The manager reads the latest release’s catalog.json, downloads only from the indicated

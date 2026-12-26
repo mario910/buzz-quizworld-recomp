@@ -176,7 +176,8 @@ class UiTest final : public QObject {
         connect(&confirm, &QTimer::timeout, &window, [&] {
             auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
             if (!box) return;
-            if (box->text().startsWith("https://github.com/mario910/buzz-mods/releases/download/") &&
+            if ((box->text().startsWith("https://github.com/mario910/buzz-mods/releases/download/") ||
+                 box->text().startsWith("https://raw.githubusercontent.com/eftsev/BuzzQWMods/main/Even%20Higher%20Stakes/")) &&
                 box->text().contains(tmp.path()))
                 box->button(QMessageBox::Yes)->click();
             else box->reject();
@@ -193,6 +194,16 @@ class UiTest final : public QObject {
             QTRY_COMPARE_WITH_TIMEOUT(list->count(), installed, 45000);
             QVERIFY(!list->findItems(QString::fromUtf8(name), Qt::MatchStartsWith).isEmpty());
         }
+        repo->setCurrentIndex(1);
+        check->click();
+        QTRY_VERIFY_WITH_TIMEOUT(check->isEnabled(),45000);
+        const int stakes=mods->findText("Even Higher Stakes");
+        QVERIFY(stakes>=0);
+        QVERIFY(mods->findText("Character Roster Expansion")<0);
+        mods->setCurrentIndex(stakes);
+        download->click();
+        QTRY_COMPARE_WITH_TIMEOUT(list->count(),installed+1,45000);
+        QVERIFY(!list->findItems("Even Higher Stakes",Qt::MatchStartsWith).isEmpty());
     }
 
     void manageModsFromStudio() {
@@ -215,6 +226,8 @@ class UiTest final : public QObject {
         install->click();
         QCOMPARE(list->count(), 1);
         QVERIFY(list->currentItem()->text().contains("Klasyczne rundy"));
+        QCOMPARE(repo->itemText(0),QString("mario910/buzz-mods"));
+        QCOMPARE(repo->itemText(1),QString("eftsev/BuzzQWMods"));
         repo->setEditText("https://example.org/not/github");
         check->click();
         QVERIFY(!download->isEnabled());

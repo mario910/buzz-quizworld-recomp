@@ -3737,7 +3737,12 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
     repo->setEditable(true);
     auto repositories = QSettings().value("mods/repositories").toStringList();
     const QString officialRepo = studio::mods::officialRepository;
-    repositories.removeAll(officialRepo);
+    const QString communityRepo = studio::mods::communityRepository;
+    repositories.removeIf([&](const QString &entry) {
+        const auto slug = studio::mods::githubRepository(entry);
+        return !slug.compare(officialRepo, Qt::CaseInsensitive) || !slug.compare(communityRepo, Qt::CaseInsensitive);
+    });
+    repositories.prepend(communityRepo);
     repositories.prepend(officialRepo);
     const auto localized = [code = QString::fromUtf8(ui.code)](const QJsonObject &mod, const QString &key) {
         const auto labels = mod["translations"].toObject().value(code).toObject();
@@ -3838,7 +3843,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         assets->clear();
         download->setEnabled(false);
     });
-    // Read only the latest public release. No scripts or source archives from the repo.
+    // Fetch catalog metadata and packaged mods only.
     auto fetch = [=](QUrl url, qint64 limit, std::function<void(QByteArray)> done) {
         QNetworkRequest request(url);
         request.setRawHeader("User-Agent", "BuzzQuestionStudio");
@@ -3868,7 +3873,9 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         });
     };
     connect(check, &QPushButton::clicked, dialog, [=] {
-        const auto slug = studio::mods::githubRepository(repo->currentText());
+        auto slug = studio::mods::githubRepository(repo->currentText());
+        if (!slug.compare(communityRepo, Qt::CaseInsensitive)) slug = communityRepo;
+        if (!slug.compare(officialRepo, Qt::CaseInsensitive)) slug = officialRepo;
         assets->clear();
         download->setEnabled(false);
         if (slug.isEmpty()) {
@@ -3876,12 +3883,15 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             return;
         }
         const bool official = slug == officialRepo;
-        const QUrl endpoint(official ? "https://github.com/" + slug + "/releases/latest/download/catalog.json"
+        const bool community = slug == communityRepo;
+        const QUrl endpoint(community ? "https://api.github.com/repos/" + slug + "/git/trees/main?recursive=1"
+                                     : official ? "https://github.com/" + slug + "/releases/latest/download/catalog.json"
                                      : "https://api.github.com/repos/" + slug + "/releases/latest");
         fetch(endpoint, 2*1024*1024, [=](QByteArray payload) {
             const auto release = QJsonDocument::fromJson(payload).object();
-            const auto tag = release[official ? "tag" : "tag_name"].toString();
-            const auto files = official ? studio::mods::catalogAssets(release) : studio::mods::releaseAssets(slug, release);
+            const auto tag = community ? QString("main") : release[official ? "tag" : "tag_name"].toString();
+            const auto files = community ? studio::mods::communityAssets(release)
+                             : official ? studio::mods::catalogAssets(release) : studio::mods::releaseAssets(slug, release);
             for (const auto &v : files) {
                 const auto asset = v.toObject();
                 auto name = localized(asset, "name");
@@ -3921,6 +3931,8 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             const auto mod = studio::mods::inspect(file.fileName());
             const auto id = mod["id"].toString();
             auto version = mod["version"].toString();
+            if (asset.contains("gitBlob") && mod.contains("configure"))
+                throw std::runtime_error(ui.invalid);
             if (asset.contains("sha256") && (asset["id"] != mod["id"] || asset["version"] != mod["version"]))
                 throw std::runtime_error(ui.invalid);
             for (auto v : studio::mods::list(target)) {
