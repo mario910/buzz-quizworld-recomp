@@ -1436,6 +1436,10 @@
             <translation>Neues Paket</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Rückgängig</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Speichern unter…</translation>
         </message>

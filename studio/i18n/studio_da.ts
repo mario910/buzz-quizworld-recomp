@@ -1436,6 +1436,10 @@
             <translation>Ny pakke</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Fortryd</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Gem som…</translation>
         </message>

@@ -1435,6 +1435,10 @@
             <translation>Ny pakke</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Angre</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Lagre som…</translation>
         </message>

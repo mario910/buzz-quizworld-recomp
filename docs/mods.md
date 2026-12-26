@@ -348,22 +348,28 @@ Use freestanding wasm32 without imports, start section, WASI, bulk memory, threa
 
 `Studio.inflateRaw(block)` and `Studio.deflateRaw(block)` operate on a single raw DEFLATE stream during an API 6 build. Use blocks up to 65536 bytes. Store incompressible data verbatim if the compressed representation exceeds the input limit.
 
+### Optional API 6 disc previews
+
+Asset tools may return a Lua `preview(inputs)` function and set `gallery="1"` on a text field. Question Studio groups the disc inputs into a single picker and passes selected item IDs as a comma-separated string to the original build callback. Use `titles` for exact title IDs separated by pipes and `match` for an optional fallback title fragment. Inspect the selected archives before conversion. A matching title does not guarantee compatible content.
+
+Use `Studio.item(id, available, installed, rgba, sourceLabel)` during preview, with optional local 64×64 RGBA pixels. Studio only opens paths supplied by the user. Preview runs in the worker and cannot write resources. Use `Studio.progress(label, done, total)` in build to show completed steps. Check for the function first to support older API 6 builds. See the [SDK](https://github.com/mario910/buzz-mods/tree/main/sdk) for limits and examples.
+
 ### Mod API 5
 
 Use matching desktop builds of the game and Question Studio. Existing API 1–4 mods keep their original behaviour. The [SDK](https://github.com/mario910/buzz-mods/tree/main/sdk) includes Lua language server annotations, command-line tools and examples for menu actions, question import and local asset conversion.
 
 A `.buzzmod` can provide a Studio tool through `studio.entry`. A Studio-only importer uses `type: studio`. For a tool that also supplies a game mod, declare `resources` with an ID, schema version and required archives. Studio builds a native form from the tool's Lua declarations. The user selects files locally. The mod and its converted data install separately.
 
-Install the provider first, then import the generated `.buzzresources` in Mods. Game activation stays blocked if the required resources are missing, incompatible or damaged. Studio can still run the tool to repair them. Installations retain old resource generations on disk. Use Undo in Studio or `--mods rollback-resources` to switch back to the previous installation. Restart the game to apply changes.
+Install the provider first, then import the generated `.buzzresources` in Mods. The first successful resource installation enables the provider automatically. Later imports preserve the current activation setting. Game activation stays blocked if the required resources are missing, incompatible or damaged. Studio can still run the tool to repair them. Installations retain old resource generations on disk. Use Undo in Studio or `--mods rollback-resources` to switch back to the previous installation. Restart the game to apply changes.
 
 ### Character Roster Expansion
 
 Adapted from [eftsev’s Character Roster Expansion](https://github.com/eftsev/BuzzQWMods/tree/2bbb82b795f5622ee84fc0000ba779e8ac5186cd/Character%20Roster%20Expansion), MIT, copyright 2026 eftsev. All game data stays local.
 
 1. Prepare Quiz World BCES00647 with its plaintext update. Undo any in-place roster patches. Install CharacterRoster.buzzmod and open its tool in Question Studio.
-2. Select Quiz TV, The Ultimate Music Quiz or both. Use a readable ISO or the extracted PS3_GAME/PARAM.SFO with USRDIR/GAME beside it. When both Quiz TV inputs are set, the first takes priority.
-3. Enter comma-separated names such as `RobotSuit,General`, or leave the selection empty for all available characters. Extend keeps the installed order and copies unselected characters from your current resource pack. To add the other game later you only need that game's disc. Replace rebuilds the list from scratch. Back up your pack before replacing it.
-4. Save the .buzzresources file, install it in the same runtime, enable the provider and restart the game. Existing profiles resolve added characters by ID on BCES00647. Removing the pack temporarily substitutes a stock character. Selecting another character or changing the profile name can replace that preference.
+2. Choose **Add ISO**. One disc is enough. Select one or more Quiz TV or Ultimate Music Quiz ISOs, or an extracted `PS3_GAME/PARAM.SFO` with `USRDIR/GAME` beside it. Studio identifies the disc from its metadata. When both Quiz TV regions are supplied the EU input takes priority.
+3. Click the portraits to select characters. Missing discs are optional. **Extend** keeps the installed order and copies unchanged characters from the current pack. **Replace** keeps only the selection. Older API 6 builds and the CLI accept comma-separated names such as `RobotSuit,General`, with an empty selection meaning all.
+4. Choose **Install** to build and install locally, or **Save as** to export a portable `.buzzresources` file. Studio enables the mod on first resource installation. Subsequent imports preserve your on/off setting. Restart the game. The progress percentage counts conversion steps including costumes, speech and packaging. Existing profiles resolve added characters by ID on BCES00647. Removing the pack temporarily substitutes a stock character. Selecting another character or changing the profile name can replace that preference.
 
 | Tested source | Characters | Outfits |
 |---|---|---|
@@ -385,7 +391,6 @@ $inputs = @{umq='D:\MusicQuiz.iso'; mode='Extend'} | ConvertTo-Json -Compress
 BuzzQuestionStudio.exe --mods install --runtime $rt --file .\CharacterRoster.buzzmod
 BuzzQuestionStudio.exe --mods build-resources --runtime $rt --id $id --inputs $inputs --file .\Cast.buzzresources
 BuzzQuestionStudio.exe --mods install --runtime $rt --file .\Cast.buzzresources
-BuzzQuestionStudio.exe --mods enable --runtime $rt --id $id
 ```
 
 ### Combining multiple replacements

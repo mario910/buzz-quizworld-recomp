@@ -892,7 +892,12 @@ class BuilderTest final : public QObject {
         buzz_mods::load();
         QVERIFY(!buzz_mods::catalog.at("provider").active);
         QCOMPARE(studio::mods::tool(tmp.path(),"provider",{{"text","hello"}},res)["report"].toString(),"hello");
+        studio::mods::enable(tmp.path(),"provider",false);
         studio::mods::install(tmp.path(),res);
+        QVERIFY(!QFileInfo::exists("mods/provider/disabled"));
+        studio::mods::enable(tmp.path(),"provider",false);
+        studio::mods::install(tmp.path(),res);
+        QVERIFY(QFileInfo::exists("mods/provider/disabled"));
         studio::mods::enable(tmp.path(),"provider",true);
         buzz_mods::load();
         QVERIFY(buzz_mods::catalog.at("provider").active);

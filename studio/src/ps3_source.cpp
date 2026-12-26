@@ -682,6 +682,18 @@ bool rememberLicense(const QString &contentId, const QString &rapPath, QString *
     return true;
 }
 
+QPair<QString,QString> discIdentity(const QString &path) {
+    QByteArray data;
+    if (path.endsWith(".iso", Qt::CaseInsensitive))
+        data=DiscImage(path).read("PS3_GAME/PARAM.SFO", 65536);
+    else if (QFileInfo(path).fileName().compare("PARAM.SFO",Qt::CaseInsensitive)==0) {
+        QFile f(path);
+        if (f.open(QIODevice::ReadOnly) && f.size()<=65536) data=f.readAll();
+    }
+    const auto fields=paramSfo(data);
+    return {fields.value("TITLE_ID"),fields.value("TITLE")};
+}
+
 QString readTitleId(const QString &sfoPath) {
     constexpr qint64 limit = 64 * 1024;
     QFile file(sfoPath);

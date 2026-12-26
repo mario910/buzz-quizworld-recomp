@@ -1436,6 +1436,10 @@
             <translation>Νέο πακέτο</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Αναίρεση</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Αποθήκευση ως…</translation>
         </message>

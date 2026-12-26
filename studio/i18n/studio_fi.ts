@@ -1435,6 +1435,10 @@
             <translation>Uusi paketti</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Kumoa</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Tallenna nimellä…</translation>
         </message>

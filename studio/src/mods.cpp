@@ -1086,7 +1086,7 @@ QString installGlobeAudio(const QString &runtime, const QString &disc) {
 }
 
 // Publish one immutable generation. Only a successful import changes the pointer.
-static void importResources(const QString &base, const QString &file) {
+static void importResources(const QString &runtime, const QString &base, const QString &file) {
     Archive pack(file);
     require(pack.entries.value("resources.json").size<=128*1024,"oversized resource manifest");
     const auto meta = QJsonDocument::fromJson(pack.read("resources.json")).object();
@@ -1097,6 +1097,7 @@ static void importResources(const QString &base, const QString &file) {
     const auto root = catalog(base, id);
     const auto gen = QUuid::createUuid().toString(QUuid::Id128);
     const auto dest = root + "/gen-" + gen;
+    const bool firstInstall = !QFileInfo::exists(root + "/current");
     require(QDir().mkdir(dest), dest);
     try {
         auto files = pack.entries.keys();
@@ -1135,13 +1136,17 @@ static void importResources(const QString &base, const QString &file) {
         QDir(dest).removeRecursively();
         throw;
     }
+    // Only remove the initial resource gate after committing and verifying the generation.
+    // Later imports preserve the user's explicit disabled state.
+    if (firstInstall)
+        enable(runtime, id, true);
 }
 
 void install(const QString &runtime, const QString &file) {
     const auto base = dir(runtime);
     QLockFile lock(runtime + "/.question-studio-install.lock");
     require(lock.tryLock(0), "installation busy");
-    if (file.endsWith(".buzzresources", Qt::CaseInsensitive)) return importResources(base, file);
+    if (file.endsWith(".buzzresources", Qt::CaseInsensitive)) return importResources(runtime, base, file);
     if (!QFileInfo(file).isDir())
         return installOne(base, file);
     QTemporaryDir temp;
