@@ -1435,6 +1435,10 @@
             <translation>Nieuw pakket</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Ongedaan maken</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Opslaan als…</translation>
         </message>

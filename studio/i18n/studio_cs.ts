@@ -1436,6 +1436,10 @@
             <translation>Nová sada</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Zpět</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Uložit jako…</translation>
         </message>

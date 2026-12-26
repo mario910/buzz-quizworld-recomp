@@ -1435,6 +1435,10 @@
             <translation>Nouveau pack</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Annuler la modification</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Enregistrer sous…</translation>
         </message>

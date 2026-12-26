@@ -1635,6 +1635,10 @@
             <translation>New pack</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Undo</translation>
+        </message>
+        <message>
             <location filename="../src/main_window.cpp" line="443" />
             <source>Zapisz jako…</source>
             <translation>Save as…</translation>

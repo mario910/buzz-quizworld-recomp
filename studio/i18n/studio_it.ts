@@ -1435,6 +1435,10 @@
             <translation>Nuovo pacchetto</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Annulla modifica</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Salva con nome…</translation>
         </message>

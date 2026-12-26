@@ -1435,6 +1435,10 @@
             <translation>Novi paket</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Poništi</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Spremi kao…</translation>
         </message>

@@ -1435,6 +1435,10 @@
             <translation>Nytt paket</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Ångra</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Spara som…</translation>
         </message>

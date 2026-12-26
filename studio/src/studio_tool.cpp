@@ -12,6 +12,7 @@
 #include <lua.h>
 #include <lualib.h>
 #include <map>
+#include <cstdio>
 #include <zlib.h>
 
 namespace studio::mods {
@@ -35,7 +36,7 @@ struct Worker {
     quint64 output = 0, reads = 0;
     unsigned ticks = 0;
     bool building = false, api6 = false;
-    unsigned calls = 0;
+    unsigned calls = 0, progressEvents = 0;
     Worker(QString r, Archive &p) : root(r), package(p) { clock.start(); }
     static void *allocate(void *ptr, void *old, size_t prev, size_t next) {
         auto &w = *static_cast<Worker *>(ptr);
@@ -185,6 +186,41 @@ struct Worker {
             }
             if (!w.building)
                 fail("No input access during registration");
+            if (op == 13) {
+                auto items = w.result["items"].toArray();
+                if (w.run || items.size() >= 128 ||
+                    !QRegularExpression("^[A-Za-z0-9_-]{1,48}$").match(id).hasMatch())
+                    fail("Invalid preview item");
+                for (auto entry : items)
+                    if (entry.toObject()["id"] == id)
+                        fail("Duplicate preview item");
+                QJsonObject item{{"id", id},
+                                 {"available", bool(lua_toboolean(L, 2))},
+                                 {"installed", bool(lua_toboolean(L, 3))}};
+                if (lua_isstring(L, 4)) {
+                    auto pixels = arg(L, 4);
+                    if (pixels.size() != 64 * 64 * 4)
+                        fail("Expected 64x64 RGBA");
+                    item["rgba"] = QString::fromLatin1(pixels.toBase64());
+                }
+                if (lua_isstring(L, 5))
+                    item["source"] = QString::fromUtf8(arg(L, 5)).left(64);
+                items.append(item);
+                w.result["items"] = items;
+                return 0;
+            }
+            if (op == 14) {
+                auto done = lua_tointeger(L, 2), total = lua_tointeger(L, 3);
+                if (!w.run || ++w.progressEvents > 4096 || total < 1 || total > 100000 || done < 0 ||
+                    done > total)
+                    fail("Invalid progress");
+                auto line =
+                    QJsonDocument(QJsonObject{{"label", id.left(96)}, {"percent", int(done * 100 / total)}})
+                        .toJson(QJsonDocument::Compact);
+                std::fprintf(stderr, "BUZZ_PROGRESS %s\n", line.constData());
+                std::fflush(stderr);
+                return 0;
+            }
             if (op == 10) {
                 if (!w.api6 || ++w.calls > 512 || w.clock.elapsed()>120000 ||
                     !QRegularExpression(R"(^studio/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+[.]wasm\z)").match(id).hasMatch() ||
@@ -294,6 +330,7 @@ struct Worker {
                     fail("Read limit");
                 return push(L, b);
             }
+            if (!w.run) fail("Preview cannot write resources");
             auto b = arg(L, 3);
             if (!buzz_mods::archiveName(id.toStdString()) || name.isEmpty() || name.size() > 500 ||
                 name.startsWith('/') || name.contains("..") || name.contains(':') || name.contains('\\') ||
@@ -327,7 +364,7 @@ struct Worker {
         lua_newtable(L);
         int i = 0;
         for (const char *k : {"json", "sha1", "inflate", "include", "file", "read", "write", "members",
-                              "question", "print", "wasm", "inflateRaw", "deflateRaw"}) {
+                              "question", "print", "wasm", "inflateRaw", "deflateRaw", "item", "progress"}) {
             if (i==10 && !w.api6) break;
             lua_pushinteger(L, i++);
             lua_pushcclosure(L, call, 1);
@@ -355,7 +392,7 @@ struct Worker {
             lua_rawgeti(L, -1, n);
             luaL_checktype(L, -1, LUA_TTABLE);
             QJsonObject item;
-            for (auto key : {"id", "label", "kind", "default", "options"}) {
+            for (auto key : {"id", "label", "kind", "default", "options", "titles", "match", "gallery"}) {
                 lua_getfield(L, -1, key);
                 if (lua_isstring(L, -1))
                     item[key] = QString::fromUtf8(arg(L, -1)).left(256);
@@ -385,12 +422,16 @@ struct Worker {
         }
         lua_pop(L, 1);
         w.result["sources"] = fields;
-        if (!w.request.isEmpty() || w.run) {
+        lua_getfield(L,-1,"preview");
+        const bool preview=w.api6 && lua_isfunction(L,-1);
+        lua_pop(L,1);
+        if (preview) w.result["preview"]=true;
+        if ((preview && !w.request.isEmpty()) || w.run) {
             for (auto it = w.request.constBegin(); it != w.request.constEnd(); ++it)
                 if (!ids.contains(it.key()) || !it.value().isString())
                     return luaL_error(L, "Unknown input or non-string value");
             w.building = true;
-            lua_getfield(L, -1, "build");
+            lua_getfield(L, -1, w.run ? "build" : "preview");
             lua_newtable(L);
             for (auto v : fields) {
                 auto f = v.toObject();
@@ -430,12 +471,13 @@ QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonO
     if (!w.tmp.isValid())
         fail("No temporary storage");
     w.run = !out.isEmpty();
-    if (w.run && !contract.isEmpty()) {
+    if ((w.run || !inputs.isEmpty()) && !contract.isEmpty()) {
         QDir root(runtime + "/mods/" + manifest["id"].toString());
         w.hasPrevious = root.exists("current");
         w.previous.verify(root.filesystemAbsolutePath(), contract.toStdString());
+        if (!w.run && !w.previous.issue.empty()) w.hasPrevious=false;
     }
-    w.request = w.run ? inputs : QJsonObject{};
+    w.request = inputs;
     auto src = package.read(manifest["studio"].toObject()["entry"].toString());
     std::unique_ptr<lua_State, decltype(&lua_close)> state(lua_newstate(Worker::allocate, &w), lua_close);
     auto L = state.get();
@@ -488,6 +530,10 @@ QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonO
     meta["files"] = inventory;
     pack.add("resources.json", QJsonDocument(meta).toJson());
     pack.commit();
+    if (w.progressEvents) {
+        std::fputs("BUZZ_PROGRESS {\"label\":\".buzzresources\",\"percent\":100}\n",stderr);
+        std::fflush(stderr);
+    }
     return w.result;
 }
 } // namespace studio::mods

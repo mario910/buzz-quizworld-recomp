@@ -8,6 +8,7 @@
 #include "pack_codec.h"
 #include "pack_media.h"
 #include "source_movie.h"
+#include "studio_gallery.h"
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -46,6 +47,44 @@ class UiTest final : public QObject {
         return window.findChild<T *>(QString::fromLatin1(name));
     }
   private slots:
+    void galleryDiscIdentity() {
+        QJsonArray fields{
+            QJsonObject{{"kind","disc"},{"id","eu"},{"titles","BCES00001|BCES00002"},{"match","Quiz TV"}},
+            QJsonObject{{"kind","disc"},{"id","us"},{"titles","BCUS00003"}}};
+        QCOMPARE(studio::gallery::identify(fields,"BCES00002",""),"eu");
+        QCOMPARE(studio::gallery::identify(fields,"BCUS00003","Quiz TV"),"us");
+        QCOMPARE(studio::gallery::identify(fields,"BCES00004","Buzz! Quiz-TV"),"eu");
+        QVERIFY(studio::gallery::identify(fields,"","Quiz World").isEmpty());
+        QVERIFY(!studio::gallery::missing({{"blocked","Studio"},{"type","studio"}}));
+        QVERIFY(studio::gallery::missing({{"blocked","missing"},{"resources",QJsonObject{}}}));
+    }
+    void gallerySelection() {
+        QDialog dialog;
+        studio::gallery::Selection result;
+        QJsonArray fields{QJsonObject{{"id","pick"},{"gallery","1"},{"kind","text"}}};
+        auto preview=[](QJsonObject) {
+            return QJsonArray{QJsonObject{{"id","One"},{"available",true}},
+                              QJsonObject{{"id","Two"},{"available",true}},
+                              QJsonObject{{"id","Three"},{"available",false},{"installed",true}}};
+        };
+        QTimer::singleShot(0,&dialog,[&]{
+            auto *one=find<QToolButton>(dialog,"One");
+            auto *two=find<QToolButton>(dialog,"Two");
+            auto *three=find<QToolButton>(dialog,"Three");
+            auto *apply=find<QPushButton>(dialog,"installSelection");
+            if (!one || !two || !three || !apply || three->isEnabled()) return dialog.reject();
+            one->click();
+            two->click();
+            if(apply->isEnabled()) return dialog.reject();
+            two->click();
+            apply->click();
+        });
+        auto code=studio::gallery::choose(dialog,fields,"Gallery",[](QString s){return s;},preview,
+                                          "Install","Save","Cancel",{},result);
+        QCOMPARE(code,int(QDialog::Accepted));
+        QCOMPARE(result.inputs["pick"].toString(),"Two");
+        QVERIFY(!result.exportFile);
+    }
     void initTestCase() {
         QCoreApplication::setOrganizationName("BuzzStudioTests");
         QCoreApplication::setApplicationName("UiTests");

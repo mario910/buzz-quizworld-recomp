@@ -1435,6 +1435,10 @@
             <translation>Nuevo pack</translation>
         </message>
         <message>
+            <source>Cofnij</source>
+            <translation>Deshacer</translation>
+        </message>
+        <message>
             <source>Zapisz jako…</source>
             <translation>Guardar como…</translation>
         </message>
