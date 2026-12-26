@@ -3844,11 +3844,13 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         download->setEnabled(false);
     });
     // Fetch catalog metadata and packaged mods only.
-    auto fetch = [=](QUrl url, qint64 limit, std::function<void(QByteArray)> done) {
+    auto fetch = [=](QUrl url, qint64 limit, std::function<void(QByteArray)> done,
+                     std::function<void(int)> failed = {}) {
         QNetworkRequest request(url);
         request.setRawHeader("User-Agent", "BuzzQuestionStudio");
         request.setTransferTimeout(30000);
-        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::NoLessSafeRedirectPolicy);
         auto *reply = network->get(request);
         repo->setEnabled(false);
         check->setEnabled(false);
@@ -3856,7 +3858,8 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         root->setEnabled(false);
         status->setText(QString::fromUtf8(ui.downloading) + "  /  GitHub…");
         connect(reply, &QIODevice::readyRead, dialog, [=] {
-            if (reply->bytesAvailable() > limit) reply->abort();
+            if (reply->bytesAvailable() > limit)
+                reply->abort();
         });
         connect(reply, &QNetworkReply::finished, dialog, [=] {
             reply->deleteLater();
@@ -3866,90 +3869,163 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
             download->setEnabled(assets->count() > 0);
             if (reply->error() != QNetworkReply::NoError || reply->bytesAvailable() > limit) {
                 status->setText(reply->errorString());
+                if (failed)
+                    failed(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt());
                 return;
             }
-            try { done(reply->readAll()); }
-            catch (const std::exception &e) { status->setText(QString::fromUtf8(e.what())); }
+            try {
+                done(reply->readAll());
+            } catch (const std::exception &e) {
+                status->setText(QString::fromUtf8(e.what()));
+            }
         });
     };
     connect(check, &QPushButton::clicked, dialog, [=] {
-        auto slug = studio::mods::githubRepository(repo->currentText());
-        if (!slug.compare(communityRepo, Qt::CaseInsensitive)) slug = communityRepo;
-        if (!slug.compare(officialRepo, Qt::CaseInsensitive)) slug = officialRepo;
+        const auto slug = studio::mods::githubRepository(repo->currentText());
         assets->clear();
         download->setEnabled(false);
         if (slug.isEmpty()) {
             status->setText(QString::fromUtf8(ui.enter) + "  /  github.com");
             return;
         }
-        const bool official = slug == officialRepo;
-        const bool community = slug == communityRepo;
-        const QUrl endpoint(community ? "https://api.github.com/repos/" + slug + "/git/trees/main?recursive=1"
-                                     : official ? "https://github.com/" + slug + "/releases/latest/download/catalog.json"
-                                     : "https://api.github.com/repos/" + slug + "/releases/latest");
-        fetch(endpoint, 2*1024*1024, [=](QByteArray payload) {
-            const auto release = QJsonDocument::fromJson(payload).object();
-            const auto tag = community ? QString("main") : release[official ? "tag" : "tag_name"].toString();
-            const auto files = community ? studio::mods::communityAssets(release)
-                             : official ? studio::mods::catalogAssets(release) : studio::mods::releaseAssets(slug, release);
-            for (const auto &v : files) {
-                const auto asset = v.toObject();
-                auto name = localized(asset, "name");
-                if (official) name += "  v" + asset["version"].toString();
-                assets->addItem(name, asset);
-            }
-            if (!assets->count()) {
-                status->setText(ui.noFiles);
+        const auto display = [=](QJsonArray files, QString tag) {
+            if (files.size() > 256) {
+                status->setText(ui.limit);
                 return;
             }
-            auto history = QSettings().value("mods/repositories").toStringList();
-            history.removeAll(slug);
-            history.prepend(slug);
-            QSettings().setValue("mods/repositories", history.mid(0, 12));
-            download->setEnabled(true);
-            status->setText(QString::fromUtf8(ui.latest) + "  " + tag + "   /   " + slug);
-        });
+            auto append = [=](const QJsonObject &asset) {
+                auto name = localized(asset, "name");
+                if (asset.contains("version"))
+                    name += "  v" + asset["version"].toString();
+                assets->addItem(name, asset);
+            };
+            // Bound the bytes and requests spent on listing bare packages.
+            // Larger downloads get the same manifest check on explicit selection.
+            auto scan = [=](auto self, int index, qint64 budget, int requests) -> void {
+                while (index < files.size()) {
+                    auto asset = files.at(index++).toObject();
+                    const auto size = asset["size"].toInteger();
+                    if (size <= 0 || size > 256LL * 1024 * 1024)
+                        continue;
+                    if (size > budget || requests == 0 ||
+                        (asset.contains("sha256") && size > 2 * 1024 * 1024)) {
+                        append(asset);
+                        continue;
+                    }
+                    const auto next = [=] { self(self, index, budget - size, requests - 1); };
+                    fetch(
+                        QUrl(asset["browser_download_url"].toString()), size,
+                        [=](QByteArray payload) {
+                            try {
+                                auto checked = studio::mods::packageMetadata(asset, payload);
+                                append(checked);
+                                assets->setItemData(assets->count() - 1, payload, Qt::UserRole + 1);
+                            } catch (const std::exception &) {
+                                // One incompatible package must not hide its siblings.
+                            }
+                            next();
+                        },
+                        [=](int) { next(); });
+                    return;
+                }
+                if (!assets->count()) {
+                    status->setText(ui.noFiles);
+                    return;
+                }
+                auto history = QSettings().value("mods/repositories").toStringList();
+                history.removeAll(slug);
+                history.prepend(slug);
+                QSettings().setValue("mods/repositories", history.mid(0, 12));
+                download->setEnabled(true);
+                status->setText(QString::fromUtf8(ui.latest) + "  " + tag + "   /   " + slug);
+            };
+            scan(scan, 0, 32LL * 1024 * 1024, 24);
+        };
+        const auto api = "https://api.github.com/repos/" + slug;
+        auto tree = [=] {
+            fetch(QUrl(api + "/git/trees/HEAD?recursive=1"), 8 * 1024 * 1024, [=](QByteArray bytes) {
+                auto data = QJsonDocument::fromJson(bytes).object();
+                if (data["truncated"].toBool())
+                    throw std::runtime_error(ui.limit);
+                display(studio::mods::treeAssets(slug, data), "HEAD");
+            });
+        };
+        fetch(
+            QUrl(api + "/releases/latest"), 2 * 1024 * 1024,
+            [=](QByteArray payload) {
+                const auto release = QJsonDocument::fromJson(payload).object();
+                const auto tag = release["tag_name"].toString();
+                if (tag.isEmpty())
+                    throw std::runtime_error(ui.invalid);
+                const auto catalog = studio::mods::catalogUrl(slug, release);
+                if (!catalog.isEmpty()) {
+                    fetch(QUrl(catalog), 2 * 1024 * 1024, [=](QByteArray bytes) {
+                        auto data = QJsonDocument::fromJson(bytes).object();
+                        if (data["tag"] != tag)
+                            throw std::runtime_error(ui.invalid);
+                        display(studio::mods::catalogAssets(slug, data), tag);
+                    });
+                    return;
+                }
+                const auto files = studio::mods::releaseAssets(slug, release);
+                if (files.isEmpty())
+                    tree();
+                else
+                    display(files, tag);
+            },
+            [=](int code) {
+                if (code == 404)
+                    tree();
+            });
     });
     connect(download, &QPushButton::clicked, dialog, [=] {
         const auto asset = assets->currentData().toJsonObject();
         const auto url = asset["browser_download_url"].toString();
         const auto target = root->text();
-        constexpr qint64 limit = 256LL*1024*1024;
+        constexpr qint64 limit = 256LL * 1024 * 1024;
         if (asset["size"].toInteger() <= 0 || asset["size"].toInteger() > limit) {
             status->setText(QString::fromUtf8(ui.limit) + "  256 MiB");
             return;
         }
-        fetch(QUrl(url), limit, [=](QByteArray payload) {
-            if (!studio::mods::verifyDownload(asset, payload))
-                throw std::runtime_error(ui.invalid);
+        auto installDownload = [=](QByteArray payload) {
+            const auto mod = studio::mods::packageMetadata(asset, payload);
             QTemporaryDir tmp;
-            if (!tmp.isValid()) throw std::runtime_error(ui.fileError);
+            if (!tmp.isValid())
+                throw std::runtime_error(ui.fileError);
             QFile file(tmp.filePath("download.buzzmod"));
             if (!file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size() || !file.flush())
                 throw std::runtime_error(ui.fileError);
             file.close();
-            const auto mod = studio::mods::inspect(file.fileName());
             const auto id = mod["id"].toString();
             auto version = mod["version"].toString();
-            if (asset.contains("gitBlob") && mod.contains("configure"))
-                throw std::runtime_error(ui.invalid);
-            if (asset.contains("sha256") && (asset["id"] != mod["id"] || asset["version"] != mod["version"]))
-                throw std::runtime_error(ui.invalid);
             for (auto v : studio::mods::list(target)) {
                 auto installed = v.toObject();
-                if (installed["id"] == id && installed["language"] == mod["language"]) {
+                if (installed["id"] == id && installed["language"].toString("all") == mod["language"].toString("all")) {
                     const auto previous = installed["version"].toString();
                     version = previous + "  →  " + version;
-                    if (!buzz_mods::versionAtLeast(previous.toStdString(), mod["version"].toString().toStdString()))
+                    if (!buzz_mods::versionAtLeast(previous.toStdString(),
+                                                   mod["version"].toString().toStdString()))
                         version += "  •  " + QString::fromUtf8(ui.available);
                     break;
                 }
             }
-            if (confirmMod("GitHub", url + "\n\n" + id + "   " + version + "\n" + target + "\n\n" + ui.trust)) {
+            if (confirmMod("GitHub",
+                           url + "\n\n" + id + "   " + version + "\n" + target + "\n\n" + ui.trust)) {
                 studio::mods::install(target, file.fileName());
                 refresh();
-            } else status->clear();
-        });
+            } else
+                status->clear();
+        };
+        const auto cached = assets->currentData(Qt::UserRole + 1).toByteArray();
+        if (cached.isEmpty())
+            fetch(QUrl(url), asset["size"].toInteger(), installDownload);
+        else {
+            try {
+                installDownload(cached);
+            } catch (const std::exception &e) {
+                status->setText(QString::fromUtf8(e.what()));
+            }
+        }
     });
     QFile embedded(":/classic/manifest.json");
     const auto bundledName = embedded.open(QIODevice::ReadOnly)

@@ -2615,35 +2615,85 @@ class BuilderTest final : public QObject {
         QCOMPARE(studio::mediaLanguageRank("fr", "POL"), 0);
         QCOMPARE(classicTitle("TopRank", "BRA"), classicTitle("TopRank", "pt-BR"));
     }
+    void manifestDiscovery() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto path = tmp.filePath("renamed.buzzmod");
+        auto metadata = [&](int api, bool external) {
+            QJsonObject manifest{{"apiVersion", api},
+                                 {"id", "sample.mod"},
+                                 {"version", "1.2.3"},
+                                 {"type", "gameplay"},
+                                 {"name", "Example"},
+                                 {"entry", "scripts/main.lua"},
+                                 {"browser_download_url", "https://example.org/ignored"}};
+            if (external)
+                manifest["configure"] = QJsonObject{{"script", "tool.py"}};
+            ArchiveWriter zip(path);
+            zip.add("manifest.json", QJsonDocument(manifest).toJson());
+            zip.add("scripts/main.lua", "Buzz.on('pie.scoring',function() end)");
+            zip.commit();
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly))
+                throw std::runtime_error("fixture");
+            auto bytes = file.readAll();
+            QJsonObject asset{
+                {"name", "renamed.buzzmod"},
+                {"size", bytes.size()},
+                {"browser_download_url", "https://github.com/x/y/releases/download/stable/renamed.buzzmod"}};
+            auto release = QJsonObject{{"assets", QJsonArray{asset}}};
+            return studio::mods::packageMetadata(
+                studio::mods::releaseAssets("x/y", release).first().toObject(), bytes);
+        };
+        auto mod = metadata(4, false);
+        QCOMPARE(mod["name"].toString(), "Example");
+        QCOMPARE(mod["language"].toString(), "all");
+        QVERIFY(mod["browser_download_url"].toString().startsWith("https://github.com/x/y/"));
+        QVERIFY_EXCEPTION_THROWN(metadata(4, true), std::exception);
+        QVERIFY_EXCEPTION_THROWN(metadata(99, false), std::exception);
+    }
     void communityCatalog() {
-        QJsonObject entry{{"type","blob"},{"mode","100644"},{"size",3},
-                          {"path","Example Mod/Example.buzzmod"},{"sha","f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"}};
-        QJsonObject tree{{"truncated",false},{"tree",QJsonArray{entry}}};
-        auto files=studio::mods::communityAssets(tree);
-        QCOMPARE(files.size(),1);
-        auto asset=files.first().toObject();
-        QCOMPARE(asset["browser_download_url"].toString(),
-                 QString("https://raw.githubusercontent.com/eftsev/BuzzQWMods/main/Example%20Mod/Example.buzzmod"));
-        QVERIFY(studio::mods::verifyDownload(asset,"abc"));
-        QVERIFY(!studio::mods::verifyDownload(asset,"abd"));
-        for (auto path : {"Patches/A.buzzmod","Legacy Mods (old)/A.buzzmod","Example/../A.buzzmod",
-                          "Example/setup.cmd","Example/A.buzzmod?extra","Example/A.zip"}) {
-            auto bad=entry;
-            bad["path"]=path;
-            tree["tree"]=QJsonArray{bad};
-            QVERIFY(studio::mods::communityAssets(tree).isEmpty());
+        QJsonObject entry{{"type", "blob"},
+                          {"mode", "100644"},
+                          {"size", 3},
+                          {"path", "Example Mod/Example.buzzmod"},
+                          {"sha", "f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"}};
+        QJsonObject tree{{"truncated", false}, {"tree", QJsonArray{entry}}};
+        auto files = studio::mods::treeAssets("Example/Mods", tree);
+        QCOMPARE(files.size(), 1);
+        auto asset = files.first().toObject();
+        QCOMPARE(
+            asset["browser_download_url"].toString(),
+            QString("https://raw.githubusercontent.com/Example/Mods/HEAD/Example%20Mod/Example.buzzmod"));
+        QVERIFY(studio::mods::verifyDownload(asset, "abc"));
+        QVERIFY(!studio::mods::verifyDownload(asset, "abd"));
+        for (auto path : {"/A.buzzmod", "../A.buzzmod", "Example/../A.buzzmod", "Example/setup.cmd",
+                          "Example/A.buzzmod?extra", "Example/A.zip"}) {
+            auto bad = entry;
+            bad["path"] = path;
+            tree["tree"] = QJsonArray{bad};
+            QVERIFY(studio::mods::treeAssets("Example/Mods", tree).isEmpty());
         }
-        tree["tree"]=QJsonArray{entry,QJsonObject{{"path","Example Mod/source/builder"}}};
-        QVERIFY(studio::mods::communityAssets(tree).isEmpty());
-        tree["tree"]=QJsonArray{entry};
-        tree["truncated"]=true;
-        QVERIFY(studio::mods::communityAssets(tree).isEmpty());
+        tree["tree"] = QJsonArray{entry, QJsonObject{{"path", "Example Mod/source/builder"}}};
+        QCOMPARE(studio::mods::treeAssets("Example/Mods", tree).size(), 1);
+        tree["tree"] = QJsonArray{entry};
+        tree["truncated"] = true;
+        QVERIFY(studio::mods::treeAssets("Example/Mods", tree).isEmpty());
     }
     void officialCatalog() {
-        QJsonObject entry{{"file", "Test.buzzmod"}, {"id", "example.test"}, {"version", "1.0.0"},
+        QJsonObject entry{{"file", "Test.buzzmod"},
+                          {"id", "example.test"},
+                          {"version", "1.0.0"},
                           {"sha256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
                           {"size", 3}};
         QJsonObject catalog{{"schema", 1}, {"tag", "v1.0.1"}, {"mods", QJsonArray{entry}}};
+        QJsonObject release{{"tag_name", "v1.0.1"},
+                            {"assets", QJsonArray{QJsonObject{{"name", "catalog.json"}}}}};
+        QCOMPARE(studio::mods::catalogUrl("other/collection", release),
+                 QString("https://github.com/other/collection/releases/download/v1.0.1/catalog.json"));
+        auto other = studio::mods::catalogAssets("other/collection", catalog);
+        QCOMPARE(other.first().toObject()["browser_download_url"].toString(),
+                 QString("https://github.com/other/collection/releases/download/v1.0.1/Test.buzzmod"));
         const auto files = studio::mods::catalogAssets(catalog);
         QCOMPARE(files.size(), 1);
         auto asset = files.first().toObject();

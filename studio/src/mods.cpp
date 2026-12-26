@@ -129,6 +129,10 @@ struct Mod {
     explicit Mod(const QString &path) {
         require(QFileInfo(path).isFile() && !QFileInfo(path).isSymLink(), "missing " + path);
         zip = std::make_shared<Archive>(path);
+        validate();
+    }
+    explicit Mod(const QByteArray &bytes) : zip(std::make_shared<Archive>(bytes)) { validate(); }
+    void validate() {
         data = object(*zip, "manifest.json");
         id = validId(data["id"].toString());
         code = variant(data["language"].toString("all"));
@@ -929,25 +933,59 @@ QString githubRepository(QString input) {
     return pattern.match(input.trimmed()).captured(1);
 }
 
+static bool validRepository(const QString &slug) {
+    return !slug.isEmpty() && githubRepository(slug) == slug;
+}
+
+QString catalogUrl(const QString &repository, const QJsonObject &release) {
+    if (!validRepository(repository))
+        return {};
+    for (auto v : release["assets"].toArray()) {
+        auto asset = v.toObject();
+        if (asset["name"] == "catalog.json") {
+            const auto tag = release["tag_name"].toString();
+            require(QRegularExpression(R"(^[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}\z)").match(tag).hasMatch(),
+                    "Invalid catalog release tag");
+            return "https://github.com/" + repository + "/releases/download/" + tag + "/catalog.json";
+        }
+    }
+    return {};
+}
+
 QJsonArray releaseAssets(const QString &repository, const QJsonObject &release) {
     QJsonArray result;
-    if (repository.isEmpty() || githubRepository(repository) != repository) return result;
+    if (!validRepository(repository))
+        return result;
     const auto prefix = "https://github.com/" + repository + "/releases/download/";
     for (const auto &v : release["assets"].toArray()) {
         auto asset = v.toObject();
+        const auto url = asset["browser_download_url"].toString();
         if (asset["name"].toString().endsWith(".buzzmod", Qt::CaseInsensitive) &&
-            asset["browser_download_url"].toString().startsWith(prefix, Qt::CaseInsensitive))
-            result.append(asset);
+            url.startsWith(prefix, Qt::CaseInsensitive) &&
+            QUrl(url)
+                .adjusted(QUrl::NormalizePathSegments)
+                .toString()
+                .startsWith(prefix, Qt::CaseInsensitive))
+            result.append(QJsonObject{{"name", asset["name"]},
+                                      {"size", asset["size"]},
+                                      {"browser_download_url", url},
+                                      {"digest", asset["digest"]}});
     }
     return result;
 }
 
+QJsonArray catalogAssets(const QJsonObject &catalog) {
+    return catalogAssets(officialRepository, catalog);
+}
+
 // Only construct URLs below this repository's release path. The catalog
 // cannot supply arbitrary URLs or opt out of verifying a package digest.
-QJsonArray catalogAssets(const QJsonObject &catalog) {
+QJsonArray catalogAssets(const QString &repository, const QJsonObject &catalog) {
+    if (!validRepository(repository))
+        return {};
     const auto tag = catalog["tag"].toString();
     const auto mods = catalog["mods"].toArray();
-    static const QRegularExpression version(R"(^v[0-9]+\.[0-9]+\.[0-9]+\z)");
+    static const QRegularExpression version(R"(^[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}\z)");
     static const QRegularExpression filename(R"(^[A-Za-z0-9_-]+\.buzzmod\z)");
     static const QRegularExpression hash(R"(^[0-9a-f]{64}\z)");
     if (catalog["schema"].toInt() != 1 || !version.match(tag).hasMatch() || mods.size() > 256)
@@ -960,52 +998,71 @@ QJsonArray catalogAssets(const QJsonObject &catalog) {
         const auto digest = mod["sha256"].toString();
         const auto id = mod["id"].toString();
         if (!filename.match(file).hasMatch() || !hash.match(digest).hasMatch() ||
-            mod["size"].toInteger() <= 0 || mod["size"].toInteger() > 256LL*1024*1024 ||
-            id.isEmpty() || ids.contains(id) || mod["version"].toString().isEmpty())
+            mod["size"].toInteger() <= 0 || mod["size"].toInteger() > 256LL * 1024 * 1024 || id.isEmpty() ||
+            ids.contains(id) || mod["version"].toString().isEmpty())
             return {};
         ids.insert(id);
-        mod["browser_download_url"] = QString("https://github.com/") + officialRepository +
-                                      "/releases/download/" + tag + "/" + file;
+        mod.remove("gitBlob");
+        if (mod.contains("configure") ||
+            (mod.contains("apiVersion") && (mod["apiVersion"].toInt() < 1 || mod["apiVersion"].toInt() > 6)))
+            continue;
+        mod["browser_download_url"] =
+            QString("https://github.com/") + repository + "/releases/download/" + tag + "/" + file;
         mod["digest"] = "sha256:" + digest;
         assets.append(mod);
     }
     return assets;
 }
 
-// This publisher checks packages into main under <display name>/<file>.buzzmod.
-// Keep legacy tools, patches, links and external builders out of the picker.
-QJsonArray communityAssets(const QJsonObject &tree) {
-    if (tree["truncated"].toBool(true)) return {};
-    const auto entries = tree["tree"].toArray();
-    QSet<QString> excluded{"Patches", "Character Roster Expansion"};
-    for (auto v : entries) {
-        const auto path = v.toObject()["path"].toString();
-        if (path.endsWith("/source/builder", Qt::CaseInsensitive))
-            excluded.insert(path.section('/', 0, 0));
-    }
-    static const QRegularExpression package(
-        R"(^([A-Za-z0-9][A-Za-z0-9 _().+-]{0,95})/[A-Za-z0-9_-]+[.]buzzmod\z)");
+QJsonArray treeAssets(const QString &repository, const QJsonObject &tree) {
+    if (!validRepository(repository) || tree["truncated"].toBool(true))
+        return {};
     static const QRegularExpression objectId(R"(^[0-9a-f]{40}\z)");
     QJsonArray result;
-    for (auto v : entries) {
+    for (auto v : tree["tree"].toArray()) {
         const auto entry = v.toObject();
         const auto path = entry["path"].toString();
-        const auto folder = package.match(path).captured(1);
+        const auto parts = path.split('/');
         const auto size = entry["size"].toInteger();
         const auto sha = entry["sha"].toString();
-        if (folder.isEmpty() || excluded.contains(folder) || folder.startsWith("Legacy Mods", Qt::CaseInsensitive) ||
-            entry["type"] != "blob" || entry["mode"] != "100644" || !objectId.match(sha).hasMatch() ||
-            size <= 0 || size > 256LL * 1024 * 1024) continue;
-        result.append(QJsonObject{{"name", folder}, {"description", path}, {"size", size}, {"gitBlob", sha},
-            {"browser_download_url", QString("https://raw.githubusercontent.com/") + communityRepository +
-                "/main/" + QString::fromLatin1(QUrl::toPercentEncoding(path, "/"))}});
+        if (!path.endsWith(".buzzmod", Qt::CaseInsensitive) || path.size() > 1024 || parts.contains("") ||
+            parts.contains(".") || parts.contains("..") || path.contains('\\') || entry["type"] != "blob" ||
+            (entry["mode"] != "100644" && entry["mode"] != "100755") || !objectId.match(sha).hasMatch() ||
+            size <= 0 || size > 256LL * 1024 * 1024)
+            continue;
+        result.append(QJsonObject{
+            {"name", parts.last()},
+            {"description", path},
+            {"size", size},
+            {"gitBlob", sha},
+            {"browser_download_url", QString("https://raw.githubusercontent.com/") + repository + "/HEAD/" +
+                                         QString::fromLatin1(QUrl::toPercentEncoding(path, "/"))}});
     }
+    return result;
+}
+
+// Never merge arbitrary manifest keys into network metadata (URL, size, digest).
+QJsonObject packageMetadata(const QJsonObject &asset, const QByteArray &bytes) {
+    require(verifyDownload(asset, bytes), "Download verification failed");
+    const Mod package(bytes);
+    const auto &m = package.data;
+    require(!m.contains("configure"), "External configuration tools are unsupported");
+    require(!asset.contains("id") ||
+                (asset["id"] == m["id"] && asset["version"] == m["version"] &&
+                 (!asset.contains("apiVersion") || asset["apiVersion"] == m["apiVersion"])),
+            "Package does not match the catalog");
+    auto result = asset;
+    result["language"] = package.code;
+    for (auto key : {"id", "name", "version", "description", "translations", "apiVersion"})
+        if (m.contains(key))
+            result[key] = m[key];
     return result;
 }
 
 bool verifyDownload(const QJsonObject &asset, const QByteArray &bytes) {
     if (asset.contains("gitBlob")) {
-        if (bytes.isEmpty() || bytes.size()!=asset["size"].toInteger()) return false;
+        if (bytes.isEmpty() || bytes.size() != asset["size"].toInteger())
+            return false;
         QCryptographicHash hash(QCryptographicHash::Sha1);
         hash.addData("blob " + QByteArray::number(bytes.size()) + '\0');
         hash.addData(bytes);
