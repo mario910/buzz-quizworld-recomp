@@ -8,6 +8,11 @@ ARM64 device with Vulkan and Android 10 (API 29) or later. Open Buzz, select
 updater (`PS3UPDAT.PUP`). Buzz prepares the game and compiles it on your
 device. One APK supports all three executable families listed below.
 
+If the v0.3.31 APK failed to compile `frontend_policy.cpp` with an undeclared
+`func_002C51E0`, install an APK containing the [#95 fix](https://github.com/mario910/buzz-quizworld-recomp/issues/95)
+over the existing app and select **Build game**. The app can reuse your
+prepared disc. The desktop hotfix v0.3.31-1 shipped the original Android APK.
+
 The bundled Qt preparation libraries use 4 KB pages. Preparation on devices
 running with 16 KB pages has not been verified.
 
@@ -39,7 +44,8 @@ APKs with locally generated game code are for local testing. See
 
 The [release workflow](../.github/workflows/android-release.yml) uses
 `tools/android/build-toolchain.sh` and `tools/android/build-prepare.sh` to build
-the compiler and preparation engine. With these dependencies and SDL ready,
+the compiler and preparation engine. Set `ANDROID_HOME` to an SDK with
+platform 35 for the host JVM regression test. With these dependencies and SDL ready,
 `bash tools/android/build-release.sh VERSION SDL_SOURCE TOOLCHAIN BUZZ_PREPARE OUTPUT`
 builds the unsigned release APK from a clean checkout. You can rebuild it from
 source, including changes to the runtime and codec, and sign your local APK

@@ -15,6 +15,8 @@ toolchain=$(realpath "$3")
 prepare=$(realpath "$4")
 output=$(realpath -m "$5")
 
+bash "$repo/tests/test-android-frontend.sh"
+
 mapfile -t profile < <(grep -E '^buzz[A-Za-z0-9]+=' "$repo/android/profiles/mobile-cpu.properties" |
     grep -v '^buzzGameModule=' | sed 's/^/-P/;s/\r$//')
 

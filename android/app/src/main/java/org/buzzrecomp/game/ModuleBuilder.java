@@ -151,6 +151,18 @@ final class ModuleBuilder {
         return Math.max(1, Math.min(6, Math.min(byMemory, byCores)));
     }
 
+    // v0.3.31 persisted a 1.02-only lookup in prepared 1.00 workspaces (#95).
+    // Match bindDiscHost in BuzzPrepare without rewriting the user's workspace.
+    static File frontendForBuild(String family, File source, File gen) throws IOException {
+        if (!"quizworld-eu100".equals(family) && !"quizworld-us100".equals(family)) return source;
+        String frontend = read(source);
+        String lookup = "func_002C51E0(call)";
+        if (!frontend.contains(lookup)) return source;
+        File copy = new File(gen, "frontend_policy.cpp");
+        write(copy, frontend.replace(lookup, "call->gpr[3]=0"));
+        return copy;
+    }
+
     /** Compiles and links the module for the workspace; returns its manifest. */
     JSONObject build(File workspace) throws Exception {
         JSONObject generation = new JSONObject(read(new File(workspace, "analysis/game-generation.json")));
@@ -184,6 +196,8 @@ final class ModuleBuilder {
             } else {
                 source = expand(unit.getString("source"), kit, workspace, gen);
                 if (!new File(source).isFile()) throw new BuildException("Missing prepared source " + source);
+                if ("@WS@/analysis/host-disc100/port/frontend_policy.cpp".equals(unit.getString("source")))
+                    source = frontendForBuild(family, new File(source), gen).getAbsolutePath();
             }
             List<String> command = new ArrayList<>();
             command.add(clang);

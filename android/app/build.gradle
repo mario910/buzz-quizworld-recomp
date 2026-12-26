@@ -198,13 +198,20 @@ if (!(spursIdleSpinUs ==~ /-1|0|[1-9][0-9]{0,3}/) || spursIdleSpinUs.toInteger()
 }
 
 def releaseVersion = providers.gradleProperty('buzzReleaseVersion').orNull
-if (releaseVersion != null && !(releaseVersion ==~ /(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){2}/)) {
-    throw new GradleException('buzzReleaseVersion must use MAJOR.MINOR.PATCH with components below 1000.')
+if (releaseVersion != null && !(releaseVersion ==~ /(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){2}(?:-[1-9][0-9]?)?/)) {
+    throw new GradleException('Expected MAJOR.MINOR.PATCH with an optional hotfix suffix from -1 to -99.')
 }
-def releaseParts = releaseVersion?.split(/\./)?.collect { it.toInteger() }
-def apkVersionCode = releaseParts == null ? 1 : releaseParts[0] * 1000000 + releaseParts[1] * 1000 + releaseParts[2]
-if (releaseVersion != null && (!shellOnly || apkVersionCode < 2)) {
-    throw new GradleException('Public versions require a source-only shell and a version code greater than 1.')
+// Reserve two digits for hotfixes so 0.3.31-2 upgrades 0.3.31 (legacy code 3031)
+// and the next regular release, 0.3.32, still upgrades every 0.3.31 hotfix.
+def apkVersionCode = 1
+if (releaseVersion != null) {
+    def parts = releaseVersion.split(/[.-]/).collect { it.toInteger() }
+    def base = parts[0] * 1000000L + parts[1] * 1000L + parts[2]
+    def code = base * 100L + (parts.size() == 4 ? parts[3] : 0)
+    if (!shellOnly || base < 2 || code > 2100000000L) {
+        throw new GradleException('Public versions require a source-only shell and a valid Android version code.')
+    }
+    apkVersionCode = code.toInteger()
 }
 
 android {
