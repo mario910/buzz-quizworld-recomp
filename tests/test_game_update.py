@@ -22,10 +22,12 @@ class UpdateTests(unittest.TestCase):
         self.name = "BuzzQuizWorldRecomp.exe" if os.name == "nt" else "BuzzQuizWorldRecomp"
         self.exe = self.build / self.name
         self.helper = "BuzzNarrator" + self.exe.suffix
+        self.pack_map = "BuzzPackMap" + self.exe.suffix
         self.elf = "d" * 64
         for loc, contents in [(self.dist, b"old"), (self.build, b"new")]:
             (loc / self.name).write_bytes(contents)
             (loc / self.helper).write_bytes(contents + b"helper")
+            (loc / self.pack_map).write_bytes(contents + b"map")
             (loc / "video.dll").write_bytes(contents + b"dll")
             (loc / "game-build.json").write_text(json.dumps(dict(standalone=True, renderer="vulkan",
                 elf_sha256=self.elf, exe_sha256=hashlib.sha256(contents).hexdigest())))
@@ -46,6 +48,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.profile.read_bytes(), b"custom")
         self.assertEqual((self.dist / "video.dll").read_bytes(), b"newdll")
         self.assertEqual((self.dist / self.helper).read_bytes(), b"newhelper")
+        self.assertEqual((self.dist / self.pack_map).read_bytes(), b"newmap")
         self.assertEqual((self.dist / self.name).read_bytes(), b"new")
 
     def test_wrong_output_leaves_installation_intact(self):
@@ -67,6 +70,7 @@ class UpdateTests(unittest.TestCase):
             game_update.manifest_for(self.dist / self.name, self.elf)
             self.assertEqual((self.dist / "video.dll").read_bytes(), b"olddll")
             self.assertEqual((self.dist / self.helper).read_bytes(), b"oldhelper")
+            self.assertEqual((self.dist / self.pack_map).read_bytes(), b"oldmap")
             self.assertFalse((self.dist / "extra.dll").exists())
 
     def test_repeat_update_uses_verified_release_revision(self):

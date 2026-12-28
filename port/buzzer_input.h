@@ -2,6 +2,7 @@
 // Platform-independent input contract. Providers never know about USB/guest RAM.
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -33,6 +34,25 @@ struct StartupCard {
     }
 };
 inline StartupCard startup_card;
+
+// An online character picker can veto red for one handset. The USB
+// worker never reads guest memory. Expire the veto if the lobby disappears.
+inline std::atomic<uint64_t> character_guard{};
+inline uint64_t guard_time() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+inline void guard_characters(unsigned players) {
+    character_guard.store(players ? ((guard_time()+200)<<8)|(players&255) : 0,
+                          std::memory_order_relaxed);
+}
+inline uint64_t filter_characters(uint64_t state) {
+    auto guard=character_guard.load(std::memory_order_relaxed);
+    if(guard && (guard>>8)>guard_time())
+        for(unsigned i=0;i<max_players;++i)
+            if(guard&(1u<<i))state&=~bits(i,1);
+    return state;
+}
 
 // Serialized by the host adapter. Independent providers cannot release each
 // other's buttons. Rising edges survive a short down/up between USB polls.

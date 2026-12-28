@@ -679,9 +679,10 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
                 if source_release:
                     record["source_release"] = source_release
                 model.atomic_text(target, json.dumps(record))
-        narrator = exe.with_name("BuzzNarrator" + exe.suffix)
-        if narrator.is_file():
-            copy_file(narrator, staging / narrator.name)
+        for name in ("BuzzNarrator", "BuzzPackMap"):
+            helper = exe.with_name(name + exe.suffix)
+            if helper.is_file():
+                copy_file(helper, staging / helper.name)
         for dll in exe.parent.glob("*.dll"):
             copy_file(dll, staging / dll.name)
         copy_file(Path(paths["eboot_elf"]), runtime / "EBOOT.elf")

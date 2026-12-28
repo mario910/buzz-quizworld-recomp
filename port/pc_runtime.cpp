@@ -123,6 +123,9 @@ bool buzz_pc_runtime_init() {
             bool display_reset=false;
             if(!buzz_pc::parse_with_display_fallback(text,p,error,display_reset))throw std::runtime_error(error);
             if(display_reset)fprintf(stderr,"[pc-settings] %s; using the default display and texture pack settings\n",error.c_str());
+#ifndef __ANDROID__
+            if (getenv("BUZZ_RPCN_PIPE")) p.offline = false;
+#endif
             if(!renderer_available(p.renderer))throw std::runtime_error("Requested renderer is not available in this build");
 #ifdef _WIN32
             if(_putenv_s("BUZZ_OFFLINE",p.offline?"1":"0"))throw std::runtime_error("Cannot select offline policy");

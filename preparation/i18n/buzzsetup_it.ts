@@ -709,5 +709,165 @@ Estrai l'intero ZIP di BuzzPrepare prima di avviarlo.</translation>
             <source>Operation failed (%1).</source>
             <translation>Operazione non riuscita (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Crea account</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Accedi</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Indietro</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Usa la password di RPCN. Non inserire quella di PlayStation.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Controlla ID, password, e-mail o token.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Connessione…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Invia di nuovo il token</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Annulla</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Rimuovi amico</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Annulla richiesta</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Rifiuta</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Amici</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Connessione a RPCN attiva</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Prepara il gioco per giocare online.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Impossibile salvare l’account nel portachiavi di sistema.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Richiesta ricevuta</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Richiesta inviata</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Impossibile rimuovere l’account salvato.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Tieni aperta questa finestra durante il gioco.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Controlla l’ID RPCN e le richieste di amicizia.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Controlla la casella e-mail per il token.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Disconnessione effettuata</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Accesso già effettuato. Chiudi l’altra sessione.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Riprova più tardi.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>ID o e-mail già in uso.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Connessione a RPCN non riuscita. Controlla la connessione e riprova.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>E-mail</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Ripeti password</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Token via e-mail</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Ricorda l’account su questo dispositivo</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Dimentica account</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Invia richiesta</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Stato</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Accetta</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Gioca online</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Esci dall’account</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>Componente RPCN mancante. Reinstalla BuzzSetup.</translation>
+        </message>
     </context>
 </TS>

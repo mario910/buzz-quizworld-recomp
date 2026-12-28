@@ -717,7 +717,7 @@ if(ANDROID)
         set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS "${android_main_exports}")
     endif()
 else()
-    add_executable(${PROJECT_NAME} ${game_sources})
+    add_executable(${PROJECT_NAME} ${game_sources} rpcn_bridge.cpp)
     if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
         include(trophy_ids.cmake)
         target_sources(${PROJECT_NAME} PRIVATE trophy_bridge.cpp)
@@ -1272,6 +1272,16 @@ set_source_files_properties(question_pack_fs.cpp "${pack_zip}/unzip.c" "${pack_z
     "${pack_zip}/iowin32.c" PROPERTIES INCLUDE_DIRECTORIES
     "${pack_zip};${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib;${CMAKE_BINARY_DIR}/zlib")
 target_link_libraries(${PROJECT_NAME} PRIVATE $<LINK_ONLY:zlibstatic>)
+if(NOT ANDROID)
+    add_executable(BuzzPackMap rpcn_pack_map.cpp "${pack_zip}/unzip.c" "${pack_zip}/ioapi.c")
+    target_compile_features(BuzzPackMap PRIVATE cxx_std_20)
+    target_include_directories(BuzzPackMap PRIVATE "${pack_zip}" "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib" "${CMAKE_BINARY_DIR}/zlib")
+    target_link_libraries(BuzzPackMap PRIVATE zlibstatic)
+    if(WIN32)
+        target_sources(BuzzPackMap PRIVATE "${pack_zip}/iowin32.c")
+    endif()
+    add_dependencies(${PROJECT_NAME} BuzzPackMap)
+endif()
 
 # The runtime is C++, and on Apple also Objective-C. Letting CMake infer the
 # link language from the generated C would leave the C++ standard library out.

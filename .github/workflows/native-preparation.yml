@@ -93,6 +93,7 @@ jobs:
           python tools/build-preparation-tools.py --out "$RUNNER_TEMP/native-tools" --jobs 4
           python -m pip install -r tools/requirements-piper.txt
           python tools/build_piper.py "$RUNNER_TEMP/native-tools"
+          python tools/build_rpcn.py "$RUNNER_TEMP/native-tools"
           test -f "$RUNNER_TEMP/native-tools/licenses/ps3_glslang.txt"
           cmake -S studio -B build-studio/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
           cmake --build build-studio/linux --parallel 4
@@ -191,6 +192,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Native build tool bundle failed' }
           & $piperPython tools/build_piper.py "$env:RUNNER_TEMP/native-tools"
           if ($LASTEXITCODE) { throw 'Narrator build failed' }
+          & $piperPython tools/build_rpcn.py dist-preparation/bin
+          if ($LASTEXITCODE) { throw 'RPCN build failed' }
           $output = New-Item -ItemType Directory -Path dist-preparation/release
           # Always an array: splatting a lone string would pass it character by character.
           [string[]]$qtSources = foreach ($module in @('qtbase', 'qtmultimedia')) {

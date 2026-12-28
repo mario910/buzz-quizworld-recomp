@@ -155,12 +155,14 @@ void copyTree(const QString &source, const QString &destination, const Cancel &c
 #ifdef Q_OS_WIN
 const QString exeName = "BuzzQuizWorldRecomp.exe";
 const QString narratorName = "BuzzNarrator.exe";
+const QString packMapName = "BuzzPackMap.exe";
 QString powershell() {
     return qEnvironmentVariable("SystemRoot", "C:/Windows") + "/System32/WindowsPowerShell/v1.0/powershell.exe";
 }
 #else
 const QString exeName = "BuzzQuizWorldRecomp";
 const QString narratorName = "BuzzNarrator";
+const QString packMapName = "BuzzPackMap";
 #endif
 
 struct GameBinary {
@@ -307,7 +309,7 @@ void recoverGame(const QDir &game, const Cancel &cancel) {
     for (const auto &entry : record.array()) {
         const auto name = entry.toString();
         require(!name.contains('/') && !name.contains('\\') && name == archivePath(name) &&
-                    (name == exeName || name == narratorName || name == "game-build.json" || name.endsWith(".dll", Qt::CaseInsensitive)),
+                    (name == exeName || name == narratorName || name == packMapName || name == "game-build.json" || name.endsWith(".dll", Qt::CaseInsensitive)),
                 "Invalid filename in the game update recovery ledger.");
         const auto target = game.filePath(name), saved = backup.filePath(name);
         rejectLinks(game.absolutePath(), target);
@@ -332,6 +334,7 @@ void installBuild(const QDir &game, const QDir &tools, const GameBinary &binary,
     auto files = build.entryList({"*.dll"}, QDir::Files);
     if (tools.exists(narratorName))
         files << narratorName;
+    if (build.exists(packMapName)) files << packMapName;
     files << exeName << "game-build.json";
     for (const auto &name : files) {
         const auto target = game.filePath(name);
@@ -468,6 +471,7 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     require(staging.isValid(), "Cannot stage the game installation.");
     const QDir output(staging.path()), runtime(output.filePath("runtime"));
     copyFile(exe, output.filePath(exeName), cancel);
+    if (build.exists(packMapName)) copyFile(build.filePath(packMapName), output.filePath(packMapName), cancel);
     if (tools.exists(narratorName))
         copyFile(tools.filePath(narratorName), output.filePath(narratorName), cancel);
     require(fileHash(output.filePath(exeName), cancel) == hash, "The staged executable changed during publication.");

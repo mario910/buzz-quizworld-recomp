@@ -102,6 +102,13 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 ![The in-game PC settings menu paused on the Display tab, showing display mode, window size, internal resolution and upscaling options](docs/screenshots/us-pc-display-settings.jpg)
 
+### Play online with RPCN (experimental)
+
+Start the desktop game from **BuzzSetup → Play Buzz!** and choose **Play online**
+to sign in or create an RPCN account. Press **F8** to manage friends, invite a
+player or join a private game. See the [RPCN guide](docs/rpcn.md) for matching
+custom packs, RPCS3 compatibility and known limitations.
+
 ### Read custom questions aloud
 
 On desktop, open **Esc / Start → General → Question Narrator** and confirm the

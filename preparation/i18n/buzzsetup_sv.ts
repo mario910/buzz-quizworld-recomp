@@ -709,5 +709,165 @@ Packa upp hela BuzzPrepare-ZIP-filen innan du kör den.</translation>
             <source>Operation failed (%1).</source>
             <translation>Åtgärden misslyckades (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Skapa konto</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Logga in</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Tillbaka</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Använd ditt RPCN-lösenord. Ange inte ditt PlayStation-lösenord.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Kontrollera ID, lösenord, e-post eller kod.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Ansluter…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Skicka koden igen</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Avbryt</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Ta bort vän</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Återkalla förfrågan</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Avböj</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Vänner</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Ansluten till RPCN</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Förbered spelet för att spela online.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Det gick inte att spara kontot i systemets nyckelring.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Förfrågan mottagen</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Förfrågan skickad</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Det gick inte att ta bort det sparade kontot.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Håll det här fönstret öppet medan du spelar.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Kontrollera RPCN-ID och vänförfrågningar.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Koden finns i din e-post.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Utloggad</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Redan inloggad. Stäng den andra sessionen.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Försök igen senare.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>Detta ID eller denna e-postadress används redan.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Det gick inte att ansluta till RPCN. Kontrollera anslutningen och försök igen.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>E-post</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Lösenord</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Upprepa lösenord</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Kod från e-post</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Kom ihåg kontot på den här enheten</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Glöm konto</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Skicka förfrågan</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Godkänn</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Spela online</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Logga ut</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>RPCN-komponenten saknas. Installera om BuzzSetup.</translation>
+        </message>
     </context>
 </TS>

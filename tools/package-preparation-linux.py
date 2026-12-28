@@ -399,6 +399,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *
         (staging / "build-files/release-sources.json").write_text(json.dumps(
             source_inventory(ROOT, revision, pins, files), indent=2) + "\n")
         shutil.copytree(native_tools, staging / "build-files/native-tools")
+        (staging / "build-files/native-tools/BuzzRpcnService").rename(staging / "bin/BuzzRpcnService")
         archive = Path(scratch) / PACKAGE
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(staging, arcname=NAME)

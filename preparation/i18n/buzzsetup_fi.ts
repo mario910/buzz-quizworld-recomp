@@ -709,5 +709,165 @@ Pura koko BuzzPrepare-ZIP ennen sen suorittamista.</translation>
             <source>Operation failed (%1).</source>
             <translation>Toiminto epäonnistui (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Luo tili</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Kirjaudu sisään</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Takaisin</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Käytä RPCN-salasanaasi. Älä anna PlayStation-salasanaasi.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Tarkista tunnus, salasana, sähköposti tai koodi.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Yhdistetään…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Lähetä koodi uudelleen</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Peruuta</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Poista kaveri</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Peru pyyntö</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Hylkää</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Kaverit</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Yhteys RPCN-palveluun muodostettu</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Valmistele peli verkkopeliä varten.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Tiliä ei voitu tallentaa järjestelmän avainnippuun.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Pyyntö vastaanotettu</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Pyyntö lähetetty</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Paikalla</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Poissa</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Tallennettua tiliä ei voitu poistaa.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Pidä tämä ikkuna auki pelaamisen aikana.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Tarkista RPCN-tunnus ja kaveripyynnöt.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Tarkista koodi sähköpostistasi.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Kirjauduit ulos</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Olet jo kirjautunut sisään. Sulje toinen istunto.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Yritä myöhemmin uudelleen.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>Tunnus tai sähköpostiosoite on jo käytössä.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Yhteys RPCN-palveluun epäonnistui. Tarkista yhteys ja yritä uudelleen.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>Sähköposti</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Salasana</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Toista salasana</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Sähköpostikoodi</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Muista tili tällä laitteella</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Unohda tili</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Lähetä pyyntö</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Tila</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Hyväksy</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Pelaa verkossa</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Kirjaudu ulos</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>RPCN-osa puuttuu. Asenna BuzzSetup uudelleen.</translation>
+        </message>
     </context>
 </TS>

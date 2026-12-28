@@ -101,3 +101,22 @@ QProgressBar::chunk {
     background: #ffcf63;
     border-radius: 4px;
 }
+
+QDialog#rpcn { background: #19172d; }
+QPushButton#onlineGame {
+    background: #483575; color: #fff; border: 1px solid #9777dc;
+    font-weight: bold; font-size: 17px; min-height: 44px;
+}
+QPushButton#onlineGame:hover, QPushButton#onlineGame:focus { background: #604599; }
+QDialog#rpcn QTreeWidget {
+    background: #100e22; border: 1px solid #565572; border-radius: 6px;
+    selection-background-color: #583b91; selection-color: white;
+}
+QDialog#rpcn QHeaderView::section { background: #34285a; padding: 7px; border: none; }
+QDialog#rpcn QTreeWidget::item { padding: 6px; }
+QDialog#rpcn QLineEdit { min-height: 24px; }
+QDialog#rpcn QTreeWidget::item:selected { background: #593c94; color: white; }
+QDialog#rpcn QTreeWidget::item:hover { background: #44346d; }
+QDialog#rpcn QHeaderView::section { padding: 3px 7px; }
+QComboBox#setupLanguage { background: #241a40; padding: 5px 9px; border: 1px solid #8165af; border-radius: 6px; }
+QComboBox#setupLanguage QAbstractItemView { background: #24203e; color: white; selection-background-color: #583b91; }

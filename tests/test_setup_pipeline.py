@@ -327,7 +327,8 @@ class SetupTests(unittest.TestCase):
         game = self.root / "game"
         flash = self.root / "dev_flash"
         elf = self.root / "EBOOT.elf"
-        files = {exe: b"game exe", exe.with_name("BuzzNarrator.exe"): b"helper", exe.with_name("vcruntime140.dll"): b"dll",
+        files = {exe: b"game exe", exe.with_name("BuzzNarrator.exe"): b"helper",
+                 exe.with_name("BuzzPackMap.exe"): b"map", exe.with_name("vcruntime140.dll"): b"dll",
                  game / "PS3_GAME/PARAM.SFO": sfo(), flash / "sys/external/test.sprx": b"firmware",
                  elf: b"elf", workspace / "runtime/dev_hdd0/game/test.edat": b"update"}
         for path, data in files.items():
@@ -352,7 +353,7 @@ class SetupTests(unittest.TestCase):
         with patch.dict(os.environ, RECOMPLAUNCHER_DATA=""):
             dist = publish()
         self.assertEqual({str(path.relative_to(dist).as_posix()) for path in dist.rglob("*") if path.is_file()}, {
-            exe.name, "BuzzNarrator.exe", "vcruntime140.dll", "runtime/EBOOT.elf", "runtime/disc/PS3_GAME/PARAM.SFO",
+            exe.name, "BuzzNarrator.exe", "BuzzPackMap.exe", "vcruntime140.dll", "runtime/EBOOT.elf", "runtime/disc/PS3_GAME/PARAM.SFO",
             "runtime/dev_flash/sys/external/test.sprx", "runtime/dev_hdd0/game/test.edat"})
         with self.assertRaisesRegex(ValueError, "existing distribution"):
             publish()
