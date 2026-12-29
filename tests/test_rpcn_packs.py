@@ -42,6 +42,19 @@ class Packs(unittest.TestCase):
         self.assertEqual(script(101), script(103, 107, 101))
         self.assertNotEqual(script(101), script(103, 107, 102))
 
+    def test_missing_constant_reports_pack_error(self):
+        proto = rp.clu.Proto()
+        proto.code = [1, 30]
+        with self.assertRaises(rp.PackError):
+            rp.canonical_script(rp.clu.dump(proto))
+
+    def test_mixed_conflict_has_same_reason_on_both_clients(self):
+        shared = (b"shared", b"v1")
+        a = {101: (b"first", b"v1"), 105: shared}
+        b = {103: (b"first", b"v2"), 104: (b"second", b"v1"), 108: shared}
+        self.assertEqual(rp.decide(a, b, 101, 104), ("missing", [shared]))
+        self.assertEqual(rp.decide(b, a, 104, 101), ("missing", [shared]))
+
     def test_inventory(self):
         pack = self.pack()
         self.pack(100)

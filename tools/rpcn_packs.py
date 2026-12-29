@@ -33,6 +33,8 @@ def canonical_script(data):
     values = []
 
     def intern(i):
+        if i >= len(p.consts):
+            raise PackError('Invalid pack script constant index')
         v = p.consts[i]
         values.append(v)
         return len(values) - 1
@@ -207,11 +209,17 @@ def decide(ours, theirs, local, remote):
         return "match", [a] if a else shared
     if not a and not b:
         return "none", shared
+    # Both peers must report the same conflict, regardless of who is local.
+    # A missing pack takes precedence over a different edition.
+    version_conflict = False
     for chosen, inventory in ((a, theirs), (b, ours)):
         if chosen and chosen not in inventory.values():
             if any(k == chosen[0] for k, _ in inventory.values()):
-                return "version", shared
-            return "missing", shared
+                version_conflict = True
+            else:
+                return "missing", shared
+    if version_conflict:
+        return "version", shared
     return ("different" if a and b else "mode"), shared
 
 
