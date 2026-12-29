@@ -499,6 +499,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Enter a country or city.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Exporting to buzzpack does not support classic rounds, multiple correct answers or images in answers. Build an .edat pack in Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Higher Lower requires an image containing two photos.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Invalid order or answer for a classic round.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2557,6 +2569,30 @@ Each file name ends with the question ID in square brackets. Record or edit the 
             <source>Kategorie</source>
             <translation>Categories</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatic</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Fact or Fiction – choose one answer</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Higher Lower – A on the left, B on the right</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Top Rank – set the correct order</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Top Rank – enter the answers in the correct order.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Explanation after answering</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -3197,6 +3233,10 @@ Each file name ends with the question ID in square brackets. Record or edit the 
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Choose to save a copy or install the pack.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>PKG already exists. Choose another number or move the file first.</translation>
         </message>
     </context>
     <context>
@@ -4670,6 +4710,10 @@ Built file: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Fill narration (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Cancelled</translation>
         </message>
     </context>
     <context>

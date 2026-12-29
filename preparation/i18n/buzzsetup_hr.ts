@@ -709,5 +709,131 @@ Prije pokretanja raspakirajte cijeli BuzzPrepare ZIP.</translation>
             <source>Operation failed (%1).</source>
             <translation>Operacija nije uspjela (%1).</translation>
         </message>
+        <message>
+            <source>%1 | AVX2/FMA %2 | Clang %3 | CMake and Ninja %4
+Native build sources %5 | SDL2 %6 | Vulkan loader %7</source>
+            <translation>%1 | AVX2/FMA %2 | Clang %3 | CMake i Ninja %4
+Izvorne datoteke za nativnu izgradnju %5 | SDL2 %6 | Učitavač za Vulkan %7</translation>
+        </message>
+        <message>
+            <source>%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4
+Build sources %5 | local Python environment %6</source>
+            <translation>%1 | Alati Xcode %2 | SDL2 i alati za sjenčanje u Metalu %3 | Python/venv %4
+Izvorne datoteke %5 | Lokalno okruženje Pythona %6</translation>
+        </message>
+        <message>
+            <source>Could not create a temporary folder for the build sources in %1.</source>
+            <translation>Nije moguće stvoriti privremenu mapu za izvorne datoteke na lokaciji %1.</translation>
+        </message>
+        <message>
+            <source>Could not create the BuzzSetup workspace: %1</source>
+            <translation>Nije moguće stvoriti radni prostor za BuzzSetup: %1</translation>
+        </message>
+        <message>
+            <source>Could not extract the bundled build sources: %1</source>
+            <translation>Nije moguće raspakirati priložene izvorne datoteke: %1</translation>
+        </message>
+        <message>
+            <source>Could not install the bundled build sources in %1.</source>
+            <translation>Nije moguće instalirati priložene izvorne datoteke na lokaciju %1.</translation>
+        </message>
+        <message>
+            <source>Could not open the Homebrew installer.</source>
+            <translation>Nije moguće otvoriti instalacijski program za Homebrew.</translation>
+        </message>
+        <message>
+            <source>Downloading the official Homebrew installer…</source>
+            <translation>Preuzimanje službenog instalacijskog programa za Homebrew…</translation>
+        </message>
+        <message>
+            <source>Extract the entire BuzzPrepare archive or reopen the complete AppImage.</source>
+            <translation>Raspakirajte cijelu arhivu BuzzPrepare ili ponovno otvorite potpunu datoteku AppImage.</translation>
+        </message>
+        <message>
+            <source>Extract the entire ZIP and select the build-files folder next to BuzzSetup.app.</source>
+            <translation>Raspakirajte cijelu ZIP arhivu i odaberite mapu build-files pokraj BuzzSetup.app.</translation>
+        </message>
+        <message>
+            <source>Finish the macOS installation window, then return to BuzzSetup.</source>
+            <translation>Dovršite instalaciju u prozoru sustava macOS pa se vratite u BuzzSetup.</translation>
+        </message>
+        <message>
+            <source>For Visual Studio 2026, install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14) under Individual components.</source>
+            <translation>Za Visual Studio 2026 u odjeljku „Pojedinačne komponente” instalirajte MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).</translation>
+        </message>
+        <message>
+            <source>For encrypted ISO files</source>
+            <translation>Za šifrirane ISO datoteke</translation>
+        </message>
+        <message>
+            <source>ISO disc key</source>
+            <translation>Ključ ISO diska</translation>
+        </message>
+        <message>
+            <source>Install Homebrew Python 3.10 or later for Apple Silicon.</source>
+            <translation>Putem Homebrewa instalirajte Python 3.10 ili noviji za Apple Silicon.</translation>
+        </message>
+        <message>
+            <source>Install macOS build dependencies</source>
+            <translation>Instaliraj ovisnosti za izgradnju na macOS-u</translation>
+        </message>
+        <message>
+            <source>Install texture upscaler</source>
+            <translation>Instaliraj alat za povećanje tekstura</translation>
+        </message>
+        <message>
+            <source>Installing macOS build dependencies…</source>
+            <translation>Instaliranje ovisnosti za izgradnju na macOS-u…</translation>
+        </message>
+        <message>
+            <source>Installing the optional Real-ESRGAN texture upscaler…</source>
+            <translation>Instaliranje dodatnog alata Real-ESRGAN za povećanje tekstura…</translation>
+        </message>
+        <message>
+            <source>Missing tools: %1.</source>
+            <translation>Nedostaju alati: %1.</translation>
+        </message>
+        <message>
+            <source>Move the incomplete dist folder aside before preparing another copy.</source>
+            <translation>Prije pripreme druge kopije premjestite nepotpunu mapu dist na drugo mjesto.</translation>
+        </message>
+        <message>
+            <source>Opening the Xcode Command Line Tools installer…</source>
+            <translation>Otvaranje instalacijskog programa za Xcode Command Line Tools…</translation>
+        </message>
+        <message>
+            <source>Rebuild the installed game using this copy of BuzzSetup? Your saves and settings will be kept.</source>
+            <translation>Želite li ponovno izgraditi instaliranu igru ovom kopijom programa BuzzSetup? Spremljene igre i postavke ostat će sačuvane.</translation>
+        </message>
+        <message>
+            <source>Select build-files folder…</source>
+            <translation>Odaberi mapu build-files…</translation>
+        </message>
+        <message>
+            <source>The Homebrew installer did not match the verified download.</source>
+            <translation>Instalacijski program za Homebrew ne odgovara provjerenoj datoteci.</translation>
+        </message>
+        <message>
+            <source>The bundled build sources are incomplete.</source>
+            <translation>Priložene izvorne datoteke nisu potpune.</translation>
+        </message>
+        <message>
+            <source>The bundled build sources have an invalid manifest.</source>
+            <translation>Manifest priloženih izvornih datoteka nije valjan.</translation>
+        </message>
+        <message>
+            <source>This preview requires a Mac with Apple Silicon.</source>
+            <translation>Ova probna verzija zahtijeva Mac s čipom Apple Silicon.</translation>
+        </message>
+        <message>
+            <source>Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3
+Native build sources %4 | Vulkan loader %5</source>
+            <translation>Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3
+Izvorne datoteke za nativnu izgradnju %4 | Učitavač za Vulkan %5</translation>
+        </message>
+        <message>
+            <source>Xcode Command Line Tools are required.</source>
+            <translation>Potrebni su alati Xcode Command Line Tools.</translation>
+        </message>
     </context>
 </TS>

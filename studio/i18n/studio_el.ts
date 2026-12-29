@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Εισαγάγετε χώρα ή πόλη.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Η εξαγωγή σε buzzpack δεν υποστηρίζει κλασικούς γύρους, πολλαπλές σωστές απαντήσεις ή εικόνες στις απαντήσεις. Δημιουργήστε ένα πακέτο .edat στο Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Για τον γύρο «Πάνω ή κάτω» απαιτείται μία εικόνα με δύο φωτογραφίες.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Μη έγκυρη σειρά ή απάντηση για κλασικό γύρο.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2235,6 +2247,30 @@ Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych
             <source>Kategorie</source>
             <translation>Κατηγορίες</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Αυτόματα</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Σωστό ή λάθος – επιλέξτε μία απάντηση</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Πάνω ή κάτω – A αριστερά, B δεξιά</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Κατάταξη – ορίστε τη σωστή σειρά</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Κατάταξη – εισαγάγετε τις απαντήσεις με τη σωστή σειρά.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Επεξήγηση μετά την απάντηση</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2768,6 +2804,10 @@ Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Επίλεξε να αποθηκεύσεις ένα αντίγραφο ή να εγκαταστήσεις το πακέτο.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Το αρχείο PKG υπάρχει ήδη. Επιλέξτε άλλον αριθμό ή μετακινήστε πρώτα το αρχείο.</translation>
         </message>
     </context>
     <context>
@@ -4124,6 +4164,10 @@ Zbudowany plik: </source>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Συμπλήρωση αφήγησης (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Ακυρώθηκε</translation>
         </message>
     </context>
     <context>

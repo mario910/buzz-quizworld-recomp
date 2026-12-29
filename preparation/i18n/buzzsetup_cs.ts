@@ -709,5 +709,131 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
             <source>Operation failed (%1).</source>
             <translation>Operace selhala (%1).</translation>
         </message>
+        <message>
+            <source>%1 | AVX2/FMA %2 | Clang %3 | CMake and Ninja %4
+Native build sources %5 | SDL2 %6 | Vulkan loader %7</source>
+            <translation>%1 | AVX2/FMA %2 | Clang %3 | CMake a Ninja %4
+Zdroje pro nativní sestavení %5 | SDL2 %6 | Zavaděč Vulkan %7</translation>
+        </message>
+        <message>
+            <source>%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4
+Build sources %5 | local Python environment %6</source>
+            <translation>%1 | Nástroje Xcode %2 | SDL2 a nástroje pro shadery Metal %3 | Python/venv %4
+Zdrojové soubory %5 | Místní prostředí Pythonu %6</translation>
+        </message>
+        <message>
+            <source>Could not create a temporary folder for the build sources in %1.</source>
+            <translation>V umístění %1 se nepodařilo vytvořit dočasnou složku pro zdrojové soubory.</translation>
+        </message>
+        <message>
+            <source>Could not create the BuzzSetup workspace: %1</source>
+            <translation>Nepodařilo se vytvořit pracovní prostor BuzzSetup: %1</translation>
+        </message>
+        <message>
+            <source>Could not extract the bundled build sources: %1</source>
+            <translation>Nepodařilo se rozbalit přiložené zdrojové soubory: %1</translation>
+        </message>
+        <message>
+            <source>Could not install the bundled build sources in %1.</source>
+            <translation>Nepodařilo se nainstalovat přiložené zdrojové soubory do umístění %1.</translation>
+        </message>
+        <message>
+            <source>Could not open the Homebrew installer.</source>
+            <translation>Nepodařilo se otevřít instalační program Homebrew.</translation>
+        </message>
+        <message>
+            <source>Downloading the official Homebrew installer…</source>
+            <translation>Stahuje se oficiální instalační program Homebrew…</translation>
+        </message>
+        <message>
+            <source>Extract the entire BuzzPrepare archive or reopen the complete AppImage.</source>
+            <translation>Rozbalte celý archiv BuzzPrepare nebo znovu otevřete úplný soubor AppImage.</translation>
+        </message>
+        <message>
+            <source>Extract the entire ZIP and select the build-files folder next to BuzzSetup.app.</source>
+            <translation>Rozbalte celý archiv ZIP a vyberte složku build-files vedle BuzzSetup.app.</translation>
+        </message>
+        <message>
+            <source>Finish the macOS installation window, then return to BuzzSetup.</source>
+            <translation>Dokončete instalaci v okně macOS a vraťte se do BuzzSetup.</translation>
+        </message>
+        <message>
+            <source>For Visual Studio 2026, install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14) under Individual components.</source>
+            <translation>Pro Visual Studio 2026 nainstalujte v části „Jednotlivé komponenty“ položku MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14).</translation>
+        </message>
+        <message>
+            <source>For encrypted ISO files</source>
+            <translation>Pro šifrované soubory ISO</translation>
+        </message>
+        <message>
+            <source>ISO disc key</source>
+            <translation>Klíč disku ISO</translation>
+        </message>
+        <message>
+            <source>Install Homebrew Python 3.10 or later for Apple Silicon.</source>
+            <translation>Pomocí Homebrew nainstalujte Python 3.10 nebo novější pro Apple Silicon.</translation>
+        </message>
+        <message>
+            <source>Install macOS build dependencies</source>
+            <translation>Nainstalovat závislosti pro sestavení v macOS</translation>
+        </message>
+        <message>
+            <source>Install texture upscaler</source>
+            <translation>Nainstalovat nástroj pro zvětšení textur</translation>
+        </message>
+        <message>
+            <source>Installing macOS build dependencies…</source>
+            <translation>Instalují se závislosti pro sestavení v macOS…</translation>
+        </message>
+        <message>
+            <source>Installing the optional Real-ESRGAN texture upscaler…</source>
+            <translation>Instaluje se volitelný nástroj Real-ESRGAN pro zvětšení textur…</translation>
+        </message>
+        <message>
+            <source>Missing tools: %1.</source>
+            <translation>Chybějící nástroje: %1.</translation>
+        </message>
+        <message>
+            <source>Move the incomplete dist folder aside before preparing another copy.</source>
+            <translation>Před přípravou další kopie přesuňte neúplnou složku dist jinam.</translation>
+        </message>
+        <message>
+            <source>Opening the Xcode Command Line Tools installer…</source>
+            <translation>Otevírá se instalační program Xcode Command Line Tools…</translation>
+        </message>
+        <message>
+            <source>Rebuild the installed game using this copy of BuzzSetup? Your saves and settings will be kept.</source>
+            <translation>Sestavit nainstalovanou hru znovu pomocí této kopie BuzzSetup? Uložené hry a nastavení zůstanou zachovány.</translation>
+        </message>
+        <message>
+            <source>Select build-files folder…</source>
+            <translation>Vybrat složku build-files…</translation>
+        </message>
+        <message>
+            <source>The Homebrew installer did not match the verified download.</source>
+            <translation>Instalační program Homebrew neodpovídá ověřenému souboru.</translation>
+        </message>
+        <message>
+            <source>The bundled build sources are incomplete.</source>
+            <translation>Přiložené zdrojové soubory jsou neúplné.</translation>
+        </message>
+        <message>
+            <source>The bundled build sources have an invalid manifest.</source>
+            <translation>Přiložené zdrojové soubory mají neplatný manifest.</translation>
+        </message>
+        <message>
+            <source>This preview requires a Mac with Apple Silicon.</source>
+            <translation>Tato předběžná verze vyžaduje Mac s čipem Apple Silicon.</translation>
+        </message>
+        <message>
+            <source>Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3
+Native build sources %4 | Vulkan loader %5</source>
+            <translation>Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3
+Zdroje pro nativní sestavení %4 | Zavaděč Vulkan %5</translation>
+        </message>
+        <message>
+            <source>Xcode Command Line Tools are required.</source>
+            <translation>Jsou vyžadovány nástroje Xcode Command Line Tools.</translation>
+        </message>
     </context>
 </TS>

@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Inserisci un paese o una città.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>L’esportazione in formato buzzpack non supporta i round classici, più risposte corrette o immagini nelle risposte. Crea un pacchetto .edat in Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Per «Più o meno» serve un’immagine con due foto.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Ordine o risposta non validi per un round classico.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2234,6 +2246,30 @@ Ogni nome di file termina con l’ID della domanda tra parentesi quadre. Registr
             <source>Kategorie</source>
             <translation>Categorie</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatico</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Vero o falso – scegli una risposta</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Più o meno – A a sinistra, B a destra</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Classifica – imposta l’ordine corretto</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Classifica – inserisci le risposte nell’ordine corretto.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Spiegazione dopo la risposta</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2767,6 +2803,10 @@ Ogni nome di file termina con l’ID della domanda tra parentesi quadre. Registr
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Scegli se salvare una copia o installare il pacchetto.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Il file PKG esiste già. Scegli un altro numero o sposta prima il file.</translation>
         </message>
     </context>
     <context>
@@ -4123,6 +4163,10 @@ File creato: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Completa narrazione (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Annullato</translation>
         </message>
     </context>
     <context>

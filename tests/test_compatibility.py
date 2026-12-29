@@ -44,7 +44,6 @@ class Coverage(unittest.TestCase):
             self.assertCountEqual(re.findall(r'[{]\s*"([^"]+)"', block), UI, path)
 
     def test_qt(self):
-        debt = json.loads(text('tests/known_untranslated.json'))
         for app, prefix, source in [('studio', 'studio', 'pl'), ('preparation', 'buzzsetup', 'en')]:
             files = sorted((ROOT / app / 'i18n').glob(prefix + '_*.ts'))
             self.assertEqual({p.stem.split('_', 1)[1] for p in files}, UI - {source})
@@ -76,8 +75,7 @@ class Coverage(unittest.TestCase):
                     reference = keys
                 self.assertEqual(keys, reference, path.name)
                 missing = literals - active
-                self.assertEqual(missing, {tuple(row) for row in debt[app]},
-                                 f'{path.name}: translate new messages and remove resolved exceptions')
+                self.assertFalse(missing, f'{path.name}: missing translations: {sorted(missing)}')
 
     def test_menu_and_voice_languages(self):
         header = text('port/mod_strings.h')

@@ -709,5 +709,131 @@ Extrayez l'intégralité du ZIP BuzzPrepare avant de l'exécuter.</translation>
             <source>Operation failed (%1).</source>
             <translation>Échec de l'opération (%1).</translation>
         </message>
+        <message>
+            <source>%1 | AVX2/FMA %2 | Clang %3 | CMake and Ninja %4
+Native build sources %5 | SDL2 %6 | Vulkan loader %7</source>
+            <translation>%1 | AVX2/FMA %2 | Clang %3 | CMake et Ninja %4
+Sources de compilation native %5 | SDL2 %6 | Chargeur Vulkan %7</translation>
+        </message>
+        <message>
+            <source>%1 | Xcode tools %2 | SDL2 and Metal shader tools %3 | Python/venv %4
+Build sources %5 | local Python environment %6</source>
+            <translation>%1 | Outils Xcode %2 | SDL2 et outils de shaders Metal %3 | Python/venv %4
+Sources de compilation %5 | Environnement Python local %6</translation>
+        </message>
+        <message>
+            <source>Could not create a temporary folder for the build sources in %1.</source>
+            <translation>Impossible de créer un dossier temporaire pour les sources dans %1.</translation>
+        </message>
+        <message>
+            <source>Could not create the BuzzSetup workspace: %1</source>
+            <translation>Impossible de créer l’espace de travail de BuzzSetup : %1</translation>
+        </message>
+        <message>
+            <source>Could not extract the bundled build sources: %1</source>
+            <translation>Impossible d’extraire les sources fournies : %1</translation>
+        </message>
+        <message>
+            <source>Could not install the bundled build sources in %1.</source>
+            <translation>Impossible d’installer les sources fournies dans %1.</translation>
+        </message>
+        <message>
+            <source>Could not open the Homebrew installer.</source>
+            <translation>Impossible d’ouvrir le programme d’installation de Homebrew.</translation>
+        </message>
+        <message>
+            <source>Downloading the official Homebrew installer…</source>
+            <translation>Téléchargement du programme d’installation officiel de Homebrew…</translation>
+        </message>
+        <message>
+            <source>Extract the entire BuzzPrepare archive or reopen the complete AppImage.</source>
+            <translation>Extrayez toute l’archive BuzzPrepare ou rouvrez le fichier AppImage complet.</translation>
+        </message>
+        <message>
+            <source>Extract the entire ZIP and select the build-files folder next to BuzzSetup.app.</source>
+            <translation>Extrayez toute l’archive ZIP et sélectionnez le dossier build-files situé à côté de BuzzSetup.app.</translation>
+        </message>
+        <message>
+            <source>Finish the macOS installation window, then return to BuzzSetup.</source>
+            <translation>Terminez l’installation dans la fenêtre de macOS, puis revenez à BuzzSetup.</translation>
+        </message>
+        <message>
+            <source>For Visual Studio 2026, install MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14) under Individual components.</source>
+            <translation>Pour Visual Studio 2026, installez MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14) sous « Composants individuels ».</translation>
+        </message>
+        <message>
+            <source>For encrypted ISO files</source>
+            <translation>Pour les fichiers ISO chiffrés</translation>
+        </message>
+        <message>
+            <source>ISO disc key</source>
+            <translation>Clé du disque ISO</translation>
+        </message>
+        <message>
+            <source>Install Homebrew Python 3.10 or later for Apple Silicon.</source>
+            <translation>Installez Python 3.10 ou version ultérieure pour Apple Silicon via Homebrew.</translation>
+        </message>
+        <message>
+            <source>Install macOS build dependencies</source>
+            <translation>Installer les dépendances de compilation pour macOS</translation>
+        </message>
+        <message>
+            <source>Install texture upscaler</source>
+            <translation>Installer l’outil d’agrandissement des textures</translation>
+        </message>
+        <message>
+            <source>Installing macOS build dependencies…</source>
+            <translation>Installation des dépendances de compilation pour macOS…</translation>
+        </message>
+        <message>
+            <source>Installing the optional Real-ESRGAN texture upscaler…</source>
+            <translation>Installation de Real-ESRGAN, outil facultatif d’agrandissement des textures…</translation>
+        </message>
+        <message>
+            <source>Missing tools: %1.</source>
+            <translation>Outils manquants : %1.</translation>
+        </message>
+        <message>
+            <source>Move the incomplete dist folder aside before preparing another copy.</source>
+            <translation>Déplacez le dossier dist incomplet avant de préparer une autre copie.</translation>
+        </message>
+        <message>
+            <source>Opening the Xcode Command Line Tools installer…</source>
+            <translation>Ouverture du programme d’installation de Xcode Command Line Tools…</translation>
+        </message>
+        <message>
+            <source>Rebuild the installed game using this copy of BuzzSetup? Your saves and settings will be kept.</source>
+            <translation>Recompiler le jeu installé avec cette copie de BuzzSetup ? Vos sauvegardes et réglages seront conservés.</translation>
+        </message>
+        <message>
+            <source>Select build-files folder…</source>
+            <translation>Sélectionner le dossier build-files…</translation>
+        </message>
+        <message>
+            <source>The Homebrew installer did not match the verified download.</source>
+            <translation>Le programme d’installation de Homebrew ne correspond pas au fichier vérifié.</translation>
+        </message>
+        <message>
+            <source>The bundled build sources are incomplete.</source>
+            <translation>Les sources fournies sont incomplètes.</translation>
+        </message>
+        <message>
+            <source>The bundled build sources have an invalid manifest.</source>
+            <translation>Le manifeste des sources fournies est invalide.</translation>
+        </message>
+        <message>
+            <source>This preview requires a Mac with Apple Silicon.</source>
+            <translation>Cette préversion nécessite un Mac avec puce Apple Silicon.</translation>
+        </message>
+        <message>
+            <source>Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3
+Native build sources %4 | Vulkan loader %5</source>
+            <translation>Windows x64 | PowerShell %1 | C++ %2 | Windows SDK %3
+Sources de compilation native %4 | Chargeur Vulkan %5</translation>
+        </message>
+        <message>
+            <source>Xcode Command Line Tools are required.</source>
+            <translation>Les outils Xcode Command Line Tools sont requis.</translation>
+        </message>
     </context>
 </TS>

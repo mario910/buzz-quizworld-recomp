@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Gib ein Land oder eine Stadt ein.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Der Export als buzzpack unterstützt weder klassische Runden noch mehrere richtige Antworten oder Bilder in Antworten. Erstelle in Studio ein .edat-Paket.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Für „Höher oder tiefer“ wird ein Bild mit zwei Fotos benötigt.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Ungültige Reihenfolge oder Antwort für eine klassische Runde.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2235,6 +2247,30 @@ Jeder Dateiname endet mit der Fragen-ID in eckigen Klammern. Nimm die Clips auf 
             <source>Kategorie</source>
             <translation>Kategorien</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatisch</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Fakt oder Fiktion – eine Antwort auswählen</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Höher oder tiefer – A links, B rechts</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Rangliste – richtige Reihenfolge festlegen</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Rangliste – Antworten in der richtigen Reihenfolge eingeben.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Erklärung nach der Antwort</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2768,6 +2804,10 @@ Jeder Dateiname endet mit der Fragen-ID in eckigen Klammern. Nimm die Clips auf 
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Wähle, ob du eine Kopie speichern oder das Paket installieren möchtest.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Die PKG-Datei existiert bereits. Wähle eine andere Nummer oder verschiebe zuerst die Datei.</translation>
         </message>
     </context>
     <context>
@@ -4124,6 +4164,10 @@ Erstellte Datei: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Sprachausgabe ergänzen (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Abgebrochen</translation>
         </message>
     </context>
     <context>

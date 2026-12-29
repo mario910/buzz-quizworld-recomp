@@ -533,7 +533,7 @@ QStringList Question::problems() const {
         if (classic == "Globetrotter" && topic.trimmed().isEmpty())
             out << QCoreApplication::translate("Document", "Wpisz kraj lub miasto.");
         if (classic == "HigherLower" && (image.isEmpty() || !video.isEmpty()))
-            out << QCoreApplication::translate("Document", "Higher Lower wymaga obrazu z parą zdjęć.");
+            out << QCoreApplication::translate("Document", "Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.");
     }
     if (text.trimmed().isEmpty())
         out << QCoreApplication::translate("Document", "Wpisz treść pytania.");

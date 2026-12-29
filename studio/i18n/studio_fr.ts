@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Indiquez un pays ou une ville.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>L’export au format buzzpack ne prend pas en charge les manches classiques, les réponses multiples correctes ni les images dans les réponses. Créez un pack .edat dans Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>« Plus ou moins » nécessite une image regroupant deux photos.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Ordre ou réponse incorrects pour une manche classique.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2234,6 +2246,30 @@ Chaque nom de fichier se termine par l’identifiant de la question entre croche
             <source>Kategorie</source>
             <translation>Catégories</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatique</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Vrai ou faux – sélectionnez une réponse</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Plus ou moins – A à gauche, B à droite</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Classement – définissez le bon ordre</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Classement – saisissez les réponses dans le bon ordre.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Explication après la réponse</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2767,6 +2803,10 @@ Chaque nom de fichier se termine par l’identifiant de la question entre croche
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Choisissez d’enregistrer une copie ou d’installer le pack.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Le fichier PKG existe déjà. Choisissez un autre numéro ou déplacez d’abord le fichier.</translation>
         </message>
     </context>
     <context>
@@ -4123,6 +4163,10 @@ Fichier créé : </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Générer les voix (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Annulé</translation>
         </message>
     </context>
     <context>

@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Voer een land of stad in.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Exporteren naar buzzpack biedt geen ondersteuning voor klassieke rondes, meerdere juiste antwoorden of afbeeldingen in antwoorden. Maak een .edat-pakket in Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Voor ‘Hoger of lager’ is een afbeelding met twee foto’s nodig.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Ongeldige volgorde of ongeldig antwoord voor een klassieke ronde.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2234,6 +2246,30 @@ Elke bestandsnaam eindigt met de vraag-ID tussen vierkante haken. Neem de clips 
             <source>Kategorie</source>
             <translation>Categorieën</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatisch</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Feit of fictie – kies één antwoord</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Hoger of lager – A links, B rechts</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Ranglijst – stel de juiste volgorde in</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Ranglijst – voer de antwoorden in de juiste volgorde in.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Uitleg na het antwoorden</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2767,6 +2803,10 @@ Elke bestandsnaam eindigt met de vraag-ID tussen vierkante haken. Neem de clips 
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Kies of je een kopie wilt opslaan of het pakket wilt installeren.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Het PKG-bestand bestaat al. Kies een ander nummer of verplaats eerst het bestand.</translation>
         </message>
     </context>
     <context>
@@ -4123,6 +4163,10 @@ Gebouwd bestand: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Opnames aanvullen (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Geannuleerd</translation>
         </message>
     </context>
     <context>
