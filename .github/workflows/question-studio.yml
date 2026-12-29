@@ -2,9 +2,9 @@ name: Question Studio
 on:
   push:
     branches: [main]
-    paths: ['studio/**', 'port/mod_strings.h', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
+    paths: ['studio/**', 'port/mod_*.h', 'tests/verify_mod_sdk.py', 'launcher/game_profiles.py', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
   pull_request:
-    paths: ['studio/**', 'port/mod_strings.h', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
+    paths: ['studio/**', 'port/mod_*.h', 'tests/verify_mod_sdk.py', 'launcher/game_profiles.py', 'mods/classic-rounds/**', 'scripts/build-question-studio.ps1', '.github/workflows/question-studio.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgl1-mesa-dev libopengl-dev libssl-dev qt6-base-dev qt6-multimedia-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools espeak-ng ffmpeg
+          sudo apt-get install -y python3-venv ninja-build libgl1-mesa-dev libopengl-dev libssl-dev qt6-base-dev qt6-multimedia-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools espeak-ng ffmpeg
       - name: Install Qt on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -49,6 +49,25 @@ jobs:
           cmake -S studio -B build-studio/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-studio/linux --parallel 4
           ctest --test-dir build-studio/linux --output-on-failure
+      - name: Check out the published Buzz Mod SDK (v1.4.0)
+        if: matrix.os == 'ubuntu-24.04'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: mario910/buzz-mods
+          ref: da8d76c62bea339c33ef3f0b65df2fa4590d8233
+          persist-credentials: false
+          path: build-studio/released-mods
+          sparse-checkout: |
+            sdk
+            examples
+            mods/character-roster
+      - name: Build and exercise released SDK tools in this Studio
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mod-env"
+          "$RUNNER_TEMP/mod-env/bin/python" -m pip install ziglang==0.14.1
+          PYTHONPATH=. "$RUNNER_TEMP/mod-env/bin/python" tests/verify_mod_sdk.py \
+            --studio build-studio/linux/BuzzQuestionStudio --mods build-studio/released-mods
       - name: Configure and test Windows
         if: runner.os == 'Windows'
         shell: pwsh
