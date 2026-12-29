@@ -37,4 +37,5 @@ jobs:
         run: |
           python -m venv --without-pip toolenv
           if ($LASTEXITCODE) { throw 'Cannot prepare profile test' }
-          ./tests/build-profile-test.ps1
+          # Isolate the intentional non-zero Python exit in the rejection test.
+          pwsh -NoProfile -File ./tests/build-profile-test.ps1
