@@ -80,6 +80,8 @@ def install(directory, voice, report, running):
     last = -1
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         for ext, info in zip((".onnx", ".onnx.json"), files, strict=True):
+            if not running():
+                return False
             target = Path(tmp) / (voice + ext)
             with download(info["url"]) as source, target.open("wb") as out:
                 while data := source.read(131072):
@@ -97,8 +99,7 @@ def install(directory, voice, report, running):
                 raise ValueError("Voice file failed verification")
         if not running():
             return False
-        for path in Path(tmp).iterdir():
-            path.replace(directory / path.name)
+        piper.publish_voice(Path(tmp), directory, voice)
     return True
 
 

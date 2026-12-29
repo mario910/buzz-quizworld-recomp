@@ -82,6 +82,29 @@ class NarratorLanguages(unittest.TestCase):
             self.assertEqual(old.read_bytes(), b"old")
             self.assertFalse((root / (voice + ".onnx.json")).exists())
 
+    def test_config_replace_failure_rolls_back_model(self):
+        for previous in (False, True):
+            with self.subTest(previous=previous), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                staged = root / "new"
+                staged.mkdir()
+                model = root / "test.onnx"
+                if previous:
+                    model.write_bytes(b"old")
+                (staged / model.name).write_bytes(b"new")
+                (staged / "test.onnx.json").write_bytes(b"config")
+                (root / "test.onnx.json").mkdir()  # a file cannot replace this
+                with self.assertRaises(OSError):
+                    piper.publish_voice(staged, root, "test")
+                self.assertEqual(model.exists(), previous)
+                if previous:
+                    self.assertEqual(model.read_bytes(), b"old")
+
+    def test_cancelled_install_does_not_connect(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(service, "download") as fetch:
+            self.assertFalse(service.install(Path(tmp), piper.DEFAULTS["pl"], None, lambda: False))
+            fetch.assert_not_called()
+
     def test_silent_copies(self):
         with tempfile.TemporaryDirectory() as tmp:
             game = Path(tmp) / "game.exe"

@@ -12,13 +12,13 @@ const saved = new Map([[key, JSON.stringify({resume: 'reservation', name: 'Phone
 const elements = new Map();
 const element = id => {
     if (!elements.has(id)) elements.set(id, {
-        appendChild() {}, setAttribute() {}, hidden: true, dataset: {bit:'1'}, classList: {add() {}, remove() {}, toggle() {}},
+        setPointerCapture() {}, appendChild() {}, setAttribute() {}, hidden: true, dataset: {bit:'1'}, classList: {add() {}, remove() {}, toggle() {}},
         addEventListener(event, callback) {this[event] = callback;}
     });
     return elements.get(id);
 };
 
-let inputStatus = 200, joinStatus = 200, menuOpen = false;
+let inputStatus = 200, joinStatus = 200, host = false, menuOpen = false;
 const requests = [];
 const events = {};
 const response = (status, data) => ({ok: status === 200, status, json: async () => data});
@@ -91,7 +91,7 @@ runInNewContext(script, {
             if (inputStatus === 0) throw new Error('Offline');
             if(body.get('menu')==='open') menuOpen=true;
             if(body.get('menu')==='resume') menuOpen=false;
-            return response(inputStatus, {host:true, menu:menuOpen});
+            return response(inputStatus, {host, menu:menuOpen});
         }
         return response(200, {players: []});
     }
@@ -116,6 +116,16 @@ language.change();
 assert.equal(saved.has('buzz-phone-language'),false);
 assert.equal(element('connection').textContent,'Connected · Player 2');
 
+// Becoming the menu host during a press must not release a held buzzer.
+assert.equal(element('pause').hidden,true);
+host = true;
+const touch = {pointerId:1, pointerType:'touch', preventDefault() {}};
+element('red').pointerdown(touch);
+await flush();
+assert.equal(requests.at(-1).body.get('held'),'1');
+element('red').pointerup(touch);
+await flush();
+assert.equal(requests.at(-1).body.get('held'),'0');
 assert.equal(element('pause').hidden,false);
 element('pause').click();
 await flush();

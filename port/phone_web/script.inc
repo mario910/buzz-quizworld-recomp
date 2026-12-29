@@ -132,7 +132,9 @@ R"BUZZ((() => {
       const menu = menuActions.shift();
       const result = await api('input', {control:current.control,seq:sequence,held:state,pressed,...(menu ? {menu} : {})}, 1000);
       if (session !== current) return;
-      if (menuOpen !== !!result.menu || $('pause').hidden !== !result.host) clearHeld();
+      // A host handoff alone must preserve touches and pending answer edges.
+      if (menuOpen !== !!result.menu || (menuOpen && $('pause').hidden !== !result.host)) clearHeld();
+      else if (!result.host) menuActions.length = 0;
       menuOpen = !!result.menu;
       $('pause').hidden = !result.host;
       failedAt = 0;

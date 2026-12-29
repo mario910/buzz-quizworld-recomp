@@ -147,6 +147,25 @@ def choices(directory, lang, online=False):
     )
 
 
+def publish_voice(staged, directory, voice):
+    """Replace the model and its configuration together, or undo the first move."""
+    model = directory / (voice + ".onnx")
+    config = directory / (voice + ".onnx.json")
+    backup = staged / "previous.onnx"
+    previous = model.exists()
+    if previous:
+        shutil.copy2(model, backup)
+    (staged / model.name).replace(model)
+    try:
+        (staged / config.name).replace(config)
+    except OSError:
+        if previous:
+            backup.replace(model)
+        else:
+            model.unlink(missing_ok=True)
+        raise
+
+
 def download(directory, voice):
     if not re.fullmatch(r"[a-z]{2}_[A-Z]{2}-[\w]+-[\w-]+", voice):
         raise ValueError("Invalid voice ID")
@@ -175,8 +194,7 @@ def download(directory, voice):
         )
         if "audio" not in config or "phoneme_id_map" not in config:
             raise ValueError("Invalid Piper configuration")
-        for file in Path(tmp).iterdir():
-            file.replace(directory / file.name)
+        publish_voice(Path(tmp), directory, voice)
 
 
 def load_piper(path, speaker, speed):
