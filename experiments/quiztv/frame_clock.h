@@ -1,0 +1,73 @@
+#pragma once
+#include <chrono>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include "../../port/rsx_idle_wait.h"
+#include "../../port/vblank_clock.h"
+
+extern "C" void* cellGcm_fifo_kick_event();
+
+// Only the frame thread touches this state. Keep profiling off during play.
+struct TvFrameClock {
+    static uint64_t now() {
+        using namespace std::chrono;
+        return duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
+    }
+    static bool enabled(const char* key) {
+        const char* value = getenv(key);
+        return !value || *value != '0';
+    }
+    const bool early = enabled("QUIZTV_EARLY_FLIP");
+    const bool kick = enabled("GCM_FIFO_KICK");
+    const bool profile = getenv("QUIZTV_FRAME_PROFILE") != nullptr;
+    unsigned idle_us = 500;
+    uint64_t epoch = now(), idle = 0, fifo = 0, display = 0;
+    unsigned drains = 0, waits = 0, frames = 0;
+    buzz::RsxIdleWait timer;
+
+    TvFrameClock() {
+        if (const char* value = getenv("QUIZTV_IDLE_US")) {
+            char* end = nullptr;
+            unsigned long us = strtoul(value,&end,10);
+            if (end != value && !*end && us <= 4000) idle_us = unsigned(us);
+        }
+        fprintf(stderr,"[tv-clock] early=%d idle_us=%u profile=%d\n",early,idle_us,profile);
+    }
+
+    void wait(uint64_t deadline) {
+        const uint64_t start = now();
+        uint64_t ns = deadline > start ? deadline-start : 0;
+        if (ns > idle_us*1000ull) ns = idle_us*1000ull;
+        HANDLE event = kick ? (HANDLE)cellGcm_fifo_kick_event() : nullptr;
+        if (timer.wait(event,ns,true) == buzz::RsxIdleWait::Result::fallback)
+            cellGcm_fifo_kick_wait(unsigned((ns+999999)/1000000));
+        if (profile) { idle += now()-start; ++waits; }
+    }
+
+    void drain() {
+        const uint64_t start = profile ? now() : 0;
+        cellGcm_rsx_process_fifo();
+        if (profile) { fifo += now()-start; ++drains; }
+    }
+
+    void present() {
+        const uint64_t start = profile ? now() : 0;
+        rsx_backend_present();
+        if (early) cellGcmTickFlip();
+        if (!profile) return;
+        const uint64_t end = now();
+        display += end-start;
+        ++frames;
+        if (end-epoch < 1000000000) return;
+        fprintf(stderr,"[tv-clock] dt=%.3f frames=%u idle=%.3f fifo=%.3f display=%.3f waits=%u drains=%u\n",
+            (end-epoch)*1e-6,frames,idle*1e-6,fifo*1e-6,display*1e-6,waits,drains);
+        epoch=end;
+        frames=waits=drains=0;
+        idle=fifo=display=0;
+    }
+};
+static TvFrameClock& tv_clock() {
+    static TvFrameClock clock;
+    return clock;
+}

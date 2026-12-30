@@ -607,3 +607,77 @@ and read 41.53 FPS. Vulkan fence and copy waits measured 218.72 and
 against 23.83 previously, at 750-849 it gave 23.35 against 22.64.
 Randomized scenes and question durations differ. No consistent FPS gain
 was observed.
+
+### Frame profile and flip scheduling
+
+On Windows Vulkan the experiment uses Quiz World's rational 60 Hz
+vblank clock and high-resolution FIFO wait. A flip reached in the outer
+drain consumes its pending flag immediately, just as a flip consumed
+before a drain does. After submitting a guest presentation, TickFlip
+can complete an executed flip without waiting for another vblank.
+It cannot complete an unexecuted flip. Set `QUIZTV_EARLY_FLIP=0` for
+a delayed completion trial. `QUIZTV_IDLE_US` sets the maximum idle wait
+in microseconds, from 0 to 4000, default 500. Both PPU and SPU PUT
+notifications can end this wait early. An idle wait measures time on
+the render thread while other threads may be working.
+
+The Vulkan harness selects bulk vertex fetch, row texture decoding and
+one program-pair lookup per draw. The pool polls for 50 microseconds
+before parking. PPU sleeps up to 10 microseconds use the SDK's bounded
+pause loop. Longer polls use Quiz World's 150 microsecond timer tail.
+The task at 006B3D00 has one profiled straight-line block at PC 204F8.
+The AVX2 build promotes its registers and pairs independent arithmetic,
+saves and restores MXCSR around that block and leaves the original
+branch intact. Use `-Locals 2` to check the first 32 calls per thread
+against the original register bank and LS. Use `-Jobs 0` for the
+original block alongside the other job fallbacks.
+
+For a timed Vulkan run, `-FrameProfile` adds render-thread epochs,
+sampled draw-engine costs and the SDK's five-second PPU sleep-site
+histogram to the ordinary frame timestamps. Use `-SampleFrames` to
+identify scene transitions. Pass the resulting runtime.log to
+`timing.py` with renderer-second ranges and `--waits`. The table
+reports CPU idle, FIFO processing and presentation time per guest flip.
+The Vulkan counters measure overlapping activity on multiple threads.
+Do not add these to the frame time. PPU requested sleep durations are
+not measured CPU time. Profiling and frame capture are off in normal play.
+
+Windows x64 Release, Ryzen 9 7900 and RTX 4060 Ti, Vulkan 1280x720,
+BCES00305 PL, two scripted handsets, background window and captures
+every three seconds. A separate sampling pass used thread CPU deltas
+and 5000 instruction-pointer samples per selected thread. The four
+workers spent 5355 of 7752 mapped samples in job_worker, including its
+idle poll. Samples outside the executable are excluded from that ratio.
+The PPU histogram exposed repeated zero-duration polls at LR 000A384C
+and 10 microsecond sleeps on the main and rendering paths. The zero
+poll is still present. The task leaf at 204F8 accounted for 502 of
+1795 mapped samples on its thread. Its first 32 comparisons matched
+in the 55-second verification pass.
+
+| Round | Seconds | Intervals | FPS | Mean ms | P95 ms | Max ms | Draws/frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous driver | 125-291 | 3879 | 23.37 | 42.78 | 47.34 | 57.03 | 595 |
+| Flip, clock, RSX fetch and shorter pool poll | 121-260 | 5028 | 36.18 | 27.64 | 31.27 | 41.35 | 750 |
+| Plus PUT wakeups, PPU timers and task SIMD | 127-273 | 5824 | 39.90 | 25.06 | 28.41 | 36.44 | 687 |
+
+Both new runs reached the next category. The second showed 500 to 250.
+At 650-749 draws the three runs gave 22.58, 35.32 and 40.87 FPS.
+At 750-849 they gave 23.35, 37.62 and 39.50 FPS. Scenes varied, so the
+runs cannot isolate the contribution of any one change. The apartment
+at 38-46 seconds gave 44.51, 66.90 and 74.82 FPS respectively.
+
+Render-thread idle / FIFO / present averaged 14.55 / 12.94 / 0.12 ms
+in the first new round and 12.48 / 12.43 / 0.11 ms in the second.
+Wakeups cost more frequent drain attempts, from 20.45 to 70.92 per flip.
+Sampled draw-engine estimates within the final FIFO time included 2.59 ms
+geometry, 2.11 ms textures, 1.65 ms pipeline and 1.48 ms backend.
+The separate Vulkan profiler reported 147.97 ms/s fence subset and
+203.33 ms/s copy waits. The final window rate matched the nonempty batch
+rate at 39.90 FPS.
+
+For context, a separate local Quiz World EU update build in an isolated
+runtime measured 115.02 FPS on the name screen at 64-78 seconds.
+An earlier two-player Quiz World render trace measured 104.45 FPS at
+100-160 seconds with 3.86 ms idle, 2.81 ms FIFO and 2.89 ms present.
+These are different titles, builds and scenes. The presentation work is
+also split differently across threads. Neither is a matched round.

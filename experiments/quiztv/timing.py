@@ -44,6 +44,24 @@ def waits(log, start, stop):
         return [v / duration for v in totals]
 
 
+def clock(log, start, stop):
+    """Report CPU wall time on the RSX thread. The window worker overlaps it."""
+    elapsed = 0
+    totals = [0.0] * 6
+    fields = ("idle", "fifo", "display", "waits", "drains", "frames")
+    for line in log.splitlines():
+        if "[tv-clock] dt=" not in line:
+            continue
+        row = dict(re.findall(r"(\w+)=([0-9.]+)", line))
+        dt = float(row["dt"]) / 1000
+        if start <= elapsed and elapsed + dt <= stop:
+            for i, key in enumerate(fields):
+                totals[i] += float(row[key])
+        elapsed += dt
+    if totals[-1]:
+        return [v / totals[-1] for v in totals[:-1]]
+
+
 def metrics(stamps, start, stop):
     if start < stamps[0]-1 or stop > stamps[-1]+1 or start >= stop:
         raise ValueError("Requested range outside measured frames")
@@ -76,3 +94,10 @@ if __name__ == "__main__":
             row = waits(log, *map(float, item.split("-")))
             if row:
                 print(f"{item:12s}" + "".join(f"{n:7.2f}" for n in row))
+
+    if "[tv-clock] dt=" in log:
+        print("per flip       idle_ms  fifo_ms  present_ms   waits  drains")
+        for item in args.ranges:
+            row = clock(log, *map(float, item.split("-")))
+            if row:
+                print(f"{item:12s}" + "".join(f"{n:9.3f}" for n in row))

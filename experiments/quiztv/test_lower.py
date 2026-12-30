@@ -3,11 +3,18 @@ import unittest
 
 from lower import eligible, vectorize
 from flow import fuse
-from timing import metrics, times, waits
+from timing import clock, metrics, times, waits
 from stages import compile_stage
 
 
 class LowerTest(unittest.TestCase):
+    def test_frame_clock(self):
+        log = ("[tv-clock] dt=1000 frames=1 idle=9 fifo=7 display=3 waits=2 drains=3\n"
+               "[tv-clock] dt=1000 frames=2 idle=6 fifo=4 display=1 waits=3 drains=5\n")
+        self.assertEqual(clock(log, 1, 2), [3, 2, .5, 1.5, 2.5])
+        self.assertIsNone(clock(log, .5, 1.5))
+        self.assertEqual(clock(log, 0, 2)[0], 5)
+
     def test_pair(self):
         code = "r1 = spu_fma(r2, r3, r4);\nr5 = spu_fma(r6, r3, r8);"
         self.assertEqual(vectorize(code).strip(),

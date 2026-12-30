@@ -23,13 +23,14 @@ param(
     [ValidateRange(0,2)][int]$Video = 1,
     [switch]$CheckEntries,
     [switch]$FrameTimes,
+    [switch]$FrameProfile,
     [switch]$SampleFrames,
     [ValidateRange(0,1)][int]$Jobs = 1,
     [ValidateRange(0,2)][int]$Locals = 1,
     [switch]$Capture
 )
 $ErrorActionPreference = 'Stop'
-if (($FrameTimes -or $SampleFrames) -and (!$Vulkan -or $Interactive)) {
+if (($FrameTimes -or $SampleFrames -or $FrameProfile) -and (!$Vulkan -or $Interactive)) {
     throw 'Frame timing and sampling require a timed Vulkan run.'
 }
 if ($Locals -eq 2 -and ($Geometry -ne 1 -or $Animation -ne 1)) {
@@ -70,6 +71,9 @@ $settings = @{
     SPURS_JOB_ABI_MIN_IMAGE='32'
     SPURS_JOB_CACHE_ENV='1'
     SPURS_CHAIN_WORKERS='1'
+    SPURS_POOL_SPIN_US='50'
+    PS3_USLEEP_TIMER_TAIL_US='150'
+    PS3_SHORT_SLEEP_SPIN_US='10'
     RSX_CACHE_ENV='1'
     RSX_PIPELINE_CAPACITY='1024'
     RSX_TEXTURE_CAPACITY='256'
@@ -95,6 +99,17 @@ if ($Vulkan) {
     $settings.PS3RECOMP_VK_WINDOW='1'
     $settings.PS3RECOMP_VK_GUEST_PROGRAMS='1'
     $settings.PS3RECOMP_RSX_ENGINE='dispatch'
+    $settings.PS3RECOMP_GCM_PPU_PUT_KICK='1'
+    $settings.PS3RECOMP_GCM_SPU_PUT_KICK='1'
+    if ($FrameProfile) {
+        $FrameTimes=$true
+        $settings.QUIZTV_FRAME_PROFILE='1'
+        $settings.PS3_POLLTOP='5'
+        $settings.PS3RECOMP_RSX_ENGINE_PROFILE='1'
+    }
+    $settings.PS3RECOMP_ENG_PROGRAM_PAIR_ONCE='1'
+    $settings.PS3RECOMP_ENG_VERTEX_BULK='1'
+    $settings.PS3RECOMP_ENG_TEXTURE_ROWS='1'
     $settings.PS3RECOMP_VK_DRAW_BATCH='512'
     $settings.PS3RECOMP_VK_DRAW_RING='1'
     $settings.PS3RECOMP_VK_DRAW_PASSES='1'
