@@ -2,6 +2,8 @@
 import unittest
 
 from lower import eligible, vectorize
+from flow import fuse
+from timing import metrics, times
 
 
 class LowerTest(unittest.TestCase):
@@ -27,6 +29,42 @@ class LowerTest(unittest.TestCase):
         self.assertFalse(eligible("ctx->gpr[0] = spu_rdch(ctx, 2);"))
         self.assertFalse(eligible("spu_wrch(ctx, 2, ctx->gpr[4]);"))
         self.assertFalse(eligible("ctx->gpr[0] = spu_il(ctx->pc);"))
+
+
+class JobTests(unittest.TestCase):
+    def test_branch_fusion(self):
+        src = """void tv_job_32_spu_func_00000010(spu_context* ctx) {
+    ctx->pc = 0x18; g_spu_trampoline_fn = tv_job_32_spu_func_00000018; return;
+}
+void tv_job_32_spu_func_00000018(spu_context* ctx) {
+    tv_job_32_spu_func_00000020(ctx);
+    SPU_RET(ctx);
+}
+void tv_job_32_spu_func_00000020(spu_context* ctx) {
+    g_spu_trampoline_fn = spu_indirect_branch; return;
+}"""
+        code = fuse(src, 32)
+        self.assertEqual(code.count("static __attribute__((noinline)) void flow_"), 2)
+        self.assertIn("++ctx->steps; goto entry_00000018;", code)
+        self.assertIn("g_spu_trampoline_fn = tv_job_32_spu_func_00000018; return;", code)
+        self.assertIn("g_spu_trampoline_fn = spu_indirect_branch; return;", code)
+        with self.assertRaises(ValueError):
+            fuse(src.replace("}\nvoid", "}\nint global;\nvoid"), 32)
+
+    def test_frame_timing(self):
+        log = """[quiztv-frame] 1000000000
+[RSX FPS] display=100
+[quiztv-frame] 1040000000
+[quiztv-frame] 1100000000
+[quiztv-frame] 1300000000"""
+        n, fps, mean, p95, worst = metrics(times(log), 0, .15)
+        self.assertEqual(n, 2)
+        self.assertAlmostEqual(fps, 20)
+        self.assertAlmostEqual(mean, 50)
+        self.assertAlmostEqual(p95, 60)
+        self.assertAlmostEqual(worst, 60)
+        with self.assertRaises(ValueError):
+            times(log + "\n[quiztv-frame] 123")
 
 
 if __name__ == "__main__":

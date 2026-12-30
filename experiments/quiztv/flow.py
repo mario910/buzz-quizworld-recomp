@@ -1,0 +1,85 @@
+"""Build native control flow from each Quiz TV job's direct SPU edges."""
+import hashlib
+import re
+
+# Original PC, fingerprint of loop body, live register mapping.
+INDEX = ("640674d0078d6110",
+         "tv_indices(ctx,&r11,&r8,&r12,&r9,&r13,r10,r17,r16,r15,r14,&r18,&r19,&r20,&r21)")
+KERNELS = {
+    32: {"05D8": ("db7040535ef2b82c", "tv_inputs(ctx->ls,&r8,&r10,&r9,&r11,r13._u32[0])"),
+         "0310": ("44fe2646fab2018c", "tv_palette(ctx,r92._u32[0],r26,&r20,&r87,&r18,&r25)")},
+    33: {"0AA8": ("96d34d26f7b93932", "tv_inputs(ctx->ls,&r9,&r13,&r10,&r11,r14._u32[0])")},
+    40: {"0B68": ("19d9502d4aecde3a", "tv_inputs(ctx->ls,&r9,&r11,&r10,&r12,r14._u32[0])")},
+    34: {"13D8": ("286cc0e1ee62d000", "tv_inputs(ctx->ls,&r9,&r15,&r11,&r13,r16._u32[0])"),
+         "69E4": INDEX},
+    39: {"1858": ("3459e000a9f03d38", "tv_inputs(ctx->ls,&r10,&r14,&r11,&r12,r15._u32[0])"),
+         "6E64": INDEX},
+}
+
+
+def specialize(original, result, job):
+    for pc, (digest, call) in KERNELS[job].items():
+        name = "loc_0000" + pc
+        body = original.split(name + ":")[1].split("goto " + name + ";")[0]
+        if hashlib.sha256(body.encode()).hexdigest()[:16] != digest:
+            raise ValueError(f"Recheck loop {job}/{pc}")
+        anchor = "fast_" + name + ":"
+        if result.count(anchor) != 1:
+            raise ValueError(f"Missing native region {job}/{pc}")
+        result = result.replace(anchor, f"        if (tv_jobs_enabled) {call};\n{anchor}")
+    if job in (34, 39):
+        pc = "000064E0" if job == 34 else "00006960"
+        entry = f"void tv_job_{job}_spu_func_{pc}(spu_context* ctx) {{"
+        if result.count(entry) != 1:
+            raise ValueError(f"Missing index decoder {job}/{pc}")
+        result = result.replace(entry, entry + """
+        extern int tv_host_indices(spu_context*);
+        if (tv_jobs_enabled && tv_locals == 1 && BUZZ_NATIVE_FP_MODE == 1 &&
+            ctx->host_depth && tv_host_indices(ctx)) { SPU_RET(ctx); }""")
+    return result.replace('#include "locals.h"', '#include "locals.h"\n#include "jobs.h"')
+
+
+def fuse(source, job):
+    # Calls still own a host stack frame. Only jumps share one native function.
+    # Preserve the SDK entry points for external and indirect transfers.
+    prefix = f"tv_job_{job}_spu_func_"
+    pattern = re.compile(r"^void " + prefix + r"([0-9A-F]{8})\(spu_context\* ctx\) \{\n(.*?)^}",
+                         re.M | re.S)
+    matches = list(pattern.finditer(source))
+    blocks = {m[1]: m[2] for m in matches}
+    if not matches or len(matches) != len(blocks):
+        raise ValueError("Missing or repeated job functions")
+    gaps = pattern.sub("", source[matches[0].start():matches[-1].end()])
+    if re.sub(r"/\*.*?\*/", "", gaps, flags=re.S).strip():
+        raise ValueError("Unexpected job function layout")
+    edge = re.compile(r"g_spu_trampoline_fn = " + prefix + r"([0-9A-F]{8}); return;")
+    group = {pc: {pc} for pc in blocks}
+    for pc, block in blocks.items():
+        for dest in edge.findall(block):
+            joined = group[pc] | group[dest]
+            for member in joined:
+                group[member] = joined
+    parts = [source[:matches[0].start()], '#pragma push_macro("return")\n#undef return']
+
+    def branch(match):
+        pc = match[1]
+        return (f"if (spu_hop_direct_ok(ctx, {prefix}{pc})) {{ "
+                f"g_spu_trampoline_fn = 0; ++ctx->steps; goto entry_{pc}; }} "
+                + match[0])
+
+    for pc in sorted(blocks):
+        members = sorted(group[pc])
+        if pc != members[0]:
+            continue
+        name = "flow_" + pc
+        parts.append(f"static __attribute__((noinline)) void {name}(spu_context* ctx, unsigned start) {{")
+        parts.append("switch (start) {")
+        parts.extend(f"case 0x{x}: goto entry_{x};" for x in members)
+        parts.append("default: abort(); }")
+        for x in members:
+            parts.extend([f"entry_{x}: {{", edge.sub(branch, blocks[x]), "return; }"])
+        parts.append("}")
+        for x in members:
+            parts.append(f"void {prefix}{x}(spu_context* ctx) {{ {name}(ctx, 0x{x}); }}")
+    parts.extend(['#pragma pop_macro("return")', source[matches[-1].end():]])
+    return "\n".join(parts)

@@ -182,11 +182,64 @@ these five jobs. Use a non-native build for probe debugging.
 
 The Polish BCES00305 Vulkan menu check exercised 290 of the 663 generated
 regions, covering 185 of the 873 static operation pairs. All 290 sampled
-outputs matched. The remaining regions need gameplay coverage. The adapters
-retain the Quiz TV DMA layouts and lifted job control flow.
+outputs matched. The remaining regions need gameplay coverage. The earlier build retained the original job control flow.
 
 For Vulkan timing, use the difference between successive cumulative batch
 `present` counters divided by elapsed profile time. Cross-check the `report`
 counter and draws per batch present. The host window FPS counter also counts
 calls without a new draw batch. In the apartment, each new batch present
 corresponded to approximately 745 draws.
+
+## Quiz TV job adapters
+
+`QUIZTV_JOBS` is enabled by default in the native build. The generator groups
+direct branches of all five programs into native C functions. Calls, indirect
+transfers, interrupts and debug hooks still follow the SDK ABI. A fingerprint
+of each adapted loop protects its register mapping. The generator stops if
+the mapping needs review.
+
+The adapter builds the input pointer table using each entry's low EA nibble
+and 15-bit allocation size. Image 32 composes the 64-byte reference and
+world matrices in guest FMA order and packs 48-byte output rows. Geometry
+images 34 and 39 have an interleaved delta reconstruction kernel. The last
+iteration of these loops publishes live SPU temporaries. The normal path
+also uses the Quiz World host index decoder and cache for compressed
+triangles, with TV's relocated codec tables and eight-triangle allocation
+granularity. Plain 16-bit streams are consumed in place. Unsupported layouts
+keep the lifted decoder. Clip sampling, skinning, clipping and output
+publication still depend on generated Quiz TV code.
+
+- Use `-Jobs 0` to skip host kernels. A separate `-DQUIZTV_JOBS=OFF` build
+  also disables branch fusion.
+- `-Locals 2` checks the kernel loops against their original instructions.
+  It skips the whole index replacement so that scratch LS and GPRs are still
+  observable. For the index decoder use
+  `python -B experiments/quiztv/test_indices.py <build> <samples>` with
+  clang-cl in a developer shell. Use only trusted local 256 KiB entry LS
+  captures named sample-34-N.bin and sample-39-N.bin. The replay compares
+  valid triangle bytes and the output descriptor, excluding scratch bytes.
+- For a timed Vulkan run, add `-FrameTimes -SampleFrames` to smoke.ps1.
+  The latter requests a GPU readback every three seconds. Omit it for a run
+  without frame captures. Use `python -B experiments/quiztv/timing.py <runtime.log> 140-260`
+  with the actual time range of interest in seconds. The helper computes
+  mean FPS from all complete batch intervals and nearest-rank P95 frame time.
+  Segment boundaries based on screenshots are approximate.
+
+### Full round check
+
+BCES00305 1.00, Polish, Windows x64 Release, Ryzen 9 7900 and RTX 4060 Ti,
+Vulkan 1280x720 in a background window, four geometry workers, two scripted
+virtual handsets. The first run with region verification reached the next
+category at 250–0. All 312 visited regions matched on first execution.
+The earlier baseline stopped making frames after the first question.
+
+With the host index path active, a second six-question round including a
+photo question reached the next category at 0–0. The sample window from
+134 to 283 seconds contained 1,808 complete nonempty batch intervals.
+Mean throughput was 12.14 FPS, mean interval 82.38 ms, P95 100.38 ms,
+maximum 131.43 ms. The host presentation counter averaged 20.82 FPS.
+Screenshots were sampled every three seconds with continuous readback off.
+These runs covered different categories and verification settings. They do
+not establish a speedup over the previous build. All 102 local index replay
+cases matched (51 per image). No full round on another profile or platform
+was tested.

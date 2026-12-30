@@ -27,6 +27,16 @@ function(tv_runtime relative)
         tv_replace("atoi(selected) : 41" "atoi(selected) : 34")
         tv_replace("atoi(selected) != 41" "atoi(selected) != 34")
         tv_replace("list_image != 41" "list_image != 34")
+    elseif(name STREQUAL "rsx_vulkan_backend.c")
+        # A host present without a recorded draw batch repeats the prior image.
+        tv_replace("__atomic_fetch_add(&s_batch.reason[reason],1,__ATOMIC_RELAXED);"
+            "__atomic_fetch_add(&s_batch.reason[reason],1,__ATOMIC_RELAXED);
+        if (reason == 2 && s_perf.on && getenv(\"QUIZTV_FRAME_TIMES\"))
+            fprintf(stderr, \"[quiztv-frame] %llu\\n\", (unsigned long long)ps3_ft_now());")
+        # Re-arm a successful sparse capture only when explicitly requested.
+        tv_replace("s_vk.dump_once_deadline = 0;"
+            "s_vk.dump_once_deadline = ok && getenv(\"QUIZTV_SAMPLE_FRAMES\")
+                ? ps3_ft_now() + 3000000000ull : 0;")
     elseif(name STREQUAL "rsx_commands.c")
         tv_replace("state->stencil_mask = 0xFF;" "state->stencil_mask = 0xFFFF;")
         tv_replace("state->stencil_mask = data;"
@@ -89,6 +99,9 @@ if(QUIZTV_NATIVE)
     tv_runtime(runtime/spu/spurs_job.c)
 endif()
 if(WIN32)
+    if(PS3RECOMP_RSX_VULKAN)
+        tv_runtime(libs/video/rsx_vulkan_backend.c)
+    endif()
     tv_runtime(libs/video/rsx_commands.c)
     tv_runtime(libs/video/rsx_d3d12_backend.c)
 endif()

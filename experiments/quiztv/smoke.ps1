@@ -13,10 +13,16 @@ param(
     [ValidateRange(0,2)][int]$Geometry = 1,
     [ValidateRange(0,2)][int]$Animation = 1,
     [switch]$Vulkan,
+    [switch]$FrameTimes,
+    [switch]$SampleFrames,
+    [ValidateRange(0,1)][int]$Jobs = 1,
     [ValidateRange(0,2)][int]$Locals = 1,
     [switch]$Capture
 )
 $ErrorActionPreference = 'Stop'
+if (($FrameTimes -or $SampleFrames) -and (!$Vulkan -or $Interactive)) {
+    throw 'Frame timing and sampling require a timed Vulkan run.'
+}
 if ($Locals -eq 2 -and ($Geometry -ne 1 -or $Animation -ne 1)) {
     throw 'Check locals with -Geometry 1 -Animation 1. Run arithmetic comparisons separately.'
 }
@@ -44,6 +50,10 @@ $settings = @{
     PAD_NO_KEYBOARD='1'
     BUZZ_SCRIPT=$BuzzerScript
     QUIZTV_LOCALS=[string]$Locals
+    QUIZTV_JOBS=[string]$Jobs
+    SPURS_GUARD_POLL_ONLY='0'
+    SPURS_JTS_WAKE='1'
+    SPURS_JTS_DMA_WAKE='1'
     QUIZTV_GEOMETRY=[string]$Geometry
     QUIZTV_ANIMATION=[string]$Animation
     SPU_INTERP_UNLIFTED='1'
@@ -89,7 +99,12 @@ if ($ParallelJobs) {
     $settings.SPURS_JOB_LS_PUBLISH='mbox'
     $settings.SPURS_POOL_SEQUENCE='1'
 }
-if ($Capture -and $Vulkan) {
+if ($FrameTimes) { $settings.QUIZTV_FRAME_TIMES='1' }
+if ($SampleFrames) {
+    $settings.PS3RECOMP_VK_DUMP="$($run.FullName)/frame.ppm"
+    $settings.PS3RECOMP_VK_DUMP_ONCE_AT_MS='3000'
+    $settings.QUIZTV_SAMPLE_FRAMES='1'
+} elseif ($Capture -and $Vulkan) {
     $settings.PS3RECOMP_VK_DUMP="$($run.FullName)/frame.ppm"
     $settings.PS3RECOMP_VK_DUMP_ONCE_AT_MS=[string][Math]::Max(500, ($Seconds-4)*1000)
 } elseif ($Capture) {
@@ -124,7 +139,26 @@ try {
         $p.WaitForExit()
         $ended=$true
     } else {
-        $ended=$p.WaitForExit($Seconds * 1000)
+        if ($SampleFrames) {
+            $timer=[Diagnostics.Stopwatch]::StartNew()
+            $prev=0
+            while ($timer.Elapsed.TotalSeconds -lt $Seconds -and !$p.WaitForExit(250)) {
+                $file=Get-Item "$run/frame.ppm" -ErrorAction SilentlyContinue
+                if ($file -and $file.Length -gt 0 -and $prev -ne $file.LastWriteTimeUtc.Ticks) {
+                    # Skip a PPM still being written by the renderer.
+                    try {
+                        $frame=[IO.File]::Open($file.FullName, 'Open', 'Read', 'None')
+                    } catch [IO.IOException] { continue }
+                    $frame.Dispose()
+                    $prev=$file.LastWriteTimeUtc.Ticks
+                    $t=[int]$timer.Elapsed.TotalSeconds
+                    Copy-Item "$run/frame.ppm" "$run/frame-$t.ppm"
+                }
+            }
+            $ended=$p.HasExited
+        } else {
+            $ended=$p.WaitForExit($Seconds * 1000)
+        }
     }
     if (!$ended) { $p.Kill(); $p.WaitForExit() }
     [Threading.Tasks.Task]::WaitAll(@($stdout,$stderr))
@@ -141,6 +175,8 @@ if (!$Interactive) {
     $checks = @('inflate jobs=[1-9]')
     if ($Vulkan) { $checks += '\[RSX vulkan\] batch draws=[1-9]' }
     else { $checks += '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]' }
+    if ($FrameTimes) { $checks += '\[quiztv-frame\] [0-9]+' }
+    if ($SampleFrames) { $checks += 'frame dump complete' }
     if ($Locals -eq 2) { $checks += '\[quiztv-locals\] verified job=(34|39)', '\[quiztv-locals\] verified job=(32|33|40)' }
     if ($Geometry -eq 2) { $checks += '\[quiztv-fp-(34|39)\] .* checked ' }
     if ($Animation -eq 2) { $checks += '\[quiztv-fp-(32|33|40)\] .* checked ' }

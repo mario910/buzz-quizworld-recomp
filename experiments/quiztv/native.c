@@ -3,7 +3,7 @@
 
 // Read once before the SDK starts any worker. The same values select the
 // helpers in the generated code and the FP environment in the scheduler.
-int tv_locals;
+int tv_locals, tv_jobs_enabled;
 int tv_fp_32, tv_fp_33, tv_fp_34, tv_fp_39, tv_fp_40;
 
 int quiztv_native_rtz(int image) {
@@ -25,6 +25,7 @@ static int mode(const char* key) {
 
 __attribute__((constructor)) static void register_native(void) {
     tv_locals = mode("QUIZTV_LOCALS");
+    tv_jobs_enabled = mode("QUIZTV_JOBS");
     tv_fp_34 = tv_fp_39 = mode("QUIZTV_GEOMETRY");
     tv_fp_32 = tv_fp_33 = tv_fp_40 = mode("QUIZTV_ANIMATION");
     fprintf(stderr, "[quiztv-fp] geometry=%d animation=%d\n", tv_fp_34, tv_fp_32);

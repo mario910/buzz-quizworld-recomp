@@ -110,7 +110,11 @@ def lower(source, job):
 
 
 if __name__ == "__main__":
-    src, dest, image = sys.argv[1:]
-    result = lower(Path(src).read_text(), int(image))
+    src, dest, image = sys.argv[1:4]
+    from flow import specialize, fuse
+    original = Path(src).read_text()
+    result = lower(original, int(image))
+    if "--jobs" in sys.argv:
+        result = fuse(specialize(original, result, int(image)), int(image))
     if not Path(dest).exists() or Path(dest).read_text() != result:
         Path(dest).write_text(result)
