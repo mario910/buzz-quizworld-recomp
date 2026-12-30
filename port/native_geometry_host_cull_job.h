@@ -92,17 +92,11 @@ inline bool read_geometry_host_cull_parameters(const spu_context& c, const Geome
     output = params; if (reason) *reason = nullptr; return true;
 }
 
-inline bool cull_geometry_host_triangles(const spu_context& c, const GeometryJobEntry& e,
-    const GeometryHostClipData& clips, GeometryHostIndexData& indices, const char** reason = nullptr,
-    const uint16_t* cached_indices = nullptr, bool no_clip_flags = false)
+// The caller validates the mesh and obtains mode and winding from its own job ABI.
+inline bool compact_geometry_host_triangles(const GeometryHostCullParameters& params,
+    const GeometryHostClipData& clips, GeometryHostIndexData& indices, const char** reason,
+    const uint16_t* cached_indices, bool no_clip_flags)
 {
-    const bool ready = indices.ready; indices.ready = false;
-    auto reject = [&](const char* why) { if (reason) *reason = why; return false; };
-    if (!ready || !clips.ready || clips.vertices != e.vertices || !clips.vertices || clips.vertices > 4096 ||
-        indices.triangles > GeometryHostIndexData::capacity || indices.triangles * 3 != e.index_count ||
-        indices.maximum_index >= clips.vertices) return reject("host cull source readiness/range");
-    GeometryHostCullParameters params;
-    if (!read_geometry_host_cull_parameters(c,e,params,reason)) return false;
 #if defined(__aarch64__) && BUZZ_NEON_CLIP_KERNELS
     if (clips.outside_common_plane) {
         indices.triangles = indices.maximum_index = indices.final_group_kept = 0;
@@ -239,5 +233,19 @@ inline bool cull_geometry_host_triangles(const spu_context& c, const GeometryJob
     indices.triangles = kept; indices.maximum_index = maximum;
     indices.final_group_kept = final_group_kept; indices.ready = true;
     if (reason) *reason = nullptr; return true;
+}
+
+inline bool cull_geometry_host_triangles(const spu_context& c, const GeometryJobEntry& e,
+    const GeometryHostClipData& clips, GeometryHostIndexData& indices, const char** reason = nullptr,
+    const uint16_t* cached_indices = nullptr, bool no_clip_flags = false)
+{
+    const bool ready = indices.ready; indices.ready = false;
+    auto reject = [&](const char* why) { if (reason) *reason = why; return false; };
+    if (!ready || !clips.ready || clips.vertices != e.vertices || !clips.vertices || clips.vertices > 4096 ||
+        indices.triangles > GeometryHostIndexData::capacity || indices.triangles * 3 != e.index_count ||
+        indices.maximum_index >= clips.vertices) return reject("host cull source readiness/range");
+    GeometryHostCullParameters params;
+    if (!read_geometry_host_cull_parameters(c,e,params,reason)) return false;
+    return compact_geometry_host_triangles(params,clips,indices,reason,cached_indices,no_clip_flags);
 }
 } // namespace buzz

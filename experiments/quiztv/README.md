@@ -552,3 +552,58 @@ The longest interval at 65-83 s was 854.32 ms against 250.73 ms. These
 transitions occur before the measured rounds. Use `-DeferFences` to opt in.
 The timed runs logged packed inputs, compiled calls and native completion
 for both images. The separate verification run checked 310 local regions.
+
+### Host projection and triangle compaction
+
+The AVX2 build fuses the consecutive index and visibility calls for the
+audited image 34 and 39 drivers. The original C image fingerprints pin
+the call sites, register map and lookahead. The generated viewport setup
+reads the TV matrices without creating a guest stack frame. The first
+position precedes the end pointer by the rounded stream size plus 128
+bytes of lookahead. Positions are read from the existing float4 stream.
+
+One workspace per worker holds the decoded triangle columns and projected
+X, Y, plane flags and packed XY/W. TV scales and translates after the
+perspective divide. The projection preserves SPU reciprocal refinement,
+rounding and quantization. Quiz World's AVX2 compactor consumes the host
+columns directly. Its existing Quiz World entry still checks the original
+job ABI and tables. Only surviving indices, their count and the aligned
+scratch cursor are published for TV. Scratch bytes beyond the live indices
+are not reconstructed.
+
+The original calls remain available for unsupported modes, layouts and
+spans. Use `-GeometryDriver:$false` to disable the driver or `-Locals 2`
+to compare each admitted projection component and surviving triangle
+against the generated path. The latter runs the generated path for output.
+The live comparison intentionally excludes dead scratch data and volatile
+registers. Run `python -B experiments/quiztv/test_cull.py <build> <samples>`
+in a developer shell with locally captured loop snapshots for projection
+entry PCs 5954 and 5DD4.
+
+This removes the intermediate index expansion and projected vertex stores
+in LS for admitted jobs. Unpacking, skinning, final packing and RSX
+publication still use the TV job's local storage. There is no complete
+host-only vertex path yet.
+
+Windows x64 Release on the same BCES00305 PL setup as above, four workers,
+ordinary fences, early submission, two scripted handsets. The 47-second
+comparison run reached both images with no reported differences. Offline
+replay matched all 102 decoder and 161 loop captures. Six projection
+snapshots also matched the live index bytes, count and cursor for all
+three face modes (18 cases). Six invalid lookaheads were rejected.
+
+| Driver | Round seconds | Frames timed | FPS | Mean ms | P95 ms | Max ms | Draws/frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous | 128-270 | 3356 | 23.64 | 42.30 | 48.02 | 68.26 | 682 |
+| Host projection and compaction | 125-291 | 3879 | 23.37 | 42.78 | 47.34 | 57.03 | 595 |
+
+The second run reached the next category at 500 to 250. All 78 process
+samples recorded one game PID. The 325-second log contained 112 counter
+milestones of 65536 completed host calls across the workers, including
+the menus. Counters are per thread and index format, shared across images.
+The menu measured 44.51 FPS. The round's window counter included repeats
+and read 41.53 FPS. Vulkan fence and copy waits measured 218.72 and
+229.87 ms/s and can overlap. At 650-749 draws the new run gave 22.58 FPS
+against 23.83 previously, at 750-849 it gave 23.35 against 22.64.
+Randomized scenes and question durations differ. No consistent FPS gain
+was observed.

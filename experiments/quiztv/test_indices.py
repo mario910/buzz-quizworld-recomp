@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RANGES = {34: (0x64E0, 0x6DE0), 39: (0x6960, 0x7260)}
 
 HARNESS = r"""
+int tv_locals=0;
 static spu_context base, native, reference;
 extern int tv_decode_indices(spu_context*);
 static unsigned word(unsigned at) {
