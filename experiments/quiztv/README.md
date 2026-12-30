@@ -148,3 +148,45 @@ run reached two-player questions and scoring. The last 40 seconds averaged
 13.68 FPS (548 frames, 82.61 ms P95) with occasional frame captures. The
 checks completed 23 batches of 65,536 vectors without a mismatch. This run
 did not cover an entire round. The earlier full round used the serial build.
+
+## Windows Vulkan and native compute regions
+
+Configure a separate build directory with the flags above and add
+`-DPS3RECOMP_RSX_VULKAN=ON -DPS3RECOMP_VULKAN_INCLUDE_DIR=<headers> -DCMAKE_PREFIX_PATH=<shader-prefix>`.
+The headers directory contains vulkan/vulkan.h. The prefix contains glslang's
+CMake configuration and SPIRV libraries. Verify that CMake reports guest
+programs available. Pass `-Vulkan` to smoke.ps1 for this executable, including
+with `-Interactive`. This selects the shared draw engine, guest shaders and
+Quiz World batching settings. A timed Vulkan capture writes one frame.ppm
+four seconds before timeout. D3D12 retains the original capture sequence.
+
+The D3D12 adapter now applies the guest stencil comparison, reference, masks
+and operations to the VP/FP draws. It uses the front-face state for both faces.
+The Vulkan engine reads the RSX registers directly. Check the right edge of
+the apartment, including the wall and TV stand, for an extra reflected face.
+
+The AVX2 build requires Python 3. The generator promotes registers in closed
+regions of each lifted job and pairs independent arithmetic operations using
+the Quiz World eight-lane helpers. A branch, a label or a register dependency
+prevents moving the second operation across it. Channel operations, calls and
+other context accesses terminate regions. LS debug probes are disabled for
+these five jobs. Use a non-native build for probe debugging.
+
+- `-Locals 1` enables these regions for families in arithmetic mode 1.
+- `-Locals 0` keeps the original lifted blocks with the same arithmetic helpers.
+- `-Locals 2` compares the first execution of each visited region with the
+  original, checking all GPRs and all 256 KiB of local store. Keep both
+  arithmetic modes at 1 for this check. It tests the transformation, not
+  independent correctness of the shared four-lane FP implementation.
+- Run `python -B experiments/quiztv/test_lower.py` for generator tests.
+
+The Polish BCES00305 Vulkan menu check exercised 290 of the 663 generated
+regions, covering 185 of the 873 static operation pairs. All 290 sampled
+outputs matched. The remaining regions need gameplay coverage. The adapters
+retain the Quiz TV DMA layouts and lifted job control flow.
+
+For Vulkan timing, use the difference between successive cumulative batch
+`present` counters divided by elapsed profile time. Cross-check the `report`
+counter and draws per batch present. The host window FPS counter also counts
+calls without a new draw batch. In the apartment, each new batch present
+corresponded to approximately 745 draws.

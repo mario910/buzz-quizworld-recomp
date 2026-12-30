@@ -12,9 +12,14 @@ param(
     [switch]$ParallelJobs = $true,
     [ValidateRange(0,2)][int]$Geometry = 1,
     [ValidateRange(0,2)][int]$Animation = 1,
+    [switch]$Vulkan,
+    [ValidateRange(0,2)][int]$Locals = 1,
     [switch]$Capture
 )
 $ErrorActionPreference = 'Stop'
+if ($Locals -eq 2 -and ($Geometry -ne 1 -or $Animation -ne 1)) {
+    throw 'Check locals with -Geometry 1 -Animation 1. Run arithmetic comparisons separately.'
+}
 if ((Get-FileHash -LiteralPath $Elf).Hash -ne '83c333d44a36f2c6fc7b3f3dcf56df2ce7899b39ea5b89170205e831f441bab9') {
     throw 'Expected the reviewed Quiz TV BCES00305 ELF.'
 }
@@ -38,6 +43,7 @@ $settings = @{
     RSX_WINDOW_BACKGROUND='1'
     PAD_NO_KEYBOARD='1'
     BUZZ_SCRIPT=$BuzzerScript
+    QUIZTV_LOCALS=[string]$Locals
     QUIZTV_GEOMETRY=[string]$Geometry
     QUIZTV_ANIMATION=[string]$Animation
     SPU_INTERP_UNLIFTED='1'
@@ -57,6 +63,20 @@ $settings = @{
     GCM_STRICT_PARK='1'
     GCM_FIFO_STOP_AT_FLIP='1'
 }
+if ($Vulkan) {
+    if (!$Interactive) { $settings.PS3RECOMP_VK_PROFILE='1' }
+    $settings.PS3RECOMP_VK_WINDOW='1'
+    $settings.PS3RECOMP_VK_GUEST_PROGRAMS='1'
+    $settings.PS3RECOMP_RSX_ENGINE='dispatch'
+    $settings.PS3RECOMP_VK_DRAW_BATCH='512'
+    $settings.PS3RECOMP_VK_DRAW_RING='1'
+    $settings.PS3RECOMP_VK_DRAW_PASSES='1'
+    $settings.PS3RECOMP_VK_DRAW_CLEARS='1'
+    $settings.PS3RECOMP_VK_DRAW_ASYNC='1'
+    $settings.PS3RECOMP_VK_PRESENT_MODE='mailbox'
+    $settings.PS3RECOMP_VK_PRESENT_READBACK='0'
+    $settings.PS3RECOMP_VK_TEXTURE_REUSE='1'
+}
 if ($Interactive) { $settings.PS3_TITLE = "Quiz TV BCES00305" }
 if ($TestMailbox) { $settings.BUZZ_TEST_INPUT_FILE = "$($run.FullName)/input.txt" }
 if ($ParallelJobs) {
@@ -69,7 +89,10 @@ if ($ParallelJobs) {
     $settings.SPURS_JOB_LS_PUBLISH='mbox'
     $settings.SPURS_POOL_SEQUENCE='1'
 }
-if ($Capture) {
+if ($Capture -and $Vulkan) {
+    $settings.PS3RECOMP_VK_DUMP="$($run.FullName)/frame.ppm"
+    $settings.PS3RECOMP_VK_DUMP_ONCE_AT_MS=[string][Math]::Max(500, ($Seconds-4)*1000)
+} elseif ($Capture) {
     $settings.CELLMARK_DUMP_DIR=$run.FullName
     $settings.CELLMARK_DUMP='16'
     $settings.CELLMARK_DUMP_SKIP='750'
@@ -115,7 +138,10 @@ try {
 if (!$Interactive) {
     Select-String -LiteralPath "$run/runtime.log" -Pattern '^\[quiztv\]|dispatch MISS|UNRESOLVED NID' |
         ForEach-Object Line
-    $checks = @('inflate jobs=[1-9]', '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]')
+    $checks = @('inflate jobs=[1-9]')
+    if ($Vulkan) { $checks += '\[RSX vulkan\] batch draws=[1-9]' }
+    else { $checks += '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]' }
+    if ($Locals -eq 2) { $checks += '\[quiztv-locals\] verified job=(34|39)', '\[quiztv-locals\] verified job=(32|33|40)' }
     if ($Geometry -eq 2) { $checks += '\[quiztv-fp-(34|39)\] .* checked ' }
     if ($Animation -eq 2) { $checks += '\[quiztv-fp-(32|33|40)\] .* checked ' }
     foreach ($pattern in $checks) {
