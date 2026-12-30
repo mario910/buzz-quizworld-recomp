@@ -9,7 +9,9 @@ param(
     [string]$BuzzerScript = '',
     [switch]$Interactive,
     [switch]$TestMailbox,
-    [switch]$ParallelJobs,
+    [switch]$ParallelJobs = $true,
+    [ValidateRange(0,2)][int]$Geometry = 1,
+    [ValidateRange(0,2)][int]$Animation = 1,
     [switch]$Capture
 )
 $ErrorActionPreference = 'Stop'
@@ -36,6 +38,8 @@ $settings = @{
     RSX_WINDOW_BACKGROUND='1'
     PAD_NO_KEYBOARD='1'
     BUZZ_SCRIPT=$BuzzerScript
+    QUIZTV_GEOMETRY=[string]$Geometry
+    QUIZTV_ANIMATION=[string]$Animation
     SPU_INTERP_UNLIFTED='1'
     SPURS_JOB_ABI_MIN_IMAGE='32'
     SPURS_JOB_CACHE_ENV='1'
@@ -56,7 +60,8 @@ $settings = @{
 if ($Interactive) { $settings.PS3_TITLE = "Quiz TV BCES00305" }
 if ($TestMailbox) { $settings.BUZZ_TEST_INPUT_FILE = "$($run.FullName)/input.txt" }
 if ($ParallelJobs) {
-    $settings.SPURS_LIST_PROFILE='1'
+    $settings.SPURS_MERGE_READY_LISTS='1'
+    $settings.SPURS_MERGE_EXTRA_IMAGES='39'
     $settings.SPURS_JOB_LIST_WORKERS='4'
     $settings.SPURS_JOB_LIST_IMAGE='34'
     $settings.SPURS_JOB_LIST_EXTRA_IMAGES='39'
@@ -110,7 +115,10 @@ try {
 if (!$Interactive) {
     Select-String -LiteralPath "$run/runtime.log" -Pattern '^\[quiztv\]|dispatch MISS|UNRESOLVED NID' |
         ForEach-Object Line
-    foreach ($pattern in 'inflate jobs=[1-9]', '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]') {
+    $checks = @('inflate jobs=[1-9]', '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]')
+    if ($Geometry -eq 2) { $checks += '\[quiztv-fp-(34|39)\] .* checked ' }
+    if ($Animation -eq 2) { $checks += '\[quiztv-fp-(32|33|40)\] .* checked ' }
+    foreach ($pattern in $checks) {
         if (!(Select-String -LiteralPath "$run/runtime.log" -Pattern $pattern -Quiet)) {
             throw "Missing runtime evidence for $pattern"
         }

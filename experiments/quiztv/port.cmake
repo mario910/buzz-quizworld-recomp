@@ -58,26 +58,41 @@ target_sources(${PORT_TARGET} PRIVATE "${root}/port/buzzer_input_config.cpp")
 # output ring. Raw jobs run at LS zero, where 0x1C8 contains instructions.
 # Supply only the lane word at these two verified reads. Mirroring the whole
 # kernel also changes chain scheduling and stalls this game's startup.
-foreach(job IN ITEMS 34 39)
+option(QUIZTV_NATIVE "Use Quiz World x64 RTZ kernels in verified Quiz TV jobs" ${QUIZTV_AVX2})
+set(tv_jobs 34 39)
+if(QUIZTV_NATIVE)
+    if(NOT QUIZTV_AVX2)
+        message(FATAL_ERROR "Quiz TV native jobs require the AVX2/FMA build")
+    endif()
+    list(APPEND tv_jobs 32 33 40)
+    target_sources(${PORT_TARGET} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/native.c")
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/spurs.cmake")
+foreach(job IN LISTS tv_jobs)
     set(dir "${SPU_DIR}/tv_job_${job}")
     set(source "${dir}/spu_recomp.c")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     file(READ "${source}" body)
-    set(read_lane "ctx->gpr[3] = spu_ls_read128(ctx, 0x1C0);")
-    string(FIND "${body}" "${read_lane}
-        ctx->gpr[3] = spu_rotqbyi(ctx->gpr[3], 8);
-        SPU_RET(ctx);" found)
-    string(REPLACE "${read_lane}" "" without_lane "${body}")
-    string(LENGTH "${body}" before)
-    string(LENGTH "${without_lane}" after)
-    string(LENGTH "${read_lane}" expected)
-    math(EXPR removed "${before} - ${after}")
-    if(found LESS 0 OR NOT removed EQUAL expected)
-        message(FATAL_ERROR "Unexpected Quiz TV EDGE lane lookup in job ${job}")
-    endif()
-    string(REPLACE "${read_lane}" "${read_lane}
+    if(job EQUAL 34 OR job EQUAL 39)
+        set(read_lane "ctx->gpr[3] = spu_ls_read128(ctx, 0x1C0);")
+        set(rotate "ctx->gpr[3] = spu_rotqbyi(ctx->gpr[3], 8);
+        SPU_RET(ctx);")
+        tv_replace("${read_lane}
+        ${rotate}" "${read_lane}
         extern uint32_t spurs_job_get_spu_num(void);
-        ctx->gpr[3]._u32[2] = spurs_job_get_spu_num();" body "${body}")
+        ctx->gpr[3]._u32[2] = spurs_job_get_spu_num();
+        ${rotate}")
+    endif()
+    if(QUIZTV_NATIVE)
+        if(body MATCHES "spu_(df|fesd|frds|fscr)" OR NOT body MATCHES "spu_fma[(]")
+            message(FATAL_ERROR "Recheck the single-precision contract for job ${job}")
+        endif()
+        tv_replace("#include \"spu_helpers.h\"" "#include \"spu_helpers.h\"
+extern int tv_fp_${job};
+#define BUZZ_NATIVE_FP_MODE tv_fp_${job}
+#define BUZZ_NATIVE_FP_LABEL \"quiztv-fp-${job}\"
+#include \"native_image40_fp.h\"")
+    endif()
     set(output "${CMAKE_BINARY_DIR}/quiztv_edge_${job}.c")
     file(CONFIGURE OUTPUT "${output}" CONTENT "${body}" @ONLY)
     set_source_files_properties("${source}" PROPERTIES HEADER_FILE_ONLY TRUE)
@@ -87,4 +102,10 @@ foreach(job IN ITEMS 34 39)
         set_property(SOURCE "${output}" PROPERTY ${prop} "${value}")
     endforeach()
     set_property(SOURCE "${output}" APPEND PROPERTY INCLUDE_DIRECTORIES "${dir}")
+    if(QUIZTV_NATIVE)
+        set_property(SOURCE "${output}" APPEND PROPERTY INCLUDE_DIRECTORIES "${root}/port")
+        set_property(SOURCE "${output}" APPEND PROPERTY COMPILE_OPTIONS -mfma -frounding-math)
+        set_property(SOURCE "${output}" APPEND PROPERTY COMPILE_DEFINITIONS
+            SPU_RTZ_RESULT_GUARD=1 SPU_WRCH_FASTPATH=1 SPU_DIRECT_HOPS=1)
+    endif()
 endforeach()

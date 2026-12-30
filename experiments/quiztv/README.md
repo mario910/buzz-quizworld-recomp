@@ -23,11 +23,11 @@ cmake --build $prep --target QuizTvProbe BuzzPrepare
 & "$prep/QuizTvProbe.exe" $elf $gen
 & "$prep/BuzzPrepare.exe" --lift-multistream $elf --title-id BCES00305 --firmware $flash --out "$gen/analysis/audio"
 $ext = (Resolve-Path experiments/quiztv/port.cmake).Path.Replace('\','/')
-$avx = if ([System.Runtime.Intrinsics.X86.Avx2]::IsSupported) { 'ON' } else { 'OFF' }
+$avx = if ([System.Runtime.Intrinsics.X86.Avx2]::IsSupported -and [System.Runtime.Intrinsics.X86.Fma]::IsSupported) { 'ON' } else { 'OFF' }
 cmake -S ps3recomp/templates/project -B $game -G Ninja -DCMAKE_BUILD_TYPE=Release `
     -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
     "-DRECOMP_DIR=$gen/port/recompiled" "-DSPU_DIR=$gen/port/spu" `
-    "-DPORT_EXTENSIONS=$ext" "-DQUIZTV_AVX2=$avx" -DQUIZTV_AUDIO=ON
+    "-DPORT_EXTENSIONS=$ext" "-DQUIZTV_AVX2=$avx" "-DQUIZTV_NATIVE=$avx" -DQUIZTV_AUDIO=ON
 cmake --build $game
 & ./experiments/quiztv/smoke.ps1 -Runner "$game/MyGameRecomp.exe" -Elf $elf `
     -TestDisc $disc -DevFlash $flash -RunDirectory "$scratch/run1" -Seconds 90 -Capture `
@@ -61,6 +61,51 @@ run directory. Write one line with a strictly increasing decimal sequence,
 a colon, a hexadecimal buzzer mask and a newline. For example, 1:21 presses
 both red buttons. The mailbox is disabled by default.
 
+## Native SPU optimizations
+
+The AVX2/FMA build uses Quiz World single-precision SIMD helpers for EDGE
+geometry (34 and 39) and animation (32, 33 and 40). Each job runs under
+the SDK rounding scope with flush-to-zero and round-towards-zero. Keep
+-frounding-math enabled. The native helpers repair exceptional lanes with
+the integer implementation. The same five jobs use direct fragment hops
+and inline DMA parameter writes.
+
+The complete Quiz World drivers assume different DMA layouts. Captured
+Quiz TV geometry descriptors had 20 and 15 inputs, versus 21 in Quiz World.
+Animation jobs 32 and 40 had 3 and 5 inputs, versus 4. Quiz TV still owns
+the overall job sequence, data formats, clipping and output publication.
+
+The experiment exposes the SPURS owner to the scheduler independently of
+the full chain ABI. Only geometry lists 34 and 39 qualify for parallel
+execution. Joins and barriers stay under SDK control. The SDK submodule and
+the Quiz World build retain their existing settings.
+
+- Use -Geometry 2 -Animation 2 to check up to 65,536 vectors per operation
+  and image against integer arithmetic. A mismatch aborts the process.
+- Use -Geometry 0 or -Animation 0 for reference arithmetic in that family.
+  The direct hops and DMA shortcuts remain compiled in. Configure a separate
+  build with -DQUIZTV_NATIVE=OFF to omit all three optimizations.
+- Use -ParallelJobs:$false for serial execution without local-store exchange.
+- For timing, omit -Capture and use the same scene, input script, resolution
+  and build type in each run. Keep diagnostic checks out of the timing run.
+
+### Measured apartment menu
+
+Windows x64 Release, Ryzen 9 7900, GeForce RTX 4060 Ti, D3D12 at 1280x720,
+windowed, AVX2, muted, no screenshots. The instrumented builds logged
+present intervals via the existing D3D12 performance counter. Input was
+`10:1,15:1,20:1,25:1,30:1`. For the first sustained menu segment with
+700–900 draws per frame, skip 30 frames and measure the next 280. FPS is
+1000 divided by mean frame time in milliseconds.
+
+| Build | Mean draws | FPS | Mean ms | Median ms | P95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 82b5c76e | 752.5 | 12.64 | 79.13 | 77.44 | 85.70 |
+| Native arithmetic, direct hops, DMA shortcuts and four workers | 755.3 | 23.42 | 42.71 | 40.91 | 49.13 |
+
+These are single runs of an animated menu. Scene timing varies and the
+figures do not predict the frame rate of individual questions or transitions.
+
 ## Compatibility findings
 
 - The exact ELF has 269 imports, 26,155 lifted functions, eight embedded SPU
@@ -74,8 +119,8 @@ both red buttons. The mailbox is disabled by default.
   callers. Reusing the Quiz World order would exchange their roles.
 - SPURS_JOB_KERNEL_MIRROR stalled the initial job chain. Leave it unset.
   The probe uses the SPU stack ABI from image 32 and persistent chain workers.
-  -ParallelJobs requests additional list scheduling for images 34 and 39.
-  Check for [job-pool] before attributing any improvement to parallelism.
+  Geometry lists use up to four workers by default. Check for [job-pool]
+  in runtime.log before attributing any improvement to parallelism.
 - The SDK writes trophy counts in host byte order. The extension fixes guest
   serialization. The SDK still supplies placeholder trophy data.
 - MultiStream uses fingerprint-checked SPU translations with interpreter
@@ -97,3 +142,9 @@ virtual handsets. The test mixed scripted pulses and key messages sent to the
 game window. It covered a photo question, correct and incorrect answers, a
 500-500 tie and the next category selection. The timed harness reported an
 early exit because the window was closed deliberately at that point (code 0).
+
+With native arithmetic checks and four workers enabled, a separate 202-second
+run reached two-player questions and scoring. The last 40 seconds averaged
+13.68 FPS (548 frames, 82.61 ms P95) with occasional frame captures. The
+checks completed 23 batches of 65,536 vectors without a mismatch. This run
+did not cover an entire round. The earlier full round used the serial build.
