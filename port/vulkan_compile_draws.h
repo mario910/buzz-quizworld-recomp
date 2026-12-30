@@ -71,9 +71,13 @@ static void buzz_drain(void) {
         free(d);
     }
     buzz_replaying = 0;
-    memcpy(BUZZ_MEMBER(pipeline), saved, sizeof saved);
+    // If the final replayed bindings are still current, the next draw can
+    // reuse the immutable uniform slices just recorded for them.
+    if (memcmp(BUZZ_MEMBER(pipeline), saved, sizeof saved)) {
+        memcpy(BUZZ_MEMBER(pipeline), saved, sizeof saved);
+        buzz_uniform_reset();
+    }
     s_eng_bound = targets;
-    buzz_uniform_reset();
     buzz_last = NULL;
     buzz_draw_bytes = 0;
     memset(buzz_read, 0, sizeof buzz_read);

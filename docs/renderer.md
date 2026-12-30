@@ -532,15 +532,15 @@ following medians against `18b8c0fe`. Cold starts used empty application
 caches. OS and driver caches were left intact. The peak is the longest
 present interval at 28–40 seconds. FPS and p95 cover seconds 40–50.
 
-| Compiler | Cache | Peak (ms) | First request to submit (ms) | FPS | p95 (ms) |
+| Renderer | Cache | Peak (ms) | First request to submit (ms) | FPS | p95 (ms) |
 |---|---|---:|---:|---:|---:|
-| Serial | Cold | 1077.1 | 1011.0 | 54.78 | 22.16 |
-| Parallel | Cold | 406.6 | 339.4 | 54.28 | 22.41 |
-| Serial | Warm | 285.3 | 219.2 | 55.93 | 21.72 |
-| Parallel | Warm | 273.7 | 210.7 | 56.00 | 21.83 |
+| Original | Cold | 1085.5 | 1021.9 | 54.75 | 22.36 |
+| Updated | Cold | 366.5 | 300.0 | 55.71 | 22.09 |
+| Original | Warm | 296.4 | 229.1 | 55.09 | 22.04 |
+| Updated | Warm | 173.1 | 105.3 | 56.54 | 21.53 |
 
 All runs produced the same 122 shader files and reported 117 requests,
-zero pipeline failures and 2760 draws on the transition frame. This
+zero pipeline failures and 2760–2764 draws on the transition frame. This
 measures first-use latency in one scene. Steady frame rate was similar.
 
 The renderer keeps two disposable caches under the runtime directory.
@@ -563,7 +563,12 @@ saves outstanding changes. Set `BUZZ_VK_PIPELINE_CACHE=0` to disable the
 driver cache. Keep both directories local and out of packages.
 
 By default, startup batches texture uploads after 16 eligible uploads in
-one frame. After the first studio frame, it retires the staging buffers and
+one frame. During this burst, newly created sampled images can also share
+the upload command buffer for their first layout transition. This avoids
+waiting for a separate submission per image. A synchronous upload drains
+the pending transitions first. The updated benchmark above includes this
+change alongside parallel compilation.
+After the first studio frame, the renderer retires the staging buffers and
 resumes the original upload path. This targets transition time. Sustained
 gameplay FPS improvements have not been established.
 Set the environment variable `BUZZ_VK_BATCH_UPLOAD=0` to disable batching or

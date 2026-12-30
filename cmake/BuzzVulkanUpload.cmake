@@ -318,6 +318,15 @@ static u32 vk_eng_texture_create_impl(")
         set(upload_default 0)
     endif()
     set(upload_text "#ifndef BUZZ_VK_BATCH_UPLOAD_DEFAULT\n#define BUZZ_VK_BATCH_UPLOAD_DEFAULT ${upload_default}\n#endif\n${upload_text}")
+    # New sampled images have no earlier uses. Record their first layout
+    # transition in the same context as the upcoming burst of uploads.
+    buzz_upload_replace([=[    if (vk_begin()) goto fail;
+    vk_barrier_image(o->im.img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    if (vk_submit_and_wait()) goto fail;]=]
+        [=[    const int queued_layout = buzz_queue_initial_layout();
+    if (queued_layout < 0 || (!queued_layout && vk_begin())) goto fail;
+    vk_barrier_image(o->im.img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    if (!queued_layout && vk_submit_and_wait()) goto fail;]=])
     # Retired source labels only release guest memory already copied by
     # the recorder. All real submission and resource hazards must drain.
     if(buzz_parallel_spirv)

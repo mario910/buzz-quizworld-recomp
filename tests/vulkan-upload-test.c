@@ -104,6 +104,10 @@ int main(int argc, char** argv)
     exercise(17,19,1);       /* padded rows; distinct uploads in one batch */
     const char* mode = getenv("BUZZ_VK_BATCH_UPLOAD");
     assert(!!s_batch.upload_ring[0].buf == (!mode || !strcmp(mode,"1")));
+    s_batch.batch_clears = s_batch.ring_requested = s_batch.merge_passes = 1;
+    assert(buzz_queue_initial_layout() == (!mode || !strcmp(mode,"1")));
+    assert(vk_batch_flush() == 0);
+    s_batch.batch_clears = s_batch.ring_requested = s_batch.merge_passes = 0;
     exercise(1024,512,1);   /* capacity flush and alternating context reuse */
     exercise(1025,1024,1);  /* larger than arena: synchronous fallback */
     exercise(31,23,0);      /* async unavailable: original path */
@@ -114,6 +118,7 @@ int main(int argc, char** argv)
         buzz_pipeline_frame(100);
         buzz_upload_end_frame();
         assert(s_batch.upload_mode == BUZZ_UPLOAD_OFF);
+        assert(!buzz_queue_initial_layout());
         exercise(17,19,1);
         for (unsigned i=0;i<contexts;i++) assert(!s_batch.upload_ring[i].buf);
     }
