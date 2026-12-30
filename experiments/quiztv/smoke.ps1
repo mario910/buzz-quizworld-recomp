@@ -14,6 +14,7 @@ param(
     [ValidateRange(0,2)][int]$Animation = 1,
     [switch]$Vulkan,
     [switch]$SplitPresent = $true,
+    [switch]$BatchTransfers = $true,
     [switch]$FrameTimes,
     [switch]$SampleFrames,
     [ValidateRange(0,1)][int]$Jobs = 1,
@@ -76,6 +77,7 @@ $settings = @{
 }
 if ($Vulkan) {
     if (!$Interactive) { $settings.PS3RECOMP_VK_PROFILE='1' }
+    $settings.QUIZTV_BATCH_TRANSFERS = if ($BatchTransfers) { '1' } else { '0' }
     $settings.QUIZTV_PRESENT_THREAD = if ($SplitPresent) { '1' } else { '0' }
     $settings.PS3RECOMP_VK_WINDOW='1'
     $settings.PS3RECOMP_VK_GUEST_PROGRAMS='1'

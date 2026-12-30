@@ -17,6 +17,7 @@ function(tv_runtime relative)
     set(output "${CMAKE_BINARY_DIR}/quiztv_${name}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     file(READ "${source}" body)
+    include("${CMAKE_CURRENT_LIST_DIR}/sync.cmake")
     if(name STREQUAL "cellSpurs.c")
         # Give the pool the real owner without turning on the incompatible
         # full native chain ABI. The primary EDGE image in Quiz TV is 34.
@@ -117,7 +118,7 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
                     dr->vertex_count")
         tv_replace("} VPFPEntry;" "} VPFPEntry;
 #include \"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/stencil.inc\"")
-    else()
+    elseif(name STREQUAL "spurs_job.c")
         # The SDK saves and restores MXCSR around the entire job, including
         # its HALT path. Reuse that scope for all five single-precision jobs.
         tv_replace("native_rtz = image_id == SPU_NATIVE_RTZ_IMAGE;"
@@ -138,6 +139,7 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
 endfunction()
 
 tv_runtime(libs/spurs/cellSpurs.c)
+tv_runtime(runtime/spu/spurs_chain_worker.c)
 if(QUIZTV_NATIVE)
     tv_runtime(runtime/spu/spurs_job.c)
 endif()

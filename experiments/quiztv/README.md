@@ -308,3 +308,67 @@ The main fence wait counter fell from 260.66 to 183.02 ms/s while the copy
 wait rose from 14.57 to 127.46 ms/s on the split path. Window waits were
 5.04 ms/s and acquiring a swapchain image took 0.05 ms/s. The change moves
 part of the waiting to the worker. These figures do not measure GPU utilization.
+
+### Guarded chains and batched transfers
+
+The stack-ABI command producer replaces an END in an alternating pair of
+guarded lists. A walker may have already seen and consumed the appended
+commands before the corresponding Run arrives. If it is idle at an unchanged
+END, starting from the entry guard again can wait for a credit that was
+already consumed. Coalesce that redundant Run under the chain state lock.
+An overwritten END, shutdown, restart, non-guarded list or running walker
+uses the SDK path. Jump-to-self waits on the stack ABI use the existing
+command notification mechanism and retain its bounded timeout. Persistent
+workers keep their private SPU context between submissions and release it
+on thread exit. Job initialization and LS exchange still belong to the SDK.
+
+The Vulkan path queues region snapshots and coherent texture uploads in
+draw order. Each active command context owns up to 4 MiB of upload space.
+A context can start a new recording only after its previous use has retired.
+Oversized transfers and exhausted arenas use synchronous uploads. Pooled
+textures and snapshots retain their images and views until reuse or eviction.
+Barriers order new writes against previous reads. Actual destruction, guest
+reports and CPU readbacks retain their completion waits.
+Use `-BatchTransfers:$false` on smoke.ps1 to compare the synchronous path.
+
+From a Windows developer shell with clang-cl and the Vulkan headers, run
+`python -B experiments/quiztv/test_sync.py <build>` on a configured build
+and compile `experiments/quiztv/test_uploads.c` with `/std:c17`. Run the
+resulting test executable outside the source tree. The first test exercises
+the generated idle-Run check with two simulated chains. The second uses
+mock recording commands to test row packing, alignment, context separation
+and fallback conditions without a GPU.
+
+### Isolated Vulkan comparison
+
+Windows x64 Release, Ryzen 9 7900 and RTX 4060 Ti, Polish BCES00305 1.00,
+1280×720, four geometry workers, two scripted virtual handsets, background
+window and three-second captures. Each run used a separate directory.
+Four-second process samples during the rounds showed one MyGameRecomp
+process. Compilation ran between measurements. Use the round introduction
+through scoring for all three comparisons. The baseline timed test ended
+after scoring before the next category. Both changed builds reached it.
+
+| Build | Seconds | Intervals | FPS | Mean ms | P95 ms | Max ms | Draws/frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| fbda00c0 | 134–302 | 2240 | 13.34 | 74.96 | 89.90 | 108.67 | 716 |
+| Guard and transfer changes | 131–277 | 1919 | 13.16 | 76.02 | 88.87 | 122.14 | 747 |
+| Also retain pooled images and worker allocation | 125–271 | 2080 | 14.25 | 70.18 | 82.96 | 112.60 | 657 |
+
+The last run scored 500–0 and averaged 14.21 FPS through the next category
+(125–289 s). The host window counter during the round averaged 24.33 FPS.
+Vulkan submissions per second fell from 88.39 to 53.56. Main fence waits
+fell from 157.00 to 92.65 ms/s. Copy waits rose from 135.09 to 149.07 ms/s.
+Upload synchronization dropped from 74.10 to 0 ms/s. These counters overlap.
+
+Characters and questions varied. In intervals averaging 650–749 draws per
+batch present the baseline and final run measured 13.26 and 14.32 FPS.
+At 750–849 draws they measured 12.89 and 12.79 FPS. In the apartment
+(38–46 s, about 745 draws) throughput changed from 25.98 to 26.21 FPS.
+These observations do not establish an overall speedup for identical inputs.
+
+No stall occurred in these rounds. The simulated duplicate Run was caught
+in the regression test. The final run also coalesced one late Run around 333 s,
+after the next category appeared. Another 15 frame markers followed before
+the timed shutdown. The earlier intermittent hang was not reproduced under
+controlled conditions, so its root cause remains unconfirmed.
