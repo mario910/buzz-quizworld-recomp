@@ -11,6 +11,22 @@
 
 namespace prepare {
 namespace {
+// Validate the same input trees that will be copied after compilation. Keep
+// copy-time checks too, since the source can change while the build runs.
+void checkInputTree(const QString &path, const Cancel &cancel) {
+    auto check = [](const QString &entry) {
+        require(!isLinkOrReparsePoint(entry),
+                "Select the original folder instead of a symlink or junction: " + entry);
+    };
+    check(path);
+    QDirIterator entries(path, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                         QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
+        cancelled(cancel);
+        check(entries.next());
+    }
+}
+
 QStringList updateAssetNames(const QString &title) {
     static const QMap<QString, QStringList> languages{
         {"BCES00647", {"CRO", "CZE", "GRC", "POL", "RUS"}},
@@ -110,6 +126,14 @@ QJsonObject treeFingerprint(const QString &path, const Cancel &cancel) {
 QJsonObject importSession(const Inputs &inputs, const QString &requestedSession, bool resume, const Log &log,
                           const Cancel &cancel, const ImportHooks &hooks) {
     inputs.validate();
+    if (QFileInfo(inputs.game).isDir()) {
+        const QDir disc(inputs.game);
+        if (isLinkOrReparsePoint(disc.absolutePath()) || isLinkOrReparsePoint(disc.filePath("PS3_DISC.SFB")))
+            fail("Select the original disc folder without symlinks or junctions: " + disc.absolutePath());
+        checkInputTree(disc.filePath("PS3_GAME"), cancel);
+    }
+    if (QFileInfo(inputs.firmware).isDir())
+        checkInputTree(inputs.firmware, cancel);
     auto discKey = readDiscKey(inputs.discKeyFile);
     cancelled(cancel);
     const auto session = QDir::cleanPath(QFileInfo(requestedSession).absoluteFilePath());
