@@ -509,6 +509,40 @@ shows a spinner after 450 ms of sustained work. Desktop Vulkan draws a
 localized loading label when the frontend requests the studio menu.
 The first frame above 50 draws ends startup, matching the calibration heuristic.
 
+During a burst of new graphics pipelines the Vulkan recorder copies the
+shader sources and captures the render pass and layout before handing work
+to up to eight workers. Each worker translates its own shader modules and
+creates the requested topology using the shared Vulkan pipeline cache.
+Cache entries with the same translation key are serialized. Workers never
+record commands. The recorder retains drawing order by copying pending
+vertices, indices, constants and bindings until the workers finish. It
+drains before a referenced texture changes, a clear, readback, snapshot,
+resource release, submission or presentation. A retired texture label can
+release guest input immediately because the queue owns its copies.
+
+The queue holds up to 128 pipeline jobs and 32 MiB of draw data. On
+overflow the recorder drains and continues in order. Compilation falls
+back to the recorder for unbatched draws or unavailable workers. Android
+startup counters also track worker calls. Set `BUZZ_VK_PARALLEL_PIPELINES=0` to compare
+serial compilation. A cache miss can still delay a frame at a dependency.
+
+On Windows x64 Release (US 1.00, RTX 4060 Ti, 1280×720, uncapped,
+movies skipped), three interleaved cold/warm pairs per build gave the
+following medians against `18b8c0fe`. Cold starts used empty application
+caches. OS and driver caches were left intact. The peak is the longest
+present interval at 28–40 seconds. FPS and p95 cover seconds 40–50.
+
+| Compiler | Cache | Peak (ms) | First request to submit (ms) | FPS | p95 (ms) |
+|---|---|---:|---:|---:|---:|
+| Serial | Cold | 1077.1 | 1011.0 | 54.78 | 22.16 |
+| Parallel | Cold | 406.6 | 339.4 | 54.28 | 22.41 |
+| Serial | Warm | 285.3 | 219.2 | 55.93 | 21.72 |
+| Parallel | Warm | 273.7 | 210.7 | 56.00 | 21.83 |
+
+All runs produced the same 122 shader files and reported 117 requests,
+zero pipeline failures and 2760 draws on the transition frame. This
+measures first-use latency in one scene. Steady frame rate was similar.
+
 The renderer keeps two disposable caches under the runtime directory.
 `spirv-cache` stores versioned shader translations on Windows Vulkan, Linux
 and Android. An existing `PS3RECOMP_SPIRV_CACHE` setting takes precedence.

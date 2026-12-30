@@ -1,5 +1,6 @@
 #pragma once
-/* Included by the Vulkan adapter. Only the draw recorder uses this cache.
+/* Included by the Vulkan adapter. Workers share the internally synchronized pipeline cache.
+ * The recorder joins them before checkpointing or teardown.
  * Keep WSI and ImGui pipelines on their existing independent paths. */
 #include <stdint.h>
 #include <stdio.h>
@@ -173,9 +174,9 @@ static void buzz_pipeline_begin(void)
 static VkResult buzz_graphics_pipeline(const VkGraphicsPipelineCreateInfo* info, VkPipeline* pipeline)
 {
     const VkResult rc = pvkCreateGraphicsPipelines(s_vk.device, buzz_cache.handle, 1, info, NULL, pipeline);
-    if (rc == VK_SUCCESS) ++buzz_pipelines.created;
+    if (rc == VK_SUCCESS) __atomic_fetch_add(&buzz_pipelines.created, 1, __ATOMIC_RELAXED);
     else {
-        ++buzz_pipelines.failures;
+        __atomic_fetch_add(&buzz_pipelines.failures, 1, __ATOMIC_RELAXED);
         VK_LOG("engine: vkCreateGraphicsPipelines failed (%d)\n", (int)rc);
     }
     return rc;
