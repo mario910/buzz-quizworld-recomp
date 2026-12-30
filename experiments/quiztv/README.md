@@ -206,8 +206,8 @@ iteration of these loops publishes live SPU temporaries. The normal path
 also uses the Quiz World host index decoder and cache for compressed
 triangles, with TV's relocated codec tables and eight-triangle allocation
 granularity. Plain 16-bit streams are consumed in place. Unsupported layouts
-keep the lifted decoder. Clip sampling, skinning, clipping and output
-publication still depend on generated Quiz TV code.
+keep the lifted decoder. See the compute stages below for the remaining
+dependencies on generated Quiz TV code.
 
 - Use `-Jobs 0` to skip host kernels. A separate `-DQUIZTV_JOBS=OFF` build
   also disables branch fusion.
@@ -243,3 +243,68 @@ These runs covered different categories and verification settings. They do
 not establish a speedup over the previous build. All 102 local index replay
 cases matched (51 per image). No full round on another profile or platform
 was tested.
+
+### Native compute stages and Vulkan waits
+
+The BCES00305 generator compiles 13 groups of call-free branches with one
+register load and writeback phase per invocation. These include the skinning
+paths in images 34 and 39 and animation paths in 32, 33 and 40. Ignored branch
+hints no longer split the long clip unpacking loops. The clipping loops at
+34/5954 and 39/5DD4 pair plane comparisons with AVX2 and gather the halfword
+flags in guest order with a byte shuffle and movemask. Image 39/D5B8 also
+has a dedicated eight-position transform with delayed stores.
+
+The compiler still uses the game's register layout, LS streams and branches.
+This is partial native coverage. Data transfer, unsupported variants and
+output publication continue through the guest program. No Quiz World clip
+layout is assumed. The generated stage checks in `-Locals 2` compare up to
+64 invocations per group, including PC, step count and trampoline. An early
+validation run reached six groups and matched all 384 checks. The final
+clip flag changes were checked separately with the loop replay.
+
+Run `python -B experiments/quiztv/test_loops.py <build> <samples>` from a
+clang-cl shell. Supply trusted loop-entry snapshots named
+`loop-<job>-<8-digit uppercase PC>-<sample>.bin` containing 128 registers
+in host layout followed by the raw 256 KiB local store. The replay compares
+complete GPRs and LS after each closed loop, with the same RTZ arithmetic
+on both sides. All 161 local samples matched. These tests do not cover
+concurrent scheduling or prove frame-level visual equivalence.
+
+On Windows the Vulkan smoke script enables `QUIZTV_PRESENT_THREAD=1`.
+The SDK submits the draw batch asynchronously and the worker finishes the
+copy and window presentation. The next present and shutdown wait for the
+worker before reusing its resources. Use `-SplitPresent:$false` for the
+synchronous path. Pass `--waits` to timing.py to see milliseconds per
+second for complete Vulkan profile intervals. Copy and draw waits can
+overlap. The fence counter is already included in submit time.
+
+In a separate synchronous trace of the studio and player selection
+(66–116 s), about 342 ms/s went to GPU fence waits. Presentation accounted
+for 138 ms/s, other batch flushes for 109 ms/s and RSX reports for 72 ms/s.
+Depth uploads accounted for another 17 ms/s. This trace used temporary
+per-call instrumentation. Keep report and resource barriers intact.
+
+### Split present round check
+
+On the same Windows x64 Release setup with Vulkan, the first attempt stalled
+at the round introduction. The main guest thread polled a 64-bit completion
+flag at 0x34460. The producer of the missing signal remains unidentified.
+A retry completed all six questions including a photo, scored 250–250 and
+reached the next category. Captures were taken every three seconds.
+
+| Interval | Batch intervals | Mean FPS | Mean ms | P95 ms | Max ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Round intro through next category, 129–284 s | 2032 | 13.11 | 76.25 | 92.67 | 117.63 |
+| Questions and scoring, 147–275 s | 1666 | 13.03 | 76.76 | 93.54 | 117.63 |
+
+The cumulative Vulkan counters gave 13.09 batch presents/s and 22.79 host
+presents/s. Compared with the earlier 12.14 FPS run, mean draws per batch
+fell from 707 to 638. In profiler intervals with 750–849 draws per batch,
+the earlier run measured 11.11 FPS and the retry measured 11.41 FPS.
+Questions and characters varied. The overall difference cannot be attributed
+to the code changes alone.
+
+The main fence wait counter fell from 260.66 to 183.02 ms/s while the copy
+wait rose from 14.57 to 127.46 ms/s on the split path. Window waits were
+5.04 ms/s and acquiring a swapchain image took 0.05 ms/s. The change moves
+part of the waiting to the worker. These figures do not measure GPU utilization.

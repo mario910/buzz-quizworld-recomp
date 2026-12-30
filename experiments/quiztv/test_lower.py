@@ -3,7 +3,8 @@ import unittest
 
 from lower import eligible, vectorize
 from flow import fuse
-from timing import metrics, times
+from timing import metrics, times, waits
+from stages import compile_stage
 
 
 class LowerTest(unittest.TestCase):
@@ -43,6 +44,8 @@ void tv_job_32_spu_func_00000018(spu_context* ctx) {
 void tv_job_32_spu_func_00000020(spu_context* ctx) {
     g_spu_trampoline_fn = spu_indirect_branch; return;
 }"""
+        with self.assertRaisesRegex(ValueError, "stage boundaries"):
+            fuse(src, 32, src, vectorize)
         code = fuse(src, 32)
         self.assertEqual(code.count("static __attribute__((noinline)) void flow_"), 2)
         self.assertIn("++ctx->steps; goto entry_00000018;", code)
@@ -50,6 +53,26 @@ void tv_job_32_spu_func_00000020(spu_context* ctx) {
         self.assertIn("g_spu_trampoline_fn = spu_indirect_branch; return;", code)
         with self.assertRaises(ValueError):
             fuse(src.replace("}\nvoid", "}\nint global;\nvoid"), 32)
+
+    def test_clip(self):
+        code = ("r1 = spu_fcgt(r2, r3);\n"
+                "/* branch hint (ignored) */;\n"
+                "r4 = spu_fcgt(r5, r3);\nr6 = spu_gbh(r4);")
+        self.assertTrue(eligible(code.splitlines()[1]))
+        self.assertIn("v8_fcgt(", vectorize(code))
+        self.assertIn("tv_clip_bits(r4)", vectorize(code))
+
+    def test_stage_barriers(self):
+        pc = "00002540"
+        for code in ["ctx->gpr[0] = spu_il(1);", "ctx->ls = 0;", "channel(ctx);"]:
+            with self.assertRaises(ValueError):
+                compile_stage(32, [pc], {pc: code}, "", str, vectorize)
+
+    def test_waits(self):
+        row = ("[RSX vulkan] perf dt_ms=500 fence_subset_ms=50 copy_wait_ms=40 "
+               "window_wait_ms=5 acquire_ms=1\n")
+        self.assertEqual(waits(row * 3, 0.25, 1.0), [100, 80, 10, 2])
+        self.assertIsNone(waits(row, 0, 0.25))
 
     def test_frame_timing(self):
         log = """[quiztv-frame] 1000000000

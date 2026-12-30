@@ -96,4 +96,42 @@ static inline void tv_indices(spu_context *ctx, u128 *remaining, u128 *in,
     *remaining = spu_ai(*remaining,-(int)(n-1));
     *x=delta[0]; *y=delta[1]; *z=delta[2]; *w=delta[3];
 }
+/* Image 39 transforms eight float4 positions per group. The guest pipeline
+ * stores the preceding group while reading the next one. Keep that ordering
+ * for in-place buffers and let its epilogue drain the last pending writes. */
+static inline void tv_project(uint8_t *ls, u128 *count, u128 *src, u128 *dst, u128 *step,
+    u128 x, u128 y, u128 z, u128 w, const u128 bases[8], u128 *pending[8], u128 *last[6]) {
+    const unsigned n=count->_u32[0];
+    if (n<2 || n>SPU_LS_SIZE/128) return;
+    v8 acc[4], tail[4];
+    for (unsigned k=0;k<4;k++) {
+        acc[k]=v8_pair(*pending[k*2],*pending[k*2+1]);
+        if(k) tail[k]=v8_pair(*last[k*2-2],*last[k*2-1]);
+    }
+    const v8 a=v8_bcast(x), b=v8_bcast(y), c=v8_bcast(z), d=v8_bcast(w);
+    for (unsigned i=1;i<n;i++) {
+        v8 pos[4];
+        for (unsigned k=0;k<4;k++) {
+            const unsigned p=src->_u32[0]+k*32;
+            pos[k]=v8_ld2(ls,p,p+16);
+        }
+        for (unsigned k=0;k<4;k++) {
+            const v8 value=k ? v8_fma(tail[k],d,acc[k]) : acc[k];
+            v8_st2(ls,bases[k*2]._u32[0]+dst->_u32[0],bases[k*2+1]._u32[0]+dst->_u32[0],value);
+            v8 r=v8_fm(pos[k],a);
+            r=v8_fma(_mm256_shuffle_epi32(pos[k],0x39),b,r);
+            acc[k]=v8_fma(_mm256_shuffle_epi32(pos[k],0x4e),c,r);
+            tail[k]=_mm256_shuffle_epi32(pos[k],0x93);
+        }
+        acc[0]=v8_fma(tail[0],d,acc[0]);
+        *src=spu_ai(*src,128);
+        *dst=spu_a(*dst,*step);
+        *step=spu_il(128);
+    }
+    for (unsigned k=0;k<4;k++) {
+        tv_split(acc[k],pending[k*2],pending[k*2+1]);
+        if(k) tv_split(tail[k],last[k*2-2],last[k*2-1]);
+    }
+    *count=spu_ai(*count,-(int)(n-1));
+}
 #pragma pop_macro("return")

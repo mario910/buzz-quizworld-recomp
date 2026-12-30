@@ -28,6 +28,49 @@ function(tv_runtime relative)
         tv_replace("atoi(selected) != 41" "atoi(selected) != 34")
         tv_replace("list_image != 41" "list_image != 34")
     elseif(name STREQUAL "rsx_vulkan_backend.c")
+        # Reuse the SDK's split present and fence ownership rules. There is
+        # only one present command buffer, so retire it before the next begin.
+        tv_replace("static void vk_present_thread_drain(void);"
+            "static void vk_present_thread_drain(void);
+static PTP_WORK tv_present_work;
+static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WORK work)
+{
+    (void)instance; (void)arg; (void)work;
+    rsx_vulkan_backend_present_finish();
+}")
+        tv_replace("static void vk_present_thread_drain(void)\n{\n#ifndef _WIN32"
+            "static void vk_present_thread_drain(void)\n{\n#ifdef _WIN32
+    if (tv_present_work) WaitForThreadpoolWorkCallbacks(tv_present_work,FALSE);
+#else")
+        tv_replace("    vk_present_thread_drain();"
+            "    vk_present_thread_drain();
+    if (tv_present_work) { CloseThreadpoolWork(tv_present_work); tv_present_work = NULL; }")
+        tv_replace("static int vk_present_thread_enabled(void)\n{\n#ifdef _WIN32\n    return 0;"
+            "static int vk_present_thread_enabled(void)\n{\n#ifdef _WIN32
+    return tv_present_work && s_batch.async_ready;")
+        tv_replace("void rsx_vulkan_backend_present(void)\n{\n#ifndef _WIN32"
+            "void rsx_vulkan_backend_present(void)\n{\n#ifdef _WIN32
+    if (s_vk.device && s_vk.eng_active && s_batch.async_ready) {
+        const char* setting = getenv(\"QUIZTV_PRESENT_THREAD\");
+        if (!tv_present_work && setting && !strcmp(setting,\"1\")) {
+            tv_present_work = CreateThreadpoolWork(tv_finish,NULL,NULL);
+            if (tv_present_work) VK_LOG(\"Quiz TV split present enabled\\n\");
+        }
+        if (tv_present_work) {
+            vk_present_thread_drain();
+            rsx_vulkan_backend_present_begin();
+            SubmitThreadpoolWork(tv_present_work);
+            return;
+        }
+    }
+#else")
+        tv_replace("!s_title_dirty)" "!__atomic_load_n(&s_title_dirty,__ATOMIC_ACQUIRE))")
+        tv_replace("s_title_dirty = 1;" "__atomic_store_n(&s_title_dirty,1,__ATOMIC_RELEASE);")
+        tv_replace("if(s_title_dirty&&s_vk.window){SetWindowTextA(s_vk.window,s_title_text);s_title_dirty=0;}"
+            "if(__atomic_load_n(&s_title_dirty,__ATOMIC_ACQUIRE)&&s_vk.window){
+        SetWindowTextA(s_vk.window,s_title_text);
+        __atomic_store_n(&s_title_dirty,0,__ATOMIC_RELEASE);
+    }")
         # A host present without a recorded draw batch repeats the prior image.
         tv_replace("__atomic_fetch_add(&s_batch.reason[reason],1,__ATOMIC_RELAXED);"
             "__atomic_fetch_add(&s_batch.reason[reason],1,__ATOMIC_RELAXED);

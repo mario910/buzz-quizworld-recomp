@@ -13,18 +13,20 @@ LINE = re.compile(
 
 
 def eligible(line):
+    if line.strip() == "/* branch hint (ignored) */;":
+        return True
     if not LINE.fullmatch(line):
         return False
     # Channel I/O, calls, status and other context effects are barriers.
     return "ctx" not in re.sub(r"spu_ls_(read|write)128\(ctx,", "", REG.sub("", line))
 
 
-MATH = re.compile(r" *(r\d+) = spu_(fm|fma|fnms|fs)\((r\d+(?:, r\d+){1,2})\);")
+MATH = re.compile(r" *(r\d+) = spu_(fm|fma|fnms|fs|fcgt)\((r\d+(?:, r\d+){1,2})\);")
 
 
 def vectorize(local):
     """Use QW's eight-lane kernels when the second operation can move up."""
-    lines = local.splitlines()
+    lines = local.replace("spu_gbh(", "tv_clip_bits(").splitlines()
     for i, line in enumerate(lines):
         a = MATH.fullmatch(line)
         if not a:
@@ -115,6 +117,6 @@ if __name__ == "__main__":
     original = Path(src).read_text()
     result = lower(original, int(image))
     if "--jobs" in sys.argv:
-        result = fuse(specialize(original, result, int(image)), int(image))
+        result = fuse(specialize(original, result, int(image)), int(image), original, vectorize)
     if not Path(dest).exists() or Path(dest).read_text() != result:
         Path(dest).write_text(result)

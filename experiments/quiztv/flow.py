@@ -2,6 +2,8 @@
 import hashlib
 import re
 
+from stages import STAGES, compile_stage
+
 # Original PC, fingerprint of loop body, live register mapping.
 INDEX = ("640674d0078d6110",
          "tv_indices(ctx,&r11,&r8,&r12,&r9,&r13,r10,r17,r16,r15,r14,&r18,&r19,&r20,&r21)")
@@ -13,7 +15,12 @@ KERNELS = {
     34: {"13D8": ("286cc0e1ee62d000", "tv_inputs(ctx->ls,&r9,&r15,&r11,&r13,r16._u32[0])"),
          "69E4": INDEX},
     39: {"1858": ("3459e000a9f03d38", "tv_inputs(ctx->ls,&r10,&r14,&r11,&r12,r15._u32[0])"),
-         "6E64": INDEX},
+         "6E64": INDEX,
+         "D5B8": ("804a8c1f0b6ecd2e",
+                  "tv_project(ctx->ls,&r36,&r37,&r38,&r31,r34,r35,r32,r33,"
+                  "(const u128[]){r56,r55,r44,r43,r42,r41,r40,r39},"
+                  "(u128*[]){&r28,&r29,&r26,&r49,&r48,&r47,&r46,&r45},"
+                  "(u128*[]){&r30,&r54,&r53,&r52,&r51,&r50})")},
 }
 
 
@@ -39,12 +46,13 @@ def specialize(original, result, job):
     return result.replace('#include "locals.h"', '#include "locals.h"\n#include "jobs.h"')
 
 
-def fuse(source, job):
+def fuse(source, job, original=None, vectorize=None):
     # Calls still own a host stack frame. Only jumps share one native function.
     # Preserve the SDK entry points for external and indirect transfers.
     prefix = f"tv_job_{job}_spu_func_"
     pattern = re.compile(r"^void " + prefix + r"([0-9A-F]{8})\(spu_context\* ctx\) \{\n(.*?)^}",
                          re.M | re.S)
+    raw = {m[1]: m[2] for m in pattern.finditer(original or "")}
     matches = list(pattern.finditer(source))
     blocks = {m[1]: m[2] for m in matches}
     if not matches or len(matches) != len(blocks):
@@ -67,18 +75,28 @@ def fuse(source, job):
                 f"g_spu_trampoline_fn = 0; ++ctx->steps; goto entry_{pc}; }} "
                 + match[0])
 
+    if original is not None:
+        roots = {pc for pc in blocks if pc == min(group[pc])}
+        missing = {"0000" + pc for pc in STAGES[job]} - roots
+        if missing or raw.keys() != blocks.keys():
+            raise ValueError(f"Recheck job {job} stage boundaries: {sorted(missing)}")
+
     for pc in sorted(blocks):
         members = sorted(group[pc])
         if pc != members[0]:
             continue
         name = "flow_" + pc
-        parts.append(f"static __attribute__((noinline)) void {name}(spu_context* ctx, unsigned start) {{")
-        parts.append("switch (start) {")
-        parts.extend(f"case 0x{x}: goto entry_{x};" for x in members)
-        parts.append("default: abort(); }")
-        for x in members:
-            parts.extend([f"entry_{x}: {{", edge.sub(branch, blocks[x]), "return; }"])
-        parts.append("}")
+        cases = [f"case 0x{x}: goto entry_{x};" for x in members]
+        switch = "\n".join(["switch (start) {", *cases, "default: abort(); }"])
+        if raw and pc.startswith("0000") and pc[4:] in STAGES[job]:
+            parts.append(compile_stage(job, members, raw, switch,
+                                       lambda s: edge.sub(branch, s), vectorize))
+        else:
+            parts.append(f"static __attribute__((noinline)) void {name}(spu_context* ctx, unsigned start) {{")
+            parts.append(switch)
+            for x in members:
+                parts.extend([f"entry_{x}: {{", edge.sub(branch, blocks[x]), "return; }"])
+            parts.append("}")
         for x in members:
             parts.append(f"void {prefix}{x}(spu_context* ctx) {{ {name}(ctx, 0x{x}); }}")
     parts.extend(['#pragma pop_macro("return")', source[matches[-1].end():]])

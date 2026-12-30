@@ -73,7 +73,7 @@ if(QUIZTV_NATIVE)
         target_sources(${PORT_TARGET} PRIVATE "${indices}")
         set_source_files_properties("${indices}" PROPERTIES INCLUDE_DIRECTORIES
             "${root}/port;${root}/ps3recomp/runtime/spu" COMPILE_OPTIONS "-mavx2")
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/flow.py")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/flow.py" "${CMAKE_CURRENT_LIST_DIR}/stages.py")
     endif()
     list(APPEND tv_jobs 32 33 40)
     target_sources(${PORT_TARGET} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/native.c")

@@ -3,6 +3,15 @@
 #include <stdatomic.h>
 #include "native_stagef_avx2.h"
 
+/* Clip flags are the low bit of each guest halfword, most significant
+ * halfword first. Each 32-bit word has reversed byte order on the host. */
+static inline u128 tv_clip_bits(u128 flags) {
+    __m128i v;
+    memcpy(&v, &flags, 16);
+    const __m128i order = _mm_setr_epi8(12,14,8,10,4,6,0,2,-1,-1,-1,-1,-1,-1,-1,-1);
+    return spu_pref_u32(_mm_movemask_epi8(_mm_shuffle_epi8(_mm_slli_epi16(v,7),order)));
+}
+
 static inline void tv_split(v8 pair, u128 *lo, u128 *hi) {
     __m128i a = _mm256_castsi256_si128(pair);
     __m128i b = _mm256_extracti128_si256(pair, 1);

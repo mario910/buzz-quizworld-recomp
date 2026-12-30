@@ -23,6 +23,27 @@ def times(log):
     return [t-start for t in stamps]
 
 
+WAIT_FIELDS = ("fence_subset_ms", "copy_wait_ms", "window_wait_ms", "acquire_ms")
+
+
+def waits(log, start, stop):
+    """Approximate phase boundaries using complete Vulkan profiler epochs."""
+    elapsed = duration = 0
+    totals = [0.0] * len(WAIT_FIELDS)
+    for line in log.splitlines():
+        if "[RSX vulkan] perf dt_ms=" not in line:
+            continue
+        row = dict(re.findall(r"(\w+)=([0-9.]+)", line))
+        dt = float(row["dt_ms"]) / 1000
+        if start <= elapsed and elapsed + dt <= stop:
+            duration += dt
+            for i, key in enumerate(WAIT_FIELDS):
+                totals[i] += float(row[key])
+        elapsed += dt
+    if duration:
+        return [v / duration for v in totals]
+
+
 def metrics(stamps, start, stop):
     if start < stamps[0]-1 or stop > stamps[-1]+1 or start >= stop:
         raise ValueError("Requested range outside measured frames")
@@ -38,9 +59,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
     parser.add_argument("ranges", nargs="+", help="start-stop in renderer seconds")
+    parser.add_argument("--waits", action="store_true", help="print per-second GPU wait counters")
     args = parser.parse_args()
-    stamps = times(args.log.read_text(errors="replace"))
+    log = args.log.read_text(errors="replace")
+    stamps = times(log)
     print("seconds     intervals    FPS   mean_ms    p95_ms    max_ms")
     for item in args.ranges:
         values = metrics(stamps, *map(float, item.split("-")))
         print(f"{item:12s} %8d %7.2f %9.2f %9.2f %9.2f" % values)
+    if args.waits:
+        print("ms/s         fence    copy  window acquire (may overlap)")
+        for item in args.ranges:
+            row = waits(log, *map(float, item.split("-")))
+            if row:
+                print(f"{item:12s}" + "".join(f"{n:7.2f}" for n in row))
