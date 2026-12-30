@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Ange ett land eller en stad.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Export till buzzpack stöder inte klassiska rundor, flera rätta svar eller bilder i svaren. Skapa ett .edat-paket i Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>För ”Högre eller lägre” krävs en bild med två foton.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Ogiltig ordning eller ogiltigt svar för en klassisk runda.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2238,6 +2250,30 @@ Varje filnamn slutar med frågans ID inom hakparenteser. Spela in eller redigera
             <source>Kategorie</source>
             <translation>Kategorier</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatiskt</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Sant eller falskt – välj ett svar</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Högre eller lägre – A till vänster, B till höger</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Topplistan – ange rätt ordning</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Topplistan – skriv in svaren i rätt ordning.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Förklaring efter svaret</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2771,6 +2807,10 @@ Varje filnamn slutar med frågans ID inom hakparenteser. Spela in eller redigera
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Välj att spara en kopia eller installera paketet.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>PKG-filen finns redan. Välj ett annat nummer eller flytta filen först.</translation>
         </message>
     </context>
     <context>
@@ -4127,6 +4167,10 @@ Byggd fil: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Fyll i uppläsning (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Avbrutet</translation>
         </message>
     </context>
     <context>

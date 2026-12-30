@@ -1670,9 +1670,9 @@ void MainWindow::refreshSelection() {
     factExplanation->setPlaceholderText(fact ? T("Wyjaśnienie po odpowiedzi") :
         kind == "Globetrotter" ? T("Kraj lub miasto") : T("Kategoria"));
     factExplanation->setText(q[choice ? "topic" : "explanation"].toString());
-    answerHint->setText(choice || reveal ? studio::pack::classicTitle(kind, i18n.language()) : rank ? T("Top Rank – ustaw poprawną kolejność")
-                             : fact ? T("Fact or Fiction – wybierz jedną odpowiedź")
-                             : binary ? T("Higher Lower – A po lewej, B po prawej")
+    answerHint->setText(choice || reveal ? studio::pack::classicTitle(kind, i18n.language()) : rank ? T("Wysoko notowani – ustaw poprawną kolejność")
+                             : fact ? T("Fakt czy fikcja – wybierz jedną odpowiedź")
+                             : binary ? T("Przegrany odpada – A po lewej, B po prawej")
                                       : T("Zaznacz wszystkie poprawne odpowiedzi"));
     for (int i = 0; i < 4; ++i) {
         const auto text = answers.value(i).toString();
@@ -1683,7 +1683,7 @@ void MainWindow::refreshSelection() {
         answerRows[i]->setVisible(!binary || i < 2);
         answerPictures[i]->setVisible(!rank && !binary && !choice && !reveal);
         correctButtons[i]->setVisible(!rank);
-        answerEdits[i]->setToolTip(rank ? T("Top Rank – wpisz odpowiedzi w poprawnej kolejności.")
+        answerEdits[i]->setToolTip(rank ? T("Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.")
                                          : q["explanation"].toString());
         correctButtons[i]->setChecked(correct);
         const auto path = q["answer_images"].toList().value(i).toString();

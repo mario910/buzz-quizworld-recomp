@@ -2154,7 +2154,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 ? checkedPath(outputRoot, QDir(folder).filePath(QFileInfo(fileName).completeBaseName() + ".pkg"))
                 : QString();
             if (request.savePkg && QFileInfo::exists(pkg))
-                fail(QCoreApplication::translate("PackBuilder", "PKG already exists. Choose another number or move the file first.") + " " + pkg);
+                fail(QCoreApplication::translate("PackBuilder", "Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.") + " " + pkg);
             const QDir stagedMods(temporary.filePath("export/mods"));
             for (const auto &mod : stagedMods.entryList({"*.buzzmod"}, QDir::Files)) {
                 const auto modDir = checkedPath(outputRoot, QDir(outputRoot).filePath("mods"));

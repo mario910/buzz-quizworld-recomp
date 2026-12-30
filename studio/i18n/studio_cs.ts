@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Zadejte zemi nebo město.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Export do formátu buzzpack nepodporuje klasická kola, více správných odpovědí ani obrázky v odpovědích. Vytvořte ve Studiu balíček .edat.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Kolo „Více, nebo méně“ vyžaduje obrázek se dvěma fotografiemi.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Neplatné pořadí nebo odpověď v klasickém kole.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2239,6 +2251,30 @@ Každý název souboru končí ID otázky v hranatých závorkách. Nahrajte neb
             <source>Kategorie</source>
             <translation>Kategorie</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automaticky</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Pravda, nebo lež – vyberte jednu odpověď</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Více, nebo méně – A vlevo, B vpravo</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Žebříček – nastavte správné pořadí</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Žebříček – zadejte odpovědi ve správném pořadí.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Vysvětlení po odpovědi</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2772,6 +2808,10 @@ Každý název souboru končí ID otázky v hranatých závorkách. Nahrajte neb
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Zvolte, zda chcete uložit kopii nebo nainstalovat balíček.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Soubor PKG již existuje. Zvolte jiné číslo nebo soubor nejprve přesuňte.</translation>
         </message>
     </context>
     <context>
@@ -4128,6 +4168,10 @@ Sestavený soubor: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Doplnit hlas (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Zrušeno</translation>
         </message>
     </context>
     <context>

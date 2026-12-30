@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Введите страну или город.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Экспорт в buzzpack не поддерживает классические раунды, несколько правильных ответов и изображения в ответах. Создайте пакет .edat в Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Для раунда «Больше или меньше» нужно одно изображение с двумя фотографиями.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Неверный порядок или ответ в классическом раунде.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2238,6 +2250,30 @@ Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych
             <source>Kategorie</source>
             <translation>Категории</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Автоматически</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Правда или вымысел – выберите один ответ</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Больше или меньше – A слева, B справа</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Рейтинг – задайте правильный порядок</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Рейтинг – введите ответы в правильном порядке.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Пояснение после ответа</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2771,6 +2807,10 @@ Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Выберите сохранение копии или установку пакета.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Файл PKG уже существует. Выберите другой номер или сначала переместите файл.</translation>
         </message>
     </context>
     <context>
@@ -4127,6 +4167,10 @@ Zbudowany plik: </source>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Добавить озвучку (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Отменено</translation>
         </message>
     </context>
     <context>

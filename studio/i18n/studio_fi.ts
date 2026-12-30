@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Syötä maa tai kaupunki.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Vienti buzzpack-muotoon ei tue klassisia kierroksia, useita oikeita vastauksia eikä kuvia vastauksissa. Luo .edat-paketti Studiossa.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Kierros ”Enemmän vai vähemmän” vaatii yhden kuvan, jossa on kaksi valokuvaa.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Klassisen kierroksen järjestys tai vastaus on virheellinen.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2238,6 +2250,30 @@ Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänit�
             <source>Kategorie</source>
             <translation>Kategoriat</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automaattinen</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Totta vai tarua – valitse yksi vastaus</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Enemmän vai vähemmän – A vasemmalla, B oikealla</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Kärkisijat – määritä oikea järjestys</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Kärkisijat – syötä vastaukset oikeassa järjestyksessä.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Selitys vastauksen jälkeen</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2771,6 +2807,10 @@ Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänit�
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Valitse kopion tallennus tai paketin asennus.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>PKG-tiedosto on jo olemassa. Valitse toinen numero tai siirrä tiedosto ensin.</translation>
         </message>
     </context>
     <context>
@@ -4127,6 +4167,10 @@ Rakennettu tiedosto: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Täydennä selostus (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Peruutettu</translation>
         </message>
     </context>
     <context>

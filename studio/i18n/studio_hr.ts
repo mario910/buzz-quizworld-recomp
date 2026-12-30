@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Unesite državu ili grad.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Izvoz u format buzzpack ne podržava klasične runde, više točnih odgovora ni slike u odgovorima. Izradite paket .edat u Studiju.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>Za rundu „Više ili manje” potrebna je slika s dvije fotografije.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Neispravan redoslijed ili odgovor u klasičnoj rundi.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2238,6 +2250,30 @@ Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili ur
             <source>Kategorie</source>
             <translation>Kategorije</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatski</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Istina ili laž – odaberite jedan odgovor</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Više ili manje – A lijevo, B desno</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Poredak – postavite ispravan redoslijed</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Poredak – unesite odgovore ispravnim redoslijedom.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Objašnjenje nakon odgovora</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2771,6 +2807,10 @@ Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili ur
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Odaberi spremanje kopije ili instalaciju paketa.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>Datoteka PKG već postoji. Odaberite drugi broj ili najprije premjestite datoteku.</translation>
         </message>
     </context>
     <context>
@@ -4127,6 +4167,10 @@ Izgrađena datoteka: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Dopuni naraciju (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Otkazano</translation>
         </message>
     </context>
     <context>

@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Angiv et land eller en by.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>Eksport til buzzpack understøtter ikke klassiske runder, flere korrekte svar eller billeder i svarene. Opret en .edat-pakke i Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>»Højere eller lavere« kræver et billede med to fotos.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Ugyldig rækkefølge eller ugyldigt svar i en klassisk runde.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2239,6 +2251,30 @@ Hvert filnavn slutter med spørgsmålets id i firkantede parenteser. Optag eller
             <source>Kategorie</source>
             <translation>Kategorier</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automatisk</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Sandt eller falsk – vælg ét svar</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Højere eller lavere – A til venstre, B til højre</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Toplisten – angiv den rigtige rækkefølge</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Toplisten – indtast svarene i den rigtige rækkefølge.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Forklaring efter svaret</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2772,6 +2808,10 @@ Hvert filnavn slutter med spørgsmålets id i firkantede parenteser. Optag eller
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Vælg at gemme en kopi eller installere pakken.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>PKG-filen findes allerede. Vælg et andet nummer, eller flyt filen først.</translation>
         </message>
     </context>
     <context>
@@ -4128,6 +4168,10 @@ Bygget fil: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Udfyld oplæsning (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Annulleret</translation>
         </message>
     </context>
     <context>

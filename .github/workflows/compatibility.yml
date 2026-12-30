@@ -1,0 +1,41 @@
+name: Compatibility
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check translations, disc and update profiles, Android recipes and defaults
+        run: |
+          python -m unittest discover -s tests -p test_compatibility.py -v
+          python -m unittest discover -s tests -p test_disc_profiles.py -v
+          python -m unittest discover -s tests -p test_renderer_profiles.py -v
+          python -m unittest discover -s tests -p test_narrator.py -v
+          python tools/document-optimizations.py --check
+  windows-plans:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test Release compiler plans, explicit overrides and research builds
+        shell: pwsh
+        run: |
+          python -m venv --without-pip toolenv
+          if ($LASTEXITCODE) { throw 'Cannot prepare profile test' }
+          # Isolate the intentional non-zero Python exit in the rejection test.
+          pwsh -NoProfile -File ./tests/build-profile-test.ps1

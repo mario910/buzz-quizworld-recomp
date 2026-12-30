@@ -432,6 +432,18 @@
             <source>Wpisz kraj lub miasto.</source>
             <translation>Introduce un país o una ciudad.</translation>
         </message>
+        <message>
+            <source>Eksport do buzzpack nie obsługuje rund klasycznych, kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
+            <translation>La exportación a buzzpack no admite rondas clásicas, varias respuestas correctas ni imágenes en las respuestas. Crea un paquete .edat en Studio.</translation>
+        </message>
+        <message>
+            <source>Runda „Przegrany odpada” wymaga obrazu z parą zdjęć.</source>
+            <translation>«Mayor o menor» requiere una imagen con dos fotos.</translation>
+        </message>
+        <message>
+            <source>Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.</source>
+            <translation>Orden o respuesta no válidos para una ronda clásica.</translation>
+        </message>
     </context>
     <context>
         <name>Languages</name>
@@ -2238,6 +2250,30 @@ Cada nombre de archivo termina con el ID de la pregunta entre corchetes. Graba o
             <source>Kategorie</source>
             <translation>Categorías</translation>
         </message>
+        <message>
+            <source>Automatycznie</source>
+            <translation>Automático</translation>
+        </message>
+        <message>
+            <source>Fakt czy fikcja – wybierz jedną odpowiedź</source>
+            <translation>Verdadero o falso – elige una respuesta</translation>
+        </message>
+        <message>
+            <source>Przegrany odpada – A po lewej, B po prawej</source>
+            <translation>Mayor o menor – A a la izquierda, B a la derecha</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – ustaw poprawną kolejność</source>
+            <translation>Clasificación – establece el orden correcto</translation>
+        </message>
+        <message>
+            <source>Wysoko notowani – wpisz odpowiedzi w poprawnej kolejności.</source>
+            <translation>Clasificación – introduce las respuestas en el orden correcto.</translation>
+        </message>
+        <message>
+            <source>Wyjaśnienie po odpowiedzi</source>
+            <translation>Explicación tras responder</translation>
+        </message>
     </context>
     <context>
         <name>PackBuilder</name>
@@ -2771,6 +2807,10 @@ Cada nombre de archivo termina con el ID de la pregunta entre corchetes. Graba o
             <location filename="../src/pack_builder.cpp" />
             <source>Wybierz zapis kopii lub instalację paczki.</source>
             <translation>Elige guardar una copia o instalar el paquete.</translation>
+        </message>
+        <message>
+            <source>Plik PKG już istnieje. Wybierz inny numer lub najpierw przenieś plik.</source>
+            <translation>El archivo PKG ya existe. Elige otro número o mueve primero el archivo.</translation>
         </message>
     </context>
     <context>
@@ -4127,6 +4167,10 @@ Archivo creado: </translation>
         <message>
             <source>Uzupełnij lektora (OmniVoice)</source>
             <translation>Completar narración (OmniVoice)</translation>
+        </message>
+        <message>
+            <source>Anulowano</source>
+            <translation>Cancelado</translation>
         </message>
     </context>
     <context>
