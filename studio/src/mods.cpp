@@ -1,5 +1,6 @@
 #include <QUrl>
 #include "mods.h"
+#include "document.h"
 #include "mod_lua.h"
 #include "../../port/mod_resources.h"
 #include <QUuid>
@@ -38,7 +39,11 @@ const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstar
                                      {"Globetrotter", "buzzclassicglobetrotter.clu"},
                                      {"Rollover", "buzzclassicrollover.clu"},
                                      {"Virus", "buzzclassicvirus.clu"},
-                                     {"PicturePerfect", "buzzclassicpictureperfect.clu"}};
+                                     {"PicturePerfect", "buzzclassicpictureperfect.clu"},
+                                     {"TuneWarp", "buzzclassictunewarp.clu"},
+                                     {"WatchIt", "buzzclassicwatchit.clu"},
+                                     {"NameThatTune", "buzzclassicnamethattune.clu"},
+                                     {"NameThatArtist", "buzzclassicnamethatartist.clu"}};
 
 void require(bool ok, const QString &msg) {
     if (!ok)
@@ -197,8 +202,12 @@ struct Mod {
                 require(zip->entries.value("discs.bc1").size == discs.size() * 131072, "invalid disc atlas");
             if (id == expansion) {
                 names.sort();
-                require(names == scripts.keys() && zip->entries.value("discs.bc1").size == 9 * 131072 &&
-                        zip->entries.value("scene.txt").size > 0 && discs.size() == 9 &&
+                auto legacy = scripts.keys();
+                legacy.removeIf([](const QString &type) { return isMusicRound(type); });
+                auto sortedDiscs = discs;
+                sortedDiscs.sort();
+                require((names == legacy || names == scripts.keys()) && sortedDiscs == names &&
+                        zip->entries.value("scene.txt").size > 0 &&
                         zip->entries.value("effects.bin").size > 0 &&
                         zip->entries.contains("clips.tsv") == zip->entries.contains("rounds.adpcm"),
                         "incomplete Classic Rounds");
@@ -392,6 +401,10 @@ QString owner(const QString &key) {
     if (leaf == "BCL-MX_GT.sdi" || leaf == "BCL-BL_GT.rsf") return "Globetrotter";
     if (leaf == "BCL-MX_RO.sdi" || leaf == "BCL-BL_RO.rsf") return "Rollover";
     if (leaf == "BCL-MX_VI.sdi" || leaf == "BCL-BL_VI.rsf") return "Virus";
+    if (leaf == "BCL-MX_TW.sdi") return "TuneWarp";
+    if (leaf == "BCL-MX_WI.sdi") return "WatchIt";
+    if (leaf == "BCL-MX_NT.sdi") return "NameThatTune";
+    if (leaf == "BCL-MX_NA.sdi") return "NameThatArtist";
     if (leaf == "BCL-MX_PP.sdi" || leaf == "BCL-BL_PP.rsf") return "PicturePerfect";
     if (leaf.startsWith("BCL-"))
         return leaf.contains("_TR.") ? "TopRank" : leaf.contains("_FOF.") ? "FactOrFiction" : "HigherLower";

@@ -1127,7 +1127,8 @@ QWidget *MainWindow::buildEditor() {
     roundCombo->setObjectName("questionRound");
     roundCombo->addItem(T("Automatycznie"), QString());
     for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower",
-                             "Globetrotter", "Rollover", "Virus", "PicturePerfect"})
+                             "Globetrotter", "Rollover", "Virus", "PicturePerfect",
+                             "TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"})
         roundCombo->addItem(studio::pack::classicTitle(type, i18n.language()), QString(type));
     connect(roundCombo, &QComboBox::activated, this, [this](int i) {
         commitEdits();
@@ -1664,7 +1665,7 @@ void MainWindow::refreshSelection() {
     const auto kind = q["round_type"].toString();
     roundCombo->setCurrentIndex(std::max(0, roundCombo->findData(kind)));
     const bool choice = kind == "Globetrotter" || kind == "Rollover";
-    const bool reveal = kind == "Virus" || kind == "PicturePerfect";
+    const bool reveal = kind == "Virus" || kind == "PicturePerfect" || studio::isMusicRound(kind);
     factExplanation->setVisible(fact || choice);
     factExplanation->setPlaceholderText(fact ? T("Wyjaśnienie po odpowiedzi") :
         kind == "Globetrotter" ? T("Kraj lub miasto") : T("Kategoria"));
@@ -4522,8 +4523,15 @@ void MainWindow::openExportDialog() {
     auto *ffmpeg = pathRow(advancedCol, P("Silnik mediów (FFmpeg)"), "buildFfmpeg",
                            browseFile(P("Wybierz FFmpeg"), {}));
     ffmpeg->setText(values["ffmpeg"].toString());
-    const auto needs = studio.mediaNeeds();
+    const auto needs = studio.mediaNeeds(studio.packLanguage());
     const auto modes = needs["rounds"].toStringList();
+    const int candidates = needs["warpCandidates"].toInt();
+    auto *warp = new QCheckBox(T("Dodaj też pytania muzyczne do rundy „%1” (%2)")
+                                   .arg(studio::pack::classicTitle("TuneWarp", i18n.language())).arg(candidates));
+    warp->setObjectName("buildAddTuneWarp");
+    warp->setVisible(candidates > 0);
+    warp->setChecked(candidates > 0 && reviewOptions.value("addTuneWarp").toBool());
+    col->insertWidget(col->indexOf(advanced), warp);
     const auto lang = studio.packLanguage();
     const bool hasTv = modes.contains("AllThatApply") || modes.contains("PointStealer");
     const bool hasClassic = std::any_of(modes.cbegin(), modes.cend(), [](const QString &type) {
@@ -4868,7 +4876,8 @@ void MainWindow::openExportDialog() {
     connect(title, &QComboBox::currentTextChanged, dialog, refreshAutomaticNumber);
     const auto updatePkg = [=] {
         nativePkg->setVisible(savePkg->isChecked());
-        pkgNote->setVisible(savePkg->isChecked() && (!modes.isEmpty() || !addons->text().trimmed().isEmpty()));
+        warp->setEnabled(candidates > 0 && !nativeOnly());
+        pkgNote->setVisible(savePkg->isChecked() && (!modes.isEmpty() || warp->isChecked() || !addons->text().trimmed().isEmpty()));
         pkgNote->setText(nativePkg->isChecked()
             ? T("Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.")
             : T("PKG może wymagać modów niedostępnych na PS3 i w RPCS3."));
@@ -4882,6 +4891,7 @@ void MainWindow::openExportDialog() {
         refreshInstallWarning();
         validate();
     };
+    connect(warp, &QCheckBox::toggled, dialog, updatePkg);
     connect(nativePkg, &QCheckBox::toggled, dialog, updateDestinations);
     connect(addons, &QLineEdit::textChanged, dialog, updatePkg);
     connect(saveCopy, &QCheckBox::toggled, dialog, updateDestinations);
@@ -4895,6 +4905,7 @@ void MainWindow::openExportDialog() {
                            {"categoryBase", base->value()},
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
+                           {"addTuneWarp", warp->isEnabled() && warp->isChecked()},
                            {"splitMods", splitMods->isChecked()}, {"classicSource", classicPath->text()},
                            {"voiceDevice", deviceButton->property("device")}, {"hostLines", dialog->property("hostLines")}, {"narrateMissing", questions->isChecked()},
                            {"mediaSetup", mediaToggle->isChecked()}, {"addons", addons->text()},

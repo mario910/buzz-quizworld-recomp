@@ -72,6 +72,121 @@ def sections(lua):
 
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
+    def test_result_commentary_varies_without_changing_the_shuffle_or_claiming_false_wins(self):
+        commentary = source[source.index("local function resultCommentator"):source.index("local function traceScore")]
+        for mode in ("WatchIt", "TuneWarp", "NameThatArtist", "NameThatTune", "Globetrotter", "TopRank"):
+            with self.subTest(mode=mode):
+                lua = LuaRuntime()
+                lua.globals().mode = mode
+                lua.execute("""
+                    locale="pl"
+                    events={}
+                    math.random=function() error("changed the game RNG") end
+                    function IncludeScript(path, lang, event)
+                      assert(path=="@buzz-port/reaction" and lang=="pl")
+                      events[#events+1]=event
+                    end
+                """ + commentary + """
+                    for i=1,6 do react('good') end
+                    assert(#events==4)
+                    for i=2,4 do assert(events[i]~=events[i-1]) end
+                    if mode~="TopRank" then
+                      local heard={}
+                      for _,event in ipairs(events) do heard[event]=true end
+                      assert(heard.right and heard.correct and heard.points and heard.good)
+                    end
+                    react('perfect')
+                    react('perfect')
+                    react('miss')
+                    react('miss')
+                    react('rival')
+                    assert(events[9]=='rival')
+                    if mode=="TopRank" then
+                      assert(events[5]=='perfect' and events[6]=='perfect')
+                      assert(events[7]=='miss' and events[8]=='miss')
+                    else
+                      assert(events[5]~=events[6] and events[7]~=events[8])
+                    end
+                """)
+
+    def test_card_history_spans_native_and_custom_decks(self):
+        cards = (Path(__file__).resolve().parents[1] /
+                 "mods/classic-rounds/scripts/shared/cards.lua").read_text(encoding="utf-8")
+        LuaRuntime().execute("""
+            local deck, sourceDeck = {}, {{history='a'},{history='b'},{history='c'}}
+            local plays = {a=1,b=1}
+            BuzzNoRepeat = {
+                plays=function(id) return plays[id] or 0 end,
+                pick=function(id) plays[id]=(plays[id] or 0)+1 end
+            }
+        """ + cards + """
+            loadDeck()
+            assert(#deck==1 and takeCard(1).history=='c')
+            loadDeck()
+            assert(#deck==3)
+            takeCard();takeCard();takeCard()
+            assert(plays.a==2 and plays.b==2 and plays.c==2)
+            BuzzNoRepeat=nil
+            loadDeck()
+            assert(#deck==3 and takeCard(1))
+        """)
+
+    def test_music_cards_score_all_seats_and_finish_grouped_video_before_answers(self):
+        script = (Path(__file__).resolve().parents[1] /
+                  "mods/classic-rounds/scripts/rounds/music.lua").read_text(encoding="utf-8")
+        for mode in ("TuneWarp", "NameThatArtist", "NameThatTune", "WatchIt"):
+            for count in (2, 4, 8):
+                with self.subTest(mode=mode, count=count):
+                    lua = LuaRuntime()
+                    lua.globals().mode = mode
+                    lua.globals().count = count
+                    lua.execute("""
+                        local function noop() end
+                        loadDeck,react=noop,noop
+                        function takeCard(index) return table.remove(deck,index) end
+                        BuzzerSounds={SetToNoButtons=noop}
+                        CameraAngles={SetAssetCameras=noop,
+                          AnimateNonAssetCamerasForRoundThatDoesNotHaveAssets=noop}
+                        local playing,clips,turns=false,"",0
+                        Video={IsStreamErrored=noop,IsStreamDisplaying=function() return true end,
+                               IsStreamPlaying=function() return false end}
+                        GetTimeNow=noop
+                        function startCardMedia(q)
+                          assert(not playing)
+                          clips=clips..q[9]
+                          playing=true
+                          return function() playing=false end
+                        end
+                        function roster()
+                          local ids={}
+                          for i=1,count do ids[i]=i end
+                          return ids
+                        end
+                        function playCard(q,ids,_,seconds)
+                          assert(not playing and seconds==15 and #ids==count)
+                          turns=turns+1
+                          if mode=="WatchIt" then
+                            assert(not q[9] and q[1]==({1,3,2})[turns])
+                          else assert(q[10]=="song") end
+                          local answers={}
+                          for i=1,count do answers[i]=i%2 end
+                          return nil,answers,1
+                        end
+                        function settle(scores)
+                          for i=1,count do assert(scores[i]==(i%2)*200) end
+                        end
+                        deck={}
+                        for i=1,3 do
+                          local q={i}
+                          if mode=="WatchIt" then q[9]=i==2 and "B" or "A" else q[10]="song" end
+                          deck[i]=q
+                        end
+                    """ + script + """
+                        assert(musicRound)
+                        for i=1,3 do musicTurn() end
+                        assert(turns==3 and clips==(mode=="WatchIt" and "AB" or ""))
+                    """)
+
     def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
         source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
         chunk = re.search(r'rounds_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
@@ -989,7 +1104,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             lua = LuaRuntime(unpack_returned_tuples=True)
             env = lua.globals()
             env.pack, env.kind = pack, kind
-            env.BuzzRouteTypes = lua.table_from(["AllThatApply","PointStealer","TopRank","FactOrFiction","HigherLower"])
+            env.BuzzRouteTypes = lua.table_from(["AllThatApply","PointStealer","TopRank","FactOrFiction","HigherLower","NameThatTune"])
 
             def include(name, *args):
                 if name == '@buzz-port/remember-round':
@@ -999,7 +1114,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                 else:
                     self.assertEqual(name, 'Generated/BuzzRoutes0150')
                     lua.execute("lookups=lookups+1; BuzzPackRoundFiles={['pack0150/subject']="
-                                "{AllThatApply='multi',PointStealer='pics',TopRank='t',FactOrFiction='f',HigherLower='h'}}")
+                                "{AllThatApply='multi',PointStealer='pics',TopRank='t',FactOrFiction='f',HigherLower='h',NameThatTune='subject'}}")
 
             env.IncludeScript = include
             lua.execute("""
@@ -1031,6 +1146,9 @@ class RoundFileRoutingTest(unittest.TestCase):
             self.assertEqual(loading.GetNextRoundPackageInfo(1), (file, 'PACK0150'))
             unloading = state('PACK0150', 'PointBuilder')
             self.assertEqual(unloading.GetCurrentRoundPackageInfo(1), (file, 'PACK0150'))
+        shared = state('PACK0150', 'NameThatTune')
+        self.assertEqual(shared.GetNextRoundPackageInfo(1), ('subject', 'PACK0150'))
+        self.assertEqual(remembered['pack0150/subject'], 'NameThatTune')
         stock = state('PACK0100', 'PointBuilder')
         self.assertEqual(stock.GetNextRoundPackageInfo(1), ('subject', 'PACK0100'))
         self.assertEqual(stock.lookups, 0)

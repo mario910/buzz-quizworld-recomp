@@ -12,7 +12,7 @@ QByteArray encodeSpeech(const QString &source, const QString &ffmpeg, double gai
                         const std::atomic_bool *cancel);
 QByteArray encodeAtracPcm(const QByteArray &pcm, const std::atomic_bool *cancel = nullptr);
 QByteArray encodeStreamedMusicPcm(const QByteArray &pcm, const std::atomic_bool *cancel = nullptr);
-QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::atomic_bool *cancel);
+QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::atomic_bool *cancel, bool warp = false);
 QByteArray silentSpeech();
 QByteArray unwrapWem(const QByteArray &bytes);
 QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QByteArray &model,

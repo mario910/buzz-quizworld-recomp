@@ -168,7 +168,8 @@ int main(){
         auto& library=buzz_mods::catalog[id];
         library.active=library.library=library.legacyDefault=true;
         library.discs={"TopRank","FactOrFiction","HigherLower","AllThatApply","PointStealer",
-                       "Globetrotter","Rollover","Virus","PicturePerfect"};
+                       "Globetrotter","Rollover","Virus","PicturePerfect",
+                       "TuneWarp","WatchIt","NameThatTune","NameThatArtist"};
         library.pinned={"buzzpointstealerroundstart.clu","buzzclassictoprank.clu","buzzclassicfactorfiction.clu",
                         "buzzclassichigherlower.clu","buzzallthatapplyroundstart.clu","bcl-mx_tr.sdi",
                         "bcl-bl_wso.rsf","bcl-mx_fof.sdi","bqc-mx_music_ata.sdi","bqc-mx_default_ps.sdi",
@@ -204,7 +205,8 @@ int main(){
     }
     const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind, unsigned slots=8){
         const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer",
-                            "TopRank","FactOrFiction","HigherLower","Globetrotter","Rollover","Virus","PicturePerfect"};
+                            "TopRank","FactOrFiction","HigherLower","Globetrotter","Rollover","Virus","PicturePerfect",
+                            "TuneWarp","WatchIt","NameThatTune","NameThatArtist"};
         unsigned count=operation==Target::remember?4:slots;
         const uint32_t base=L+0x80;
         write32(L+12,base);write32(L+8,base+count*8);
@@ -228,9 +230,10 @@ int main(){
     route(0x40000,Target::remember,"pack0150/q","HigherLower");
     assert(route(0x50000,Target::recall,"pack0150/q","")==8);
     unsigned slot=9;
-    for(const char* type:{"Globetrotter","Rollover","Virus","PicturePerfect"}){
+    for(const char* type:{"Globetrotter","Rollover","Virus","PicturePerfect",
+                          "TuneWarp","WatchIt","NameThatTune","NameThatArtist"}){
         route(0x40000,Target::remember,"pack0150/q",type);
-        assert(route(0x50000,Target::recall,"pack0150/q","",12)==slot);
+        assert(route(0x50000,Target::recall,"pack0150/q","",16)==slot);
         ++slot;
     }
     // The internal mount ID is assigned by the game, NOT the DLC number.
@@ -317,7 +320,16 @@ int main(){
     assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0x3f800000);
     assert(message("@buzz/reset")==Target::consumed);
     assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0);
+    write32(0x20008,0x34000);write32(0x2000c,4);
+    write32(0x3400c,20);memcpy(vm_base+0x34010,"60103000016010300002",20);
+    assert(message("@buzz/pool/p103_music/1",2)==Target::consumed);
+    assert(message("@buzz/minimum/p103_music/1",2)==Target::two_results);
+    assert(vm_read32(0x20000)==0 && vm_read32(0x20008)==0x40000000);
+    assert(message("@buzz/pick/6010300002")==Target::one_result);
+    assert(message("@buzz/minimum/p103_music/1",2)==Target::two_results);
+    assert(vm_read32(0x20000)==0x3f800000);
     assert(message("@buzz/start/p104PackGame4p")==Target::consumed);
+    assert(message("@buzz/plays/6010300001")==Target::one_result && vm_read32(0x20000)==0);
     assert(message("@buzz/round/1/fastestfingerfirst",2)==Target::two_results);
     assert(vm_read32(0x20000)==0&&vm_read32(0x20008)==0);
     // Both plans have the same first round, with opposite reveal settings.

@@ -27,6 +27,41 @@ class DocumentTest final : public QObject {
         return studio::parseJson(QJsonDocument(QJsonObject{{"questions", QJsonArray{q}}}).toJson());
     }
   private slots:
+    void musicImportUsesBothThePromptAndTheMedium() {
+        auto q = studio::newQuestion();
+        q.answers = {"A", "B", "C", "D"};
+        q.text = "Jaki tytuł nosi ten utwór?";
+        q.detectMusicRound();
+        QVERIFY(q.classicRound().isEmpty());
+        q.music = "song.wav";
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("NameThatTune"));
+        QVERIFY(q.canAddTuneWarp());
+        q.extra.remove("round_type");
+        q.text = "What’s the title of this pop hit?";
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("NameThatTune"));
+        q.extra.remove("round_type");
+        q.text = "Who wrote this song?";
+        q.detectMusicRound();
+        QVERIFY(q.classicRound().isEmpty());
+        QVERIFY(q.canAddTuneWarp());
+        q.extra["source_round"] = "NameThatBand_Hard";
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("NameThatArtist"));
+        q.extra.remove("round_type");
+        q.extra["source_round"] = "VideoStars";
+        q.detectMusicRound();
+        QVERIFY(q.classicRound().isEmpty());
+        q.video = "clip.mp4";
+        QVERIFY(!q.canAddTuneWarp());
+        q.music.clear();
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("WatchIt"));
+        q.extra["round_type"] = "TopRank";
+        q.detectMusicRound(true);
+        QCOMPARE(q.classicRound(), QString("TopRank"));
+    }
     void myBuzzXml() {
         QTemporaryDir tmp;
         QFile file(tmp.filePath("MyQuiz.XML"));

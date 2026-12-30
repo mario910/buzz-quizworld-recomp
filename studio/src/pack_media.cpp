@@ -546,7 +546,7 @@ QByteArray quizTvMovie(const QByteArray &film, const QByteArray &audio, const QB
 }
 namespace {
 QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain, bool music,
-                       const std::atomic_bool *cancel) {
+                       const std::atomic_bool *cancel, bool warp = false) {
     checkCancelled(cancel);
     const auto validate = [music](const QByteArray &bytes) {
         if (!music)
@@ -559,7 +559,8 @@ QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain
         fail(original.errorString());
     const bool rsf = source.endsWith(".rsf", Qt::CaseInsensitive);
     const bool legacySpeech = rsf && !music && isLegacyRsfSpeech(original.peek(3));
-    if ((rsf && !legacySpeech) || (music && original.peek(1) == QByteArray(1, '\6'))) {
+    const bool wrapped = (rsf && !legacySpeech) || (music && original.peek(1) == QByteArray(1, '\6'));
+    if (wrapped && !warp) {
         if (music && original.size() > maxMusicBytes)
             validate({});
         const auto bytes = readFile(source);
@@ -569,6 +570,7 @@ QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain
     if (original.size() > 512 * 1024 * 1024)
         fail(QCoreApplication::translate("PackBuilder", "Plik mediów przekracza 512 MB."));
     QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (warp) hash.addData("tune-warp-v1:");
     hash.addData(music ? "studio-streamed-atrac-v1:" : "studio-atrac-v1:");
     hash.addData(QByteArray::number(gain, 'g', 12));
     while (!original.atEnd()) {
@@ -594,9 +596,9 @@ QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain
     const auto path = temp.filePath("audio.pcm");
     auto inputPath = source;
     const bool wem = source.endsWith(".wem", Qt::CaseInsensitive);
-    if (legacySpeech || wem) {
+    if (legacySpeech || wem || (warp && wrapped)) {
         inputPath = temp.filePath(wem ? "voice.at9" : "voice.wav");
-        const auto bytes = previewAudioWave(source);
+        const auto bytes = warp && wrapped ? rsfWave(readFile(source)) : previewAudioWave(source);
         QFile input(inputPath);
         if (!input.open(QIODevice::WriteOnly) || input.write(bytes) != bytes.size())
             throw MediaEnvironmentError(input.errorString());
@@ -606,7 +608,9 @@ QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain
     const qint64 pcmBytes = 48000ll * channels * 2 * 600;
     runMedia(ffmpeg,
              {"-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file,pipe", "-i", inputPath, "-ac",
-              QString::number(channels), "-ar", "48000", "-af", QString("volume=%1dB").arg(gain, 0, 'g', 12),
+              QString::number(channels), "-ar", "48000", "-af",
+              warp ? QStringLiteral("aresample=48000,asetrate=57600,aresample=48000,atempo=0.833333,vibrato=f=4:d=0.8,tremolo=f=6:d=0.4")
+                   : QString("volume=%1dB").arg(gain, 0, 'g', 12),
               "-f", "s16le", path},
              cancel, path, pcmBytes);
     QFile pcm(path);
@@ -627,8 +631,8 @@ QByteArray encodeAudio(const QString &source, const QString &ffmpeg, double gain
 QByteArray encodeSpeech(const QString &source, const QString &ffmpeg, double gain, const std::atomic_bool *cancel) {
     return encodeAudio(source, ffmpeg, gain, false, cancel);
 }
-QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::atomic_bool *cancel) {
-    return encodeAudio(source, ffmpeg, 0, true, cancel);
+QByteArray encodeMusic(const QString &source, const QString &ffmpeg, const std::atomic_bool *cancel, bool warp) {
+    return encodeAudio(source, ffmpeg, 0, true, cancel, warp);
 }
 QByteArray pictureSheet(const QByteArray &templateBytes, const QStringList &images, const QString &ffmpeg,
                         const std::atomic_bool *cancel, QHash<QString, QString> *invalidImages, int firstComparison) {

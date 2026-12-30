@@ -187,8 +187,9 @@ by default. Studio installs this [official mod](docs/mods.md#classic-rounds)
 automatically when installing a compatible pack if the mod is missing.
 The expansion includes **Top Rank**, **Fact or
 Fiction**, **Higher Lower**, **All That Apply**, **Point Stealer**,
-**Globetrotter**, **Rollover**, **Virus** and **Picture Perfect**.
-All nine support **2–4** and **5–8** local players. Rebuild older mixed
+**Globetrotter**, **Rollover**, **Virus**, **Picture Perfect**, **Tune Warp**,
+**Watch It**, **Name That Tune** and **Name That Artist**.
+All thirteen support **2–4** and **5–8** local players. Rebuild older mixed
 packs in Question Studio, then select the pack by name. The second option
 requires two buzzer receivers (set the input configuration to eight players).
 You can write your own questions without owning another Buzz! game.
@@ -203,9 +204,9 @@ from your own Mega Quiz PS2 disc image.
 [Authoring guide](docs/question-studio.md#classic-rounds) ·
 [Question formats](docs/question-format.md)
 
-Each round has a localized disc intro. The default build includes 234
-announcements and 416 in-game reactions across 26 language variants
-(about 20 MB). The host reacts to events such as a successful steal,
+Each round has a localized disc intro. The default build includes 338
+announcements and 546 in-game reactions across 26 language variants
+(about 24 MB). The host reacts to events such as a successful steal,
 a growing jackpot or a solved picture. Repeated lines have a cooldown.
 All variants feature the same original presenter created with ElevenLabs
 Voice Design and Eleven v4. Playback follows the question language and

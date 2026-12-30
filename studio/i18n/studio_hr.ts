@@ -805,6 +805,10 @@
             <translation>Projekt već sadrži runde koje zahtijevaju dodatak. Odabir vrijedi samo za uvezena pitanja.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Koristi glazbena pitanja i u rundi „%1” (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Zadrži runde dodatka</translation>
         </message>
@@ -2238,8 +2242,8 @@ Svaki naziv datoteke završava ID-om pitanja u uglatim zagradama. Snimite ili ur
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Za finale dodajte u kategoriju %1 pitanja s jednim točnim odgovorom bez slika, videozapisa ili glazbe.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Za finale u kategoriji %1 dodajte obična tekstualna ili glazbena pitanja s jednim točnim odgovorom.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

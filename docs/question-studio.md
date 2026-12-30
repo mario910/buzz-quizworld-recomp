@@ -342,10 +342,24 @@ them.
 Use **Also in → + Category** to list a question under additional subjects
 or subcategories. The editor keeps one question across translations. Each
 pack copy shares its speech ID, including for questions without narration.
-The game tracks these IDs across rounds and retries a repeated draw up to
-12 times, accepting replacements of the same media type. A round can still
-repeat a question when its available pool is small, even if the pack has
-unused questions elsewhere.
+Rebuild older packs and update both the recomp and Classic Rounds to share
+question history across local rounds, including the opening and finale.
+An automatically generated Tune Warp version shares its original card’s
+identity. Different questions about the same song remain separate.
+
+The game prefers the least played cards in the current subject, round and
+media pool. When all eligible cards have appeared, another pass can begin.
+A new game clears the history. Native rounds keep the media type already
+prepared by Quiz World. If the native picker keeps returning used cards
+(for example, due to a difficulty filter), retries are bounded so play can
+continue. Network and ordered online quizzes keep their original sequence.
+
+Quiz World can return an empty prompt when a small bank runs out of native
+question slots. For short native banks, Studio adds complete passes until
+the EDAT has at least 64 slots, subject to the pack’s ID limits. The game
+can pick each music reference separately while the references share the
+same recording. The matching `.slots` file holds the original card count. Studio reads each question once on reimport.
+Native PS3/RPCS3 exports do not contain this extension.
 
 Build an `.edat` pack in Studio to keep additional categories. The legacy
 buzzpack JSON export rejects questions with extra assignments. Each distinct
@@ -375,7 +389,7 @@ include these settings. No additional launcher or mod installation is needed.
 After selecting a custom pack in the game, choose **2–4** or **5–8** players.
 The second option requires two connected buzzer receivers.
 
-Studio adds the nine Classic Rounds modes automatically to both multiplayer
+Studio adds the thirteen Classic Rounds modes automatically to both multiplayer
 designs based on the question formats in each subject. Rebuild older mixed
 packs to add the selector. With five to eight players, Point Stealer and Virus
 use the coloured answer bars to select a rival. When more than four rivals
@@ -674,7 +688,7 @@ questions gain “both” and “neither” options. Other special rounds retain
 ordinary question and its media without the special gameplay. Review the
 import report for skipped questions, including incomplete picture sets.
 
-The [Classic Rounds mod](mods.md#classic-rounds) supplies the nine scripts
+The [Classic Rounds mod](mods.md#classic-rounds) supplies the thirteen scripts
 and their presentation. Install or update it in **Mods**. Installing a pack
 that needs it also installs a missing copy from Studio’s resources. Enable a
 disabled copy manually. Rebuild older packs so they hide when the mod is off.
@@ -691,6 +705,70 @@ Lower, use one landscape image with two equal halves. Put A on the left
 (blue) and B on the right (orange). The game translates the default A/B
 labels into directions and keeps custom labels. Rebuild older packs in
 Studio to add the coloured borders. Studio leaves the source image intact.
+
+### Music and video rounds
+
+Use Classic Rounds 1.4.0 or later. Import a local Ultimate Music Quiz PS3
+disc with media extraction enabled and keep the original round types. Studio
+recognizes the four dedicated question files and looks for shared media in
+the international archive. For a custom project, select a round and supply
+four answers with one correct choice. You can build a music-only pack for
+the recomp, including the opening round and Final Countdown.
+
+* **Tune Warp** accepts a music clip. Studio changes its pitch and applies
+  vibrato and tremolo during export. The source file stays unchanged.
+* **Name That Tune** and **Name That Artist** use the clean recording.
+  Enter song titles or performers as the answer choices.
+* **Watch It** plays a video before the questions. Attach the same video
+  file to several questions in one subject to group them. The game uses
+  up to six questions per round. Use at least six per clip to keep the
+  entire round on one video. The answer clock starts after playback.
+
+A correct answer earns 200 points. All active contestants can answer.
+The pack contains the question media. The mod supplies the introductions
+and host reactions. For PS3 or RPCS3, convert to standard questions at
+export. Standard mode plays each question's media separately and does
+not apply the pitch effect to original source audio.
+
+### Music from earlier games
+
+Choose **Keep mod rounds** during game import. The Pop Quiz on PS2 has
+dedicated Name That Band, Name That Tune and Video Stars tables, including
+the hard variants. These map to Name That Artist, Name That Tune and Watch
+It. The PSP edition of Ultimate Music Quiz supplies video questions too.
+In the automatic multiplayer plan, Watch It opens the game when every
+subject has clips for it. Point Builder moves into its former slot.
+Each music round defaults to at most six questions, capped by the smallest
+nonempty deck for that round across subjects to avoid repeats.
+Use the media recovery button after import to read missing clips from
+your own source. A source reference alone cannot be played in an EDAT.
+
+The Music Quiz and other mixed PS2, PSP and PS3 banks also contain questions
+about dates, albums and film dialogue. Studio checks the task as well as the
+media. Recognized title and performer prompts with an audio clip get their
+respective rounds. Ambiguous wording stays in the original format. Review the
+round selector before export, especially for localized and custom packs.
+
+To add Tune Warp to an existing project, open the pack builder and select
+**Also use music questions in Tune Warp** (CLI option `--add-tune-warp`).
+The count includes ordinary music questions and title or artist questions
+with four choices and one correct answer. Pictures, videos and existing
+Tune Warp entries are excluded. Check which clips you include, as older
+games can also store spoken samples in music slots. Studio builds extra
+cards with processed audio while keeping the clean originals. The project
+does not change. Native PS3/RPCS3 output ignores this option, including
+when exporting an EDAT and a native PKG together.
+
+For a music-only quiz, import the recordings with the questions and build
+the EDAT. There is no need to add text questions or change the round plan.
+Studio uses ordinary music questions first. If a subject has no ordinary
+questions, the native rounds share the larger of its Name That Tune and
+Name That Artist banks (titles win ties). With only Tune Warp available,
+they use the distorted clips. Sharing a bank adds no copies to the project
+or the pack. Include enough tracks to avoid repeats in short banks.
+
+Watch It videos alone cannot supply the finale. These instructions apply
+to the recomp. The original PS3/RPCS3 game controls its own media rules.
 
 ### Globetrotter, Rollover, Virus and Picture Perfect
 
@@ -732,8 +810,8 @@ If Quiz TV answer images were not decoded at import time or are missing on disk,
 use the bulk media recovery action with the original source available. It fills
 only missing answer slots and preserves any pictures you replaced yourself.
 
-Keep ordinary single-correct text questions in each subject too: the opening
-round and the finale need them. To play these rounds, rebuild the pack in
+Include ordinary single-correct text or music questions in each subject
+for the opening round and the finale. To play these rounds, rebuild the pack in
 Question Studio and install it in a matching recomp build. In
 **Play a game → Quiz Pack game**, select your pack
 by name (not **Play all packs**) and choose **2–4** or **5–8**. Point
@@ -770,8 +848,8 @@ original films, music and host lines to a .buzzmod file and mixes narration with
 music for playback. The pack requests the Quiz TV
 theme music and plays the subject's intro film through Quiz World's movie player.
 If the stream fails or times out, the script requests the standard introduction.
-For a mixed pack, include ordinary questions with one correct answer and
-no pictures, movies or music in every subject for Final Countdown.
+For a mixed pack, include ordinary text or music questions with one correct
+answer in every subject for Final Countdown.
 Use a matching recomp build for the DLC media lookup. Keep packs containing
 retail recordings local.
 
@@ -783,7 +861,7 @@ is still available. Open **Build pack → Voices and media** from the summary,
 or **Intros, music and question voices** below the editor.
 
 - **Built-in round announcements** plays the synthetic male voice bundled
-  with the port during each of the nine built-in round bumpers. The question
+  with the port during each of the thirteen built-in round bumpers. The question
   language selects the voice. British English uses the English set.
   Rebuild older packs to store the exact locale. For packs without a locale,
   the port matches the translated title, falls back to the base language for

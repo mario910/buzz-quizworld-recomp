@@ -805,6 +805,10 @@
             <translation>Il progetto contiene già round che richiedono una mod. La scelta vale solo per le domande importate.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Usa le domande musicali anche in «%1» (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Mantieni i round della mod</translation>
         </message>
@@ -2238,8 +2242,8 @@ Ogni nome di file termina con l’ID della domanda tra parentesi quadre. Registr
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Per la finale, aggiungi alla categoria %1 domande con una sola risposta corretta, senza immagini, video o musica.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Per la finale della categoria %1, aggiungi domande standard di testo o musica con una sola risposta corretta.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

@@ -2,6 +2,7 @@
 #include "buzz_import.h"
 #include "ps2_media.h"
 #include "psp_media.h"
+#include "source_movie.h"
 #include "media_tools.h"
 #include "pack_format.h"
 #include "ps3_source.h"
@@ -540,6 +541,12 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
                                                     .arg(pack, 4, 10, QLatin1Char('0')));
         const auto metadata = language + "/SCRIPTS/GENERATED/classic.json";
         QString classic;
+        if (ultimateMusic) {
+            static const QMap<QString, QString> musicTypes{
+                {"q_tunewarp", "TuneWarp"}, {"q_staytuned", "WatchIt"},
+                {"q_namethattune", "NameThatTune"}, {"q_namethatartist", "NameThatArtist"}};
+            classic = musicTypes.value(base.section('/', -1).toLower());
+        }
         QJsonObject explanations;
         if (archive.entries.contains(metadata)) {
             const auto prefix = base.section('/', -1).section('_', 0, 0);
@@ -551,6 +558,10 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
             if (prefix == stem + "r") classic = "Rollover";
             if (prefix == stem + "v") classic = "Virus";
             if (prefix == stem + "p") classic = "PicturePerfect";
+            if (prefix == stem + "tw") classic = "TuneWarp";
+            if (prefix == stem + "wi") classic = "WatchIt";
+            if (prefix == stem + "nt") classic = "NameThatTune";
+            if (prefix == stem + "na") classic = "NameThatArtist";
             if (classic == "FactOrFiction" || classic.isEmpty())
                 explanations = QJsonDocument::fromJson(archive.read(metadata)).object();
         }
@@ -588,7 +599,21 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
                 fail(QCoreApplication::translate("BuzzImport", "Niepoprawny numer tekstu QAK."));
             return text[n - 1];
         };
-        for (int i = 0; i < sections[1].second; ++i) {
+        // Studio banks can contain extra physical passes for the native
+        // picker. Only import those cards once. A repeated pass must reference
+        // exactly the same speech IDs as the original.
+        int logicalCount = sections[1].second;
+        if (version == 1003 && archive.entries.contains(base + ".slots")) {
+            const int count = archive.read(base + ".slots").toInt();
+            if (count > 0 && count < logicalCount && logicalCount % count == 0) {
+                const auto speech = [&](int i) { return dword(row(3, word(row(1, i) + 16))); };
+                bool repeated = true;
+                for (int i = count; repeated && i < logicalCount; ++i)
+                    repeated = speech(i) == speech(i % count);
+                if (repeated) logicalCount = count;
+            }
+        }
+        for (int i = 0; i < logicalCount; ++i) {
             const int p = row(1, i);
             const auto original = dword(p);
             const auto id = QString("buzz:%1:%2:%3").arg(quizTv ? 1002 : version).arg(pack).arg(original);
@@ -651,6 +676,8 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
                 q.extra["shared_rollover"] = true;
             if (!classic.isEmpty()) {
                 q.extra["round_type"] = classic;
+                if (classic == "TuneWarp" && archive.entries.contains(metadata))
+                    q.extra["warped_clip"] = true;
                 if (classic == "FactOrFiction")
                     q.extra["explanation"] = explanations.value(QString::number(original)).toString();
             }
@@ -732,6 +759,15 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
                     sourceCategoryPath << categories.value(q.categoryId, categoryName(q.categoryId));
             }
             q.extra["source_category_path"] = sourceCategoryPath;
+            // UMQ has media-only subjects. Keep them as subcategories of one
+            // music pack so they can share the text-only final countdown.
+            if (ultimateMusic) {
+                q.extra["source_section_key"] = "umq-music";
+                QJsonArray path{q.source};
+                for (const auto &part : sourceCategoryPath)
+                    path.append(part);
+                q.extra["source_pack_category_path"] = path;
+            }
             if (version == 1003 && pack == 100)
                 q.extra["source_uses_quiz_world_categories"] = true;
             if (quint8(b[p + 32])) {
@@ -817,6 +853,9 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
             }
             localized["source_rounds"] = QJsonArray{origin};
             q.translations[selected] = localized;
+            // Do not reinterpret deliberately ordinary questions in Studio exports.
+            if (!archive.entries.contains(metadata) && !base.section('/', -1).startsWith(QString("p%1").arg(pack)))
+                q.detectMusicRound();
             document.questions << q;
         }
     }
@@ -1173,6 +1212,27 @@ LoadResult importBuzzPacks(const QVector<BuzzPack> &packs, const QString &reques
         }
         if (out.document.questions.isEmpty())
             fail(QCoreApplication::translate("BuzzImport", "Paczka nie zawiera obsługiwanych pytań."));
+        // Watch It uses one clip for a set of questions. Resolve each stream
+        // once, keeping the source reference for manual recovery on failure.
+        if (extractSpeech && !narrationSample) {
+            QHash<QString, Ps2Media> clips;
+            const auto ffmpeg = configuredMediaFfmpeg();
+            for (auto &q : out.document.questions) {
+                if (q.classicRound() != "WatchIt" || !hasSourceQuestionMedia(q)) continue;
+                const auto key = sourceQuestionClipKey(q);
+                if (!clips.contains(key)) {
+                    const auto media = decodeSourceQuestionMedia(q, ffmpeg);
+                    if (!media.error.isEmpty() && clips.size() < 5) out.warnings << media.error;
+                    clips.insert(key, media);
+                }
+                const auto &media = clips[key];
+                if (media.video.isEmpty()) continue;
+                q.video = media.video;
+                auto localized = q.translations.value(q.language).toObject();
+                localized["video"] = q.video;
+                q.translations[q.language] = localized;
+            }
+        }
         if (tally.adapted)
             out.warnings << adaptedAnswersWarning(tally.adapted);
         if (!tally.unsupported.isEmpty()) {

@@ -805,6 +805,10 @@
             <translation>Projektissa on jo modia edellyttäviä kierroksia. Valinta koskee vain tuotavia kysymyksiä.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Käytä musiikkikysymyksiä myös kierroksella %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Säilytä modikierrokset</translation>
         </message>
@@ -2238,8 +2242,8 @@ Jokainen tiedostonimi päättyy kysymyksen tunnisteeseen hakasulkeissa. Äänit�
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Lisää luokkaan %1 finaalia varten kysymyksiä, joissa on yksi oikea vastaus eikä kuvia, videoita tai musiikkia.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Lisää luokan %1 finaaliin tavallisia teksti- tai musiikkikysymyksiä, joissa on yksi oikea vastaus.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

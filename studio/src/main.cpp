@@ -104,6 +104,7 @@ int main(int argc, char **argv) {
                                    500 + (request.number - 101) * 100)))
                             .toInt();
                     request.runtimeRoot = option("--runtime");
+                    request.addTuneWarp = args.contains("--add-tune-warp");
                     request.includeClassicMedia = args.contains("--classic-round-media");
                     request.introVoice = option("--intro-voice");
                     request.narrateMissing = args.contains("--narrate-missing");

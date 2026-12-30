@@ -139,7 +139,7 @@ struct Mapping {
     std::map<string, string> hashes;
     string rename(string name) const {
         for (const string &prefix :
-             {"BuzzRoundFix_p" + to_string(from) + "PackGame", "p" + to_string(from) + "_", "p" + to_string(from) + "PackGame",
+             {"@buzz/pool/p" + to_string(from) + "_", "BuzzRoundFix_p" + to_string(from) + "PackGame", "p" + to_string(from) + "_", "p" + to_string(from) + "PackGame",
               "PackTitlePk" + to_string(from) + "Pack", "PackDescPk" + to_string(from) + "Pack",
               "CAT_PK" + to_string(from) + "_"}) {
             if (name.starts_with(prefix))
@@ -149,6 +149,25 @@ struct Mapping {
     }
     string script(const string &data) {
         Chunk chunk(data);
+        // Studio registers each local history bank as IncludeScript(path,
+        // concatenated ten-digit speech IDs). Retarget only its LOADK pair,
+        // never other numeric strings or user text in the constant table.
+        std::set<unsigned> rewritten;
+        for (size_t i = 1; i < chunk.count; ++i) {
+            const auto arg = get(chunk.prefix, chunk.code + i * 4);
+            if ((arg & 0x3fff) != (1 | (2 << 6))) continue;
+            const auto path = get(chunk.prefix, chunk.code + (i - 1) * 4);
+            if ((path & 0x3fff) != (1 | (1 << 6))) continue;
+            const auto &key = chunk.constants.at(path >> 14);
+            if (key.front() != 4 || key.compare(5, 11, "@buzz/pool/")) continue;
+            if (!rewritten.insert(arg >> 14).second) continue;
+            auto &ids = chunk.constants.at(arg >> 14);
+            require(ids.front() == 4 && ids.size() >= 16 && (ids.size() - 6) % 10 == 0);
+            for (size_t j = 5; j + 10 < ids.size(); j += 10) {
+                require(ids.compare(j, 5, "6" + folder(from).substr(4)) == 0);
+                ids.replace(j, 5, "6" + folder(to).substr(4));
+            }
+        }
         for (auto &c : chunk.constants) {
             if (c.front() != 4)
                 continue;

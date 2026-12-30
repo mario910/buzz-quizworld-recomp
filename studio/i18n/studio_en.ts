@@ -948,6 +948,10 @@
             <translation>This project already contains rounds that require a mod. This choice only affects incoming questions.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Also use music questions in %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Keep mod rounds</translation>
         </message>
@@ -2561,8 +2565,8 @@ Each file name ends with the question ID in square brackets. Record or edit the 
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>For the final, add questions with one correct answer and no pictures, videos or music to category %1.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>For the final in category %1, add standard text or music questions with one correct answer.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

@@ -805,6 +805,10 @@
             <translation>Prosjektet inneholder allerede runder som krever en mod. Valget gjelder bare de importerte spørsmålene.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Bruk musikkspørsmål også i %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Behold modrunder</translation>
         </message>
@@ -2238,8 +2242,8 @@ Hvert filnavn slutter med spørsmålets ID i hakeparenteser. Spill inn eller red
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Legg til spørsmål med ett riktig svar uten bilder, video eller musikk i kategori %1 til finalen.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Legg til vanlige tekst- eller musikkspørsmål med ett riktig svar til finalen i kategori %1.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
