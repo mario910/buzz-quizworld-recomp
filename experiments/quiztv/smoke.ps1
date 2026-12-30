@@ -15,6 +15,10 @@ param(
     [switch]$Vulkan,
     [switch]$SplitPresent = $true,
     [switch]$BatchTransfers = $true,
+    [switch]$GeometryDriver = $true,
+    [switch]$LeanDma = $true,
+    [switch]$DeferFences,
+    [switch]$EarlySubmit = $true,
     [switch]$MixedGeometry = $true,
     [ValidateRange(0,2)][int]$Video = 1,
     [switch]$CheckEntries,
@@ -79,7 +83,12 @@ $settings = @{
     GCM_STRICT_PARK='1'
     GCM_FIFO_STOP_AT_FLIP='1'
 }
+$settings.QUIZTV_DRIVER = if ($GeometryDriver) { '1' } else { '0' }
+$settings.BUZZ_SPU_JOB_RETURN = $settings.QUIZTV_DRIVER
+if (!$LeanDma) { $settings.SPU_DMA_FULL='1' }
 if ($Vulkan) {
+    $settings.QUIZTV_DEFER_FENCES = if ($DeferFences) { '1' } else { '0' }
+    $settings.QUIZTV_EARLY_SUBMIT = if ($EarlySubmit) { '1' } else { '0' }
     if (!$Interactive) { $settings.PS3RECOMP_VK_PROFILE='1' }
     $settings.QUIZTV_BATCH_TRANSFERS = if ($BatchTransfers) { '1' } else { '0' }
     $settings.QUIZTV_PRESENT_THREAD = if ($SplitPresent) { '1' } else { '0' }

@@ -18,7 +18,9 @@ function(tv_runtime relative)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     file(READ "${source}" body)
     include("${CMAKE_CURRENT_LIST_DIR}/sync.cmake")
-    if(name STREQUAL "cellSpurs.c")
+    if(name STREQUAL "spu_channels.c")
+        include("${CMAKE_CURRENT_LIST_DIR}/completion.cmake")
+    elseif(name STREQUAL "cellSpurs.c")
         # Give the pool the real owner without turning on the incompatible
         # full native chain ABI. The primary EDGE image in Quiz TV is 34.
         tv_replace("vm_write64(jc_ea + 0x78, spurs_ea);"
@@ -29,8 +31,9 @@ function(tv_runtime relative)
         tv_replace("atoi(selected) != 41" "atoi(selected) != 34")
         tv_replace("list_image != 41" "list_image != 34")
     elseif(name STREQUAL "rsx_vulkan_backend.c")
-        # Reuse the SDK's split present and fence ownership rules. There is
-        # only one present command buffer, so retire it before the next begin.
+        include("${CMAKE_CURRENT_LIST_DIR}/fences.cmake")
+        # Reuse the SDK's split present and fence ownership rules. Join
+        # the previous window submission before starting another copy.
         tv_replace("static void vk_present_thread_drain(void);"
             "static void vk_present_thread_drain(void);
 static PTP_WORK tv_present_work;
@@ -58,13 +61,28 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
             if (tv_present_work) VK_LOG(\"Quiz TV split present enabled\\n\");
         }
         if (tv_present_work) {
-            vk_present_thread_drain();
             rsx_vulkan_backend_present_begin();
             SubmitThreadpoolWork(tv_present_work);
             return;
         }
     }
 #else")
+        # Resolve the scanout first. Submit the new batch before joining
+        # the previous window blit. The copy command buffer remains serial.
+        tv_replace("    vk_eng_obj* o = vk_eng_get(surface, VK_ENG_COLOR);
+    vk_mutex_lock(&s_vk.present_mu);
+    VkCommandBuffer cb = vk_present_record_begin();" [=[    vk_eng_obj* o = vk_eng_get(surface, VK_ENG_COLOR);
+    if (s_vk.present_split && tv_present_work) {
+        const char* early = getenv("QUIZTV_EARLY_SUBMIT");
+        if ((!early || strcmp(early, "0")) && s_batch.recording) {
+            if (vk_batch_flush_as(2)) return;
+            static int logged;
+            if (!logged) { logged=1; VK_LOG("Quiz TV early submission enabled\n"); }
+        }
+        vk_present_thread_drain();
+    }
+    vk_mutex_lock(&s_vk.present_mu);
+    VkCommandBuffer cb = vk_present_record_begin();]=])
         tv_replace("!s_title_dirty)" "!__atomic_load_n(&s_title_dirty,__ATOMIC_ACQUIRE))")
         tv_replace("s_title_dirty = 1;" "__atomic_store_n(&s_title_dirty,1,__ATOMIC_RELEASE);")
         tv_replace("if(s_title_dirty&&s_vk.window){SetWindowTextA(s_vk.window,s_title_text);s_title_dirty=0;}"
@@ -119,6 +137,7 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
         tv_replace("} VPFPEntry;" "} VPFPEntry;
 #include \"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/stencil.inc\"")
     elseif(name STREQUAL "spurs_job.c")
+        include("${CMAKE_CURRENT_LIST_DIR}/staging.cmake")
         # The SDK saves and restores MXCSR around the entire job, including
         # its HALT path. Reuse that scope for all five single-precision jobs.
         tv_replace("native_rtz = image_id == SPU_NATIVE_RTZ_IMAGE;"

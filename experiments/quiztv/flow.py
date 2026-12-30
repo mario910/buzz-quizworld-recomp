@@ -69,6 +69,15 @@ def fuse(source, job, original=None, vectorize=None):
                 group[member] = joined
     parts = [source[:matches[0].start()], '#pragma push_macro("return")\n#undef return']
 
+    if original is not None and job in (34, 39):
+        targets = [f"    [0x{x}/4] = {prefix}{x}," for x in sorted(blocks)]
+        parts.extend([f"#define TV_IMAGE {job}",
+                      "static void (*const tv_targets[])(spu_context*) = {",
+                      *targets, "};", '#include "driver.h"'])
+        for pc, code in blocks.items():
+            blocks[pc] = code.replace("spu_indirect_branch(ctx);", "tv_call_indirect(ctx);").replace(
+                "spu_drain_call(ctx,", "tv_finish_call(ctx,")
+
     def branch(match):
         pc = match[1]
         return (f"if (spu_hop_direct_ok(ctx, {prefix}{pc})) {{ "

@@ -495,3 +495,60 @@ The reported Quiz World rate was not measured with this frame counter.
 Verification included 161 saved loop samples. Regenerated Quiz World SPU
 job sources matched the previous EU 1.00, US 1.00 and 1.02 outputs byte
 for byte (33, 33 and 27 files). No Quiz World gameplay was run for this check.
+
+### Geometry calls, DMA and Vulkan scheduling
+
+The native build keeps the TV job layout and links the compiled C targets of
+each geometry image into its own dispatch table. Directly callable targets
+are limited to that image. Overlay, interrupt, observer, missing target and
+other exceptional cases use the SDK resolver. Empty call drains check the
+return PC and stack depth. The driver uses the Quiz World job return frame
+only for the outermost eligible transfer to the SPURS manager, preserving
+the halt path, nested frames and FP restoration for other cases.
+
+For the 20-entry and 15-entry geometry lists, staging copies the inputs
+once, clears alignment tails and clears the remaining local storage before
+execution. Quiz World's 21-input geometry pipeline is not layout-compatible.
+TV still uses local storage and generated code for its guest control flow,
+some kernels and output publication. Compiled calls and native completion
+do not establish that the entire pipeline runs on host arrays.
+
+The shared atomic lock and DMA adapters retain reservation notification,
+Windows wakeups and the full transfer fallback. Use `-LeanDma:$false` for
+the full DMA path. The lock trim is a build option. Configure with
+`-DQUIZTV_DMA=OFF` to omit both adaptations. `-GeometryDriver:$false`
+disables specialized staging, calls and native job return in the harness.
+`-Locals 2` also compares admitted indirect targets with SDK lookups.
+
+The Windows split presenter can submit the recorded batch before joining
+the previous window work. Use `-EarlySubmit:$false` to restore the previous
+order. The optional deferred path allocates a separate command buffer for
+the window blit. A queued copy remains visible to resource destruction
+until its fence is retired. The window fence protects the acquire semaphore
+and command buffer on reuse. Frame capture and readback still wait for
+their copy. Run `python -B experiments/quiztv/test_staging.py <build>`
+in a developer shell to exercise the generated C with synthetic inputs.
+
+Windows x64 Release, BCES00305 PL, Ryzen 9 7900 and RTX 4060 Ti, Vulkan
+1280x720, four geometry workers, two scripted handsets, background window,
+captures every three seconds. Four-second process samples showed one game.
+The first run used deferred fences. The second kept ordinary fence timing
+and tightened alignment clearing for malformed lists crossing the declared
+region. Both submitted batches early and reached the next category.
+
+| Fences | Intro to next category | Intervals | FPS | Mean ms | P95 ms | Max ms | Draws/frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Deferred | 125-259 | 3262 | 24.35 | 41.07 | 46.99 | 71.65 | 613 |
+| Default | 128-270 | 3356 | 23.64 | 42.30 | 48.02 | 68.26 | 682 |
+
+For 650-749 draws, these runs measured 23.62 and 23.83 FPS. For 750-849,
+24.04 and 22.64 FPS. Questions, characters and workloads varied. The earlier
+21.65 FPS result used 620 draws/frame. No individual change has an isolated
+speedup estimate. The window counters included repeats (43.25 and 41.76).
+
+Deferred fences reduced copy waits from 213.74 to 67.31 ms/s, but the
+apartment (38-46 s) measured 31.55 FPS against 45.43 with ordinary waits.
+The longest interval at 65-83 s was 854.32 ms against 250.73 ms. These
+transitions occur before the measured rounds. Use `-DeferFences` to opt in.
+The timed runs logged packed inputs, compiled calls and native completion
+for both images. The separate verification run checked 310 local regions.
