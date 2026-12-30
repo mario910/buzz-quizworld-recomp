@@ -469,7 +469,7 @@ const QStringList widePhaseTwo{"FastestFingerFirst", "TriggerFinger"};
 const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
 QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
                            bool picturesEverywhere, bool roundMedia, const QMap<QString, int> &classic, int subjects,
-                           const QMap<QString, ClassicMedia> &media) {
+                           const QMap<QString, int> &musicLimits, const QMap<QString, ClassicMedia> &media) {
     QString lua = QStringLiteral(
         "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
         "IncludeScript('RoundThemeNames')\n");
@@ -507,7 +507,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
                    .arg(id).arg(name, (name == "HigherLower" || name == "Virus" || name == "PicturePerfect") ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
                                 (name == "TopRank" || name == "Virus" || name == "PicturePerfect") ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
                    // Rollover gives only one player a turn per card.
-                   .arg((name == "HigherLower" || name == "Rollover") ? 8 : name == "PicturePerfect" ? 2 : 6)
+                   .arg((name == "HigherLower" || name == "Rollover") ? 8 : name == "PicturePerfect" ? 2 : musicLimits.value(name, 6))
                    .arg(media.value(name).loop.isEmpty() ? "RoundThemeTuneNames.PointBuilder" :
                         "'" + media.value(name).loop + "'").arg(number);
         (classic.value(name) == subjects ? fixed : optional) << name;
@@ -1700,6 +1700,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         // Special questions get their own files, played only by their round type:
         // "all that apply" (several correct answers) and Quiz TV picture answers.
         // Their round numbers follow the subject rounds.
+        QMap<QString, int> musicLimits;
         int nextRoundNumber = usedRoots.size();
         QVector<QPair<QString, QVector<RoundQuestion>>> roundFiles;
         QVector<int> roundNumbers;
@@ -1739,6 +1740,12 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 if (classicNames.contains(kind)) {
                     files[root].classic[classicNames[kind]] = name;
                     ++classic[classicNames[kind]];
+                    // The title shares one default per round type across all subjects.
+                    // A short legacy deck must not cycle back to the same cards.
+                    if (group.first().musicRound()) {
+                        const auto type = classicNames[kind];
+                        musicLimits[type] = std::min(musicLimits.value(type, 6), int(group.size()));
+                    }
                 } else if (kind == RoundKind::Ordinary)
                     files[root].ordinary = name;
                 else if (kind == RoundKind::AllThatApply)
@@ -1938,7 +1945,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             auto design = roundTypesScript(request.number, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.allThatApply.isEmpty(); }),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); }),
-                                     request.includeQuizTvRoundMedia, classic, files.size(), media);
+                                     request.includeQuizTvRoundMedia, classic, files.size(), musicLimits, media);
             for (const auto &type : modRounds)
                 design.insert(design.indexOf("AddGamePlanDesignRound('FinalCountdown', 3)"),
                               "AddGamePlanDesignRound('" + type.toLatin1() + "', 0)\n");

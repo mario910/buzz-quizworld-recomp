@@ -724,6 +724,8 @@ the hard variants. These map to Name That Artist, Name That Tune and Watch
 It. The PSP edition of Ultimate Music Quiz supplies video questions too.
 In the automatic multiplayer plan, Watch It opens the game when every
 subject has clips for it. Point Builder moves into its former slot.
+Each music round defaults to at most six questions, capped by the smallest
+nonempty deck for that round across subjects to avoid repeats.
 Use the media recovery button after import to read missing clips from
 your own source. A source reference alone cannot be played in an EDAT.
 

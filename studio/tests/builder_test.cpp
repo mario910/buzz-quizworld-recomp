@@ -2605,6 +2605,7 @@ class BuilderTest final : public QObject {
         QVERIFY2(result.ok(), qPrintable(result.error));
         Archive pack(result.path);
         const auto plan = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QCOMPARE(plan.count("'802442208', 1, 0, 2, 0, 2, 1, 2)"), 4);
         QCOMPARE(plan.count("AddGamePlanDesignRound('WatchIt', 0)"), 2);
         QCOMPARE(plan.count("AddGamePlanDesignRound('PointBuilder', 0)"), 2);
         QVERIFY(plan.indexOf("AddGamePlanDesignRound('WatchIt'") < plan.indexOf("AddGamePlanDesignRound('PointBuilder'"));
