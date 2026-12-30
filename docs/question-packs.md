@@ -480,7 +480,11 @@ types. Studio groups the disc sections under one music subject so they can
 share the finale. Tune Warp, Name That Artist and Name That Tune need music.
 Watch It plays each clip before the associated questions. Each correct answer
 earns 200 points within a 15-second window.
-Keep ordinary text questions for the finale in every selected subject. Choose
+The recomp can play a music-only finale. Studio uses the ordinary bank
+when available. Otherwise it shares a title or artist bank with the native
+rounds, falling back to Tune Warp when there are no clean banks. Supply
+ordinary text or music questions for subjects with only video or pictures.
+Choose
 the pack by name and select 2–4 or 5–8 players. A format present in all
 subjects gets a fixed slot. Formats available in only some subjects join
 the phase pool. Both multiplayer plans include the special question files.

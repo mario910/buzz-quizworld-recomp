@@ -2242,8 +2242,8 @@ Varje filnamn slutar med frågans ID inom hakparenteser. Spela in eller redigera
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Lägg till frågor med ett rätt svar utan bilder, video eller musik i kategori %1 för finalen.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Lägg till vanliga text- eller musikfrågor med ett rätt svar till finalen i kategorin %1.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

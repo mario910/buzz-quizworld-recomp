@@ -2242,8 +2242,8 @@ Cada nombre de archivo termina con el ID de la pregunta entre corchetes. Graba o
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Para la final, añade a la categoría %1 preguntas con una sola respuesta correcta, sin imágenes, vídeos ni música.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Para la final de la categoría %1, añade preguntas normales de texto o música con una sola respuesta correcta.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

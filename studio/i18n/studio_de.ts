@@ -2243,8 +2243,8 @@ Jeder Dateiname endet mit der Fragen-ID in eckigen Klammern. Nimm die Clips auf 
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Füge für das Finale in Kategorie %1 Fragen mit einer richtigen Antwort ohne Bilder, Videos oder Musik hinzu.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Füge für das Finale in der Kategorie %1 normale Text- oder Musikfragen mit einer richtigen Antwort hinzu.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

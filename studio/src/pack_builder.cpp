@@ -1601,16 +1601,39 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         QSet<int> roots;
         for (const auto &q : questions)
             roots.insert(q.subjectId);
-        for (int root : roots)
-            if (std::none_of(questions.begin(), questions.end(), [&](const Question &q) {
-                    return q.subjectId == root && kindOf(q) == RoundKind::Ordinary &&
-                           ((classic.isEmpty() && !hasAllThatApply && pictureAnswerQuestions.isEmpty()) ||
-                            (q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty()));
-                }))
+        // A subject needs one default QAK for the native rounds. Music modes
+        // already contain ordinary four-choice rows and streamed song IDs.
+        // Reuse a whole bank so rebuilding/importing never duplicates cards.
+        QMap<int, RoundKind> defaultBank;
+        for (int root : roots) {
+            QMap<RoundKind, int> songs;
+            bool ordinary = false, text = false;
+            for (const auto &q : questions) {
+                if (q.subjectId != root) continue;
+                const auto kind = kindOf(q);
+                if (kind == RoundKind::Ordinary) {
+                    ordinary = true;
+                    if (q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty()) text = true;
+                }
+                if ((kind == RoundKind::Ordinary || kind == RoundKind::NameThatTune ||
+                     kind == RoundKind::NameThatArtist || kind == RoundKind::TuneWarp) &&
+                    !q.music.isEmpty() && q.image.isEmpty() && q.video.isEmpty())
+                    ++songs[kind];
+            }
+            auto bank = RoundKind::Ordinary;
+            if (!ordinary) {
+                for (auto kind : {RoundKind::NameThatTune, RoundKind::NameThatArtist})
+                    if (songs.value(kind) > songs.value(bank)) bank = kind;
+                if (!songs.value(bank) && songs.value(RoundKind::TuneWarp)) bank = RoundKind::TuneWarp;
+            }
+            defaultBank.insert(root, bank);
+            if (!text && !songs.value(bank) &&
+                (!ordinary || !classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty()))
                 fail(QCoreApplication::translate(
                          "PackBuilder",
-                         "Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.")
+                         "Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.")
                          .arg(cats[root].name));
+        }
         auto usedRoots = roots.values();
         std::sort(usedRoots.begin(), usedRoots.end(), [&](int a, int b) {
             return cats[a].round == cats[b].round ? a < b : cats[a].round < cats[b].round;
@@ -1746,11 +1769,9 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                         const auto type = classicNames[kind];
                         musicLimits[type] = std::min(musicLimits.value(type, 6), int(group.size()));
                     }
-                } else if (kind == RoundKind::Ordinary)
-                    files[root].ordinary = name;
-                else if (kind == RoundKind::AllThatApply)
+                } else if (kind == RoundKind::AllThatApply)
                     files[root].allThatApply = name;
-                else
+                else if (kind == RoundKind::PictureAnswers)
                     files[root].pictureAnswers = name;
                 std::stable_sort(group.begin(), group.end(), [](const Question &a, const Question &b) {
                     return (!a.image.isEmpty() || !a.video.isEmpty() || !a.music.isEmpty()) &&
@@ -1855,7 +1876,8 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                     decks[type] += "['" + name.toLatin1() + "']={\n" + deck + "},\n";
                 }
                 roundFiles << qMakePair(name, round);
-                roundNumbers << (kind == RoundKind::Ordinary ? roundOf[root] : ++nextRoundNumber);
+                if (kind == defaultBank[root]) files[root].ordinary = name;
+                roundNumbers << (kind == defaultBank[root] ? roundOf[root] : ++nextRoundNumber);
             }
         }
         for (int i = 0; i < roundFiles.size(); ++i) {
@@ -1881,7 +1903,16 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         }
         entries << qMakePair(gen + "/questioncategories.clu", script(categoryCalls));
         // Preserve the original pack format when the game's own settings suffice.
-        const auto plans = request.document.roundPlans();
+        auto plans = request.document.roundPlans();
+        // The editable recomp plans normally request text in Final Countdown
+        // and several other rounds. In an audio-only pack music is the only
+        // possible resource. Leave mixed projects and native exports alone.
+        if (!mixedDesign && !native && std::all_of(questions.cbegin(), questions.cend(),
+                                                   [](const Question &q) { return !q.music.isEmpty(); })) {
+            for (const auto &mode : {QString("4p"), QString("8p")})
+                for (auto &round : plans[mode])
+                    round.settings = (roundSettings(round) & ~roundQuestionKinds) | RoundMusic;
+        }
         const auto customized = [](const RoundPlanEntry &round) {
             return roundSettings(round) != defaultRoundSettings(round.type);
         };

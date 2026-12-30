@@ -2243,8 +2243,8 @@ Každý název souboru končí ID otázky v hranatých závorkách. Nahrajte neb
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Pro finále přidejte do kategorie %1 otázky s jednou správnou odpovědí bez obrázků, videí a hudby.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Pro finále v kategorii %1 přidejte běžné textové nebo hudební otázky s jednou správnou odpovědí.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

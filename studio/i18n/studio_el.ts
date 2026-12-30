@@ -2243,8 +2243,8 @@ Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Για τον τελικό, προσθέστε στην κατηγορία %1 ερωτήσεις με μία σωστή απάντηση, χωρίς εικόνες, βίντεο ή μουσική.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Για τον τελικό στην κατηγορία %1, προσθέστε κανονικές ερωτήσεις με κείμενο ή μουσική και μία σωστή απάντηση.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

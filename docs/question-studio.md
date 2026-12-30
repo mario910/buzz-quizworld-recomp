@@ -698,8 +698,8 @@ Use Classic Rounds 1.4.0 or later. Import a local Ultimate Music Quiz PS3
 disc with media extraction enabled and keep the original round types. Studio
 recognizes the four dedicated question files and looks for shared media in
 the international archive. For a custom project, select a round and supply
-four answers with one correct choice. Keep ordinary text questions in each
-subject for the opening round and finale.
+four answers with one correct choice. You can build a music-only pack for
+the recomp, including the opening round and Final Countdown.
 
 * **Tune Warp** accepts a music clip. Studio changes its pitch and applies
   vibrato and tremolo during export. The source file stays unchanged.
@@ -745,9 +745,16 @@ cards with processed audio while keeping the clean originals. The project
 does not change. Native PS3/RPCS3 output ignores this option, including
 when exporting an EDAT and a native PKG together.
 
-Keep ordinary text-only questions in each subject for Final Countdown.
-For an audio-only source such as The Music Quiz, add text questions to the
-same subject before building a mixed pack.
+For a music-only quiz, import the recordings with the questions and build
+the EDAT. There is no need to add text questions or change the round plan.
+Studio uses ordinary music questions first. If a subject has no ordinary
+questions, the native rounds share the larger of its Name That Tune and
+Name That Artist banks (titles win ties). With only Tune Warp available,
+they use the distorted clips. Sharing a bank adds no copies to the project
+or the pack. Include enough tracks to avoid repeats in short banks.
+
+Watch It videos alone cannot supply the finale. These instructions apply
+to the recomp. The original PS3/RPCS3 game controls its own media rules.
 
 ### Globetrotter, Rollover, Virus and Picture Perfect
 
@@ -789,8 +796,8 @@ If Quiz TV answer images were not decoded at import time or are missing on disk,
 use the bulk media recovery action with the original source available. It fills
 only missing answer slots and preserves any pictures you replaced yourself.
 
-Keep ordinary single-correct text questions in each subject too: the opening
-round and the finale need them. To play these rounds, rebuild the pack in
+Include ordinary single-correct text or music questions in each subject
+for the opening round and the finale. To play these rounds, rebuild the pack in
 Question Studio and install it in a matching recomp build. In
 **Play a game → Quiz Pack game**, select your pack
 by name (not **Play all packs**) and choose **2–4** or **5–8**. Point
@@ -827,8 +834,8 @@ original films, music and host lines to a .buzzmod file and mixes narration with
 music for playback. The pack requests the Quiz TV
 theme music and plays the subject's intro film through Quiz World's movie player.
 If the stream fails or times out, the script requests the standard introduction.
-For a mixed pack, include ordinary questions with one correct answer and
-no pictures, movies or music in every subject for Final Countdown.
+For a mixed pack, include ordinary text or music questions with one correct
+answer in every subject for Final Countdown.
 Use a matching recomp build for the DLC media lookup. Keep packs containing
 retail recordings local.
 

@@ -2652,6 +2652,43 @@ class BuilderTest final : public QObject {
         const auto ordinary = studio::buildPack(req);
         QVERIFY2(ordinary.ok(), qPrintable(ordinary.error));
         QCOMPARE(ordinary.questions, 2);
+
+        // No filler trivia: the normal multiplayer plans must allow music
+        // even in the stock text-only rounds, preserving gradual answers.
+        req.document.questions = {song};
+        const auto plans = req.document.roundPlans();
+        const auto musicOnly = studio::buildPack(req);
+        QVERIFY2(musicOnly.ok(), qPrintable(musicOnly.error));
+        QCOMPARE(req.document.roundPlans(), plans);
+        const auto flags = readLua(Archive(musicOnly.path).read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+        for (int i : {0, 2})
+            QVERIFY(flags.constants.at(i).toString().contains("FinalCountdown=4"));
+        QVERIFY(flags.constants.first().toString().contains("PieFight=20"));
+
+        // The native opening and finale share a playable bank with Classic
+        // Rounds even if there are no ordinary questions in the project.
+        for (const auto &type : modes) {
+            if (type == "WatchIt") continue;
+            req.document.questions.first().extra["round_type"] = type;
+            auto music = req;
+            if (type != "TuneWarp") music.addTuneWarp = true;
+            const auto built = studio::buildPack(music);
+            QVERIFY2(built.ok(), qPrintable(built.error));
+            QCOMPARE(built.questions, music.addTuneWarp ? 2 : 1);
+            const auto setup = readLua(Archive(built.path).read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
+            auto arg = [&](int pos) { return setup.constants.at(setup.code.at(pos) >> 14).toString(); };
+            QMap<QString, QMap<QString, QString>> banks;
+            for (int i = 0; i < setup.code.size(); ++i)
+                if ((setup.code[i] & 63) == 5 && arg(i) == "AddRoundNew")
+                    banks[arg(i + 2)][arg(i + 4)] = arg(i + 7);
+            for (const auto &mode : {"4p", "8p"}) {
+                const auto bank = banks.value(QString("p152QtvWideGame") + mode);
+                QVERIFY(!bank.value(type).isEmpty());
+                QCOMPARE(bank.value("FinalCountdown"), bank.value(type));
+                QCOMPARE(bank.value("PointBuilder"), bank.value(type));
+                if (music.addTuneWarp) QVERIFY(bank.value(type) != bank.value("TuneWarp"));
+            }
+        }
     }
     void choiceMediaFollowsTheSelectedCard() {
         const auto ffmpeg = studio::defaultFfmpeg();

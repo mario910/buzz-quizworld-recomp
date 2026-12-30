@@ -2242,8 +2242,8 @@ Chaque nom de fichier se termine par l’identifiant de la question entre croche
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Pour la finale, ajoutez à la catégorie %1 des questions à une seule bonne réponse, sans image, vidéo ni musique.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Pour la finale de la catégorie %1, ajoutez des questions classiques avec du texte ou de la musique et une seule bonne réponse.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>
