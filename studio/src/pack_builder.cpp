@@ -824,6 +824,7 @@ int availableCategoryBase(const QVector<NumberedPack> &packs, const QString &lan
                           const QMap<int, Category> &templateCategories) {
     QSet<int> occupied;
     for (const auto &pack : packs) {
+        if (pack.number == number) continue; // Rebuilding this slot may reuse its own IDs.
         try {
             Archive archive(pack.path);
             for (const auto &category : validatedCategories(archive, language))
@@ -1053,7 +1054,8 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         checkCancelled(cancel);
         report(1, QCoreApplication::translate("PackBuilder", "Sprawdzanie projektu i szablonu…"));
         if (request.number < 101 || request.number > 9999 ||
-            (!request.automaticNumber && (request.categoryBase < 500 || request.categoryBase > 999)))
+            (!request.automaticNumber && !request.automaticCategoryBase &&
+             (request.categoryBase < 500 || request.categoryBase > 999)))
             fail(QCoreApplication::translate("PackBuilder",
                                              "Numer własnej paczki: 101–9999; baza kategorii: 500–999."));
         if (!request.saveCopy && !request.install && !request.savePkg)
@@ -1656,7 +1658,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         if (count > studio::maxPackCategories)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Kategorie paczki nie mieszczą się w rejestrze 1–999."));
-        const int categoryBase = request.automaticNumber
+        const int categoryBase = request.automaticNumber || request.automaticCategoryBase
             ? availableCategoryBase(packsInUse(outputRoot, request.runtimeRoot, request.titleId, language),
                                     language, request.number, count, cats)
             : request.categoryBase;
@@ -2118,6 +2120,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             console.outputDirectory = temporary.filePath("console");
             console.saveCopy = true;
             console.savePkg = console.install = console.automaticNumber = console.namedOutput = false;
+            console.automaticCategoryBase = false;
             console.categoryBase = categoryBase;
             const auto pkg = buildVariant(console, true, [&](int percent, const QString &message) {
                 report(90 + percent * 8 / 100, "PKG · " + message);
