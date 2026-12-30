@@ -147,7 +147,7 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
     elseif(name STREQUAL "spurs_job.c")
         include("${CMAKE_CURRENT_LIST_DIR}/staging.cmake")
         # The SDK saves and restores MXCSR around the entire job, including
-        # its HALT path. Reuse that scope for all five single-precision jobs.
+        # its HALT path. Reuse that scope for the selected Quiz TV jobs.
         tv_replace("native_rtz = image_id == SPU_NATIVE_RTZ_IMAGE;"
             "extern int quiztv_native_rtz(int);
     native_rtz = quiztv_native_rtz(image_id);")

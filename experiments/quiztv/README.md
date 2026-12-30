@@ -797,3 +797,83 @@ per flip at 121-200 seconds. Its music question stopped advancing despite
 continued flips, with just two distinct captures from 203-308 seconds.
 Exclude it from completed rounds. A different music quiz completed with
 the option off. This does not isolate the cause of the stall.
+
+## Jobs 35, 36 and 37
+
+The AVX2 experiment promotes registers in 14, 8 and 70 regions of
+these images respectively. Direct guest edges within a group share one
+host function. Image 37 has whole-stage adapters at 0x0E90 and 0x4248.
+Image 36 does not require floating-point instructions. The executable
+digest and loop body fingerprints still gate the adapters.
+
+The native paths build input tables, clear blocks, gather pairs of
+quadwords (35) and emit records with descriptors (36). Each leaves the
+final iteration to the generated code. Nonstandard addresses, alignment
+or masks fall through to the original loop. For images 32 through 40
+the SDK job-manager return may complete on the outer dispatcher stack
+under the existing PC, link register, interrupt and context checks.
+
+Use `-Aux 0` for the generated arithmetic and loops on 35-37, `-Aux 1`
+for native execution (default), or `-Aux 2` for sampled arithmetic checks.
+Branch fusion remains compiled in. `-Locals 2` with default arithmetic
+checks reached regions against the original registers and local store.
+Pass `-Vulkan -JobProfile -FrameTimes -SampleFrames` to a timed smoke
+run to request the SDK's worker phase summaries. Use timing.py as above.
+These are per-thread wall times, including preemption. Phase costs round
+to milliseconds per worker report. The total uses the more precise SDK
+average weighted by job count. Reports align approximately to the most
+recent renderer epoch. Use long windows and avoid adding worker times
+to estimate frame latency.
+
+From the x64 developer shell, with $build pointing at the Vulkan build:
+
+```powershell
+python -B experiments/quiztv/test_aux.py $build
+python -B tests/scripts/test-spu-job-return.py --channels-source "$build/buzz_spu_list_put.c" --image 36
+```
+
+Local Windows x64 Release validation, BCES00305 1.00 PL, Ryzen 9 7900,
+RTX 4060 Ti, Vulkan 1280x720, four pool workers and two scripted handsets.
+The five new copy/clear/emit loops matched 35 synthetic cases against the
+generated code. An arithmetic pass checked 65,536 vectors per operation
+(FM, FMA, FA, FS, FNMS) on both 35 and 37. The job-return fixture ran
+34 modes with completion disabled and enabled on image 36.
+
+| Phase comparison, seconds 66-90 | Image 35 | Image 36 | Image 37 | FPS |
+| --- | ---: | ---: | ---: | ---: |
+| Aux 0, prior completion, us/job | 33.97 | 11.05 | 217.33 | 50.25 |
+| Aux 1, expanded completion, us/job | 21.55 | 9.55 | 150.45 | 52.09 |
+
+These runs include job profiling. This compares two changes together and
+the studio characters differed. Image 34 had about 427k jobs in the first
+window and 311k in the second. The apartment at 38-46 seconds measured
+76.37 and 77.38 FPS respectively, both around 745 draws per frame.
+
+The profiled round ran from 121 to 257 seconds with 5905 intervals,
+43.42 FPS, mean 23.03 ms, p95 25.97 ms, maximum 33.10 ms and 584 draws
+per flip. It reached the next category at 500 to 500. The studio was
+overexposed in this run. Image 34 was the largest pool workload by
+summed elapsed time, approximately 2.74M jobs at 45.05 us/job, followed
+by image 39 with 3.47M at 17.90 us/job.
+The diagnostic round (127-269 seconds) reached the next category at
+1000 to 250, with 5237 intervals, 36.89 FPS, p95 31.51 ms and maximum
+39.03 ms. Locals 2 compares registers and local store and adds overhead.
+Checks covered 14, 7 and 25 regions of images 35, 36 and 37 respectively
+and 64 executions of stage 0x4248 without a mismatch. Stage 0x0E90 had
+no confirmed live comparison. Lighting appeared normal in this run.
+
+With job profiling and shadow comparisons off, frame profiling still on,
+the round from 124 to 257 seconds measured 44.92 FPS across 5974 intervals
+(mean 22.26 ms, p95 25.37 ms, maximum 31.56 ms). Vulkan present counters
+gave 44.90 FPS and 648 draws per flip. The next category appeared at
+500 to 0 with no obvious overexposure in sampled frames. Per flip the RSX
+thread spent 11.76 ms idle, 10.33 ms processing FIFO and 0.13 ms in display,
+with 81.3 waits. Idle time does not identify a specific producer or imply
+that all of that time can be saved. All nine completion paths logged hits.
+The apartment reached 83.01 FPS. The separate 66-90 second studio window
+averaged 61.30 FPS but included a 190.60 ms interval.
+
+The earlier 56.27 FPS round averaged 671 draws and 2.25 us per draw
+in texture processing versus 3.34 us here (RSX engine counters).
+Scene differences and varying per-draw costs preclude attributing the
+full-round FPS difference to the new kernels.

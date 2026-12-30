@@ -134,4 +134,71 @@ static inline void tv_project(uint8_t *ls, u128 *count, u128 *src, u128 *dst, u1
     }
     *count=spu_ai(*count,-(int)(n-1));
 }
+/* Each iteration writes four aligned quadwords and advances both
+ * pointers. Keep the final iteration for all temporary registers. */
+static inline void tv_fill_blocks(uint8_t *ls, u128 *dest, u128 value, u128 *next, u128 end) {
+    unsigned dst = dest->_u32[0], stop = end._u32[0];
+    if ((dst & 15) || stop > SPU_LS_SIZE || dst >= stop ||
+        next->_u32[0] != dst + 64 || (stop-dst)%64 || stop-dst <= 128) return;
+    unsigned bytes = stop-dst-128;
+    if (value._u64[0] || value._u64[1]) return;
+    memset(ls+dst, 0, bytes);
+    *dest = spu_ai(*next, bytes-64);
+    *next = spu_ai(*next, bytes);
+}
+
+/* Image 35 gathers two quadwords per big-endian index. Preserve the
+ * load/store order even when the source and destination overlap. */
+static inline void tv_gather_pairs(uint8_t *ls, u128 *dst, u128 *src, u128 *index,
+                                   u128 mask, u128 base, u128 limit) {
+    unsigned n = limit._u32[0] - index->_u32[0];
+    unsigned p = src->_u32[0], d = dst->_u32[0];
+    if (n < 2 || n > SPU_LS_SIZE/32 || (p & 7) || mask._u32[0] != 0xffff ||
+        p > SPU_LS_SIZE-n*8 || d > SPU_LS_SIZE-n*32 || (d & 15)) return;
+    for (unsigned i=0; i<n-1; ++i) {
+        unsigned id = ((unsigned)ls[p+4]<<8) | ls[p+5];
+        unsigned addr = (base._u32[0]+id*32) & (SPU_LS_MASK & ~15u);
+        memmove(ls+d, ls+addr, 16);
+        memmove(ls+d+16, ls+((addr+16)&SPU_LS_MASK), 16);
+        d+=32;
+        p+=8;
+    }
+    *dst=spu_ai(*dst, (n-1)*32);
+    *src=spu_ai(*src, (n-1)*8);
+    *index=spu_ai(*index, n-1);
+}
+
+/* Image 36 emits a 16-byte record and an 8-byte descriptor per index.
+ * Use the LS cursors in guest order. The generated last pass still
+ * produces the full live register set and commits both cursors. */
+static inline void tv_emit_records(spu_context *ctx, u128 *out, u128 *src, u128 *index,
+                                   u128 flags, u128 limit, u128 record, u128 select,
+                                   u128 mask, u128 base) {
+    unsigned n=limit._u32[0]-index->_u32[0], p=src->_u32[0];
+    if (n<2 || n>SPU_LS_SIZE/16 || (p&1) || p>SPU_LS_SIZE-n*2 ||
+        mask._u32[0]!=0xffff) return;
+    u128 cursor=spu_ls_read128(ctx,0x1320), target=spu_ls_read128(ctx,0x1330);
+    unsigned d=cursor._u32[0], q=target._u32[0];
+    if (out->_u32[0]!=d || d<0x1340 || q<0x1340 || (d&15) || (q&7) ||
+        d>SPU_LS_SIZE-n*16 || q>SPU_LS_SIZE-n*8 || p<0x1340) return;
+    uint8_t *ls=ctx->ls;
+    uint32_t words[4];
+    for (unsigned i=0; i<4; ++i) words[i]=__builtin_bswap32(record._u32[i]);
+    for (unsigned i=0;i<n-1;++i) {
+        unsigned id=((unsigned)ls[p]<<8)|ls[p+1];
+        memcpy(ls+d,words,16);
+        uint32_t a=tv_be32(ls+q)&0x7fffffffu, b=base._u32[0]+id;
+        a=__builtin_bswap32((a&~select._u32[0])|(flags._u32[0]&select._u32[0]));
+        b=__builtin_bswap32((b&~select._u32[1])|(flags._u32[1]&select._u32[1]));
+        memcpy(ls+q,&a,4);
+        memcpy(ls+q+4,&b,4);
+        d+=16; q+=8; p+=2;
+    }
+    *src=spu_ai(*src,(n-1)*2);
+    *index=spu_ai(*index,n-1);
+    *out=spu_ai(cursor,(n-1)*16);
+    spu_ls_write128(ctx,0x1330,spu_ai(target,(n-1)*8));
+    spu_ls_write128(ctx,0x1320,*out);
+}
+
 #pragma pop_macro("return")

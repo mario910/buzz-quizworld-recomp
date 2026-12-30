@@ -8,6 +8,14 @@ from stages import STAGES, compile_stage
 INDEX = ("640674d0078d6110",
          "tv_indices(ctx,&r11,&r8,&r12,&r9,&r13,r10,r17,r16,r15,r14,&r18,&r19,&r20,&r21)")
 KERNELS = {
+    35: {"0A98": ("a10a7e07ed111cc4", "tv_gather_pairs(ctx->ls,&r6,&r7,&r8,r9,r81,r82)"),
+         "0068": ("5d273f914b26f0dc", "tv_fill_blocks(ctx->ls,&r3,r4,&r5,r6)"),
+         "0E58": ("db7040535ef2b82c", "tv_inputs(ctx->ls,&r8,&r10,&r9,&r11,r13._u32[0])")},
+    36: {"0888": ("5205e2d26957f844", "tv_emit_records(ctx,&r4,&r12,&r13,r15,r16,r17,r19,r20,r86)"),
+         "0788": ("2e9ed15faa40aa6d", "tv_emit_records(ctx,&r4,&r12,&r13,r15,r16,r17,r19,r20,r86)"),
+         "0A18": ("c0e43253acfb1e7f", "tv_inputs(ctx->ls,&r8,&r11,&r9,&r12,r15._u32[0])")},
+    37: {"3DF0": ("5d273f914b26f0dc", "tv_fill_blocks(ctx->ls,&r3,r4,&r5,r6)"),
+         "5008": ("2509d5b741866b1c", "tv_inputs(ctx->ls,&r9,&r11,&r10,&r12,r14._u32[0])")},
     32: {"05D8": ("db7040535ef2b82c", "tv_inputs(ctx->ls,&r8,&r10,&r9,&r11,r13._u32[0])"),
          "0310": ("44fe2646fab2018c", "tv_palette(ctx,r92._u32[0],r26,&r20,&r87,&r18,&r25)")},
     33: {"0AA8": ("96d34d26f7b93932", "tv_inputs(ctx->ls,&r9,&r13,&r10,&r11,r14._u32[0])")},

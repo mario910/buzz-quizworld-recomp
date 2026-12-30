@@ -80,6 +80,31 @@ def park_signals(log, start, stop):
         return signals / frames
 
 
+def job_phases(log, start, stop):
+    """Approximate phase costs from per-worker one-second job summaries.
+
+    Bin by report time on the nearest preceding renderer epoch. Use the
+    SDK's higher precision total average, since phases round to milliseconds.
+    Worker times overlap and cannot be summed into frame latency.
+    """
+    elapsed = 0
+    totals = {}
+    for line in log.splitlines():
+        if "[tv-clock] dt=" in line:
+            elapsed += float(line.split("dt=")[1].split()[0]) / 1000
+        if "[jobphase]" not in line or not start <= elapsed < stop:
+            continue
+        row = dict(re.findall(r"(\w+)=([0-9.]+)", line))
+        image, n = int(row["image"]), int(row["n"])
+        values = totals.setdefault(image, [0, 0, 0, 0, 0])
+        values[0] += n
+        for i, key in enumerate(("setup", "run", "post"), 1):
+            values[i] += float(row[key])*1e6
+        values[4] += float(row["average"])*n
+    return {image: (n, *(value/n for value in times))
+            for image, (n, *times) in sorted(totals.items()) if n}
+
+
 def metrics(stamps, start, stop):
     if start < stamps[0]-1 or stop > stamps[-1]+1 or start >= stop:
         raise ValueError("Requested range outside measured frames")
@@ -126,3 +151,11 @@ if __name__ == "__main__":
             value = park_signals(log, *map(float, item.split("-")))
             if value is not None:
                 print(f"{item:12s} {value:8.3f}")
+
+    if "[jobphase]" in log:
+        print("Approximate worker times per job (us)")
+        print("seconds      image     count    setup      run     post    total")
+        for item in args.ranges:
+            for image, row in job_phases(log, *map(float, item.split("-"))).items():
+                n, *costs = row
+                print(f"{item:12s} {image:5d} {n:9d}" + "".join(f"{v:9.2f}" for v in costs))

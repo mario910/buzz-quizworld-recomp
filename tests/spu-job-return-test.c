@@ -4,6 +4,9 @@
 #include "../ps3recomp/runtime/spu/tests/test_spu_interpreter_handoff.c"
 #undef main
 #include <fenv.h>
+#ifndef TEST_JOB_IMAGE
+#define TEST_JOB_IMAGE 41
+#endif
 #ifdef _WIN32
 /* Link-only PPU wake diagnostics. No DMA is issued by these fixtures. */
 volatile uint32_t g_ppu_wake_ea[2];
@@ -38,7 +41,7 @@ static void policy_target(spu_context* c){c->gpr[18]._u32[0]++;c->status=SPU_STA
 static void policy_return(spu_context* c){c->policy_mode=1;queue_job_return(c);}
 static void inner_return(spu_context* outer){
     spu_context* inner=calloc(1,sizeof(*inner));assert(inner);spu_context_init(inner,0);
-    inner->image_id=41;inner->gpr[0]._u32[0]=0x3ff00;
+    inner->image_id=TEST_JOB_IMAGE;inner->gpr[0]._u32[0]=0x3ff00;
     assert(spu_run_with_halt(inner_fp?fp_return:queue_job_return,inner)==1);
     assert(inner->pc==0x3ff00 && !g_spu_trampoline_fn);
     free(inner);outer->gpr[17]._u32[0]++;queue_job_return(outer);
@@ -52,7 +55,7 @@ static uint64_t hash_bytes(uint64_t h,const void* bytes,size_t n){
 int main(int argc,char**argv){
     assert(argc==2);const char* mode=argv[1];
     if(!strncmp(mode,"sdk-",4)){char* args[]={argv[0],argv[1]+4};return sdk_handoff_main(2,args);}
-    spu_context_init(&ctx,0);ctx.image_id=41;ctx.gpr[0]._u32[0]=0x3ff00;
+    spu_context_init(&ctx,0);ctx.image_id=TEST_JOB_IMAGE;ctx.gpr[0]._u32[0]=0x3ff00;
     void(*entry)(spu_context*)=queue_job_return;
     unsigned char* foreign=NULL;
     if(!strcmp(mode,"direct"))entry=direct_job_return;
@@ -63,7 +66,7 @@ int main(int argc,char**argv){
     else if(!strcmp(mode,"fp-x87"))entry=x87_return;
     else if(!strcmp(mode,"queued-inner"))entry=queued_inner;
     else if(!strcmp(mode,"queued-direct"))entry=queued_direct;
-    else if(!strcmp(mode,"lifted-direct")){spu_begin_image(41);spu_register_function(0x800,direct_job_return);entry=lifted_direct;}
+    else if(!strcmp(mode,"lifted-direct")){spu_begin_image(TEST_JOB_IMAGE);spu_register_function(0x800,direct_job_return);entry=lifted_direct;}
     else if(!strcmp(mode,"irq-frame"))entry=irq_frame_return;
     else if(!strcmp(mode,"irq-enabled"))entry=enabled_irq_return;
     else if(!strcmp(mode,"wrong-link"))entry=wrong_link_return;
@@ -71,13 +74,13 @@ int main(int argc,char**argv){
     else if(!strcmp(mode,"host-return"))entry=normal_host_return;
     else if(!strcmp(mode,"foreign-ls")){foreign=calloc(1,SPU_LS_SIZE);assert(foreign);ctx.ls=foreign;}
     else if(!strcmp(mode,"observer"))g_spu_step_observer=observe;
-    else if(!strcmp(mode,"registered")){spu_begin_image(41);spu_register_function(0x3ff00,forbidden_target);}
+    else if(!strcmp(mode,"registered")){spu_begin_image(TEST_JOB_IMAGE);spu_register_function(0x3ff00,forbidden_target);}
     else if(!strcmp(mode,"overlay")){ctx.resident_ovl=42;spu_begin_image(42);spu_register_function(0x3ff00,forbidden_target);}
     else if(!strcmp(mode,"resident-code")){
         ctx.resident_code[0].image_id=42;ctx.resident_code[0].lsa=0x3f000;ctx.resident_code[0].size=0x1000;
         spu_begin_image(42);spu_register_function(0x3ff00,forbidden_target);
     }
-    else if(!strcmp(mode,"policy")){spu_begin_image(41);spu_register_function(0x3ff00,policy_target);entry=policy_return;}
+    else if(!strcmp(mode,"policy")){spu_begin_image(TEST_JOB_IMAGE);spu_register_function(0x3ff00,policy_target);entry=policy_return;}
     else assert(!strcmp(mode,"simple"));
     int halted=spu_run_with_halt(entry,&ctx);
     assert(halted==(strcmp(mode,"host-return")!=0));

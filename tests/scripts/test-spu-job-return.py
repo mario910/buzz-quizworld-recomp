@@ -8,6 +8,7 @@ import tempfile
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--channels-source',required=True,type=Path)
 p.add_argument('--arm64',action='store_true')
+p.add_argument('--image',type=int,default=41,help='lifted job image to test')
 args=p.parse_args()
 root=Path(__file__).resolve().parents[2];sdk=root/'ps3recomp';spu=sdk/'runtime/spu'
 source=args.channels_source.resolve()
@@ -16,7 +17,7 @@ if not source.is_file() or 'buzz_spu_complete_job_return' not in source.read_tex
 if os.name=='nt' and args.arm64:p.error('ARM64 correctness uses the Linux/QEMU toolchain')
 compiler='aarch64-linux-gnu-gcc' if args.arm64 else os.environ.get('CC','clang-cl' if os.name=='nt' else 'cc')
 runner=['qemu-aarch64','-L','/usr/aarch64-linux-gnu'] if args.arm64 else []
-sources=['spu_drain.c','spu_lockstep.c','spu_coherency.c','spu_workload.c','spurs_policy.c',
+sources=['spurs_job_pool.c','spu_drain.c','spu_lockstep.c','spu_coherency.c','spu_workload.c','spurs_policy.c',
          'spurs_job.c','spurs_job_ls.c','spu_tsp_weak.c','spu_vm_pagemap.c','spurs_policy_blob_weak.c','spu_interp.c']
 modes=['simple','direct','queued-direct','lifted-direct','nested-depth','inner','queued-inner','irq-frame','irq-enabled','wrong-link',
        'host-return','foreign-ls','observer','registered','policy','irq-restore','overlay','resident-code',
@@ -35,6 +36,7 @@ with tempfile.TemporaryDirectory(prefix='buzz-job-return-') as temp:
     else:
         command=[compiler,'-std=gnu17','-O2','-UNDEBUG',*['-I'+str(x) for x in includes],
                  *[str(x) for x in inputs],'-pthread','-lm','-o',str(binary)]
+    command.insert(1, ('/D' if os.name=='nt' else '-D')+f'TEST_JOB_IMAGE={args.image}')
     subprocess.run(command,check=True)
     for mode in modes:
         outputs=[]

@@ -24,7 +24,7 @@ tv_replace("void spu_indirect_branch(spu_context* ctx)\n{"
 tv_replace("        spu_halt(ctx);
         return;
     }
-    /* Branch into high LS" [=[        if ((ctx->image_id != 34 && ctx->image_id != 39) ||
+    /* Branch into high LS" [=[        if ((ctx->image_id < 32 || ctx->image_id > 40) ||
             !buzz_spu_complete_job_return(ctx, direct_return)) spu_halt(ctx);
         return;
     }
@@ -32,10 +32,10 @@ tv_replace("        spu_halt(ctx);
 tv_replace("    yz_lockstep_unregister(ctx);" [=[    if (buzz_spu_job_return_enabled) {
         if (job_frame.completed) {
             static _Thread_local unsigned seen;
-            unsigned bit = ctx->image_id == 34 ? 1 : 2;
+            unsigned bit = 1u << (ctx->image_id - 32);
             if (!(seen & bit)) {
                 seen |= bit;
-                fprintf(stderr,"[quiztv-sync] native geometry completion image=%d\n",ctx->image_id);
+                fprintf(stderr,"[quiztv-sync] native job completion image=%d\n",ctx->image_id);
             }
             buzz_spu_restore_job_fp(s_spu_halt_env);
             halted = 1;

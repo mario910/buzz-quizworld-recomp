@@ -3,7 +3,7 @@ import unittest
 
 from lower import eligible, vectorize
 from flow import fuse
-from timing import clock, metrics, times, waits
+from timing import clock, job_phases, metrics, times, waits
 from stages import compile_stage
 
 
@@ -14,6 +14,16 @@ class LowerTest(unittest.TestCase):
         self.assertEqual(clock(log, 1, 2), [3, 2, .5, 1.5, 2.5])
         self.assertIsNone(clock(log, .5, 1.5))
         self.assertEqual(clock(log, 0, 2)[0], 5)
+
+    def test_phase_totals_are_weighted_by_job_count(self):
+        log = """[tv-clock] dt=1000 frames=45
+[jobphase] image=35 n=100 setup=0.001s run=0.002s post=0.000s average=30.2us
+[jobphase] image=35 n=300 setup=0.002s run=0.004s post=0.000s average=20.2us
+[tv-clock] dt=1000 frames=45
+[jobphase] image=36 n=100 setup=0.001s run=0.001s post=0.000s average=20.0us
+"""
+        self.assertEqual(job_phases(log, 1, 2), {35: (400, 7.5, 15, 0, 22.7)})
+        self.assertEqual(job_phases(log, 3, 5), {})
 
     def test_pair(self):
         code = "r1 = spu_fma(r2, r3, r4);\nr5 = spu_fma(r6, r3, r8);"

@@ -14,6 +14,7 @@ param(
     [switch]$DmaWake,
     [ValidateRange(0,2)][int]$Geometry = 1,
     [ValidateRange(0,2)][int]$Animation = 1,
+    [ValidateRange(0,2)][int]$Aux = 1,
     [switch]$Vulkan,
     [switch]$SplitPresent = $true,
     [switch]$BatchTransfers = $true,
@@ -26,6 +27,7 @@ param(
     [switch]$CheckEntries,
     [switch]$FrameTimes,
     [switch]$FrameProfile,
+    [switch]$JobProfile,
     [ValidateRange(0,3599)][int]$TraceStart = 0,
     [ValidateRange(0,60)][int]$TraceSeconds = 0,
     [switch]$SampleFrames,
@@ -37,7 +39,7 @@ $ErrorActionPreference = 'Stop'
 if ($TraceSeconds -and $TraceStart + $TraceSeconds -ge $Seconds) {
     throw 'Leave time after the trace for the SDK to write the capture.'
 }
-if (($FrameTimes -or $SampleFrames -or $FrameProfile -or $TraceSeconds) -and (!$Vulkan -or $Interactive)) {
+if (($FrameTimes -or $SampleFrames -or $FrameProfile -or $JobProfile -or $TraceSeconds) -and (!$Vulkan -or $Interactive)) {
     throw 'Frame timing and sampling require a timed Vulkan run.'
 }
 if ($Locals -eq 2 -and ($Geometry -ne 1 -or $Animation -ne 1)) {
@@ -73,6 +75,7 @@ $settings = @{
     SPURS_JTS_WAKE='1'
     SPURS_JTS_DMA_WAKE='1'
     QUIZTV_GEOMETRY=[string]$Geometry
+    QUIZTV_AUX=[string]$Aux
     QUIZTV_ANIMATION=[string]$Animation
     SPU_INTERP_UNLIFTED='1'
     SPURS_JOB_ABI_MIN_IMAGE='32'
@@ -109,7 +112,8 @@ if ($Vulkan) {
     if ($DmaWake) { $settings.QUIZTV_DMA_WAKE='1' }
     $settings.PS3RECOMP_GCM_PPU_PUT_KICK='1'
     $settings.PS3RECOMP_GCM_SPU_PUT_KICK='1'
-    if ($FrameProfile) {
+    if ($JobProfile) { $settings.SPURS_JOB_PHASEPROF='1' }
+    if ($FrameProfile -or $JobProfile) {
         $FrameTimes=$true
         $settings.QUIZTV_FRAME_PROFILE='1'
         $settings.PS3_POLLTOP='5'

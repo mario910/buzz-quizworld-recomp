@@ -4,6 +4,9 @@ import re
 # Entry PCs for each family, before branch grouping. Several dispatch targets
 # (e.g. skin influence counts) share a common exit and hence one group.
 STAGES = {
+    35: set(),
+    36: set(),
+    37: {"0E90", "4248"},
     34: {"9B68", "A2A8", "B300"},
     39: {"23D0", "9FE8", "A728", "B780"},
     32: {"2540", "2CB8"},
