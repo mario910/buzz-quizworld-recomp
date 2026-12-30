@@ -16,6 +16,8 @@ param(
     [switch]$SplitPresent = $true,
     [switch]$BatchTransfers = $true,
     [switch]$MixedGeometry = $true,
+    [ValidateRange(0,2)][int]$Video = 1,
+    [switch]$CheckEntries,
     [switch]$FrameTimes,
     [switch]$SampleFrames,
     [ValidateRange(0,1)][int]$Jobs = 1,
@@ -52,6 +54,7 @@ $settings = @{
     RSX_WINDOW_BACKGROUND='1'
     PAD_NO_KEYBOARD='1'
     BUZZ_SCRIPT=$BuzzerScript
+    BUZZ_IMAGE7=[string]$Video
     QUIZTV_LOCALS=[string]$Locals
     QUIZTV_JOBS=[string]$Jobs
     SPURS_GUARD_POLL_ONLY='0'
@@ -105,6 +108,7 @@ if ($ParallelJobs) {
     $settings.SPURS_JOB_LS_PUBLISH='mbox'
     $settings.SPURS_POOL_SEQUENCE='1'
 }
+if ($CheckEntries) { $settings.SPU_INTERP_ENTRIES='1' }
 if ($FrameTimes) { $settings.QUIZTV_FRAME_TIMES='1' }
 if ($SampleFrames) {
     $settings.PS3RECOMP_VK_DUMP="$($run.FullName)/frame.ppm"
@@ -186,6 +190,20 @@ if (!$Interactive) {
     if ($Locals -eq 2) { $checks += '\[quiztv-locals\] verified job=(34|39)', '\[quiztv-locals\] verified job=(32|33|40)' }
     if ($Geometry -eq 2) { $checks += '\[quiztv-fp-(34|39)\] .* checked ' }
     if ($Animation -eq 2) { $checks += '\[quiztv-fp-(32|33|40)\] .* checked ' }
+    if ($CheckEntries) {
+        # Job 36 deliberately keeps its interpreter tail. Its first visit
+        # confirms the SDK diagnostic was active during this test.
+        $checks += '\[spu-interp-entry\] img=36 pc=0x00BF8'
+        $miss = Select-String -LiteralPath "$run/runtime.log" -Pattern '\[spu-interp-entry\] img=(32|33|34|39|40) ' |
+            Select-Object -First 1
+        if ($miss) { throw "Unexpected geometry or animation fallback $($miss.Line)" }
+    }
+    if ($Video -eq 2) {
+        $checks += '\[quiztv-video\] optimized=[1-9]'
+        if (Select-String -LiteralPath "$run/runtime.log" -Pattern '\[image7\] (MISMATCH|compare allocation failed)' -Quiet) {
+            throw 'Quiz TV video conversion did not match the reference.'
+        }
+    }
     foreach ($pattern in $checks) {
         if (!(Select-String -LiteralPath "$run/runtime.log" -Pattern $pattern -Quiet)) {
             throw "Missing runtime evidence for $pattern"

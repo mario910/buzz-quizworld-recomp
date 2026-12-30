@@ -429,3 +429,69 @@ Fence waits rose from 65.95 to 74.50 ms/s and copy waits from 108.52 to
 118.39 ms/s. Copy wait per new frame stayed near 10.4 ms. Upload sync
 remained zero. Both runs advanced to category selection without a stall.
 Two idle Run requests were coalesced in the enabled run.
+
+### Indirect SPU dispatch and Sofdec conversion
+
+Regenerate raw jobs with the updated preparation binaries. Reconfiguring
+CMake alone does not update a previous lift. A fresh QuizTvProbe invocation
+as above regenerates all sources. To update just the raw SPU sources in
+an existing BCES00305 probe tree, run this before reconfiguring the game.
+
+```powershell
+& "$prep/BuzzPrepare.exe" --lift-spu-raw-jobs $elf --title-id BCES00305 --out "$gen/port/spu"
+```
+
+The SDK interpreter entry log exposed indirect targets missing from the
+ordinary branch scan. The TV preparation path now checks the ELF digest,
+the instruction at each target and the resulting function boundaries.
+The extra entries cover 14 sites in image 34, 11 in image 39 and seven
+each in images 32, 33 and 40. Geometry image 34 has a branch back into
+the decoder beyond the last ordinary return. Its code now ends at 0xDB68.
+The executable bytes at the boundary are checked during preparation.
+
+Use `-CheckEntries` with a scripted timed run. This checks the SDK entry
+diagnostic against actual gameplay, including calls to the fallback in
+image 36 at 0xBF8. A separate attempt to compile that tail stalled during
+startup waiting for the SPURS flag. The change was withdrawn. The cause
+of that stall is unconfirmed. Keep the interpreter available.
+
+The native AVX2 build reuses Quiz World's YUV conversion for the Sofdec
+consumer at 0x8748. TV moves the shuffle tables by 0x170 and exchanges the
+Y scale and offset registers. The adapter checks the coefficients, table
+bytes and disjoint buffer spans before conversion. The original TV loop
+performs the final iteration and handles unsupported inputs. Use
+`-Video 0` for the original lift or `-Video 2` to compare against it.
+The shared comparison driver's 0x8638 startup label refers to Quiz World.
+In a 69-second comparison, at least 240,000 calls matched for registers,
+all local store bytes, PC and trampoline. The comparison keeps the original
+result. Its frame times are excluded from the performance results.
+
+### Dispatch and video results
+
+Windows Release x64, BCES00305 PL, Ryzen 9 7900 and RTX 4060 Ti, Vulkan
+1280x720, four workers, two scripted handsets, background window and
+three-second captures. Four-second process samples showed one game.
+The SDK interpreter entry diagnostic was active. In the apartment at
+38-46 s (745-746 draws), the old build, the new dispatch table and the
+table plus video conversion reached 25.83, 38.33 and 38.87 FPS respectively.
+
+| Round intro through next category | Seconds | Intervals | FPS | Mean ms | P95 ms | Max ms | Draws/frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 46 extra entries | 134-270 | 2833 | 20.84 | 47.99 | 53.92 | 69.05 | 631 |
+| Entries and video | 137-295 | 3420 | 21.65 | 46.19 | 50.80 | 63.62 | 620 |
+
+Both rounds reached scoring and the next category. Neither recorded any
+geometry or animation interpreter entries. The old diagnostic run covered
+the apartment and player selection only. The previous 11.41 FPS round
+averaged more draws (705). In the 750-849 draw band the three runs reached
+11.13, 20.16 and 20.86 FPS. These were different questions and characters.
+The data does not isolate a gameplay speedup from video conversion alone.
+
+The final round's window counter averaged 37.10 FPS including repeats.
+Fence and copy waits measured 202.39 and 220.78 ms/s. The copy wait is on
+the presentation path and may overlap other work. Do not sum these times.
+The reported Quiz World rate was not measured with this frame counter.
+
+Verification included 161 saved loop samples. Regenerated Quiz World SPU
+job sources matched the previous EU 1.00, US 1.00 and 1.02 outputs byte
+for byte (33, 33 and 27 files). No Quiz World gameplay was run for this check.

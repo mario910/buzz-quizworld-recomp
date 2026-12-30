@@ -34,6 +34,56 @@ struct UpdateEntry {
 };
 #include "spu_raw_profiles.inc"
 
+// Indirect targets observed on the fingerprinted BCES00305 executable.
+constexpr DiscEntry tvEntries[] = {
+    {0x623B80, 0x0CA8, 0x40800089},
+    {0x623B80, 0x0D88, 0x408000AC},
+    {0x623B80, 0x1600, 0x40A0002A},
+    {0x623B80, 0x1770, 0x1C072D56},
+    {0x623B80, 0x19A0, 0x40BFFFCB},
+    {0x623B80, 0x1B60, 0x4080009E},
+    {0x623B80, 0x1CEC, 0x408000CC},
+    {0x62B100, 0x12B8, 0x40800089},
+    {0x62B100, 0x1398, 0x408000AC},
+    {0x62B100, 0x1C10, 0x40A0002A},
+    {0x62B100, 0x1D80, 0x1C072D56},
+    {0x62B100, 0x1FB0, 0x40BFFFCB},
+    {0x62B100, 0x2170, 0x4080009E},
+    {0x62B100, 0x22FC, 0x408000CC},
+    {0x632E00, 0x0048, 0x7C200202},
+    {0x632E00, 0x02C0, 0x1C004204},
+    {0x632E00, 0x07E0, 0x1C004305},
+    {0x632E00, 0x0F30, 0x04002903},
+    {0x632E00, 0x0F48, 0x04002903},
+    {0x632E00, 0x0F58, 0x41000218},
+    {0x632E00, 0x193C, 0x0F6143A4},
+    {0x632E00, 0x1E94, 0x3400069B},
+    {0x632E00, 0x34E0, 0x3400018C},
+    {0x632E00, 0x34EC, 0x3400288B},
+    {0x632E00, 0x3630, 0x4080100A},
+    {0x632E00, 0xCB48, 0x04000C08},
+    {0x632E00, 0xCBC0, 0xE107AA8D},
+    {0x632E00, 0xD8F8, 0x54A0023F},
+    {0x65D880, 0x0048, 0x7C200202},
+    {0x65D880, 0x02C0, 0x1C004204},
+    {0x65D880, 0x07E0, 0x1C004305},
+    {0x65D880, 0x1298, 0x04002A03},
+    {0x65D880, 0x12B0, 0x04002A03},
+    {0x65D880, 0x12C0, 0x41000208},
+    {0x65D880, 0x1DBC, 0x0F6143A4},
+    {0x65D880, 0x2314, 0x3400069B},
+    {0x65D880, 0x3960, 0x3400018C},
+    {0x65D880, 0x396C, 0x3400288B},
+    {0x65D880, 0x3AB0, 0x4080100A},
+    {0x66C080, 0x1240, 0x40800089},
+    {0x66C080, 0x1320, 0x408000AC},
+    {0x66C080, 0x1B98, 0x40A0002A},
+    {0x66C080, 0x1D08, 0x1C072D56},
+    {0x66C080, 0x1F38, 0x40BFFFCB},
+    {0x66C080, 0x20F8, 0x4080009E},
+    {0x66C080, 0x2284, 0x408000CC},
+};
+
 struct RawJob {
     QByteArray bytes;
     QString name;
@@ -89,18 +139,32 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, b
             lastReturn -= 4;
         require(lastReturn >= 16, "No return boundary in " + job.name);
         job.codeEnd = std::min(span, (lastReturn + 0x100 + 15) & ~15);
+        // Geometry ends with a backwards branch and a hint beyond
+        // the last ordinary return. Stop at the first padding word.
+        if (tv && job.id == 34) {
+            require(span >= 0xDB6C && be32(job.bytes, 0xDB60) == 0x327EF700 &&
+                        be32(job.bytes, 0xDB64) == 0x00200000 && be32(job.bytes, 0xDB68) == 0,
+                    "Unexpected code boundary in " + job.name);
+            job.codeEnd = 0xDB68;
+        }
         for (int size = span; size >= span - 224 && size > lastReturn; size -= 16)
             job.probeSizes.append(size);
         registrations += job.probeSizes.size();
-        // The entries belong to the SPU program, which is byte-identical on
-        // both discs; only its container offset differs.
-        for (const auto &extra : euEntries) {
-            if (tv || extra.offset != role.euOffset)
-                continue;
-            require(extra.address < job.codeEnd && be32(job.bytes, extra.address) == extra.word,
-                    "Reviewed raw job entry changed in " + job.name);
-            job.extra.insert(extra.address);
-        }
+        // Quiz TV has its own indirect dispatch tables. Quiz World shares
+        // the program bytes across discs, with different container offsets.
+        const auto addEntries = [&](const auto &entries) {
+            for (const auto &extra : entries) {
+                if (extra.offset != role.euOffset)
+                    continue;
+                require(extra.address < job.codeEnd && be32(job.bytes, extra.address) == extra.word,
+                        "Reviewed raw job entry changed in " + job.name);
+                job.extra.insert(extra.address);
+            }
+        };
+        if (tv)
+            addEntries(tvEntries);
+        else
+            addEntries(euEntries);
         jobs.append(std::move(job));
     }
     require(registrations <= 256, "Workload registration budget exceeded.");
@@ -219,6 +283,11 @@ QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const Q
             instructions.append(decodeSpu(be32(job.bytes, address), address));
         }
         const auto bounds = findRawSpuBounds(instructions.first(job.codeEnd / 4), 0x10, job.extra, cancel);
+        if (tv) {
+            for (int pc : job.extra)
+                require(std::any_of(bounds.cbegin(), bounds.cend(), [pc](const SpuBound &b) { return b.start == pc; }),
+                        "Missing Quiz TV dispatch target in " + job.name);
+        }
         SpuLiftOptions options;
         options.prefix = job.name + "_";
         if (profile == "quizworld-102-verified" && job.id == 34)
