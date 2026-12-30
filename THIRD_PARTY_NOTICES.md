@@ -111,7 +111,7 @@ and retain their respective licenses.
 ## Synthetic round announcements
 
 The separate audio bank in mods/classic-rounds/rounds.adpcm contains 338 synthetic
-announcements and 416 event reactions for thirteen rounds in 26 language variants. BuzzRecomp contributors
+announcements and 546 event reactions for thirteen rounds in 26 language variants. BuzzRecomp contributors
 designed an original presenter with ElevenLabs Voice Design and rendered
 the localized scripts with Eleven v4 under a paid subscription. See the
 [ElevenLabs terms](https://elevenlabs.io/terms-of-use-eu).

@@ -72,6 +72,43 @@ def sections(lua):
 
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
+    def test_result_commentary_varies_without_changing_the_shuffle_or_claiming_false_wins(self):
+        commentary = source[source.index("local function resultCommentator"):source.index("local function traceScore")]
+        for mode in ("WatchIt", "TuneWarp", "NameThatArtist", "NameThatTune", "Globetrotter", "TopRank"):
+            with self.subTest(mode=mode):
+                lua = LuaRuntime()
+                lua.globals().mode = mode
+                lua.execute("""
+                    locale="pl"
+                    events={}
+                    math.random=function() error("changed the game RNG") end
+                    function IncludeScript(path, lang, event)
+                      assert(path=="@buzz-port/reaction" and lang=="pl")
+                      events[#events+1]=event
+                    end
+                """ + commentary + """
+                    for i=1,6 do react('good') end
+                    assert(#events==4)
+                    for i=2,4 do assert(events[i]~=events[i-1]) end
+                    if mode~="TopRank" then
+                      local heard={}
+                      for _,event in ipairs(events) do heard[event]=true end
+                      assert(heard.right and heard.correct and heard.points and heard.good)
+                    end
+                    react('perfect')
+                    react('perfect')
+                    react('miss')
+                    react('miss')
+                    react('rival')
+                    assert(events[9]=='rival')
+                    if mode=="TopRank" then
+                      assert(events[5]=='perfect' and events[6]=='perfect')
+                      assert(events[7]=='miss' and events[8]=='miss')
+                    else
+                      assert(events[5]~=events[6] and events[7]~=events[8])
+                    end
+                """)
+
     def test_music_cards_score_all_seats_and_finish_grouped_video_before_answers(self):
         script = (Path(__file__).resolve().parents[1] /
                   "mods/classic-rounds/scripts/rounds/music.lua").read_text(encoding="utf-8")

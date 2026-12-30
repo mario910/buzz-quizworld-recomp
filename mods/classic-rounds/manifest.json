@@ -62,7 +62,12 @@
       "tiles",
       "solved",
       "last",
-      "order"
+      "order",
+      "right",
+      "correct",
+      "points",
+      "everyone",
+      "noPoints"
     ],
     "legacyDefault": true
   },

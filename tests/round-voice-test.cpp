@@ -63,11 +63,11 @@ int main() {
         buzz_round_apply_volume(block,256,&gain);
         for (auto v:block) assert(v==0);
     }
-    assert(seen.size()==754);
+    assert(seen.size()==884);
     for (const char* locale : {"cs","da","de","el","en","en-AU","en-IE","en-US",
                                "es","fi","fr","hr","hu","it","ja","ko","nl","no",
                                "pl","pt","pt-BR","ru","sv","tr","uk","zh"}) {
-        for (unsigned mode=1;mode<=29;++mode)
+        for (unsigned mode=1;mode<=34;++mode)
             assert(seen.count({locale,mode})==1);
     }
     // A rapid follow-up, a repeat and unavailable languages must not

@@ -1,7 +1,30 @@
 local titleText = Text.GetTextFromNamedString(titleKey)
-local function react(event)
-  IncludeScript('@buzz-port/reaction',locale or '',event)
+-- Rotate spoken results without consuming the question shuffle's random stream.
+-- Only single-choice rounds can infer that everyone scored from 'perfect'.
+local function resultCommentator()
+  local offset=({WatchIt=0,TuneWarp=1,NameThatTune=2,NameThatArtist=3,Globetrotter=1})[mode]
+  local praise=offset and {'right','correct','points','good'} or {'right','correct','good'}
+  local variants={good=praise}
+  if offset then
+    variants.perfect={'everyone','perfect'}
+    variants.miss={'miss','noPoints'}
+  end
+  local index={}
+  local last,repeats
+  return function(event)
+    local choices=variants[event]
+    if choices then
+      repeats=event==last and repeats+1 or 1
+      last=event
+      -- Give the score panels a beat on long runs of the same outcome.
+      if repeats%3==0 then return end
+      index[event]=(index[event] or offset or 0)%#choices+1
+      event=choices[index[event]]
+    end
+    IncludeScript('@buzz-port/reaction',locale or '',event)
+  end
 end
+local react=resultCommentator()
 local function traceScore()
   if IncludeScript and IncludeScript('@buzz/trace')==1 then
     IncludeScript('@buzz/log/scored/'..mode..'/'..tostring(IsLastRoundIteration()))

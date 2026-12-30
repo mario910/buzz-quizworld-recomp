@@ -205,7 +205,7 @@ from your own Mega Quiz PS2 disc image.
 [Question formats](docs/question-format.md)
 
 Each round has a localized disc intro. The default build includes 338
-announcements and 416 in-game reactions across 26 language variants
+announcements and 546 in-game reactions across 26 language variants
 (about 24 MB). The host reacts to events such as a successful steal,
 a growing jackpot or a solved picture. Repeated lines have a cooldown.
 All variants feature the same original presenter created with ElevenLabs
