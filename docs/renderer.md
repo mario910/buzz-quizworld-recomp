@@ -512,6 +512,13 @@ The first frame above 50 draws ends startup, matching the calibration heuristic.
 The renderer keeps two disposable caches under the runtime directory.
 `spirv-cache` stores versioned shader translations on Windows Vulkan, Linux
 and Android. An existing `PS3RECOMP_SPIRV_CACHE` setting takes precedence.
+Shader translation still finishes before the draw. A single worker writes
+copies of new SPIR-V entries to disk while recording continues. The queue
+holds at most 256 waiting entries and 4 MiB of payload including the active
+write. If the queue fills or the worker cannot start, the renderer writes
+synchronously. Set `BUZZ_VK_ASYNC_SHADER_CACHE=0` for synchronous writes.
+An abrupt exit may leave some entries to be translated again at next launch.
+
 `vulkan-cache` stores up to 32 MiB per device and driver for Vulkan pipeline
 creation. The reader checks the version, size, pointer width, driver, device,
 pipeline UUID and checksum. Rejected data falls back to an empty cache.

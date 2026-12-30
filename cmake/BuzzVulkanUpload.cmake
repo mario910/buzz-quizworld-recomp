@@ -19,6 +19,38 @@ if(BUZZ_EXPERIMENTAL_VULKAN)
         endif()
         string(REPLACE "${old}" "${new}" upload_text "${upload_text}")
     endmacro()
+    # Use the SDK translator and its exact cache identity in the adapter.
+    set(spirv_source "${PS3RECOMP_DIR}/libs/video/rsx_shader_spirv.cpp")
+    get_source_file_property(spirv_defs "${spirv_source}" TARGET_DIRECTORY ps3recomp_runtime COMPILE_DEFINITIONS)
+    if(spirv_defs AND "PS3RECOMP_HAVE_SPIRV_TRANSLATION=1" IN_LIST spirv_defs)
+        get_target_property(spirv_sources ps3recomp_runtime SOURCES)
+        list(REMOVE_ITEM spirv_sources "${spirv_source}")
+        set_property(TARGET ps3recomp_runtime PROPERTY SOURCES "${spirv_sources}")
+        set(spirv_adapter "${CMAKE_CURRENT_BINARY_DIR}/buzz_shader_spirv.cpp")
+        file(READ "${spirv_source}" spirv_text)
+        foreach(anchor IN ITEMS "cache_store(path, key, spirv);" "c.map.clear();"
+                "extern \"C\" int rsx_hlsl_to_spirv_available(void) { return 1; }")
+            string(FIND "${spirv_text}" "${anchor}" found)
+            if(found EQUAL -1)
+                message(FATAL_ERROR "Vulkan shader cache no longer matches SDK: ${anchor}")
+            endif()
+        endforeach()
+        string(REPLACE "cache_store(path, key, spirv);"
+            "buzz_shader_writer().write(path, key, spirv);" spirv_text "${spirv_text}")
+        string(REPLACE "c.map.clear();" "buzz_shader_writer().flush(); c.map.clear();" spirv_text "${spirv_text}")
+        string(REPLACE "extern \"C\" int rsx_hlsl_to_spirv_available(void) { return 1; }"
+            [=[#include "vulkan_shader_writer.h"
+static BuzzShaderWriter& buzz_shader_writer() {
+    const char* setting = getenv("BUZZ_VK_ASYNC_SHADER_CACHE");
+    static BuzzShaderWriter writer(cache_store, !setting || strcmp(setting, "0") != 0);
+    return writer;
+}
+extern "C" int rsx_hlsl_to_spirv_available(void) { return 1; }]=] spirv_text "${spirv_text}")
+        file(CONFIGURE OUTPUT "${spirv_adapter}" CONTENT "${spirv_text}" @ONLY)
+        target_sources(ps3recomp_runtime PRIVATE "${spirv_adapter}")
+        set_source_files_properties("${spirv_adapter}" TARGET_DIRECTORY ps3recomp_runtime PROPERTIES
+            COMPILE_DEFINITIONS "${spirv_defs}" INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/video;${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
     buzz_upload_replace("static int vk_load_device_functions(void)"
         "#include \"vulkan_pipeline_cache.h\"\n\nstatic int vk_load_device_functions(void)")
     buzz_upload_replace("    if (vk_load_device_functions()) return -1;"
