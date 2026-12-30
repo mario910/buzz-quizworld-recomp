@@ -681,3 +681,50 @@ An earlier two-player Quiz World render trace measured 104.45 FPS at
 100-160 seconds with 3.86 ms idle, 2.81 ms FIFO and 2.89 ms present.
 These are different titles, builds and scenes. The presentation work is
 also split differently across threads. Neither is a matched round.
+
+## Windows Vulkan FIFO and PPU waits
+
+The BCES00305 extension uses the Quiz World FIFO readiness check, DMA
+wake for a parked jump, compact method dispatch, state packets and CPU
+draw paths. Readiness requires a previous drain to have caught up.
+A blocked semaphore or jump can leave GET different from PUT. Reconfigure
+with `-DQUIZTV_FIFO=OFF` to remove this group of changes.
+
+At LR `0x000A384C` a zero-duration sleep follows a failed completion test.
+After eight retries the timer reads the guest pointer at r30 + 0x1c0,
+claims an unused SDK wake slot and checks the address and word again.
+The wait requests a 1 ms timeout when the big-endian word differs from 4.
+Scheduling can extend that interval. Stores without a wake notification
+rely on timeout. The original guest reservation loop and completion work
+still execute. Set `QUIZTV_PPU_WAIT=0` to leave the loop spinning.
+With `-FrameProfile`, each polling thread reports cumulative waits and
+timeouts on its first and every 4096th wait.
+
+To exercise high guest addresses, slot contention, bounds and completion
+without game data, use the x64 developer shell from the repository root.
+
+```powershell
+clang-cl /O2 /UNDEBUG /std:c17 experiments/quiztv/test_poll.c /Fo"$scratch/poll.obj" /Fe"$scratch/poll.exe"
+& "$scratch/poll.exe"
+```
+
+Same Windows Vulkan setup as above. Each run reached the next category.
+The timed windows use the first captured round transition and first
+captured next category, with three-second screenshot resolution.
+
+| Variant | Seconds | Intervals | FPS | P95 ms | Max ms | Idle ms | FIFO ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous | 127-273 | 5824 | 39.90 | 28.41 | 36.44 | 12.48 | 12.43 | 687 |
+| FIFO group, poll guard inactive | 124-257 | 5173 | 38.90 | 29.38 | 34.38 | 15.90 | 9.65 | 688 |
+| FIFO and bounded poll | 121-248 | 5058 | 39.83 | 28.45 | 40.62 | 15.62 | 9.33 | 695 |
+| Plus modulo vertex fallback | 124-263 | 5579 | 40.14 | 28.15 | 43.77 | 15.44 | 9.32 | 636 |
+
+The final run scored 250 to 0. Sampled timer calls at 0x000A384C fell
+from 34,556,583 across 28 five-second reports to 47,344 across 27.
+The two 4096-wait reports recorded 4002 and 4013 timeouts. A separate
+52-second startup probe found no matching PPU conditional stores to
+state 4. No special conditional-store hook is installed.
+Total sampled CPU time across threads fell from 92.86 to 87.79 ms/flip.
+This overlaps across cores. Renderer idle time grew as FIFO time fell.
+At 750-849 draws/flip both versions measured 39.50 FPS. Questions,
+camera angles and draw counts varied, so there is no clear throughput gain.

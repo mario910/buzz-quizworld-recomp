@@ -152,6 +152,7 @@ if(WIN32 AND PS3RECOMP_RSX_VULKAN)
     }
 #endif
     timeBeginPeriod(1);]=])
+    include("${CMAKE_CURRENT_LIST_DIR}/fifo.cmake")
     include("${CMAKE_CURRENT_LIST_DIR}/clock.cmake")
     set(output "${CMAKE_BINARY_DIR}/quiztv_main.cpp")
     file(CONFIGURE OUTPUT "${output}" CONTENT "${body}" @ONLY)

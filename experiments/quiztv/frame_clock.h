@@ -8,6 +8,10 @@
 
 extern "C" void* cellGcm_fifo_kick_event();
 
+#ifdef QUIZTV_FIFO
+extern "C" int buzz_gcm_fifo_ready();
+#endif
+
 // Only the frame thread touches this state. Keep profiling off during play.
 struct TvFrameClock {
     static uint64_t now() {
@@ -39,6 +43,11 @@ struct TvFrameClock {
         const uint64_t start = now();
         uint64_t ns = deadline > start ? deadline-start : 0;
         if (ns > idle_us*1000ull) ns = idle_us*1000ull;
+#ifdef QUIZTV_FIFO
+        // GET != PUT alone could mean a blocked semaphore or parked jump.
+        // Only a previously completed drain admits this readiness shortcut.
+        if (ns && buzz_gcm_fifo_ready()) ns = 0;
+#endif
         HANDLE event = kick ? (HANDLE)cellGcm_fifo_kick_event() : nullptr;
         if (timer.wait(event,ns,true) == buzz::RsxIdleWait::Result::fallback)
             cellGcm_fifo_kick_wait(unsigned((ns+999999)/1000000));

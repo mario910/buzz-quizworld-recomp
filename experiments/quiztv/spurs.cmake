@@ -18,7 +18,15 @@ function(tv_runtime relative)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     file(READ "${source}" body)
     include("${CMAKE_CURRENT_LIST_DIR}/sync.cmake")
-    if(name STREQUAL "spu_channels.c")
+    if(name STREQUAL "sys_timer.c")
+        tv_replace("int64_t sys_timer_usleep(ppu_context* ctx)\n{" [=[#include "poll.h"
+int64_t sys_timer_usleep(ppu_context* ctx)
+{]=])
+        tv_replace("    /* Registered wait sites (sys_timer_register_usleep_wait):"
+            "    if (!usec && ctx->lr == 0x000A384Cu) tv_poll_wait(ctx->gpr[30]);\n    /* Registered wait sites (sys_timer_register_usleep_wait):")
+        set_property(SOURCE "${output}" TARGET_DIRECTORY ps3recomp_runtime APPEND PROPERTY
+            COMPILE_OPTIONS "-I${CMAKE_CURRENT_LIST_DIR}")
+    elseif(name STREQUAL "spu_channels.c")
         include("${CMAKE_CURRENT_LIST_DIR}/completion.cmake")
     elseif(name STREQUAL "cellSpurs.c")
         # Give the pool the real owner without turning on the incompatible
