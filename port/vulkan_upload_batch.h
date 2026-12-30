@@ -18,6 +18,17 @@ static void buzz_upload_end_frame(void)
     buzz_startup_uploads = 0;
 }
 
+/* A new sampled image has no previous readers. Keep its transition
+ * ahead of all uploads in queue order. vk_begin drains this batch if
+ * the next copy needs synchronous staging. */
+static int buzz_queue_initial_layout(void)
+{
+    if (!s_batch.async_ready || buzz_pipelines.finished) return 0;
+    if (s_batch.upload_mode != BUZZ_UPLOAD_ALWAYS &&
+        (s_batch.upload_mode != BUZZ_UPLOAD_STARTUP || buzz_startup_uploads < 16)) return 0;
+    return vk_batch_clear_begin();
+}
+
 static int buzz_vk_upload_batch(VkImage img, u32 layer, u32 mip,
     u32 x, u32 y, u32 z, u32 w, u32 h, size_t tight, u32 rows,
     const void* src, u32 row_bytes)

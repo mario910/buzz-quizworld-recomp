@@ -16,6 +16,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -356,6 +357,44 @@ class ImportTest final : public QObject {
         const auto resumed = importSession(inputs, session, true, {}, {}, hooks);
         QCOMPARE(resumed["done"].toArray().size(), 3);
         QCOMPARE(readFile(session + "/executable/EBOOT.elf"), expected);
+    }
+    void rejectLinkedSourcesBeforeStartingSession() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const auto game = temp.filePath("game"), flash = temp.filePath("flash");
+        QVERIFY(QDir().mkpath(game + "/PS3_GAME/USRDIR"));
+        QVERIFY(QDir().mkpath(flash + "/sys/external"));
+        auto link = [](const QString &from, const QString &to) {
+#ifdef Q_OS_WIN
+            return QProcess::execute("cmd.exe", {"/d", "/c", "mklink", "/J", QDir::toNativeSeparators(to),
+                                                QDir::toNativeSeparators(from)}) == 0;
+#else
+            return QFile::link(from, to);
+#endif
+        };
+        Inputs input;
+        input.game = game;
+        input.firmware = flash;
+        input.keys = fixture("test-keys.json");
+        const auto session = temp.filePath("output");
+        auto rejected = [&] {
+            try {
+                importSession(input, session);
+            } catch (const std::runtime_error &error) {
+                return QByteArray(error.what()).contains("junction") && !QFileInfo::exists(session);
+            }
+            return false;
+        };
+        input.game = temp.filePath("linked disc");
+        QVERIFY(link(game, input.game));
+        QVERIFY(rejected());
+        input.game = game;
+        input.firmware = temp.filePath("linked flash");
+        QVERIFY(link(flash, input.firmware));
+        QVERIFY(rejected());
+        input.firmware = flash;
+        QVERIFY(link(flash, game + "/PS3_GAME/USRDIR/nested"));
+        QVERIFY(rejected());
     }
     void nativeSessionResumesAndRejectsChangedInputsAndOutputs() {
         QTemporaryDir temp;

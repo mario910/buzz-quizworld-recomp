@@ -21,6 +21,11 @@ opens, followed by the downloaded file if the manual file is absent. Key values 
 not put in logs, preparation ledgers or source snapshots. The ledger stores
 the key file's path and SHA-256 to detect changes on resume.
 
+For extracted discs and installed firmware, select the original directories.
+Preparation checks for symbolic links and Windows junctions in the selected
+folders and the trees it will copy before it starts a build. If the check
+fails, select the real folder or use a regular copy of the linked files.
+
 You can also prepare files without opening a window:
 
 ```powershell

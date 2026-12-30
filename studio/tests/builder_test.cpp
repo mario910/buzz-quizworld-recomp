@@ -4091,6 +4091,24 @@ class BuilderTest final : public QObject {
         QCOMPARE(inconsistent.packs.first().verificationIssues.size(), 1);
         QVERIFY(inconsistent.packs.first().verificationIssues.first().contains("103"));
     }
+    void automaticBaseKeepsExplicitPackNumber() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        req.automaticCategoryBase = true;
+        req.categoryBase = 0;
+        QSet<int> used;
+        for (int number : {101, 105, 106, 150, 9999}) {
+            req.number = number;
+            const auto result = studio::buildPack(req);
+            QVERIFY2(result.ok(), qPrintable(result.error));
+            QCOMPARE(result.number, number);
+            QVERIFY(result.categoryBase >= 500 && result.categoryBase <= 999);
+            QVERIFY(!used.contains(result.categoryBase));
+            used.insert(result.categoryBase);
+        }
+        req.automaticCategoryBase = false;
+        QVERIFY(!studio::buildPack(req).ok());
+    }
     void automaticNumberChecksSavedAndSharedGamePacks() {
         QTemporaryDir temp;
         const auto output = temp.filePath("out");
