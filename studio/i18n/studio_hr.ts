@@ -805,6 +805,10 @@
             <translation>Projekt već sadrži runde koje zahtijevaju dodatak. Odabir vrijedi samo za uvezena pitanja.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Koristi glazbena pitanja i u rundi „%1” (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Zadrži runde dodatka</translation>
         </message>

@@ -805,6 +805,10 @@
             <translation>Projektissa on jo modia edellyttäviä kierroksia. Valinta koskee vain tuotavia kysymyksiä.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Käytä musiikkikysymyksiä myös kierroksella %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Säilytä modikierrokset</translation>
         </message>

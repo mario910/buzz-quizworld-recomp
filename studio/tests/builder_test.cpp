@@ -2605,6 +2605,9 @@ class BuilderTest final : public QObject {
         QVERIFY2(result.ok(), qPrintable(result.error));
         Archive pack(result.path);
         const auto plan = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QCOMPARE(plan.count("AddGamePlanDesignRound('WatchIt', 0)"), 2);
+        QCOMPARE(plan.count("AddGamePlanDesignRound('PointBuilder', 0)"), 2);
+        QVERIFY(plan.indexOf("AddGamePlanDesignRound('WatchIt'") < plan.indexOf("AddGamePlanDesignRound('PointBuilder'"));
         for (const auto &type : modes) {
             QVERIFY(plan.contains("AddGamePlanDesignRound('" + type.toLatin1() + "'"));
             auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
@@ -2622,6 +2625,32 @@ class BuilderTest final : public QObject {
                 ++songs;
             }
         QCOMPARE(songs, 2);
+
+        // A normal four-answer music question is still present in its original
+        // bank. Its optional second route uses a separate distorted asset.
+        req.document.questions.resize(1);
+        auto song = req.document.questions.first();
+        song.id = "ordinary-track";
+        song.text = "Which decade?";
+        song.music = clip;
+        req.document.questions << song;
+        req.number = 151;
+        req.addTuneWarp = true;
+        const auto mixed = studio::buildPack(req);
+        QVERIFY2(mixed.ok(), qPrintable(mixed.error));
+        QCOMPARE(mixed.questions, 3);
+        QVERIFY(req.document.questions.last().classicRound().isEmpty());
+        Archive extra(mixed.path);
+        QVERIFY(extra.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("AddGamePlanDesignRound('TuneWarp'"));
+        QSet<QByteArray> tracks;
+        for (const auto &key : extra.entries.keys())
+            if (key.contains("/QUESTIONASSETS/MUSIC/STREAMED/")) tracks.insert(extra.read(key));
+        QVERIFY(tracks.size() == 2 && tracks.contains(clean) && tracks.contains(warped));
+        req.addTuneWarp = false;
+        req.number = 152;
+        const auto ordinary = studio::buildPack(req);
+        QVERIFY2(ordinary.ok(), qPrintable(ordinary.error));
+        QCOMPARE(ordinary.questions, 2);
     }
     void choiceMediaFollowsTheSelectedCard() {
         const auto ffmpeg = studio::defaultFfmpeg();

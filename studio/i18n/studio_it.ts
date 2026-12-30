@@ -805,6 +805,10 @@
             <translation>Il progetto contiene già round che richiedono una mod. La scelta vale solo per le domande importate.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Usa le domande musicali anche in «%1» (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Mantieni i round della mod</translation>
         </message>

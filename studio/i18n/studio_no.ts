@@ -805,6 +805,10 @@
             <translation>Prosjektet inneholder allerede runder som krever en mod. Valget gjelder bare de importerte spørsmålene.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Bruk musikkspørsmål også i %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Behold modrunder</translation>
         </message>

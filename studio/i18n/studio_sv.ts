@@ -805,6 +805,10 @@
             <translation>Projektet innehåller redan rundor som kräver en modd. Valet gäller bara importerade frågor.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Använd även musikfrågor i %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Behåll moddrundor</translation>
         </message>

@@ -805,6 +805,10 @@
             <translation>Ce projet contient déjà des manches nécessitant un mod. Ce choix concerne uniquement les questions importées.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Utiliser aussi les questions musicales dans « %1 » (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Garder les manches du mod</translation>
         </message>

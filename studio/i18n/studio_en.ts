@@ -948,6 +948,10 @@
             <translation>This project already contains rounds that require a mod. This choice only affects incoming questions.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Also use music questions in %1 (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Keep mod rounds</translation>
         </message>

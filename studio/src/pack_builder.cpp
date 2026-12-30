@@ -530,6 +530,12 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         if (!fixed.isEmpty() && (roundSlots[i].isEmpty() || roundSlots[i] == "TriggerFinger"))
             roundSlots[i] = fixed.takeFirst();
     roundSlots += fixed;
+    // Open on the video wall when all subjects have Watch It. After the
+    // stock Point Builder opening the wall can stay dark for the whole clip.
+    // Swap fixed slots only, preserving phase indices and the ordinary round.
+    QString opener = "PointBuilder";
+    const auto watch = roundSlots.indexOf("WatchIt");
+    if (watch >= 0) opener.swap(roundSlots[watch]);
     for (bool wide : {false, true}) {
         lua += QStringLiteral("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_%1%2')\nAddGamePlanDesignChoice('SUBJECT')\n"
                               "CreateGamePlanPhaseSet(1)\n").arg(number).arg(wide ? "_8P" : "");
@@ -538,7 +544,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         lua += QStringLiteral("CreateGamePlanPhaseSet(2)\n");
         lua += phase(wide ? widePhaseTwo : mixedPhaseTwo,
                      pictureAnswers && !picturesEverywhere ? PictureAnswersType : QString());
-        lua += "AddGamePlanDesignRound('PointBuilder', 0)\n";
+        lua += QStringLiteral("AddGamePlanDesignRound('%1', 0)\n").arg(opener);
         for (int i = 0; i < roundSlots.size(); ++i)
             lua += roundSlots[i].isEmpty() ? QStringLiteral("AddGamePlanDesignPhase(%1, 0)\n").arg(i < 2 ? 1 : 2)
                                           : QStringLiteral("AddGamePlanDesignRound('%1', 0)\n").arg(roundSlots[i]);
@@ -1296,6 +1302,22 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             withAudio << std::move(questions[i]);
         }
         questions = std::move(withAudio);
+        // Add an export-only deck after narration recovery. The original
+        // records, translations and clean clips remain available as before.
+        if (request.addTuneWarp && !native) {
+            for (qsizetype i = 0, count = questions.size(); i < count; ++i) {
+                if (!questions[i].canAddTuneWarp() || questions[i].music.isEmpty()) continue;
+                auto copy = questions[i];
+                copy.id += "#warp";
+                while (identities.contains(copy.id)) copy.id += "_";
+                identities.insert(copy.id);
+                if (audioById.contains(questions[i].id)) audioById.insert(copy.id, audioById.value(questions[i].id));
+                copy.extra.remove("shared_rollover");
+                copy.extra["round_type"] = "TuneWarp";
+                questions << copy;
+            }
+            if (!request.skipInvalid) checkQuestionLimit();
+        }
         requireQuestions(questions);
 
         QString outputRoot;

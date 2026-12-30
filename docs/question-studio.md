@@ -716,6 +716,37 @@ and host reactions. For PS3 or RPCS3, convert to standard questions at
 export. Standard mode plays each question's media separately and does
 not apply the pitch effect to original source audio.
 
+### Music from earlier games
+
+Choose **Keep mod rounds** during game import. The Pop Quiz on PS2 has
+dedicated Name That Band, Name That Tune and Video Stars tables, including
+the hard variants. These map to Name That Artist, Name That Tune and Watch
+It. The PSP edition of Ultimate Music Quiz supplies video questions too.
+In the automatic multiplayer plan, Watch It opens the game when every
+subject has clips for it. Point Builder moves into its former slot.
+Use the media recovery button after import to read missing clips from
+your own source. A source reference alone cannot be played in an EDAT.
+
+The Music Quiz and other mixed PS2, PSP and PS3 banks also contain questions
+about dates, albums and film dialogue. Studio checks the task as well as the
+media. Recognized title and performer prompts with an audio clip get their
+respective rounds. Ambiguous wording stays in the original format. Review the
+round selector before export, especially for localized and custom packs.
+
+To add Tune Warp to an existing project, open the pack builder and select
+**Also use music questions in Tune Warp** (CLI option `--add-tune-warp`).
+The count includes ordinary music questions and title or artist questions
+with four choices and one correct answer. Pictures, videos and existing
+Tune Warp entries are excluded. Check which clips you include, as older
+games can also store spoken samples in music slots. Studio builds extra
+cards with processed audio while keeping the clean originals. The project
+does not change. Native PS3/RPCS3 output ignores this option, including
+when exporting an EDAT and a native PKG together.
+
+Keep ordinary text-only questions in each subject for Final Countdown.
+For an audio-only source such as The Music Quiz, add text questions to the
+same subject before building a mixed pack.
+
 ### Globetrotter, Rollover, Virus and Picture Perfect
 
 Each question needs four answers and one correct choice. Keep ordinary text

@@ -14,6 +14,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QImageReader>
@@ -457,6 +458,84 @@ QJsonObject Question::sourceMusic() const {
     return {};
 }
 bool Question::usesMusic() const { return !music.isEmpty() || !sourceMusic().isEmpty(); }
+bool Question::canAddTuneWarp() const {
+    const auto type = classicRound();
+    const auto pack = sourceMusic().value("pack").toString();
+    if (pack.startsWith("Q-") || pack.endsWith("SPEAK.PAK")) return false;
+    return (type.isEmpty() || type == "NameThatArtist" || type == "NameThatTune") &&
+           !allThatApply() && !multipleCorrect() && !pictureAnswers() && answers.size() == 4 &&
+           !extra["warped_clip"].toBool() && usesMusic() && contentType() == QuestionContentType::Text;
+}
+
+void Question::detectMusicRound(bool musicVideo) {
+    if (!extra["round_type"].toString().isEmpty() || multipleCorrect() || allThatApply() ||
+        pictureAnswers() || answers.size() != 4 || extra["shared_rollover"].toBool())
+        return;
+    auto table = extra["source_round"].toString().section('/', -1).toLower();
+    if (table.endsWith("_hard")) table.chop(5);
+    if (table.startsWith("q_")) table.remove(0, 2);
+    if (contentType() == QuestionContentType::Video) {
+        if (!usesMusic() && (musicVideo || table == "videostars" || table == "staytuned" || table == "watchit"))
+            extra["round_type"] = "WatchIt";
+        return;
+    }
+    if (!canAddTuneWarp()) return;
+    static const QHash<QString, QString> tables{
+        {"namethatband", "NameThatArtist"}, {"namethatartist", "NameThatArtist"},
+        {"namethattune", "NameThatTune"}, {"tunewarp", "TuneWarp"}};
+    if (tables.contains(table)) {
+        extra["round_type"] = tables.value(table);
+        return;
+    }
+    // Mixed banks also hold spoken quotes, album trivia and dates. Only
+    // classify complete identification prompts, never a keyword or clip alone.
+    auto prompt = text.simplified().toUpper();
+    prompt.replace(QChar(0x2019), u'\'');
+    while (!prompt.isEmpty() && QStringLiteral(" .!?¿¡！？。").contains(prompt.back()))
+        prompt.chop(1);
+    if (prompt.startsWith(u'¿')) prompt.remove(0, 1);
+    static const QSet<QString> titles{
+        "WHAT'S THIS TRACK CALLED", "WHAT IS THIS TRACK CALLED", "HOE HEET DEZE HIT",
+        "WHAT IS THIS SONG CALLED", "WHAT IS THE TITLE OF THIS SONG", "WHAT'S THE TITLE OF THIS SONG",
+        "CAN YOU NAME THIS HIT", "NAME THIS SONG", "NAME THIS TUNE", "WHAT'S THIS SONG CALLED",
+        "JAKI TYTUŁ NOSI TEN UTWÓR", "JAK BRZMI TYTUŁ TEJ PIOSENKI", "MOŻESZ PODAĆ TYTUŁ TEGO HITU",
+        "JAKI TYTUŁ NOSI TA PIOSENKA", "JAK SE JMENUJE TATO PÍSEŇ", "КАК НАЗЫВАЕТСЯ ЭТА ПЕСНЯ",
+        "QUEL EST LE TITRE DE CE MORCEAU", "QUEL EST LE TITRE DE CETTE CHANSON", "HOE HEET DIT NUMMER",
+        "WIE HEISST DIESES LIED", "WIE HEISST DIESER SONG", "CÓMO SE LLAMA ESTA CANCIÓN",
+        "COME SI INTITOLA QUESTA CANZONE", "COMO SE CHAMA ESTA CANÇÃO", "HVA HETER DENNE HITEN",
+        "VAD HETER DEN HÄR LÅTEN", "HVAD HEDDER DENNE SANG", "MIKÄ ON TÄMÄN KAPPALEEN NIMI",
+        "ΠΟΙΟΣ ΕΙΝΑΙ Ο ΤΙΤΛΟΣ ΑΥΤΟΥ ΤΟΥ ΤΡΑΓΟΥΔΙΟΥ", "KAKO SE ZOVE OVA PJESMA"};
+    static const QSet<QString> artists{
+        "WHO HAD A HIT WITH THIS SONG", "WHICH ARTIST HAD A HIT WITH THIS SONG", "CAN YOU NAME THE ARTIST",
+        "WHO SINGS THIS SONG", "SPOT THE PERFORMER OF THIS HIT", "KTO JEST WYKONAWCĄ TEGO PRZEBOJU",
+        "MOŻESZ NAZWAĆ TEGO ARTYSTĘ", "WSKAŻ JEDNEGO Z WYKONAWCÓW TEGO PRZEBOJU", "KTO WYKONUJE TEN UTWÓR",
+        "KDO USPĚL S TOUTO PÍSNÍ", "ODHALTE INTERPRETA TOHOTO HITU", "КТО ИСПОЛНЯЕТ ЭТУ ПЕСНЮ",
+        "НАЗОВИТЕ ИСПОЛНИТЕЛЯ ПЕСНИ", "QUI INTERPRÈTE CETTE CHANSON", "QUI A FAIT UN TABAC AVEC CETTE CHANSON",
+        "WIE HAD EEN HIT MET DIT NUMMER", "WER SINGT DIESES LIED", "QUIÉN CANTA ESTA CANCIÓN",
+        "CHI CANTA QUESTA CANZONE", "QUEM CANTA ESTA CANÇÃO", "HVEM SYNGER DENNE SANGEN",
+        "VEM SJUNGER DEN HÄR LÅTEN", "HVEM SYNGER DENNE SANG", "KUKA ESITTÄÄ TÄMÄN KAPPALEEN",
+        "ΠΟΙΟΣ ΤΡΑΓΟΥΔΑΕΙ ΑΥΤΟ ΤΟ ΤΡΑΓΟΥΔΙ", "TKO PJEVA OVU PJESMU"};
+    // Quiz TV and Quiz World vary the description of the same task for
+    // individual tracks. Require an identification request and a song noun.
+    static const QRegularExpression titlePattern(QStringLiteral(
+        "^(?:(?:WHAT(?:'S| IS) THE (?:TITLE|NAME) OF THIS|NAME THIS) .{0,52}(?:SONG|HIT|TUNE|TRACK|BALLAD|CLASSIC)"
+        "|(?:JAKI TYTUŁ NOSI (?:TA|TEN)|JAK BRZMI TYTUŁ (?:TEJ|TEGO)) .{0,40}"
+        "(?:PIOSENK[AI]|UTWÓR|UTWORU|PRZEBÓJ|PRZEBOJU|KAWAŁEK|BALLAD[AY]|HIT|HITU|KLASYK)(?: .{1,32})?"
+        "|QUEL EST LE TITRE DE CE(?:TTE)? .{0,42}(?:TUBE|CHANSON|MORCEAU|TITRE)"
+        "|WIE HEISST DIESE[RS] .{0,42}(?:HIT|LIED|SONG|TITEL)(?: AUS DEM JAHR [0-9]{4})?"
+        "|CUÁL ES EL TÍTULO DE EST[AE] .{0,42}(?:ÉXITO|TEMA|CANCIÓN|BALADA)"
+        "|QUAL È IL TITOLO DI QUEST[AO] .{0,42}(?:BRANO|CANZONE|SUCCESSO)"
+        "|QUAL É O TÍTULO DEST[AE] .{0,42}(?:CANÇÃO|MÚSICA|ÊXITO)"
+        "|HOE HEET DIT .{0,42}NUMMER)$"));
+    static const QRegularExpression artistPattern(QStringLiteral(
+        "^(?:WHO (?:SANG|SINGS|PERFORMS|PERFORMED|CHARTED WITH|HAD A HIT WITH) THIS .{0,42}(?:SONG|TRACK|HIT|TUNE)"
+        "|(?:WHO'S THIS|WHO ARE THESE) .{0,40}(?:SINGER|BAND|ROCKERS|POP STAR|POPSTAR|DUO|GROUP)"
+        "|KTO (?:ŚPIEWA|WYKONUJE) (?:TEN|TĘ) .{0,42}(?:UTWÓR|PIOSENKĘ|PRZEBÓJ|HIT)"
+        "|(?:À QUI|À QUEL GROUPE) DOIT-ON CE (?:TITRE|TUBE|MORCEAU))$"));
+    if (titles.contains(prompt) || titlePattern.match(prompt).hasMatch()) extra["round_type"] = "NameThatTune";
+    else if (artists.contains(prompt) || artistPattern.match(prompt).hasMatch()) extra["round_type"] = "NameThatArtist";
+}
+
 QuestionContentType Question::contentType() const {
     if (!video.isEmpty())
         return QuestionContentType::Video;

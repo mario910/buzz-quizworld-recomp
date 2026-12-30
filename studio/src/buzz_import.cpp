@@ -839,6 +839,9 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
             }
             localized["source_rounds"] = QJsonArray{origin};
             q.translations[selected] = localized;
+            // Do not reinterpret deliberately ordinary questions in Studio exports.
+            if (!archive.entries.contains(metadata) && !base.section('/', -1).startsWith(QString("p%1").arg(pack)))
+                q.detectMusicRound();
             document.questions << q;
         }
     }

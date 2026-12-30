@@ -302,6 +302,7 @@ void StudioController::buildPack(const QVariantMap &options, bool install) {
     request.ffmpeg = studio::localPath(options["ffmpeg"].toString());
     request.runtimeRoot = studio::localPath(options["runtimeRoot"].toString());
     request.quizTvSource = studio::localPath(options["quizTvSource"].toString());
+    request.addTuneWarp = options["addTuneWarp"].toBool();
     request.includeClassicMedia = options["classicMedia"].toBool();
     request.introVoice = options["introVoice"].toString();
     request.hostLines = options["hostLines"].toMap();
@@ -1388,7 +1389,7 @@ bool StudioController::hasUnresolvedSourceMedia() const {
 QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnly) const {
     QStringList rounds;
     QString tv, classic;
-    int missing = 0;
+    int missing = 0, warpCandidates = 0;
     QSet<QString> checked;
     static const QRegularExpression inner(":(?:PS3_GAME|USRDIR)/", QRegularExpression::CaseInsensitiveOption);
     for (auto q : model_.document.questions) {
@@ -1396,6 +1397,7 @@ QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnl
         if (!language.isEmpty() && q.language != language) q.switchLanguage(language);
         if ((q.speech.isEmpty() || !QFileInfo(q.speech).isFile()) && (!q.text.trimmed().isEmpty() || !q.ttsText.trimmed().isEmpty()))
             ++missing;
+        if (q.includedIn(language) && q.canAddTuneWarp()) ++warpCandidates;
         const bool shared = q.extra["shared_rollover"].toBool() && q.classicRound().isEmpty();
         const QString type = q.pictureAnswers() ? "PointStealer" : q.allThatApply() ? "AllThatApply" :
                              shared ? "Rollover" : q.classicRound();
@@ -1425,7 +1427,7 @@ QVariantMap StudioController::mediaNeeds(const QString &language, bool latestOnl
             }
         }
     }
-    return {{"rounds", rounds}, {"missing", missing}, {"tv", tv}, {"classic", classic}};
+    return {{"rounds", rounds}, {"warpCandidates", warpCandidates}, {"missing", missing}, {"tv", tv}, {"classic", classic}};
 }
 
 bool StudioController::hasRecoverableSourceMedia() const {

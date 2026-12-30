@@ -68,6 +68,8 @@ struct Question {
     QJsonArray sourceMedia() const;
     QJsonObject sourceMusic() const;
     bool usesMusic() const;
+    bool canAddTuneWarp() const;
+    void detectMusicRound(bool musicVideo = false);
     QuestionContentType contentType() const;
     bool hasUnresolvedMusic() const;
     bool hasUnresolvedVisualMedia() const;

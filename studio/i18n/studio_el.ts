@@ -805,6 +805,10 @@
             <translation>Το έργο περιέχει ήδη γύρους που απαιτούν mod. Η επιλογή αφορά μόνο τις εισαγόμενες ερωτήσεις.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Χρήση μουσικών ερωτήσεων και στον γύρο «%1» (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Διατήρηση γύρων mod</translation>
         </message>

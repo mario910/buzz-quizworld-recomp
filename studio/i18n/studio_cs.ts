@@ -805,6 +805,10 @@
             <translation>Projekt už obsahuje kola vyžadující mod. Volba se týká pouze importovaných otázek.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Použít hudební otázky i v kole „%1“ (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Ponechat kola z modu</translation>
         </message>

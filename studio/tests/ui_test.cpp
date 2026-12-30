@@ -551,6 +551,27 @@ class UiTest final : public QObject {
         QVERIFY(controller.saveFile(QUrl::fromLocalFile(path)));
         QCOMPARE(studio::loadDocument(path).document.roundPlans(), expected);
     }
+    void optionalTuneWarpHonoursNativeOnlyExport() {
+        Localization locale(nullptr, "en");
+        StudioController controller(nullptr, "en");
+        controller.addQuestion();
+        controller.updateCurrent({{"music", QUrl::fromLocalFile(QDir::temp().filePath("song.wav")).toString()}});
+        MainWindow window(controller, locale);
+        window.openExportDialog();
+        auto *dialog = find<QDialog>(window, "buildPackDialog");
+        QVERIFY(dialog);
+        auto *warp = find<QCheckBox>(*dialog, "buildAddTuneWarp");
+        QVERIFY(warp && !warp->isHidden() && !warp->isChecked());
+        QVERIFY(warp->text().contains("Tune Warp"));
+        find<QCheckBox>(*dialog, "buildSavePkg")->setChecked(true);
+        find<QCheckBox>(*dialog, "buildNativePkg")->setChecked(true);
+        find<QCheckBox>(*dialog, "buildSaveCopy")->setChecked(false);
+        find<QCheckBox>(*dialog, "buildInstallInGame")->setChecked(false);
+        QVERIFY(!warp->isEnabled());
+        find<QCheckBox>(*dialog, "buildSaveCopy")->setChecked(true);
+        QVERIFY(warp->isEnabled());
+        dialog->reject();
+    }
     void choiceRoundsCanReplaceAndRemoveMusic() {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());

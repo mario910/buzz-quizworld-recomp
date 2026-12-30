@@ -805,6 +805,10 @@
             <translation>Dit project bevat al rondes waarvoor een mod nodig is. Deze keuze geldt alleen voor de geïmporteerde vragen.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Gebruik muziekvragen ook in ‘%1’ (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Modrondes behouden</translation>
         </message>

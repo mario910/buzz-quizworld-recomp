@@ -805,6 +805,10 @@
             <translation>В проекте уже есть раунды, требующие мод. Выбор касается только импортируемых вопросов.</translation>
         </message>
         <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Использовать музыкальные вопросы и в раунде «%1» (%2)</translation>
+        </message>
+        <message>
             <source>Zachowaj rundy z modem</source>
             <translation>Оставить раунды мода</translation>
         </message>
