@@ -52,3 +52,39 @@ if(QUIZTV_AUDIO)
         set_property(SOURCE ${modules} APPEND PROPERTY COMPILE_OPTIONS -mavx2)
     endif()
 endif()
+target_sources(${PORT_TARGET} PRIVATE "${root}/port/buzzer_input_config.cpp")
+
+# EDGE uses an absolute load from the resident SPURS kernel to select the
+# output ring. Raw jobs run at LS zero, where 0x1C8 contains instructions.
+# Supply only the lane word at these two verified reads. Mirroring the whole
+# kernel also changes chain scheduling and stalls this game's startup.
+foreach(job IN ITEMS 34 39)
+    set(dir "${SPU_DIR}/tv_job_${job}")
+    set(source "${dir}/spu_recomp.c")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+    file(READ "${source}" body)
+    set(read_lane "ctx->gpr[3] = spu_ls_read128(ctx, 0x1C0);")
+    string(FIND "${body}" "${read_lane}
+        ctx->gpr[3] = spu_rotqbyi(ctx->gpr[3], 8);
+        SPU_RET(ctx);" found)
+    string(REPLACE "${read_lane}" "" without_lane "${body}")
+    string(LENGTH "${body}" before)
+    string(LENGTH "${without_lane}" after)
+    string(LENGTH "${read_lane}" expected)
+    math(EXPR removed "${before} - ${after}")
+    if(found LESS 0 OR NOT removed EQUAL expected)
+        message(FATAL_ERROR "Unexpected Quiz TV EDGE lane lookup in job ${job}")
+    endif()
+    string(REPLACE "${read_lane}" "${read_lane}
+        extern uint32_t spurs_job_get_spu_num(void);
+        ctx->gpr[3]._u32[2] = spurs_job_get_spu_num();" body "${body}")
+    set(output "${CMAKE_BINARY_DIR}/quiztv_edge_${job}.c")
+    file(CONFIGURE OUTPUT "${output}" CONTENT "${body}" @ONLY)
+    set_source_files_properties("${source}" PROPERTIES HEADER_FILE_ONLY TRUE)
+    target_sources(${PORT_TARGET} PRIVATE "${output}")
+    foreach(prop IN ITEMS COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)
+        get_property(value SOURCE "${source}" PROPERTY ${prop})
+        set_property(SOURCE "${output}" PROPERTY ${prop} "${value}")
+    endforeach()
+    set_property(SOURCE "${output}" APPEND PROPERTY INCLUDE_DIRECTORIES "${dir}")
+endforeach()

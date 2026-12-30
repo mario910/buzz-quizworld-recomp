@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <chrono>
+#include <mutex>
 #include "../../port/buzzer_input.h"
 
 extern "C" void ps3_hle_register_ctx(uint32_t, const char*, void (*)(ppu_context*));
@@ -94,13 +95,36 @@ static void start(const char*) {
 static const PortExtensionCallbacks hooks{nullptr, start, poll, nullptr};
 static const int registered = port_extension_register(&hooks);
 
-// Keep this smoke harness independent of desktop input, phone and HID state.
-void buzz_input_init() {}
-void buzz_input_key(uint32_t, int) {}
-uint64_t buzz_input_poll(uint64_t pulses) {
+namespace {
+std::mutex inputLock;
+buzz_input::Router router(120);
+uint64_t held = 0;
+uint64_t ticks() {
     using namespace std::chrono;
-    static buzz_input::Router router(120);
-    const auto now = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+}
+void buzz_input_init() {}
+void buzz_input_key(uint32_t key, int down) {
+    std::lock_guard lock(inputLock);
+    if (!key) {
+        held = 0;
+        router.release(buzz_input::keyboard, true);
+        return;
+    }
+    static const auto config = buzz_input::defaults();
+    for (unsigned p = 0; p < buzz_input_players(); ++p)
+        for (unsigned b = 0; b < buzz_input::button_count; ++b)
+            if (config.keys[p][b] == key) {
+                const auto bit = buzz_input::bits(p, uint8_t(1u << b));
+                if (down) held |= bit;
+                else held &= ~bit;
+            }
+    router.state(buzz_input::keyboard, held, ticks());
+}
+uint64_t buzz_input_poll(uint64_t pulses) {
+    std::lock_guard lock(inputLock);
+    auto now = ticks();
     router.pulse(buzz_input::script, pulses, now);
     return router.sample(now);
 }

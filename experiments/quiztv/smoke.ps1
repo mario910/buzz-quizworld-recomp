@@ -5,8 +5,10 @@ param(
     [Parameter(Mandatory)][string]$TestDisc,
     [Parameter(Mandatory)][string]$DevFlash,
     [Parameter(Mandatory)][string]$RunDirectory,
-    [ValidateRange(1,300)][int]$Seconds = 55,
+    [ValidateRange(1,3600)][int]$Seconds = 55,
     [string]$BuzzerScript = '',
+    [switch]$Interactive,
+    [switch]$TestMailbox,
     [switch]$ParallelJobs,
     [switch]$Capture
 )
@@ -48,8 +50,11 @@ $settings = @{
     RSX_GUEST_SAMPLERS='1'
     RSX_PIXEL_WINDOW='1'
     RSX_FLIP_BOUNDARY='1'
+    GCM_STRICT_PARK='1'
     GCM_FIFO_STOP_AT_FLIP='1'
 }
+if ($Interactive) { $settings.PS3_TITLE = "Quiz TV BCES00305" }
+if ($TestMailbox) { $settings.BUZZ_TEST_INPUT_FILE = "$($run.FullName)/input.txt" }
 if ($ParallelJobs) {
     $settings.SPURS_LIST_PROFILE='1'
     $settings.SPURS_JOB_LIST_WORKERS='4'
@@ -80,19 +85,34 @@ foreach ($key in @($info.Environment.Keys)) {
     }
 }
 foreach ($key in $settings.Keys) { $info.Environment[$key]=$settings[$key] }
-$p = [Diagnostics.Process]::Start($info)
+$p=$outFile=$errFile=$null
 try {
-    $stdout=$p.StandardOutput.ReadToEndAsync()
-    $stderr=$p.StandardError.ReadToEndAsync()
-    $ended=$p.WaitForExit($Seconds * 1000)
+    $outFile=[IO.File]::Create("$run/guest.log")
+    $errFile=[IO.File]::Create("$run/runtime.log")
+    $p=[Diagnostics.Process]::Start($info)
+    $stdout=$p.StandardOutput.BaseStream.CopyToAsync($outFile)
+    $stderr=$p.StandardError.BaseStream.CopyToAsync($errFile)
+    if ($Interactive) {
+        $p.WaitForExit()
+        $ended=$true
+    } else {
+        $ended=$p.WaitForExit($Seconds * 1000)
+    }
     if (!$ended) { $p.Kill(); $p.WaitForExit() }
-    $stdout.Result | Set-Content -LiteralPath "$run/guest.log"
-    $stderr.Result | Set-Content -LiteralPath "$run/runtime.log"
+    [Threading.Tasks.Task]::WaitAll(@($stdout,$stderr))
+    if ($ended -and (!$Interactive -or $p.ExitCode -ne 0)) { throw "Early exit with code $($p.ExitCode)" }
+} finally {
+    if ($p -and !$p.HasExited) { $p.Kill(); $p.WaitForExit() }
+    if ($p) { $p.Dispose() }
+    if ($outFile) { $outFile.Dispose() }
+    if ($errFile) { $errFile.Dispose() }
+}
+if (!$Interactive) {
     Select-String -LiteralPath "$run/runtime.log" -Pattern '^\[quiztv\]|dispatch MISS|UNRESOLVED NID' |
         ForEach-Object Line
-    if ($ended) { throw "Early exit with code $($p.ExitCode)" }
-    if ($stderr.Result -notmatch 'inflate jobs=[1-9]') { throw 'No completed inflate jobs' }
-} finally {
-    if (!$p.HasExited) { $p.Kill() }
-    $p.Dispose()
+    foreach ($pattern in 'inflate jobs=[1-9]', '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]') {
+        if (!(Select-String -LiteralPath "$run/runtime.log" -Pattern $pattern -Quiet)) {
+            throw "Missing runtime evidence for $pattern"
+        }
+    }
 }

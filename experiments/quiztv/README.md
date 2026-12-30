@@ -37,9 +37,29 @@ cmake --build $game
 The test shows a muted window in the background. It stops its own process at
 the time limit. Input is a four-handset virtual receiver with 120 ms pulses.
 The script uses seconds and a five-bit mask per player. Red is 1 for P1 and
-32 for P2. Inspect runtime.log, guest.log and captured frames. The automated
-check only establishes survival and successful decompression. Capture changes
+32 for P2. Inspect runtime.log, guest.log and captured frames. The timed test checks survival, decompression and indexed draw commands.
+Inspect the image separately for missing models or incorrect lighting. Capture changes
 timings. Use a fresh run directory each time.
+
+## Play with the keyboard
+
+Use the same invocation with a fresh run directory and -Interactive in place
+of -Seconds, -Capture and -BuzzerScript. Focus the game window to play.
+Escape closes the window. Keyboard input accepts the shared default bindings
+for one receiver. The harness does not read or modify user input profiles.
+
+| Player | BUZZ | Blue | Orange | Green | Yellow |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Space | 1 | 2 | 3 | 4 |
+| 2 | Q | W | E | R | T |
+| 3 | A | S | D | F | G |
+| 4 | Z | X | C | V | B |
+
+Keyboard and scripted pulses can run together. Losing focus clears only the
+keyboard source. For automated tests, -TestMailbox enables input.txt in the
+run directory. Write one line with a strictly increasing decimal sequence,
+a colon, a hexadecimal buzzer mask and a newline. For example, 1:21 presses
+both red buttons. The mailbox is disabled by default.
 
 ## Compatibility findings
 
@@ -61,6 +81,19 @@ timings. Use a fresh run directory each time.
 - MultiStream uses fingerprint-checked SPU translations with interpreter
   fallback. QUIZTV_AUDIO=OFF omits these translations. QUIZTV_AVX2 requires
   CPU and OS support on the machine that runs the binary.
-- Remaining gaps include missing 3D backgrounds and characters, incorrect
-  compositing, low frame rates and unresolved cellAudio and cellJpgEnc imports.
-  No audio fidelity, full round, real input hardware or other platform claims.
+- EDGE jobs 34 and 39 read the lane number from kernel LS 0x1C8. At LS zero
+  their relocated code occupies this address. The build adapter supplies the
+  scheduler lane at the two verified reads without changing instruction bytes
+  or enabling the full kernel mirror. Test both the apartment menu and the
+  two-player stage. The previous failure produced only quads, no indexed draws.
+- Remaining gaps include low frame rates, occasional compositing artifacts,
+  repeated null taskset diagnostics and unresolved cellAudio and cellJpgEnc
+  imports. Audio fidelity, physical buzzers and other platforms remain untested.
+
+## Windows x64 gameplay check
+
+With D3D12 and AVX2, the Polish game completed six sports questions with two
+virtual handsets. The test mixed scripted pulses and key messages sent to the
+game window. It covered a photo question, correct and incorrect answers, a
+500-500 tie and the next category selection. The timed harness reported an
+early exit because the window was closed deliberately at that point (code 0).
