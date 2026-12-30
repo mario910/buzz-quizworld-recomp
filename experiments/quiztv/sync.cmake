@@ -1,4 +1,46 @@
 if(name STREQUAL "cellSpurs.c")
+    # Both geometry binaries already share the same pool when separate
+    # JOBLISTs are merged. Accept the same pair within one list too.
+    tv_replace("    for (u32 n = 1; n < count; ++n) {
+        u32 job = first + n * stride;
+        if (vm_read64(job) != raw || (vm_read32(job + 8) >> 16) != size_qw) return 0;
+    }" [=[    /* Quiz TV mixed geometry list */
+    u64 other = 0;
+    u32 other_size = 0;
+    for (u32 n = 1; n < count; ++n) {
+        const u32 job = first + n * stride;
+        const u64 candidate = vm_read64(job);
+        const u32 size = vm_read32(job + 8) >> 16;
+        if (candidate == raw && size == size_qw) continue;
+        if (other) {
+            if (candidate != other || size != other_size) return 0;
+            continue;
+        }
+        static SPURS_JOB_TLS int mixed_enabled = -1;
+        if (mixed_enabled < 0) {
+            const char* mode = getenv("QUIZTV_MIXED_GEOMETRY");
+            mixed_enabled = mode && !strcmp(mode, "1");
+        }
+        if (!mixed_enabled) return 0;
+        if ((image != 34 && image != 39) || (selected && atoi(selected) != 34) ||
+            !(extra & (1ull << 39)) || (candidate & 7) != (raw & 7) ||
+            raw > UINT32_MAX || !size || size > SPU_LS_SIZE / 16) return 0;
+        const u64 ea = candidate & ~7ull;
+        if (!ea || ea >= 0x10000000u || ea + (size << 4) > 0x10000000u) return 0;
+        const int second = spu_workload_job_image(vm_base + ea, size << 4);
+        if (second != (image == 34 ? 39 : 34)) return 0;
+        other = candidate;
+        other_size = size;
+    }
+    if (other) {
+        static SPURS_JOB_TLS int logged;
+        if (!logged) {
+            logged = 1;
+            fprintf(stderr, "[quiztv-sync] mixed geometry list count=%u workers=%u\n",
+                    count, (unsigned)workers);
+        }
+    }
+    /* End mixed geometry list */]=])
     # Commands are appended over END on alternating guarded streams.
     # An idle Run can be late if the busy walker consumed its work.
     tv_replace("        /* A busy walker takes up the pending Run without starting twice. */"

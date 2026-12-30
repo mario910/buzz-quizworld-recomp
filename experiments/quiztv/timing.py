@@ -62,6 +62,9 @@ if __name__ == "__main__":
     parser.add_argument("--waits", action="store_true", help="print per-second GPU wait counters")
     args = parser.parse_args()
     log = args.log.read_text(errors="replace")
+    # A live runner may have flushed only the first digits of a timestamp.
+    if not log.endswith("\n"):
+        log = log.rpartition("\n")[0]
     stamps = times(log)
     print("seconds     intervals    FPS   mean_ms    p95_ms    max_ms")
     for item in args.ranges:

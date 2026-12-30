@@ -372,3 +372,60 @@ in the regression test. The final run also coalesced one late Run around 333 s,
 after the next category appeared. Another 15 frame markers followed before
 the timed shutdown. The earlier intermittent hang was not reproduced under
 controlled conditions, so its root cause remains unconfirmed.
+
+### PPU and SPU scheduling
+
+The Windows Vulkan runner requests that Windows honor its existing 1 ms
+timer request when the background window is occluded. This uses the
+process timer resolution mask only, where supported. The normal timer
+request still runs if that call fails. The zero-duration PPU status poll,
+10 microsecond sleeps and job 36 use their original implementations.
+An experimental pause and alternate short timer settings were removed
+after a slower trial. Its results cannot isolate the cost of each switch.
+
+BCES00305 sometimes places images 34 and 39 in the same JOBLIST. The
+ordinary SDK path expects one binary per list. The mixed path validates
+the second binary through the same job image matcher. Every descriptor
+must match one of the two exact binary and size pairs, with identical
+low flag bits. Other pairs, disabled image 39 and inconsistent sizes keep
+serial execution. The existing worker pool still joins the whole group
+before the next dependent command. The change only applies to one list
+at a time. It does not merge an extra pair of adjacent lists.
+
+In a baseline SDK timeline (145-175 s, 374 requested flips), serial list
+spans occupied 9.44 s. PPU thread 1 spent 10.64 s polling at LR 0x3C770
+and 3.40 s at LR 0x3C24C. Those spans can overlap. A separate comparison
+at 65-87 s showed serial list time falling from 16.34 to 13.27 ms per
+requested flip. The trace recorded 2.19 s of image 34 jobs on the chain
+owner before and none after. The traces covered different player selections
+and also differed in diagnostic options. The SDK omits spans shorter than
+its configured threshold. Full-round measurements below used tracing off.
+
+The Quiz TV launcher enables mixed lists with parallel jobs by default.
+Pass `-MixedGeometry:$false` in PowerShell to compare the serial fallback
+for mixed lists. Homogeneous lists still use the worker pool.
+
+### Mixed list round comparison
+
+Windows x64 Release, BCES00305 1.00 Polish, Vulkan 1280x720, Ryzen 9 7900,
+RTX 4060 Ti, four workers. Both background runs used the timer request,
+two scripted handsets and three-second captures. Four-second process
+samples showed one game instance per run. The enabled run preceded the
+addition of the switch. The control used the switch to disable mixed lists.
+Measure nonempty batch presents from round intro to next category.
+
+| Mixed lists | Seconds | Intervals | FPS | Mean ms | P95 ms | Max ms | Draws/frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 134-284 | 1569 | 10.47 | 95.52 | 117.04 | 133.23 | 678 |
+| On | 125-259 | 1528 | 11.41 | 87.65 | 108.77 | 118.94 | 705 |
+
+The apartment (38-46 s, 745 draws) measured 21.30 and 24.41 FPS.
+Epochs with 650-749 draws averaged 10.52 and 11.38 FPS. At 750-849
+draws the rates were 9.61 and 11.13 FPS. Characters and questions varied.
+This single pair did not reproduce the earlier 14 FPS result. The enabled
+run's window counter averaged 19.23 FPS including repeated frames.
+
+Fence waits rose from 65.95 to 74.50 ms/s and copy waits from 108.52 to
+118.39 ms/s. Copy wait per new frame stayed near 10.4 ms. Upload sync
+remained zero. Both runs advanced to category selection without a stall.
+Two idle Run requests were coalesced in the enabled run.

@@ -15,6 +15,7 @@ param(
     [switch]$Vulkan,
     [switch]$SplitPresent = $true,
     [switch]$BatchTransfers = $true,
+    [switch]$MixedGeometry = $true,
     [switch]$FrameTimes,
     [switch]$SampleFrames,
     [ValidateRange(0,1)][int]$Jobs = 1,
@@ -94,6 +95,7 @@ if ($Vulkan) {
 if ($Interactive) { $settings.PS3_TITLE = "Quiz TV BCES00305" }
 if ($TestMailbox) { $settings.BUZZ_TEST_INPUT_FILE = "$($run.FullName)/input.txt" }
 if ($ParallelJobs) {
+    $settings.QUIZTV_MIXED_GEOMETRY = if ($MixedGeometry) { '1' } else { '0' }
     $settings.SPURS_MERGE_READY_LISTS='1'
     $settings.SPURS_MERGE_EXTRA_IMAGES='39'
     $settings.SPURS_JOB_LIST_WORKERS='4'

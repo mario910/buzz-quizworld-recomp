@@ -134,6 +134,19 @@ if(WIN32 AND PS3RECOMP_RSX_VULKAN)
     file(READ "${entry}" body)
     tv_replace("#if defined(_WIN32)\nextern \"C\" int  rsx_d3d12_backend_init"
                "#if defined(_WIN32) && !defined(PS3RECOMP_RSX_VULKAN)\nextern \"C\" int  rsx_d3d12_backend_init")
+    tv_replace("    timeBeginPeriod(1);" [=[#ifdef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+    // Keep the runner's existing 1 ms request active when Windows occludes
+    // a background test window. Leave process execution speed unchanged.
+    const char* backgroundTimer = getenv("RSX_WINDOW_BACKGROUND");
+    if (backgroundTimer && !strcmp(backgroundTimer, "1")) {
+        PROCESS_POWER_THROTTLING_STATE state = {};
+        state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        state.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+        if (SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state)))
+            fprintf(stderr, "[quiztv-sync] background timer request enabled\n");
+    }
+#endif
+    timeBeginPeriod(1);]=])
     set(output "${CMAKE_BINARY_DIR}/quiztv_main.cpp")
     file(CONFIGURE OUTPUT "${output}" CONTENT "${body}" @ONLY)
     set_source_files_properties("${entry}" PROPERTIES HEADER_FILE_ONLY TRUE)
