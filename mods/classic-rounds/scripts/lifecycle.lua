@@ -22,7 +22,9 @@ function RunIteration()
       AssetPresentation.PrepareForFirstIteration()
     end
   end
+  if BuzzNoRepeat then BuzzNoRepeat.customDeck = choiceRound end
   SetQuestionForCurrentIteration()
+  if BuzzNoRepeat then BuzzNoRepeat.customDeck = nil end
   local pictures = mode == 'PointStealer'
   if choiceRound then
     if first then

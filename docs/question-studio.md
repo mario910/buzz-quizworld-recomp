@@ -342,10 +342,24 @@ them.
 Use **Also in → + Category** to list a question under additional subjects
 or subcategories. The editor keeps one question across translations. Each
 pack copy shares its speech ID, including for questions without narration.
-The game tracks these IDs across rounds and retries a repeated draw up to
-12 times, accepting replacements of the same media type. A round can still
-repeat a question when its available pool is small, even if the pack has
-unused questions elsewhere.
+Rebuild older packs and update both the recomp and Classic Rounds to share
+question history across local rounds, including the opening and finale.
+An automatically generated Tune Warp version shares its original card’s
+identity. Different questions about the same song remain separate.
+
+The game prefers the least played cards in the current subject, round and
+media pool. When all eligible cards have appeared, another pass can begin.
+A new game clears the history. Native rounds keep the media type already
+prepared by Quiz World. If the native picker keeps returning used cards
+(for example, due to a difficulty filter), retries are bounded so play can
+continue. Network and ordered online quizzes keep their original sequence.
+
+Quiz World can return an empty prompt when a small bank runs out of native
+question slots. For short native banks, Studio adds complete passes until
+the EDAT has at least 64 slots, subject to the pack’s ID limits. The game
+can pick each music reference separately while the references share the
+same recording. The matching `.slots` file holds the original card count. Studio reads each question once on reimport.
+Native PS3/RPCS3 exports do not contain this extension.
 
 Build an `.edat` pack in Studio to keep additional categories. The legacy
 buzzpack JSON export rejects questions with extra assignments. Each distinct

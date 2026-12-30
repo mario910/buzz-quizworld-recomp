@@ -599,7 +599,21 @@ void importArchive(Archive &archive, const BuzzPack &source, const BuzzPack *sib
                 fail(QCoreApplication::translate("BuzzImport", "Niepoprawny numer tekstu QAK."));
             return text[n - 1];
         };
-        for (int i = 0; i < sections[1].second; ++i) {
+        // Studio banks can contain extra physical passes for the native
+        // picker. Only import those cards once. A repeated pass must reference
+        // exactly the same speech IDs as the original.
+        int logicalCount = sections[1].second;
+        if (version == 1003 && archive.entries.contains(base + ".slots")) {
+            const int count = archive.read(base + ".slots").toInt();
+            if (count > 0 && count < logicalCount && logicalCount % count == 0) {
+                const auto speech = [&](int i) { return dword(row(3, word(row(1, i) + 16))); };
+                bool repeated = true;
+                for (int i = count; repeated && i < logicalCount; ++i)
+                    repeated = speech(i) == speech(i % count);
+                if (repeated) logicalCount = count;
+            }
+        }
+        for (int i = 0; i < logicalCount; ++i) {
             const int p = row(1, i);
             const auto original = dword(p);
             const auto id = QString("buzz:%1:%2:%3").arg(quizTv ? 1002 : version).arg(pack).arg(original);

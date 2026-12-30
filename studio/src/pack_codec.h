@@ -64,6 +64,7 @@ struct RoundQuestion {
     // the sheet number (2 = pics002.sdi) and 1-based group of five frames there
     // (an overview, then the four answer pictures).
     QVector<int> answerPictures;
+    int musicReference = 0; // Unique picker key, resolved to the shared stream.
     int answerSheet = 0, answerGroup = 0;
 };
 struct RoundBytes {

@@ -320,7 +320,16 @@ int main(){
     assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0x3f800000);
     assert(message("@buzz/reset")==Target::consumed);
     assert(message("@buzz/seen/6010300001")==Target::one_result&&vm_read32(0x20000)==0);
+    write32(0x20008,0x34000);write32(0x2000c,4);
+    write32(0x3400c,20);memcpy(vm_base+0x34010,"60103000016010300002",20);
+    assert(message("@buzz/pool/p103_music/1",2)==Target::consumed);
+    assert(message("@buzz/minimum/p103_music/1",2)==Target::two_results);
+    assert(vm_read32(0x20000)==0 && vm_read32(0x20008)==0x40000000);
+    assert(message("@buzz/pick/6010300002")==Target::one_result);
+    assert(message("@buzz/minimum/p103_music/1",2)==Target::two_results);
+    assert(vm_read32(0x20000)==0x3f800000);
     assert(message("@buzz/start/p104PackGame4p")==Target::consumed);
+    assert(message("@buzz/plays/6010300001")==Target::one_result && vm_read32(0x20000)==0);
     assert(message("@buzz/round/1/fastestfingerfirst",2)==Target::two_results);
     assert(vm_read32(0x20000)==0&&vm_read32(0x20008)==0);
     // Both plans have the same first round, with opposite reveal settings.

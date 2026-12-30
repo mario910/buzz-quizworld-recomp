@@ -109,6 +109,28 @@ class RoundFileRoutingTest(unittest.TestCase):
                     end
                 """)
 
+    def test_card_history_spans_native_and_custom_decks(self):
+        cards = (Path(__file__).resolve().parents[1] /
+                 "mods/classic-rounds/scripts/shared/cards.lua").read_text(encoding="utf-8")
+        LuaRuntime().execute("""
+            local deck, sourceDeck = {}, {{history='a'},{history='b'},{history='c'}}
+            local plays = {a=1,b=1}
+            BuzzNoRepeat = {
+                plays=function(id) return plays[id] or 0 end,
+                pick=function(id) plays[id]=(plays[id] or 0)+1 end
+            }
+        """ + cards + """
+            loadDeck()
+            assert(#deck==1 and takeCard(1).history=='c')
+            loadDeck()
+            assert(#deck==3)
+            takeCard();takeCard();takeCard()
+            assert(plays.a==2 and plays.b==2 and plays.c==2)
+            BuzzNoRepeat=nil
+            loadDeck()
+            assert(#deck==3 and takeCard(1))
+        """)
+
     def test_music_cards_score_all_seats_and_finish_grouped_video_before_answers(self):
         script = (Path(__file__).resolve().parents[1] /
                   "mods/classic-rounds/scripts/rounds/music.lua").read_text(encoding="utf-8")
@@ -121,6 +143,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                     lua.execute("""
                         local function noop() end
                         loadDeck,react=noop,noop
+                        function takeCard(index) return table.remove(deck,index) end
                         BuzzerSounds={SetToNoButtons=noop}
                         CameraAngles={SetAssetCameras=noop,
                           AnimateNonAssetCamerasForRoundThatDoesNotHaveAssets=noop}
@@ -1081,7 +1104,7 @@ class RoundFileRoutingTest(unittest.TestCase):
             lua = LuaRuntime(unpack_returned_tuples=True)
             env = lua.globals()
             env.pack, env.kind = pack, kind
-            env.BuzzRouteTypes = lua.table_from(["AllThatApply","PointStealer","TopRank","FactOrFiction","HigherLower"])
+            env.BuzzRouteTypes = lua.table_from(["AllThatApply","PointStealer","TopRank","FactOrFiction","HigherLower","NameThatTune"])
 
             def include(name, *args):
                 if name == '@buzz-port/remember-round':
@@ -1091,7 +1114,7 @@ class RoundFileRoutingTest(unittest.TestCase):
                 else:
                     self.assertEqual(name, 'Generated/BuzzRoutes0150')
                     lua.execute("lookups=lookups+1; BuzzPackRoundFiles={['pack0150/subject']="
-                                "{AllThatApply='multi',PointStealer='pics',TopRank='t',FactOrFiction='f',HigherLower='h'}}")
+                                "{AllThatApply='multi',PointStealer='pics',TopRank='t',FactOrFiction='f',HigherLower='h',NameThatTune='subject'}}")
 
             env.IncludeScript = include
             lua.execute("""
@@ -1123,6 +1146,9 @@ class RoundFileRoutingTest(unittest.TestCase):
             self.assertEqual(loading.GetNextRoundPackageInfo(1), (file, 'PACK0150'))
             unloading = state('PACK0150', 'PointBuilder')
             self.assertEqual(unloading.GetCurrentRoundPackageInfo(1), (file, 'PACK0150'))
+        shared = state('PACK0150', 'NameThatTune')
+        self.assertEqual(shared.GetNextRoundPackageInfo(1), ('subject', 'PACK0150'))
+        self.assertEqual(remembered['pack0150/subject'], 'NameThatTune')
         stock = state('PACK0100', 'PointBuilder')
         self.assertEqual(stock.GetNextRoundPackageInfo(1), ('subject', 'PACK0100'))
         self.assertEqual(stock.lookups, 0)

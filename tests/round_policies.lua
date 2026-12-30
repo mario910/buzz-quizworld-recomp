@@ -39,10 +39,13 @@ function IncludeScript(path, flags, count)
     elseif action == "gameplay" then studio_players = flags
     elseif action == "reset" then asked = {}
     elseif action == "round" then return unpack(plans[active .. "/" .. key] or {0, 0})
-    elseif action == "seen" then
-        if asked[key] then return 1 end
-        asked[key] = true
-        return 0
+    elseif action == "plays" then return asked[key] or 0
+    elseif action == "pick" then asked[key] = (asked[key] or 0)+1
+    elseif action == "minimum" then
+        if key == 'p103_music/0' then
+            return math.min(asked["6010300001"] or 0, asked["6010300002"] or 0), 2
+        end
+        return 0, 0
     else error("Unexpected include: " .. path) end
 end
 local resources = {}
@@ -162,6 +165,7 @@ end
 index, round = 2, "PointBuilder"
 Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_4P", game})
 
+function GetCurrentRoundPackageInfo() return "p103_music" end
 local id, step, draws, resource = "6010300001", 1, 0, 0
 function PrepareForAndStartGame() end
 function PrepareForAndEndGame() end
@@ -195,11 +199,11 @@ SetQuestionForCurrentIteration()
 assert(draws == 2 and id == "6010300002")
 step = 3
 SetQuestionForCurrentIteration()
-assert(draws == 14) -- exhausted pool
+assert(draws == 2 and asked[id] == 2) -- both exhausted, second pass starts
 PrepareForAndEndGame()
 PrepareForAndStartGame()
 SetQuestionForCurrentIteration()
-assert(draws == 14)
+assert(draws == 2)
 id = "6010300000"
 Text = {DEBUGGetQuestionText=function() return "Które miasto?" end}
 QuestionTabSupport = {
@@ -208,7 +212,7 @@ QuestionTabSupport = {
     WithdrawQuestion=function(duration) return duration end
 }
 for i = 4, 6 do step = i; SetQuestionForCurrentIteration() end
-assert(draws == 14)
+assert(draws == 2)
 assert(narrated[#narrated]=="Które miasto?" and reads==0)
 local before = #narrated
 SetQuestionForCurrentIteration()
@@ -239,3 +243,34 @@ function AmDoingSofaVsSofaGame() return true end
 id = "6010400002"
 for i=1,3 do step = step + 1; SetQuestionForCurrentIteration() end
 assert(draws == savedDraws and narrated[#narrated] == "")
+
+-- A mixed design carries its history into a new round VM. Do not count
+-- the cache placeholder of a custom card, or accept a run of 12 duplicates.
+AmDoingSofaVsSofaGame = nil
+Menu.Callbacks.SetGameLaunch(nil, {"GAMEPLAN_PACK_8P", "p103QtvWideGame8p"})
+assert(active == 'p103qtvwidegame8p')
+BuzzNoRepeat.customDeck = true
+id = "6010300002"
+SetQuestionForCurrentIteration()
+assert(not asked[id])
+BuzzNoRepeat.customDeck = nil
+BuzzNoRepeat.pick("6010300001")
+BuzzNoRepeat = nil
+id,draws = "6010300001",0
+function SetQuestionForCurrentIteration() end
+function SetQuestionIntoCacheForCurrentIteration()
+    draws = draws+1
+    if draws == 25 then id = "6010300002" end
+end
+install("questions")
+SetQuestionForCurrentIteration()
+assert(draws==25 and asked[id]==1)
+step = step+1
+SetQuestionForCurrentIteration()
+assert(asked[id]==2 and draws==25)
+step = step+1
+function SetQuestionForCurrentIteration() end
+function SetQuestionIntoCacheForCurrentIteration() id = "6010300001" end
+install("questions")
+SetQuestionForCurrentIteration()
+assert(id=="6010300001" and asked[id]==2)

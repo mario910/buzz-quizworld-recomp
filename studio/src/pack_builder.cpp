@@ -1304,6 +1304,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         questions = std::move(withAudio);
         // Add an export-only deck after narration recovery. The original
         // records, translations and clean clips remain available as before.
+        QHash<QString, QString> warpSource;
         if (request.addTuneWarp && !native) {
             for (qsizetype i = 0, count = questions.size(); i < count; ++i) {
                 if (!questions[i].canAddTuneWarp() || questions[i].music.isEmpty()) continue;
@@ -1311,7 +1312,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 copy.id += "#warp";
                 while (identities.contains(copy.id)) copy.id += "_";
                 identities.insert(copy.id);
-                if (audioById.contains(questions[i].id)) audioById.insert(copy.id, audioById.value(questions[i].id));
+                warpSource.insert(copy.id, questions[i].id);
                 copy.extra.remove("shared_rollover");
                 copy.extra["round_type"] = "TuneWarp";
                 questions << copy;
@@ -1680,6 +1681,10 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             if (cats.contains(id))
                 fail(QCoreApplication::translate("PackBuilder", "Baza kategorii koliduje z szablonem gry."));
         const auto speechBase = language + "/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/";
+        // A single card per subject has no alternative to draw. Preserve
+        // the stock layout for these packs and for native console builds.
+        const bool trackHistory = !native && (mixedDesign || questions.size() > roots.size() ||
+            std::any_of(questions.cbegin(), questions.cend(), [](const Question &q) { return !q.music.isEmpty(); }));
         QMap<QString, quint32> speech;
         bool silence = false;
         for (int i = 0; i < questions.size(); ++i) {
@@ -1688,9 +1693,14 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 speech[id] = speech.value(*original);
                 continue;
             }
-            const auto recording = audioById.take(id);
-            // Shared questions need their own number even without a recording.
-            const bool own = !recording.isEmpty() || sharedNarration.contains(id);
+            // The game exposes speech IDs to Lua, including for silent cards.
+            // Alternate routes must identify the original even in other VMs.
+            if (warpSource.contains(id) && speech.contains(warpSource.value(id))) {
+                speech[id] = speech.value(warpSource.value(id));
+                continue;
+            }
+            const auto recording = audioById.take(warpSource.value(id, id));
+            const bool own = trackHistory || !recording.isEmpty() || sharedNarration.contains(id);
             speech[id] = request.number * 100000 + (own ? i + 1 : 0);
             if (!own)
                 silence = true;
@@ -1835,7 +1845,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                             };
                             row += "," + QByteArray::number(slot) + "," + stream(movie) + "," + stream(music);
                         }
-                        row += "},\n";
+                        row += ",history='" + QByteArray::number(6000000000ll + speech[q.id]) + "'},\n";
                         if (shared) {
                             rollover += row;
                             explanations.insert("rollover_" + QString::number(id), true);
@@ -1880,11 +1890,30 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 roundNumbers << (kind == defaultBank[root] ? roundOf[root] : ++nextRoundNumber);
             }
         }
+        int nextMusicRef = musicAssets.size();
         for (int i = 0; i < roundFiles.size(); ++i) {
             const auto &name = roundFiles[i].first;
-            const auto data = writeRound(name, language, request.number, roundNumbers[i], roundFiles.size(),
-                                         roundFiles[i].second);
             const auto base = language + "/ROUNDS/" + name;
+            auto slotsForGame = roundFiles[i].second;
+            // The native picker consumes physical rows even on a redraw. Once
+            // depleted it returns blank placeholders. Give small native banks
+            // complete extra passes without cloning audio or mod deck entries.
+            const int unique = slotsForGame.size();
+            if (trackHistory && roundNumbers[i] <= usedRoots.size() && unique > 0 && unique < 64) {
+                const int passes = (64 + unique - 1) / unique;
+                if (nextQuestion % 100000 + (passes - 1) * unique < 99999) {
+                    entries << qMakePair(base + ".slots", QByteArray::number(unique));
+                    for (int pass = 1; pass < passes; ++pass)
+                        for (auto row : roundFiles[i].second) {
+                            row.id = ++nextQuestion;
+                            if (row.music && nextMusicRef < MusicAssetsPerPack)
+                                row.musicReference = FirstMusicAsset + (request.number - 101) * MusicAssetsPerPack + nextMusicRef++;
+                            slotsForGame << row;
+                        }
+                }
+            }
+            const auto data = writeRound(name, language, request.number, roundNumbers[i], roundFiles.size(),
+                                         slotsForGame);
             entries << qMakePair(base + ".hdr", data.header) << qMakePair(base + ".hst", data.stream)
                     << qMakePair(base + ".qak", data.little) << qMakePair(base + ".kaq", data.big);
             packages << Call{{"PackageData", "NewPackage"}, {name}}
@@ -1923,9 +1952,20 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         }
         if (hasSettings)
             entries << qMakePair(gen + "/roundfix.clu", roundFixSettings(games, plans));
-        entries << qMakePair(gen + "/roundsetup.clu",
-                             script(roundSetup(request.number, dir, games, roundCategories,
-                                               plans, mixedDesign, modRounds, categoryBase, hasSettings)));
+        auto setup = roundSetup(request.number, dir, games, roundCategories, plans, mixedDesign,
+                                modRounds, categoryBase, hasSettings);
+        if (trackHistory) {
+            for (const auto &[name, rows] : roundFiles) {
+                QMap<int, QString> pools;
+                for (const auto &row : rows) {
+                    const int kind = row.music ? 1 : row.movie ? 2 : row.picture ? 3 : 0;
+                    pools[kind] += QString::number(6000000000ll + row.speech);
+                }
+                for (auto it = pools.cbegin(); it != pools.cend(); ++it)
+                    setup << Call{{"IncludeScript"}, {"@buzz/pool/" + name + "/" + QString::number(it.key()), it.value()}};
+            }
+        }
+        entries << qMakePair(gen + "/roundsetup.clu", script(setup));
         packages.prepend(Call{{"IncludeScript"}, {"Generated/RoundSetup"}});
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
@@ -2073,7 +2113,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         }
         // A combined export needs two different packs. Stage the native pack
         // before publishing anything, using the same category slots and pack ID.
-        if (request.savePkg && request.nativePkg && mixedDesign) {
+        if (request.savePkg && request.nativePkg && !native && (mixedDesign || trackHistory)) {
             auto console = request;
             console.outputDirectory = temporary.filePath("console");
             console.saveCopy = true;

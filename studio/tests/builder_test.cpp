@@ -2613,7 +2613,7 @@ class BuilderTest final : public QObject {
             QVERIFY(plan.contains("AddGamePlanDesignRound('" + type.toLatin1() + "'"));
             auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
             QVERIFY(script.contains("'D',4,0,"));
-            QVERIFY(script.contains(type == "WatchIt" ? ",nil}," : ",nil,'"));
+            QVERIFY(script.contains(type == "WatchIt" ? ",nil,history=" : ",nil,'"));
         }
         const auto clean = encodeMusic(clip, ffmpeg, nullptr);
         const auto warped = encodeMusic(clip, ffmpeg, nullptr, true);
@@ -2660,10 +2660,35 @@ class BuilderTest final : public QObject {
         const auto musicOnly = studio::buildPack(req);
         QVERIFY2(musicOnly.ok(), qPrintable(musicOnly.error));
         QCOMPARE(req.document.roundPlans(), plans);
-        const auto flags = readLua(Archive(musicOnly.path).read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
-        for (int i : {0, 2})
-            QVERIFY(flags.constants.at(i).toString().contains("FinalCountdown=4"));
-        QVERIFY(flags.constants.first().toString().contains("PieFight=20"));
+        {
+            Archive musicPack(musicOnly.path);
+            const auto flags = readLua(musicPack.read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+            const auto reloaded = studio::importBuzz(musicOnly.path, "en", false);
+            QVERIFY2(reloaded.ok(), qPrintable(reloaded.error));
+            QCOMPARE(reloaded.document.questions.size(), 1);
+            QCOMPARE(reloaded.duplicates, 0);
+            bool hasSlots = false;
+            for (const auto &name : musicPack.entries.keys())
+                if (name.endsWith(".slots")) {
+                    QCOMPARE(musicPack.read(name), QByteArray("1"));
+                    const auto data = musicPack.read(name.chopped(6) + ".qak");
+                    const auto media = u32(data, u32(data, 12));
+                    const int count = u16(data, u32(data, 12) + 8 + 4);
+                    QVERIFY(count >= 64);
+                    QCOMPARE(u16(data, u32(data, 12) + 4), count);
+                    QSet<quint32> references;
+                    for (int i = 0; i < count; ++i) {
+                        references.insert(u32(data, media + i * 16));
+                        QCOMPARE(u32(data, media + i * 16 + 4), u32(data, media + 4));
+                    }
+                    QCOMPARE(references.size(), count);
+                    hasSlots = true;
+                }
+            QVERIFY(hasSlots);
+            for (int i : {0, 2})
+                QVERIFY(flags.constants.at(i).toString().contains("FinalCountdown=4"));
+            QVERIFY(flags.constants.first().toString().contains("PieFight=20"));
+        }
 
         // The native opening and finale share a playable bank with Classic
         // Rounds even if there are no ordinary questions in the project.
@@ -2678,6 +2703,14 @@ class BuilderTest final : public QObject {
             const auto setup = readLua(Archive(built.path).read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
             auto arg = [&](int pos) { return setup.constants.at(setup.code.at(pos) >> 14).toString(); };
             QMap<QString, QMap<QString, QString>> banks;
+            QSet<QString> poolIds;
+            for (int i = 0; i < setup.code.size(); ++i) {
+                if ((setup.code[i] & 63) == 5 && arg(i) == "IncludeScript" && arg(i+1).startsWith("@buzz/pool/")) {
+                    QVERIFY(arg(i+1).endsWith("/1"));
+                    poolIds.insert(arg(i+2));
+                }
+            }
+            QCOMPARE(poolIds, QSet<QString>{"6015200001"});
             for (int i = 0; i < setup.code.size(); ++i)
                 if ((setup.code[i] & 63) == 5 && arg(i) == "AddRoundNew")
                     banks[arg(i + 2)][arg(i + 4)] = arg(i + 7);
@@ -2735,9 +2768,9 @@ class BuilderTest final : public QObject {
             auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
             int checked = 0;
             for (const auto &line : script.split('\n')) {
-                if (line.startsWith("{'PL',")) { QVERIFY(line.endsWith(",1,nil,nil},")); ++checked; }
-                if (line.startsWith("{'IT',")) { QVERIFY(line.endsWith(",0,'1045088',nil},")); ++checked; }
-                if (line.startsWith("{'US',")) { QVERIFY(line.endsWith(",0,nil,'18299552'},")); ++checked; }
+                if (line.startsWith("{'PL',")) { QVERIFY(line.contains(",1,nil,nil,history=")); ++checked; }
+                if (line.startsWith("{'IT',")) { QVERIFY(line.contains(",0,'1045088',nil,history=")); ++checked; }
+                if (line.startsWith("{'US',")) { QVERIFY(line.contains(",0,nil,'18299552',history=")); ++checked; }
             }
             QCOMPARE(checked, 3);
         }
@@ -2779,7 +2812,7 @@ class BuilderTest final : public QObject {
             QVERIFY(code.contains("BuzzStartRound('" + QByteArray(type) + "'"));
             if (QString(type) == "Globetrotter" || QString(type) == "Rollover") {
                 QVERIFY(code.contains("L\\039Aquila"));
-                QVERIFY(code.contains("'Four',4}"));
+                QVERIFY(code.contains("'Four',4,history="));
             }
             if (QString(type) == "PicturePerfect") QVERIFY(code.contains("']={"));
         }
@@ -4213,6 +4246,10 @@ class BuilderTest final : public QObject {
         auto plans = studio::defaultRoundPlans();
         plans["4p"][0].settings = studio::RoundMusic;
         req.document.setRoundPlans(plans);
+        auto extra = req.document.questions.first();
+        extra.id = "extra";
+        extra.text = "A second question in this bank?";
+        req.document.questions << extra;
         const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
         const auto original = bytes(built.path);
@@ -4235,6 +4272,10 @@ class BuilderTest final : public QObject {
             QVERIFY(zip);
             relocation::copyArchive(zip, mapping, output.toStdU16String());
             unzClose(zip);
+            const auto setup = Archive(output).read("ENG/SCRIPTS/GENERATED/roundsetup.clu");
+            QVERIFY(setup.contains("@buzz/pool/p" + QByteArray::number(number) + "_"));
+            const auto prefix = QByteArray("6") + QByteArray::number(number).rightJustified(4, '0');
+            QVERIFY(setup.contains(prefix + "00001" + prefix + "00003"));
             const auto settings = readLua(Archive(output).read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
             QVERIFY(settings.constants.contains(QVariant(QString("BuzzRoundFix_p%1PackGame4p").arg(number))));
             const auto result = studio::installPack(output, runtime, "BCES00647");

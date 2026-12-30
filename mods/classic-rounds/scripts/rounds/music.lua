@@ -11,7 +11,7 @@ local function musicTurn()
       if card[9]==lastMovie then index=i;break end
     end
   end
-  local q=table.remove(deck,index)
+  local q=takeCard(index)
   if mode=='WatchIt' then
     if q[9] and q[9]~=lastMovie then
       lastMovie=q[9]
