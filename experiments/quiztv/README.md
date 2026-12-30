@@ -76,8 +76,8 @@ Animation jobs 32 and 40 had 3 and 5 inputs, versus 4. Quiz TV still owns
 the overall job sequence, data formats, clipping and output publication.
 
 The experiment exposes the SPURS owner to the scheduler independently of
-the full chain ABI. Only geometry lists 34 and 39 qualify for parallel
-execution. Joins and barriers stay under SDK control. The SDK submodule and
+the full chain ABI. The original parallel mode covers geometry images 34 and 39.
+See the dependency trace below for additional homogeneous lists. Joins and barriers stay under SDK control. The SDK submodule and
 the Quiz World build retain their existing settings.
 
 - Use -Geometry 2 -Animation 2 to check up to 65,536 vectors per operation
@@ -728,3 +728,72 @@ Total sampled CPU time across threads fell from 92.86 to 87.79 ms/flip.
 This overlaps across cores. Renderer idle time grew as FIFO time fell.
 At 750-849 draws/flip both versions measured 39.50 FPS. Questions,
 camera angles and draw counts varied, so there is no clear throughput gain.
+
+## Windows Vulkan dependency trace
+
+For a timed, scripted two-player smoke run add
+`-Vulkan -FrameProfile -FrameTimes -SampleFrames -TraceStart 142 -TraceSeconds 8`.
+The SDK emits a large synchronous text dump at the end of the trace.
+Allow several seconds before shutdown. Omit both trace switches when
+measuring frame pacing. Analyze the private trace with
+
+```powershell
+python -B experiments/quiztv/dependencies.py "$run/dependencies.trace"
+python -B experiments/quiztv/test_dependencies.py
+```
+
+The adapter records PPU and SPU PUT kicks (101/102), the consumer's GET
+and sampled PUT with its stop reason (103), DMA notifications that won a
+park token (104), and all FIFO passes. The report uses complete FIFO flip
+intervals. A gap is the interval between consecutive drains, including any
+presentation and ticker work. It splits a caught-up gap at the first
+observed PUT kick and treats a self-jump as parked until the next pass.
+These are observed states. The overlaps cannot establish causation on
+their own. Job spans below the SDK threshold can be absent, and a trace
+with drops should be recaptured.
+
+The original 142-150 s capture contained 321 flip intervals and no drops.
+Of 24.80 ms/flip, 7.71 ms elapsed with an empty FIFO before a PUT kick,
+0.10 ms after a kick and 7.76 ms parked. Main-thread cellSpursEventFlagWait
+overlapped 5.01 ms of the empty gaps. Image 32 alone overlapped 2.90 ms.
+The geometry pool overlapped 5.01 ms of the parked gaps.
+
+The harness now lets homogeneous lists of images 32, 36 and 37 use
+the existing four workers. It keeps adjacent-list merging and mixed
+lists restricted to geometry 34/39. The pool joins each additional list
+before advancing the chain. Use `-ParallelLists:$false` for the previous
+geometry-only selection. The matching 142-150 s capture with this change
+contained 448 intervals, 17.82 ms/flip, no drops. It showed five thread
+IDs for each of images 32 and 36 (pool plus serial paths), only one
+for 37. Main-thread event wait fell from 7.62 to 4.66 ms, image 32
+from 2.92 to 1.32 ms, empty gaps to 4.84 ms and parks to 5.37 ms.
+
+The SDK normally registers its DMA callback inside native-ABI JTS handling.
+The Quiz TV ABI can instead register it before guest startup. The
+consumer rechecks the self-jump after publishing its watch. A producer
+may only signal the kick event after overwriting the watched word.
+`timing.py` counts those signals per flip separately from the consumer's
+own rechecks. A signal can coalesce with another kick. The previous
+bounded retry remains in place.
+
+Windows x64 Release on the same PC, BCES00305 PL, Vulkan 1280x720,
+two scripted handsets, muted background window, one observed runner PID
+per run. Both completed rounds scored 500 to 250 and reached the next
+category. Boundaries use three-second samples as above.
+
+| Run | Seconds | Intervals | FPS | P95 ms | Max ms | Idle ms | FIFO ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous geometry pool | 124-263 | 5579 | 40.14 | 28.15 | 43.77 | 15.44 | 9.32 | 636 |
+| Extra lists with dependency trace | 124-260 | 7652 | 56.27 | 20.83 | 548.45 | 10.07 | 7.55 | 670 |
+| Extra lists, final defaults, music category | 121-287 | 6907 | 41.61 | 28.17 | 34.92 | 13.43 | 10.39 | 715 |
+
+The 548 ms outlier coincided with the trace dump. At 750-849 draws/flip
+the runs measured 39.50, 54.73 and 42.56 FPS. The latter two runs used
+81.87 and 114.05 summed CPU ms/flip respectively. The scenes, characters
+and questions varied. The gap between runs remains unexplained.
+
+`-DmaWake` is diagnostic only. The trial averaged 109 DMA park signals
+per flip at 121-200 seconds. Its music question stopped advancing despite
+continued flips, with just two distinct captures from 203-308 seconds.
+Exclude it from completed rounds. A different music quiz completed with
+the option off. This does not isolate the cause of the stall.

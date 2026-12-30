@@ -55,6 +55,17 @@ static void test_lists(void) {
     memory[8]=256;
     vm_base[128]=34;
     vm_base[256]=39;
+    // Extra pool images only qualify when every job has the same binary.
+    const u64 allow=extra|(1ull<<32)|(1ull<<36)|(1ull<<37);
+    const int images[]={32,36,37};
+    for (unsigned i=0; i<3; ++i) {
+        vm_base[128]=images[i];
+        memory[8]=128;
+        assert(plan(images[i],allow,"34"));
+        memory[8]=256;
+        assert(!plan(images[i],allow,"34"));
+    }
+    vm_base[128]=34;
     const char* mode = getenv("QUIZTV_MIXED_GEOMETRY");
     if (!mode || strcmp(mode, "1")) {
         assert(!plan(34,extra,"34"));

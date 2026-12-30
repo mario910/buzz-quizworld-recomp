@@ -10,6 +10,8 @@ param(
     [switch]$Interactive,
     [switch]$TestMailbox,
     [switch]$ParallelJobs = $true,
+    [switch]$ParallelLists = $true,
+    [switch]$DmaWake,
     [ValidateRange(0,2)][int]$Geometry = 1,
     [ValidateRange(0,2)][int]$Animation = 1,
     [switch]$Vulkan,
@@ -24,13 +26,18 @@ param(
     [switch]$CheckEntries,
     [switch]$FrameTimes,
     [switch]$FrameProfile,
+    [ValidateRange(0,3599)][int]$TraceStart = 0,
+    [ValidateRange(0,60)][int]$TraceSeconds = 0,
     [switch]$SampleFrames,
     [ValidateRange(0,1)][int]$Jobs = 1,
     [ValidateRange(0,2)][int]$Locals = 1,
     [switch]$Capture
 )
 $ErrorActionPreference = 'Stop'
-if (($FrameTimes -or $SampleFrames -or $FrameProfile) -and (!$Vulkan -or $Interactive)) {
+if ($TraceSeconds -and $TraceStart + $TraceSeconds -ge $Seconds) {
+    throw 'Leave time after the trace for the SDK to write the capture.'
+}
+if (($FrameTimes -or $SampleFrames -or $FrameProfile -or $TraceSeconds) -and (!$Vulkan -or $Interactive)) {
     throw 'Frame timing and sampling require a timed Vulkan run.'
 }
 if ($Locals -eq 2 -and ($Geometry -ne 1 -or $Animation -ne 1)) {
@@ -99,6 +106,7 @@ if ($Vulkan) {
     $settings.PS3RECOMP_VK_WINDOW='1'
     $settings.PS3RECOMP_VK_GUEST_PROGRAMS='1'
     $settings.PS3RECOMP_RSX_ENGINE='dispatch'
+    if ($DmaWake) { $settings.QUIZTV_DMA_WAKE='1' }
     $settings.PS3RECOMP_GCM_PPU_PUT_KICK='1'
     $settings.PS3RECOMP_GCM_SPU_PUT_KICK='1'
     if ($FrameProfile) {
@@ -127,10 +135,16 @@ if ($ParallelJobs) {
     $settings.SPURS_MERGE_EXTRA_IMAGES='39'
     $settings.SPURS_JOB_LIST_WORKERS='4'
     $settings.SPURS_JOB_LIST_IMAGE='34'
-    $settings.SPURS_JOB_LIST_EXTRA_IMAGES='39'
+    # Only homogeneous lists may use these additional images.
+    # Keep cross-list merging restricted to geometry.
+    $settings.SPURS_JOB_LIST_EXTRA_IMAGES = if ($ParallelLists) { '39,32,36,37' } else { '39' }
     $settings.SPURS_JOB_LS_EXCHANGE='1'
     $settings.SPURS_JOB_LS_PUBLISH='mbox'
     $settings.SPURS_POOL_SEQUENCE='1'
+}
+if ($TraceSeconds) {
+    $settings.PS3_FTRACE = "${TraceStart}:${TraceSeconds}:$($run.FullName)/dependencies.trace"
+    $settings.PS3_FTRACE_MIN_US = '10'
 }
 if ($CheckEntries) { $settings.SPU_INTERP_ENTRIES='1' }
 if ($FrameTimes) { $settings.QUIZTV_FRAME_TIMES='1' }

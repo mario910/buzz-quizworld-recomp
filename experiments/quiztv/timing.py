@@ -62,6 +62,24 @@ def clock(log, start, stop):
         return [v / totals[-1] for v in totals[:-1]]
 
 
+def park_signals(log, start, stop):
+    """Match DMA counts with their preceding complete frame-clock epoch."""
+    elapsed = frames = signals = 0
+    pending = 0
+    for line in log.splitlines():
+        if "[tv-clock] dt=" in line:
+            row = dict(re.findall(r"(\w+)=([0-9.]+)", line))
+            dt = float(row["dt"]) / 1000
+            pending = int(row["frames"]) if start <= elapsed and elapsed + dt <= stop else 0
+            elapsed += dt
+        elif pending and "[tv-dma] park_signals=" in line:
+            frames += pending
+            signals += int(line.split("park_signals=")[1].split()[0])
+            pending = 0
+    if frames:
+        return signals / frames
+
+
 def metrics(stamps, start, stop):
     if start < stamps[0]-1 or stop > stamps[-1]+1 or start >= stop:
         raise ValueError("Requested range outside measured frames")
@@ -101,3 +119,10 @@ if __name__ == "__main__":
             row = clock(log, *map(float, item.split("-")))
             if row:
                 print(f"{item:12s}" + "".join(f"{n:9.3f}" for n in row))
+
+    if "[tv-dma] park_signals=" in log:
+        print("DMA park signals per flip")
+        for item in args.ranges:
+            value = park_signals(log, *map(float, item.split("-")))
+            if value is not None:
+                print(f"{item:12s} {value:8.3f}")

@@ -81,7 +81,23 @@ static void trophyInfo(ppu_context* c) {
     c->gpr[3] = rc;
 }
 
+#ifdef QUIZTV_FIFO
+extern "C" void (*g_spu_put_notify)(uint32_t, uint32_t);
+extern "C" void spurs_command_dma_written(uint32_t, uint32_t);
+#endif
+
 static void start(const char*) {
+#ifdef QUIZTV_FIFO
+    // The SDK installs the DMA observer on the first native-ABI JTS.
+    // Quiz TV uses the other chain ABI, so install it before guest startup.
+    // The observer orders the PUT before checking the RSX self-jump token.
+    const char* wake = std::getenv("BUZZ_RSX_PARK_WAKE");
+    const char* dma = std::getenv("QUIZTV_DMA_WAKE");
+    if (dma && !std::strcmp(dma, "1") && !g_spu_put_notify && (!wake || wake[0] != '0')) {
+        g_spu_put_notify = spurs_command_dma_written;
+        std::fprintf(stderr, "[quiztv-sync] DMA observer installed\n");
+    }
+#endif
     ps3_hle_register_ctx(0x49D18217u, "Quiz TV trophy counts", gameInfo);
     ps3_hle_register_ctx(0xFCE6D30Au, "Quiz TV trophy details", trophyInfo);
 #ifdef _WIN32

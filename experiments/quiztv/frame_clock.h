@@ -10,6 +10,7 @@ extern "C" void* cellGcm_fifo_kick_event();
 
 #ifdef QUIZTV_FIFO
 extern "C" int buzz_gcm_fifo_ready();
+extern "C" uint32_t tv_take_park_signals();
 #endif
 
 // Only the frame thread touches this state. Keep profiling off during play.
@@ -71,6 +72,9 @@ struct TvFrameClock {
         if (end-epoch < 1000000000) return;
         fprintf(stderr,"[tv-clock] dt=%.3f frames=%u idle=%.3f fifo=%.3f display=%.3f waits=%u drains=%u\n",
             (end-epoch)*1e-6,frames,idle*1e-6,fifo*1e-6,display*1e-6,waits,drains);
+#ifdef QUIZTV_FIFO
+        fprintf(stderr,"[tv-dma] park_signals=%u\n",tv_take_park_signals());
+#endif
         epoch=end;
         frames=waits=drains=0;
         idle=fifo=display=0;

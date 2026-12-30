@@ -23,7 +23,9 @@ if(QUIZTV_FIFO)
     include("${root}/cmake/BuzzFifoMethods.cmake")
     set_property(SOURCE "${patched_engine}" "${method_output}" TARGET_DIRECTORY ps3recomp_runtime
         APPEND PROPERTY INCLUDE_DIRECTORIES "${root}/port")
-    set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" APPEND PROPERTY
+    set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" "${CMAKE_CURRENT_LIST_DIR}/hooks.cpp"
+        APPEND PROPERTY
         COMPILE_DEFINITIONS QUIZTV_FIFO=1)
 endif()
 tv_runtime(runtime/syscalls/sys_timer.c)
+include("${CMAKE_CURRENT_LIST_DIR}/trace.cmake")
