@@ -56,7 +56,7 @@ public class SetupActivity extends Activity {
     private ProgressBar progress;
     private View progressBox;
     private ScrollView logScroll;
-    private Button primary, prepareAgain, rebuild, logToggle, installPack;
+    private Button primary, prepareAgain, rebuild, logToggle, copyTrace, installPack;
     private LinearLayout packList;
     private final StringBuilder log = new StringBuilder();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -225,9 +225,22 @@ public class SetupActivity extends Activity {
         logToggle = button("Show details", false);
         logToggle.setTextSize(13);
         logToggle.setOnClickListener(v -> showLog(logScroll.getVisibility() != View.VISIBLE));
-        LinearLayout.LayoutParams toggle = new LinearLayout.LayoutParams(-2, dp(40));
+        LinearLayout details = new LinearLayout(this);
+        details.addView(logToggle, new LinearLayout.LayoutParams(-2, dp(40)));
+        copyTrace = button(getString(android.R.string.copy) + " BuzzVK", false);
+        copyTrace.setTextSize(13);
+        copyTrace.setVisibility(View.GONE);
+        copyTrace.setOnClickListener(v -> {
+            String trace = StartupTrace.details(getFilesDir());
+            if (!trace.isEmpty()) getSystemService(android.content.ClipboardManager.class)
+                .setPrimaryClip(android.content.ClipData.newPlainText("BuzzVK", trace));
+        });
+        LinearLayout.LayoutParams copy = new LinearLayout.LayoutParams(-2, dp(40));
+        copy.leftMargin = dp(8);
+        details.addView(copyTrace, copy);
+        LinearLayout.LayoutParams toggle = new LinearLayout.LayoutParams(-1, -2);
         toggle.topMargin = dp(10);
-        left.addView(logToggle, toggle);
+        left.addView(details, toggle);
         detail = text(11, 0xffc8c8d8, false);
         detail.setTypeface(Typeface.MONOSPACE);
         detail.setTextIsSelectable(true);
@@ -266,6 +279,9 @@ public class SetupActivity extends Activity {
     }
 
     private void showLog(boolean show) {
+        String trace = show ? StartupTrace.details(getFilesDir()) : "";
+        copyTrace.setVisibility(trace.isEmpty() ? View.GONE : View.VISIBLE);
+        if (show) detail.setText(log.toString() + trace);
         logScroll.setVisibility(show ? View.VISIBLE : View.GONE);
         logToggle.setText(show ? "Hide details" : "Show details");
         if (show) logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
@@ -323,7 +339,8 @@ public class SetupActivity extends Activity {
         prepareAgain.setEnabled(!busy());
         rebuild.setVisibility(module != null && !working ? View.VISIBLE : View.GONE);
         rebuild.setEnabled(!busy());
-        logToggle.setVisibility(log.length() > 0 ? View.VISIBLE : View.GONE);
+        logToggle.setVisibility(log.length() > 0 || StartupTrace.available(getFilesDir()) ? View.VISIBLE : View.GONE);
+        if (logScroll.getVisibility() == View.VISIBLE && !working) showLog(true);
         refreshPacks();
     }
 

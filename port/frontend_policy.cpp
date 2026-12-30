@@ -1008,6 +1008,9 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     char name[128]{};
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
+#if defined(BUZZ_EXPERIMENTAL_VULKAN) && !defined(__ANDROID__)
+    if(!strcmp(name,"navislidermenu/menu_instance")) buzz::studio_menu_requested.store(true);
+#endif
     const bool state=!strcmp(name,"@buzz-port/state");
     if(state || !strcmp(name,"@buzz-port/mod")){
         auto arg=[&](uint32_t slot)->std::string{

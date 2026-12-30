@@ -135,6 +135,20 @@ extern "C" void buzz_android_surface_end() { surface_mutex.unlock(); }
 extern "C" JNIEXPORT jlong JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeFrames(JNIEnv*, jclass) {
     return jlong(rsx_vulkan_backend_presented_frames());
 }
+extern "C" int buzz_vk_loading(void);
+extern "C" int buzz_vk_startup_snapshot(char*, size_t);
+extern "C" unsigned ppu_boot_frames_presented(void);
+extern "C" JNIEXPORT jstring JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeStartupSnapshot(JNIEnv* env, jclass) {
+    char counters[448]{}, line[560]{};
+    const int done = buzz_vk_startup_snapshot(counters, sizeof counters);
+    snprintf(line, sizeof line, "%s surface=%d flips=%u requests=%d %s",
+             done ? "ready" : "sample", buzz_android_surface_ready(), ppu_boot_frames_presented(),
+             buzz_vk_loading(), counters);
+    return env->NewStringUTF(line);
+}
+extern "C" JNIEXPORT jint JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativePipelineWork(JNIEnv*, jclass) {
+    return buzz_vk_loading();
+}
 extern "C" JNIEXPORT jboolean JNICALL Java_org_buzzrecomp_game_BuzzActivity_nativeDiagnosticCpuMask(
     JNIEnv*, jclass, jint mask) {
     // Debug Activity path only. onCreate can still belong to the background

@@ -2,7 +2,7 @@ param([Parameter(Mandatory=$true)][string]$Workspace,[string]$Output='analysis/v
 $ErrorActionPreference='Stop'
 $Workspace=(Resolve-Path -LiteralPath $Workspace).Path
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$out=[IO.Path]::GetFullPath($Output)
+$out=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 if(!$env:VSCMD_VER) {
     $vs=& (Join-Path $PSScriptRoot '../../scripts/find-visual-studio.ps1')
@@ -21,13 +21,16 @@ foreach($prototype in $prototypes){$private+='static '+$prototype.Value+"`n"}
 $private+="static void rsx_vulkan_backend_redisplay(void);`n"
 $private+=Get-Content "$build/buzz_rsx_vulkan_upload.c" -Raw
 Set-Content "$out/vulkan-upload-private.c" $private -Encoding utf8
-$cc='C:/Users/Mariusz/.clang-tool-chain/clang/win/x86_64/bin/clang-cl.exe'
+$cc=(Select-String -LiteralPath "$build/CMakeCache.txt" -Pattern '^CMAKE_C_COMPILER:[^=]+=(.+)$').Matches.Groups[1].Value
+if(!$cc -or !(Test-Path -LiteralPath $cc)){throw 'Prepared C compiler unavailable'}
 & $cc -fuse-ld=lld /nologo /TC /std:c17 /O2 /MD /Gy /Gw /UNDEBUG /W0 /DBUZZ_VK_BATCH_UPLOAD_DEFAULT=0 "/I$out" "/I$root/port" "/I$sdk/include" "/I$sdk/libs/video" "/I$build/_deps/ps3_vk_headers-src/include" "$root/tests/vulkan-upload-test.c" "/Fo$out/test.obj" "/Fe$out/test.exe" /link /OPT:REF *> "$out/build.log"
 if($LASTEXITCODE){throw "Fixture build failed: $out/build.log"}
-foreach($mode in @('0','1')) {
-    $env:BUZZ_VK_BATCH_UPLOAD=$mode
-    & "$out/test.exe" *> "$out/mode-$mode.log"
-    if($LASTEXITCODE){throw "GPU fixture failed (mode $mode): $out/mode-$mode.log"}
+foreach($mode in @('0','1','startup')) {
+    $env:BUZZ_VK_BATCH_UPLOAD=if($mode -ne 'startup'){$mode}else{$null}
+    foreach($contexts in @(2,3,4)) {
+        & "$out/test.exe" $contexts *> "$out/mode-$mode-$contexts.log"
+        if($LASTEXITCODE){throw "GPU fixture failed (mode $mode, contexts $contexts): $out/mode-$mode-$contexts.log"}
+    }
 }
 $drawSource="#define BUZZ_VULKAN_UPLOAD_SOURCE `"$($build.Replace('\','/'))/buzz_rsx_vulkan_upload.c`"`n#include `"$($root.Replace('\','/'))/tests/vulkan/vulkan-batch-test.c`"`n"
 Set-Content "$out/draw.c" $drawSource -Encoding utf8
@@ -48,11 +51,14 @@ $libraries=$libraryLine.Split(' ',[StringSplitOptions]::RemoveEmptyEntries) | Fo
 if($LASTEXITCODE){throw "Draw fixture link failed: $out/draw-build.log"}
 $env:PS3RECOMP_VK_DRAW_RING='1';$env:PS3RECOMP_VK_DRAW_PASSES='1';$env:PS3RECOMP_VK_DRAW_CLEARS='1'
 $env:PS3RECOMP_VK_DRAW_ASYNC='1';$env:PS3RECOMP_VK_GPU_TIMESTAMPS='0';$env:PS3RECOMP_VK_TEXTURE_REUSE='1'
-foreach($mode in @('0','1')) {
-    $env:BUZZ_VK_BATCH_UPLOAD=$mode
-    foreach($batch in @(1,3,512)) {
-        & "$out/draw.exe" $batch *> "$out/draw-$mode-$batch.log"
-        if($LASTEXITCODE){throw "Draw fixture failed (mode $mode, batch $batch)"}
+Push-Location $out
+try {
+    foreach($mode in @('0','1','startup')) {
+        $env:BUZZ_VK_BATCH_UPLOAD=if($mode -ne 'startup'){$mode}else{$null}
+        foreach($batch in @(1,3,512)) {
+            & "$out/draw.exe" $batch *> "$out/draw-$mode-$batch.log"
+            if($LASTEXITCODE){throw "Draw fixture failed (mode $mode, batch $batch)"}
+        }
     }
-}
-Write-Output 'PASS: original and batched uploads, six draw/lifetime/texture-reuse fixtures'
+} finally { Pop-Location }
+Write-Output 'PASS: original, startup and full batching across 2-4 contexts and nine draw fixtures'

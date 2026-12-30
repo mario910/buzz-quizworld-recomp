@@ -302,7 +302,8 @@ is authoritative for which ones were actually packaged on the phone.
 | `BUZZ_PPU_WORD_WAIT` | Reference29 ON: bounded wait/notification at reviewed busy-word polling sites, with normal retry fallback | Rebuild OFF; this does not permit skipping completion/fence semantics |
 | `BUZZ_SPURS_POOL_AUTO_SPIN_US=50` | Reference29 tuning: changes automatic pool polling only on hosts with 12+ logical CPUs; tested 8-CPU phone still parks at 0 | `-1` retains SDK policy; explicit `SPURS_POOL_SPIN_US` overrides it |
 | `BUZZ_SPURS_IDLE_SPIN_US` | Reference29 -1: no unconditional polling override; 0 parks, 1..1000 polls in microseconds | `SPURS_POOL_SPIN_US` and `SPURS_JTS_SPIN_US` override independently |
-| `BUZZ_VK_BATCH_UPLOAD` | OFF: experimental queued immutable texture uploads, requires backend admission | `BUZZ_VK_BATCH_UPLOAD=0` |
+| `BUZZ_VK_BATCH_UPLOAD` | Startup bursts only by default on async Vulkan. Full-time batching remains experimental | `BUZZ_VK_BATCH_UPLOAD=0` disables both modes |
+| `BUZZ_VK_PIPELINE_CACHE` | Vulkan driver cache enabled by default, stored separately from shader translations | `BUZZ_VK_PIPELINE_CACHE=0` |
 | `BUZZ_VK_DESCRIPTOR_WRITES` | OFF: skip unchanged bindings only on retired descriptor sets | `BUZZ_VK_DESCRIPTOR_WRITES=0` |
 | `BUZZ_VK_DRAW_STATE` | OFF: exact draw-state reuse within a pass; no established package-level FPS win | `BUZZ_VK_DRAW_STATE=0` |
 | `BUZZ_RENDERER_STATE_PACKETS`, `BUZZ_RSX_METHOD_FASTPATH` | OFF: batched pure register packets / compact method dispatch; retain normal FIFO stops and side effects | `BUZZ_STATE_PACKETS=0`, `BUZZ_RSX_METHOD_FASTPATH=0` |

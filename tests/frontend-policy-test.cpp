@@ -4,6 +4,7 @@
 #include "../port/recompiled/ppu_recomp.h"
 #include "../ps3recomp/runtime/memory/vm.h"
 #include "../port/frontend_policy.h"
+#include "../port/studio_graphics.h"
 #include "../port/mod_catalog.h"
 #include "../port/round_caption.h"
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -92,6 +93,11 @@ int main(){
     _putenv_s("BUZZ_TRACE_ROUNDS","");
     _putenv_s("BUZZ_OFFLINE","0");_putenv_s("BUZZ_HIDE_PSN_STORE","0");
     buzz_register_frontend_policy();assert(hooks.empty()&&buzz_frontend_needs_include());
+#ifdef BUZZ_EXPERIMENTAL_VULKAN
+    assert(!buzz::studio_menu_requested.load());
+    select_include("NaviSliderMenu/Menu_Instance");
+    assert(buzz::studio_menu_requested.load());
+#endif
     assert(select_include("NaviSliderMenu/Menu_Callbacks")==Target::menu);
     assert(select_include("BuzzerTest")==Target::buzzer_test);
     _putenv_s("BUZZ_OFFLINE","1");_putenv_s("BUZZ_HIDE_PSN_STORE","1");

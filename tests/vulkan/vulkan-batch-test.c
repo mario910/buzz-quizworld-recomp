@@ -3,6 +3,14 @@
  * generating a retail command stream or exposing test APIs to the game. */
 #ifdef BUZZ_VULKAN_UPLOAD_SOURCE
 #include BUZZ_VULKAN_UPLOAD_SOURCE
+/* The prepared game's SDK links the save-data adapter. This device-only
+ * fixture has no game profile or mod filesystem. */
+size_t buzz_profile_read(void* data,size_t size,size_t count,FILE* file) {
+    return fread(data,size,count,file);
+}
+size_t buzz_profile_write(const void* data,size_t size,size_t count,FILE* file) {
+    return fwrite(data,size,count,file);
+}
 #else
 #include "../../ps3recomp/libs/video/rsx_vulkan_backend.c"
 #endif

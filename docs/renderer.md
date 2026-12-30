@@ -497,17 +497,46 @@ tests the generated FIFO implementation, including publication, lock contention,
 park recovery, semaphore blocking, flip ordering and release visibility;
 `--arm64` runs the fixtures under QEMU for correctness only.
 
-`BUZZ_VK_BATCH_UPLOAD=ON` enables an experimental port-owned Vulkan upload path.
-It defaults to OFF: shorter upload waits have not established better title FPS.
-The `BUZZ_VK_BATCH_UPLOAD=0/1` environment variable overrides the build default;
-Android test builds can use `-PbuzzBatchedTextureUploads=true`. It requires
-asynchronous draw contexts and otherwise retains synchronous uploads.
+### Vulkan studio startup
+
+A low-draw black frame can precede the first studio frame. Its HUD can stay
+on screen while the next frame is being built. Check the log for
+`pipeline work to frame submit`. The time includes translation, uploads and
+other work from the first pipeline request through frame submission. The
+failure count covers graphics pipeline creation. A frozen FPS readout alone
+cannot identify a driver hang. Android polls a counter on its UI thread and
+shows a spinner after 450 ms of sustained work. Desktop Vulkan draws a
+localized loading label when the frontend requests the studio menu.
+The first frame above 50 draws ends startup, matching the calibration heuristic.
+
+The renderer keeps two disposable caches under the runtime directory.
+`spirv-cache` stores versioned shader translations on Windows Vulkan, Linux
+and Android. An existing `PS3RECOMP_SPIRV_CACHE` setting takes precedence.
+`vulkan-cache` stores up to 32 MiB per device and driver for Vulkan pipeline
+creation. The reader checks the version, size, pointer width, driver, device,
+pipeline UUID and checksum. Rejected data falls back to an empty cache.
+After at least 32 pipeline creations, the renderer waits until the studio
+and saves on the 30th frame, so a mobile process can exit without teardown.
+Further checkpoints require 256 new pipelines. A normal shutdown also
+saves outstanding changes. Set `BUZZ_VK_PIPELINE_CACHE=0` to disable the
+driver cache. Keep both directories local and out of packages.
+
+By default, startup batches texture uploads after 16 eligible uploads in
+one frame. After the first studio frame, it retires the staging buffers and
+resumes the original upload path. This targets transition time. Sustained
+gameplay FPS improvements have not been established.
+Set the environment variable `BUZZ_VK_BATCH_UPLOAD=0` to disable batching or
+`1` for full-time batching. With no override, the experimental full-time
+path requires `-DBUZZ_VK_BATCH_UPLOAD=ON` or Android's
+`-PbuzzBatchedTextureUploads=true`. Batching requires asynchronous draw
+contexts and otherwise retains synchronous uploads.
 Each context lazily allocates a coherent 4 MiB staging arena. Input bytes are
 copied immediately, render passes end before transfers, and image barriers
 order previous readers and subsequent sampling. Only a completed context
 fence resets its arena. Full arenas submit a batch; oversized uploads and
 allocation failures use the original path. Resource release, readback and
-guest completion still drain pending commands. The total arena bound is 8 MiB.
+guest completion still drain pending commands. Two to four contexts use
+at most 8 to 16 MiB in total.
 
 `tests/scripts/test-vulkan-upload.ps1 -Workspace <prepared-workspace>` checks
 the generated adapter on a real Vulkan device, including caller-buffer reuse,

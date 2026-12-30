@@ -19,6 +19,48 @@ if(BUZZ_EXPERIMENTAL_VULKAN)
         endif()
         string(REPLACE "${old}" "${new}" upload_text "${upload_text}")
     endmacro()
+    buzz_upload_replace("static int vk_load_device_functions(void)"
+        "#include \"vulkan_pipeline_cache.h\"\n\nstatic int vk_load_device_functions(void)")
+    buzz_upload_replace("    if (vk_load_device_functions()) return -1;"
+        "    if (vk_load_device_functions()) return -1;\n    buzz_cache_init();")
+    buzz_upload_replace("        pvkDestroyDevice(s_vk.device, NULL);"
+        "        buzz_cache_shutdown();\n        pvkDestroyDevice(s_vk.device, NULL);")
+    buzz_upload_replace("    if (vk_eng_translate(vs_hlsl, RSX_SHADER_STAGE_VERTEX, &P->vs)) return 0;"
+        "    buzz_pipeline_begin();\n    if (vk_eng_translate(vs_hlsl, RSX_SHADER_STAGE_VERTEX, &P->vs)) return 0;")
+    buzz_upload_replace([=[    if (pvkCreateGraphicsPipelines(s_vk.device, VK_NULL_HANDLE, 1, &gci, NULL,
+                                   &P->variant[topo_idx]) != VK_SUCCESS) {
+        VK_LOG("engine: vkCreateGraphicsPipelines failed\\n");]=]
+        "    if (buzz_graphics_pipeline(&gci, &P->variant[topo_idx]) != VK_SUCCESS) {")
+    buzz_upload_replace("pvkCreateComputePipelines(s_vk.device, VK_NULL_HANDLE, 1, &cpi"
+        "pvkCreateComputePipelines(s_vk.device, buzz_cache.handle, 1, &cpi")
+    buzz_upload_replace("    vk_eng_obj* o = vk_eng_get(surface, VK_ENG_COLOR);\n    vk_mutex_lock(&s_vk.present_mu);"
+        "    vk_eng_obj* o = vk_eng_get(surface, VK_ENG_COLOR);\n    const u32 recorded_draws = s_vk.frame_draw_calls;\n    vk_mutex_lock(&s_vk.present_mu);")
+    buzz_upload_replace("        vk_present_record_end(cb);\n    }\n    vk_mutex_unlock(&s_vk.present_mu);\n    s_g.last_draws"
+        "        vk_present_record_end(cb);\n    }\n    vk_mutex_unlock(&s_vk.present_mu);\n    buzz_pipeline_frame(recorded_draws);\n    buzz_upload_end_frame();\n    s_g.last_draws")
+    if(ANDROID)
+        # Cover the draw and presentation threads independently, including
+        # calls that never return. Keep wait-trace wrappers composable.
+        buzz_upload_replace("static int vk_load_device_functions(void)"
+            "#include \"vulkan_startup_trace.h\"\nstatic int vk_load_device_functions(void)")
+        buzz_upload_replace("    s_vk.bc_ok = have.textureCompressionBC ? 1 : 0;"
+            "    s_vk.bc_ok = have.textureCompressionBC ? 1 : 0;\n    { VkPhysicalDeviceProperties props; pvkGetPhysicalDeviceProperties(s_vk.phys, &props); buzz_trace_device(&props, s_vk.bc_ok); }")
+        buzz_upload_replace("    s_vk.presented++;"
+            "    s_vk.presented++;\n    if (buzz_trace_active()) buzz_trace_complete(s_vk.presented, s_vk.present_draw_calls, ps3_ft_now());")
+        buzz_upload_replace("    r = vk_queue_present(&pi);"
+            "    r = BUZZ_TRACE_CALL(BUZZ_PRESENT, vk_queue_present(&pi));\n    buzz_trace_presented(r, s_vk.presented, s_vk.present_draw_calls);")
+        macro(buzz_startup_call stage expression)
+            buzz_upload_replace("${expression}" "BUZZ_TRACE_CALL(BUZZ_${stage}, ${expression})")
+        endmacro()
+        buzz_startup_call(VS "vk_eng_translate(vs_hlsl, RSX_SHADER_STAGE_VERTEX, &P->vs)")
+        buzz_startup_call(FS "vk_eng_translate(ps_hlsl, RSX_SHADER_STAGE_FRAGMENT, &P->fs)")
+        buzz_startup_call(PIPE "buzz_graphics_pipeline(&gci, &P->variant[topo_idx])")
+        buzz_startup_call(SUBMIT "pvkQueueSubmit(s_vk.queue, 1, si, fence)")
+        buzz_startup_call(ACQUIRE "pvkAcquireNextImageKHR(s_vk.device, s_vk.swapchain, UINT64_MAX,\n                                        s_vk.sem_acquire, VK_NULL_HANDLE, &idx)")
+        buzz_startup_call(FENCE "pvkWaitForFences(s_vk.device,1,&s_batch.context_fence[i],VK_TRUE,UINT64_MAX)")
+        foreach(fence IN ITEMS fence present_fence window_fence)
+            buzz_startup_call(FENCE "pvkWaitForFences(s_vk.device, 1, &s_vk.${fence}, VK_TRUE, UINT64_MAX)")
+        endforeach()
+    endif()
     # Surface format lists can exceed 64 entries (Wayland) or grow between
     # the count and fill queries. Keep the pinned SDK and selection policy.
     buzz_upload_replace("static int vk_create_swapchain(void)"
@@ -206,6 +248,10 @@ static u32 vk_eng_texture_create_impl(")
         set(uniform_default 0)
     endif()
     set(upload_text "#ifndef BUZZ_VK_UNIFORM_REUSE_DEFAULT\n#define BUZZ_VK_UNIFORM_REUSE_DEFAULT ${uniform_default}\n#endif\n${upload_text}")
+    if(ANDROID)
+        buzz_upload_replace("    const int queued=buzz_vk_upload_batch("
+            "    if (buzz_trace_active()) ++buzz_trace.uploads;\n    const int queued=buzz_vk_upload_batch(")
+    endif()
     if(BUZZ_VK_BATCH_UPLOAD)
         set(upload_default 1)
     else()

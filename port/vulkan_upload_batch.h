@@ -2,6 +2,21 @@
  * Immutable upload slices belong to the command context, not the texture.
  * Only a completed fence permits the context's head to return to zero. */
 #define BUZZ_VK_UPLOAD_BYTES (4u * 1024u * 1024u)
+enum { BUZZ_UPLOAD_OFF = -1, BUZZ_UPLOAD_ALWAYS = 1, BUZZ_UPLOAD_STARTUP = 2 };
+static unsigned buzz_startup_uploads;
+
+/* Preserve the synchronous path for sparse uploads and for gameplay. A
+ * startup burst has to earn the staging allocation within a single frame. */
+static void buzz_upload_end_frame(void)
+{
+    if (s_batch.upload_mode == BUZZ_UPLOAD_STARTUP && buzz_pipelines.finished) {
+        s_batch.upload_mode = BUZZ_UPLOAD_OFF;
+        /* vk_destroy_buffer drains outstanding async work before retirement. */
+        for (u32 i = 0; i < s_batch.contexts; ++i)
+            vk_destroy_buffer(&s_batch.upload_ring[i]);
+    }
+    buzz_startup_uploads = 0;
+}
 
 static int buzz_vk_upload_batch(VkImage img, u32 layer, u32 mip,
     u32 x, u32 y, u32 z, u32 w, u32 h, size_t tight, u32 rows,
@@ -9,13 +24,17 @@ static int buzz_vk_upload_batch(VkImage img, u32 layer, u32 mip,
 {
     if (!s_batch.upload_mode) {
         const char* value = getenv("BUZZ_VK_BATCH_UPLOAD");
-        s_batch.upload_mode = value && *value ? (!strcmp(value, "1") ? 1 : -1) :
-            (BUZZ_VK_BATCH_UPLOAD_DEFAULT ? 1 : -1);
-        VK_LOG("batched texture uploads=%d (up to 4 MiB per context)\n", s_batch.upload_mode > 0);
+        s_batch.upload_mode = value && *value ? (!strcmp(value, "1") ? BUZZ_UPLOAD_ALWAYS : BUZZ_UPLOAD_OFF) :
+            (BUZZ_VK_BATCH_UPLOAD_DEFAULT ? BUZZ_UPLOAD_ALWAYS : BUZZ_UPLOAD_STARTUP);
+        VK_LOG("batched texture uploads=%s (up to 4 MiB per context)\n",
+               s_batch.upload_mode == BUZZ_UPLOAD_STARTUP ? "startup" :
+               s_batch.upload_mode == BUZZ_UPLOAD_ALWAYS ? "1" : "0");
     }
     if (s_batch.upload_mode < 0 || !s_batch.async_ready || !s_batch.limit ||
         s_batch.failed || !src || !tight || !rows ||
         tight > BUZZ_VK_UPLOAD_BYTES / rows) return 0;
+    if (s_batch.upload_mode == BUZZ_UPLOAD_STARTUP &&
+        (buzz_pipelines.finished || ++buzz_startup_uploads <= 16)) return 0;
 
     const VkDeviceSize bytes = (VkDeviceSize)tight * rows;
     u32 context = s_batch.active_context;
@@ -66,6 +85,8 @@ static int buzz_vk_upload_batch(VkImage img, u32 layer, u32 mip,
     pvkCmdCopyBufferToImage(s_vk.cmd, staging->buf, img, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
     vk_barrier_image(img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_GENERAL);
     s_batch.upload_head[context] = offset + bytes;
+    if (s_batch.upload_mode == BUZZ_UPLOAD_STARTUP && buzz_startup_uploads == 17)
+        VK_LOG("batching startup texture burst\n");
     vk_perf_add(&s_perf.upload_sync_ns, sync_start);
     if (s_perf.on) {
         __atomic_fetch_add(&s_perf.upload_calls, 1, __ATOMIC_RELAXED);

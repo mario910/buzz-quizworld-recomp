@@ -85,7 +85,7 @@ void apply_live(const buzz_pc::Preferences& p) {
 bool buzz_pc_runtime_init() {
     try {
         std::lock_guard lock(apply_mutex);
-#if defined(__ANDROID__) || defined(__linux__)
+#if defined(__ANDROID__) || defined(__linux__) || (defined(_WIN32) && defined(BUZZ_EXPERIMENTAL_VULKAN))
         // The SDK's Vulkan translator has a versioned disk cache, separate
         // from RSX_SHADER_CACHE_DIR (the D3D shader cache). Without this setup
         // Android repeated glslang/legalization work on every cold process.
@@ -94,12 +94,18 @@ bool buzz_pc_runtime_init() {
         // whenever a shader first appeared; warm cache, menu 60-120 s: frames
         // over 50 ms 12-13 -> 1-2, worst 100 -> 55 ms, boot stall 1.7 -> 0.35 s.
         if (!std::getenv("PS3RECOMP_SPIRV_CACHE")) {
-            const auto directory = fs::current_path()/"spirv-cache";
+            // The translator uses narrow fopen. Keep the path relative so
+            // a non-ASCII Windows installation path need not be transcoded.
+            constexpr auto directory = "spirv-cache";
             std::error_code error;
             fs::create_directories(directory, error);
             if (!error && fs::is_directory(directory, error)) {
-                if (setenv("PS3RECOMP_SPIRV_CACHE", directory.c_str(), 0) == 0)
-                    std::fprintf(stderr,"[spirv-cache] disk cache: %s\n",directory.c_str());
+#ifdef _WIN32
+                if (_putenv_s("PS3RECOMP_SPIRV_CACHE", directory) == 0)
+#else
+                if (setenv("PS3RECOMP_SPIRV_CACHE", directory, 0) == 0)
+#endif
+                    std::fprintf(stderr,"[spirv-cache] disk cache: %s\n",directory);
             } else {
                 std::fprintf(stderr,"[spirv-cache] Cannot create cache directory; using the memory cache\n");
             }

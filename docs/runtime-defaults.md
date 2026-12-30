@@ -39,6 +39,12 @@ regions by default. An absent environment variable does not imply a feature
 is disabled. User preferences such as frame limit, fullscreen, volume and
 input mappings are separate from the optimization profile.
 
+The [Vulkan renderer](renderer.md#vulkan-studio-startup) also enables startup
+texture batching on async contexts and caches translated shaders and driver
+pipelines in the runtime directory. These renderer defaults are independent
+of the embedded CPU profile. `BUZZ_VK_BATCH_UPLOAD=0` and
+`BUZZ_VK_PIPELINE_CACHE=0` disable the respective paths.
+
 For controlled scheduling experiments, `-DBUZZ_SPURS_IDLE_SPIN_US=50`
 embeds a 50 microsecond poll before the SDK's existing worker/command waits.
 Android uses `-PbuzzSpursIdleSpinUs=50`. The accepted range is 0..1000;

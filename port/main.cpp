@@ -302,7 +302,12 @@ static volatile LONG g_frames_presented = 0;
  * and are deliberately not counted. */
 extern "C" unsigned ppu_boot_frames_presented(void)
 {
+#ifdef __ANDROID__
+    // The startup sampler reads this concurrently with InterlockedIncrement.
+    return (unsigned)__atomic_load_n(&g_frames_presented, __ATOMIC_RELAXED);
+#else
     return (unsigned)g_frames_presented;
+#endif
 }
 
 /* Opt-in matched-backend measurements. Buffered CSV, no captures or file polling;
