@@ -42,12 +42,12 @@ struct RawJob {
     QVector<int> probeSizes;
 };
 
-QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel) {
+QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, bool tv) {
     const auto embedded = findSpuImages(elf, cancel);
     QVector<int> starts, boundaries{int(elf.size())};
     for (const auto &image : embedded)
         boundaries.append(int(image.offset));
-    for (int offset = 0x700000; offset < std::min(qsizetype(0x850000), elf.size() - 16); offset += 128) {
+    for (int offset = tv ? 0x600000 : 0x700000; offset < std::min(qsizetype(0x850000), elf.size() - 16); offset += 128) {
         if (offset % 4096 == 0)
             cancelled(cancel);
         if (std::any_of(embedded.cbegin(), embedded.cend(), [=](const SpuImage &image) {
@@ -60,12 +60,25 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel) {
         if (signature)
             starts.append(offset);
     }
-    require(starts.size() == qsizetype(std::size(discRoles)), "Unexpected disc raw job count.");
+    // These IDs belong only to the probe. Do not select Quiz World native
+    // replacements by image number, even when both games use the same ID.
+    constexpr DiscRole tvRoles[] = {
+        {0x623B80, 0, "tv_job_32", 32}, {0x62B100, 0, "tv_job_33", 33},
+        {0x632E00, 0, "tv_job_34", 34}, {0x641980, 0, "tv_job_35", 35},
+        {0x652B80, 0, "tv_job_36", 36}, {0x653F00, 0, "tv_job_37", 37},
+        {0x65D080, 0, "tv_signal", 38}, {0x65D880, 0, "tv_job_39", 39},
+        {0x66C080, 0, "tv_job_40", 40}, {0x673C80, 0, "tv_job_41", 41},
+        {0x685800, 0, "tv_job_42", 42}, {0x693E80, 0, "tv_job_43", 43},
+        {0x696C80, 0, "tv_job_44", 44}
+    };
+    const auto roles = tv ? tvRoles : discRoles;
+    require(starts.size() == qsizetype(tv ? std::size(tvRoles) : std::size(discRoles)), "Unexpected disc raw job count.");
     boundaries += starts;
     std::sort(boundaries.begin(), boundaries.end());
     QVector<RawJob> jobs;
     auto registrations = embedded.size();
-    for (const auto &role : discRoles) {
+    for (int i = 0; i < starts.size(); ++i) {
+        const auto &role = roles[i];
         const int offset = us ? role.usOffset : role.euOffset;
         require(starts.contains(offset), "Unexpected disc raw job layout.");
         const int span = *std::upper_bound(boundaries.cbegin(), boundaries.cend(), offset) - offset;
@@ -82,7 +95,7 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel) {
         // The entries belong to the SPU program, which is byte-identical on
         // both discs; only its container offset differs.
         for (const auto &extra : euEntries) {
-            if (extra.offset != role.euOffset)
+            if (tv || extra.offset != role.euOffset)
                 continue;
             require(extra.address < job.codeEnd && be32(job.bytes, extra.address) == extra.word,
                     "Reviewed raw job entry changed in " + job.name);
@@ -187,10 +200,11 @@ QJsonArray liftSpuWorkloads(const QString &images, const QString &output, const 
 QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const QString &output,
                           const Cancel &cancel) {
     const auto digest = QCryptographicHash::hash(elf, QCryptographicHash::Sha256).toHex();
-    const auto profile = identify(titleId, QString::fromLatin1(digest));
+    const bool tv = titleId == "BCES00305" && digest == QuizTvProbeHash;
+    const auto profile = tv ? QStringLiteral("quiztv-probe") : identify(titleId, QString::fromLatin1(digest));
     const auto jobs = profile == "quizworld-102-verified"
                           ? updateRawJobs(elf)
-                          : discJobs(elf, profile == "quizworld-us100", cancel);
+                          : discJobs(elf, profile == "quizworld-us100", cancel, tv);
     const QDir destination(output);
     QStringList declarations, registrations;
     QJsonArray reports;
@@ -245,7 +259,8 @@ QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const Q
 QJsonArray liftMultiStream(const QByteArray &elf, const QString &titleId, const QString &firmware,
                            const QString &output, const Cancel &cancel) {
     const auto digest = QCryptographicHash::hash(elf, QCryptographicHash::Sha256).toHex();
-    const auto profile = identify(titleId, QString::fromLatin1(digest));
+    const bool tv = titleId == "BCES00305" && digest == QuizTvProbeHash;
+    const auto profile = tv ? QStringLiteral("quiztv-probe") : identify(titleId, QString::fromLatin1(digest));
     const bool update = profile == "quizworld-102-verified";
     const bool us = profile == "quizworld-us100";
     struct Module {
@@ -255,6 +270,16 @@ QJsonArray liftMultiStream(const QByteArray &elf, const QString &titleId, const 
         int base;
         QVector<int> entries;
         int skipLo = 0, skipHi = 0;
+    };
+    // Quiz TV loaded these entry points at runtime. The SDK also checks
+    // resident code before dispatching and retains its interpreter fallback.
+    const Module tvModules[] = {
+        {"atrac", 0, "c543ecc87e82beec3159d88fbb73dc4229424d357c0a48be3c4cb55d3fdefadc",
+         0x32E10, {0x370D8}, 0x53C0, 0x53D0},
+        {"compressor", 0x6A5B00, "bee9b82ad3db90cc0611981b0535acb7cdcd6a7ac2452bbf3b37aaabec45f778",
+         0x2F910, {0x2FFF0}},
+        {"vumeter", 0x6A8C80, "8db5194ffb7bfcb46ed9727e7d6aa84dd4f386bd4e86cc16d9eec6060ab0d6e7",
+         0x2F510, {0x2F570}},
     };
     const Module modules[] = {
         {"atrac",
@@ -283,7 +308,8 @@ QJsonArray liftMultiStream(const QByteArray &elf, const QString &titleId, const 
         "                                      uint32_t skip_hi, uint64_t fnv, int image_id);"};
     QStringList calls;
     QJsonArray reports;
-    for (const auto &module : modules) {
+    for (size_t i = 0; i < (tv ? std::size(tvModules) : std::size(modules)); ++i) {
+        const auto &module = tv ? tvModules[i] : modules[i];
         cancelled(cancel);
         const auto name = QString::fromLatin1(module.name);
         QByteArray text;
