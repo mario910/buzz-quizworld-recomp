@@ -96,6 +96,15 @@ class Coverage(unittest.TestCase):
                 self.assertCountEqual(PLACEHOLDER.findall(value), PLACEHOLDER.findall(english[key]),
                                       f'{values[0]}.{key}')
         self.assertCountEqual(languages, MENU)
+        manifest = json.loads(text('mods/classic-rounds/manifest.json'))
+        presentation = manifest['presentation']
+        discs, reactions = presentation['discs'], presentation['reactions']
+        self.assertCountEqual(discs, manifest['provides'])
+        self.assertGreaterEqual(len(discs), 9)
+        self.assertEqual(len(discs), len(set(discs)))
+        self.assertGreaterEqual(len(reactions), 16)
+        self.assertEqual(len(reactions), len(set(reactions)))
+        cue_count = len(discs) + len(reactions)
         voices = MENU | {'en-AU', 'en-IE', 'en-US'}
         seen = []
         cursor = 0
@@ -105,10 +114,10 @@ class Coverage(unittest.TestCase):
             self.assertEqual(int(offset), cursor, line)
             self.assertGreater(int(length), 0, line)
             cursor += int(length)
-            if int(number) <= 9:
+            if int(number) <= len(discs):
                 self.assertTrue(title.strip(), line)
         self.assertEqual(cursor, (ROOT / "mods/classic-rounds/rounds.adpcm").stat().st_size)
-        self.assertCountEqual(seen, [(lang, n) for lang in voices for n in range(1, 26)])
+        self.assertCountEqual(seen, [(lang, n) for lang in voices for n in range(1, cue_count + 1)])
 
     def test_editions(self):
         titles = set('BCES00647 BCES00644 BCES00645 BCES00440 BCES00646 BCUS98209'.split())
