@@ -1127,7 +1127,8 @@ QWidget *MainWindow::buildEditor() {
     roundCombo->setObjectName("questionRound");
     roundCombo->addItem(T("Automatycznie"), QString());
     for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower",
-                             "Globetrotter", "Rollover", "Virus", "PicturePerfect"})
+                             "Globetrotter", "Rollover", "Virus", "PicturePerfect",
+                             "TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"})
         roundCombo->addItem(studio::pack::classicTitle(type, i18n.language()), QString(type));
     connect(roundCombo, &QComboBox::activated, this, [this](int i) {
         commitEdits();
@@ -1664,7 +1665,7 @@ void MainWindow::refreshSelection() {
     const auto kind = q["round_type"].toString();
     roundCombo->setCurrentIndex(std::max(0, roundCombo->findData(kind)));
     const bool choice = kind == "Globetrotter" || kind == "Rollover";
-    const bool reveal = kind == "Virus" || kind == "PicturePerfect";
+    const bool reveal = kind == "Virus" || kind == "PicturePerfect" || studio::isMusicRound(kind);
     factExplanation->setVisible(fact || choice);
     factExplanation->setPlaceholderText(fact ? T("Wyjaśnienie po odpowiedzi") :
         kind == "Globetrotter" ? T("Kraj lub miasto") : T("Kategoria"));

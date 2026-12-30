@@ -373,7 +373,7 @@ bool convertVariant(Question &q) {
 void clearRoundMetadata(QJsonObject &obj) {
     if (obj.value("source_round").toString().endsWith("_allthatapply", Qt::CaseInsensitive))
         obj["original_round"] = obj.take("source_round");
-    for (auto key : {"round_type", "shared_rollover", "correct_indices", "answer_images",
+    for (auto key : {"round_type", "shared_rollover", "warped_clip", "correct_indices", "answer_images",
                      "source_answer_sheet", "source_answer_group"})
         obj.remove(key);
 }
@@ -525,7 +525,7 @@ QStringList Question::problems() const {
     QStringList out;
     const auto classic = classicRound();
     if (!classic.isEmpty()) {
-        const int lastAnswer = classic == "TopRank" ? 0 : (revealRound() || choiceRound()) ? 3 : 1;
+        const int lastAnswer = classic == "TopRank" ? 0 : (revealRound() || choiceRound() || musicRound()) ? 3 : 1;
         if (pictureAnswers() || multipleCorrect() || correct > lastAnswer)
             out << QCoreApplication::translate("Document", "Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.");
         if (revealRound() && (image.isEmpty() || !video.isEmpty()))
@@ -566,9 +566,9 @@ QStringList Question::problems() const {
         out << QCoreApplication::translate("Document", "Nie znaleziono obrazka.");
     if (!speech.isEmpty() && !QFileInfo::exists(speech))
         out << QCoreApplication::translate("Document", "Nie znaleziono nagrania.");
-    if (!video.isEmpty() && !QFileInfo::exists(video))
+    if ((classic == "WatchIt" && video.isEmpty()) || (!video.isEmpty() && !QFileInfo::exists(video)))
         out << QCoreApplication::translate("Document", "Nie znaleziono filmu.");
-    if (hasUnresolvedMusic())
+    if (hasUnresolvedMusic() || (musicRound() && classic != "WatchIt" && music.isEmpty()))
         out << QCoreApplication::translate("Document", "Brakuje klipu muzycznego do pytania.");
     if (hasUnresolvedVisualMedia())
         out << QCoreApplication::translate("Document",

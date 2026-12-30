@@ -73,8 +73,9 @@ BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 
 **Classic Rounds** (`buzz.classic-expansion`) is one optional API 4 mod.
 It supplies AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
-Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
-nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
+Globetrotter, Rollover, Virus, PicturePerfect, TuneWarp, WatchIt, NameThatTune
+and NameThatArtist. Version 1.4.0 contains the round logic,
+thirteen BC1 disc faces, globe geometry, flags, place names and optional voice bank.
 Version 1.1.0 draws the globe, routes, plane and markers from Lua and ships
 its own sound effects. The host provides input, native UI, texture upload,
 scene primitives and audio mixing. BuzzSetup upgrades Classic Rounds when you update the game or use Play.

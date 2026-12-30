@@ -26,7 +26,7 @@ int main() {
     assert(frame && frame->owner=="example" && frame->commands.size()==1);
     assert(submit("example", {"hide"}, 0) && !buzz_scene::snapshot());
     buzz_mods::catalog.clear();
-    assert(loadBank(CLASSIC_PATH,9));
+    assert(loadBank(CLASSIC_PATH,13));
     std::ifstream atlasInput(std::filesystem::path(CLASSIC_PATH)/"scene.txt");
     buzz_scene::Mesh map;
     assert(map.read(atlasInput) && map.anchors.size()==178);
@@ -63,11 +63,11 @@ int main() {
         buzz_round_apply_volume(block,256,&gain);
         for (auto v:block) assert(v==0);
     }
-    assert(seen.size()==650);
+    assert(seen.size()==754);
     for (const char* locale : {"cs","da","de","el","en","en-AU","en-IE","en-US",
                                "es","fi","fr","hr","hu","it","ja","ko","nl","no",
                                "pl","pt","pt-BR","ru","sv","tr","uk","zh"}) {
-        for (unsigned mode=1;mode<=25;++mode)
+        for (unsigned mode=1;mode<=29;++mode)
             assert(seen.count({locale,mode})==1);
     }
     // A rapid follow-up, a repeat and unavailable languages must not

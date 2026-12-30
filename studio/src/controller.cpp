@@ -927,7 +927,7 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         } else if (!type.isEmpty() || q.answerImages == QStringList{"", "", "", ""}) {
             q.answerImages.clear();
         }
-        if (q.revealRound() || q.choiceRound()) q.correctMask = 0;
+        if (q.revealRound() || q.choiceRound() || q.musicRound()) q.correctMask = 0;
         if (type == "TopRank") q.setCorrectAnswers(1);
         if (type == "FactOrFiction" || type == "HigherLower") {
             q.setCorrectAnswers(q.correct == 1 ? 2 : 1);
@@ -998,8 +998,11 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         q.image = studio::localPath(patch["image"].toString());
     if (patch.contains("speech"))
         q.speech = studio::localPath(patch["speech"].toString());
-    if (patch.contains("music"))
-        q.music = studio::localPath(patch["music"].toString());
+    if (patch.contains("music")) {
+        const auto path = studio::localPath(patch["music"].toString());
+        if (q.music != path) q.extra.remove("warped_clip");
+        q.music = path;
+    }
     if (patch.contains("video"))
         q.video = studio::localPath(patch["video"].toString());
     if (patch.contains("pronounce")) {
@@ -1015,8 +1018,6 @@ void StudioController::updateCurrent(const QVariantMap &patch) {
         if (cleaned.isEmpty())
             q.extra.remove("pronounce");
     }
-    if (patch.contains("music"))
-        q.music = studio::localPath(patch["music"].toString());
     if (patch.contains("answer_index")) {
         const int i = patch["answer_index"].toInt();
         if (i >= 0 && i < 4)

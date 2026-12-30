@@ -1,6 +1,6 @@
 -- Choice rounds use the video wall as their backdrop. Pair the stage
 -- rotation with its inverse even when the custom card path returns early.
-local choiceRound = mode == 'Globetrotter' or mode == 'Rollover'
+local choiceRound = musicRound or mode == 'Globetrotter' or mode == 'Rollover'
 local rotated = false
 local function restoreStage()
   if not rotated or not IsLastRoundIteration() then return end
@@ -29,8 +29,12 @@ function RunIteration()
       StartRoundBackgroundMusicPlaying()
       UI_AvatarInterface.IntroduceAllAvatars(true)
     end
-    CameraAngles.SetAssetCameras()
-    choiceTurn()
+    if musicRound then
+      musicTurn()
+    else
+      CameraAngles.SetAssetCameras()
+      choiceTurn()
+    end
     restoreStage()
     if not IsLastRoundIteration() then CacheQuestionForNextIteration() end
     traceScore()
@@ -121,7 +125,7 @@ function startScript()
     DoStandardPreIntroMultiplayerRoundSetup(mode == 'PointStealer' and 'pics002' or nil, GetCurrentRoundInGame()==1)
     GLOBAL_RoundName = 'PointsBuilder'
     ResumePauseMenuOverUnsafePeriod()
-    local theme = mode == 'PointStealer' and 'PointStealerMix' or mode == 'TopRank' and 'FastestFingerFirst' or
+    local theme = musicRound and 'PointBuilder' or mode == 'PointStealer' and 'PointStealerMix' or mode == 'TopRank' and 'FastestFingerFirst' or
                   mode == 'HigherLower' and 'Eliminator' or mode == 'Globetrotter' and 'PointBuilder' or
                   mode == 'Rollover' and 'PieFight' or mode == 'Virus' and 'BoilingPoint' or
                   mode == 'PicturePerfect' and 'FastestFingerFirst' or 'OnTheSpot'
@@ -130,7 +134,7 @@ function startScript()
     SetTheme.SetNewTheme(theme,true)
     CameraAngles.InitCameraAngles()
     DoStandardPostIntroMultiplayerRoundSetup()
-    rotated = choiceRound or mode == 'PointStealer' or CurrentRoundMayContainAssets()
+    rotated = mode=='WatchIt' or not musicRound and (choiceRound or mode == 'PointStealer' or CurrentRoundMayContainAssets())
     if rotated then Mix_Studio.RotateStageForAssets() end
     -- RoundEnd leaves the big monitor active after a score presentation.
     Icon.SetCurrentScene2d('LoadScreenViewport2d_SCENE2D')

@@ -9,6 +9,10 @@ namespace studio {
 inline constexpr int maxPackCategories = 499;
 enum class QuestionContentType { Text, Picture, Video };
 
+inline bool isMusicRound(const QString &type) {
+    return type == "TuneWarp" || type == "WatchIt" || type == "NameThatTune" || type == "NameThatArtist";
+}
+
 struct Question {
     QString id, text, category, topic, image, speech, video, music, ttsText, source, language = QStringLiteral("pl");
     QStringList answers;
@@ -25,13 +29,14 @@ struct Question {
     bool revealRound() const {
         return extra["round_type"] == "Virus" || extra["round_type"] == "PicturePerfect";
     }
+    bool musicRound() const { return isMusicRound(extra.value("round_type").toString()); }
     bool choiceRound() const {
         return extra["round_type"] == "Globetrotter" || extra["round_type"] == "Rollover";
     }
     QString classicRound() const {
         const auto type = extra.value("round_type").toString();
         return type == "TopRank" || type == "FactOrFiction" || type == "HigherLower" ||
-               revealRound() || choiceRound() ? type : QString();
+               revealRound() || choiceRound() || isMusicRound(type) ? type : QString();
     }
     bool allThatApply() const;
     bool pictureAnswers() const { return !answerImages.isEmpty() || extra["round_type"].toString() == "PointStealer"; }

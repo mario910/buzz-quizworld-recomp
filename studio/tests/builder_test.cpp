@@ -2549,19 +2549,79 @@ class BuilderTest final : public QObject {
         for (const auto &code : codes) {
             QSet<QString> scripts;
             for (const auto *mode : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply",
-                                     "Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
+                                     "Globetrotter", "Rollover", "Virus", "PicturePerfect",
+                                     "TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"}) {
                 const auto line = hostIntroduction(mode, code);
                 const auto title = classicTitle(mode, code);
                 QVERIFY2(line.startsWith(title) && line.size() > title.size() + 6, qPrintable(code));
                 if (!code.startsWith("en")) QVERIFY(line != hostIntroduction(mode, "en"));
                 scripts.insert(line);
             }
-            QCOMPARE(scripts.size(), 9);
+            QCOMPARE(scripts.size(), 13);
         }
         QCOMPARE(hostIntroduction("PointStealer", "CZE"), hostIntroduction("PointStealer", "cs"));
         QVERIFY(hostIntroduction("TopRank", "pt-BR") != hostIntroduction("TopRank", "pt"));
         QVERIFY(hostIntroduction("UnknownMode", "pl").isEmpty());
         QVERIFY(hostIntroduction("TopRank", "xx").isEmpty());
+    }
+    void musicRoundMediaAndNativeConversion() {
+        const auto ffmpeg = studio::defaultFfmpeg();
+        if (ffmpeg.isEmpty()) QSKIP("FFmpeg not installed.");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.filePath("out"));
+        req.number = 150;
+        Archive stock(req.templatePath);
+        Entries files;
+        for (const auto &path : stock.entries.keys())
+            files << qMakePair(path, stock.read(path));
+        files << qMakePair(QString("ENG/QUESTIONASSETS/VIDEO/1000001.sdi"), syntheticMovieTemplate());
+        req.templatePath = temp.filePath("template.pak");
+        writeArchive(req.templatePath, files);
+        const auto clip = temp.filePath("clip.mp4");
+        runMedia(ffmpeg, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25",
+                          "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000",
+                          "-t", "2", "-c:v", "mpeg4", "-c:a", "aac", clip}, nullptr);
+        req.document.questions.resize(1);
+        const QStringList modes{"TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"};
+        for (const auto &type : modes) {
+            auto q = req.document.questions.first();
+            q.id = type;
+            q.text = type;
+            q.answers = {"A", "B", "C", "D"};
+            q.correct = 3;
+            q.extra["round_type"] = type;
+            QVERIFY(!q.problems().isEmpty());
+            if (type == "WatchIt") q.video = clip;
+            else q.music = clip;
+            QVERIFY2(q.problems().isEmpty(), qPrintable(q.problems().join(", ")));
+            req.document.questions << q;
+            QVERIFY(studio::convertActiveForQuizWorld(q));
+            QVERIFY(q.classicRound().isEmpty());
+            QCOMPARE(q.correct, 3);
+            QCOMPARE(type == "WatchIt" ? q.video : q.music, clip);
+        }
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive pack(result.path);
+        const auto plan = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        for (const auto &type : modes) {
+            QVERIFY(plan.contains("AddGamePlanDesignRound('" + type.toLatin1() + "'"));
+            auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
+            QVERIFY(script.contains("'D',4,0,"));
+            QVERIFY(script.contains(type == "WatchIt" ? ",nil}," : ",nil,'"));
+        }
+        const auto clean = encodeMusic(clip, ffmpeg, nullptr);
+        const auto warped = encodeMusic(clip, ffmpeg, nullptr, true);
+        QVERIFY(warped != clean);
+        int songs = 0;
+        for (const auto &key : pack.entries.keys())
+            if (key.contains("/QUESTIONASSETS/MUSIC/STREAMED/")) {
+                const auto data = pack.read(key);
+                QVERIFY(data == clean || data == warped);
+                ++songs;
+            }
+        QCOMPARE(songs, 2);
     }
     void choiceMediaFollowsTheSelectedCard() {
         const auto ffmpeg = studio::defaultFfmpeg();
@@ -2853,7 +2913,7 @@ class BuilderTest final : public QObject {
         const auto expansion = QStringLiteral("buzz.classic-expansion");
         const auto installedMods = studio::mods::list(runtime);
         QCOMPARE(installedMods.size(), 1);
-        QCOMPARE(installedMods.first().toObject()["provides"].toArray().size(), 9);
+        QCOMPARE(installedMods.first().toObject()["provides"].toArray().size(), 13);
         QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/scene.txt").size() > 0);
         QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/effects.bin").size() > 0);
         studio::mods::enable(runtime, expansion, false);

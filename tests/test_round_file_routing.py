@@ -72,6 +72,61 @@ def sections(lua):
 
 @unittest.skipUnless(LuaRuntime, "requires the optional lupa.lua51 test runtime")
 class RoundFileRoutingTest(unittest.TestCase):
+    def test_music_cards_score_all_seats_and_finish_grouped_video_before_answers(self):
+        script = (Path(__file__).resolve().parents[1] /
+                  "mods/classic-rounds/scripts/rounds/music.lua").read_text(encoding="utf-8")
+        for mode in ("TuneWarp", "NameThatArtist", "NameThatTune", "WatchIt"):
+            for count in (2, 4, 8):
+                with self.subTest(mode=mode, count=count):
+                    lua = LuaRuntime()
+                    lua.globals().mode = mode
+                    lua.globals().count = count
+                    lua.execute("""
+                        local function noop() end
+                        loadDeck,react=noop,noop
+                        BuzzerSounds={SetToNoButtons=noop}
+                        CameraAngles={SetAssetCameras=noop,
+                          AnimateNonAssetCamerasForRoundThatDoesNotHaveAssets=noop}
+                        local playing,clips,turns=false,"",0
+                        Video={IsStreamErrored=noop,IsStreamDisplaying=function() return true end,
+                               IsStreamPlaying=function() return false end}
+                        GetTimeNow=noop
+                        function startCardMedia(q)
+                          assert(not playing)
+                          clips=clips..q[9]
+                          playing=true
+                          return function() playing=false end
+                        end
+                        function roster()
+                          local ids={}
+                          for i=1,count do ids[i]=i end
+                          return ids
+                        end
+                        function playCard(q,ids,_,seconds)
+                          assert(not playing and seconds==15 and #ids==count)
+                          turns=turns+1
+                          if mode=="WatchIt" then
+                            assert(not q[9] and q[1]==({1,3,2})[turns])
+                          else assert(q[10]=="song") end
+                          local answers={}
+                          for i=1,count do answers[i]=i%2 end
+                          return nil,answers,1
+                        end
+                        function settle(scores)
+                          for i=1,count do assert(scores[i]==(i%2)*200) end
+                        end
+                        deck={}
+                        for i=1,3 do
+                          local q={i}
+                          if mode=="WatchIt" then q[9]=i==2 and "B" or "A" else q[10]="song" end
+                          deck[i]=q
+                        end
+                    """ + script + """
+                        assert(musicRound)
+                        for i=1,3 do musicTurn() end
+                        assert(turns==3 and clips==(mode=="WatchIt" and "AB" or ""))
+                    """)
+
     def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
         source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
         chunk = re.search(r'rounds_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]

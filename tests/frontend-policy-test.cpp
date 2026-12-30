@@ -168,7 +168,8 @@ int main(){
         auto& library=buzz_mods::catalog[id];
         library.active=library.library=library.legacyDefault=true;
         library.discs={"TopRank","FactOrFiction","HigherLower","AllThatApply","PointStealer",
-                       "Globetrotter","Rollover","Virus","PicturePerfect"};
+                       "Globetrotter","Rollover","Virus","PicturePerfect",
+                       "TuneWarp","WatchIt","NameThatTune","NameThatArtist"};
         library.pinned={"buzzpointstealerroundstart.clu","buzzclassictoprank.clu","buzzclassicfactorfiction.clu",
                         "buzzclassichigherlower.clu","buzzallthatapplyroundstart.clu","bcl-mx_tr.sdi",
                         "bcl-bl_wso.rsf","bcl-mx_fof.sdi","bqc-mx_music_ata.sdi","bqc-mx_default_ps.sdi",
@@ -204,7 +205,8 @@ int main(){
     }
     const auto route=[&](uint32_t L, Target operation, const char* subject, const char* kind, unsigned slots=8){
         const char* args[]={"route",subject,kind,operation==Target::remember?"first":"AllThatApply","PointStealer",
-                            "TopRank","FactOrFiction","HigherLower","Globetrotter","Rollover","Virus","PicturePerfect"};
+                            "TopRank","FactOrFiction","HigherLower","Globetrotter","Rollover","Virus","PicturePerfect",
+                            "TuneWarp","WatchIt","NameThatTune","NameThatArtist"};
         unsigned count=operation==Target::remember?4:slots;
         const uint32_t base=L+0x80;
         write32(L+12,base);write32(L+8,base+count*8);
@@ -228,9 +230,10 @@ int main(){
     route(0x40000,Target::remember,"pack0150/q","HigherLower");
     assert(route(0x50000,Target::recall,"pack0150/q","")==8);
     unsigned slot=9;
-    for(const char* type:{"Globetrotter","Rollover","Virus","PicturePerfect"}){
+    for(const char* type:{"Globetrotter","Rollover","Virus","PicturePerfect",
+                          "TuneWarp","WatchIt","NameThatTune","NameThatArtist"}){
         route(0x40000,Target::remember,"pack0150/q",type);
-        assert(route(0x50000,Target::recall,"pack0150/q","",12)==slot);
+        assert(route(0x50000,Target::recall,"pack0150/q","",16)==slot);
         ++slot;
     }
     // The internal mount ID is assigned by the game, NOT the DLC number.

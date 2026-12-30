@@ -294,14 +294,19 @@ void validateGenerated(const QString &path, const QString &language, const QVect
     Q_UNUSED(categories);
 }
 enum class RoundKind { Ordinary, AllThatApply, PictureAnswers, TopRank, FactOrFiction, HigherLower,
-                       Globetrotter, Rollover, Virus, PicturePerfect };
+                       Globetrotter, Rollover, Virus, PicturePerfect,
+                       TuneWarp, WatchIt, NameThatTune, NameThatArtist };
 const QMap<RoundKind, QString> classicNames{{RoundKind::TopRank, "TopRank"},
                                             {RoundKind::FactOrFiction, "FactOrFiction"},
                                             {RoundKind::HigherLower, "HigherLower"},
                                             {RoundKind::Globetrotter, "Globetrotter"},
                                             {RoundKind::Rollover, "Rollover"},
                                             {RoundKind::Virus, "Virus"},
-                                            {RoundKind::PicturePerfect, "PicturePerfect"}};
+                                            {RoundKind::PicturePerfect, "PicturePerfect"},
+                                            {RoundKind::TuneWarp, "TuneWarp"},
+                                            {RoundKind::WatchIt, "WatchIt"},
+                                            {RoundKind::NameThatTune, "NameThatTune"},
+                                            {RoundKind::NameThatArtist, "NameThatArtist"}};
 RoundKind kindOf(const Question &q) {
     if (!q.classicRound().isEmpty())
         return classicNames.key(q.classicRound());
@@ -1316,25 +1321,33 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         auto candidate = temporary.filePath(fileName);
         ArchiveWriter writer(candidate);
         Entries entries;
+        // A single recording may occur in multiple rounds. Never replace the
+        // clean version with the warped variant, even when both share a path.
+        const auto warp = [](const Question &q) {
+            return q.classicRound() == "TuneWarp" && !q.extra["warped_clip"].toBool();
+        };
+        const auto clipKey = [&](const Question &q) {
+            return (warp(q) ? QStringLiteral("warp:") : QStringLiteral("clean:")) + q.music;
+        };
         QHash<QString, QByteArray> musicClips;
         QHash<QString, QString> musicErrors;
         questions.removeIf([&](const Question &q) {
             if (q.music.isEmpty())
                 return false;
             checkCancelled(cancel);
-            if (!musicClips.contains(q.music) && !musicErrors.contains(q.music)) {
+            if (!musicClips.contains(clipKey(q)) && !musicErrors.contains(clipKey(q))) {
                 try {
-                    musicClips.insert(q.music, encodeMusic(q.music, ffmpeg, cancel));
+                    musicClips.insert(clipKey(q), encodeMusic(q.music, ffmpeg, cancel, warp(q)));
                 } catch (const MediaEnvironmentError &) {
                     throw;
                 } catch (const std::exception &e) {
                     checkCancelled(cancel);
-                    musicErrors.insert(q.music, QString::fromUtf8(e.what()));
+                    musicErrors.insert(clipKey(q), QString::fromUtf8(e.what()));
                 }
             }
-            if (musicClips.contains(q.music))
+            if (musicClips.contains(clipKey(q)))
                 return false;
-            exclude(q, musicErrors.value(q.music));
+            exclude(q, musicErrors.value(clipKey(q)));
             return true;
         });
         requireQuestions(questions);
@@ -1646,14 +1659,14 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                                  silentSpeech());
         QHash<QString, int> musicAssets;
         for (const auto &q : questions) {
-            if (q.music.isEmpty() || musicAssets.contains(q.music))
+            if (q.music.isEmpty() || musicAssets.contains(clipKey(q)))
                 continue;
             checkCancelled(cancel);
             if (musicAssets.size() >= MusicAssetsPerPack)
                 fail(QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo różnych klipów muzycznych."));
             const int asset = FirstMusicAsset + (request.number - 101) * MusicAssetsPerPack + musicAssets.size();
-            musicAssets.insert(q.music, asset);
-            entries << qMakePair(musicEntry(language, asset), musicClips.take(q.music));
+            musicAssets.insert(clipKey(q), asset);
+            entries << qMakePair(musicEntry(language, asset), musicClips.take(clipKey(q)));
         }
         report(78, QCoreApplication::translate("PackBuilder", "Zapisywanie pytań i planów rund…"));
         QMap<int, QPair<int, int>> counts;
@@ -1673,7 +1686,8 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             plain.remove(QRegularExpression("[^a-z]"));
             for (const auto kind : {RoundKind::Ordinary, RoundKind::AllThatApply, RoundKind::PictureAnswers,
                                     RoundKind::TopRank, RoundKind::FactOrFiction, RoundKind::HigherLower,
-                                    RoundKind::Globetrotter, RoundKind::Rollover, RoundKind::Virus, RoundKind::PicturePerfect}) {
+                                    RoundKind::Globetrotter, RoundKind::Rollover, RoundKind::Virus, RoundKind::PicturePerfect,
+                                    RoundKind::TuneWarp, RoundKind::WatchIt, RoundKind::NameThatTune, RoundKind::NameThatArtist}) {
                 QVector<Question> group;
                 for (const auto &q : questions)
                     if (q.subjectId == root && kindOf(q) == kind)
@@ -1690,6 +1704,10 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                                            : kind == RoundKind::Globetrotter ? "g"
                                            : kind == RoundKind::Rollover ? "r"
                                            : kind == RoundKind::Virus ? "v"
+                                           : kind == RoundKind::TuneWarp ? "tw"
+                                           : kind == RoundKind::WatchIt ? "wi"
+                                           : kind == RoundKind::NameThatTune ? "nt"
+                                           : kind == RoundKind::NameThatArtist ? "na"
                                            : kind == RoundKind::PicturePerfect ? "p" : "s")
                                       .arg(plain)
                                       .left(24);
@@ -1725,7 +1743,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                                      : q.revealRound() ? images.indexOf(revealStart.value(copyOf.value(q.id,q.id))) + 1
                                      : kind == RoundKind::HigherLower ? comparisonSlots.value(copyOf.value(q.id,q.id))
                                                                      : images.indexOf(q.image) + 1;
-                    const int music = musicAssets.value(q.music);
+                    const int music = musicAssets.value(clipKey(q));
                     const auto id = quint32(++nextQuestion);
                     ids[q.id] = id;
                     if (kind == RoundKind::FactOrFiction) {
@@ -1745,7 +1763,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                     // Keep media on that card, using pack-local frame and stream IDs.
                     const bool shared = kind == RoundKind::Ordinary && sharedRollover.contains(root) &&
                                         q.extra["shared_rollover"].toBool();
-                    if (q.choiceRound() || shared || (classic.contains("PicturePerfect") &&
+                    if (q.choiceRound() || q.musicRound() || shared || (classic.contains("PicturePerfect") &&
                         kind == RoundKind::Ordinary && !slot && !movie && !music)) {
                         const auto quote = [](QString value) {
                             QByteArray out("'");
@@ -1772,7 +1790,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                             rollover += row;
                             explanations.insert("rollover_" + QString::number(id), true);
                         }
-                        if (q.choiceRound() || (classic.contains("PicturePerfect") && !slot && !movie && !music)) deck += row;
+                        if (q.choiceRound() || q.musicRound() || (classic.contains("PicturePerfect") && !slot && !movie && !music)) deck += row;
                     }
                     RoundQuestion written{
                         id,          speech[q.id],

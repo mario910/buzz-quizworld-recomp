@@ -474,7 +474,12 @@ Point Stealer cycles through separate answer images.
 
 ### Classic local rounds
 
-Import a supported PS2 or PSP source, map its categories, and build an EDAT.
+Import a supported PS2, PSP or PS3 source, map its categories, and build an EDAT.
+For Ultimate Music Quiz, enable media extraction and retain the original round
+types. Studio groups the disc sections under one music subject so they can
+share the finale. Tune Warp, Name That Artist and Name That Tune need music.
+Watch It plays each clip before the associated questions. Each correct answer
+earns 200 points within a 15-second window.
 Keep ordinary text questions for the finale in every selected subject. Choose
 the pack by name and select 2–4 or 5–8 players. A format present in all
 subjects gets a fixed slot. Formats available in only some subjects join
@@ -513,7 +518,7 @@ player determines the sheet frame and streams. A visual replaces the globe
 until the answer is revealed. A music-only card keeps the globe visible.
 Rebuild the pack with the updated Studio to include those references.
 
-All nine rounds use Quiz World's clock in the upper right. In Globetrotter
+All thirteen rounds use Quiz World's clock in the upper right. In Globetrotter
 the destination menu has its own 15 seconds. The clock disappears during
 travel and resets for the next question. In Picture Perfect, buzzing resets
 the clock to five seconds for the player's answer. In Point Stealer, one

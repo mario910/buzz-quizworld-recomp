@@ -2,9 +2,9 @@
   "apiVersion": 4,
   "id": "buzz.classic-expansion",
   "name": "Classic Rounds",
-  "description": "Nine classic rounds with animated intros and host commentary.",
-  "descriptionPl": "Dziewięć klasycznych rund z animowanymi zapowiedziami i komentarzami prowadzącego.",
-  "version": "1.3.0",
+  "description": "13 classic rounds with animated intros and host commentary.",
+  "descriptionPl": "13 klasycznych rund z animowanymi zapowiedziami i komentarzami prowadzącego.",
+  "version": "1.4.0",
   "language": "all",
   "type": "roundLibrary",
   "entry": "rounds.lua",
@@ -17,7 +17,11 @@
     "Globetrotter",
     "Rollover",
     "Virus",
-    "PicturePerfect"
+    "PicturePerfect",
+    "TuneWarp",
+    "WatchIt",
+    "NameThatTune",
+    "NameThatArtist"
   ],
   "menu": [
     {
@@ -36,7 +40,11 @@
       "Globetrotter",
       "Rollover",
       "Virus",
-      "PicturePerfect"
+      "PicturePerfect",
+      "TuneWarp",
+      "WatchIt",
+      "NameThatTune",
+      "NameThatArtist"
     ],
     "reactions": [
       "good",
@@ -113,122 +121,130 @@
     "bqc-rb_lifestyle_ata.sdi",
     "bqc-rb_lifestyle_ps.sdi",
     "bqc-rb_tvcinema_ata.sdi",
-    "bqc-rb_tvcinema_ps.sdi"
+    "bqc-rb_tvcinema_ps.sdi",
+    "buzzclassictunewarp.clu",
+    "buzzclassicwatchit.clu",
+    "buzzclassicnamethattune.clu",
+    "buzzclassicnamethatartist.clu",
+    "bcl-mx_tw.sdi",
+    "bcl-mx_wi.sdi",
+    "bcl-mx_nt.sdi",
+    "bcl-mx_na.sdi"
   ],
   "translations": {
     "en": {
       "name": "Classic Rounds",
-      "description": "Nine classic rounds with animated intros and host commentary.",
+      "description": "13 classic rounds with animated intros and host commentary.",
       "voice": "Host commentary"
     },
     "pl": {
       "name": "Klasyczne rundy",
-      "description": "Dziewięć klasycznych rund z animowanymi zapowiedziami i komentarzami prowadzącego.",
+      "description": "13 klasycznych rund z animowanymi zapowiedziami i komentarzami prowadzącego.",
       "voice": "Komentarze prowadzącego"
     },
     "de": {
       "name": "Klassische Runden",
-      "description": "Neun klassische Runden mit animierten Intros und Kommentaren des Moderators.",
+      "description": "13 klassische Runden mit animierten Intros und Kommentaren des Moderators.",
       "voice": "Moderatorenkommentare"
     },
     "fr": {
       "name": "Manches classiques",
-      "description": "Neuf manches classiques avec des intros animées et les commentaires du présentateur.",
+      "description": "13 manches classiques avec des intros animées et les commentaires du présentateur.",
       "voice": "Commentaires du présentateur"
     },
     "it": {
       "name": "Round classici",
-      "description": "Nove round classici con introduzioni animate e commenti del presentatore.",
+      "description": "13 round classici con introduzioni animate e commenti del presentatore.",
       "voice": "Commenti del presentatore"
     },
     "es": {
       "name": "Rondas clásicas",
-      "description": "Nueve rondas clásicas con introducciones animadas y comentarios del presentador.",
+      "description": "13 rondas clásicas con introducciones animadas y comentarios del presentador.",
       "voice": "Comentarios del presentador"
     },
     "nl": {
       "name": "Klassieke rondes",
-      "description": "Negen klassieke rondes met geanimeerde intro’s en commentaar van de presentator.",
+      "description": "13 klassieke rondes met geanimeerde intro’s en commentaar van de presentator.",
       "voice": "Commentaar van de presentator"
     },
     "pt": {
       "name": "Rondas clássicas",
-      "description": "Nove rondas clássicas com introduções animadas e comentários do apresentador.",
+      "description": "13 rondas clássicas com introduções animadas e comentários do apresentador.",
       "voice": "Comentários do apresentador"
     },
     "pt-BR": {
       "name": "Rodadas clássicas",
-      "description": "Nove rodadas clássicas com introduções animadas e comentários do apresentador.",
+      "description": "13 rodadas clássicas com introduções animadas e comentários do apresentador.",
       "voice": "Comentários do apresentador"
     },
     "sv": {
       "name": "Klassiska rundor",
-      "description": "Nio klassiska rundor med animerade intron och kommentarer från programledaren.",
+      "description": "13 klassiska rundor med animerade intron och kommentarer från programledaren.",
       "voice": "Programledarens kommentarer"
     },
     "da": {
       "name": "Klassiske runder",
-      "description": "Ni klassiske runder med animerede introer og kommentarer fra værten.",
+      "description": "13 klassiske runder med animerede introer og kommentarer fra værten.",
       "voice": "Værtens kommentarer"
     },
     "no": {
       "name": "Klassiske runder",
-      "description": "Ni klassiske runder med animerte introer og kommentarer fra programlederen.",
+      "description": "13 klassiske runder med animerte introer og kommentarer fra programlederen.",
       "voice": "Programlederens kommentarer"
     },
     "fi": {
       "name": "Klassiset kierrokset",
-      "description": "Yhdeksän klassista kierrosta, animoidut esittelyt ja juontajan kommentit.",
+      "description": "13 klassista kierrosta, animoidut esittelyt ja juontajan kommentit.",
       "voice": "Juontajan kommentit"
     },
     "ru": {
       "name": "Классические раунды",
-      "description": "Девять классических раундов с анимированными заставками и комментариями ведущего.",
+      "description": "13 классических раундов с анимированными заставками и комментариями ведущего.",
       "voice": "Комментарии ведущего"
     },
     "cs": {
       "name": "Klasická kola",
-      "description": "Devět klasických kol s animovanými úvody a komentáři moderátora.",
+      "description": "13 klasických kol s animovanými úvody a komentáři moderátora.",
       "voice": "Komentáře moderátora"
     },
     "el": {
       "name": "Κλασικοί γύροι",
-      "description": "Εννέα κλασικοί γύροι με κινούμενες εισαγωγές και σχόλια του παρουσιαστή.",
+      "description": "13 κλασικοί γύροι με κινούμενες εισαγωγές και σχόλια του παρουσιαστή.",
       "voice": "Σχόλια παρουσιαστή"
     },
     "hr": {
       "name": "Klasične runde",
-      "description": "Devet klasičnih rundi s animiranim uvodima i komentarima voditelja.",
+      "description": "13 klasičnih rundi s animiranim uvodima i komentarima voditelja.",
       "voice": "Komentari voditelja"
     },
     "hu": {
       "name": "Klasszikus fordulók",
-      "description": "Kilenc klasszikus forduló animált bevezetőkkel és műsorvezetői kommentárral.",
+      "description": "13 klasszikus forduló animált bevezetőkkel és műsorvezetői kommentárral.",
       "voice": "A műsorvezető megjegyzései"
     },
     "tr": {
       "name": "Klasik turlar",
-      "description": "Animasyonlu tanıtımlar ve sunucu yorumlarıyla dokuz klasik tur.",
+      "description": "Animasyonlu tanıtımlar ve sunucu yorumlarıyla 13 klasik tur.",
       "voice": "Sunucu yorumları"
     },
     "uk": {
       "name": "Класичні раунди",
-      "description": "Дев’ять класичних раундів з анімованими заставками й коментарями ведучого.",
+      "description": "13 класичних раундів з анімованими заставками й коментарями ведучого.",
       "voice": "Коментарі ведучого"
     },
     "ja": {
       "name": "クラシックラウンド",
-      "description": "アニメーション付きの紹介と司会者の解説が楽しめる、懐かしの9ラウンド。",
+      "description": "アニメーション付きの紹介と司会者の解説が楽しめる、懐かしの13ラウンド。",
       "voice": "司会者のコメント"
     },
     "ko": {
       "name": "클래식 라운드",
-      "description": "애니메이션 소개와 진행자 해설이 있는 추억의 라운드 9개입니다.",
+      "description": "애니메이션 소개와 진행자 해설이 있는 추억의 라운드 13개입니다.",
       "voice": "진행자 해설"
     },
     "zh": {
       "name": "经典回合",
-      "description": "九个经典回合，包含开场动画和主持人解说。",
+      "description": "13个经典回合，包含开场动画和主持人解说。",
       "voice": "主持人解说"
     }
   }

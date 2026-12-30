@@ -375,7 +375,7 @@ include these settings. No additional launcher or mod installation is needed.
 After selecting a custom pack in the game, choose **2–4** or **5–8** players.
 The second option requires two connected buzzer receivers.
 
-Studio adds the nine Classic Rounds modes automatically to both multiplayer
+Studio adds the thirteen Classic Rounds modes automatically to both multiplayer
 designs based on the question formats in each subject. Rebuild older mixed
 packs to add the selector. With five to eight players, Point Stealer and Virus
 use the coloured answer bars to select a rival. When more than four rivals
@@ -674,7 +674,7 @@ questions gain “both” and “neither” options. Other special rounds retain
 ordinary question and its media without the special gameplay. Review the
 import report for skipped questions, including incomplete picture sets.
 
-The [Classic Rounds mod](mods.md#classic-rounds) supplies the nine scripts
+The [Classic Rounds mod](mods.md#classic-rounds) supplies the thirteen scripts
 and their presentation. Install or update it in **Mods**. Installing a pack
 that needs it also installs a missing copy from Studio’s resources. Enable a
 disabled copy manually. Rebuild older packs so they hide when the mod is off.
@@ -691,6 +691,30 @@ Lower, use one landscape image with two equal halves. Put A on the left
 (blue) and B on the right (orange). The game translates the default A/B
 labels into directions and keeps custom labels. Rebuild older packs in
 Studio to add the coloured borders. Studio leaves the source image intact.
+
+### Music and video rounds
+
+Use Classic Rounds 1.4.0 or later. Import a local Ultimate Music Quiz PS3
+disc with media extraction enabled and keep the original round types. Studio
+recognizes the four dedicated question files and looks for shared media in
+the international archive. For a custom project, select a round and supply
+four answers with one correct choice. Keep ordinary text questions in each
+subject for the opening round and finale.
+
+* **Tune Warp** accepts a music clip. Studio changes its pitch and applies
+  vibrato and tremolo during export. The source file stays unchanged.
+* **Name That Tune** and **Name That Artist** use the clean recording.
+  Enter song titles or performers as the answer choices.
+* **Watch It** plays a video before the questions. Attach the same video
+  file to several questions in one subject to group them. The game uses
+  up to six questions per round. Use at least six per clip to keep the
+  entire round on one video. The answer clock starts after playback.
+
+A correct answer earns 200 points. All active contestants can answer.
+The pack contains the question media. The mod supplies the introductions
+and host reactions. For PS3 or RPCS3, convert to standard questions at
+export. Standard mode plays each question's media separately and does
+not apply the pitch effect to original source audio.
 
 ### Globetrotter, Rollover, Virus and Picture Perfect
 
@@ -783,7 +807,7 @@ is still available. Open **Build pack → Voices and media** from the summary,
 or **Intros, music and question voices** below the editor.
 
 - **Built-in round announcements** plays the synthetic male voice bundled
-  with the port during each of the nine built-in round bumpers. The question
+  with the port during each of the thirteen built-in round bumpers. The question
   language selects the voice. British English uses the English set.
   Rebuild older packs to store the exact locale. For packs without a locale,
   the port matches the translated title, falls back to the base language for
