@@ -96,7 +96,7 @@ static inline int buzz_vertex_stream(const rsx_vertex_fetch_plan* plan,const rsx
     u32 po=0,no=0,uo=0;
     for(u32 slot=0;slot<3;++slot) {
         const rsx_vertex_fetch_attr* f=&plan->attr[plan->layout.attrs[slot]];
-        if(!f->stable_base || f->desc.frequency>1)return buzz_vertex_fetch_many(plan,refs,count,out);
+        if(!f->stable_base || !buzz_fetch_plain(plan, slot))return buzz_vertex_fetch_many(plan,refs,count,out);
         if(f->desc.type==RSX_VERTEX_TYPE_F && f->desc.size==3){p=f;po=slot*16;}
         if(f->desc.type==RSX_VERTEX_TYPE_CMP && f->desc.size==1){n=f;no=slot*16;}
         if(f->desc.type==RSX_VERTEX_TYPE_SF && f->desc.size==2){uv=f;uo=slot*16;}

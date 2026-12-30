@@ -133,6 +133,13 @@ static void buzz_vertex_fetch_profile(const rsx_vertex_fetch_plan* plan, u32 cou
     }
 }
 #endif
+// Modulo with frequency one selects element zero for every vertex.
+static inline int buzz_fetch_plain(const rsx_vertex_fetch_plan* plan, u32 slot) {
+    const u32 attr = plan->layout.attrs[slot];
+    return rsx_vertex_freq_plain(plan->attr[attr].desc.frequency,
+                                 (plan->divider_mask >> attr) & 1u);
+}
+
 static inline int buzz_vertex_fetch_many(const rsx_vertex_fetch_plan* plan,
     const rsx_vertex_ref* refs,u32 count,u8* out) {
     if(!plan || !refs || !out || count<4 || !plan->layout.count)
@@ -142,7 +149,7 @@ static inline int buzz_vertex_fetch_many(const rsx_vertex_fetch_plan* plan,
     for(u32 slot=0;slot<plan->layout.count;++slot) {
         const rsx_vertex_fetch_attr* f=&plan->attr[plan->layout.attrs[slot]];
         if(!f->desc.type || !f->desc.size)continue;
-        if(!f->stable_base || f->desc.frequency>1 || f->desc.type>7 || f->desc.size>4)
+        if(!f->stable_base || !buzz_fetch_plain(plan, slot) || f->desc.type>7 || f->desc.size>4)
             return rsx_vertex_fetch_many(plan,refs,count,out);
     }
     u32 first=UINT_MAX,last=0;

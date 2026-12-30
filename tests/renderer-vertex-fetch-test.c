@@ -144,6 +144,13 @@ int main(int argc,char** argv) {
         const u8 attributes[3]={7,2,15};
         for(u32 slot=0;slot<3;++slot){plan.layout.attrs[slot]=attributes[slot];plan.attr[attributes[slot]]=saved[slot];}
         compare(64);
+        // Divider bits follow RSX attributes, not packed output slots.
+        // At frequency one, modulo broadcasts the first element.
+        for(u32 slot=0;slot<3;++slot) {
+            plan.divider_mask=1u<<attributes[slot];
+            compare(64);
+        }
+        plan.divider_mask=0;
         for(u32 i=0;i<64;++i)refs[i]=(rsx_vertex_ref){0xfffffff0u+i,16};
         compare(64);
         plan.attr[attributes[orders[order][0]]].stable_last=0;compare(64);
