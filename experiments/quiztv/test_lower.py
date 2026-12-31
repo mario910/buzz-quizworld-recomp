@@ -3,7 +3,7 @@ import unittest
 
 from lower import eligible, vectorize
 from flow import fuse
-from timing import pacing, park_counts, clock, job_phases, metrics, times, waits
+from timing import budget, pacing, park_counts, clock, job_phases, metrics, times, waits
 from stages import compile_stage
 
 
@@ -113,6 +113,16 @@ void tv_job_32_spu_func_00000020(spu_context* ctx) {
                "window_wait_ms=5 acquire_ms=1\n")
         self.assertEqual(waits(row * 3, 0.25, 1.0), [100, 80, 10, 2])
         self.assertIsNone(waits(row, 0, 0.25))
+
+    def test_frame_budget(self):
+        stamps = [i/100 for i in range(100)] + [1.02, 1.07]
+        excess, p99, within = budget(stamps, 0, 1.02, 100)
+        self.assertAlmostEqual(excess, .2)
+        self.assertAlmostEqual(p99, 10)
+        self.assertEqual(within, 99)
+        for target in (0, -1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                budget(stamps, 0, 1.02, target)
 
     def test_frame_timing(self):
         log = """[quiztv-frame] 1000000000

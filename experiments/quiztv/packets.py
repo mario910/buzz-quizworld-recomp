@@ -9,7 +9,8 @@ UNITS = {
         36800 39AE8 39B70 39D20 3AF88 3B4C8 3B6B0 3BC48 3D310
         3E4E0 3EF00 3F7C8 40BD8"""),
     "002": ("dd081b969fc82708", """
-        67C38 68F08 6CBF8 6D578 6EB58 70690 70FB8"""),
+        67C38 68F08 6CBF8 6D578 6EB58 70690 70FB8 7164C"""),
+    "003": ("ae5df72c1452dbc6", "752A8 76020 834F0 85CF0"),
 }
 REG = re.compile(r"ctx->gpr\[(\d+)\]")
 LINE = re.compile(r"    (?:ctx->gpr\[\d+\] = [^;{}]+|vm_write(?:32|64)\([^;{}]+\));")
@@ -37,15 +38,20 @@ def packet(block, name):
 """
 
 
-def extract(source, unit):
+def extract(source, unit, extended=True):
     digest, targets = UNITS[unit]
     if hashlib.sha256(source.encode()).hexdigest()[:16] != digest:
         raise ValueError(f"review PPU unit {unit} before enabling packet extraction")
     selected = {int(pc, 16) for pc in targets.split()}
+    if not extended:
+        selected.discard(0x7164C)
     functions = re.split(r"(?=^void func_[0-9A-F]{8}\()", source, flags=re.M)
     blocks = {}
     for idx, fn in enumerate(functions):
-        if not idx or int(fn[10:18], 16) not in selected:
+        if not idx:
+            continue
+        render = int(fn[10:18], 16) in selected
+        if not extended and not render:
             continue
         lines = fn.splitlines(keepends=True)
         out = []
@@ -59,9 +65,14 @@ def extract(source, unit):
                 i += 1
                 continue
             block = "".join(lines[start:i]).rstrip()
-            # Leave prologues and spills alone. Never cross a call, label,
-            # reservation, branch, or access to non-GPR machine state.
-            if len(re.findall(r"vm_write(?:32|64)\(ctx->gpr\[(?!1\])", block)) < 2:
+            # Also group repeated stack spills. Never cross a call, label,
+            # reservation, branch or access to non-GPR machine state.
+            spills = block.count("vm_write64(ctx->gpr[1] + ")
+            if extended:
+                use = (render and block.count("vm_write") >= 2) or spills >= 4
+            else:
+                use = len(re.findall(r"vm_write(?:32|64)\(ctx->gpr\[(?!1\])", block)) >= 2
+            if not use:
                 out.append(block + "\n")
                 continue
             name = f"tv_packet_{fn[10:18]}_{start}"
@@ -82,8 +93,10 @@ def extract(source, unit):
 
 
 if __name__ == "__main__":
-    src, dest, unit = sys.argv[1:]
-    result, blocks = extract(Path(src).read_text(), unit)
+    src, dest, unit, *flags = sys.argv[1:]
+    if flags and flags != ["--extended"]:
+        raise ValueError("Expected --extended")
+    result, blocks = extract(Path(src).read_text(), unit, bool(flags))
     print(f"Quiz TV PPU {unit}: {len(blocks)} regions,",
           sum(block.count("vm_write") for block in blocks.values()), "stores")
     if not Path(dest).exists() or Path(dest).read_text() != result:

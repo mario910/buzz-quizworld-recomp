@@ -1,6 +1,6 @@
 """Measure nonempty Vulkan batch presents in a Quiz TV smoke log."""
 import argparse
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 import math
 import re
 from pathlib import Path
@@ -125,15 +125,30 @@ def pacing(stamps, start, stop):
         return min(counts), median(counts), max(counts), slow
 
 
-def metrics(stamps, start, stop):
+def intervals_ms(stamps, start, stop):
     if start < stamps[0]-1 or stop > stamps[-1]+1 or start >= stop:
         raise ValueError("Requested range outside measured frames")
     spans = sorted((b-a)*1000 for a,b in zip(stamps, stamps[1:])
                    if start <= a and b <= stop)
     if not spans:
         raise ValueError("No complete frames in range")
+    return spans
+
+
+def metrics(stamps, start, stop):
+    spans = intervals_ms(stamps, start, stop)
     mean = sum(spans)/len(spans)
     return len(spans), 1000/mean, mean, spans[math.ceil(.95*len(spans))-1], spans[-1]
+
+
+def budget(stamps, start, stop, target):
+    if not math.isfinite(target) or target <= 0:
+        raise ValueError("Target FPS must be finite and positive")
+    spans = intervals_ms(stamps, start, stop)
+    limit = 1000/target
+    # Allow for rounding when subtracting timestamps in seconds.
+    within = bisect_right(spans, limit + 1e-6)
+    return sum(spans)/len(spans)-limit, spans[math.ceil(.99*len(spans))-1], within
 
 
 if __name__ == "__main__":
@@ -141,6 +156,7 @@ if __name__ == "__main__":
     parser.add_argument("log", type=Path)
     parser.add_argument("ranges", nargs="+", help="start-stop in renderer seconds")
     parser.add_argument("--waits", action="store_true", help="print per-second GPU wait counters")
+    parser.add_argument("--target-fps", type=float, help="compare frame intervals with a target FPS")
     args = parser.parse_args()
     log = args.log.read_text(errors="replace")
     # A live runner may have flushed only the first digits of a timestamp.
@@ -151,6 +167,11 @@ if __name__ == "__main__":
     for item in args.ranges:
         values = metrics(stamps, *map(float, item.split("-")))
         print(f"{item:12s} %8d %7.2f %9.2f %9.2f %9.2f" % values)
+    if args.target_fps is not None:
+        print(f"seconds     mean_minus_budget_ms    p99_ms  frames_within_{args.target_fps:g}fps_budget")
+        for item in args.ranges:
+            row = budget(stamps, *map(float, item.split("-")), args.target_fps)
+            print(f"{item:12s} %19.2f %9.2f %9d" % row)
     if args.waits:
         print("seconds     min_FPS median_FPS max_FPS (1s bins) frames_over_33.33ms")
         for item in args.ranges:

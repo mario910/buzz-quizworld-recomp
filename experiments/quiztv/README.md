@@ -1054,3 +1054,65 @@ logged none. An earlier studio window at 66-90 seconds still included
 one 218.04 ms interval. The results support keeping the ordered path
 for this experiment, but do not establish lower mean idle time or a
 repeatable FPS gain.
+
+## PPU stack saves and completion polling
+
+A separate instrumented studio run (roughly seconds 73-87) mapped 560
+of 1714 PPU samples to sys_timer_usleep, 147 to vm_write64 and 121 to
+vm_write32. These are sample counts, not additive frame costs. The
+sampler pauses threads and was not used for round timing.
+
+With -DQUIZTV_EXTENDED_PACKETS=ON the generator covers units 001
+through 003, including
+0x7164C, 0x752A8, 0x76020, 0x834F0 and 0x85CF0. In those three units
+it also accepts straight-line regions with at least four 64-bit stores
+relative to the stack pointer. This gives 672 regions with 4750 stores.
+The same VM guards and fallback apply. The packet fixture matched
+21504 cases. Disable with -NativePackets:$false for comparison.
+
+In the Windows short spin path, six reviewed usleep(10) return sites
+can finish early when their aligned guest completion word matches.
+The PPU still performs its own test after returning. No word is set
+by the adapter. Other sleeps and registered waits retain SDK behavior.
+Use -CompletionPoll to enable. Compile test_ready.c as C17
+with assertions enabled to test the predicates and address checks.
+Frame profiling logs cumulative counts every 65536 eligible calls
+per thread. The printed LR identifies only the last call in each batch.
+
+Use timing.py runtime.log START-STOP --waits --target-fps 90 to see
+the mean excess over 11.11 ms, P99 and the count of intervals at or
+below the target duration. The intervals measure nonempty batches,
+not physical monitor refreshes.
+
+The SPURS pool reported five virtual SPUs in this test, including the
+reserved lane zero. Four workers already use all eligible lanes. In the
+polling run, the PPU loop at 0x34460 (callers 0x3C24C and 0x3C770)
+accounted for roughly 4.49 million reported sleep calls in the round.
+The five-second site summaries count requested sleeps, not wall time.
+Between the first and last complete polling reports inside the round
+(about 122-262 seconds), 320887 of 6684672 calls saw completion early.
+Even saving all 10 us on each hit would only remove about 0.40 ms per
+flip from the requested delays. This excludes OS scheduling effects.
+The remaining time depends on when the producer finishes, and the
+RSX idle interval can overlap the same PPU wait.
+
+Windows x64 Release on the same Ryzen 9 7900 and RTX 4060 Ti, Vulkan
+1280x720, PL BCES00305 1.00, two scripted players. One game process
+observed per run. Boundaries use three-second captures from the first
+BUZZ transition to the next category selection.
+
+| Variant | Seconds | FPS | Mean ms | P95 ms | P99 ms | Idle ms | FIFO ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous music run | 121-251 | 60.52 | 16.52 | 19.22 | 20.69 | 8.71 | 7.63 | 657 |
+| Extended and polling, sport | 121-263 | 57.95 | 17.26 | 21.03 | 25.53 | 8.31 | 8.74 | 686 |
+| Extended only, music | 124-263 | 56.19 | 17.80 | 20.75 | 21.94 | 9.02 | 8.62 | 617 |
+
+The new runs scored 500-250 and 750-0. Present counters gave 57.86
+and 56.19 FPS. Neither log showed a FIFO resync. Of 8229 and 7809
+intervals, 13 and 1 exceeded 33.33 ms respectively. None met 11.11 ms.
+The 145-235 second windows gave 60.27, 56.04 and 55.77 FPS in table
+order. At 650-749 draws per flip the three runs measured 61.74, 62.24
+and 54.56 FPS. At 750-849 they measured 56.38, 53.82 and 54.18 FPS.
+Questions, cameras and characters varied. Neither change demonstrated
+a consistent gain. Both remain opt-in. The default packet generator
+output matched both previous units byte for byte after text decoding.

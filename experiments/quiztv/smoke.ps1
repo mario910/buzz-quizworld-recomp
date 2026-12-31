@@ -26,6 +26,7 @@ param(
     [ValidateRange(0,2)][int]$Video = 1,
     [switch]$CheckEntries,
     [switch]$NativePackets = $true,
+    [switch]$CompletionPoll,
     [switch]$ParkRetry = $true,
     [switch]$GcmNotify = $true,
     [switch]$WideTextureKey,
@@ -124,6 +125,7 @@ if ($Vulkan) {
         $settings.PS3_POLLTOP='5'
         $settings.PS3RECOMP_RSX_ENGINE_PROFILE='1'
     }
+    $settings.QUIZTV_COMPLETION_POLL = if ($CompletionPoll) { '1' } else { '0' }
     $settings.QUIZTV_PACKETS = if ($NativePackets) { '1' } else { '0' }
     $settings.QUIZTV_PARK_RETRY = if ($ParkRetry) { '1' } else { '0' }
     $settings.PS3RECOMP_ENG_PROGRAM_PAIR_ONCE='1'

@@ -20,10 +20,43 @@ function(tv_runtime relative)
     include("${CMAKE_CURRENT_LIST_DIR}/sync.cmake")
     if(name STREQUAL "sys_timer.c")
         tv_replace("int64_t sys_timer_usleep(ppu_context* ctx)\n{" [=[#include "poll.h"
+#include "ready.h"
 int64_t sys_timer_usleep(ppu_context* ctx)
 {]=])
         tv_replace("    /* Registered wait sites (sys_timer_register_usleep_wait):"
             "    if (!usec && ctx->lr == 0x000A384Cu) tv_poll_wait(ctx->gpr[30]);\n    /* Registered wait sites (sys_timer_register_usleep_wait):")
+        tv_replace("        if(ps3_short_sleep_spin(usec,s_qpc_freq.QuadPart,s_short_spin_us))return CELL_OK;" [=[        if (usec == 10 && s_short_spin_us >= 10 && !s_wait_site_n && vm_base) {
+            static _Thread_local int enabled = -1, profile;
+            if (enabled < 0) {
+                const char *opt = getenv("QUIZTV_COMPLETION_POLL");
+                enabled = opt && *opt == '1';
+                profile = getenv("QUIZTV_FRAME_PROFILE") != NULL;
+            }
+            if (enabled) {
+                const TvCompletion c = tv_completion((uint32_t)ctx->lr, ctx->gpr[0],
+                    ctx->gpr[10], ctx->gpr[30], ppu_vm_size);
+                if (c.width) {
+                    LARGE_INTEGER start, t;
+                    QueryPerformanceCounter(&start);
+                    int ready;
+                    do {
+                        ready = tv_completion_ready(vm_base, c);
+                        if (ready) break;
+                        for (unsigned i=0; i<8; ++i) YieldProcessor();
+                        QueryPerformanceCounter(&t);
+                    } while (t.QuadPart-start.QuadPart < s_qpc_freq.QuadPart/100000);
+                    if (profile) {
+                        static _Thread_local unsigned polls, hits;
+                        hits += ready;
+                        if (!(++polls & 65535))
+                            fprintf(stderr,"[tv-ready] polls=%u hits=%u lr=%08x\n",
+                                    polls,hits,(uint32_t)ctx->lr);
+                    }
+                    return CELL_OK;
+                }
+            }
+        }
+        if(ps3_short_sleep_spin(usec,s_qpc_freq.QuadPart,s_short_spin_us))return CELL_OK;]=])
         set_property(SOURCE "${output}" TARGET_DIRECTORY ps3recomp_runtime APPEND PROPERTY
             COMPILE_OPTIONS "-I${CMAKE_CURRENT_LIST_DIR}")
     elseif(name STREQUAL "spu_channels.c")
@@ -35,6 +68,15 @@ int64_t sys_timer_usleep(ppu_context* ctx)
             "vm_write64(jc_ea + 0x78, spurs_ea);
             } else if (getenv(\"SPURS_JOB_LIST_WORKERS\")) {
                 vm_write64(jc_ea + 0x78, spurs_ea);")
+        tv_replace("    if (!instance || instance->nspus <= (unsigned)workers) return 0;" [=[    if (instance) {
+        static _Thread_local int reported;
+        if (!reported) {
+            reported = 1;
+            if (getenv("QUIZTV_FRAME_PROFILE"))
+                fprintf(stderr, "[tv-pool] virtual=%u requested=%d\n", instance->nspus, workers);
+        }
+    }
+    if (!instance || instance->nspus <= (unsigned)workers) return 0;]=])
         tv_replace("atoi(selected) : 41" "atoi(selected) : 34")
         tv_replace("atoi(selected) != 41" "atoi(selected) != 34")
         tv_replace("list_image != 41" "list_image != 34")
