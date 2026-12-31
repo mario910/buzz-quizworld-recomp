@@ -1116,3 +1116,67 @@ and 54.56 FPS. At 750-849 they measured 56.38, 53.82 and 54.18 FPS.
 Questions, cameras and characters varied. Neither change demonstrated
 a consistent gain. Both remain opt-in. The default packet generator
 output matched both previous units byte for byte after text decoding.
+
+## Windows host scheduling for geometry
+
+Use -HostSchedule with -Vulkan in smoke.ps1 to set QUIZTV_HOST_SCHEDULE=1.
+This opt-in experiment targets the native Windows build. The PPU still
+authors the guest descriptors. The host takes over published JOBLIST
+planning and work distribution for independent geometry images 34 and 39.
+It can join adjacent mixed lists, stopping at a different command, an
+overlap or a descriptor it cannot validate. A plan contains up to 32
+ranges and 256 jobs. Other images and unsuitable groups retain SDK
+handling. The SDK walker owns guards, JTS, barriers and completion jobs.
+
+For a validated stage the producer flattens the descriptors and queues
+at most one ticket per available worker. Workers use an atomic cursor
+to claim jobs without returning to the shared queue per job. A ticket
+can finish empty. The stage lives until all tickets have returned,
+including the slowest worker. Only then can a continuation repopulate
+the array. Dynamic helper lanes and borrowed lanes use SDK dispatch.
+
+The workers keep their exclusive virtual SPU numbers. Execution retains
+the SDK fingerprint check, LS setup, native and lifted compute routines
+and same-thread mailbox handling. Each worker writes EDGE packets into
+mapped RSX memory through the reservation-aware DMA path. Common packet
+lengths have fixed-size payload copies. The self-jump word is replaced
+last with release ordering, before the existing selective DMA wake.
+There is no intermediate stage output queue or new asynchronous PUT.
+This does not replace the entire guest renderer or SPU instruction set.
+
+From a Windows x64 Clang developer shell run the following against the
+configured build directory, replacing BUILD with its path.
+
+    python -B experiments/quiztv/test_schedule.py BUILD
+    python -B experiments/quiztv/test_publication.py BUILD
+
+The first test covers planner bounds, mixed images, overlap, flags,
+barriers, parallel claims and two concurrent chains alternating host and
+fallback stages. The pool fixture uses the generated scheduler with
+mock jobs and tracing disabled. The second test exercises notification
+races and compares both output paths for 16-byte multiples up to 16 KiB.
+
+### Full round under RDP
+
+Windows x64 Release, Ryzen 9 7900, RTX 4060 Ti, Vulkan mailbox 1280x720,
+four geometry workers, BCES00305 1.00 PL and two scripted buzzers.
+Each muted background run used its own directory. One game process and
+an active RDP session were observed at every two-second sample. There
+was no disconnected or local-console control. Rounds run from the first
+BUZZ transition to the next category, sampled at three-second intervals.
+
+| Run in test order | Seconds | FPS | Mean ms | P95 ms | P99 ms | Max ms | Idle ms | FIFO ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous executable | 121-260 | 52.93 | 18.89 | 25.03 | 30.01 | 66.77 | 9.42 | 9.11 | 719 |
+| Host schedule on | 121-263 | 60.91 | 16.42 | 19.21 | 20.84 | 33.20 | 8.55 | 7.66 | 670 |
+| Same executable, off | 124-257 | 59.45 | 16.82 | 19.51 | 20.88 | 27.38 | 8.75 | 7.88 | 705 |
+
+Present counters gave 52.94, 60.88 and 59.47 FPS respectively. The
+scheduled run reached 1000-250 and logged host publication for both
+images as well as ordinary fallback copies. No run logged a FIFO resync.
+Neither run on the new binary exceeded 33.33 ms during the round, and
+none of the 8648 host intervals met the 11.11 ms budget. At 650-749
+draws per flip the host and off runs measured 62.48 and 61.60 FPS.
+At 750-849 they measured 56.08 and 58.77 FPS. Scene, questions and
+characters varied. The measured 0.40 ms difference between the two runs
+on one binary does not establish a repeatable speedup.

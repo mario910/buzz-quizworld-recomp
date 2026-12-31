@@ -9,6 +9,7 @@ HEAD = r"""
 #include <assert.h>
 #include <stdio.h>
 #include "publish.h"
+_Thread_local int tv_host_lane;
 #define PS3_FT_ON() 0
 #define ps3_ft_now() 0
 #define ps3_ft_span(...) ((void)0)
@@ -73,7 +74,7 @@ static void check(uint32_t ea) {
 static void check_blocks(void) {
     _Alignas(16) uint8_t src[16384], dst[16384];
     for (unsigned i=0;i<sizeof src;++i) src[i]=(uint8_t)(i*19+5);
-    for (unsigned size=16;size<=sizeof src;size*=2) {
+    for (unsigned size=16;size<=sizeof src;size+=16) {
         for (int legacy=0;legacy<2;legacy++) {
             uint32_t header=__builtin_bswap32(legacy?0x2050eff0u:0x0050eff1u);
             memset(dst,0,sizeof dst);
@@ -90,6 +91,8 @@ static void check_blocks(void) {
 }
 
 int main(void) {
+    check_blocks();
+    tv_host_lane = 1;
     check_blocks();
     check(0x76801234);
     check(0xfffffffc);
