@@ -188,8 +188,12 @@ class RoundFileRoutingTest(unittest.TestCase):
                     """)
 
     def test_pack_ticket_changes_only_the_selected_mixed_pack_design(self):
-        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
+        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text(encoding="utf-8")
         chunk = re.search(r'rounds_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
+        # Join the offline literals, including the stock minimum player rule.
+        chunk = re.sub(r'\)lua"\n#ifdef BUZZ_REVIVAL\nR"lua\(.*?\)lua"\n#endif\nR"lua\(',
+                       lambda m: m[0].split('#else\nR"lua(\n', 1)[1].split(')lua"')[0]
+                       if '#else' in m[0] else '', chunk, flags=re.S)
         lua = LuaRuntime()
         lua.execute("function IncludeScript() end; Menu={Callbacks={SetGameLaunch=function(item,args,x) return args[1],args[2],args[3],x end}}")
         lua.execute(chunk)
@@ -1096,7 +1100,7 @@ class RoundFileRoutingTest(unittest.TestCase):
         """)
 
     def test_new_round_environment_unloads_the_actual_preload(self):
-        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text()
+        source = (Path(__file__).resolve().parents[1] / "port/frontend_policy.cpp").read_text(encoding="utf-8")
         chunk = re.search(r'round_packages_policy\[\]=R"lua\((.*?)\)lua";', source, re.S)[1]
         remembered = {}
 

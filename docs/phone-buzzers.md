@@ -23,7 +23,7 @@ a row, left and right to adjust a value, and OK to activate a button.
 Select **Save settings** to keep changes. **Back** returns to the previous
 level. **Resume** brings back the five answer buttons.
 
-The phone cannot activate mod actions or confirm quitting
+The phone cannot operate RPCN, activate mod actions or confirm quitting
 or restarting the game. Changing the phone server port or disabling phone
 buzzers disconnects the controller. Use a trusted network.
 

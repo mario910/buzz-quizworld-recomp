@@ -102,6 +102,11 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 ![The in-game PC settings menu paused on the Display tab, showing display mode, window size, internal resolution and upscaling options](docs/screenshots/us-pc-display-settings.jpg)
 
+### Online development
+
+Public builds run offline. The [developer guide](docs/rpcn.md) covers the
+optional desktop RPCN client, service configuration and compatibility limits.
+
 ### Read custom questions aloud
 
 On desktop, open **Esc / Start → General → Question Narrator** and confirm the

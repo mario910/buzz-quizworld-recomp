@@ -187,8 +187,22 @@ void buzz_macos_input_start() {
         const bool escape = event.keyCode == 53 || [key isEqualToString:@"\x1b"];
         const bool keyDown = event.type == NSEventTypeKeyDown;
         const auto code = escape ? 27u : key.length == 1 ? buzz_sdl_key_code(sdl_key([key characterAtIndex:0])) : 0u;
+#ifdef BUZZ_REVIVAL
+        if (escape || menuVisible || code == 119) {
+#else
         if (escape || menuVisible) {
+#endif
             if (keyDown && code) buzz_mac_overlay_key(code, event.isARepeat);
+#ifdef BUZZ_REVIVAL
+            if (keyDown && menuVisible && !(event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl))) {
+                NSString* text = event.characters;
+                for (NSUInteger i=0; i<text.length; ++i) {
+                    const unichar ch = [text characterAtIndex:i];
+                    if (ch >= 32 && ch != 127 && !(ch >= 0xf700 && ch <= 0xf8ff))
+                        buzz_mac_overlay_text(ch);
+                }
+            }
+#endif
             return nil;
         }
         if (code) buzz_input_key(code, keyDown);

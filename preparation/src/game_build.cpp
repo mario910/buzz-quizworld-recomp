@@ -155,12 +155,18 @@ void copyTree(const QString &source, const QString &destination, const Cancel &c
 #ifdef Q_OS_WIN
 const QString exeName = "BuzzQuizWorldRecomp.exe";
 const QString narratorName = "BuzzNarrator.exe";
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+const QString packMapName = "BuzzPackMap.exe";
+#endif
 QString powershell() {
     return qEnvironmentVariable("SystemRoot", "C:/Windows") + "/System32/WindowsPowerShell/v1.0/powershell.exe";
 }
 #else
 const QString exeName = "BuzzQuizWorldRecomp";
 const QString narratorName = "BuzzNarrator";
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+const QString packMapName = "BuzzPackMap";
+#endif
 #endif
 
 struct GameBinary {
@@ -201,6 +207,29 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
         "-DFETCHCONTENT_SOURCE_DIR_IMGUI=" + tools.filePath("imgui"),
         "-DPORT_PREPARATION_EXECUTABLE=" + worker, "-DBUZZ_NATIVE_GENERATION_DIR=" + generated};
     options += optimization.cmakeOptions;
+    // A rebuild can reuse a developer CMake cache. Reset every option.
+    options << "-DBUZZ_ONLINE_DEVELOPER=OFF";
+#ifdef BUZZ_RPCN
+    options << "-DBUZZ_RPCN=ON";
+#else
+    options << "-DBUZZ_RPCN=OFF";
+#endif
+#ifdef BUZZ_REVIVAL
+    options << "-DBUZZ_REVIVAL=ON";
+#else
+    options << "-DBUZZ_REVIVAL=OFF";
+#endif
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+    options << "-DBUZZ_ONLINE_CUSTOM_PACKS=ON";
+#else
+    options << "-DBUZZ_ONLINE_CUSTOM_PACKS=OFF";
+#endif
+#ifdef BUZZ_ONLINE_EXPERIMENTAL
+    options << "-DBUZZ_ONLINE_EXPERIMENTAL=ON";
+#else
+    options << "-DBUZZ_ONLINE_EXPERIMENTAL=OFF";
+#endif
+
     if (log)
         log("Building the standalone Vulkan game.");
 #ifdef Q_OS_WIN
@@ -307,7 +336,11 @@ void recoverGame(const QDir &game, const Cancel &cancel) {
     for (const auto &entry : record.array()) {
         const auto name = entry.toString();
         require(!name.contains('/') && !name.contains('\\') && name == archivePath(name) &&
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+                    (name == exeName || name == narratorName || name == packMapName || name == "game-build.json" || name.endsWith(".dll", Qt::CaseInsensitive)),
+#else
                     (name == exeName || name == narratorName || name == "game-build.json" || name.endsWith(".dll", Qt::CaseInsensitive)),
+#endif
                 "Invalid filename in the game update recovery ledger.");
         const auto target = game.filePath(name), saved = backup.filePath(name);
         rejectLinks(game.absolutePath(), target);
@@ -332,6 +365,9 @@ void installBuild(const QDir &game, const QDir &tools, const GameBinary &binary,
     auto files = build.entryList({"*.dll"}, QDir::Files);
     if (tools.exists(narratorName))
         files << narratorName;
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+    if (build.exists(packMapName)) files << packMapName;
+#endif
     files << exeName << "game-build.json";
     for (const auto &name : files) {
         const auto target = game.filePath(name);
@@ -468,6 +504,9 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     require(staging.isValid(), "Cannot stage the game installation.");
     const QDir output(staging.path()), runtime(output.filePath("runtime"));
     copyFile(exe, output.filePath(exeName), cancel);
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+    if (build.exists(packMapName)) copyFile(build.filePath(packMapName), output.filePath(packMapName), cancel);
+#endif
     if (tools.exists(narratorName))
         copyFile(tools.filePath(narratorName), output.filePath(narratorName), cancel);
     require(fileHash(output.filePath(exeName), cancel) == hash, "The staged executable changed during publication.");

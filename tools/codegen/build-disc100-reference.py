@@ -268,9 +268,13 @@ def main():
     elif not args.in_place:
         for filename in ("frontend_policy.cpp", "frontend_policy.h", "round_caption.h", "mod_catalog.h", "mod_resources.h", "profile_cast.h", "profile_io.h",
                          "pc_overlay.cpp", "round_caption_mesh.h", "boot_trace.cpp", "edge_decompress.cpp", "video_queue.cpp", "stubs.cpp",
-                         "virtual_buzzer.cpp", "buzzer_led.h", "native_stagef.cpp", "native_image36.cpp",
+                         "virtual_buzzer.cpp", "buzzer_led.h", "buzzer_input.h", "native_stagef.cpp", "native_image36.cpp",
                          "native_geometry_job.cpp", "runtime_defaults.cpp", "runtime_defaults.h"):
             shutil.copy2(ROOT / "port" / filename, work / "port" / filename)
+        for header in (ROOT / "port").glob("rpcn*.h"):
+            shutil.copy2(header, work / "port" / header.name)
+        if (ROOT / "port/online_config.h").exists():
+            shutil.copy2(ROOT / "port/online_config.h", work / "port/online_config.h")
         for filename in ("runtime/ppu/ppu_tls_image.h", "runtime/ppu/ppu_loader.cpp"):
             shutil.copy2(ROOT / "ps3recomp" / filename, work / "ps3recomp" / filename)
         for filename in ("tools/codegen/generate-image36-native.py", "tests/scripts/test-image36.ps1"):
