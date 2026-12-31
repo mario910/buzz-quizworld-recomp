@@ -709,5 +709,165 @@ Pak de volledige BuzzPrepare-ZIP uit voordat je het uitvoert.</translation>
             <source>Operation failed (%1).</source>
             <translation>Bewerking mislukt (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Account maken</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Aanmelden</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Terug</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Gebruik je RPCN-wachtwoord. Vul hier geen PlayStation-wachtwoord in.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Controleer je ID, wachtwoord, e-mailadres of token.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Verbinden…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Token opnieuw sturen</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Annuleren</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Vriend verwijderen</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Verzoek intrekken</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Weigeren</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Vrienden</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Verbonden met RPCN</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Bereid het spel voor om online te spelen.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Kan het account niet in de sleutelhanger van het systeem opslaan.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Verzoek ontvangen</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Verzoek verzonden</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Kan het opgeslagen account niet verwijderen.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Houd dit venster open tijdens het spelen.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Controleer de RPCN-ID en de vriendschapsverzoeken.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Zoek het token in je e-mail.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Afgemeld</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Je bent al aangemeld. Sluit de andere sessie.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Probeer het later opnieuw.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>Deze ID of dit e-mailadres is al in gebruik.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Kan geen verbinding maken met RPCN. Controleer je verbinding en probeer het opnieuw.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>E-mail</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Wachtwoord</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Herhaal wachtwoord</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Token uit e-mail</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Account onthouden op dit apparaat</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Account vergeten</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Verzoek sturen</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Accepteren</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Online spelen</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Afmelden</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>De RPCN-component ontbreekt. Installeer BuzzSetup opnieuw.</translation>
+        </message>
     </context>
 </TS>

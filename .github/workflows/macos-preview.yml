@@ -74,6 +74,8 @@ jobs:
           test ! -e "$package/build-files"
           test -f "$package/BuzzSetup.app/Contents/Resources/build-files.tar.gz"
           setup="$package/BuzzSetup.app/Contents"
+          test ! -e "$setup/MacOS/BuzzRpcnService"
+          python -c "from pathlib import Path; import sys; from tools.online_package import check_wizard; check_wizard(Path(sys.argv[1]), False)" "$setup/MacOS/BuzzSetup"
           icon=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIconFile' "$setup/Info.plist")
           test "$icon" = buzz-setup.icns
           sips -g format "$setup/Resources/$icon" | grep -F 'format: icns'

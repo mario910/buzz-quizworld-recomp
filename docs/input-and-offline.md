@@ -209,3 +209,27 @@ These are functionality checks, not a new FPS benchmark.
 Unattended integration uses the existing `-Background` window mode and internal
 BUZZ_SCRIPT input, with optional renderer captures. It never activates the
 window or sends desktop keys, respecting the user's concurrent RDP work.
+
+## Experimental Sofa round order
+
+[Random Online Rounds for Quiz TV](https://www.buzz-revival.online/mods)
+inspired this independent Quiz World implementation. Quiz World selects a
+design named `GAMEPLAN_SOFA_SOFA` for `NetworkGame`. The port registers an
+additional design after GamePlans loads and selects it only at launch.
+No disc or server patch is installed. This does not enable matchmaking,
+login or MyBuzz downloads. Multiplayer synchronization remains untested.
+
+* Leave `BUZZ_SOFA_SEED` unset for normal play. An integer from 1 to 65520
+  selects a reproducible order. Change it between sessions to reshuffle.
+  Each peer would need the same build, seed and pool. The code is not
+  exchanged over the network. Avoid pairing with stock clients.
+* The eight-player pool shuffles Point Builder, Fastest Finger First,
+  Boiling Point and Trigger Finger. Bet It is always last.
+* For groups of up to four, set `BUZZ_SOFA_FOUR=1` to draw four from the
+  same pool plus Pie Fight. There is no automatic lobby size check.
+  Pass the Bomb and Point Stealer lack the same network question hooks.
+  Quiz World's native round table lacks All That Apply.
+* With a seed set, `BUZZ_SOFA_PREVIEW=1` applies the same design to the
+  local standard four-player Channel Hopper game. Solo, packs and UCQ
+  playlists keep their original designs. Local play uses the normal
+  Quiz World rules. A local preview cannot test network timing.

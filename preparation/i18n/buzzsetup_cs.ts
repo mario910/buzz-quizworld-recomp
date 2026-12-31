@@ -709,5 +709,165 @@ Před spuštěním rozbalte celý ZIP BuzzPrepare.</translation>
             <source>Operation failed (%1).</source>
             <translation>Operace selhala (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Vytvořit účet</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Přihlásit se</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Zpět</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Použij heslo k RPCN. Nezadávej heslo k PlayStation.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Zkontroluj ID, heslo, e-mail nebo token.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Připojování…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Poslat token znovu</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Zrušit</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Odebrat přítele</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Zrušit žádost</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Odmítnout</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Přátelé</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Připojeno k RPCN</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Připrav hru pro hraní online.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Účet se nepodařilo uložit do systémové klíčenky.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Přijatá žádost</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Odeslaná žádost</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Uložený účet se nepodařilo odebrat.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Při hraní nech toto okno otevřené.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Zkontroluj ID RPCN a žádosti o přátelství.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Token najdeš v e-mailu.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Odhlášeno</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Účet je již přihlášen. Ukonči druhou relaci.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Zkus to znovu později.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>Toto ID nebo e-mail se již používá.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Připojení k RPCN se nezdařilo. Zkontroluj připojení a zkus to znovu.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>E-mail</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Heslo</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Zopakuj heslo</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Token z e-mailu</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Zapamatovat účet na tomto zařízení</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Zapomenout účet</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Poslat žádost</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Stav</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Přijmout</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Hrát online</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Odhlásit se</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>Chybí součást RPCN. Nainstaluj BuzzSetup znovu.</translation>
+        </message>
     </context>
 </TS>

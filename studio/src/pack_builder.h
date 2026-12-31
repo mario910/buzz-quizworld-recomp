@@ -24,6 +24,7 @@ struct BuildRequest {
     bool skipInvalid = false;
     bool namedOutput = false;
     bool automaticNumber = false;
+    bool automaticCategoryBase = false;
     bool replaceInstalled = true;
 };
 struct BuildResult {

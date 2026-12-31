@@ -1,4 +1,7 @@
 #include "pc_runtime.h"
+#ifdef BUZZ_REVIVAL
+#include "online_config.h"
+#endif
 #include "studio_graphics.h"
 #include "pc_settings_file.h"
 #include "pc_texture_upscaler.h"
@@ -129,11 +132,15 @@ bool buzz_pc_runtime_init() {
             bool display_reset=false;
             if(!buzz_pc::parse_with_display_fallback(text,p,error,display_reset))throw std::runtime_error(error);
             if(display_reset)fprintf(stderr,"[pc-settings] %s; using the default display and texture pack settings\n",error.c_str());
+            bool offlineForSession = p.offline;
+#ifdef BUZZ_REVIVAL
+            if (buzz_revival::attached()) offlineForSession = false;
+#endif
             if(!renderer_available(p.renderer))throw std::runtime_error("Requested renderer is not available in this build");
 #ifdef _WIN32
-            if(_putenv_s("BUZZ_OFFLINE",p.offline?"1":"0"))throw std::runtime_error("Cannot select offline policy");
+            if(_putenv_s("BUZZ_OFFLINE",offlineForSession?"1":"0"))throw std::runtime_error("Cannot select offline policy");
 #else
-            if(setenv("BUZZ_OFFLINE",p.offline?"1":"0",1))throw std::runtime_error("Cannot select offline policy");
+            if(setenv("BUZZ_OFFLINE",offlineForSession?"1":"0",1))throw std::runtime_error("Cannot select offline policy");
 #endif
             apply_live(p);
             // Read once by the renderer when it creates its targets.

@@ -303,6 +303,8 @@ is authoritative for which ones were actually packaged on the phone.
 | `BUZZ_SPURS_POOL_AUTO_SPIN_US=50` | Reference29 tuning: changes automatic pool polling only on hosts with 12+ logical CPUs; tested 8-CPU phone still parks at 0 | `-1` retains SDK policy; explicit `SPURS_POOL_SPIN_US` overrides it |
 | `BUZZ_SPURS_IDLE_SPIN_US` | Reference29 -1: no unconditional polling override; 0 parks, 1..1000 polls in microseconds | `SPURS_POOL_SPIN_US` and `SPURS_JTS_SPIN_US` override independently |
 | `BUZZ_VK_BATCH_UPLOAD` | Startup bursts only by default on async Vulkan. Full-time batching remains experimental | `BUZZ_VK_BATCH_UPLOAD=0` disables both modes |
+| `BUZZ_VK_PARALLEL_PIPELINES` | Batched Vulkan draws compile independent graphics pipelines on up to eight workers by default | `BUZZ_VK_PARALLEL_PIPELINES=0` |
+| `BUZZ_VK_ASYNC_SHADER_CACHE` | Vulkan shader cache writes use one bounded worker by default, with synchronous fallback | `BUZZ_VK_ASYNC_SHADER_CACHE=0` |
 | `BUZZ_VK_PIPELINE_CACHE` | Vulkan driver cache enabled by default, stored separately from shader translations | `BUZZ_VK_PIPELINE_CACHE=0` |
 | `BUZZ_VK_DESCRIPTOR_WRITES` | OFF: skip unchanged bindings only on retired descriptor sets | `BUZZ_VK_DESCRIPTOR_WRITES=0` |
 | `BUZZ_VK_DRAW_STATE` | OFF: exact draw-state reuse within a pass; no established package-level FPS win | `BUZZ_VK_DRAW_STATE=0` |
@@ -474,6 +476,11 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_IMAGE39_NATIVE_BOUNDS` | `OFF` | Use the hash-bound host object-bounds driver ([source](../cmake/BuzzImage39Bounds.cmake)) |
 | `BUZZ_METAL_RETIRE_TEXTURE_SOURCES` | `OFF` | Release staged RSX texture inputs without fencing Metal ([source](../cmake/BuzzMetalSourceRetirement.cmake)) |
 | `BUZZ_IMAGE38_NATIVE` | `ON` | Native image 38 gather job ([source](../cmake/BuzzNativeImage38.cmake)) |
+| `BUZZ_ONLINE_DEVELOPER` | `OFF` | Enable desktop online feature defaults ([source](../cmake/BuzzOnline.cmake)) |
+| `BUZZ_RPCN` | `${BUZZ_ONLINE_DEVELOPER}` | RPCN accounts and friends in BuzzSetup ([source](../cmake/BuzzOnline.cmake)) |
+| `BUZZ_REVIVAL` | `${BUZZ_ONLINE_DEVELOPER} "BUZZ_RPCN" OFF` | Enable the configured Buzz service in game ([source](../cmake/BuzzOnline.cmake)) |
+| `BUZZ_ONLINE_CUSTOM_PACKS` | `${BUZZ_ONLINE_DEVELOPER} "BUZZ_REVIVAL" OFF` | Negotiate compatible Studio packs ([source](../cmake/BuzzOnline.cmake)) |
+| `BUZZ_ONLINE_EXPERIMENTAL` | `${BUZZ_ONLINE_DEVELOPER} "BUZZ_REVIVAL" OFF` | Enable seeded sofa game plans ([source](../cmake/BuzzOnline.cmake)) |
 | `BUZZ_PGO_SPU` | `ON` | Apply scoped PGO to lifted SPU sources ([source](../cmake/BuzzPgo.cmake)) |
 | `BUZZ_PGO_MODE` | `OFF` | Scoped runtime/native PGO: OFF, GENERATE, USE ([source](../cmake/BuzzPgo.cmake)) |
 | `BUZZ_PPU_HOT` | `OFF` | Inline PPU stores and -O2 for the profiled hot lifted PPU TUs ([source](../cmake/BuzzPpuHot.cmake)) |

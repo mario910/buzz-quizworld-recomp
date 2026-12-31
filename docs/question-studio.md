@@ -611,6 +611,12 @@ BuzzQuestionStudio --install-pack /home/user/BuzzPacks/PACK0103/POLPACK0103.edat
   --runtime /games/buzz-runtime --title-id BCES00647
 ```
 
+You can omit `--category-base` even with a fixed pack number such as
+`--pack 150`. Studio honors a category base saved in the project. Otherwise
+it looks for a free range in 500–999, checking the template, output folder
+and installed packs when you supply `--runtime`. An explicit
+`--category-base` overrides the project value.
+
 Add `--ffmpeg <executable>` to override media conversion; add `--install --runtime
 <folder>` to build and install together. Results are JSON with paths/counts and
 SHA-256. In PowerShell, pipe the GUI executable's output to `Out-Host` to wait for

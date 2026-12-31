@@ -709,5 +709,165 @@ Prije pokretanja raspakirajte cijeli BuzzPrepare ZIP.</translation>
             <source>Operation failed (%1).</source>
             <translation>Operacija nije uspjela (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Izradi račun</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Prijavi se</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Natrag</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Upotrijebi lozinku za RPCN. Nemoj unositi lozinku za PlayStation.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Provjeri ID, lozinku, e-poštu ili token.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Povezivanje…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Ponovno pošalji token</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Odustani</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Ukloni prijatelja</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Povuci zahtjev</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Odbij</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Prijatelji</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Veza s RPCN-om je uspostavljena</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Pripremi igru za igranje na mreži.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Račun nije moguće spremiti u privjesak ključeva sustava.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Zahtjev je primljen</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Zahtjev je poslan</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Na mreži</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Izvan mreže</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Nije moguće ukloniti spremljeni račun.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Ostavi ovaj prozor otvoren tijekom igre.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Provjeri RPCN ID i zahtjeve za prijateljstvo.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Potraži token u e-pošti.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Odjava je uspjela</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Račun je već prijavljen. Zatvori drugu sesiju.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Pokušaj ponovno kasnije.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>Taj ID ili e-adresa već se koristi.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Povezivanje s RPCN-om nije uspjelo. Provjeri vezu i pokušaj ponovno.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>E-pošta</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Lozinka</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Ponovi lozinku</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Token iz e-pošte</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Zapamti račun na ovom uređaju</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Zaboravi račun</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Pošalji zahtjev</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Prihvati</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Igraj na mreži</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Odjavi se</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>Nedostaje komponenta RPCN. Ponovno instaliraj BuzzSetup.</translation>
+        </message>
     </context>
 </TS>

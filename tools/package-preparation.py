@@ -1,5 +1,6 @@
 """Package the tested Windows BuzzPrepare, Question Studio and the pinned build source trees."""
 import argparse
+from online_package import include_source, check_native_tools, check_wizard
 import hashlib
 import io
 import json
@@ -29,7 +30,7 @@ SHARED_QT = ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Network.dll", "Qt6Widgets.dll",
 PORT_PATHS = (
     "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
     "Launch-Buzz.sh", "requirements.txt", "cmake", "config", "docs", "launcher", "port", "scripts",
-    "preparation/CMakeLists.txt", "preparation/README.md", "preparation/src", "tools",
+    "preparation/CMakeLists.txt", "preparation/README.md", "preparation/i18n", "preparation/src", "tools",
     "third_party/cpp-httplib", "third_party/qrcodegen",
 )
 SUBMODULES = ("ps3recomp", "third_party/zlib")
@@ -54,7 +55,7 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def add_sources(archive, repo, ref, prefix="", paths=()):
+def add_sources(archive, repo, ref, prefix="", paths=(), rpcn=False):
     data = git(repo, "archive", "--format=tar", ref, "--", *paths)
     names = []
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as sources:
@@ -64,6 +65,8 @@ def add_sources(archive, repo, ref, prefix="", paths=()):
             if not member.isfile():
                 raise ValueError(f"Unexpected source archive entry: {prefix}{member.name}")
             name = prefix + member.name
+            if not prefix and not include_source(name, rpcn):
+                continue
             with sources.extractfile(member) as stream:
                 archive.writestr(f"BuzzPrepare/build-files/{name}", stream.read())
             names.append(name)
@@ -81,7 +84,10 @@ def studio_files(studio):
     return [(studio / name, name) for name in STUDIO_FILES]
 
 
-def package(qt_sources, output, studio, native_tools):
+def package(qt_sources, output, studio, native_tools, rpcn=False):
+    check_native_tools(native_tools)
+    for wizard in ("BuzzPrepare.exe", "BuzzSetup.exe"):
+        check_wizard(ROOT / "dist-preparation/bin" / wizard, rpcn)
     validate_tool_bundle(native_tools, windows=True)
     sources = {path.name: path for path in qt_sources}
     if set(sources) != set(QT_SOURCES):
@@ -98,7 +104,7 @@ def package(qt_sources, output, studio, native_tools):
         path = Path(staging) / PACKAGE
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("BuzzPrepare/recomplauncher.json", git(ROOT, "show", f"{revision}:recomplauncher.json"))
-            files = add_sources(archive, ROOT, revision, paths=PORT_PATHS)
+            files = add_sources(archive, ROOT, revision, paths=PORT_PATHS, rpcn=rpcn)
             for module, pin in pins.items():
                 module_root = ROOT / module
                 if git(module_root, "rev-parse", "HEAD").decode().strip() != pin:
@@ -112,7 +118,7 @@ def package(qt_sources, output, studio, native_tools):
                 if source.is_file():
                     name = source.relative_to(native_tools).as_posix()
                     archive.write(source, f"BuzzPrepare/build-files/native-tools/{name}")
-            for name in WIZARD_FILES:
+            for name in WIZARD_FILES + (("BuzzRpcnService.exe",) if rpcn else ()):
                 archive.write(ROOT / "dist-preparation/bin" / name, f"BuzzPrepare/{name}")
             for source, name in studio_files(studio):
                 archive.write(source, f"BuzzPrepare/{name}")
@@ -134,6 +140,7 @@ def package(qt_sources, output, studio, native_tools):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rpcn", action="store_true", help="Include developer RPCN support")
     parser.add_argument("--qt-source", type=Path, nargs="+", required=True,
                         help="The pinned qtbase and qtmultimedia source archives")
     parser.add_argument("--studio", type=Path, default=ROOT / "dist-studio/bin",
@@ -141,4 +148,4 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--native-tools", type=Path, required=True, help="Prebuilt native build prerequisites to bundle")
     args = parser.parse_args()
-    package(args.qt_source, args.output, args.studio, args.native_tools)
+    package(args.qt_source, args.output, args.studio, args.native_tools, rpcn=args.rpcn)

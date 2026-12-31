@@ -19,6 +19,66 @@ if(BUZZ_EXPERIMENTAL_VULKAN)
         endif()
         string(REPLACE "${old}" "${new}" upload_text "${upload_text}")
     endmacro()
+    # Use the SDK translator and its exact cache identity in the adapter.
+    set(spirv_source "${PS3RECOMP_DIR}/libs/video/rsx_shader_spirv.cpp")
+    get_source_file_property(spirv_defs "${spirv_source}" TARGET_DIRECTORY ps3recomp_runtime COMPILE_DEFINITIONS)
+    set(buzz_parallel_spirv OFF)
+    if(spirv_defs AND "PS3RECOMP_HAVE_SPIRV_TRANSLATION=1" IN_LIST spirv_defs)
+        get_target_property(spirv_sources ps3recomp_runtime SOURCES)
+        list(REMOVE_ITEM spirv_sources "${spirv_source}")
+        set_property(TARGET ps3recomp_runtime PROPERTY SOURCES "${spirv_sources}")
+        set(spirv_adapter "${CMAKE_CURRENT_BINARY_DIR}/buzz_shader_spirv.cpp")
+        file(READ "${spirv_source}" spirv_text)
+        foreach(anchor IN ITEMS "cache_store(path, key, spirv);" "c.map.clear();"
+                "extern \"C\" int rsx_hlsl_to_spirv_available(void) { return 1; }")
+            string(FIND "${spirv_text}" "${anchor}" found)
+            if(found EQUAL -1)
+                message(FATAL_ERROR "Vulkan shader cache no longer matches SDK: ${anchor}")
+            endif()
+        endforeach()
+        string(REPLACE "cache_store(path, key, spirv);"
+            "buzz_shader_writer().write(path, key, spirv);" spirv_text "${spirv_text}")
+        string(REPLACE "c.map.clear();" "buzz_shader_writer().flush(); c.map.clear();" spirv_text "${spirv_text}")
+        string(REPLACE "extern \"C\" int rsx_hlsl_to_spirv_available(void) { return 1; }"
+            [=[#include "vulkan_shader_writer.h"
+static BuzzShaderWriter& buzz_shader_writer() {
+    const char* setting = getenv("BUZZ_VK_ASYNC_SHADER_CACHE");
+    static BuzzShaderWriter writer(cache_store, !setting || strcmp(setting, "0") != 0);
+    return writer;
+}
+extern "C" int rsx_hlsl_to_spirv_available(void) { return 1; }]=] spirv_text "${spirv_text}")
+        set(buzz_parallel_spirv ON)
+        string(REPLACE [=[    static bool inited = false;
+    if (!inited) {
+        if (!glslang::InitializeProcess()) return false;
+        inited = true;
+    }
+    return true;]=] [=[    static const bool ready = glslang::InitializeProcess();
+    return ready;]=] spirv_text "${spirv_text}")
+        string(REPLACE "#include \"vulkan_shader_writer.h\""
+            "#include \"vulkan_shader_writer.h\"\n#include \"vulkan_compile_bridge.h\"" spirv_text "${spirv_text}")
+        # Keep identical keys serialized, but let independent glslang objects
+        # parse and link concurrently. Only the map and stats share a lock.
+        string(REPLACE [=[    std::lock_guard<std::mutex> guard(c.lock);
+    const std::string key = cache_key(hlsl, stage);]=]
+            [=[    const std::string key = cache_key(hlsl, stage);
+    static std::mutex stripes[64];
+    std::lock_guard<std::mutex> same_key(stripes[std::hash<std::string>{}(key) % 64]);
+    std::unique_lock<std::mutex> guard(c.lock);]=] spirv_text "${spirv_text}")
+        string(REPLACE "            if (translate(hlsl, stage, spirv, log, log_size)) return -1;"
+            "            guard.unlock();\n            if (translate(hlsl, stage, spirv, log, log_size)) return -1;\n            guard.lock();"
+            spirv_text "${spirv_text}")
+        foreach(marker IN ITEMS "static const bool ready = glslang::InitializeProcess();" "guard.unlock();" "same_key(stripes")
+            string(FIND "${spirv_text}" "${marker}" found)
+            if(found EQUAL -1)
+                message(FATAL_ERROR "Vulkan compiler adapter mismatch: ${marker}")
+            endif()
+        endforeach()
+        file(CONFIGURE OUTPUT "${spirv_adapter}" CONTENT "${spirv_text}" @ONLY)
+        target_sources(ps3recomp_runtime PRIVATE "${spirv_adapter}")
+        set_source_files_properties("${spirv_adapter}" TARGET_DIRECTORY ps3recomp_runtime PROPERTIES
+            COMPILE_DEFINITIONS "${spirv_defs}" INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/video;${CMAKE_CURRENT_SOURCE_DIR}")
+    endif()
     buzz_upload_replace("static int vk_load_device_functions(void)"
         "#include \"vulkan_pipeline_cache.h\"\n\nstatic int vk_load_device_functions(void)")
     buzz_upload_replace("    if (vk_load_device_functions()) return -1;"
@@ -258,6 +318,75 @@ static u32 vk_eng_texture_create_impl(")
         set(upload_default 0)
     endif()
     set(upload_text "#ifndef BUZZ_VK_BATCH_UPLOAD_DEFAULT\n#define BUZZ_VK_BATCH_UPLOAD_DEFAULT ${upload_default}\n#endif\n${upload_text}")
+    # New sampled images have no earlier uses. Record their first layout
+    # transition in the same context as the upcoming burst of uploads.
+    buzz_upload_replace([=[    if (vk_begin()) goto fail;
+    vk_barrier_image(o->im.img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    if (vk_submit_and_wait()) goto fail;]=]
+        [=[    const int queued_layout = buzz_queue_initial_layout();
+    if (queued_layout < 0 || (!queued_layout && vk_begin())) goto fail;
+    vk_barrier_image(o->im.img, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED);
+    if (!queued_layout && vk_submit_and_wait()) goto fail;]=])
+    # Retired source labels only release guest memory already copied by
+    # the recorder. All real submission and resource hazards must drain.
+    if(buzz_parallel_spirv)
+        buzz_upload_replace("static void vk_eng_release(void* user, u32 handle)"
+            "static void buzz_drain(void);\nstatic void buzz_before_upload(u32 texture);\nstatic void vk_eng_release(void* user, u32 handle)")
+        buzz_upload_replace("    const u32 why = reason == RSX_BE_FLUSH_COMMAND_LABEL ? 4u :"
+            "    buzz_drain();\n    const u32 why = reason == RSX_BE_FLUSH_COMMAND_LABEL ? 4u :")
+        foreach(op IN ITEMS release shutdown clear_color clear_color_rect clear_depth_stencil
+                present color_target_write readback color_region_snapshot color_snapshot depth_snapshot
+                depth_readback depth_color_copy pipeline_release texture_upload texture_upload_3d)
+            string(REGEX MATCH "static (void|int|u32) vk_eng_${op}\\([^;{}]*\\)\n\\{" signature "${upload_text}")
+            if(NOT signature)
+                message(FATAL_ERROR "Missing Vulkan boundary ${op}")
+            endif()
+            if(op MATCHES "^texture_upload")
+                buzz_upload_replace("${signature}" "${signature}\n    buzz_before_upload(texture);")
+            else()
+                buzz_upload_replace("${signature}" "${signature}\n    buzz_drain();")
+            endif()
+        endforeach()
+        buzz_upload_replace("static u32 vk_eng_pipeline_create("
+            "#include \"vulkan_compile_jobs.h\"\nstatic u32 vk_eng_pipeline_create(")
+        set(pipe_state [=[    P->rs = *rs;
+    P->nslots = layout->count;
+    P->stride = vertex_stride;
+    P->rt_count = rt_count;
+    P->rt_fmt = cf;
+    P->cube_mask = vk_eng_cube_units(ps_hlsl);
+    P->vol_mask = vk_eng_vol_units(ps_hlsl);
+]=])
+        buzz_upload_replace("${pipe_state}    P->used = 1;" "    P->used = 1;")
+        buzz_upload_replace("    buzz_pipeline_begin();"
+            "    buzz_pipeline_begin();\n${pipe_state}    if (buzz_defer(P, vs_hlsl, ps_hlsl)) { P->used = 1; return slot + 1u; }")
+        buzz_upload_replace("static int vk_eng_translate(const char* hlsl, int stage, VkShaderModule* out)"
+            "static int buzz_translate(const char* hlsl, int stage, VkShaderModule* out, u32* words_buf, char* log)")
+        buzz_upload_replace("hlsl, stage, s_g.spv, VK_SPV_WORDS, &words, s_g.log, sizeof s_g.log"
+            "hlsl, stage, words_buf, VK_SPV_WORDS, &words, log, 4096")
+        buzz_upload_replace("stage == RSX_SHADER_STAGE_VERTEX ? \"vertex\" : \"fragment\", s_g.log"
+            "stage == RSX_SHADER_STAGE_VERTEX ? \"vertex\" : \"fragment\", log")
+        buzz_upload_replace([=[.codeSize = (size_t)words * 4u, .pCode = s_g.spv };
+    return pvkCreateShaderModule(s_vk.device, &ci, NULL, out) == VK_SUCCESS ? 0 : -1;]=]
+            [=[.codeSize = (size_t)words * 4u, .pCode = words_buf };
+    if (pvkCreateShaderModule(s_vk.device, &ci, NULL, out) == VK_SUCCESS) return 0;
+    *out = VK_NULL_HANDLE;
+    return -1;
+}
+static int vk_eng_translate(const char* hlsl, int stage, VkShaderModule* out) {
+    return buzz_translate(hlsl, stage, out, s_g.spv, s_g.log);]=])
+        buzz_upload_replace("static VkPipeline vk_eng_variant(vk_eng_pipe* P, u32 topo_idx)"
+            "static VkPipeline buzz_variant(vk_eng_pipe* P, u32 topo_idx, VkRenderPass rp, VkPipelineLayout layout)")
+        buzz_upload_replace("    VkRenderPass rp = vk_eng_render_pass(P->rt_fmt, P->rt_count);"
+            "    if (!rp) rp = vk_eng_render_pass(P->rt_fmt, P->rt_count);")
+        buzz_upload_replace("    const VkPipelineLayout layout = (P->cube_mask | P->vol_mask) ? vk_eng_split_layout() : s_g.pipe_layout;"
+            "    if (!layout) layout = (P->cube_mask | P->vol_mask) ? vk_eng_split_layout() : s_g.pipe_layout;")
+        buzz_upload_replace("vk_eng_variant(P, (u32)topology - 1u)"
+            "(P->vs && P->fs ? buzz_variant(P, (u32)topology - 1u, VK_NULL_HANDLE, VK_NULL_HANDLE) : VK_NULL_HANDLE)")
+        buzz_upload_replace("static void vk_eng_draw(" "static void buzz_record_draw(")
+        buzz_upload_replace("static void vk_eng_sc_color_target_write("
+            "#include \"vulkan_compile_draws.h\"\nstatic void vk_eng_sc_color_target_write(")
+    endif()
     file(CONFIGURE OUTPUT "${upload_output}" CONTENT "${upload_text}" @ONLY)
     get_target_property(upload_sources ps3recomp_runtime SOURCES)
     list(REMOVE_ITEM upload_sources "${upload_input}")

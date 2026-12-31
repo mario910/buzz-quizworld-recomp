@@ -709,5 +709,165 @@ Extract the complete BuzzPrepare ZIP before running it.</source>
             <source>Operation failed (%1).</source>
             <translation>Η λειτουργία απέτυχε (%1).</translation>
         </message>
+        <message>
+            <source>Create account</source>
+            <translation>Δημιουργία λογαριασμού</translation>
+        </message>
+        <message>
+            <source>Sign in</source>
+            <translation>Σύνδεση</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Πίσω</translation>
+        </message>
+        <message>
+            <source>Use your RPCN password, not your PlayStation password.</source>
+            <translation>Χρησιμοποίησε τον κωδικό του RPCN. Μην εισάγεις τον κωδικό του PlayStation.</translation>
+        </message>
+        <message>
+            <source>Check the ID, password, email or token.</source>
+            <translation>Έλεγξε το ID, τον κωδικό, το email ή το διακριτικό.</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Σύνδεση…</translation>
+        </message>
+        <message>
+            <source>Resend token</source>
+            <translation>Νέα αποστολή διακριτικού</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Άκυρο</translation>
+        </message>
+        <message>
+            <source>Remove friend</source>
+            <translation>Αφαίρεση φίλου</translation>
+        </message>
+        <message>
+            <source>Cancel request</source>
+            <translation>Ακύρωση αιτήματος</translation>
+        </message>
+        <message>
+            <source>Decline</source>
+            <translation>Απόρριψη</translation>
+        </message>
+        <message>
+            <source>Friends</source>
+            <translation>Φίλοι</translation>
+        </message>
+        <message>
+            <source>Connected to RPCN</source>
+            <translation>Συνδέθηκες στο RPCN</translation>
+        </message>
+        <message>
+            <source>Prepare the game to play online.</source>
+            <translation>Προετοίμασε το παιχνίδι για να παίξεις online.</translation>
+        </message>
+        <message>
+            <source>Could not save the account in the system keychain.</source>
+            <translation>Δεν ήταν δυνατή η αποθήκευση του λογαριασμού στην κλειδοθήκη του συστήματος.</translation>
+        </message>
+        <message>
+            <source>Request received</source>
+            <translation>Εισερχόμενο αίτημα</translation>
+        </message>
+        <message>
+            <source>Request sent</source>
+            <translation>Απεσταλμένο αίτημα</translation>
+        </message>
+        <message>
+            <source>Online</source>
+            <translation>Σε σύνδεση</translation>
+        </message>
+        <message>
+            <source>Offline</source>
+            <translation>Εκτός σύνδεσης</translation>
+        </message>
+        <message>
+            <source>Could not remove the saved account.</source>
+            <translation>Δεν ήταν δυνατή η αφαίρεση του αποθηκευμένου λογαριασμού.</translation>
+        </message>
+        <message>
+            <source>Keep this window open while playing.</source>
+            <translation>Κράτησε ανοιχτό το παράθυρο όσο παίζεις.</translation>
+        </message>
+        <message>
+            <source>Check the RPCN ID and friend requests.</source>
+            <translation>Έλεγξε το RPCN ID και τα αιτήματα φιλίας.</translation>
+        </message>
+        <message>
+            <source>Check your email for the token.</source>
+            <translation>Αναζήτησε το διακριτικό στο email σου.</translation>
+        </message>
+        <message>
+            <source>Signed out</source>
+            <translation>Αποσυνδέθηκες</translation>
+        </message>
+        <message>
+            <source>Already signed in. Close the other session.</source>
+            <translation>Έχεις ήδη συνδεθεί. Κλείσε την άλλη συνεδρία.</translation>
+        </message>
+        <message>
+            <source>Try again later.</source>
+            <translation>Δοκίμασε ξανά αργότερα.</translation>
+        </message>
+        <message>
+            <source>This ID or email is already in use.</source>
+            <translation>Αυτό το ID ή email χρησιμοποιείται ήδη.</translation>
+        </message>
+        <message>
+            <source>RPCN connection failed. Check your connection and try again.</source>
+            <translation>Η σύνδεση στο RPCN απέτυχε. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.</translation>
+        </message>
+        <message>
+            <source>Email</source>
+            <translation>Email</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Κωδικός</translation>
+        </message>
+        <message>
+            <source>Repeat password</source>
+            <translation>Επανάληψη κωδικού</translation>
+        </message>
+        <message>
+            <source>Email token</source>
+            <translation>Διακριτικό email</translation>
+        </message>
+        <message>
+            <source>Remember account on this device</source>
+            <translation>Απομνημόνευση λογαριασμού στη συσκευή</translation>
+        </message>
+        <message>
+            <source>Forget account</source>
+            <translation>Διαγραφή αποθηκευμένων στοιχείων</translation>
+        </message>
+        <message>
+            <source>Send request</source>
+            <translation>Αποστολή αιτήματος</translation>
+        </message>
+        <message>
+            <source>Status</source>
+            <translation>Κατάσταση</translation>
+        </message>
+        <message>
+            <source>Accept</source>
+            <translation>Αποδοχή</translation>
+        </message>
+        <message>
+            <source>Play online</source>
+            <translation>Παίξε online</translation>
+        </message>
+        <message>
+            <source>Sign out</source>
+            <translation>Αποσύνδεση</translation>
+        </message>
+        <message>
+            <source>The RPCN component is missing. Reinstall BuzzSetup.</source>
+            <translation>Λείπει το στοιχείο RPCN. Εγκατάστησε ξανά το BuzzSetup.</translation>
+        </message>
     </context>
 </TS>
