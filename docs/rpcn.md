@@ -1,5 +1,49 @@
 # Experimental RPCN client for Quiz World
 
+## Build and service configuration
+
+Public desktop packages, Android and the CLI-only preparer ship offline.
+The panel, F8 shortcut, sign-in, service worker, pack helper and DNS override
+are absent by default. A Debug configuration alone does not enable them.
+
+Use a fresh build directory for each configuration. To enable the desktop
+developer defaults, configure with
+`cmake -S preparation -B build-online -DBUZZ_ONLINE_DEVELOPER=ON`.
+BuzzSetup passes the four effective options to the game build. For a standalone
+port or host test build, supply the same options to its CMake configure step.
+
+| CMake option | Scope | Requires |
+| --- | --- | --- |
+| BUZZ_RPCN | RPCN accounts and friends in BuzzSetup | Desktop |
+| BUZZ_REVIVAL | In-game panel, guest session and service routing | BUZZ_RPCN |
+| BUZZ_ONLINE_CUSTOM_PACKS | Studio pack catalog and slot mapping | BUZZ_REVIVAL |
+| BUZZ_ONLINE_EXPERIMENTAL | Seeded sofa plans and previews | BUZZ_REVIVAL |
+
+All four default to OFF in a fresh public build and ON with developer defaults.
+Individual options can be overridden. CMake caches options across reconfiguration.
+
+Build the worker with `python tools/build_rpcn.py <launcher-bin-directory>`.
+For developer distributions only, pass `--rpcn` to the Windows or Linux
+package script, or to `tools/prepare_sources.py` when staging macOS sources.
+Keep the worker alongside the launcher and out of the native tool bundle.
+The public workflows never distribute the developer test build.
+
+Before launching, set `BUZZ_REVIVAL_IPV4` in the launcher's environment to
+the IPv4 address supplied by the service operator. No address is bundled.
+Missing or malformed configuration disables game integration. Standalone
+RPCN account operations use the standard RPCN endpoint and pinned certificate.
+To disable both integrations set `BUZZ_ONLINE_DISABLED=1` and restart the
+launcher and game. Unset the variable entirely to restore access.
+
+The RPCN account and transport code lives in `tools/rpcn*.py`. The provider
+boundary is `port/online_config.h` and the guest adapter in `port/rpcn_bridge.cpp`.
+Lobby state, invitations and pack selection live in the game layer under
+`port/rpcn_lobby.h`, `port/rpcn_social.h` and `port/frontend_policy.cpp`.
+
+This is a developer integration pending operator agreement and validation
+across networks, platforms and regional builds. The following instructions
+apply only to enabled builds with a configured endpoint.
+
 ## In-game RPCN panel
 
 Start the prepared desktop game with **Play Buzz!** in BuzzSetup.

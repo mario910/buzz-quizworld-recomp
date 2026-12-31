@@ -51,7 +51,6 @@ jobs:
           python tools/prepare_sources.py "$staging/build-files"
           python -m pip install -r tools/requirements-piper.txt
           python tools/build_piper.py "$staging/build-files/native-tools"
-          python tools/build_rpcn.py "$package/BuzzSetup.app/Contents/MacOS"
           tar -czf "$resources/build-files.tar.gz" -C "$staging" build-files
           cp "$staging/build-files/release-sources.json" "$resources/build-files-manifest.json"
           for app in BuzzSetup BuzzQuestionStudio; do
@@ -75,6 +74,8 @@ jobs:
           test ! -e "$package/build-files"
           test -f "$package/BuzzSetup.app/Contents/Resources/build-files.tar.gz"
           setup="$package/BuzzSetup.app/Contents"
+          test ! -e "$setup/MacOS/BuzzRpcnService"
+          python -c "from pathlib import Path; import sys; from tools.online_package import check_wizard; check_wizard(Path(sys.argv[1]), False)" "$setup/MacOS/BuzzSetup"
           icon=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIconFile' "$setup/Info.plist")
           test "$icon" = buzz-setup.icns
           sips -g format "$setup/Resources/$icon" | grep -F 'format: icns'

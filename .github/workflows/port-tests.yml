@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -69,6 +69,13 @@ jobs:
         run: cmake --build build-ci/tests --parallel 3
       - name: Test (no game files, firmware, controllers or desktop input)
         run: ctest --test-dir build-ci/tests --output-on-failure --timeout 60
+      - name: Test online features without live accounts
+        if: runner.os == 'Linux'
+        run: |
+          python -m unittest discover -s tests -p 'test_rpcn*.py'
+          cmake -S tests -B build-ci/online -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUZZ_ONLINE_DEVELOPER=ON
+          cmake --build build-ci/online --parallel 3
+          ctest --test-dir build-ci/online --output-on-failure --timeout 60
       - name: Fetch gameplay mods for integration tests
         if: runner.os == 'Linux'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

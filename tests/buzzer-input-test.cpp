@@ -5,10 +5,12 @@
 
 int main(){
     using namespace buzz_input;
+#ifdef BUZZ_REVIVAL
     guard_characters(0x81);
     assert(filter_characters(valid_mask)==(valid_mask & ~(bits(0,1)|bits(7,1))));
     guard_characters(0);
     assert(filter_characters(valid_mask)==valid_mask);
+#endif
     Router router(100);
     router.state(keyboard,bits(0,1),10);
     router.state(keyboard,0,11);

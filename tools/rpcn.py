@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 import threading
+import ipaddress
 import time
 from pathlib import Path
 
@@ -318,7 +319,31 @@ def standard_rematch(tls, name, peer, recent):
     return f"world/{world}" if world else "paired"
 
 
+# No background retries. Bound manual reconnect attempts in a running worker.
+_connect_lock = threading.Lock()
+_next_connection = 0.0
+
+
+def require_provider():
+    if "BUZZ_ONLINE_DISABLED" in os.environ:
+        raise ProtocolError("Online disabled")
+    try:
+        address = ipaddress.IPv4Address(os.environ.get("BUZZ_REVIVAL_IPV4", ""))
+        if not 0 < address.packed[0] < 224:
+            raise ValueError
+    except ValueError:
+        raise ProtocolError("Configure BUZZ_REVIVAL_IPV4 before online play") from None
+
+
 def connect():
+    global _next_connection
+    if "BUZZ_ONLINE_DISABLED" in os.environ:
+        raise ProtocolError("Online disabled")
+    with _connect_lock:
+        now = time.monotonic()
+        if now < _next_connection:
+            raise ProtocolError("Wait a moment before reconnecting")
+        _next_connection = now + 3
     # RPCN uses a self-signed certificate with subject CN=RPCN.
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(str(Path(__file__).with_name("rpcn-server.crt")))
@@ -477,6 +502,7 @@ def ticket(tls, number, request):
 
 
 def start_game(game, name, read_fd, write_fd, packs=()):
+    require_provider()
     env = os.environ.copy()
     for key in ("PSNR_SERVER", "PS3_NET_TRACE", "BUZZ_BOOT_TRACE"):
         env.pop(key, None)
@@ -549,7 +575,7 @@ def serve(tls, game, name, panel=None):
 
     with os.fdopen(replies, "wb", buffering=0) as output:
         try:
-            packs = rpcn_packs.inventory(game)
+            packs = rpcn_packs.inventory(game) if os.getenv("BUZZ_ONLINE_CUSTOM_PACKS") == "1" else []
             child = start_game(game, name, game_in, game_out, packs)
         finally:
             os.close(game_in)
@@ -708,13 +734,7 @@ def serve(tls, game, name, panel=None):
                         if generation.isdecimal():
                             reply = f"BQP/{generation}/failed".encode("ascii")
                             output.write(LENGTH.pack(len(reply)) + reply)
-                        print(
-                            "RPCN lobby cancelled.",
-                            str(error)
-                            if isinstance(error, (rpcn_packs.PackError, RoomError))
-                            else "Invalid pack check.",
-                            flush=True,
-                        )
+                        print("RPCN lobby cancelled.", type(error).__name__, flush=True)
                     continue
                 number += 1
                 reply = ticket(tls, number, request)
@@ -772,6 +792,7 @@ def main():
             raise ProtocolError("Select the rebuilt game beside its prepared runtime")
         if not sys.stdin.isatty():
             raise ProtocolError("Use an interactive terminal for local login")
+        require_provider()
         name = input("RPCN ID: ").strip()
         print("Experimental. Connect only with a dedicated RPCN account.")
         password = getpass.getpass("RPCN password (never PSN): ")
@@ -791,4 +812,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (ProtocolError, OSError, EOFError) as error:
-        sys.exit(str(error))
+        sys.exit("RPCN request failed. Check your settings and connection.")

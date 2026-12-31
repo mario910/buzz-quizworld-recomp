@@ -156,7 +156,9 @@ static LONG WINAPI buzz_crash_report(EXCEPTION_POINTERS* exception)
  * around is a Windows problem. */
 #include <timeapi.h>
 #include <io.h>
+#ifdef BUZZ_REVIVAL
 #include <share.h>
+#endif
 #include "windows_process_qos.h"
 #endif
 
@@ -1222,8 +1224,12 @@ static bool redirect_game_log(const std::filesystem::path& base) {
     const auto path = logs / "buzz-game.log";
 #ifdef _WIN32
     FILE* file = nullptr;
+#ifdef BUZZ_REVIVAL
     file = _wfsopen(path.c_str(), L"wb", _SH_DENYWR);
     if (!file)
+#else
+    if (_wfopen_s(&file, path.c_str(), L"wb") != 0)
+#endif
         return false;
     // Detached Windows processes can have FILE streams without CRT descriptors.
     FILE* unused = nullptr;
@@ -1498,7 +1504,7 @@ int main(int argc, char** argv)
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
     buzz_register_trophy_bridge();
 #endif
-#ifndef __ANDROID__
+#ifdef BUZZ_REVIVAL
     // Install title-specific DNS ahead of the generic host socket handlers.
     extern void buzz_rpcn_register_dns();
     buzz_rpcn_register_dns();
@@ -1507,7 +1513,7 @@ int main(int argc, char** argv)
     buzz_register_question_packs();
     ppu_fs_register();       /* cellFs over the game directory */
     lv2_init_syscalls();     /* the lv2 syscall table */
-#ifndef __ANDROID__
+#ifdef BUZZ_REVIVAL
     // LV2 has now initialized the guest allocator used for NP and DNS.
     extern bool buzz_rpcn_init();
     if (!buzz_rpcn_init()) return 1;

@@ -14,6 +14,12 @@ int main() {
     assert(requests.empty());
     assert(command("selected")==0);
     command("mode/pol/0");
+#ifndef BUZZ_ONLINE_CUSTOM_PACKS
+    assert(command("selected")==0);
+    command("peer/one");
+    assert(requests.empty());
+    return 0;
+#endif
     assert(command("selected")==1);
     command("peer/");
     command("peer/one");
@@ -54,6 +60,12 @@ int main() {
     command("peer/alice");
     receive(std::to_string(generation)+"/107");
     assert(command("rematch/bob")==2);
+#ifndef BUZZ_ONLINE_CUSTOM_PACKS
+    assert(command("selected")==0);
+    command("peer/one");
+    assert(requests.empty());
+    return 0;
+#endif
     assert(command("selected")==1);
     auto attempt=std::to_string(generation);
     assert(requests.back()==attempt+"/rematch/0/alice");
@@ -132,4 +144,13 @@ int main() {
     auto before=requests.size();
     assert(command("avatar")==1 && requests.size()==before);
     assert(command("slot/1/one")==107);
+    const auto old_session = std::to_string(generation);
+    rematch_peer="one";
+    world=123;
+    disconnected();
+    receive(old_session+"/107");
+    receive(old_session+"/world/123");
+    assert(state==failed && agreed.empty() && opponent.empty() && selection.empty());
+    assert(rematch_peer.empty() && !world && !hosting && !awaiting_pair);
+    assert(requests.size()==before);
 }

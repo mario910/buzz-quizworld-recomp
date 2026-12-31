@@ -56,7 +56,9 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #include <imgui.h>
 #include "narrator_control.h"
 #include "pc_mod_manager.h"
+#ifdef BUZZ_REVIVAL
 #include "rpcn_panel.h"
+#endif
 #include "round_caption.h"
 #include "mod_catalog.h"
 #include "round_caption_mesh.h"
@@ -163,7 +165,9 @@ uint64_t menu_ticks(){
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+#ifdef BUZZ_REVIVAL
 buzz_social::Panel social;
+#endif
 ImGuiStyle base_style; // menu style at scale 1
 float ui_scale=0;
 ImGuiContext* context=nullptr;
@@ -205,7 +209,11 @@ bool binding_pad(){return binding_target==0;}
 unsigned binding_keyboard(){return unsigned(binding_target-1);}
 
 #ifdef __APPLE__
+#ifdef BUZZ_REVIVAL
 enum class MacEventKind { key, text, pointer, focus_lost };
+#else
+enum class MacEventKind { key, pointer, focus_lost };
+#endif
 struct MacEvent {
     MacEventKind kind;
     unsigned key = 0;
@@ -301,7 +309,9 @@ void navigate(buzz_pc::MenuAction action) {
     const bool before=menu.open();menu.navigate(action);
     if(menu.open()&&!before)opened();
     if(before&&!menu.open()) {
+#ifdef BUZZ_REVIVAL
         social.close();
+#endif
         if(context){ImGui::GetIO().ClearInputKeys();ImGui::GetIO().ClearInputMouse();ImGui::GetIO().ClearEventsQueue();}
         fprintf(stderr,"[pc-menu] closed\n");
         pause_events(false);
@@ -365,14 +375,17 @@ void toggle_studio_effect(buzz::StudioEffect effect) {
     apply_live();
 }
 void mod_action(int row);
+#ifdef BUZZ_REVIVAL
 void toggle_social(){
     if(!buzz_social::available || binding_button>=0)return;
     if(social.visible){social.close();navigate(buzz_pc::MenuAction::toggle);return;}
     if(!menu.open())navigate(buzz_pc::MenuAction::toggle);
     social.open();
 }
+#endif
 void act(buzz_pc::MenuAction action) {
     using buzz_pc::MenuAction;using buzz_pc::MenuPage;
+#ifdef BUZZ_REVIVAL
     if(social.visible){
         if(action==MenuAction::back||action==MenuAction::toggle){social.close();return;}
         if(context){
@@ -383,6 +396,7 @@ void act(buzz_pc::MenuAction action) {
         return;
     }
     if(action==MenuAction::up && menu.tabs_focused() && buzz_social::available){toggle_social();return;}
+#endif
     if(action==MenuAction::toggle||action==MenuAction::back||action==MenuAction::up||action==MenuAction::down){navigate(action);return;}
     if(!menu.open()||binding_button>=0)return;
     if(menu.tabs_focused()){navigate(action);return;}
@@ -414,10 +428,15 @@ void act(buzz_pc::MenuAction action) {
 #ifdef __ANDROID__
             buzz_android_ui::restart_game();return;
 #else
+#ifdef BUZZ_REVIVAL
             // A new game needs new private pipes. Let the original parent
             // reopen it after this process has released the runtime lock.
             std::string restart="BQS/restart";
             if(!(buzz_social::available ? buzz_social::submit(restart) : buzz_pc_spawn_restart())){status=note(buzz_pc::modStrings().saved)+strings().restart+" (!)";return;}
+#else
+            // The new copy waits for this one to exit before it starts.
+            if(!buzz_pc_spawn_restart()){status=note(buzz_pc::modStrings().saved)+strings().restart+" (!)";return;}
+#endif
 #endif
         }
 #ifdef _WIN32
@@ -512,10 +531,14 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==row_texture_replace){preferences.texture_replace=!preferences.texture_replace;apply_live();}
         else if(setting==row_texture_dump){preferences.texture_dump=!preferences.texture_dump;apply_live();}
         else if(setting==row_texture_auto){preferences.texture_auto_upscale=!preferences.texture_auto_upscale;apply_live();}
+#ifdef BUZZ_REVIVAL
         else if(setting==row_offline){
             if(buzz_social::available){if(accept)toggle_social();}
             else{preferences.offline=!preferences.offline;apply_live();}
         }
+#else
+        else if(setting==row_offline){preferences.offline=!preferences.offline;apply_live();}
+#endif
 #ifdef __ANDROID__
         else if(setting==row_gpu_driver) {
             refresh_android(true);
@@ -557,11 +580,13 @@ void act(buzz_pc::MenuAction action) {
 // Key values are the portable saved binding codes (Win32 VK numbers).
 void key_down(unsigned key,bool repeated){
     using buzz_pc::MenuAction;
+#ifdef BUZZ_REVIVAL
     if(key==119 && buzz_social::available){if(!repeated)toggle_social();return;}
     if(social.visible){
         if(key==27 && !repeated)social.close();
         return;
     }
+#endif
     if(key==27){if(!repeated)navigate(MenuAction::toggle);return;}
     if(binding_button>=0){
         if(!repeated&&!binding_pad()&&key>0&&key<=255)
@@ -589,6 +614,7 @@ void process_mac_events(const ps3_host_overlay_frame& frame) {
     for (const auto& event : events) {
         if (event.kind == MacEventKind::key) {
             key_down(event.key,event.down_or_repeat);
+#ifdef BUZZ_REVIVAL
             if(context && social.visible){
                 auto k=event.key==8?ImGuiKey_Backspace:event.key==9?ImGuiKey_Tab:event.key==13?ImGuiKey_Enter:
                     event.key==37?ImGuiKey_LeftArrow:event.key==38?ImGuiKey_UpArrow:event.key==39?ImGuiKey_RightArrow:
@@ -597,6 +623,7 @@ void process_mac_events(const ps3_host_overlay_frame& frame) {
             }
         } else if (event.kind==MacEventKind::text){
             if(context && social.visible)ImGui::GetIO().AddInputCharacterUTF16(ImWchar16(event.key));
+#endif
         } else if (context && event.kind == MacEventKind::focus_lost) {
             ImGui::GetIO().AddFocusEvent(false);
         } else if (context && menu.open()) {
@@ -612,7 +639,11 @@ int message(void* handle,unsigned msg,uintptr_t wp,intptr_t lp) {
 #ifdef _WIN32
     buzz_hid_host_message(handle,msg,wp,lp);
     if(!menu_ui_enabled||failed)return 0;
+#ifdef BUZZ_REVIVAL
     if(msg==WM_KEYDOWN&&(wp==VK_ESCAPE || (wp==VK_F8 && buzz_social::available))){key_down(unsigned(wp),lp&(1ll<<30));return 1;}
+#else
+    if(msg==WM_KEYDOWN&&wp==VK_ESCAPE){key_down(unsigned(wp),lp&(1ll<<30));return 1;}
+#endif
     if(!menu.open())return 0;
     if(msg==WM_KILLFOCUS){pad_navigation.reset();if(context)ImGui::GetIO().ClearInputKeys();}
     if(context)ImGui_ImplWin32_WndProcHandler(static_cast<HWND>(handle),msg,WPARAM(wp),LPARAM(lp));
@@ -622,10 +653,16 @@ int message(void* handle,unsigned msg,uintptr_t wp,intptr_t lp) {
     (void)handle;(void)msg;(void)wp;
     const auto& event=*reinterpret_cast<const SDL_Event*>(lp);
     if(!menu_ui_enabled||failed)return 0;
+#ifdef BUZZ_REVIVAL
     if(event.type==SDL_KEYDOWN&&(event.key.keysym.sym==SDLK_ESCAPE || (event.key.keysym.sym==SDLK_F8 && buzz_social::available))){key_down(event.key.keysym.sym==SDLK_F8?119:27,event.key.repeat);return 1;}
+#else
+    if(event.type==SDL_KEYDOWN&&event.key.keysym.sym==SDLK_ESCAPE){key_down(27,event.key.repeat);return 1;}
+#endif
     if(!menu.open())return 0;
     if(platform_events)ImGui_ImplSDL2_ProcessEvent(&event);
+#ifdef BUZZ_REVIVAL
     if(social.visible && event.type==SDL_TEXTINPUT)return 1;
+#endif
     if(event.type==SDL_KEYDOWN)key_down(buzz_sdl_key_code(event.key.keysym.sym),event.key.repeat);
     return event.type==SDL_KEYDOWN||event.type==SDL_KEYUP;
 #endif
@@ -740,14 +777,21 @@ void phone_control(buzz_phone::MenuCommand cmd){
         navigate(MenuAction::toggle);return;
     }
     if(cmd==C::back){act(MenuAction::back);return;}
+#ifdef BUZZ_REVIVAL
     // A LAN player can navigate settings, but cannot operate the account
     // panel, launch external tools, or confirm exit/restart on the PC.
     if(social.visible || binding_button>=0)return;
     if(cmd==C::up && menu.tabs_focused())return;
+#else
+    // A LAN player cannot launch external tools or confirm exit/restart.
+    if(binding_button>=0)return;
+#endif
     if(cmd==C::accept && !menu.tabs_focused()){
         if(menu.page()==MenuPage::quit_confirm && menu.selection()!=0)return;
         if(menu.page()==MenuPage::mods && menu.selection()<menu.option_rows())return;
+#ifdef BUZZ_REVIVAL
         if(menu.page()==MenuPage::settings && menu.setting_row(menu.selection())==row_offline && buzz_social::available)return;
+#endif
     }
     switch(cmd){
         case C::up:act(MenuAction::up);break;
@@ -895,7 +939,9 @@ std::string row_label(int row) {
             case row_texture_dump:return note(t.dump)+flag(preferences.texture_dump)+" *";
             case row_texture_auto:return note(t.scale)+flag(preferences.texture_auto_upscale)+" *";
             case row_offline:
+#ifdef BUZZ_REVIVAL
                 if(buzz_social::available)return std::string("RPCN     /     ")+social.t(social.account.empty()?0:10)+"     [F8]";
+#endif
                 return note(t.offline)+flag(preferences.offline)+" *";
 #ifdef __ANDROID__
             case row_gpu_driver:return note(t.driver)+gpu_label(gpu_drivers.selected)+(gpu_drivers.selected!=gpu_drivers.active?" *":"");
@@ -1376,7 +1422,9 @@ void draw_menu() {
     const auto& t=strings();
     auto& io=ImGui::GetIO();auto size=io.DisplaySize;
     const float ui=menu_scale(size.y);
+#ifdef BUZZ_REVIVAL
     if(social.visible){social.draw(ui);return;}
+#endif
     ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0,0),size,IM_COL32(4,5,20,200));
     // A phone gets the whole screen: the centred PC panel would waste a
     // third of a small display and shrink every touch target with it.
@@ -1394,10 +1442,12 @@ void draw_menu() {
     ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+(header-ImGui::GetFontSize())*.5f));
     const bool modsPage=menu.page()==buzz_pc::MenuPage::mods;
     ImGui::Text("BUZZ!  /  %s",modsPage?tr.mods:menu.page()==buzz_pc::MenuPage::trophies?tr.trophies:t.settings);
+#ifdef BUZZ_REVIVAL
     if(buzz_social::available){
         ImGui::SetCursorScreenPos({p.x+available.x-183*ui,p.y+(header-42*ui)*.5f});
         if(ImGui::Button("RPCN   /   F8",{168*ui,42*ui}))toggle_social();
     }
+#endif
     menu.set_mod_rows(mod_row_count());
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+header+14*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
@@ -1822,6 +1872,7 @@ void draw(const ps3_host_overlay_frame* frame) {
     if(menu.open() && menu.tab()==buzz_pc::MenuTab::general &&
        menu.page()==buzz_pc::MenuPage::settings && narrator.phase==buzz_narrator::Control::consent)
         menu.show(buzz_pc::MenuPage::narrator_confirm);
+#ifdef BUZZ_REVIVAL
     social.update(menu_ticks(),buzz_pc::modStrings().code);
     if(buzz_social::prompt==buzz_social::Requested){
         buzz_social::prompt=buzz_social::Showing;
@@ -1831,6 +1882,7 @@ void draw(const ps3_host_overlay_frame* frame) {
         buzz_social::prompt=buzz_social::Idle;
         if(menu.open())navigate(buzz_pc::MenuAction::toggle);
     }
+#endif
     phone_control(buzz_phone::host().take_menu_command());
     test_actions();controller();startup_tick();
     const bool show_performance=buzz_pc_performance_overlay_enabled();
@@ -1855,18 +1907,27 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     constexpr bool show_trophy=false;
 #endif
+#ifdef BUZZ_REVIVAL
     if(!loading&&startup_url.empty()&&menu_ticks()>=social.until&&!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!scene)return;
     if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;buzz_input::startup_card.visible=false;buzz_social::overlayReady=false;buzz_social::prompt=buzz_social::Idle;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+#else
+    if(!loading&&startup_url.empty()&&!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!scene)return;
+    if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;buzz_input::startup_card.visible=false;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+#endif
     if(!startup_url.empty()&&!startup_paused){
         pause_events(true);
         startup_paused=true;
     }
     const auto draw_widgets=[&]{
+#ifdef BUZZ_REVIVAL
         auto& io=ImGui::GetIO();
         if(social.visible)io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
         else io.ConfigFlags&=~ImGuiConfigFlags_NavEnableKeyboard;
+#endif
         ImGui::NewFrame();
+#ifdef BUZZ_REVIVAL
         social.notification(menu_ticks());
+#endif
         buzz_caption::draw(caption);
         buzz_scene::draw(scene);
         if(!startup_url.empty())draw_phone_card(startup_url);
@@ -1910,11 +1971,15 @@ void draw(const ps3_host_overlay_frame* frame) {
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(),commands);
 #elif defined(__APPLE__)
     buzz_mac_overlay_render(*frame, [](const ps3_host_overlay_frame& metal) {
+#ifdef BUZZ_REVIVAL
         if(social.visible)ImGui::GetIO().ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
         else ImGui::GetIO().ConfigFlags&=~ImGuiConfigFlags_NavEnableKeyboard;
+#endif
         if(!startup_url.empty())draw_phone_card(startup_url);
         else if(menu.open())draw_menu();
+#ifdef BUZZ_REVIVAL
         social.notification(menu_ticks());
+#endif
         if(button_hints_visible())draw_button_hints(metal);
         if(buzz_pc_performance_overlay_enabled())draw_performance(metal);
     });
@@ -1932,10 +1997,12 @@ void shutdown() {
 bool buzz_mac_overlay_visible() {
     return mac_menu_visible.load(std::memory_order_relaxed);
 }
+#ifdef BUZZ_REVIVAL
 void buzz_mac_overlay_text(unsigned unit){
     std::lock_guard lock(mac_input_mutex);
     mac_input.push_back({MacEventKind::text,unit});
 }
+#endif
 void buzz_mac_overlay_key(unsigned key, bool repeat) {
     std::lock_guard lock(mac_input_mutex);
     mac_input.push_back({MacEventKind::key,key,repeat});
@@ -1978,7 +2045,9 @@ void buzz_pc_overlay_register(){
         }
     }
     buzz_phone::menu_available=menu_ui_enabled;
+#ifdef BUZZ_REVIVAL
     buzz_social::overlayReady=menu_ui_enabled;
+#endif
     ps3_host_set_overlay(&hooks);
     buzz_input_enable_menu(menu_ui_enabled);
 }

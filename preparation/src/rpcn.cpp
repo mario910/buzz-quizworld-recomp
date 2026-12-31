@@ -1,8 +1,10 @@
+#include "../../port/online_config.h"
 #include "rpcn_account.h"
 #include "windows_child_process.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QDialog>
+#include <QTimer>
 #include <QDir>
 #include <QFormLayout>
 #include <QJsonArray>
@@ -157,7 +159,7 @@ class Online final : public QDialog {
             title.setWordWrap(true);
             social.show();
             social.setEnabled(true);
-            status.setText(play->isEnabled() ? T("Connected to RPCN")
+            status.setText((!buzz_revival::endpoint() || play->isEnabled()) ? T("Connected to RPCN")
                                              : T("Prepare the game to play online."));
             if (!pending.isEmpty()) {
                 if (pending == saved || rpcnAccount::access(rpcnAccount::Save, pending))
@@ -235,7 +237,11 @@ class Online final : public QDialog {
             read();
         running = waiting = false;
         pending.clear();
-        login.setEnabled(true);
+        // The launcher starts a fresh worker for each login. Keep the same
+        // cooldown as the long-lived in-game worker across failed attempts.
+        QTimer::singleShot(3000, this, [this] {
+            if (worker.state() == QProcess::NotRunning) login.setEnabled(true);
+        });
         list.clear();
         target.clear();
         form(false);
@@ -331,7 +337,8 @@ class Online final : public QDialog {
         });
         connect(&list, &QTreeWidget::currentItemChanged, this, [this] { selection(); });
         play = button(*page, T("Play online"), [this] { command("play"); }, true);
-        play->setEnabled(!game.isEmpty() && QFileInfo(game).isExecutable() &&
+        play->setVisible(buzz_revival::endpoint().has_value());
+        play->setEnabled(buzz_revival::endpoint() && !game.isEmpty() && QFileInfo(game).isExecutable() &&
                          QFileInfo(QFileInfo(game).dir().filePath("runtime/EBOOT.elf")).isFile());
         button(*page, T("Sign out"), [this] { command("logout"); });
         configureWindowsChild(worker);

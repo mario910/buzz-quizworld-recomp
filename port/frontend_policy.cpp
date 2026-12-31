@@ -1,9 +1,12 @@
 // Game-specific frontend policy applied to the original scripts at runtime.
 #include "ppu_recomp.h"
 #include "frontend_policy.h"
+#ifdef BUZZ_REVIVAL
+#include "online_config.h"
 #include "rpcn_lobby.h"
 #include "rpcn_social.h"
 #include "buzzer_input.h"
+#endif
 #include "studio_graphics.h"
 
 #include "mod_catalog.h"
@@ -28,8 +31,10 @@ void buzz_round_voice(unsigned, const std::string&, const std::string&);
 #endif
 
 extern "C" {
+#ifdef BUZZ_REVIVAL
 int ppu_guest_call_ct_checked(uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t,
                               uint64_t, uint64_t, uint64_t, uint64_t, uint64_t*);
+#endif
 void ppu_register_function(uint64_t,void(*)(ppu_context*));
 extern vm_stack_alloc g_vm_stack_alloc;
 extern PPU_THREAD_LOCAL ppu_context* g_active_ctx;
@@ -76,6 +81,7 @@ tester.buzzPortExitHintInstalled = true
 )lua";
 
 // Adapted from eftsev/BuzzQWMods (MIT, see THIRD_PARTY_NOTICES.md).
+#ifdef BUZZ_REVIVAL
 // Build a separate design after the stock designs, before GameSetup. The
 // guest uses float32, so keep every intermediate integer below 2^24.
 // Every participant supplies the same code. Never consume the game's RNG.
@@ -657,11 +663,19 @@ end -- installed packs
 end
 )lua";
 
+static const char* pack_slots() {
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+    return getenv("BUZZ_PACK_SLOTS");
+#else
+    return nullptr;
+#endif
+}
+
 static std::string paired_script() {
     const char* me = getenv("PS3_NP_ONLINE_ID");
-    const char* ids = getenv("BUZZ_PACK_SLOTS");
+    const char* ids = pack_slots();
     if(!ids)ids="";
-    if (!getenv("BUZZ_RPCN_PIPE") || !me || strlen(me)<3 || strlen(me)>16 ||
+    if (!buzz_revival::attached() || !me || strlen(me)<3 || strlen(me)>16 ||
         strspn(me,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=strlen(me) ||
         strlen(ids)>4096) return {};
     std::string packs;
@@ -681,6 +695,7 @@ static std::string paired_script() {
         (buzz_social::available?"true":"false")+",me=string.lower('"+me+"'),packs={"+packs+"}}\n"+paired_policy;
 }
 
+#endif
 constexpr char rounds_policy[]=R"lua(
 if type(BuzzRoundFix) == 'table' then return BuzzRoundFix.install() end
 local M = {}
@@ -808,6 +823,9 @@ local function installPackGamePlan()
     M.launch = function(context, params, flag)
         local game = ""
         local name = type(params) == 'table' and params[2]
+)lua"
+#ifdef BUZZ_REVIVAL
+R"lua(
         local sofa = name == 'NetworkGame' and params[1] == 'GAMEPLAN_SOFA_SOFA'
         local preview = name == 'ChannelHopperGame4p' and params[1] == 'GAMEPLAN_STANDARD_4P'
         if (sofa or preview) and bridge(preview and '@buzz/preview' or '@buzz/online') == 1 then
@@ -822,6 +840,9 @@ local function installPackGamePlan()
             copy[1]='GAMEPLAN_BUZZ_PACK_SOFA'
             params=copy
         end
+)lua"
+#endif
+R"lua(
         local first, last, number
         if type(name) == 'string' then first, last, number = string.find(name, '^p(%d+)PackGame') end
         if number and tonumber(number) >= 101 then
@@ -852,6 +873,9 @@ local function installPackGamePlan()
     callbacks.SetGameLaunch = M.launch
 end
 
+)lua"
+#ifdef BUZZ_REVIVAL
+R"lua(
 -- Launching with RPCN still permits couch play. Keep two-player local
 -- designs available without changing the stock network round registry.
 local function installLocalPlans()
@@ -867,15 +891,28 @@ local function installLocalPlans()
     CreateGamePlanDesign=M.createPlan
 end
 
+)lua"
+#endif
+R"lua(
 local function installRoundTypes()
     local addRoundType = AddRoundType
     if type(addRoundType) ~= 'function' or addRoundType == M.addRoundType then return end
     M.addRoundType = function(a1, roundName, a3, a4, a5, questionPlan, a7, a8, a9, a10,
                               a11, a12, a13, a14, a15, minPlayers, textFlag, a18, a19, a20, ...)
+)lua"
+#ifdef BUZZ_REVIVAL
+R"lua(
         -- A stock peer drops BetIt below three contestants. Lowering its
         -- minimum here makes the peers disagree on the penultimate round.
         if type(minPlayers)=='number' and minPlayers>2 and
            (lower(roundName)~='betit' or bridge('@buzz/rpcn')~=1) then minPlayers=2 end
+)lua"
+#else
+R"lua(
+        if type(minPlayers) == 'number' and minPlayers > 2 then minPlayers = 2 end
+)lua"
+#endif
+R"lua(
         if textOnly[lower(roundName)] and textFlag == 1 then textFlag = 0 end
         return addRoundType(a1, roundName, a3, a4, a5, questionPlan, a7, a8, a9, a10,
                             a11, a12, a13, a14, a15, minPlayers, textFlag, a18, a19, a20, ...)
@@ -981,6 +1018,9 @@ local function installAnswerBars()
     bars.buzzRoundFixHooked = true
 end
 
+)lua"
+#ifdef BUZZ_REVIVAL
+R"lua(
 -- The retail client resolves duplicate characters independently on each
 -- console. Reopen only the conflicting seat before the final profile sync.
 local function installCharacterNotice()
@@ -1056,12 +1096,27 @@ local function installCharacterNotice()
     cs.HasLobbyCountdownStarted=M.checkAvatar
 end
 
+)lua"
+#endif
+R"lua(
 function M.install()
+)lua"
+#ifdef BUZZ_REVIVAL
+R"lua(
     installCharacterNotice()
+)lua"
+#endif
+R"lua(
     installPackSelector()
     installPackGamePlan()
     installRoundTypes()
+)lua"
+#ifdef BUZZ_REVIVAL
+R"lua(
     installLocalPlans()
+)lua"
+#endif
+R"lua(
     installQuestionPlans()
     installAnswerBars()
 end
@@ -1317,9 +1372,12 @@ void load_hook(const std::string& id, const char* file, std::vector<LuaChunk>& h
     hooks.push_back({nullptr,length,id.c_str(),ptr});
 }
 LuaChunk registration{register_plan_policy, sizeof(register_plan_policy)-1, "@buzz-port/registration"};
+#ifdef BUZZ_REVIVAL
 LuaChunk sofa{sofa_policy, sizeof(sofa_policy)-1, "@buzz-port/sofa"};
+#endif
 LuaChunk rounds{rounds_policy, sizeof(rounds_policy)-1, "@buzz-port/rounds"};
 LuaChunk questions{questions_policy, sizeof(questions_policy)-1, "@buzz-port/questions"};
+#ifdef BUZZ_REVIVAL
 // An absent account at boot permanently disables online menus in Quiz World.
 // Keep the account-capable path. Only replace the console sign-in prompt,
 // returning the game's "continue offline" choice until RPCN is connected.
@@ -1370,6 +1428,7 @@ end
 )lua";
 LuaChunk social_menu{social_menu_policy,sizeof(social_menu_policy)-1,"@buzz-port/rpcn-menu"};
 LuaChunk social_boot{social_policy,sizeof(social_policy)-1,"@buzz-port/rpcn-sign-in"};
+#endif
 LuaChunk store{store_policy, sizeof(store_policy)-1, "@buzz-port/hide-psn-store"};
 LuaChunk buzzer_test{buzzer_test_policy, sizeof(buzzer_test_policy)-1, "@buzz-port/buzzer-test-exit"};
 
@@ -1394,8 +1453,10 @@ std::mutex plan_mutex;
 std::map<std::string, RoundOptions> plans;
 std::string active_game;
 bool trace_rounds = false;
+#ifdef BUZZ_REVIVAL
 int sofa_seed = 0;
 bool sofa_ready = false, sofa_preview = false, sofa_four = false;
+#endif
 // Shared across the frontend, round and results Lua VMs. Only pack
 // membership survives a new game. No Lua string or guest pointer escapes.
 std::map<std::string, unsigned> asked;
@@ -1414,6 +1475,7 @@ void result(uint32_t slot, float value) {
     vm_write32(slot, bits);
     vm_write32(slot+4, 3);
 }
+#ifdef BUZZ_REVIVAL
 // The 1.02 Unity adapter sends the current Medius world in the original
 // rematch notification. Reuse that same world via the paired RPCN channel.
 bool rematch_supported() {
@@ -1546,9 +1608,11 @@ unsigned rematch_route(bool start) {
     return 1;
 }
 
+#endif
 BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t top) {
     using Target = BuzzFrontendInclude;
     std::lock_guard lock(plan_mutex);
+#ifdef BUZZ_REVIVAL
     if(msg=="rematch-reset"){
         rematch_route(false);
         result(base,0);
@@ -1602,8 +1666,8 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         return Target::one_result;
     }
     if(msg=="rpcn" || msg=="packdesign"){
-        result(base,getenv("BUZZ_RPCN_PIPE") && (!buzz_social::available || !buzz_social::player().empty()) &&
-                    (msg=="rpcn" || getenv("BUZZ_PACK_SLOTS")));
+        result(base,buzz_revival::attached() && (!buzz_social::available || !buzz_social::player().empty()) &&
+                    (msg=="rpcn" || pack_slots()));
         return Target::one_result;
     }
     if (msg == "sofa" || msg == "sofa4" || msg == "online" || msg == "preview") {
@@ -1616,6 +1680,7 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         fprintf(stderr, "[rounds] Sofa seed %d: %s\n", sofa_seed, msg.c_str()+10);
         return Target::consumed;
     }
+#endif
     if (msg == "narrator") {
         result(base, buzz_narrator::enabled() ? 1 : 0);
         return Target::one_result;
@@ -1666,7 +1731,9 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         buzz::studio_players.store(0);
         asked.clear();
     } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {
+#ifdef BUZZ_REVIVAL
         buzz_social::activity("match");
+#endif
         const auto it = plans.find(active_game + "/" + msg.substr(6));
         if (trace_rounds)
             fprintf(stderr, "[rounds] %s %s flags=%g count=%g\n", active_game.c_str(), msg.c_str(),
@@ -1981,6 +2048,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     char name[128]{};
     for(unsigned i=0;i<sizeof(name)-1;++i){const auto c=char(vm_read8(string+16+i));
         if(!c)break;name[i]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c;}
+#ifdef BUZZ_REVIVAL
     // Script names are case insensitive, but displayed titles and RPCN
     // names in the social callbacks must retain their original spelling.
     if(!strncmp(name,"@buzz/party/pack/",17) || !strncmp(name,"@buzz/party/in/",15)){
@@ -1988,6 +2056,7 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         if(first==17)while(name[first] && name[first]!='/')++first;
         for(unsigned i=first;i<sizeof(name)-1 && name[i];++i)name[i]=char(vm_read8(string+16+i));
     }
+#endif
 #if defined(BUZZ_EXPERIMENTAL_VULKAN) && !defined(__ANDROID__)
     if(!strcmp(name,"navislidermenu/menu_instance")) buzz::studio_menu_requested.store(true);
 #endif
@@ -2043,8 +2112,12 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
     };
     // Both LocaleMenu and FrontEnd1 include this after defining their
     // callbacks, before entering the flag selector or buzzer sequence.
+#ifdef BUZZ_REVIVAL
     if(buzz_social::available && matches("menu_onlinesupport"))return Target::social;
     if((buzz_social::available || !frontend_hooks.empty()) && matches("initnetworkconnection"))return Target::frontend;
+#else
+    if(!frontend_hooks.empty() && matches("initnetworkconnection"))return Target::frontend;
+#endif
     if(!gameplay_hooks.empty()){
         if(matches("quizsupportcode_piefight") || matches("piefightround") || matches("piefightroundstart"))
             return Target::pie;
@@ -2059,13 +2132,15 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
             return Target::round_support;
     }
     if(!frontend_hooks.empty() && matches("menubranch_home"))return Target::home;
-    if(getenv("BUZZ_RPCN_PIPE") && matches("contestantsetup")){
+#ifdef BUZZ_REVIVAL
+    if(buzz_revival::attached() && matches("contestantsetup")){
         buzz_social::activity("lobby");
         return Target::rounds;
     }
 
-    if(getenv("BUZZ_RPCN_PIPE") && (matches("menubranch_online") || matches("menueog_root") || matches("splashscreen_eog") || matches("playersummary")))return Target::rounds;
-    if((sofa_seed || getenv("BUZZ_PACK_SLOTS")) && matches("gameplans"))return Target::sofa;
+    if(buzz_revival::attached() && (matches("menubranch_online") || matches("menueog_root") || matches("splashscreen_eog") || matches("playersummary")))return Target::rounds;
+    if((sofa_seed || pack_slots()) && matches("gameplans"))return Target::sofa;
+#endif
     if(matches("menu_callbacks"))return Target::menu;
     if(matches("roundthemenames") || matches("answerbarsupport") || matches("menubranch_home"))return Target::rounds;
     if(matches("quizsupportcode_rounds") || matches("quizsupportcode_startend"))return Target::questions;
@@ -2097,10 +2172,14 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
     };
     switch(target){
     case Target::round_packages: run_policy(original,L,round_packages); break;
+#ifdef BUZZ_REVIVAL
     case Target::social: run_policy(original,L,social_menu);break;
     case Target::frontend:
         if(buzz_social::available)run_policy(original,L,social_boot);
         frontend(early); break;
+#else
+    case Target::frontend: frontend(early); break;
+#endif
     case Target::round_support:
     case Target::pie:
     case Target::eliminator:
@@ -2119,7 +2198,9 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
         for(const auto& hook:menu_hooks)run_policy(original,L,hook);
         frontend(menu_ready);
         break;
+#ifdef BUZZ_REVIVAL
     case Target::sofa: run_policy(original,L,sofa); break;
+#endif
     case Target::rounds: run_policy(original,L,rounds); break;
     case Target::questions: run_policy(original,L,questions); break;
     case Target::buzzer_test: run_policy(original,L,buzzer_test); break;
@@ -2132,9 +2213,12 @@ void buzz_frontend_apply_policy(ppu_context* original,uint32_t L,BuzzFrontendInc
 }
 void buzz_register_frontend_policy(){
     {std::lock_guard<std::mutex> lock(route_mutex);round_routes.clear();round_mounts.clear();active_round_pack=0;}
+#ifdef BUZZ_REVIVAL
     sofa_ready = false;
     sofa_seed = 0;
-    if (const char* value = getenv("BUZZ_SOFA_SEED")) {
+#ifdef BUZZ_ONLINE_EXPERIMENTAL
+    const bool experimental = buzz_revival::attached();
+    if (const char* value = experimental ? getenv("BUZZ_SOFA_SEED") : nullptr) {
         const auto end = value + strlen(value);
         auto parsed = std::from_chars(value, end, sofa_seed);
         if (parsed.ec != std::errc{} || parsed.ptr != end || sofa_seed < 1 || sofa_seed > 65520) {
@@ -2142,8 +2226,10 @@ void buzz_register_frontend_policy(){
             fprintf(stderr, "[rounds] BUZZ_SOFA_SEED must be 1..65520. Using stock plans.\n");
         }
     }
-    sofa_preview = getenv("BUZZ_SOFA_PREVIEW") && option("BUZZ_SOFA_PREVIEW");
-    sofa_four = getenv("BUZZ_SOFA_FOUR") && option("BUZZ_SOFA_FOUR");
+    sofa_preview = experimental && getenv("BUZZ_SOFA_PREVIEW") && option("BUZZ_SOFA_PREVIEW");
+    sofa_four = experimental && getenv("BUZZ_SOFA_FOUR") && option("BUZZ_SOFA_FOUR");
+#endif
+#endif
     trace_rounds = getenv("BUZZ_TRACE_ROUNDS") && option("BUZZ_TRACE_ROUNDS");
     offline=option("BUZZ_OFFLINE");hide_store=option("BUZZ_HIDE_PSN_STORE");
     script_memory=0;
@@ -2157,10 +2243,14 @@ void buzz_register_frontend_policy(){
         fprintf(stderr,"[frontend] unsupported title bindings; policy disabled\n");offline=hide_store=false;return;
     }
     if(offline)ppu_register_function(0x12b760,no_np_account);
+#ifdef BUZZ_REVIVAL
     static std::string routing, configured;
     const auto pair = paired_script();
     configured=pair+rounds_policy;
     rounds={configured.c_str(),uint32_t(configured.size()),"@buzz-port/rounds"};
+#else
+    static std::string routing;
+#endif
     routing="BuzzRouteTypes={";
     unsigned count=0;
     for(const auto& id:buzz_mods::order){
@@ -2169,10 +2259,16 @@ void buzz_register_frontend_policy(){
             if(++count<=64)routing+="'"+type+"',";
     }
     routing+="}\n";
+#ifdef BUZZ_REVIVAL
     routing+=pair;
+#endif
     routing+=round_packages_policy;
     round_packages={routing.c_str(),uint32_t(routing.size()),"@buzz-port/round-packages"};
+#ifdef BUZZ_REVIVAL
     const auto policies = {&social_menu, &social_boot, &store, &buzzer_test, &round_packages, &sofa, &rounds, &questions, &registration, &api, &pie, &eliminator, &support, &front, &early, &home_ready, &menu_ready};
+#else
+    const auto policies = {&store, &buzzer_test, &round_packages, &rounds, &questions, &registration, &api, &pie, &eliminator, &support, &front, &early, &home_ready, &menu_ready};
+#endif
     uint32_t bytes = 0;
     for (auto chunk : policies) bytes += chunk->length + uint32_t(strlen(chunk->name)) + 1;
     script_memory=vm_stack_allocate(&g_vm_stack_alloc,bytes);

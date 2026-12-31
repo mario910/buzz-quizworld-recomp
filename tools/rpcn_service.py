@@ -93,6 +93,7 @@ if __name__ == "__main__":
     sys.stdout = sys.stderr
     try:
         if len(sys.argv) == 3 and sys.argv[1] == "--in-game":
+            rpcn.require_provider()
             game = Path(sys.argv[2]).resolve(strict=True)
             if not (game.parent / "runtime/EBOOT.elf").is_file():
                 raise ValueError("Missing game")

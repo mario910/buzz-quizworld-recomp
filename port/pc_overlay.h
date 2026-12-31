@@ -4,7 +4,9 @@ void buzz_pc_overlay_register();
 #ifdef __APPLE__
 struct ps3_host_overlay_frame;
 bool buzz_mac_overlay_visible();
+#ifdef BUZZ_REVIVAL
 void buzz_mac_overlay_text(unsigned unit);
+#endif
 void buzz_mac_overlay_key(unsigned key, bool repeat);
 void buzz_mac_overlay_pointer(float x, float y, int button = -1, bool down = false);
 void buzz_mac_overlay_focus_lost();

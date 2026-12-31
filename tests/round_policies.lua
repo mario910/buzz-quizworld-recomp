@@ -1,9 +1,15 @@
 -- Run from the repository root with Lua 5.1. Load the exact policies compiled into the port.
 local file = assert(io.open("port/frontend_policy.cpp", "rb"))
-local source = file:read("*a")
+local source = file:read("*a"):gsub("\r\n","\n")
 file:close()
 local function install(name)
     local chunk = assert(source:match(name .. '_policy%[%]=R"lua%((.-)%)lua";'))
+    -- This suite drives the online hooks. Join only the enabled C++ literals.
+    if name == "rounds" then
+        chunk = chunk:gsub('%)lua"\n#ifdef BUZZ_REVIVAL\nR"lua%(', '')
+                     :gsub('%)lua"\n#else\nR"lua%(.-%)lua"\n#endif\nR"lua%(', '')
+                     :gsub('%)lua"\n#endif\nR"lua%(', '')
+    end
     assert(loadstring(chunk))()
 end
 

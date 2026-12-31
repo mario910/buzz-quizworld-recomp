@@ -62,8 +62,11 @@
 #include <utility>
 #include <QWidget>
 
+#ifdef BUZZ_RPCN
+#include "../../port/online_config.h"
 void showRpcn(QWidget *, const QString &, const QProcessEnvironment &);
 
+#endif
 // The catalogs are a resource of the static wizard library.
 static void initializeSetupTranslations() { Q_INIT_RESOURCE(setup_translations); }
 
@@ -459,6 +462,11 @@ class Wizard final : public QWidget {
         env.insert("BUZZ_MOD_STUDIO", linuxHost && !image.isEmpty() ? image : questionStudioExe());
         if (linuxHost && !image.isEmpty()) env.insert("BUZZ_MOD_APPIMAGE", "1");
         env.insert("BUZZ_MOD_LANGUAGE", language.currentData().toString());
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
+        env.insert("BUZZ_ONLINE_CUSTOM_PACKS", "1");
+#else
+        env.remove("BUZZ_ONLINE_CUSTOM_PACKS");
+#endif
         return env;
     }
 
@@ -466,16 +474,17 @@ class Wizard final : public QWidget {
         QProcess gameProcess;
         configureWindowsChild(gameProcess, true);
         gameProcess.setProcessEnvironment(gameEnvironment());
+#ifdef BUZZ_REVIVAL
         auto service = QCoreApplication::applicationDirPath() + "/BuzzRpcnService";
 #ifdef Q_OS_WIN
         service += ".exe";
 #endif
-        if (QFileInfo(service).isExecutable() && QFileInfo(gameExe()).isExecutable()) {
+        if (buzz_revival::endpoint() && QFileInfo(service).isExecutable() && QFileInfo(gameExe()).isExecutable()) {
             gameProcess.setProgram(service);
             gameProcess.setArguments({"--in-game", gameExe()});
-        } else {
+        } else
+#endif
             gameProcess.setProgram(gameExe());
-        }
         gameProcess.setWorkingDirectory(gameDir());
         if (gameProcess.startDetached()) {
             play->setEnabled(false);
@@ -1443,18 +1452,25 @@ public:
         });
         checkUpdate->setVisible(!macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         hero->addLayout(header);
+#ifdef BUZZ_RPCN
         auto *launchRow = new QHBoxLayout;
         hero->addLayout(launchRow);
         play = button(*launchRow, T("Play Buzz!"), [this] {
+#else
+        play = button(*hero, T("Play Buzz!"), [this] {
+#endif
             updateOfficialMods(true);
         });
         play->setObjectName("playGame");
+#ifdef BUZZ_RPCN
         auto *online = button(*launchRow, T("Online") + "  ·  RPCN", [this] {
             showRpcn(this, gameExe(), gameEnvironment());
         });
         online->setObjectName("onlineGame");
+        online->setVisible(!qEnvironmentVariableIsSet("BUZZ_ONLINE_DISABLED"));
         launchRow->setStretch(0, 3);
         launchRow->setStretch(1, 2);
+#endif
 
         showGameFiles.setObjectName("showGameFiles");
         page->addWidget(&showGameFiles);

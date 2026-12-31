@@ -121,7 +121,11 @@ uint64_t input_buttons()
             if(complete)pulses|=test_mailbox.consume(command);
         }
     }
+#ifdef BUZZ_REVIVAL
     return buzz_input::filter_characters(buzz_input::startup_card.filter(buzz_input_poll(pulses)));
+#else
+    return buzz_input::startup_card.filter(buzz_input_poll(pulses));
+#endif
 }
 
 uint32_t control_response(const Transfer& t)

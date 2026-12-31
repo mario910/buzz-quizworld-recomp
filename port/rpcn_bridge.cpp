@@ -11,6 +11,7 @@
 #include "../ps3recomp/libs/system/cellSysutil.h"
 #include "rpcn_ticket.h"
 #include "rpcn_social.h"
+#include "online_config.h"
 extern "C" void np_psnr_setup(const char*, const char*);
 #include "rpcn_lobby.h"
 #include <algorithm>
@@ -220,11 +221,18 @@ static void receive() {
             buzz_lobby::receive(std::string(reinterpret_cast<char*>(ticket.data()+4), size-4));
             continue;
         }
-        std::lock_guard lock(session->mutex);
+        // Lobby submission takes the lobby lock before the session lock.
+        // Never take them in the reverse order on the receive thread.
         if (size>=5 && buzz_social::available && !memcmp(ticket.data(),"BQS/",4)) {
-            if (!social({reinterpret_cast<char*>(ticket.data()+4),size-4})) break;
+            const std::string_view event{reinterpret_cast<char*>(ticket.data()+4),size-4};
+            {
+                std::lock_guard lock(session->mutex);
+                if (!social(event)) break;
+            }
+            if (event=="lost" || event=="logout") buzz_lobby::disconnected();
             continue;
         }
+        std::lock_guard lock(session->mutex);
         if (size>=5 && !memcmp(ticket.data(),"BQI/",4)) {
             if (ticket[4]==2 && buzz_social::available) {
                 auto from=reinterpret_cast<char*>(ticket.data()+5);
@@ -241,8 +249,11 @@ static void receive() {
         session->pending = false;
         session->notify(SCE_NP_MANAGER_EVENT_GOT_TICKET, size);
     }
-    std::lock_guard lock(session->mutex);
-    offline();
+    {
+        std::lock_guard lock(session->mutex);
+        offline();
+    }
+    buzz_lobby::disconnected();
     if(buzz_social::available)buzz_social::publish({"lost"});
     fprintf(stderr,"[rpcn] session closed\n");
 }
@@ -250,7 +261,7 @@ static void receive() {
 // DME implements its own DNS client. Reply through the same bound UDP socket
 // so normal poll/select and nonblocking reads still work on every platform.
 constexpr char server[] = "buzzps3.online.scee.com";
-constexpr uint8_t revival[] = {57,131,197,223};
+static buzz_revival::Address revival{};
 static bool question(Bytes q) {
     constexpr char wire[] = "\x07""buzzps3\x06online\x04scee\x03""com";
     if (q.size() < 12+sizeof(wire)+4 || (q[2]&0xf8) || be(q.subspan(4,2))!=1 ||
@@ -299,7 +310,7 @@ static void send_datagram(ppu_context* c) {
                 vm_write32(data+8,0);
                 constexpr uint8_t answer[]={0xc0,12,0,1,0,1,0,0,0,60,0,4};
                 memcpy(guest(data+end),answer,sizeof(answer));
-                memcpy(guest(data+end+sizeof(answer)),revival,4);
+                memcpy(guest(data+end+sizeof(answer)),revival.data(),4);
                 rc=forward(data,end+16,addr,16);
                 if (rc==end+16) {
                     replies[fd]=r;
@@ -434,7 +445,7 @@ template<Operation op> static void manager(ppu_context* c) {
 }
 
 void buzz_rpcn_register_dns() {
-    if (getenv("BUZZ_RPCN_PIPE")) {
+    if (buzz_revival::attached()) {
         ps3_hle_register_ctx(ps3_compute_nid("sendto"), "sendto", buzz_rpcn::send_datagram);
         ps3_hle_register_ctx(ps3_compute_nid("recvfrom"), "recvfrom", buzz_rpcn::receive_datagram);
         ps3_hle_register_ctx(ps3_compute_nid("gethostbyname"), "gethostbyname", buzz_rpcn::dns);
@@ -445,6 +456,9 @@ bool buzz_rpcn_init() {
     using namespace buzz_rpcn;
     const auto text = getenv("BUZZ_RPCN_PIPE");
     if (!text) return true;
+    const auto endpoint = buzz_revival::endpoint();
+    if (!endpoint) return true;
+    revival = *endpoint;
     if (!getenv("PS3_NET_ONLINE") || !getenv("PS3_NP_ONLINE_ID") || getenv("PSNR_SERVER")) return false;
     session = new Session;
     auto end = text + strlen(text);
@@ -485,7 +499,7 @@ bool buzz_rpcn_init() {
     memset(guest(h),0,256);
     vm_write32(h,h+64); vm_write32(h+4,h+32); vm_write32(h+8,2);
     vm_write32(h+12,4); vm_write32(h+16,h+40); vm_write32(h+40,h+48);
-    memcpy(guest(h+48),revival,4);
+    memcpy(guest(h+48),revival.data(),4);
     strcpy(reinterpret_cast<char*>(guest(h+64)),server);
     auto hook = [](const char* name, void (*fn)(ppu_context*)) {
         ps3_hle_register_ctx(ps3_compute_nid(name), name, fn);

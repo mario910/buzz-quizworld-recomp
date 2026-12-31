@@ -8,6 +8,7 @@ Like the Windows ZIP it contains no game code: BuzzSetup builds the game on
 the player's PC from the bundled sources and the player's own disc/firmware.
 """
 import argparse
+from online_package import include_source, check_native_tools, check_wizard
 import hashlib
 import io
 import json
@@ -250,7 +251,7 @@ def owner_package(path):
         return run("dpkg", "-S", str(path)).split(":", 1)[0]
 
 
-def add_sources(staging, repo, ref, prefix="", paths=()):
+def add_sources(staging, repo, ref, prefix="", paths=(), rpcn=False):
     data = git(repo, "archive", "--format=tar", ref, "--", *paths)
     names = []
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as sources:
@@ -260,6 +261,8 @@ def add_sources(staging, repo, ref, prefix="", paths=()):
             if not member.isfile():
                 raise ValueError(f"Unexpected source archive entry: {prefix}{member.name}")
             name = prefix + member.name
+            if not prefix and not include_source(name, rpcn):
+                continue
             target = staging / "build-files" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             with sources.extractfile(member) as stream:
@@ -312,7 +315,9 @@ def build_appimage(staging, scratch, tool, runtime, output):
     return checksum
 
 
-def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *, native_tools):
+def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *, native_tools, rpcn=False):
+    check_native_tools(native_tools)
+    check_wizard(wizard, rpcn)
     validate_tool_bundle(native_tools, windows=False)
     revision = git(ROOT, "rev-parse", "HEAD").decode().strip()
     if git(ROOT, "status", "--porcelain", "--untracked-files=no", "--", *PORT_PATHS):
@@ -390,7 +395,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *
             launcher_profile.pop(key, None)
         launcher_profile["start"] = {"program": ["Play-Buzz.sh"]}
         (staging / "recomplauncher.json").write_text(json.dumps(launcher_profile, indent=2) + "\n", encoding="utf-8")
-        files = add_sources(staging, ROOT, revision, paths=PORT_PATHS)
+        files = add_sources(staging, ROOT, revision, paths=PORT_PATHS, rpcn=rpcn)
         for module, pin in pins.items():
             module_root = ROOT / module
             if git(module_root, "rev-parse", "HEAD").decode().strip() != pin:
@@ -399,7 +404,8 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *
         (staging / "build-files/release-sources.json").write_text(json.dumps(
             source_inventory(ROOT, revision, pins, files), indent=2) + "\n")
         shutil.copytree(native_tools, staging / "build-files/native-tools")
-        (staging / "build-files/native-tools/BuzzRpcnService").rename(staging / "bin/BuzzRpcnService")
+        if rpcn:
+            shutil.copy2(wizard.with_name("BuzzRpcnService"), staging / "bin/BuzzRpcnService")
         archive = Path(scratch) / PACKAGE
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(staging, arcname=NAME)
@@ -416,6 +422,7 @@ def package(wizard, studio, output, appimage_tool=None, appimage_runtime=None, *
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rpcn", action="store_true", help="Include developer RPCN support")
     parser.add_argument("--wizard", type=Path, default=ROOT / "dist-preparation/linux/bin/BuzzPrepare")
     parser.add_argument("--studio", type=Path, default=ROOT / "build-studio/linux/BuzzQuestionStudio")
     parser.add_argument("--output", type=Path, required=True)
@@ -426,4 +433,4 @@ if __name__ == "__main__":
     if bool(args.appimage_tool) != bool(args.appimage_runtime):
         parser.error("--appimage-tool and --appimage-runtime go together")
     package(args.wizard, args.studio, args.output, args.appimage_tool, args.appimage_runtime,
-            native_tools=args.native_tools)
+            native_tools=args.native_tools, rpcn=args.rpcn)

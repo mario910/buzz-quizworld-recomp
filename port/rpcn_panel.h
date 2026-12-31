@@ -174,6 +174,7 @@ struct Panel {
         account.clear();
         {std::lock_guard lock(party.mutex);party.reset();slot.clear();}
         selected.clear();
+        incoming.clear();
         rows.clear();
         initialized = false;
         clear(target);

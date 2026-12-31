@@ -82,7 +82,7 @@ class Panel:
         for pack in packs:
             try:
                 self.packs[pack.language.lower() + str(pack.number)] = pack.identifier().hex
-            except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+            except (OSError, ValueError, KeyError, RuntimeError, zipfile.BadZipFile):
                 continue
         self.output = output
         self.name = name

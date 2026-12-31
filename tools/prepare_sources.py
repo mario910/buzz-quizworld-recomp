@@ -1,5 +1,6 @@
 """Stage the pinned public game-build sources for desktop packages."""
 import argparse
+from online_package import include_source
 import io
 import json
 from pathlib import Path
@@ -22,7 +23,7 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args])
 
 
-def add_sources(destination, repo, ref, prefix="", paths=()):
+def add_sources(destination, repo, ref, prefix="", paths=(), rpcn=False):
     data = git(repo, "archive", "--format=tar", ref, "--", *paths)
     names = []
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as sources:
@@ -32,6 +33,8 @@ def add_sources(destination, repo, ref, prefix="", paths=()):
             if not member.isfile():
                 raise ValueError(f"Unexpected source archive entry: {prefix}{member.name}")
             name = prefix + member.name
+            if not prefix and not include_source(name, rpcn):
+                continue
             target = destination / name
             target.parent.mkdir(parents=True, exist_ok=True)
             with sources.extractfile(member) as stream:
@@ -41,12 +44,14 @@ def add_sources(destination, repo, ref, prefix="", paths=()):
     return names
 
 
-def prepare_sources(destination):
+def prepare_sources(destination, *, rpcn=False):
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError("Stage sources in an empty directory")
     revision = git(ROOT, "rev-parse", "HEAD").decode().strip()
     if git(ROOT, "status", "--porcelain", "--untracked-files=no", "--", *PORT_PATHS):
         raise ValueError("Commit the build sources before packaging.")
     pins = {module: git(ROOT, "rev-parse", f"{revision}:{module}").decode().strip() for module in SUBMODULES}
-    files = add_sources(destination, ROOT, revision, paths=PORT_PATHS)
+    files = add_sources(destination, ROOT, revision, paths=PORT_PATHS, rpcn=rpcn)
     for module, pin in pins.items():
         module_root = ROOT / module
         if git(module_root, "rev-parse", "HEAD").decode().strip() != pin:
@@ -59,5 +64,7 @@ def prepare_sources(destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rpcn", action="store_true", help="Include developer RPCN support")
     parser.add_argument("destination", type=Path)
-    prepare_sources(parser.parse_args().destination)
+    args = parser.parse_args()
+    prepare_sources(args.destination, rpcn=args.rpcn)

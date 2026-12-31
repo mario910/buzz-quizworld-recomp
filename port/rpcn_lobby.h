@@ -111,6 +111,23 @@ inline void clear(){
     agreed.clear(); alternatives.clear(); opponent.clear(); state=idle;
 }
 
+// A connection loss is not a normal lobby transition. Do not send a vote
+// over the failed channel or reuse a previous user's world on the next login.
+inline void disconnected() {
+    std::lock_guard lock(mutex);
+    ++generation;
+    selection.clear();
+    opponent.clear();
+    rematch_peer.clear();
+    alternatives.clear();
+    agreed.clear();
+    hosting = awaiting_pair = local_first = restore_design = false;
+    world = 0;
+    deadline = avatar_deadline = {};
+    avatar_peer = AvatarPeer::unknown;
+    state = failed;
+}
+
 inline unsigned command(const std::string& msg) {
     std::lock_guard lock(mutex);
     if(msg=="avatar"){
@@ -148,7 +165,11 @@ inline unsigned command(const std::string& msg) {
     }else if(msg.starts_with("mode/")){
         rematch_peer.clear();world=0;hosting=false;
         clear();
+#ifdef BUZZ_ONLINE_CUSTOM_PACKS
         selection=msg.substr(5);
+#else
+        selection.clear();
+#endif
     }else if(msg=="leave"){
         clear();
         state=failed;

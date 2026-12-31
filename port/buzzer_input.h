@@ -2,7 +2,9 @@
 // Platform-independent input contract. Providers never know about USB/guest RAM.
 #include <array>
 #include <atomic>
+#ifdef BUZZ_REVIVAL
 #include <chrono>
+#endif
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -35,6 +37,7 @@ struct StartupCard {
 };
 inline StartupCard startup_card;
 
+#ifdef BUZZ_REVIVAL
 // An online character picker can veto red for one handset. The USB
 // worker never reads guest memory. Expire the veto if the lobby disappears.
 inline std::atomic<uint64_t> character_guard{};
@@ -54,6 +57,7 @@ inline uint64_t filter_characters(uint64_t state) {
     return state;
 }
 
+#endif
 // Serialized by the host adapter. Independent providers cannot release each
 // other's buttons. Rising edges survive a short down/up between USB polls.
 class Router {

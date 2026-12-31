@@ -88,11 +88,11 @@ int main() {
     cpu.gpr[5]=128; cpu.gpr[8]=out+16;
     if (call(ps3_compute_nid("recvfrom"),3,buf)!=query.size()+16 ||
         vm_read32(buf)!=0xab128180 || vm_read32(buf+4)!=0x10001 ||
-        vm_read32(buf+query.size()+12)!=0x3983c5df ||
+        vm_read32(buf+query.size()+12)!=0xc000022a ||
         vm_read32(out)!=0x10020035 || vm_read32(out+4)!=0x08080808) return 19;
     strcpy(reinterpret_cast<char*>(vm_base+buf),"buzzps3.online.scee.com");
     auto host = call(0x71f4c717,buf);
-    if (!host || vm_read32(vm_read32(vm_read32(host+16)))!=0x3983c5df) return 2;
+    if (!host || vm_read32(vm_read32(vm_read32(host+16)))!=0xc000022a) return 2;
     if (call(0xa7bff757,buf) || vm_read32(buf)!=3) return 3;
     if (call(0xe7dcd3b4,99,123) || event!=3) return 4;
     if (call(0xbdc07fd5,buf) || vm_read64(buf)<60000000000000000ull) return 5;

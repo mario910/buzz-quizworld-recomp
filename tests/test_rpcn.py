@@ -370,6 +370,8 @@ class Tests(unittest.TestCase):
     def test_guest(self):
         for drop in (False, True):
             with self.subTest(drop=drop), patch.dict(os.environ):
+                os.environ["BUZZ_REVIVAL_IPV4"] = "192.0.2.42"
+                os.environ.pop("BUZZ_ONLINE_DISABLED", None)
                 os.environ.pop("BUZZ_RPCN_TEST_DROP", None)
                 if drop:
                     os.environ["BUZZ_RPCN_TEST_DROP"] = "1"
