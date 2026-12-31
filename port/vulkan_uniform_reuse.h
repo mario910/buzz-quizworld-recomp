@@ -39,8 +39,9 @@ static void buzz_uniform_reset(void) {
  * or `bytes` for any other block (fragment constants, unbatched UBO,
  * RSX_CONST_EXTENT=0). */
 extern u32 rsx_dsp_constants_extent(void);
+static int buzz_replaying;
 static size_t buzz_uniform_prefix(unsigned stage,size_t bytes) {
-    if(stage==0 && s_batch.limit && bytes==VK_VPCONST_BYTES) {
+    if(!buzz_replaying && stage==0 && s_batch.limit && bytes==VK_VPCONST_BYTES) {
         const size_t used=(size_t)rsx_dsp_constants_extent()*16u;
         if(used<bytes-32u)return used;
     }

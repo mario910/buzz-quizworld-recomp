@@ -43,6 +43,7 @@ QByteArray readFile(const QString &path, quint64 limit = MaxBinary);
 bool isInputDescriptor(const QString &path);
 bool openInput(QFile &file);
 QString fileHash(const QString &path, const Cancel &cancel = {}, QCryptographicHash *additional = nullptr);
+bool isLinkOrReparsePoint(const QString &at);
 void rejectLinks(const QString &root, const QString &target);
 QString archivePath(const QString &name);
 void atomicWrite(const QString &root, const QString &path, const QByteArray &bytes,

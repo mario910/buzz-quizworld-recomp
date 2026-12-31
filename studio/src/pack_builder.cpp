@@ -294,14 +294,19 @@ void validateGenerated(const QString &path, const QString &language, const QVect
     Q_UNUSED(categories);
 }
 enum class RoundKind { Ordinary, AllThatApply, PictureAnswers, TopRank, FactOrFiction, HigherLower,
-                       Globetrotter, Rollover, Virus, PicturePerfect };
+                       Globetrotter, Rollover, Virus, PicturePerfect,
+                       TuneWarp, WatchIt, NameThatTune, NameThatArtist };
 const QMap<RoundKind, QString> classicNames{{RoundKind::TopRank, "TopRank"},
                                             {RoundKind::FactOrFiction, "FactOrFiction"},
                                             {RoundKind::HigherLower, "HigherLower"},
                                             {RoundKind::Globetrotter, "Globetrotter"},
                                             {RoundKind::Rollover, "Rollover"},
                                             {RoundKind::Virus, "Virus"},
-                                            {RoundKind::PicturePerfect, "PicturePerfect"}};
+                                            {RoundKind::PicturePerfect, "PicturePerfect"},
+                                            {RoundKind::TuneWarp, "TuneWarp"},
+                                            {RoundKind::WatchIt, "WatchIt"},
+                                            {RoundKind::NameThatTune, "NameThatTune"},
+                                            {RoundKind::NameThatArtist, "NameThatArtist"}};
 RoundKind kindOf(const Question &q) {
     if (!q.classicRound().isEmpty())
         return classicNames.key(q.classicRound());
@@ -464,7 +469,7 @@ const QStringList widePhaseTwo{"FastestFingerFirst", "TriggerFinger"};
 const QStringList mixedPhaseTwo{"PassTheBomb", "PointStealerMix", "FastestFingerFirst", "TriggerFinger"};
 QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, bool multiEverywhere,
                            bool picturesEverywhere, bool roundMedia, const QMap<QString, int> &classic, int subjects,
-                           const QMap<QString, ClassicMedia> &media) {
+                           const QMap<QString, int> &musicLimits, const QMap<QString, ClassicMedia> &media) {
     QString lua = QStringLiteral(
         "-- Buzz! Question Studio: round types for questions Quiz World's own plans lack.\n"
         "IncludeScript('RoundThemeNames')\n");
@@ -502,7 +507,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
                    .arg(id).arg(name, (name == "HigherLower" || name == "Virus" || name == "PicturePerfect") ? "RoundPlanPreferAssets" : "RoundPlanNonAsset",
                                 (name == "TopRank" || name == "Virus" || name == "PicturePerfect") ? "AnswerOrderRANDOM" : "AnswerOrderUNSHUFFLED")
                    // Rollover gives only one player a turn per card.
-                   .arg((name == "HigherLower" || name == "Rollover") ? 8 : name == "PicturePerfect" ? 2 : 6)
+                   .arg((name == "HigherLower" || name == "Rollover") ? 8 : name == "PicturePerfect" ? 2 : musicLimits.value(name, 6))
                    .arg(media.value(name).loop.isEmpty() ? "RoundThemeTuneNames.PointBuilder" :
                         "'" + media.value(name).loop + "'").arg(number);
         (classic.value(name) == subjects ? fixed : optional) << name;
@@ -525,6 +530,12 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         if (!fixed.isEmpty() && (roundSlots[i].isEmpty() || roundSlots[i] == "TriggerFinger"))
             roundSlots[i] = fixed.takeFirst();
     roundSlots += fixed;
+    // Open on the video wall when all subjects have Watch It. After the
+    // stock Point Builder opening the wall can stay dark for the whole clip.
+    // Swap fixed slots only, preserving phase indices and the ordinary round.
+    QString opener = "PointBuilder";
+    const auto watch = roundSlots.indexOf("WatchIt");
+    if (watch >= 0) opener.swap(roundSlots[watch]);
     for (bool wide : {false, true}) {
         lua += QStringLiteral("CreateGamePlanDesign('GAMEPLAN_BUZZ_QTV_%1%2')\nAddGamePlanDesignChoice('SUBJECT')\n"
                               "CreateGamePlanPhaseSet(1)\n").arg(number).arg(wide ? "_8P" : "");
@@ -533,7 +544,7 @@ QByteArray roundTypesScript(int number, bool allThatApply, bool pictureAnswers, 
         lua += QStringLiteral("CreateGamePlanPhaseSet(2)\n");
         lua += phase(wide ? widePhaseTwo : mixedPhaseTwo,
                      pictureAnswers && !picturesEverywhere ? PictureAnswersType : QString());
-        lua += "AddGamePlanDesignRound('PointBuilder', 0)\n";
+        lua += QStringLiteral("AddGamePlanDesignRound('%1', 0)\n").arg(opener);
         for (int i = 0; i < roundSlots.size(); ++i)
             lua += roundSlots[i].isEmpty() ? QStringLiteral("AddGamePlanDesignPhase(%1, 0)\n").arg(i < 2 ? 1 : 2)
                                           : QStringLiteral("AddGamePlanDesignRound('%1', 0)\n").arg(roundSlots[i]);
@@ -813,6 +824,7 @@ int availableCategoryBase(const QVector<NumberedPack> &packs, const QString &lan
                           const QMap<int, Category> &templateCategories) {
     QSet<int> occupied;
     for (const auto &pack : packs) {
+        if (pack.number == number) continue; // Rebuilding this slot may reuse its own IDs.
         try {
             Archive archive(pack.path);
             for (const auto &category : validatedCategories(archive, language))
@@ -1042,7 +1054,8 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         checkCancelled(cancel);
         report(1, QCoreApplication::translate("PackBuilder", "Sprawdzanie projektu i szablonu…"));
         if (request.number < 101 || request.number > 9999 ||
-            (!request.automaticNumber && (request.categoryBase < 500 || request.categoryBase > 999)))
+            (!request.automaticNumber && !request.automaticCategoryBase &&
+             (request.categoryBase < 500 || request.categoryBase > 999)))
             fail(QCoreApplication::translate("PackBuilder",
                                              "Numer własnej paczki: 101–9999; baza kategorii: 500–999."));
         if (!request.saveCopy && !request.install && !request.savePkg)
@@ -1291,6 +1304,23 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             withAudio << std::move(questions[i]);
         }
         questions = std::move(withAudio);
+        // Add an export-only deck after narration recovery. The original
+        // records, translations and clean clips remain available as before.
+        QHash<QString, QString> warpSource;
+        if (request.addTuneWarp && !native) {
+            for (qsizetype i = 0, count = questions.size(); i < count; ++i) {
+                if (!questions[i].canAddTuneWarp() || questions[i].music.isEmpty()) continue;
+                auto copy = questions[i];
+                copy.id += "#warp";
+                while (identities.contains(copy.id)) copy.id += "_";
+                identities.insert(copy.id);
+                warpSource.insert(copy.id, questions[i].id);
+                copy.extra.remove("shared_rollover");
+                copy.extra["round_type"] = "TuneWarp";
+                questions << copy;
+            }
+            if (!request.skipInvalid) checkQuestionLimit();
+        }
         requireQuestions(questions);
 
         QString outputRoot;
@@ -1316,25 +1346,33 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         auto candidate = temporary.filePath(fileName);
         ArchiveWriter writer(candidate);
         Entries entries;
+        // A single recording may occur in multiple rounds. Never replace the
+        // clean version with the warped variant, even when both share a path.
+        const auto warp = [](const Question &q) {
+            return q.classicRound() == "TuneWarp" && !q.extra["warped_clip"].toBool();
+        };
+        const auto clipKey = [&](const Question &q) {
+            return (warp(q) ? QStringLiteral("warp:") : QStringLiteral("clean:")) + q.music;
+        };
         QHash<QString, QByteArray> musicClips;
         QHash<QString, QString> musicErrors;
         questions.removeIf([&](const Question &q) {
             if (q.music.isEmpty())
                 return false;
             checkCancelled(cancel);
-            if (!musicClips.contains(q.music) && !musicErrors.contains(q.music)) {
+            if (!musicClips.contains(clipKey(q)) && !musicErrors.contains(clipKey(q))) {
                 try {
-                    musicClips.insert(q.music, encodeMusic(q.music, ffmpeg, cancel));
+                    musicClips.insert(clipKey(q), encodeMusic(q.music, ffmpeg, cancel, warp(q)));
                 } catch (const MediaEnvironmentError &) {
                     throw;
                 } catch (const std::exception &e) {
                     checkCancelled(cancel);
-                    musicErrors.insert(q.music, QString::fromUtf8(e.what()));
+                    musicErrors.insert(clipKey(q), QString::fromUtf8(e.what()));
                 }
             }
-            if (musicClips.contains(q.music))
+            if (musicClips.contains(clipKey(q)))
                 return false;
-            exclude(q, musicErrors.value(q.music));
+            exclude(q, musicErrors.value(clipKey(q)));
             return true;
         });
         requireQuestions(questions);
@@ -1566,16 +1604,39 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         QSet<int> roots;
         for (const auto &q : questions)
             roots.insert(q.subjectId);
-        for (int root : roots)
-            if (std::none_of(questions.begin(), questions.end(), [&](const Question &q) {
-                    return q.subjectId == root && kindOf(q) == RoundKind::Ordinary &&
-                           ((classic.isEmpty() && !hasAllThatApply && pictureAnswerQuestions.isEmpty()) ||
-                            (q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty()));
-                }))
+        // A subject needs one default QAK for the native rounds. Music modes
+        // already contain ordinary four-choice rows and streamed song IDs.
+        // Reuse a whole bank so rebuilding/importing never duplicates cards.
+        QMap<int, RoundKind> defaultBank;
+        for (int root : roots) {
+            QMap<RoundKind, int> songs;
+            bool ordinary = false, text = false;
+            for (const auto &q : questions) {
+                if (q.subjectId != root) continue;
+                const auto kind = kindOf(q);
+                if (kind == RoundKind::Ordinary) {
+                    ordinary = true;
+                    if (q.image.isEmpty() && q.video.isEmpty() && q.music.isEmpty()) text = true;
+                }
+                if ((kind == RoundKind::Ordinary || kind == RoundKind::NameThatTune ||
+                     kind == RoundKind::NameThatArtist || kind == RoundKind::TuneWarp) &&
+                    !q.music.isEmpty() && q.image.isEmpty() && q.video.isEmpty())
+                    ++songs[kind];
+            }
+            auto bank = RoundKind::Ordinary;
+            if (!ordinary) {
+                for (auto kind : {RoundKind::NameThatTune, RoundKind::NameThatArtist})
+                    if (songs.value(kind) > songs.value(bank)) bank = kind;
+                if (!songs.value(bank) && songs.value(RoundKind::TuneWarp)) bank = RoundKind::TuneWarp;
+            }
+            defaultBank.insert(root, bank);
+            if (!text && !songs.value(bank) &&
+                (!ordinary || !classic.isEmpty() || hasAllThatApply || !pictureAnswerQuestions.isEmpty()))
                 fail(QCoreApplication::translate(
                          "PackBuilder",
-                         "Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.")
+                         "Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.")
                          .arg(cats[root].name));
+        }
         auto usedRoots = roots.values();
         std::sort(usedRoots.begin(), usedRoots.end(), [&](int a, int b) {
             return cats[a].round == cats[b].round ? a < b : cats[a].round < cats[b].round;
@@ -1597,7 +1658,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         if (count > studio::maxPackCategories)
             fail(QCoreApplication::translate("PackBuilder",
                                              "Kategorie paczki nie mieszczą się w rejestrze 1–999."));
-        const int categoryBase = request.automaticNumber
+        const int categoryBase = request.automaticNumber || request.automaticCategoryBase
             ? availableCategoryBase(packsInUse(outputRoot, request.runtimeRoot, request.titleId, language),
                                     language, request.number, count, cats)
             : request.categoryBase;
@@ -1622,6 +1683,10 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             if (cats.contains(id))
                 fail(QCoreApplication::translate("PackBuilder", "Baza kategorii koliduje z szablonem gry."));
         const auto speechBase = language + "/QUESTIONASSETS/SPEECH/QUESTIONS/ONDEMAND/";
+        // A single card per subject has no alternative to draw. Preserve
+        // the stock layout for these packs and for native console builds.
+        const bool trackHistory = !native && (mixedDesign || questions.size() > roots.size() ||
+            std::any_of(questions.cbegin(), questions.cend(), [](const Question &q) { return !q.music.isEmpty(); }));
         QMap<QString, quint32> speech;
         bool silence = false;
         for (int i = 0; i < questions.size(); ++i) {
@@ -1630,9 +1695,14 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 speech[id] = speech.value(*original);
                 continue;
             }
-            const auto recording = audioById.take(id);
-            // Shared questions need their own number even without a recording.
-            const bool own = !recording.isEmpty() || sharedNarration.contains(id);
+            // The game exposes speech IDs to Lua, including for silent cards.
+            // Alternate routes must identify the original even in other VMs.
+            if (warpSource.contains(id) && speech.contains(warpSource.value(id))) {
+                speech[id] = speech.value(warpSource.value(id));
+                continue;
+            }
+            const auto recording = audioById.take(warpSource.value(id, id));
+            const bool own = trackHistory || !recording.isEmpty() || sharedNarration.contains(id);
             speech[id] = request.number * 100000 + (own ? i + 1 : 0);
             if (!own)
                 silence = true;
@@ -1646,14 +1716,14 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                                  silentSpeech());
         QHash<QString, int> musicAssets;
         for (const auto &q : questions) {
-            if (q.music.isEmpty() || musicAssets.contains(q.music))
+            if (q.music.isEmpty() || musicAssets.contains(clipKey(q)))
                 continue;
             checkCancelled(cancel);
             if (musicAssets.size() >= MusicAssetsPerPack)
                 fail(QCoreApplication::translate("PackBuilder", "Paczka zawiera za dużo różnych klipów muzycznych."));
             const int asset = FirstMusicAsset + (request.number - 101) * MusicAssetsPerPack + musicAssets.size();
-            musicAssets.insert(q.music, asset);
-            entries << qMakePair(musicEntry(language, asset), musicClips.take(q.music));
+            musicAssets.insert(clipKey(q), asset);
+            entries << qMakePair(musicEntry(language, asset), musicClips.take(clipKey(q)));
         }
         report(78, QCoreApplication::translate("PackBuilder", "Zapisywanie pytań i planów rund…"));
         QMap<int, QPair<int, int>> counts;
@@ -1665,6 +1735,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         // Special questions get their own files, played only by their round type:
         // "all that apply" (several correct answers) and Quiz TV picture answers.
         // Their round numbers follow the subject rounds.
+        QMap<QString, int> musicLimits;
         int nextRoundNumber = usedRoots.size();
         QVector<QPair<QString, QVector<RoundQuestion>>> roundFiles;
         QVector<int> roundNumbers;
@@ -1673,7 +1744,8 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             plain.remove(QRegularExpression("[^a-z]"));
             for (const auto kind : {RoundKind::Ordinary, RoundKind::AllThatApply, RoundKind::PictureAnswers,
                                     RoundKind::TopRank, RoundKind::FactOrFiction, RoundKind::HigherLower,
-                                    RoundKind::Globetrotter, RoundKind::Rollover, RoundKind::Virus, RoundKind::PicturePerfect}) {
+                                    RoundKind::Globetrotter, RoundKind::Rollover, RoundKind::Virus, RoundKind::PicturePerfect,
+                                    RoundKind::TuneWarp, RoundKind::WatchIt, RoundKind::NameThatTune, RoundKind::NameThatArtist}) {
                 QVector<Question> group;
                 for (const auto &q : questions)
                     if (q.subjectId == root && kindOf(q) == kind)
@@ -1690,6 +1762,10 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                                            : kind == RoundKind::Globetrotter ? "g"
                                            : kind == RoundKind::Rollover ? "r"
                                            : kind == RoundKind::Virus ? "v"
+                                           : kind == RoundKind::TuneWarp ? "tw"
+                                           : kind == RoundKind::WatchIt ? "wi"
+                                           : kind == RoundKind::NameThatTune ? "nt"
+                                           : kind == RoundKind::NameThatArtist ? "na"
                                            : kind == RoundKind::PicturePerfect ? "p" : "s")
                                       .arg(plain)
                                       .left(24);
@@ -1699,11 +1775,15 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                 if (classicNames.contains(kind)) {
                     files[root].classic[classicNames[kind]] = name;
                     ++classic[classicNames[kind]];
-                } else if (kind == RoundKind::Ordinary)
-                    files[root].ordinary = name;
-                else if (kind == RoundKind::AllThatApply)
+                    // The title shares one default per round type across all subjects.
+                    // A short legacy deck must not cycle back to the same cards.
+                    if (group.first().musicRound()) {
+                        const auto type = classicNames[kind];
+                        musicLimits[type] = std::min(musicLimits.value(type, 6), int(group.size()));
+                    }
+                } else if (kind == RoundKind::AllThatApply)
                     files[root].allThatApply = name;
-                else
+                else if (kind == RoundKind::PictureAnswers)
                     files[root].pictureAnswers = name;
                 std::stable_sort(group.begin(), group.end(), [](const Question &a, const Question &b) {
                     return (!a.image.isEmpty() || !a.video.isEmpty() || !a.music.isEmpty()) &&
@@ -1725,7 +1805,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                                      : q.revealRound() ? images.indexOf(revealStart.value(copyOf.value(q.id,q.id))) + 1
                                      : kind == RoundKind::HigherLower ? comparisonSlots.value(copyOf.value(q.id,q.id))
                                                                      : images.indexOf(q.image) + 1;
-                    const int music = musicAssets.value(q.music);
+                    const int music = musicAssets.value(clipKey(q));
                     const auto id = quint32(++nextQuestion);
                     ids[q.id] = id;
                     if (kind == RoundKind::FactOrFiction) {
@@ -1745,7 +1825,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                     // Keep media on that card, using pack-local frame and stream IDs.
                     const bool shared = kind == RoundKind::Ordinary && sharedRollover.contains(root) &&
                                         q.extra["shared_rollover"].toBool();
-                    if (q.choiceRound() || shared || (classic.contains("PicturePerfect") &&
+                    if (q.choiceRound() || q.musicRound() || shared || (classic.contains("PicturePerfect") &&
                         kind == RoundKind::Ordinary && !slot && !movie && !music)) {
                         const auto quote = [](QString value) {
                             QByteArray out("'");
@@ -1767,12 +1847,12 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                             };
                             row += "," + QByteArray::number(slot) + "," + stream(movie) + "," + stream(music);
                         }
-                        row += "},\n";
+                        row += ",history='" + QByteArray::number(6000000000ll + speech[q.id]) + "'},\n";
                         if (shared) {
                             rollover += row;
                             explanations.insert("rollover_" + QString::number(id), true);
                         }
-                        if (q.choiceRound() || (classic.contains("PicturePerfect") && !slot && !movie && !music)) deck += row;
+                        if (q.choiceRound() || q.musicRound() || (classic.contains("PicturePerfect") && !slot && !movie && !music)) deck += row;
                     }
                     RoundQuestion written{
                         id,          speech[q.id],
@@ -1808,14 +1888,34 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
                     decks[type] += "['" + name.toLatin1() + "']={\n" + deck + "},\n";
                 }
                 roundFiles << qMakePair(name, round);
-                roundNumbers << (kind == RoundKind::Ordinary ? roundOf[root] : ++nextRoundNumber);
+                if (kind == defaultBank[root]) files[root].ordinary = name;
+                roundNumbers << (kind == defaultBank[root] ? roundOf[root] : ++nextRoundNumber);
             }
         }
+        int nextMusicRef = musicAssets.size();
         for (int i = 0; i < roundFiles.size(); ++i) {
             const auto &name = roundFiles[i].first;
-            const auto data = writeRound(name, language, request.number, roundNumbers[i], roundFiles.size(),
-                                         roundFiles[i].second);
             const auto base = language + "/ROUNDS/" + name;
+            auto slotsForGame = roundFiles[i].second;
+            // The native picker consumes physical rows even on a redraw. Once
+            // depleted it returns blank placeholders. Give small native banks
+            // complete extra passes without cloning audio or mod deck entries.
+            const int unique = slotsForGame.size();
+            if (trackHistory && roundNumbers[i] <= usedRoots.size() && unique > 0 && unique < 64) {
+                const int passes = (64 + unique - 1) / unique;
+                if (nextQuestion % 100000 + (passes - 1) * unique < 99999) {
+                    entries << qMakePair(base + ".slots", QByteArray::number(unique));
+                    for (int pass = 1; pass < passes; ++pass)
+                        for (auto row : roundFiles[i].second) {
+                            row.id = ++nextQuestion;
+                            if (row.music && nextMusicRef < MusicAssetsPerPack)
+                                row.musicReference = FirstMusicAsset + (request.number - 101) * MusicAssetsPerPack + nextMusicRef++;
+                            slotsForGame << row;
+                        }
+                }
+            }
+            const auto data = writeRound(name, language, request.number, roundNumbers[i], roundFiles.size(),
+                                         slotsForGame);
             entries << qMakePair(base + ".hdr", data.header) << qMakePair(base + ".hst", data.stream)
                     << qMakePair(base + ".qak", data.little) << qMakePair(base + ".kaq", data.big);
             packages << Call{{"PackageData", "NewPackage"}, {name}}
@@ -1834,7 +1934,16 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         }
         entries << qMakePair(gen + "/questioncategories.clu", script(categoryCalls));
         // Preserve the original pack format when the game's own settings suffice.
-        const auto plans = request.document.roundPlans();
+        auto plans = request.document.roundPlans();
+        // The editable recomp plans normally request text in Final Countdown
+        // and several other rounds. In an audio-only pack music is the only
+        // possible resource. Leave mixed projects and native exports alone.
+        if (!mixedDesign && !native && std::all_of(questions.cbegin(), questions.cend(),
+                                                   [](const Question &q) { return !q.music.isEmpty(); })) {
+            for (const auto &mode : {QString("4p"), QString("8p")})
+                for (auto &round : plans[mode])
+                    round.settings = (roundSettings(round) & ~roundQuestionKinds) | RoundMusic;
+        }
         const auto customized = [](const RoundPlanEntry &round) {
             return roundSettings(round) != defaultRoundSettings(round.type);
         };
@@ -1845,9 +1954,20 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         }
         if (hasSettings)
             entries << qMakePair(gen + "/roundfix.clu", roundFixSettings(games, plans));
-        entries << qMakePair(gen + "/roundsetup.clu",
-                             script(roundSetup(request.number, dir, games, roundCategories,
-                                               plans, mixedDesign, modRounds, categoryBase, hasSettings)));
+        auto setup = roundSetup(request.number, dir, games, roundCategories, plans, mixedDesign,
+                                modRounds, categoryBase, hasSettings);
+        if (trackHistory) {
+            for (const auto &[name, rows] : roundFiles) {
+                QMap<int, QString> pools;
+                for (const auto &row : rows) {
+                    const int kind = row.music ? 1 : row.movie ? 2 : row.picture ? 3 : 0;
+                    pools[kind] += QString::number(6000000000ll + row.speech);
+                }
+                for (auto it = pools.cbegin(); it != pools.cend(); ++it)
+                    setup << Call{{"IncludeScript"}, {"@buzz/pool/" + name + "/" + QString::number(it.key()), it.value()}};
+            }
+        }
+        entries << qMakePair(gen + "/roundsetup.clu", script(setup));
         packages.prepend(Call{{"IncludeScript"}, {"Generated/RoundSetup"}});
         entries << qMakePair(gen + "/roundpackages.clu", script(packages))
                 << qMakePair(gen + "/addpackinfo.clu", writeLua(info));
@@ -1898,7 +2018,7 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
             auto design = roundTypesScript(request.number, hasAllThatApply, !pictureAnswerQuestions.isEmpty(),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.allThatApply.isEmpty(); }),
                                      std::all_of(files.cbegin(), files.cend(), [](const RoundFiles &f) { return !f.pictureAnswers.isEmpty(); }),
-                                     request.includeQuizTvRoundMedia, classic, files.size(), media);
+                                     request.includeQuizTvRoundMedia, classic, files.size(), musicLimits, media);
             for (const auto &type : modRounds)
                 design.insert(design.indexOf("AddGamePlanDesignRound('FinalCountdown', 3)"),
                               "AddGamePlanDesignRound('" + type.toLatin1() + "', 0)\n");
@@ -1995,11 +2115,12 @@ static BuildResult buildVariant(BuildRequest request, bool native, const Progres
         }
         // A combined export needs two different packs. Stage the native pack
         // before publishing anything, using the same category slots and pack ID.
-        if (request.savePkg && request.nativePkg && mixedDesign) {
+        if (request.savePkg && request.nativePkg && !native && (mixedDesign || trackHistory)) {
             auto console = request;
             console.outputDirectory = temporary.filePath("console");
             console.saveCopy = true;
             console.savePkg = console.install = console.automaticNumber = console.namedOutput = false;
+            console.automaticCategoryBase = false;
             console.categoryBase = categoryBase;
             const auto pkg = buildVariant(console, true, [&](int percent, const QString &message) {
                 report(90 + percent * 8 / 100, "PKG · " + message);

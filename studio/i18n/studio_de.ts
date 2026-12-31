@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Ungültige oder nicht unterstützte MyBuzz-XML-Datei %1 (Zeile %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Das buzzpack-Format unterstützt weder mehrere richtige Antworten noch Bildantworten. Erstelle stattdessen in Studio ein .edat-Paket.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>Das Projekt enthält bereits Runden, die eine Mod benötigen. Die Auswahl gilt nur für die neuen Fragen.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Musikfragen auch in „%1“ verwenden (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2235,8 +2243,8 @@ Jeder Dateiname endet mit der Fragen-ID in eckigen Klammern. Nimm die Clips auf 
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Füge für das Finale in Kategorie %1 Fragen mit einer richtigen Antwort ohne Bilder, Videos oder Musik hinzu.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Füge für das Finale in der Kategorie %1 normale Text- oder Musikfragen mit einer richtigen Antwort hinzu.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

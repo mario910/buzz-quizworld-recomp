@@ -81,6 +81,15 @@ QString fileHash(const QString &path, const Cancel &cancel, QCryptographicHash *
     cancelled(cancel);
     return QString::fromLatin1(hash.result().toHex());
 }
+bool isLinkOrReparsePoint(const QString &at) {
+    bool link = QFileInfo(at).isSymLink();
+#ifdef Q_OS_WIN
+    const auto native = QDir::toNativeSeparators(at);
+    const DWORD attributes = GetFileAttributesW(reinterpret_cast<LPCWSTR>(native.utf16()));
+    link = link || (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT));
+#endif
+    return link;
+}
 void rejectLinks(const QString &root, const QString &target) {
     const auto base = QDir::cleanPath(QFileInfo(root).absoluteFilePath());
     const auto path = QDir::cleanPath(QFileInfo(target).absoluteFilePath());
@@ -93,13 +102,7 @@ void rejectLinks(const QString &root, const QString &target) {
                 path.startsWith(base.endsWith('/') ? base : base + "/", sensitivity),
             "Managed output escapes its preparation directory.");
     auto check = [](const QString &at) {
-        bool link = QFileInfo(at).isSymLink();
-#ifdef Q_OS_WIN
-        const auto native = QDir::toNativeSeparators(at);
-        const DWORD attributes = GetFileAttributesW(reinterpret_cast<LPCWSTR>(native.utf16()));
-        link = link || (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT));
-#endif
-        require(!link, "Symlink/reparse point in managed output; operation refused.");
+        require(!isLinkOrReparsePoint(at), "Symlink/reparse point in managed output; operation refused.");
     };
     check(base);
     auto current = base;

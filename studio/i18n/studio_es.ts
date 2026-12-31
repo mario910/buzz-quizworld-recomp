@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Archivo XML de MyBuzz %1 no válido o no compatible (línea %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>El formato buzzpack no admite varias respuestas correctas ni respuestas en imágenes. Crea un paquete .edat en Studio.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>El proyecto ya contiene rondas que requieren un mod. La elección solo afecta a las preguntas importadas.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Usar también las preguntas musicales en «%1» (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2234,8 +2242,8 @@ Cada nombre de archivo termina con el ID de la pregunta entre corchetes. Graba o
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Para la final, añade a la categoría %1 preguntas con una sola respuesta correcta, sin imágenes, vídeos ni música.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Para la final de la categoría %1, añade preguntas normales de texto o música con una sola respuesta correcta.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

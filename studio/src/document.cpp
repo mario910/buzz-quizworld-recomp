@@ -14,12 +14,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QImageReader>
 #include <QPainter>
 #include <QSet>
 #include <QUrl>
+#include <QXmlStreamReader>
 #include <QUuid>
 #include <algorithm>
 #include <stdexcept>
@@ -372,7 +374,7 @@ bool convertVariant(Question &q) {
 void clearRoundMetadata(QJsonObject &obj) {
     if (obj.value("source_round").toString().endsWith("_allthatapply", Qt::CaseInsensitive))
         obj["original_round"] = obj.take("source_round");
-    for (auto key : {"round_type", "shared_rollover", "correct_indices", "answer_images",
+    for (auto key : {"round_type", "shared_rollover", "warped_clip", "correct_indices", "answer_images",
                      "source_answer_sheet", "source_answer_group"})
         obj.remove(key);
 }
@@ -456,6 +458,84 @@ QJsonObject Question::sourceMusic() const {
     return {};
 }
 bool Question::usesMusic() const { return !music.isEmpty() || !sourceMusic().isEmpty(); }
+bool Question::canAddTuneWarp() const {
+    const auto type = classicRound();
+    const auto pack = sourceMusic().value("pack").toString();
+    if (pack.startsWith("Q-") || pack.endsWith("SPEAK.PAK")) return false;
+    return (type.isEmpty() || type == "NameThatArtist" || type == "NameThatTune") &&
+           !allThatApply() && !multipleCorrect() && !pictureAnswers() && answers.size() == 4 &&
+           !extra["warped_clip"].toBool() && usesMusic() && contentType() == QuestionContentType::Text;
+}
+
+void Question::detectMusicRound(bool musicVideo) {
+    if (!extra["round_type"].toString().isEmpty() || multipleCorrect() || allThatApply() ||
+        pictureAnswers() || answers.size() != 4 || extra["shared_rollover"].toBool())
+        return;
+    auto table = extra["source_round"].toString().section('/', -1).toLower();
+    if (table.endsWith("_hard")) table.chop(5);
+    if (table.startsWith("q_")) table.remove(0, 2);
+    if (contentType() == QuestionContentType::Video) {
+        if (!usesMusic() && (musicVideo || table == "videostars" || table == "staytuned" || table == "watchit"))
+            extra["round_type"] = "WatchIt";
+        return;
+    }
+    if (!canAddTuneWarp()) return;
+    static const QHash<QString, QString> tables{
+        {"namethatband", "NameThatArtist"}, {"namethatartist", "NameThatArtist"},
+        {"namethattune", "NameThatTune"}, {"tunewarp", "TuneWarp"}};
+    if (tables.contains(table)) {
+        extra["round_type"] = tables.value(table);
+        return;
+    }
+    // Mixed banks also hold spoken quotes, album trivia and dates. Only
+    // classify complete identification prompts, never a keyword or clip alone.
+    auto prompt = text.simplified().toUpper();
+    prompt.replace(QChar(0x2019), u'\'');
+    while (!prompt.isEmpty() && QStringLiteral(" .!?¿¡！？。").contains(prompt.back()))
+        prompt.chop(1);
+    if (prompt.startsWith(u'¿')) prompt.remove(0, 1);
+    static const QSet<QString> titles{
+        "WHAT'S THIS TRACK CALLED", "WHAT IS THIS TRACK CALLED", "HOE HEET DEZE HIT",
+        "WHAT IS THIS SONG CALLED", "WHAT IS THE TITLE OF THIS SONG", "WHAT'S THE TITLE OF THIS SONG",
+        "CAN YOU NAME THIS HIT", "NAME THIS SONG", "NAME THIS TUNE", "WHAT'S THIS SONG CALLED",
+        "JAKI TYTUŁ NOSI TEN UTWÓR", "JAK BRZMI TYTUŁ TEJ PIOSENKI", "MOŻESZ PODAĆ TYTUŁ TEGO HITU",
+        "JAKI TYTUŁ NOSI TA PIOSENKA", "JAK SE JMENUJE TATO PÍSEŇ", "КАК НАЗЫВАЕТСЯ ЭТА ПЕСНЯ",
+        "QUEL EST LE TITRE DE CE MORCEAU", "QUEL EST LE TITRE DE CETTE CHANSON", "HOE HEET DIT NUMMER",
+        "WIE HEISST DIESES LIED", "WIE HEISST DIESER SONG", "CÓMO SE LLAMA ESTA CANCIÓN",
+        "COME SI INTITOLA QUESTA CANZONE", "COMO SE CHAMA ESTA CANÇÃO", "HVA HETER DENNE HITEN",
+        "VAD HETER DEN HÄR LÅTEN", "HVAD HEDDER DENNE SANG", "MIKÄ ON TÄMÄN KAPPALEEN NIMI",
+        "ΠΟΙΟΣ ΕΙΝΑΙ Ο ΤΙΤΛΟΣ ΑΥΤΟΥ ΤΟΥ ΤΡΑΓΟΥΔΙΟΥ", "KAKO SE ZOVE OVA PJESMA"};
+    static const QSet<QString> artists{
+        "WHO HAD A HIT WITH THIS SONG", "WHICH ARTIST HAD A HIT WITH THIS SONG", "CAN YOU NAME THE ARTIST",
+        "WHO SINGS THIS SONG", "SPOT THE PERFORMER OF THIS HIT", "KTO JEST WYKONAWCĄ TEGO PRZEBOJU",
+        "MOŻESZ NAZWAĆ TEGO ARTYSTĘ", "WSKAŻ JEDNEGO Z WYKONAWCÓW TEGO PRZEBOJU", "KTO WYKONUJE TEN UTWÓR",
+        "KDO USPĚL S TOUTO PÍSNÍ", "ODHALTE INTERPRETA TOHOTO HITU", "КТО ИСПОЛНЯЕТ ЭТУ ПЕСНЮ",
+        "НАЗОВИТЕ ИСПОЛНИТЕЛЯ ПЕСНИ", "QUI INTERPRÈTE CETTE CHANSON", "QUI A FAIT UN TABAC AVEC CETTE CHANSON",
+        "WIE HAD EEN HIT MET DIT NUMMER", "WER SINGT DIESES LIED", "QUIÉN CANTA ESTA CANCIÓN",
+        "CHI CANTA QUESTA CANZONE", "QUEM CANTA ESTA CANÇÃO", "HVEM SYNGER DENNE SANGEN",
+        "VEM SJUNGER DEN HÄR LÅTEN", "HVEM SYNGER DENNE SANG", "KUKA ESITTÄÄ TÄMÄN KAPPALEEN",
+        "ΠΟΙΟΣ ΤΡΑΓΟΥΔΑΕΙ ΑΥΤΟ ΤΟ ΤΡΑΓΟΥΔΙ", "TKO PJEVA OVU PJESMU"};
+    // Quiz TV and Quiz World vary the description of the same task for
+    // individual tracks. Require an identification request and a song noun.
+    static const QRegularExpression titlePattern(QStringLiteral(
+        "^(?:(?:WHAT(?:'S| IS) THE (?:TITLE|NAME) OF THIS|NAME THIS) .{0,52}(?:SONG|HIT|TUNE|TRACK|BALLAD|CLASSIC)"
+        "|(?:JAKI TYTUŁ NOSI (?:TA|TEN)|JAK BRZMI TYTUŁ (?:TEJ|TEGO)) .{0,40}"
+        "(?:PIOSENK[AI]|UTWÓR|UTWORU|PRZEBÓJ|PRZEBOJU|KAWAŁEK|BALLAD[AY]|HIT|HITU|KLASYK)(?: .{1,32})?"
+        "|QUEL EST LE TITRE DE CE(?:TTE)? .{0,42}(?:TUBE|CHANSON|MORCEAU|TITRE)"
+        "|WIE HEISST DIESE[RS] .{0,42}(?:HIT|LIED|SONG|TITEL)(?: AUS DEM JAHR [0-9]{4})?"
+        "|CUÁL ES EL TÍTULO DE EST[AE] .{0,42}(?:ÉXITO|TEMA|CANCIÓN|BALADA)"
+        "|QUAL È IL TITOLO DI QUEST[AO] .{0,42}(?:BRANO|CANZONE|SUCCESSO)"
+        "|QUAL É O TÍTULO DEST[AE] .{0,42}(?:CANÇÃO|MÚSICA|ÊXITO)"
+        "|HOE HEET DIT .{0,42}NUMMER)$"));
+    static const QRegularExpression artistPattern(QStringLiteral(
+        "^(?:WHO (?:SANG|SINGS|PERFORMS|PERFORMED|CHARTED WITH|HAD A HIT WITH) THIS .{0,42}(?:SONG|TRACK|HIT|TUNE)"
+        "|(?:WHO'S THIS|WHO ARE THESE) .{0,40}(?:SINGER|BAND|ROCKERS|POP STAR|POPSTAR|DUO|GROUP)"
+        "|KTO (?:ŚPIEWA|WYKONUJE) (?:TEN|TĘ) .{0,42}(?:UTWÓR|PIOSENKĘ|PRZEBÓJ|HIT)"
+        "|(?:À QUI|À QUEL GROUPE) DOIT-ON CE (?:TITRE|TUBE|MORCEAU))$"));
+    if (titles.contains(prompt) || titlePattern.match(prompt).hasMatch()) extra["round_type"] = "NameThatTune";
+    else if (artists.contains(prompt) || artistPattern.match(prompt).hasMatch()) extra["round_type"] = "NameThatArtist";
+}
+
 QuestionContentType Question::contentType() const {
     if (!video.isEmpty())
         return QuestionContentType::Video;
@@ -524,7 +604,7 @@ QStringList Question::problems() const {
     QStringList out;
     const auto classic = classicRound();
     if (!classic.isEmpty()) {
-        const int lastAnswer = classic == "TopRank" ? 0 : (revealRound() || choiceRound()) ? 3 : 1;
+        const int lastAnswer = classic == "TopRank" ? 0 : (revealRound() || choiceRound() || musicRound()) ? 3 : 1;
         if (pictureAnswers() || multipleCorrect() || correct > lastAnswer)
             out << QCoreApplication::translate("Document", "Nieprawidłowa kolejność lub odpowiedź dla rundy klasycznej.");
         if (revealRound() && (image.isEmpty() || !video.isEmpty()))
@@ -565,9 +645,9 @@ QStringList Question::problems() const {
         out << QCoreApplication::translate("Document", "Nie znaleziono obrazka.");
     if (!speech.isEmpty() && !QFileInfo::exists(speech))
         out << QCoreApplication::translate("Document", "Nie znaleziono nagrania.");
-    if (!video.isEmpty() && !QFileInfo::exists(video))
+    if ((classic == "WatchIt" && video.isEmpty()) || (!video.isEmpty() && !QFileInfo::exists(video)))
         out << QCoreApplication::translate("Document", "Nie znaleziono filmu.");
-    if (hasUnresolvedMusic())
+    if (hasUnresolvedMusic() || (musicRound() && classic != "WatchIt" && music.isEmpty()))
         out << QCoreApplication::translate("Document", "Brakuje klipu muzycznego do pytania.");
     if (hasUnresolvedVisualMedia())
         out << QCoreApplication::translate("Document",
@@ -1398,6 +1478,100 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
     }
     return out;
 }
+// A MyBuzz file contains text questions, not game resources. Route the
+// validated rows through the same language and project handling as JSON.
+static LoadResult importMyBuzz(QFile &file, const QString &language) {
+    LoadResult failure;
+    auto invalid = [&](int row) {
+        failure.error = QCoreApplication::translate("Document", "Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).")
+            .arg(QFileInfo(file).fileName()).arg(row);
+        return failure;
+    };
+    constexpr int limit = 8 * 1024 * 1024;
+    const auto data = file.read(limit + 1);
+    if (data.size() > limit || file.error() != QFileDevice::NoError)
+        return invalid(0);
+    QXmlStreamReader xml(data);
+    QJsonArray rows;
+    QString prompt, answer, mark;
+    QJsonArray answers;
+    int correct = -1;
+    QStringList stack;
+    while (!xml.atEnd()) {
+        const auto token = xml.readNext();
+        if (token == QXmlStreamReader::DTD || token == QXmlStreamReader::EntityReference)
+            return invalid(xml.lineNumber());
+        // Field contents are consumed by readElementText below. Any remaining
+        // text inside a question would be silently dropped on import.
+        if (xml.isCharacters() && !xml.isWhitespace() && stack.contains("question"))
+            return invalid(xml.lineNumber());
+        const auto name = xml.name().toString().toLower();
+        if (xml.isStartElement()) {
+            if (stack.size() >= 16) return invalid(xml.lineNumber());
+            const auto parent = stack.isEmpty() ? QString() : stack.last();
+            if (name == "round") {
+                const auto type = xml.attributes().value("type");
+                const auto version = xml.attributes().value("version");
+                if ((!type.isEmpty() && type != u"standard") || (!version.isEmpty() && version != u"1.0") ||
+                    stack.contains("question") || stack.contains("round"))
+                    return invalid(xml.lineNumber());
+            } else if (name == "question") {
+                if (parent != "round" || rows.size() >= 10000) return invalid(xml.lineNumber());
+                prompt.clear();
+                answers = {};
+                correct = -1;
+            } else if (name == "answerset") {
+                if (parent != "question" || !answers.isEmpty()) return invalid(xml.lineNumber());
+            } else if (name == "answer") {
+                if (parent != "answerset" || answers.size() >= 4) return invalid(xml.lineNumber());
+                answer.clear();
+                mark = xml.attributes().value("answercorrect").toString();
+            } else if (name == "questiontext" || name == "answertext" || name == "answercorrect") {
+                if (parent != (name == "questiontext" ? "question" : "answer"))
+                    return invalid(xml.lineNumber());
+                auto &field = name == "questiontext" ? prompt : name == "answertext" ? answer : mark;
+                if (!field.isEmpty()) return invalid(xml.lineNumber());
+                field = xml.readElementText().trimmed();
+                if (field.isEmpty()) return invalid(xml.lineNumber());
+                continue;
+            } else if (stack.contains("question")) {
+                return invalid(xml.lineNumber());
+            }
+            stack.append(name);
+        } else if (xml.isEndElement()) {
+            if (name == "answer") {
+                if (answer.isEmpty()) return invalid(xml.lineNumber());
+                const auto flag = mark.trimmed().toLower();
+                if (flag == "1" || flag == "true") {
+                    if (correct >= 0) return invalid(xml.lineNumber());
+                    correct = answers.size();
+                } else if (!flag.isEmpty() && flag != "0" && flag != "false")
+                    return invalid(xml.lineNumber());
+                answers.append(answer);
+            } else if (name == "answerset") {
+                if (answers.size() != 4) return invalid(xml.lineNumber());
+            } else if (name == "question") {
+                if (prompt.isEmpty() || answers.size() != 4 || correct < 0)
+                    return invalid(xml.lineNumber());
+                rows.append(QJsonObject{{"source", "MyBuzz"}, {"question", prompt}, {"answers", answers}, {"correct_index", correct},
+                                        {"subject", firstCustomCategory + 1}, {"category", firstCustomCategory + 2}});
+            }
+            stack.removeLast();
+        }
+    }
+    if (xml.hasError() || rows.isEmpty()) return invalid(xml.lineNumber());
+    const auto code = language.isEmpty() ? QStringLiteral("en") : languageCode(language);
+    const auto title = QFileInfo(file).completeBaseName().trimmed();
+    const auto label = title.left(customCategoryNameLimit);
+    const QJsonArray categories{
+        QJsonObject{{"id", firstCustomCategory + 1}, {"names", QJsonObject{{code, "MyBuzz"}}}},
+        QJsonObject{{"id", firstCustomCategory + 2}, {"parent", firstCustomCategory + 1},
+                    {"names", QJsonObject{{code, label}}}}};
+    const QJsonObject pack{{"title", title}, {"language", code}, {"categories", categories}};
+    const QJsonObject root{{"pack", pack}, {"questions", rows}};
+    return parseJson(QJsonDocument(root).toJson(QJsonDocument::Compact), {}, language);
+}
+
 LoadResult loadDocument(const QString &path, const QString &language) {
     const auto gameImport = [](LoadResult result) {
         result.gameImport = true;
@@ -1419,6 +1593,8 @@ LoadResult loadDocument(const QString &path, const QString &language) {
         r.error = f.errorString();
         return r;
     }
+    if (path.endsWith(".xml", Qt::CaseInsensitive))
+        return importMyBuzz(f, language);
     if (f.size() > 128 * 1024 * 1024) {
         LoadResult r;
         r.error = QCoreApplication::translate("Document", "Plik JSON przekracza 128 MB.");

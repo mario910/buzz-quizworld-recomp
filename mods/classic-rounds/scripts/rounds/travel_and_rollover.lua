@@ -54,7 +54,7 @@ local function choiceTurn()
   end
   local k=id and #places>1 and choose(id,places,header) or 1
   local place=places[k]
-  local q=table.remove(deck,indices[place])
+  local q=takeCard(indices[place])
   if world then travel(place,automaticPrompt) else panelText(id,pot+200) end
   local ids=world and roster() or {id}
   header=world and place or nil

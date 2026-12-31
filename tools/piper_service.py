@@ -109,7 +109,7 @@ def run(root, game, directory, alive):
 
     loc = piper.detected(game)
     if not loc:
-        publish(root, "ERROR Select a language in the game first, then retry.")
+        publish(root, "ERROR language")
         return
     family = loc.split("_")[0]
     voice = "en_US-lessac-medium" if loc == "en_US" else piper.DEFAULTS[family]
@@ -124,25 +124,7 @@ def run(root, game, directory, alive):
         local = piper.choices(directory, loc)
         if local:
             voice = local[0]
-    names = {
-        "en": "English",
-        "pl": "Polish",
-        "hr": "Croatian",
-        "cs": "Czech",
-        "el": "Greek",
-        "ru": "Russian",
-        "de": "German",
-        "fr": "French",
-        "nl": "Dutch",
-        "it": "Italian",
-        "es": "Spanish",
-        "pt": "Portuguese",
-        "da": "Danish",
-        "fi": "Finnish",
-        "no": "Norwegian",
-        "sv": "Swedish",
-    }
-    title = f"{names[family]} / {voice.partition('-')[2].split('-')[0].capitalize()}"
+    title = f"{piper.NAMES[family]} / {voice.partition('-')[2].split('-')[0].capitalize()}"
     model = directory / (voice + ".onnx")
     if voice in MODELS:
         files = MODELS[voice]
@@ -157,7 +139,7 @@ def run(root, game, directory, alive):
                     return
                 time.sleep(0.08)
             if not running() or piper.detected(game) != loc:
-                publish(root, "ERROR Language changed. Please try again.")
+                publish(root, "ERROR language")
                 return
 
             def progress(n):
@@ -169,14 +151,11 @@ def run(root, game, directory, alive):
                     return
             except (OSError, ValueError, EOFError):
                 traceback.print_exc()
-                publish(
-                    root,
-                    "ERROR Download or file verification failed. Check connection and disk space, then retry.",
-                )
+                publish(root, "ERROR download")
                 return
     if not running():
         return
-    publish(root, f"BUSY Loading {title}")
+    publish(root, f"BUSY {title}")
     args = SimpleNamespace(
         engine="piper",
         language=family,
@@ -223,10 +202,7 @@ if __name__ == "__main__":
         run(args.session, args.game, folder, alive)
     except Exception:  # noqa: BLE001 - send startup failures back to the overlay
         traceback.print_exc()
-        publish(
-            args.session,
-            "ERROR Piper could not load this voice. Check the installation and retry.",
-        )
+        publish(args.session, "ERROR engine")
     finally:
         if not alive():
             for name in (

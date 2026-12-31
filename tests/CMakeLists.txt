@@ -43,6 +43,19 @@ if(EXISTS "${root}/ps3recomp/include/ps3emu/host_controls.h" AND EXISTS "${root}
     target_compile_definitions(round_voice_test PRIVATE CLASSIC_PATH="${root}/mods/classic-rounds")
 endif()
 
+find_path(BUZZ_VULKAN_HEADERS vulkan/vulkan_core.h
+    HINTS "${root}/build-vulkan-windows/_deps/ps3_vk_headers-src/include")
+if(BUZZ_VULKAN_HEADERS AND (NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang"))
+    buzz_test(vulkan-pipeline-cache SOURCES vulkan-pipeline-cache-test.c INCLUDES "${BUZZ_VULKAN_HEADERS}")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        buzz_test(vulkan-startup-trace SOURCES vulkan-startup-trace-test.c INCLUDES "${BUZZ_VULKAN_HEADERS}")
+    endif()
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pipeline-fixture")
+    set_tests_properties(vulkan-pipeline-cache PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pipeline-fixture"
+        ENVIRONMENT "BUZZ_VK_PIPELINE_CACHE=1")
+endif()
+
 buzz_test(phone-sessions SOURCES phone-sessions-test.cpp ${root}/port/phone_sessions.cpp)
 buzz_test(phone-server SOURCES phone-server-test.cpp LIBRARIES buzz_phone)
 set_tests_properties(phone-server PROPERTIES TIMEOUT 30)
@@ -58,6 +71,12 @@ else()
 endif()
 buzz_test(buzzer-hid SOURCES buzzer-hid-test.cpp)
 find_package(Threads REQUIRED)
+if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
+    buzz_test(vulkan-compile-draws SOURCES vulkan-compile-draws-test.c)
+endif()
+buzz_test(vulkan-compile-pool SOURCES vulkan-compile-pool-test.cpp LIBRARIES Threads::Threads)
+set_tests_properties(vulkan-compile-pool PROPERTIES TIMEOUT 20)
+buzz_test(vulkan-shader-writer SOURCES vulkan-shader-writer-test.cpp LIBRARIES Threads::Threads)
 buzz_test(buzzer-hid-sdl SOURCES buzzer-hid-sdl-test.cpp LIBRARIES Threads::Threads)
 option(BUZZ_TEST_SDL_VIRTUAL "Exercise the SDL2 input adapter and virtual receivers" OFF)
 if(BUZZ_TEST_SDL_VIRTUAL AND NOT WIN32 AND NOT ANDROID)

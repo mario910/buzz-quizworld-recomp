@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>File XML MyBuzz %1 non valido o non supportato (riga %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Il formato buzzpack non supporta più risposte corrette o risposte illustrate. Crea invece un pacchetto .edat in Studio.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>Il progetto contiene già round che richiedono una mod. La scelta vale solo per le domande importate.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Usa le domande musicali anche in «%1» (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2234,8 +2242,8 @@ Ogni nome di file termina con l’ID della domanda tra parentesi quadre. Registr
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Per la finale, aggiungi alla categoria %1 domande con una sola risposta corretta, senza immagini, video o musica.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Per la finale della categoria %1, aggiungi domande standard di testo o musica con una sola risposta corretta.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

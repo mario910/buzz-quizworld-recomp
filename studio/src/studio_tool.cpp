@@ -27,7 +27,7 @@ struct Worker {
     Document document;
     QByteArray text;
     buzz_mods::ResourceSet previous;
-    bool hasPrevious = false;
+    bool hasPrevious = false, retarget = false;
     QTemporaryDir tmp;
     QElapsedTimer clock;
     std::map<QString, std::unique_ptr<Archive>> opened;
@@ -107,15 +107,14 @@ struct Worker {
         if (!a) {
             if (id == "previous") {
                 if (!previous.issue.empty() || !previous.files.count(name.toStdString()))
-                    fail("No previous archive");
+                    fail("Previous resources unavailable or incompatible. Choose Replace to rebuild.");
                 a = std::make_unique<Archive>(
                     QDir(QString::fromStdU16String(previous.dir.u16string())).filePath(name));
             } else if (id == "game") {
-                if (!buzz_mods::archiveName(name.toStdString()) &&
-                    !QRegularExpression("^(POL|CRO|CZE|GRC|RUS)(SCRIPTS)?[.]PAK$").match(name).hasMatch())
+                if (!buzz_mods::archiveName(name.toStdString()))
                     fail("Invalid game archive");
                 auto path = buzz_mods::updateArchive(name.toStdString())
-                                ? "dev_hdd0/game/BCES00647/USRDIR/Patched/" + name.mid(10) + ".dec"
+                                ? "dev_hdd0/game/" + name.left(9) + "/USRDIR/Patched/" + name.mid(10) + ".dec"
                                 : "disc/PS3_GAME/USRDIR/GAME/" + name;
                 a = std::make_unique<Archive>(QDir(root).filePath(path));
             } else if (name.endsWith(".PAK")) {
@@ -372,6 +371,19 @@ struct Worker {
         }
         lua_pushboolean(L, w.hasPrevious);
         lua_setfield(L, -2, "hasPrevious");
+        if (w.api6) {
+            lua_pushboolean(L, w.retarget);
+            lua_setfield(L, -2, "retarget");
+            const auto game = buzz_mods::gameTarget(QDir(w.root).filesystemAbsolutePath());
+            if (game.edition) {
+                QJsonArray languages;
+                for (const auto &lang : game.edition->languages)
+                    languages.append(QString::fromStdString(lang));
+                json(L, QJsonObject{{"title", QString::fromLatin1(game.edition->title)},
+                                    {"updated", game.updated}, {"languages", languages}});
+                lua_setfield(L, -2, "game");
+            }
+        }
         lua_setglobal(L, "Studio");
         if (luaL_dostring(L, "Studio.tools={register=function(t) return t end}"))
             return lua_error(L);
@@ -465,7 +477,8 @@ struct Worker {
 };
 } // namespace
 QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonObject &manifest,
-                          QByteArray contract, QJsonObject inputs, QString out) {
+                          QByteArray contract, QJsonObject inputs, QString out, QString sourceDir) {
+    const auto spec = contract;
     Worker w(runtime, package);
     w.api6 = manifest["apiVersion"].toInt()==6;
     if (!w.tmp.isValid())
@@ -473,9 +486,23 @@ QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonO
     w.run = !out.isEmpty();
     if ((w.run || !inputs.isEmpty()) && !contract.isEmpty()) {
         QDir root(runtime + "/mods/" + manifest["id"].toString());
-        w.hasPrevious = root.exists("current");
-        w.previous.verify(root.filesystemAbsolutePath(), contract.toStdString());
-        if (!w.run && !w.previous.issue.empty()) w.hasPrevious=false;
+        if (!sourceDir.isEmpty()) {
+            w.retarget = w.hasPrevious = true;
+            const QDir source(sourceDir);
+            w.previous.dir = source.filesystemAbsolutePath();
+            for (const auto &name : source.entryList(QDir::Files | QDir::NoSymLinks))
+                if (buzz_mods::archiveName(name.toStdString()))
+                    w.previous.files.insert(name.toStdString());
+        } else {
+            w.hasPrevious = root.exists("current");
+            w.previous.verify(root.filesystemAbsolutePath(), contract.toStdString());
+            if (!w.run && !w.previous.issue.empty()) w.hasPrevious=false;
+        }
+        if (w.run) {
+            contract = QByteArray::fromStdString(buzz_mods::resolveContract(
+                QDir(runtime).filesystemAbsolutePath(), contract.toStdString()));
+            if (contract.isEmpty()) fail("Cannot identify the prepared Quiz World edition");
+        }
     }
     w.request = inputs;
     auto src = package.read(manifest["studio"].toObject()["entry"].toString());
@@ -508,15 +535,17 @@ QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonO
     }
     if (w.writers.empty())
         fail("No compatible resources");
-    for (auto v : manifest["resources"].toObject()["required"].toArray())
-        if (!w.writers.count(v.toString()))
-            fail("Missing resource: " + v.toString());
+    for (const auto &v : QString::fromLatin1(contract).split(' ').mid(3))
+        if (!w.writers.count(v))
+            fail("Missing resource: " + v);
     ArchiveWriter pack(out);
     auto meta = QJsonObject{{"owner", manifest["id"]},
                             {"contract", QString::fromLatin1(contract)},
                             {"report", w.result["report"]}};
     QJsonObject inventory;
     for (auto &[key, writer] : w.writers) {
+        if (!buzz_mods::matchesTarget(spec.toStdString(), contract.toStdString(), key.toStdString()))
+            fail("Archive does not match the game edition: " + key);
         writer->commit();
         QFile f(w.tmp.filePath(key));
         if (!f.open(QIODevice::ReadOnly) || f.size() > MaxArchiveEntryBytes)

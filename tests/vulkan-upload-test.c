@@ -3,7 +3,7 @@
 #include <assert.h>
 #include "vulkan-upload-private.c"
 
-static void fixture_init(void)
+static void fixture_init(unsigned contexts)
 {
     vk_mutex_init(&s_vk.queue_mu);
     assert(vk_load_library() == 0);
@@ -28,7 +28,7 @@ static void fixture_init(void)
     assert(pvkAllocateCommandBuffers(s_vk.device,&ai,&s_vk.cmd) == VK_SUCCESS);
     VkFenceCreateInfo fi = { .sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
     assert(pvkCreateFence(s_vk.device,&fi,NULL,&s_vk.fence) == VK_SUCCESS);
-    s_batch.limit=8; s_batch.async_requested=1;
+    s_batch.limit=8; s_batch.async_requested=1; s_batch.contexts=contexts;
     assert(vk_batch_async_init() == 0);
 }
 
@@ -73,6 +73,11 @@ static void exercise(u32 width, u32 height, int asynchronous)
             unsigned char value=(unsigned char)(round*13+i+1);
             memset(input,value,pitch*height);
             assert(vk_eng_upload_region(image.img,0,0,0,0,width,height,width*4,height,input,(u32)pitch) == 0);
+            if (s_batch.upload_mode == BUZZ_UPLOAD_STARTUP && width == 17) {
+                unsigned allocated = 0;
+                for (unsigned j=0;j<s_batch.contexts;++j) allocated += !!s_batch.upload_ring[j].buf;
+                assert(!!allocated == (round * 12 + i >= 16));
+            }
             /* The caller immediately reuses its bytes, before submission. */
             memset(input,0xcc,pitch*height);
             snapshot(image.img,&out[i],width,height);
@@ -80,7 +85,7 @@ static void exercise(u32 width, u32 height, int asynchronous)
         }
         assert(vk_batch_flush() == 0);
         for (unsigned i=0;i<12;i++) check(&out[i],bytes,(unsigned char)(round*13+i+1));
-        assert(s_batch.upload_head[0] == 0 && s_batch.upload_head[1] == 0);
+        for(unsigned j=0;j<s_batch.contexts;++j) assert(s_batch.upload_head[j] == 0);
     }
     for (unsigned i=0;i<12;i++) vk_destroy_buffer(&out[i]);
     /* Pending upload must complete before resource retirement as well. */
@@ -91,15 +96,34 @@ static void exercise(u32 width, u32 height, int asynchronous)
     s_batch.async_ready=1;
 }
 
-int main(void)
+int main(int argc, char** argv)
 {
-    fixture_init();
+    unsigned contexts = argc > 1 ? (unsigned)atoi(argv[1]) : 2;
+    assert(contexts >= 2 && contexts <= 4);
+    fixture_init(contexts);
     exercise(17,19,1);       /* padded rows; distinct uploads in one batch */
+    const char* mode = getenv("BUZZ_VK_BATCH_UPLOAD");
+    assert(!!s_batch.upload_ring[0].buf == (!mode || !strcmp(mode,"1")));
+    s_batch.batch_clears = s_batch.ring_requested = s_batch.merge_passes = 1;
+    assert(buzz_queue_initial_layout() == (!mode || !strcmp(mode,"1")));
+    assert(vk_batch_flush() == 0);
+    s_batch.batch_clears = s_batch.ring_requested = s_batch.merge_passes = 0;
     exercise(1024,512,1);   /* capacity flush and alternating context reuse */
     exercise(1025,1024,1);  /* larger than arena: synchronous fallback */
     exercise(31,23,0);      /* async unavailable: original path */
+    if (!mode) {
+        buzz_pipeline_frame(4);
+        buzz_upload_end_frame();
+        assert(!buzz_startup_uploads && s_batch.upload_mode == BUZZ_UPLOAD_STARTUP);
+        buzz_pipeline_frame(100);
+        buzz_upload_end_frame();
+        assert(s_batch.upload_mode == BUZZ_UPLOAD_OFF);
+        assert(!buzz_queue_initial_layout());
+        exercise(17,19,1);
+        for (unsigned i=0;i<contexts;i++) assert(!s_batch.upload_ring[i].buf);
+    }
     assert(pvkDeviceWaitIdle(s_vk.device) == VK_SUCCESS);
-    for (unsigned i=0;i<2;i++) {
+    for (unsigned i=0;i<contexts;i++) {
         vk_destroy_buffer(&s_batch.upload_ring[i]);
         pvkDestroyFence(s_vk.device,s_batch.context_fence[i],NULL);
     }
@@ -107,6 +131,6 @@ int main(void)
     pvkDestroyCommandPool(s_vk.device,s_vk.pool,NULL);
     pvkDestroyDevice(s_vk.device,NULL);
     pvkDestroyInstance(s_vk.instance,NULL);
-    puts("PASS: 240 GPU readbacks, immutable inputs, row padding, context reuse, capacity and fallback");
+    puts("PASS: immutable inputs, row padding, context reuse, capacity and fallback");
     return 0;
 }

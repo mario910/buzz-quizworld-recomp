@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Μη έγκυρο ή μη υποστηριζόμενο αρχείο XML MyBuzz %1 (γραμμή %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Η μορφή buzzpack δεν υποστηρίζει πολλές σωστές απαντήσεις ή εικόνες ως απαντήσεις. Δημιουργήστε ένα πακέτο .edat στο Studio.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>Το έργο περιέχει ήδη γύρους που απαιτούν mod. Η επιλογή αφορά μόνο τις εισαγόμενες ερωτήσεις.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Χρήση μουσικών ερωτήσεων και στον γύρο «%1» (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2235,8 +2243,8 @@ Każda nazwa pliku kończy się identyfikatorem pytania w nawiasach kwadratowych
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Για τον τελικό, προσθέστε στην κατηγορία %1 ερωτήσεις με μία σωστή απάντηση, χωρίς εικόνες, βίντεο ή μουσική.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Για τον τελικό στην κατηγορία %1, προσθέστε κανονικές ερωτήσεις με κείμενο ή μουσική και μία σωστή απάντηση.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

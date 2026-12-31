@@ -29,6 +29,13 @@ local function choose(id,options,header)
   withdrawCard(#options)
   return 1
 end
+-- Quiz World caches a separate placeholder even when this round chooses
+-- its own card. Only the displayed card belongs in the shared history.
+local function takeCard(index)
+  local q=table.remove(deck,index or #deck)
+  if q and q.history and BuzzNoRepeat and BuzzNoRepeat.pick then BuzzNoRepeat.pick(q.history) end
+  return q
+end
 local function loadDeck()
   if #sourceDeck==0 then
     local file=GetCurrentRoundPackageInfo(1)
@@ -40,10 +47,16 @@ local function loadDeck()
     end
   end
   if #deck==0 then
-    for j,q in ipairs(sourceDeck) do
-      local k=math.random(j)
-      deck[j]=deck[k]
-      deck[k]=q
+    local least
+    for _,q in ipairs(sourceDeck) do
+      local count=q.history and BuzzNoRepeat and BuzzNoRepeat.plays and BuzzNoRepeat.plays(q.history) or 0
+      if not least or count<least then deck={};least=count end
+      if count==least then
+        local j=#deck+1
+        local k=math.random(j)
+        deck[j]=deck[k]
+        deck[k]=q
+      end
     end
   end
 end

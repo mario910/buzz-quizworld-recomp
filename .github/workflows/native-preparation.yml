@@ -44,6 +44,8 @@ jobs:
       - name: Test Android rebuilds from previously prepared discs
         if: matrix.os == 'ubuntu-24.04'
         run: bash tests/test-android-frontend.sh
+      - name: Test narrator languages, consent and model installation offline
+        run: python -m unittest discover -s tests -p test_narrator.py
       - name: Test desktop adapter source encodings
         run: python -m unittest discover -s tests -p test_studio_adapter.py
       - name: Test Python disc and firmware import on Linux

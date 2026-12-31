@@ -12,7 +12,7 @@ QString split(const QString &source, const QString &out, const QString &content,
               const QStringList &extra = {}, bool narrated = false);
 QJsonArray list(const QString &runtime);
 QJsonObject tool(const QString &runtime, const QString &id, QJsonObject inputs = {}, QString out = {});
-QJsonObject runStudioTool(const QString &, pack::Archive &, const QJsonObject &, QByteArray, QJsonObject, QString);
+QJsonObject runStudioTool(const QString &, pack::Archive &, const QJsonObject &, QByteArray, QJsonObject, QString, QString sourceDir = {});
 void exportClassic(const QString &path);
 QString officialVersion();
 inline constexpr char officialRepository[] = "mario910/buzz-mods";

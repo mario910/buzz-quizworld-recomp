@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Fichier XML MyBuzz %1 incorrect ou non pris en charge (ligne %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Le format buzzpack ne prend en charge ni les bonnes réponses multiples ni les réponses en images. Créez plutôt un pack .edat dans Studio.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>Ce projet contient déjà des manches nécessitant un mod. Ce choix concerne uniquement les questions importées.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Utiliser aussi les questions musicales dans « %1 » (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2234,8 +2242,8 @@ Chaque nom de fichier se termine par l’identifiant de la question entre croche
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Pour la finale, ajoutez à la catégorie %1 des questions à une seule bonne réponse, sans image, vidéo ni musique.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Pour la finale de la catégorie %1, ajoutez des questions classiques avec du texte ou de la musique et une seule bonne réponse.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

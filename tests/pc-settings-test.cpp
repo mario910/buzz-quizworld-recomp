@@ -22,8 +22,13 @@ int main() {
     for (const auto& entry : buzz_mod_ui::catalog) {
         const auto& menuText=buzz_settings_ui::get(entry.code);
         check(std::string_view(menuText.code)==entry.code);
-        check(*menuText.dump && *menuText.startupQR && *menuText.phoneContinue && *menuText.volume);
+        check(*menuText.dump && *menuText.startupQR && *menuText.phoneContinue && *menuText.volume && *menuText.loading);
         check(*menuText.reader && *menuText.readerVolume && *menuText.voiceInfo && *menuText.download && *menuText.retry);
+        for(auto reason:{"language","download","session","engine"}){
+            const std::string_view msg=buzz_settings_ui::narratorError(entry.code,reason);
+            check(!msg.empty());
+            if(std::string_view(entry.code)!="en")check(msg!=buzz_settings_ui::narratorError("en",reason));
+        }
         for(auto label:entry.footer())check(label && *label);
         check(&strings(entry.code) == &entry);
         for (auto label : entry.tabs()) check(label && *label);

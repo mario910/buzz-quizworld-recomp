@@ -1,5 +1,6 @@
 #include <QUrl>
 #include "mods.h"
+#include "document.h"
 #include "mod_lua.h"
 #include "../../port/mod_resources.h"
 #include <QUuid>
@@ -38,7 +39,11 @@ const QMap<QString, QString> scripts{{"AllThatApply", "buzzallthatapplyroundstar
                                      {"Globetrotter", "buzzclassicglobetrotter.clu"},
                                      {"Rollover", "buzzclassicrollover.clu"},
                                      {"Virus", "buzzclassicvirus.clu"},
-                                     {"PicturePerfect", "buzzclassicpictureperfect.clu"}};
+                                     {"PicturePerfect", "buzzclassicpictureperfect.clu"},
+                                     {"TuneWarp", "buzzclassictunewarp.clu"},
+                                     {"WatchIt", "buzzclassicwatchit.clu"},
+                                     {"NameThatTune", "buzzclassicnamethattune.clu"},
+                                     {"NameThatArtist", "buzzclassicnamethatartist.clu"}};
 
 void require(bool ok, const QString &msg) {
     if (!ok)
@@ -145,7 +150,7 @@ struct Mod {
                         "expected required archive array");
                 const auto schema = resourceSpec["schema"].toInt();
                 const auto target = resourceSpec["target"].toString("any");
-                require(schema > 0 && QRegularExpression(R"(^(any|[A-Z]{4}[0-9]{5})\z)").match(target).hasMatch(),
+                require(schema > 0 && QRegularExpression(R"(^(any|quizworld|[A-Z]{4}[0-9]{5})\z)").match(target).hasMatch(),
                         "invalid resource schema or target");
                 contract = validId(resourceSpec["id"].toString()).toLatin1() + " " + QByteArray::number(schema) + " " + target.toLatin1();
                 for (auto v : resourceSpec["required"].toArray()) {
@@ -197,8 +202,12 @@ struct Mod {
                 require(zip->entries.value("discs.bc1").size == discs.size() * 131072, "invalid disc atlas");
             if (id == expansion) {
                 names.sort();
-                require(names == scripts.keys() && zip->entries.value("discs.bc1").size == 9 * 131072 &&
-                        zip->entries.value("scene.txt").size > 0 && discs.size() == 9 &&
+                auto legacy = scripts.keys();
+                legacy.removeIf([](const QString &type) { return isMusicRound(type); });
+                auto sortedDiscs = discs;
+                sortedDiscs.sort();
+                require((names == legacy || names == scripts.keys()) && sortedDiscs == names &&
+                        zip->entries.value("scene.txt").size > 0 &&
                         zip->entries.value("effects.bin").size > 0 &&
                         zip->entries.contains("clips.tsv") == zip->entries.contains("rounds.adpcm"),
                         "incomplete Classic Rounds");
@@ -234,15 +243,12 @@ struct Mod {
             require(!data.contains("entry"), "asset providers have no game entry");
         } else if (data.value("type") == "assets") {
             require(data.value("apiVersion").toInt() == 2 && code == "all", "expected global asset package");
-            static const QRegularExpression allowed(
-                "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK|"
-                "BCES00647_(GLOBALSCRIPTS[.]SDAT|(POL|CRO|CZE|GRC|RUS)([.]EDAT|SCRIPTS[.]SDAT)))\\z");
             quint64 total = 0;
             for (const auto &key : zip->entries.keys()) {
                 if (key == "manifest.json")
                     continue;
                 const auto name = key.mid(7);
-                require(key.startsWith("assets/") && allowed.match(name).hasMatch(), "invalid asset " + key);
+                require(key.startsWith("assets/") && buzz_mods::archiveName(name.toStdString()), "invalid asset " + key);
                 const auto size = zip->entries[key].size;
                 total += size;
                 require(size && total <= 1024ull * 1024 * 1024, "invalid asset size");
@@ -395,6 +401,10 @@ QString owner(const QString &key) {
     if (leaf == "BCL-MX_GT.sdi" || leaf == "BCL-BL_GT.rsf") return "Globetrotter";
     if (leaf == "BCL-MX_RO.sdi" || leaf == "BCL-BL_RO.rsf") return "Rollover";
     if (leaf == "BCL-MX_VI.sdi" || leaf == "BCL-BL_VI.rsf") return "Virus";
+    if (leaf == "BCL-MX_TW.sdi") return "TuneWarp";
+    if (leaf == "BCL-MX_WI.sdi") return "WatchIt";
+    if (leaf == "BCL-MX_NT.sdi") return "NameThatTune";
+    if (leaf == "BCL-MX_NA.sdi") return "NameThatArtist";
     if (leaf == "BCL-MX_PP.sdi" || leaf == "BCL-BL_PP.rsf") return "PicturePerfect";
     if (leaf.startsWith("BCL-"))
         return leaf.contains("_TR.") ? "TopRank" : leaf.contains("_FOF.") ? "FactOrFiction" : "HigherLower";
@@ -836,8 +846,12 @@ void installOne(const QString &base, const QString &file) {
             for (const auto &name : mod.assets)
                 save(staged + "/" + name, mod.zip->read("assets/" + name));
         }
-        if (!mod.contract.isEmpty() && (!replacing || Mod(backup).contract != mod.contract))
-            save(folder + "/disabled","1");
+        if (!mod.contract.isEmpty()) {
+            const auto prior = replacing ? Mod(backup).contract : QByteArray{};
+            if (prior.isEmpty() || (prior != mod.contract && prior.toStdString() !=
+                buzz_mods::resolveContract(QDir(base).filesystemAbsolutePath().parent_path(), mod.contract.toStdString())))
+                save(folder + "/disabled","1");
+        }
         publish(base, mod);
         if (mod.id == expansion) QFile::remove(folder + "/globe.txt");
         refresh(base, mod);
@@ -1182,14 +1196,22 @@ QString installGlobeAudio(const QString &runtime, const QString &disc) {
 }
 
 // Publish one immutable generation. Only a successful import changes the pointer.
-static void importResources(const QString &runtime, const QString &base, const QString &file) {
+static void importResources(const QString &runtime, const QString &base, const QString &file, bool allowConversion = true) {
     Archive pack(file);
     require(pack.entries.value("resources.json").size<=128*1024,"oversized resource manifest");
     const auto meta = QJsonDocument::fromJson(pack.read("resources.json")).object();
     const auto inventory = meta["files"].toObject();
     const auto id = validId(meta["owner"].toString());
     Mod mod(modFile(base, id, "all"));
-    require(!mod.contract.isEmpty() && meta["contract"].toString().toLatin1() == mod.contract, "incompatible resources");
+    const auto resolved = QByteArray::fromStdString(buzz_mods::resolveContract(
+        QDir(runtime).filesystemAbsolutePath(), mod.contract.toStdString()));
+    const auto source = meta["contract"].toString().toUtf8();
+    const bool convert = source != resolved;
+    require(!resolved.isEmpty() && (!convert ||
+            (allowConversion && mod.data["apiVersion"].toInt() == 6 &&
+             mod.data["studio"].toObject()["retarget"].toBool() &&
+             buzz_mods::compatibleSource(mod.contract.toStdString(), source.toStdString()))),
+            "incompatible resources");
     const auto root = catalog(base, id);
     const auto gen = QUuid::createUuid().toString(QUuid::Id128);
     const auto dest = root + "/gen-" + gen;
@@ -1199,11 +1221,12 @@ static void importResources(const QString &runtime, const QString &base, const Q
         auto files = pack.entries.keys();
         files.removeOne("resources.json");
         require(!files.isEmpty() && files.size() == inventory.size() && files.size() <= 128, "empty or oversized resource pack");
-        auto info = mod.contract + "\n" + gen.toLatin1() + "\n" + QByteArray::number(files.size()) + "\n";
+        auto info = resolved + "\n" + gen.toLatin1() + "\n" + QByteArray::number(files.size()) + "\n";
         quint64 total = 0;
         for (auto key : files) {
             auto name = key.mid(7);
-            require(key.startsWith("assets/") && buzz_mods::archiveName(name.toStdString()), key);
+            require(key.startsWith("assets/") && buzz_mods::matchesTarget(
+                mod.contract.toStdString(), source.toStdString(), name.toStdString()), key);
             auto data = pack.read(key);
             require(inventory.value(name).toString().toLatin1()==QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex(),
                     "resource digest mismatch: "+name);
@@ -1221,8 +1244,18 @@ static void importResources(const QString &runtime, const QString &base, const Q
             info += name.toLatin1() + " " + QByteArray::number(data.size()) + " " +
                     QByteArray::number(pack.entries[key].crc) + "\n";
         }
-        for (auto v : mod.data["resources"].toObject()["required"].toArray())
-            require(files.contains("assets/" + v.toString()), "missing " + v.toString());
+        for (auto v : QString::fromLatin1(source).split(' ').mid(3))
+            require(files.contains("assets/" + v), "missing " + v);
+        if (convert) {
+            // Only execute the installed provider. Its previous input is the
+            // verified staging area, never the active generation or external code.
+            QTemporaryDir tmp;
+            require(tmp.isValid(), "no conversion workspace");
+            const auto out = tmp.filePath("local.buzzresources");
+            runStudioTool(runtime, *mod.zip, mod.data, mod.contract, {}, out, dest);
+            require(QDir(dest).removeRecursively(), "cannot clean conversion workspace");
+            return importResources(runtime, base, out, false);
+        }
         auto current=root + "/current";
         buzz_mods::ResourceSet old;
         old.verify(QDir(root).filesystemAbsolutePath(),mod.contract.toStdString());

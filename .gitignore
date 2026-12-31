@@ -8,6 +8,8 @@
 /analysis/
 # Runtime state: saves, profiles, shader/pipeline caches
 /runtime/
+vulkan-cache/
+spirv-cache/
 /logs/
 /scratch/
 # Build output and local tool environments

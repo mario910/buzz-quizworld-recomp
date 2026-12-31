@@ -68,6 +68,32 @@ class NarratorLanguages(unittest.TestCase):
                     service.run(root, game, root / "voices", lambda: False)
                     self.assertIn("ERROR", (root / "status").read_text())
 
+    def test_language_change_invalidates_consent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "confirm").touch()
+            with (
+                patch.object(piper, "detected", side_effect=["pl_PL", "de_DE"]),
+                patch.object(service, "download") as fetch,
+            ):
+                service.run(root, root / "game.exe", root / "voices", lambda: True)
+                fetch.assert_not_called()
+                self.assertEqual((root / "status").read_text().strip(), "ERROR language")
+
+    def test_saved_voice_does_not_override_another_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            voices = root / "voices"
+            voices.mkdir()
+            voice = piper.DEFAULTS["pl"]
+            (voices / "preferences.json").write_text(json.dumps({"voice": voice}))
+            for ext in (".onnx", ".onnx.json"):
+                (voices / (voice + ext)).touch()
+            with patch.object(piper, "detected", return_value="de_DE"):
+                service.run(root, root / "game.exe", voices, lambda: False)
+            status = (root / "status").read_text(encoding="utf-8")
+            self.assertTrue(status.startswith("ASK Deutsch / Thorsten"), status)
+
     def test_failed_install_keeps_previous_model(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

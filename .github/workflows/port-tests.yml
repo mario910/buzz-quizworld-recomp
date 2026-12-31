@@ -59,7 +59,12 @@ jobs:
         run: cmake -S tests -B build-ci/tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
       - name: Configure Linux/macOS
         if: runner.os != 'Windows'
-        run: cmake -S tests -B build-ci/tests -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y libvulkan-dev
+          fi
+          cmake -S tests -B build-ci/tests -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build-ci/tests --parallel 3
       - name: Test (no game files, firmware, controllers or desktop input)

@@ -12,6 +12,7 @@ struct BuildRequest {
     QString quizTvSource, introVoice, classicSource;
     QVariantMap hostLines;
     bool narrateMissing = false;
+    bool addTuneWarp = false;
     bool includeQuizTvRoundMedia = false, includeClassicMedia = false;
     int number = 103, categoryBase = 700;
     bool splitMods = false;
@@ -23,6 +24,7 @@ struct BuildRequest {
     bool skipInvalid = false;
     bool namedOutput = false;
     bool automaticNumber = false;
+    bool automaticCategoryBase = false;
     bool replaceInstalled = true;
 };
 struct BuildResult {

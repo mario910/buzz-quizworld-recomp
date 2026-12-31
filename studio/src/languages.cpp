@@ -157,6 +157,15 @@ SourceLanguages inspectLanguages(const QString &path) {
     if (path.endsWith(".pak", Qt::CaseInsensitive) || path.endsWith(".edat", Qt::CaseInsensitive))
         return buzzLanguages(path);
     SourceLanguages result;
+    if (path.endsWith(".xml", Qt::CaseInsensitive)) {
+        // Standard MyBuzz question text has no reliable language metadata.
+        result.codes = discLanguages().values();
+        result.codes << "en-GB";
+        result.codes.removeDuplicates();
+        result.codes.sort();
+        result.preferred = preferredLanguage(result.codes);
+        return result;
+    }
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         result.error = file.errorString();

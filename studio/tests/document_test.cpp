@@ -27,6 +27,89 @@ class DocumentTest final : public QObject {
         return studio::parseJson(QJsonDocument(QJsonObject{{"questions", QJsonArray{q}}}).toJson());
     }
   private slots:
+    void musicImportUsesBothThePromptAndTheMedium() {
+        auto q = studio::newQuestion();
+        q.answers = {"A", "B", "C", "D"};
+        q.text = "Jaki tytuł nosi ten utwór?";
+        q.detectMusicRound();
+        QVERIFY(q.classicRound().isEmpty());
+        q.music = "song.wav";
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("NameThatTune"));
+        QVERIFY(q.canAddTuneWarp());
+        q.extra.remove("round_type");
+        q.text = "What’s the title of this pop hit?";
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("NameThatTune"));
+        q.extra.remove("round_type");
+        q.text = "Who wrote this song?";
+        q.detectMusicRound();
+        QVERIFY(q.classicRound().isEmpty());
+        QVERIFY(q.canAddTuneWarp());
+        q.extra["source_round"] = "NameThatBand_Hard";
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("NameThatArtist"));
+        q.extra.remove("round_type");
+        q.extra["source_round"] = "VideoStars";
+        q.detectMusicRound();
+        QVERIFY(q.classicRound().isEmpty());
+        q.video = "clip.mp4";
+        QVERIFY(!q.canAddTuneWarp());
+        q.music.clear();
+        q.detectMusicRound();
+        QCOMPARE(q.classicRound(), QString("WatchIt"));
+        q.extra["round_type"] = "TopRank";
+        q.detectMusicRound(true);
+        QCOMPARE(q.classicRound(), QString("TopRank"));
+    }
+    void myBuzzXml() {
+        QTemporaryDir tmp;
+        QFile file(tmp.filePath("MyQuiz.XML"));
+        const QByteArray quiz = R"(<root><round version="1.0" type="standard">
+          <question><questiontext>A &amp; B?</questiontext><answerset>
+          <answer><answertext>A</answertext><answercorrect>0</answercorrect></answer>
+          <answer><answertext>B</answertext><answercorrect>1</answercorrect></answer>
+          <answer answercorrect="false"><answertext>C</answertext></answer>
+          <answer><answertext>D</answertext></answer></answerset></question></round></root>)";
+        auto load = [&](const QByteArray &bytes) {
+            if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) qFatal("fixture");
+            file.write(bytes);
+            file.close();
+            return studio::loadDocument(file.fileName(), "de");
+        };
+        const auto result = load(quiz);
+        const auto langs = studio::inspectLanguages(file.fileName());
+        QVERIFY(langs.ok() && langs.codes.contains("hr") && langs.codes.contains("de") && !langs.project);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.document.language, "de");
+        QCOMPARE(result.document.questions.size(), 1);
+        const auto &q = result.document.questions.first();
+        QCOMPARE(q.text, "A & B?");
+        QCOMPARE(q.source, "MyBuzz");
+        QVERIFY(result.document.customCategory(q.subjectId));
+        QVERIFY(result.document.customCategory(q.categoryId));
+        QCOMPARE(q.answers.at(q.correct), "B");
+        QVERIFY(!load(QByteArray(quiz).replace(">0<", ">1<")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace(">1<", ">0<")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("standard", "picture")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("<answerset>", "<answerset/><answerset>")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("</questiontext>", "</questiontext>more text")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("</answertext>", "</answertext>continued")).ok());
+        const auto pair = load(QByteArray(quiz).replace("</round>", "</round>" +
+            quiz.mid(quiz.indexOf("<round"), quiz.indexOf("</root>") - quiz.indexOf("<round"))));
+        QVERIFY2(pair.ok(), qPrintable(pair.error));
+        QCOMPARE(pair.document.questions.size(), 2);
+        QVERIFY(pair.document.questions.first().id != pair.document.questions.last().id);
+        QVERIFY(!load(quiz.left(quiz.size() - 10)).ok());
+        QVERIFY(!load("<!DOCTYPE root>" + quiz).ok());
+        QVERIFY(!load(QByteArray(8 * 1024 * 1024, ' ') + quiz).ok());
+        QVERIFY(load(QByteArray(quiz).replace("A &amp; B?", "Łódź czy Gdańsk?")).ok());
+        const auto polish = studio::loadDocument(file.fileName(), "pl");
+        QVERIFY2(polish.ok(), qPrintable(polish.error));
+        QCOMPARE(polish.document.questions.size(), 1);
+        QCOMPARE(polish.document.questions.first().language, "pl");
+        QCOMPARE(polish.document.questions.first().text, QStringLiteral("Łódź czy Gdańsk?"));
+    }
     void extraCategoriesSurviveProjectRoundTrip() {
         auto document = studio::exampleDocument();
         auto &q = document.questions.first();

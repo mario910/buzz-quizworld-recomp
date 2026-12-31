@@ -696,6 +696,45 @@ The cache is disposable, contains game-derived data, and must not be bundled
 with distributions. A warm cache reduces repeated shader translation, not
 driver pipeline creation or all first-visit shader stutter.
 
+The [Vulkan renderer](../docs/renderer.md#vulkan-studio-startup) also saves
+driver-specific data under `files/runtime/vulkan-cache` and batches startup
+texture bursts on asynchronous contexts. Keep this directory private too.
+If the first studio frame takes time to build, Android displays a spinner
+independently of the render thread. Every five seconds during a prolonged
+wait, logcat reports the current frame's pipeline request count under
+`Buzz`. A changing count shows progress even if the FPS overlay is frozen.
+An unchanged count alone cannot identify the cause of the delay.
+
+### Studio startup report on Android
+
+The regular split APK keeps a small local report for the current launch and
+the previous launch. After closing the game, open **Show details** in setup.
+**Copy BuzzVK** copies just the two sets of diagnostic samples to the clipboard.
+Nothing is sent automatically. The report excludes screenshots, game text,
+paths, player names and the general setup and game logs.
+
+The background sampler reads counters independently of the renderer. It
+keeps the most recent eight samples per launch, taken about five seconds
+apart while resumed, plus the final state within that limit. It stops
+after three distinct frames above 50 draws have reached a successful or
+suboptimal Vulkan present, or after about five foreground minutes. A
+force-stop can lose changes after the last sample. In a debug build the
+same files are `files/studio-startup.txt` and `files/studio-startup.txt.prev`.
+
+| Field | How to read consecutive samples |
+|---|---|
+| `surface`, `overlay` | Check for a missing Android surface or open settings before interpreting a pause. |
+| `gpu`, `drv`, `bc`, `customRequested` | Vulkan vendor/device IDs, driver version, BC compression enabled and whether a custom driver was requested. A request alone cannot confirm which library loaded. |
+| `flips`, `completed`, `draws` | Guest frame boundaries processed, backend frames through the fence wait and draws in the latest one. Advancing counters with four draws differ from a single frozen four-draw frame. |
+| `requests`, `uploads` | Pipeline requests in the current startup frame (−1 after the first detailed submit), and cumulative texture upload attempts. |
+| `vs`, `fs`, `pipeline`, `submit`, `fence`, `acquire`, `present` | Completed calls / calls in progress for translation and shader modules, graphics pipeline creation, queue submission, GPU fence waits and swapchain operations. A nonzero second value with a stationary first value across samples helps localize a stall. |
+| `errors`, `last` | Unexpected results and the latest stage/code. Shader translation uses the adapter return code. Other stages report VkResult. Out-of-date surfaces can recover. |
+| `accepted`, `studio` | Successful or suboptimal presents and distinct detailed frames among them. Redisplaying one image cannot finish sampling. An accepted present does not prove that the image contains visible pixels. |
+| `prevDraws`, `gapMs` | Draw count just before the transition and time between backend frames across it. The interval includes all work and any pauses. |
+
+These are independent samples. Check changes across multiple lines and
+the final error code before attributing a slowdown to a particular call.
+
 Debug APKs accept an optional process deadline, independent of SDL, the guest,
 and the render loop:
 

@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Ugyldig eller ikke-understøttet MyBuzz-XML-fil %1 (linje %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Formatet buzzpack understøtter ikke flere rigtige svar eller billedsvar. Byg i stedet en .edat-pakke i Studio.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>Projektet indeholder allerede runder, der kræver et mod. Valget gælder kun de importerede spørgsmål.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Brug også musikspørgsmål i %1 (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2235,8 +2243,8 @@ Hvert filnavn slutter med spørgsmålets id i firkantede parenteser. Optag eller
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Føj spørgsmål med ét rigtigt svar uden billeder, video eller musik til kategori %1 til finalen.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Tilføj almindelige tekst- eller musikspørgsmål med ét korrekt svar til finalen i kategori %1.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

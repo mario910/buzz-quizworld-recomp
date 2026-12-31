@@ -5,6 +5,9 @@
 
 namespace buzz {
 inline std::atomic<unsigned> studio_players{0};
+// The frontend thread enters menu setup before the renderer starts its
+// expensive first frame. The desktop HUD can still draw at this point.
+inline std::atomic<bool> studio_menu_requested{false};
 enum StudioEffect : unsigned { floor_reflections = 1, bloom = 2, audience_lighting = 4 };
 inline constexpr unsigned all_studio_effects = floor_reflections | bloom | audience_lighting;
 inline constexpr unsigned simple_reflections = 8; // Modifier of floor_reflections.

@@ -680,6 +680,7 @@ void finish(Question &q, const QJsonObject &extra, const QJsonArray &media) {
     if (!media.isEmpty())
         localized["source_media"] = media;
     q.translations[q.language] = localized;
+    q.detectMusicRound();
 }
 
 QString archiveEntry(const Archive &archive, const QString &suffix) {
@@ -1416,6 +1417,10 @@ void importPspBundle(Source &source, const Set &set, Collector &c) {
             media << ref;
         }
         finishPsp(q, source, set, id, media);
+        if (ultimate) {
+            q.detectMusicRound(true);
+            q.extra["source_section_key"] = "psp-music";
+        }
         c.add(q, !media.isEmpty());
     }
 }

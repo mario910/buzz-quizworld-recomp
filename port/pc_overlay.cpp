@@ -1515,7 +1515,7 @@ void draw_menu() {
     if(menu.page()==buzz_pc::MenuPage::narrator_confirm)
         ImGui::TextWrapped("%s",t.voiceInfo);
     else if(menu.tab()==buzz_pc::MenuTab::general && narrator.phase==buzz_narrator::Control::error)
-        ImGui::TextWrapped("%s",narrator.detail.c_str());
+        ImGui::TextWrapped("%s",buzz_settings_ui::narratorError(t.code,narrator.detail));
     else if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
     else if(menu.tab()==buzz_pc::MenuTab::graphics||menu.page()==buzz_pc::MenuPage::controllers)
         ImGui::TextDisabled("* %s",tr.restart);
@@ -1839,6 +1839,15 @@ void draw(const ps3_host_overlay_frame* frame) {
     buzz_caption::available=true;
     const auto caption=buzz_caption::snapshot();
     const auto scene=buzz_scene::snapshot();
+#if defined(BUZZ_EXPERIMENTAL_VULKAN) && !defined(__ANDROID__)
+    // A label drawn on the last pre-studio frames remains readable during
+    // compilation. Android has an independent, animated UI-thread indicator.
+    static bool studio_ready=false;
+    if(frame->draw_calls>50)studio_ready=true;
+    const bool loading=!studio_ready && buzz::studio_menu_requested.load() && !menu.open() && startup_url.empty();
+#else
+    constexpr bool loading=false;
+#endif
 #ifdef BUZZ_PC_TROPHIES
     const auto now=menu_ticks();
     const auto* trophy=trophy_toast.update(buzz_trophies::progress,now);
@@ -1846,8 +1855,8 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     constexpr bool show_trophy=false;
 #endif
-    if(startup_url.empty()&&menu_ticks()>=social.until&&!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!scene)return;
-    if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;buzz_social::overlayReady=false;buzz_social::prompt=buzz_social::Idle;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+    if(!loading&&startup_url.empty()&&menu_ticks()>=social.until&&!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!scene)return;
+    if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;buzz_input::startup_card.visible=false;buzz_social::overlayReady=false;buzz_social::prompt=buzz_social::Idle;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
     if(!startup_url.empty()&&!startup_paused){
         pause_events(true);
         startup_paused=true;
@@ -1864,6 +1873,15 @@ void draw(const ps3_host_overlay_frame* frame) {
         else if(menu.open())draw_menu();
         if(show_hints)draw_button_hints(*frame);
         if(show_performance)draw_performance(*frame);
+        if(loading) {
+            const auto display=ImGui::GetIO().DisplaySize;
+            auto* font=ImGui::GetFont();
+            const auto* label=strings().loading;
+            const float size=20*menu_scale(display.y);
+            const auto extent=font->CalcTextSizeA(size,FLT_MAX,0,label);
+            ImGui::GetForegroundDrawList()->AddText(font,size,
+                ImVec2((display.x-extent.x)*0.5f,display.y-3*size),IM_COL32_WHITE,label);
+        }
 #ifdef BUZZ_PC_TROPHIES
         if(trophy)draw_trophy_toast(*trophy,trophy_toast.remaining(now));
 #endif

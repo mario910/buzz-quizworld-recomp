@@ -3,6 +3,14 @@
  * generating a retail command stream or exposing test APIs to the game. */
 #ifdef BUZZ_VULKAN_UPLOAD_SOURCE
 #include BUZZ_VULKAN_UPLOAD_SOURCE
+/* The prepared game's SDK links the save-data adapter. This device-only
+ * fixture has no game profile or mod filesystem. */
+size_t buzz_profile_read(void* data,size_t size,size_t count,FILE* file) {
+    return fread(data,size,count,file);
+}
+size_t buzz_profile_write(const void* data,size_t size,size_t count,FILE* file) {
+    return fwrite(data,size,count,file);
+}
 #else
 #include "../../ps3recomp/libs/video/rsx_vulkan_backend.c"
 #endif
@@ -68,9 +76,39 @@ static u32 pipeline_state(const char* fragment,u32 rt_count,int depth,int blend)
     check(handle!=0,"synthetic pipeline creation");return handle;
 }
 static u32 pipeline(const char* fragment,u32 rt_count,int depth){return pipeline_state(fragment,rt_count,depth,0);}
+#ifdef BUZZ_BIND_BYTES
+/* Leave the queue alone until readback. The second draw overwrites the
+ * right half, using the same caller-owned storage as the first draw. */
+static void deferred_draw_contract(u32 target) {
+    float vertices[16];
+    u32 indices[6]={0,1,2,2,1,3};
+    u32 pipes[2], previous=s_vk.frame_draw_calls;
+    vk_eng_bind_targets(NULL,&target,1,0);
+    bind_texture(0);
+    for (u32 i=0;i<2;++i) {
+        pipes[i]=pipeline(ps_tint,1,0);
+        vk_eng_bind_pipeline(NULL,pipes[i]);
+        constants(0,!i,i,0);
+        quad(vertices,i*W/2,0,W-i*W/2,H,0,0.5f);
+        vk_eng_draw(NULL,RSX_TOPOLOGY_TRIANGLES,vertices,4,16,indices,6);
+    }
+    memset(vertices,0,sizeof vertices);
+    memset(indices,0,sizeof indices);
+    constants(0,0,0,1);
+    read_target(target);
+    check(s_vk.frame_draw_calls==previous+2,"readback records both draws once");
+    pixel(W/4,H/2,255,0,0);
+    pixel(3*W/4,H/2,0,255,0);
+    for (u32 i=0;i<2;++i) vk_eng_pipeline_release(NULL,pipes[i]);
+}
+#endif
 static void draw_quad(float* vertices,u32 count,const u32* indices){
     const u32 previous=s_vk.frame_draw_calls;
     vk_eng_draw(NULL,RSX_TOPOLOGY_TRIANGLES,vertices,count,16,indices,6);
+    /* This fixture inspects recorded Vulkan commands immediately. */
+#ifdef BUZZ_BIND_BYTES
+    buzz_drain();
+#endif
     check(s_vk.frame_draw_calls==previous+1,"HUD counts each game draw once across GPU batches");
 }
 #ifdef BUZZ_VULKAN_UPLOAD_SOURCE
@@ -346,6 +384,9 @@ int main(int argc,char** argv){
     u32 rt=vk_eng_color_target_create(NULL,RSX_BE_FMT_R8G8B8A8,W,H,NULL,0);
     u32 copy=vk_eng_color_target_create(NULL,RSX_BE_FMT_R8G8B8A8,W,H,NULL,0);
     check(rt&&copy,"render targets");
+#ifdef BUZZ_BIND_BYTES
+    deferred_draw_contract(copy);
+#endif
     u32 tex[2];const u8 white[4]={255,255,255,255},gray[4]={128,128,128,255};
     for(u32 i=0;i<2;i++){
         tex[i]=vk_eng_texture_create(NULL,RSX_BE_FMT_R8G8B8A8,1,1,1,1,0xaae4,0x85);

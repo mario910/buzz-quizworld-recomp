@@ -123,8 +123,38 @@ POL pack 100 contents:
 2. **Lua**: `port/frontend_policy.cpp` already runs port-owned Lua in the
    title's VM after a named include. The same mechanism can call `AddPackInfo` and
    `IncludeScript` for packs that the native scan doesn't find.
-3. **UCQ / MyBuzz** user-created quiz XML (`LoadDownloadedQuizFileIntoGame`).
-   This is a text-only fallback that needs a local stand-in for the old service. Not planned.
+3. **UCQ / MyBuzz**. For local files see [MyBuzz XML](#mybuzz-xml).
+   Online quiz delivery still depends on the network service.
+
+## MyBuzz XML
+
+Choose Import in Question Studio, open a local XML file, and select the language
+of the questions. Review the answers and build a regular custom pack using
+your disc template. The importer creates a MyBuzz subject and a subcategory
+named after the file. The XML supplies text only. You can add media in Studio.
+
+This experimental reader follows the field names in Quiz World 1.02.
+It has been tested with synthetic files. A live Revival export is still needed
+to verify interoperability. Each standard question needs four answers and
+exactly one correct answer. The importer rejects DTDs, files over 8 MiB,
+unsupported round types and incomplete questions. It does not import server
+ratings, playlists or media.
+
+```xml
+<root>
+  <round version="1.0" type="standard">
+    <question>
+      <questiontext>What is 2 + 3?</questiontext>
+      <answerset>
+        <answer><answertext>4</answertext><answercorrect>0</answercorrect></answer>
+        <answer><answertext>5</answertext><answercorrect>1</answercorrect></answer>
+        <answer><answertext>6</answertext><answercorrect>0</answercorrect></answer>
+        <answer><answertext>7</answertext><answercorrect>0</answercorrect></answer>
+      </answerset>
+    </question>
+  </round>
+</root>
+```
 
 ## Importing other games
 
@@ -444,8 +474,20 @@ Point Stealer cycles through separate answer images.
 
 ### Classic local rounds
 
-Import a supported PS2 or PSP source, map its categories, and build an EDAT.
-Keep ordinary text questions for the finale in every selected subject. Choose
+Import a supported PS2, PSP or PS3 source, map its categories, and build an EDAT.
+For Ultimate Music Quiz, enable media extraction and retain the original round
+types. Studio groups the disc sections under one music subject so they can
+share the finale. Tune Warp, Name That Artist and Name That Tune need music.
+Watch It plays each clip before the associated questions. Each correct answer
+earns 200 points within a 15-second window.
+The recomp can play a music-only finale. Studio uses the ordinary bank
+when available. Otherwise it shares a title or artist bank with the native
+rounds, falling back to Tune Warp when there are no clean banks. Supply
+ordinary text or music questions for subjects with only video or pictures.
+Rebuild older EDATs for shared question history. The native rounds and
+Classic Rounds count the same card once even when it also appears in an
+automatically generated Tune Warp deck. A new game starts a fresh history.
+Choose
 the pack by name and select 2–4 or 5–8 players. A format present in all
 subjects gets a fixed slot. Formats available in only some subjects join
 the phase pool. Both multiplayer plans include the special question files.
@@ -483,7 +525,7 @@ player determines the sheet frame and streams. A visual replaces the globe
 until the answer is revealed. A music-only card keeps the globe visible.
 Rebuild the pack with the updated Studio to include those references.
 
-All nine rounds use Quiz World's clock in the upper right. In Globetrotter
+All thirteen rounds use Quiz World's clock in the upper right. In Globetrotter
 the destination menu has its own 15 seconds. The clock disappears during
 travel and resets for the next question. In Picture Perfect, buzzing resets
 the clock to five seconds for the player's answer. In Point Stealer, one

@@ -81,7 +81,7 @@ local function tileTurn(base)
     loadDeck()
     if #deck==0 then break end
     if pictureVisible then withdrawCard(4);pictureVisible=false end
-    local fast,answers,right=playCard(table.remove(deck),ids,nil,8)
+    local fast,answers,right=playCard(takeCard(),ids,nil,8)
     for _,i in ipairs(ids) do scores[i]=(scores[i] or 0)+(answers[i]==right and 200 or 0) end
     if fast then
       stage=stage+1

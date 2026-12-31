@@ -929,6 +929,94 @@ class BuilderTest final : public QObject {
         build(2,"while true do end");
         QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider"),std::exception);
     }
+    void retargetResources() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir root(tmp.path());
+        QVERIFY(root.mkdir("dev_hdd0"));
+        const QString disc = "disc/PS3_GAME/USRDIR/GAME/";
+        QVERIFY(root.mkpath(disc + "BCUS98209"));
+        auto file = tmp.filePath("demo.buzzmod");
+        auto build = [&](bool convert, bool failConversion = false) {
+            ArchiveWriter zip(file);
+            zip.add("manifest.json", QByteArray(R"({"apiVersion":6,"id":"demo","version":"1.0.0","type":"assets",
+                "name":"Test","resources":{"id":"example","schema":1,"target":"quizworld","required":["GLOBAL.PAK"]},
+                "studio":{"entry":"studio/main.lua","retarget":)") + (convert ? "true}}" : "false}}"));
+            zip.add("studio/main.lua", failConversion ? R"(return {sources={},build=function() error("unsupported") end})" : R"(
+                return Studio.tools.register {
+                    sources={{id="label",kind="text",label="Name"}},
+                    build=function(f)
+                        local id=Studio.game.title
+                        if Studio.retarget then
+                            assert(Studio.hasPrevious)
+                            id=assert(Studio.read("previous","GLOBAL.PAK","region")).."/"..id
+                        end
+                        Studio.write("GLOBAL.PAK","region",id)
+                    end
+                })");
+            zip.commit();
+            studio::mods::install(tmp.path(),file);
+        };
+        build(false);
+        const auto pack = tmp.filePath("us.buzzresources");
+        studio::mods::tool(tmp.path(),"demo",{},pack);
+        QVERIFY(root.rename(disc + "BCUS98209", disc + "BCES00645"));
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(),pack), std::exception);
+        build(true);
+        studio::mods::install(tmp.path(),pack);
+        buzz_mods::ResourceSet set;
+        set.verify(QDir(tmp.filePath("mods/demo")).filesystemAbsolutePath(), "example 1 quizworld GLOBAL.PAK");
+        QVERIFY(set.issue.empty());
+        const auto generation = set.dir;
+        build(true, true);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(),pack), std::exception);
+        set.verify(QDir(tmp.filePath("mods/demo")).filesystemAbsolutePath(), "example 1 quizworld GLOBAL.PAK");
+        QVERIFY(set.issue.empty() && set.dir == generation);
+        Archive archive(QString::fromStdU16String((set.dir / "GLOBAL.PAK").u16string()));
+        QCOMPARE(archive.read("region"), QByteArray("BCUS98209/BCES00645"));
+    }
+    void regionalResourceContracts() {
+        const std::string spec = "cast 1 quizworld GLOBAL.PAK GLOBALSCRIPTS.PAK";
+        QCOMPARE(std::size(buzz_mods::editions), size_t(6));
+        std::set<std::string> headers;
+        for (const auto &edition : buzz_mods::editions) {
+            const std::string title = edition.title;
+            QTemporaryDir tmp;
+            QVERIFY(tmp.isValid());
+            const auto root = QDir(tmp.path()).filesystemAbsolutePath();
+            QVERIFY(buzz_mods::resolveContract(root, spec).empty());
+            std::filesystem::create_directories(root / "disc/PS3_GAME/USRDIR/GAME" / title);
+            const auto disc = buzz_mods::resolveContract(root, spec);
+            QCOMPARE(disc, "cast 1 " + title + "-disc GLOBAL.PAK GLOBALSCRIPTS.PAK");
+            QVERIFY(headers.insert(disc).second);
+            const auto patch = root / buzz_mods::updatePath(title);
+            std::filesystem::create_directories(patch);
+            std::ofstream(patch / "GLOBALSCRIPTS.SDAT") << "pending";
+            QVERIFY(buzz_mods::resolveContract(root, spec).empty());
+            std::ofstream(patch / "GLOBALSCRIPTS.SDAT.dec") << "ready";
+            const auto updated = buzz_mods::resolveContract(root, spec);
+            QCOMPARE(updated, "cast 1 " + title + " GLOBAL.PAK GLOBALSCRIPTS.PAK " + title + "_GLOBALSCRIPTS.SDAT");
+            QVERIFY(headers.insert(updated).second);
+            QVERIFY(buzz_mods::compatibleSource(spec, updated));
+            QVERIFY(buzz_mods::compatibleSource(spec, disc));
+            QVERIFY(!buzz_mods::compatibleSource("cast 2 quizworld GLOBAL.PAK GLOBALSCRIPTS.PAK", updated));
+            for (const auto &lang : edition.languages) {
+                QVERIFY(buzz_mods::matchesTarget(spec, disc, lang + ".PAK"));
+                QVERIFY(!buzz_mods::matchesTarget(spec, updated, lang + ".PAK"));
+                QVERIFY(buzz_mods::matchesTarget(spec, updated, title + "_" + lang + ".EDAT"));
+                QVERIFY(!buzz_mods::matchesTarget(spec, disc, title + "_" + lang + ".EDAT"));
+                for (const auto &suffix : {".EDAT", "SCRIPTS.SDAT"})
+                    QCOMPARE(buzz_mods::archiveKey("/dev_hdd0/game/" + title + "/USRDIR/Patched/" + lang + suffix),
+                             title + "_" + lang + suffix);
+                for (const auto &suffix : {".PAK", "SCRIPTS.PAK"})
+                    QCOMPARE(buzz_mods::archiveKey("/GAME/" + lang + suffix), lang + suffix);
+            }
+            QVERIFY(!buzz_mods::updateArchive(title + "_XYZ.EDAT"));
+        }
+        QVERIFY(!buzz_mods::updateArchive("BCUS98209_POL.EDAT"));
+        QVERIFY(!buzz_mods::updateArchive("BCES00647_USA.EDAT"));
+        QVERIFY(!buzz_mods::archiveName("XYZ.PAK"));
+    }
     void assetPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -2461,19 +2549,179 @@ class BuilderTest final : public QObject {
         for (const auto &code : codes) {
             QSet<QString> scripts;
             for (const auto *mode : {"TopRank", "HigherLower", "FactOrFiction", "PointStealer", "AllThatApply",
-                                     "Globetrotter", "Rollover", "Virus", "PicturePerfect"}) {
+                                     "Globetrotter", "Rollover", "Virus", "PicturePerfect",
+                                     "TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"}) {
                 const auto line = hostIntroduction(mode, code);
                 const auto title = classicTitle(mode, code);
                 QVERIFY2(line.startsWith(title) && line.size() > title.size() + 6, qPrintable(code));
                 if (!code.startsWith("en")) QVERIFY(line != hostIntroduction(mode, "en"));
                 scripts.insert(line);
             }
-            QCOMPARE(scripts.size(), 9);
+            QCOMPARE(scripts.size(), 13);
         }
         QCOMPARE(hostIntroduction("PointStealer", "CZE"), hostIntroduction("PointStealer", "cs"));
         QVERIFY(hostIntroduction("TopRank", "pt-BR") != hostIntroduction("TopRank", "pt"));
         QVERIFY(hostIntroduction("UnknownMode", "pl").isEmpty());
         QVERIFY(hostIntroduction("TopRank", "xx").isEmpty());
+    }
+    void musicRoundMediaAndNativeConversion() {
+        const auto ffmpeg = studio::defaultFfmpeg();
+        if (ffmpeg.isEmpty()) QSKIP("FFmpeg not installed.");
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        auto req = request(temp.filePath("out"));
+        req.number = 150;
+        Archive stock(req.templatePath);
+        Entries files;
+        for (const auto &path : stock.entries.keys())
+            files << qMakePair(path, stock.read(path));
+        files << qMakePair(QString("ENG/QUESTIONASSETS/VIDEO/1000001.sdi"), syntheticMovieTemplate());
+        req.templatePath = temp.filePath("template.pak");
+        writeArchive(req.templatePath, files);
+        const auto clip = temp.filePath("clip.mp4");
+        runMedia(ffmpeg, {"-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25",
+                          "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000",
+                          "-t", "2", "-c:v", "mpeg4", "-c:a", "aac", clip}, nullptr);
+        req.document.questions.resize(1);
+        const QStringList modes{"TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"};
+        for (const auto &type : modes) {
+            auto q = req.document.questions.first();
+            q.id = type;
+            q.text = type;
+            q.answers = {"A", "B", "C", "D"};
+            q.correct = 3;
+            q.extra["round_type"] = type;
+            QVERIFY(!q.problems().isEmpty());
+            if (type == "WatchIt") q.video = clip;
+            else q.music = clip;
+            QVERIFY2(q.problems().isEmpty(), qPrintable(q.problems().join(", ")));
+            req.document.questions << q;
+            QVERIFY(studio::convertActiveForQuizWorld(q));
+            QVERIFY(q.classicRound().isEmpty());
+            QCOMPARE(q.correct, 3);
+            QCOMPARE(type == "WatchIt" ? q.video : q.music, clip);
+        }
+        const auto result = studio::buildPack(req);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        Archive pack(result.path);
+        const auto plan = pack.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu");
+        QCOMPARE(plan.count("'802442208', 1, 0, 2, 0, 2, 1, 2)"), 4);
+        QCOMPARE(plan.count("AddGamePlanDesignRound('WatchIt', 0)"), 2);
+        QCOMPARE(plan.count("AddGamePlanDesignRound('PointBuilder', 0)"), 2);
+        QVERIFY(plan.indexOf("AddGamePlanDesignRound('WatchIt'") < plan.indexOf("AddGamePlanDesignRound('PointBuilder'"));
+        for (const auto &type : modes) {
+            QVERIFY(plan.contains("AddGamePlanDesignRound('" + type.toLatin1() + "'"));
+            auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
+            QVERIFY(script.contains("'D',4,0,"));
+            QVERIFY(script.contains(type == "WatchIt" ? ",nil,history=" : ",nil,'"));
+        }
+        const auto clean = encodeMusic(clip, ffmpeg, nullptr);
+        const auto warped = encodeMusic(clip, ffmpeg, nullptr, true);
+        QVERIFY(warped != clean);
+        int songs = 0;
+        for (const auto &key : pack.entries.keys())
+            if (key.contains("/QUESTIONASSETS/MUSIC/STREAMED/")) {
+                const auto data = pack.read(key);
+                QVERIFY(data == clean || data == warped);
+                ++songs;
+            }
+        QCOMPARE(songs, 2);
+
+        // A normal four-answer music question is still present in its original
+        // bank. Its optional second route uses a separate distorted asset.
+        req.document.questions.resize(1);
+        auto song = req.document.questions.first();
+        song.id = "ordinary-track";
+        song.text = "Which decade?";
+        song.music = clip;
+        req.document.questions << song;
+        req.number = 151;
+        req.addTuneWarp = true;
+        const auto mixed = studio::buildPack(req);
+        QVERIFY2(mixed.ok(), qPrintable(mixed.error));
+        QCOMPARE(mixed.questions, 3);
+        QVERIFY(req.document.questions.last().classicRound().isEmpty());
+        Archive extra(mixed.path);
+        QVERIFY(extra.read("ENG/SCRIPTS/GENERATED/buzzroundtypes.clu").contains("AddGamePlanDesignRound('TuneWarp'"));
+        QSet<QByteArray> tracks;
+        for (const auto &key : extra.entries.keys())
+            if (key.contains("/QUESTIONASSETS/MUSIC/STREAMED/")) tracks.insert(extra.read(key));
+        QVERIFY(tracks.size() == 2 && tracks.contains(clean) && tracks.contains(warped));
+        req.addTuneWarp = false;
+        req.number = 152;
+        const auto ordinary = studio::buildPack(req);
+        QVERIFY2(ordinary.ok(), qPrintable(ordinary.error));
+        QCOMPARE(ordinary.questions, 2);
+
+        // No filler trivia: the normal multiplayer plans must allow music
+        // even in the stock text-only rounds, preserving gradual answers.
+        req.document.questions = {song};
+        const auto plans = req.document.roundPlans();
+        const auto musicOnly = studio::buildPack(req);
+        QVERIFY2(musicOnly.ok(), qPrintable(musicOnly.error));
+        QCOMPARE(req.document.roundPlans(), plans);
+        {
+            Archive musicPack(musicOnly.path);
+            const auto flags = readLua(musicPack.read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
+            const auto reloaded = studio::importBuzz(musicOnly.path, "en", false);
+            QVERIFY2(reloaded.ok(), qPrintable(reloaded.error));
+            QCOMPARE(reloaded.document.questions.size(), 1);
+            QCOMPARE(reloaded.duplicates, 0);
+            bool hasSlots = false;
+            for (const auto &name : musicPack.entries.keys())
+                if (name.endsWith(".slots")) {
+                    QCOMPARE(musicPack.read(name), QByteArray("1"));
+                    const auto data = musicPack.read(name.chopped(6) + ".qak");
+                    const auto media = u32(data, u32(data, 12));
+                    const int count = u16(data, u32(data, 12) + 8 + 4);
+                    QVERIFY(count >= 64);
+                    QCOMPARE(u16(data, u32(data, 12) + 4), count);
+                    QSet<quint32> references;
+                    for (int i = 0; i < count; ++i) {
+                        references.insert(u32(data, media + i * 16));
+                        QCOMPARE(u32(data, media + i * 16 + 4), u32(data, media + 4));
+                    }
+                    QCOMPARE(references.size(), count);
+                    hasSlots = true;
+                }
+            QVERIFY(hasSlots);
+            for (int i : {0, 2})
+                QVERIFY(flags.constants.at(i).toString().contains("FinalCountdown=4"));
+            QVERIFY(flags.constants.first().toString().contains("PieFight=20"));
+        }
+
+        // The native opening and finale share a playable bank with Classic
+        // Rounds even if there are no ordinary questions in the project.
+        for (const auto &type : modes) {
+            if (type == "WatchIt") continue;
+            req.document.questions.first().extra["round_type"] = type;
+            auto music = req;
+            if (type != "TuneWarp") music.addTuneWarp = true;
+            const auto built = studio::buildPack(music);
+            QVERIFY2(built.ok(), qPrintable(built.error));
+            QCOMPARE(built.questions, music.addTuneWarp ? 2 : 1);
+            const auto setup = readLua(Archive(built.path).read("ENG/SCRIPTS/GENERATED/roundsetup.clu"));
+            auto arg = [&](int pos) { return setup.constants.at(setup.code.at(pos) >> 14).toString(); };
+            QMap<QString, QMap<QString, QString>> banks;
+            QSet<QString> poolIds;
+            for (int i = 0; i < setup.code.size(); ++i) {
+                if ((setup.code[i] & 63) == 5 && arg(i) == "IncludeScript" && arg(i+1).startsWith("@buzz/pool/")) {
+                    QVERIFY(arg(i+1).endsWith("/1"));
+                    poolIds.insert(arg(i+2));
+                }
+            }
+            QCOMPARE(poolIds, QSet<QString>{"6015200001"});
+            for (int i = 0; i < setup.code.size(); ++i)
+                if ((setup.code[i] & 63) == 5 && arg(i) == "AddRoundNew")
+                    banks[arg(i + 2)][arg(i + 4)] = arg(i + 7);
+            for (const auto &mode : {"4p", "8p"}) {
+                const auto bank = banks.value(QString("p152QtvWideGame") + mode);
+                QVERIFY(!bank.value(type).isEmpty());
+                QCOMPARE(bank.value("FinalCountdown"), bank.value(type));
+                QCOMPARE(bank.value("PointBuilder"), bank.value(type));
+                if (music.addTuneWarp) QVERIFY(bank.value(type) != bank.value("TuneWarp"));
+            }
+        }
     }
     void choiceMediaFollowsTheSelectedCard() {
         const auto ffmpeg = studio::defaultFfmpeg();
@@ -2520,9 +2768,9 @@ class BuilderTest final : public QObject {
             auto script = pack.read("ENG/SCRIPTS/buzzclassic" + type.toLower() + ".clu");
             int checked = 0;
             for (const auto &line : script.split('\n')) {
-                if (line.startsWith("{'PL',")) { QVERIFY(line.endsWith(",1,nil,nil},")); ++checked; }
-                if (line.startsWith("{'IT',")) { QVERIFY(line.endsWith(",0,'1045088',nil},")); ++checked; }
-                if (line.startsWith("{'US',")) { QVERIFY(line.endsWith(",0,nil,'18299552'},")); ++checked; }
+                if (line.startsWith("{'PL',")) { QVERIFY(line.contains(",1,nil,nil,history=")); ++checked; }
+                if (line.startsWith("{'IT',")) { QVERIFY(line.contains(",0,'1045088',nil,history=")); ++checked; }
+                if (line.startsWith("{'US',")) { QVERIFY(line.contains(",0,nil,'18299552',history=")); ++checked; }
             }
             QCOMPARE(checked, 3);
         }
@@ -2564,7 +2812,7 @@ class BuilderTest final : public QObject {
             QVERIFY(code.contains("BuzzStartRound('" + QByteArray(type) + "'"));
             if (QString(type) == "Globetrotter" || QString(type) == "Rollover") {
                 QVERIFY(code.contains("L\\039Aquila"));
-                QVERIFY(code.contains("'Four',4}"));
+                QVERIFY(code.contains("'Four',4,history="));
             }
             if (QString(type) == "PicturePerfect") QVERIFY(code.contains("']={"));
         }
@@ -2765,7 +3013,7 @@ class BuilderTest final : public QObject {
         const auto expansion = QStringLiteral("buzz.classic-expansion");
         const auto installedMods = studio::mods::list(runtime);
         QCOMPARE(installedMods.size(), 1);
-        QCOMPARE(installedMods.first().toObject()["provides"].toArray().size(), 9);
+        QCOMPARE(installedMods.first().toObject()["provides"].toArray().size(), 13);
         QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/scene.txt").size() > 0);
         QVERIFY(QFileInfo(runtime + "/mods/" + expansion + "/effects.bin").size() > 0);
         studio::mods::enable(runtime, expansion, false);
@@ -3843,6 +4091,24 @@ class BuilderTest final : public QObject {
         QCOMPARE(inconsistent.packs.first().verificationIssues.size(), 1);
         QVERIFY(inconsistent.packs.first().verificationIssues.first().contains("103"));
     }
+    void automaticBaseKeepsExplicitPackNumber() {
+        QTemporaryDir temp;
+        auto req = request(temp.path());
+        req.automaticCategoryBase = true;
+        req.categoryBase = 0;
+        QSet<int> used;
+        for (int number : {101, 105, 106, 150, 9999}) {
+            req.number = number;
+            const auto result = studio::buildPack(req);
+            QVERIFY2(result.ok(), qPrintable(result.error));
+            QCOMPARE(result.number, number);
+            QVERIFY(result.categoryBase >= 500 && result.categoryBase <= 999);
+            QVERIFY(!used.contains(result.categoryBase));
+            used.insert(result.categoryBase);
+        }
+        req.automaticCategoryBase = false;
+        QVERIFY(!studio::buildPack(req).ok());
+    }
     void automaticNumberChecksSavedAndSharedGamePacks() {
         QTemporaryDir temp;
         const auto output = temp.filePath("out");
@@ -3998,6 +4264,10 @@ class BuilderTest final : public QObject {
         auto plans = studio::defaultRoundPlans();
         plans["4p"][0].settings = studio::RoundMusic;
         req.document.setRoundPlans(plans);
+        auto extra = req.document.questions.first();
+        extra.id = "extra";
+        extra.text = "A second question in this bank?";
+        req.document.questions << extra;
         const auto built = studio::buildPack(req);
         QVERIFY2(built.ok(), qPrintable(built.error));
         const auto original = bytes(built.path);
@@ -4020,6 +4290,10 @@ class BuilderTest final : public QObject {
             QVERIFY(zip);
             relocation::copyArchive(zip, mapping, output.toStdU16String());
             unzClose(zip);
+            const auto setup = Archive(output).read("ENG/SCRIPTS/GENERATED/roundsetup.clu");
+            QVERIFY(setup.contains("@buzz/pool/p" + QByteArray::number(number) + "_"));
+            const auto prefix = QByteArray("6") + QByteArray::number(number).rightJustified(4, '0');
+            QVERIFY(setup.contains(prefix + "00001" + prefix + "00003"));
             const auto settings = readLua(Archive(output).read("ENG/SCRIPTS/GENERATED/roundfix.clu"));
             QVERIFY(settings.constants.contains(QVariant(QString("BuzzRoundFix_p%1PackGame4p").arg(number))));
             const auto result = studio::installPack(output, runtime, "BCES00647");

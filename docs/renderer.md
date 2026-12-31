@@ -497,17 +497,92 @@ tests the generated FIFO implementation, including publication, lock contention,
 park recovery, semaphore blocking, flip ordering and release visibility;
 `--arm64` runs the fixtures under QEMU for correctness only.
 
-`BUZZ_VK_BATCH_UPLOAD=ON` enables an experimental port-owned Vulkan upload path.
-It defaults to OFF: shorter upload waits have not established better title FPS.
-The `BUZZ_VK_BATCH_UPLOAD=0/1` environment variable overrides the build default;
-Android test builds can use `-PbuzzBatchedTextureUploads=true`. It requires
-asynchronous draw contexts and otherwise retains synchronous uploads.
+### Vulkan studio startup
+
+A low-draw black frame can precede the first studio frame. Its HUD can stay
+on screen while the next frame is being built. Check the log for
+`pipeline work to frame submit`. The time includes translation, uploads and
+other work from the first pipeline request through frame submission. The
+failure count covers graphics pipeline creation. A frozen FPS readout alone
+cannot identify a driver hang. Android polls a counter on its UI thread and
+shows a spinner after 450 ms of sustained work. Desktop Vulkan draws a
+localized loading label when the frontend requests the studio menu.
+The first frame above 50 draws ends startup, matching the calibration heuristic.
+
+During a burst of new graphics pipelines the Vulkan recorder copies the
+shader sources and captures the render pass and layout before handing work
+to up to eight workers. Each worker translates its own shader modules and
+creates the requested topology using the shared Vulkan pipeline cache.
+Cache entries with the same translation key are serialized. Workers never
+record commands. The recorder retains drawing order by copying pending
+vertices, indices, constants and bindings until the workers finish. It
+drains before a referenced texture changes, a clear, readback, snapshot,
+resource release, submission or presentation. A retired texture label can
+release guest input immediately because the queue owns its copies.
+
+The queue holds up to 128 pipeline jobs and 32 MiB of draw data. On
+overflow the recorder drains and continues in order. Compilation falls
+back to the recorder for unbatched draws or unavailable workers. Android
+startup counters also track worker calls. Set `BUZZ_VK_PARALLEL_PIPELINES=0` to compare
+serial compilation. A cache miss can still delay a frame at a dependency.
+
+On Windows x64 Release (US 1.00, RTX 4060 Ti, 1280×720, uncapped,
+movies skipped), three interleaved cold/warm pairs per build gave the
+following medians against `18b8c0fe`. Cold starts used empty application
+caches. OS and driver caches were left intact. The peak is the longest
+present interval at 28–40 seconds. FPS and p95 cover seconds 40–50.
+
+| Renderer | Cache | Peak (ms) | First request to submit (ms) | FPS | p95 (ms) |
+|---|---|---:|---:|---:|---:|
+| Original | Cold | 1085.5 | 1021.9 | 54.75 | 22.36 |
+| Updated | Cold | 366.5 | 300.0 | 55.71 | 22.09 |
+| Original | Warm | 296.4 | 229.1 | 55.09 | 22.04 |
+| Updated | Warm | 173.1 | 105.3 | 56.54 | 21.53 |
+
+All runs produced the same 122 shader files and reported 117 requests,
+zero pipeline failures and 2760–2764 draws on the transition frame. This
+measures first-use latency in one scene. Steady frame rate was similar.
+
+The renderer keeps two disposable caches under the runtime directory.
+`spirv-cache` stores versioned shader translations on Windows Vulkan, Linux
+and Android. An existing `PS3RECOMP_SPIRV_CACHE` setting takes precedence.
+Shader translation still finishes before the draw. A single worker writes
+copies of new SPIR-V entries to disk while recording continues. The queue
+holds at most 256 waiting entries and 4 MiB of payload including the active
+write. If the queue fills or the worker cannot start, the renderer writes
+synchronously. Set `BUZZ_VK_ASYNC_SHADER_CACHE=0` for synchronous writes.
+An abrupt exit may leave some entries to be translated again at next launch.
+
+`vulkan-cache` stores up to 32 MiB per device and driver for Vulkan pipeline
+creation. The reader checks the version, size, pointer width, driver, device,
+pipeline UUID and checksum. Rejected data falls back to an empty cache.
+After at least 32 pipeline creations, the renderer waits until the studio
+and saves on the 30th frame, so a mobile process can exit without teardown.
+Further checkpoints require 256 new pipelines. A normal shutdown also
+saves outstanding changes. Set `BUZZ_VK_PIPELINE_CACHE=0` to disable the
+driver cache. Keep both directories local and out of packages.
+
+By default, startup batches texture uploads after 16 eligible uploads in
+one frame. During this burst, newly created sampled images can also share
+the upload command buffer for their first layout transition. This avoids
+waiting for a separate submission per image. A synchronous upload drains
+the pending transitions first. The updated benchmark above includes this
+change alongside parallel compilation.
+After the first studio frame, the renderer retires the staging buffers and
+resumes the original upload path. This targets transition time. Sustained
+gameplay FPS improvements have not been established.
+Set the environment variable `BUZZ_VK_BATCH_UPLOAD=0` to disable batching or
+`1` for full-time batching. With no override, the experimental full-time
+path requires `-DBUZZ_VK_BATCH_UPLOAD=ON` or Android's
+`-PbuzzBatchedTextureUploads=true`. Batching requires asynchronous draw
+contexts and otherwise retains synchronous uploads.
 Each context lazily allocates a coherent 4 MiB staging arena. Input bytes are
 copied immediately, render passes end before transfers, and image barriers
 order previous readers and subsequent sampling. Only a completed context
 fence resets its arena. Full arenas submit a batch; oversized uploads and
 allocation failures use the original path. Resource release, readback and
-guest completion still drain pending commands. The total arena bound is 8 MiB.
+guest completion still drain pending commands. Two to four contexts use
+at most 8 to 16 MiB in total.
 
 `tests/scripts/test-vulkan-upload.ps1 -Workspace <prepared-workspace>` checks
 the generated adapter on a real Vulkan device, including caller-buffer reuse,

@@ -636,7 +636,7 @@ extern "C" void buzz_register_question_packs() {
         const auto resolve = [](const std::string &name, const buzz_mods::Sources &paths) {
             auto copy = std::make_unique<WorkingCopy>(name);
             const auto base = buzz_mods::updateArchive(name)
-                ? fs::path("dev_hdd0/game/BCES00647/USRDIR/Patched") / (name.substr(10) + ".dec")
+                ? buzz_mods::updatePath(name.substr(0, 9)) / (name.substr(10) + ".dec")
                 : fs::u8path(ppu_vfs_root) / "PS3_GAME/USRDIR/GAME" / name;
             std::vector<buzz_mods::Patch> patches;
             for (const auto &id : buzz_mods::order)
@@ -658,7 +658,9 @@ extern "C" void buzz_register_question_packs() {
         };
         for (const auto &[name, source] : buzz_mods::overlays(resolve))
             overlays.emplace(name, Pack{source, "", name, fs::file_size(source), 0, ""});
-        for (auto name : {"BCES00647_GLOBALSCRIPTS.SDAT","GLOBALSCRIPTS.PAK"}) {
+        const auto game = buzz_mods::gameTarget(".");
+        const std::string updatedScripts = game.edition ? std::string(game.edition->title) + "_GLOBALSCRIPTS.SDAT" : "";
+        for (const auto &name : {updatedScripts, std::string("GLOBALSCRIPTS.PAK")}) {
             auto it=overlays.find(name);
             if (it==overlays.end()) continue;
             Archive scripts(it->second.source);

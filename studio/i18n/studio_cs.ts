@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Neplatný nebo nepodporovaný soubor XML MyBuzz %1 (řádek %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>Formát buzzpack nepodporuje více správných odpovědí ani obrázkové odpovědi. Vytvořte ve Studiu balíček .edat.</translation>
         </message>
@@ -799,6 +803,10 @@
         <message>
             <source>Projekt zawiera już rundy wymagające moda. Wybór dotyczy tylko importowanych pytań.</source>
             <translation>Projekt už obsahuje kola vyžadující mod. Volba se týká pouze importovaných otázek.</translation>
+        </message>
+        <message>
+            <source>Dodaj też pytania muzyczne do rundy „%1” (%2)</source>
+            <translation>Použít hudební otázky i v kole „%1“ (%2)</translation>
         </message>
         <message>
             <source>Zachowaj rundy z modem</source>
@@ -2235,8 +2243,8 @@ Každý název souboru končí ID otázky v hranatých závorkách. Nahrajte neb
     <context>
         <name>PackBuilder</name>
         <message>
-            <source>Do finału w kategorii %1 dodaj pytania z jedną poprawną odpowiedzią, bez obrazów, filmów i muzyki.</source>
-            <translation>Pro finále přidejte do kategorie %1 otázky s jednou správnou odpovědí bez obrázků, videí a hudby.</translation>
+            <source>Do finału w kategorii %1 dodaj zwykłe pytania tekstowe lub muzyczne z jedną poprawną odpowiedzią.</source>
+            <translation>Pro finále v kategorii %1 přidejte běžné textové nebo hudební otázky s jednou správnou odpovědí.</translation>
         </message>
         <message>
             <source>Nie znaleziono pliku %1 w kopii Buzz! Quiz TV.</source>

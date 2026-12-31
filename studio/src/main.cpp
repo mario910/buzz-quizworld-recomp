@@ -98,12 +98,11 @@ int main(int argc, char **argv) {
                     request.number =
                         option("--pack", QString::number(loaded.document.packExtra["number"].toInt(103)))
                             .toInt();
-                    request.categoryBase =
-                        option("--category-base",
-                               QString::number(loaded.document.packExtra["category_base"].toInt(
-                                   500 + (request.number - 101) * 100)))
-                            .toInt();
+                    const auto savedBase = loaded.document.packExtra["category_base"];
+                    request.automaticCategoryBase = !args.contains("--category-base") && !savedBase.isDouble();
+                    request.categoryBase = option("--category-base", QString::number(savedBase.toInt())).toInt();
                     request.runtimeRoot = option("--runtime");
+                    request.addTuneWarp = args.contains("--add-tune-warp");
                     request.includeClassicMedia = args.contains("--classic-round-media");
                     request.introVoice = option("--intro-voice");
                     request.narrateMissing = args.contains("--narrate-missing");

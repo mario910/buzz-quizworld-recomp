@@ -34,7 +34,8 @@ public class BuzzActivity extends SDLActivity {
     static native void nativeUsbReport(int slot, byte[] packet);
     static native int nativeUsbLights(int slot, int previous, byte[] payload);
     private static final int IMPORT_DRIVER = 41;
-    private boolean nativeReady, recovering, surfaceAvailable, activityResumed, windowFocused;
+    private boolean nativeReady, recovering, surfaceAvailable, windowFocused;
+    private volatile boolean activityResumed, menuOpen;
     private int player, held;
     private FrameLayout panel;
     private LinearLayout buzzer;
@@ -44,6 +45,43 @@ public class BuzzActivity extends SDLActivity {
     private static native void nativeButtons(int player, int held, boolean cancel);
     private static native int nativePlayers();
     private static native long nativeFrames();
+    private static native int nativePipelineWork();
+    private static native String nativeStartupSnapshot();
+    private final java.util.concurrent.ScheduledExecutorService sampler =
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+
+    private void startTrace() {
+        long build = 0;
+        try {
+            build = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        StartupTrace trace = new StartupTrace(getFilesDir(), build, Build.VERSION.SDK_INT, !loadedDriver.isEmpty());
+        sampler.scheduleWithFixedDelay(() -> {
+            if (!activityResumed) return;
+            try {
+                if (trace.tick(nativeStartupSnapshot(), menuOpen)) sampler.shutdown();
+            } catch (IOException | RuntimeException error) {
+                android.util.Log.w("Buzz", "Startup trace unavailable", error);
+                sampler.shutdown();
+            }
+        }, 0, 1, java.util.concurrent.TimeUnit.SECONDS);
+    }
+    private android.widget.ProgressBar loading;
+    private final StartupProgress progress = new StartupProgress();
+    // The last Vulkan frame (including its FPS overlay) can stay frozen while
+    // the first studio pipelines compile. Keep this on Android's UI thread.
+    private final Runnable checkLoading = new Runnable() {
+        @Override public void run() {
+            if (!activityResumed || panel == null || progress.finished) return;
+            int work = nativePipelineWork();
+            long now = android.os.SystemClock.uptimeMillis();
+            boolean show = progress.update(now, menuOpen || !surfaceAvailable ? 0 : work);
+            loading.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show && progress.reportDue(now))
+                android.util.Log.i("Buzz", "Startup frame awaiting submission, pipeline requests=" + work);
+            if (!progress.finished) panel.postDelayed(this, 150);
+        }
+    };
     private static native void nativeSurfaceReady(boolean ready);
     private static native void nativeMenu();
     private static native boolean nativeDiagnosticCpuMask(int mask);
@@ -208,12 +246,19 @@ public class BuzzActivity extends SDLActivity {
         super.onCreate(state);
         if (!nativeReady || mLayout == null) return;
         current = this;
+        startTrace();
         if (nativeUsbHost(getPackageManager().hasSystemFeature("android.hardware.usb.host")))
             usb = new BuzzUsb(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         touchMode = touchModePreference(this);
         panel = new FrameLayout(this);
         mLayout.addView(panel, new android.view.ViewGroup.LayoutParams(-1, -1));
+        loading = new android.widget.ProgressBar(this);
+        loading.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        loading.setVisibility(View.GONE);
+        FrameLayout.LayoutParams spinner = new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        spinner.bottomMargin = dp(24);
+        panel.addView(loading, spinner);
 
         menuButton = button("☰", 0xaa20252d);
         menuButton.setTextSize(22);
@@ -294,7 +339,7 @@ public class BuzzActivity extends SDLActivity {
     private Button menuButton;
     private Button handle;
     private int touchMode;
-    private boolean awake, collapsed, menuOpen;
+    private boolean awake, collapsed;
     private final Runnable sleep = () -> { if (held == 0) { awake = false; applyControls(); } else scheduleSleep(); };
     private static int touchModePreference(Context context) {
         SharedPreferences preferences = context.getSharedPreferences("android", MODE_PRIVATE);
@@ -474,6 +519,8 @@ public class BuzzActivity extends SDLActivity {
         }, "DriverImport").start();
     }
     @Override protected void onDestroy() {
+        sampler.shutdownNow();
+        if (panel != null) panel.removeCallbacks(checkLoading);
         if (current == this) current = null;
         if (usb != null) { usb.close(); usb = null; }
         super.onDestroy();
@@ -481,6 +528,11 @@ public class BuzzActivity extends SDLActivity {
     @Override protected void onPause() {
         if (usb != null) usb.pause();
         activityResumed = false;
+        if (panel != null) {
+            panel.removeCallbacks(checkLoading);
+            progress.update(0, 0);
+            loading.setVisibility(View.GONE);
+        }
         updateNativeVisibility();
         release(); super.onPause();
     }
@@ -488,6 +540,7 @@ public class BuzzActivity extends SDLActivity {
         super.onResume();
         if (usb != null) usb.resume();
         activityResumed = true;
+        if (panel != null && !progress.finished) panel.post(checkLoading);
         windowFocused = hasWindowFocus();
         updateNativeVisibility();
     }

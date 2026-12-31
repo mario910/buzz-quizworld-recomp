@@ -1127,7 +1127,8 @@ QWidget *MainWindow::buildEditor() {
     roundCombo->setObjectName("questionRound");
     roundCombo->addItem(T("Automatycznie"), QString());
     for (const auto *type : {"AllThatApply", "PointStealer", "TopRank", "FactOrFiction", "HigherLower",
-                             "Globetrotter", "Rollover", "Virus", "PicturePerfect"})
+                             "Globetrotter", "Rollover", "Virus", "PicturePerfect",
+                             "TuneWarp", "WatchIt", "NameThatTune", "NameThatArtist"})
         roundCombo->addItem(studio::pack::classicTitle(type, i18n.language()), QString(type));
     connect(roundCombo, &QComboBox::activated, this, [this](int i) {
         commitEdits();
@@ -1664,7 +1665,7 @@ void MainWindow::refreshSelection() {
     const auto kind = q["round_type"].toString();
     roundCombo->setCurrentIndex(std::max(0, roundCombo->findData(kind)));
     const bool choice = kind == "Globetrotter" || kind == "Rollover";
-    const bool reveal = kind == "Virus" || kind == "PicturePerfect";
+    const bool reveal = kind == "Virus" || kind == "PicturePerfect" || studio::isMusicRound(kind);
     factExplanation->setVisible(fact || choice);
     factExplanation->setPlaceholderText(fact ? T("Wyjaśnienie po odpowiedzi") :
         kind == "Globetrotter" ? T("Kraj lub miasto") : T("Kategoria"));
@@ -4055,6 +4056,49 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         configure->setStyleSheet(
             missing ? "background:#49381f;color:#ffdf91;border:2px solid #ffd166;font-weight:bold" : "");
     });
+    auto runModWorker = [=](QWidget *owner, QString title, QStringList args, int timeout) {
+        QProcess proc;
+        proc.start(QCoreApplication::applicationFilePath(), args);
+        QProgressDialog wait(title, T("Anuluj"), 0, 0, owner);
+        // Installing publishes a generation atomically. Do not kill it mid-commit.
+        if (!timeout) wait.setCancelButton(nullptr);
+        wait.setAutoClose(false);
+        wait.setAutoReset(false);
+        wait.setMinimumWidth(390);
+        if (auto *bar = wait.findChild<QProgressBar *>())
+            bar->setTextVisible(false);
+        if (auto *label = wait.findChild<QLabel *>())
+            label->setTextFormat(Qt::PlainText);
+        proc.setReadChannel(QProcess::StandardError);
+        wait.setWindowModality(Qt::WindowModal);
+        wait.setMinimumDuration(250);
+        // Block repeated clicks on the previous gallery while a new disc is scanned.
+        if (owner != dialog) wait.show();
+        QElapsedTimer clock;
+        clock.start();
+        while (!proc.waitForFinished(50) && proc.state() != QProcess::NotRunning) {
+            while (proc.canReadLine()) {
+                auto line = proc.readLine();
+                if (!line.startsWith("BUZZ_PROGRESS "))
+                    continue;
+                auto progress = QJsonDocument::fromJson(line.mid(14)).object();
+                wait.setRange(0, 100);
+                wait.setLabelText(title + "  •  " + progress["label"].toString() + "  •  " +
+                                  QString::number(progress["percent"].toInt()) + "%");
+                wait.setValue(qBound(0, progress["percent"].toInt(), 100));
+            }
+            QCoreApplication::processEvents();
+            if (timeout && (wait.wasCanceled() || clock.elapsed() > timeout)) {
+                proc.kill();
+                proc.waitForFinished();
+                throw std::runtime_error("Studio tool stopped");
+            }
+        }
+        auto reply = QJsonDocument::fromJson(proc.readAllStandardOutput()).object();
+        if (!reply["ok"].toBool())
+            throw std::runtime_error(reply["error"].toString("Studio tool failed").toStdString());
+        return reply["tool"].toObject();
+    };
     connect(configure, &QPushButton::clicked, dialog, [=] {
         if (!list->currentItem())
             return;
@@ -4062,46 +4106,7 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         auto id = m["id"].toString(), target = root->text(), title = localized(m, "name");
         QWidget *owner = dialog;
         auto invoke = [&](QStringList args, int timeout) {
-            QProcess proc;
-            proc.start(QCoreApplication::applicationFilePath(),
-                       args + QStringList{"--runtime", target, "--id", id});
-            QProgressDialog wait(title, T("Anuluj"), 0, 0, owner);
-            wait.setAutoClose(false);
-            wait.setAutoReset(false);
-            wait.setMinimumWidth(390);
-            if (auto *bar = wait.findChild<QProgressBar *>())
-                bar->setTextVisible(false);
-            if (auto *label = wait.findChild<QLabel *>())
-                label->setTextFormat(Qt::PlainText);
-            proc.setReadChannel(QProcess::StandardError);
-            wait.setWindowModality(Qt::WindowModal);
-            wait.setMinimumDuration(250);
-            // Block repeated clicks on the previous gallery while a new disc is scanned.
-            if (owner != dialog) wait.show();
-            QElapsedTimer clock;
-            clock.start();
-            while (!proc.waitForFinished(50) && proc.state() != QProcess::NotRunning) {
-                while (proc.canReadLine()) {
-                    auto line = proc.readLine();
-                    if (!line.startsWith("BUZZ_PROGRESS "))
-                        continue;
-                    auto progress = QJsonDocument::fromJson(line.mid(14)).object();
-                    wait.setRange(0, 100);
-                    wait.setLabelText(title + "  •  " + progress["label"].toString() + "  •  " +
-                                      QString::number(progress["percent"].toInt()) + "%");
-                    wait.setValue(qBound(0, progress["percent"].toInt(), 100));
-                }
-                QCoreApplication::processEvents();
-                if (wait.wasCanceled() || clock.elapsed() > timeout) {
-                    proc.kill();
-                    proc.waitForFinished();
-                    throw std::runtime_error("Studio tool stopped");
-                }
-            }
-            auto reply = QJsonDocument::fromJson(proc.readAllStandardOutput()).object();
-            if (!reply["ok"].toBool())
-                throw std::runtime_error(reply["error"].toString("Studio tool failed").toStdString());
-            return reply["tool"].toObject();
+            return runModWorker(owner, title, args + QStringList{"--runtime", target, "--id", id}, timeout);
         };
         try {
             auto spec = invoke({"--mods", "tool"}, 10000);
@@ -4286,7 +4291,11 @@ QDialog *MainWindow::modsDialog(QWidget *parent, const QString &runtime) {
         action(folder ? QString::fromUtf8(ui.folder) + "…" : QString::fromUtf8(ui.install) + " .buzzmod…", [=] {
             const auto path = folder ? QFileDialog::getExistingDirectory(dialog, ui.mods)
                                      : QFileDialog::getOpenFileName(dialog, ui.mods, {}, "BuzzMod (*.buzzmod *.buzzresources)");
-            if (!path.isEmpty() && confirmMod(ui.mods, ui.trust))
+            if (path.isEmpty() || !confirmMod(ui.mods, ui.trust)) return;
+            if (!folder && path.endsWith(".buzzresources", Qt::CaseInsensitive))
+                runModWorker(dialog, QString::fromUtf8(ui.install),
+                             {"--mods", "install", "--runtime", root->text(), "--file", path}, 0);
+            else
                 studio::mods::install(root->text(), path);
         });
     action(ui.toggle, [=] {
@@ -4514,8 +4523,15 @@ void MainWindow::openExportDialog() {
     auto *ffmpeg = pathRow(advancedCol, P("Silnik mediów (FFmpeg)"), "buildFfmpeg",
                            browseFile(P("Wybierz FFmpeg"), {}));
     ffmpeg->setText(values["ffmpeg"].toString());
-    const auto needs = studio.mediaNeeds();
+    const auto needs = studio.mediaNeeds(studio.packLanguage());
     const auto modes = needs["rounds"].toStringList();
+    const int candidates = needs["warpCandidates"].toInt();
+    auto *warp = new QCheckBox(T("Dodaj też pytania muzyczne do rundy „%1” (%2)")
+                                   .arg(studio::pack::classicTitle("TuneWarp", i18n.language())).arg(candidates));
+    warp->setObjectName("buildAddTuneWarp");
+    warp->setVisible(candidates > 0);
+    warp->setChecked(candidates > 0 && reviewOptions.value("addTuneWarp").toBool());
+    col->insertWidget(col->indexOf(advanced), warp);
     const auto lang = studio.packLanguage();
     const bool hasTv = modes.contains("AllThatApply") || modes.contains("PointStealer");
     const bool hasClassic = std::any_of(modes.cbegin(), modes.cend(), [](const QString &type) {
@@ -4860,7 +4876,8 @@ void MainWindow::openExportDialog() {
     connect(title, &QComboBox::currentTextChanged, dialog, refreshAutomaticNumber);
     const auto updatePkg = [=] {
         nativePkg->setVisible(savePkg->isChecked());
-        pkgNote->setVisible(savePkg->isChecked() && (!modes.isEmpty() || !addons->text().trimmed().isEmpty()));
+        warp->setEnabled(candidates > 0 && !nativeOnly());
+        pkgNote->setVisible(savePkg->isChecked() && (!modes.isEmpty() || warp->isChecked() || !addons->text().trimmed().isEmpty()));
         pkgNote->setText(nativePkg->isChecked()
             ? T("Tylko PKG zostanie przekonwertowany. Projekt, EDAT i instalacja w grze zachowają rundy z moda.")
             : T("PKG może wymagać modów niedostępnych na PS3 i w RPCS3."));
@@ -4874,6 +4891,7 @@ void MainWindow::openExportDialog() {
         refreshInstallWarning();
         validate();
     };
+    connect(warp, &QCheckBox::toggled, dialog, updatePkg);
     connect(nativePkg, &QCheckBox::toggled, dialog, updateDestinations);
     connect(addons, &QLineEdit::textChanged, dialog, updatePkg);
     connect(saveCopy, &QCheckBox::toggled, dialog, updateDestinations);
@@ -4887,6 +4905,7 @@ void MainWindow::openExportDialog() {
                            {"categoryBase", base->value()},
                            {"templatePath", templatePath->text()}, {"outputDirectory", output->text()},
                            {"runtimeRoot", runtime->text()},      {"titleId", title->currentText()},
+                           {"addTuneWarp", warp->isEnabled() && warp->isChecked()},
                            {"splitMods", splitMods->isChecked()}, {"classicSource", classicPath->text()},
                            {"voiceDevice", deviceButton->property("device")}, {"hostLines", dialog->property("hostLines")}, {"narrateMissing", questions->isChecked()},
                            {"mediaSetup", mediaToggle->isChecked()}, {"addons", addons->text()},

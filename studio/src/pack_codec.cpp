@@ -337,11 +337,13 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
     if (questions.isEmpty() || questions.size() * 6 > 65535 || name.size() > 24 || language.size() != 3)
         fail(QCoreApplication::translate("PackBuilder", "Przekroczono limit pytań jednej kategorii."));
     QStringList strings;
+    QMap<int, int> streams;
     QMap<int, int> mediaSlots; // Local media ID -> QAK row, after sorting by ID.
     const auto mediaAssets = [](const RoundQuestion &q) {
-        return std::array<int, 2>{q.music, q.movie ? q.movie : q.picture};
+        return std::array<int, 2>{q.musicReference ? q.musicReference : q.music, q.movie ? q.movie : q.picture};
     };
     for (const auto &q : questions) {
+        if (q.musicReference) streams.insert(q.musicReference, q.music);
         strings << q.text << q.topic;
         strings << q.answers;
         for (const int media : mediaAssets(q))
@@ -363,7 +365,7 @@ RoundBytes writeRound(const QString &name, const QString &language, int pack, in
             const bool movie = slot >= FirstExtendedMovieAsset || (slot >= FirstMovieAsset && slot < FirstMusicAsset);
             const int type = movie ? 2 : slot >= FirstMusicAsset ? 1 : 3;
             add(0, slot, 4);
-            add(0, slot, 4);
+            add(0, streams.value(slot, slot), 4);
             add(0, 0, 2);
             add(0, type == 3 ? slot : 0, 2);
             for (const int value : {type, 0x10, type == 3 ? 4 : 0, 0})

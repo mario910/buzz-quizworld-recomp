@@ -839,6 +839,7 @@ local function installPackGamePlan()
                                  string.match(lower(name),'^p(%d+)qtvwidegame4p$')) or
                        eight and string.match(lower(name),'^p(%d+)qtvwidegame8p$')
             if id then
+                game = lower(name)
                 local copy = {}
                 for k,v in pairs(params) do copy[k]=v end
                 copy[1]='GAMEPLAN_BUZZ_QTV_'..id..(eight and '_8P' or '')
@@ -1072,6 +1073,8 @@ if type(BuzzNoRepeat) == 'table' then return BuzzNoRepeat.install() end
 local M = {}
 local bridge = IncludeScript
 BuzzNoRepeat = M
+function M.plays(id) return bridge('@buzz/plays/' .. id) end
+function M.pick(id) return bridge('@buzz/pick/' .. id) end
 local tracing = bridge('@buzz/trace') == 1
 
 local function reset()
@@ -1121,23 +1124,11 @@ function M.install()
         if type(GetRoundIterationNumber) ~= 'function' then return nil end
         return GetRoundIterationNumber()
     end
-    -- True when the current question was not asked before in this game.
-    local function fresh()
+    local function identity()
         local id = speechId()
-        -- Speech filenames are decimal strings (e.g. 6010300001). Converting
-        -- them to a guest float would collapse hundreds of different IDs.
         if type(id) == 'number' and id > 0 then id = string.format('%.0f', id) end
-        if type(id) ~= 'string' or not string.find(id, '^%d+$') or id == '0'
-           or string.sub(id, -5) == '00000' then return true end
-        local step = iteration()
-        -- The same question set again in the same iteration.
-        local round = type(GetCurrentRoundInGame) == 'function' and GetCurrentRoundInGame()
-        if step ~= nil and M.lastId == id and M.lastIteration == step and M.lastRound == round then return true end
-        if bridge('@buzz/seen/' .. id) == 1 then return false end
-        M.lastId = id
-        M.lastIteration = step
-        M.lastRound = round
-        return true
+        if type(id) == 'string' and #id == 10 and string.find(id, '^%d+$')
+           and string.sub(id, -5) ~= '00000' then return id end
     end
     local function narrate(ucq)
         if bridge('@buzz/narrator') ~= 1 then M.spoken = nil; return end
@@ -1203,15 +1194,37 @@ function M.install()
         local kind = resourceType()
         if tracing then bridge('@buzz/log/resource/' .. tostring(kind)) end
         setCurrent(...)
-        if fresh() then return narrate() end
-        for attempt = 1, 12 do
-            draw()
-            if resourceType() == kind then
-                if type(SetupCachedQuestionAnswerOrder) == 'function' then SetupCachedQuestionAnswerOrder() end
-                setCurrent(...)
-                if fresh() then return narrate() end
+        -- Some mods only use the native cache to drive transitions.
+        -- Record the actual card in that case, never the placeholder.
+        if M.customDeck then return end
+        local id = identity()
+        local step = iteration()
+        local round = type(GetCurrentRoundInGame) == 'function' and GetCurrentRoundInGame()
+        if not id or (step ~= nil and M.lastIteration == step and M.lastRound == round and M.lastId == id) then
+            return narrate()
+        end
+        if M.plays(id) > 0 then
+            local file = type(GetCurrentRoundPackageInfo)=='function' and GetCurrentRoundPackageInfo(1)
+            local kinds = {text=0, wave=1, music=1, video=2, picture=3, null=0}
+            local pool = string.lower(file or '') .. '/' .. tostring(kinds[kind] or kind)
+            local target, size = bridge('@buzz/minimum/' .. pool, 0)
+            if tracing then bridge('@buzz/log/pool/' .. pool .. '/' .. tostring(size)) end
+            -- The title owns the random cursor and can exclude a category or
+            -- difficulty. Bound retries even if a damaged pack never advances.
+            local limit = math.min(1024, math.max(64, (size or 0)*4))
+            for attempt = 1, limit do
+                if M.plays(id) <= (target or 0) then break end
+                draw()
+                if resourceType() == kind then
+                    if type(SetupCachedQuestionAnswerOrder) == 'function' then SetupCachedQuestionAnswerOrder() end
+                    setCurrent(...)
+                    id = identity()
+                    if not id then return narrate() end
+                end
             end
         end
+        M.lastId, M.lastIteration, M.lastRound = id, step, round
+        M.pick(id)
         narrate()
     end
     SetQuestionForCurrentIteration = M.wrapper
@@ -1247,16 +1260,19 @@ local function route(info, name, nextRound)
         local kind
         if nextRound then kind = name()
         else kind = IncludeScript('@buzz-port/recall-round', key, '', unpack(BuzzRouteTypes or {})) end
-        local ordinary = file
+        -- A special round can share the native bank. Its start script
+        -- still needs the selected pack mount even when the file is unchanged.
+        local mapped
         if supported[kind] then
             if not tried[id] then
                 tried[id] = true
                 IncludeScript('Generated/BuzzRoutes' .. id)
             end
             local routes = BuzzPackRoundFiles and BuzzPackRoundFiles[key]
-            if routes then file = routes[kind] or file end
+            mapped = routes and routes[kind]
+            file = mapped or file
         end
-        if nextRound then IncludeScript('@buzz-port/remember-round', key, file ~= ordinary and kind or '',
+        if nextRound then IncludeScript('@buzz-port/remember-round', key, mapped and kind or '',
                                        index == 1 and 'first' or '') end
         return file, pack
     end
@@ -1380,7 +1396,10 @@ std::string active_game;
 bool trace_rounds = false;
 int sofa_seed = 0;
 bool sofa_ready = false, sofa_preview = false, sofa_four = false;
-std::set<std::string> asked;
+// Shared across the frontend, round and results Lua VMs. Only pack
+// membership survives a new game. No Lua string or guest pointer escapes.
+std::map<std::string, unsigned> asked;
+std::map<std::string, std::string> question_pools;
 
 float number(uint32_t slot) {
     if (vm_read32(slot+4) != 3) return 0;
@@ -1655,8 +1674,44 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         result(base, it == plans.end() ? 0 : it->second.flags);
         result(base+8, it == plans.end() ? 0 : it->second.count);
         return Target::two_results;
+    } else if (msg.compare(0, 5, "pool/") == 0 && top == base+16 && vm_read32(base+12)==4) {
+        const auto ptr = vm_read32(base+8);
+        const auto size = ptr ? vm_read32(ptr+12) : 0;
+        if (size && size <= 1000000 && size % 10 == 0 && msg.size() <= 32) {
+            std::string ids(reinterpret_cast<const char*>(vm_base+ptr+16),size);
+            if (ids.find_first_not_of("0123456789") == std::string::npos)
+                question_pools[msg.substr(5)] = std::move(ids);
+        }
+    } else if (msg.compare(0, 8, "minimum/") == 0) {
+        const auto it = question_pools.find(msg.substr(8));
+        unsigned least = 0, size = 0;
+        if (it != question_pools.end()) {
+            const auto& ids = it->second;
+            size = unsigned(ids.size()/10);
+            least = 0xffffff;
+            for (size_t i=0; i<ids.size() && least; i+=10) {
+                const auto hit = asked.find(ids.substr(i,10));
+                least = hit == asked.end() ? 0 : (std::min)(least, hit->second);
+            }
+        }
+        result(base, float(least));
+        result(base+8, float(size));
+        return Target::two_results;
+    } else if (msg.compare(0, 6, "plays/") == 0 || msg.compare(0, 5, "pick/") == 0) {
+        const bool pick = msg.compare(0, 5, "pick/") == 0;
+        const auto id = msg.substr(pick ? 5 : 6);
+        unsigned count = 0;
+        if (!active_game.empty() && id.size() == 10 && id.find_first_not_of("0123456789")==std::string::npos) {
+            if (const auto it = asked.find(id); it != asked.end()) count = it->second;
+            if (pick) {
+                asked[id] = count+1;
+                if (trace_rounds) fprintf(stderr, "[rounds] %s pick/%s pass=%u\n", active_game.c_str(), id.c_str(), count+1);
+            }
+        }
+        result(base, float(count));
+        return Target::one_result;
     } else if (msg.compare(0, 5, "seen/") == 0 && top == base+8) {
-        result(base, !active_game.empty() && !asked.insert(msg.substr(5)).second ? 1 : 0);
+        result(base, !active_game.empty() && !asked.emplace(msg.substr(5), 1).second ? 1 : 0);
         return Target::one_result;
     }
     return Target::consumed;
@@ -1933,6 +1988,9 @@ BuzzFrontendInclude buzz_frontend_target_include(uint32_t L){
         if(first==17)while(name[first] && name[first]!='/')++first;
         for(unsigned i=first;i<sizeof(name)-1 && name[i];++i)name[i]=char(vm_read8(string+16+i));
     }
+#if defined(BUZZ_EXPERIMENTAL_VULKAN) && !defined(__ANDROID__)
+    if(!strcmp(name,"navislidermenu/menu_instance")) buzz::studio_menu_requested.store(true);
+#endif
     const bool state=!strcmp(name,"@buzz-port/state");
     if(state || !strcmp(name,"@buzz-port/mod")){
         auto arg=[&](uint32_t slot)->std::string{

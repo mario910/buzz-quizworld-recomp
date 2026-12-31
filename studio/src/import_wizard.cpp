@@ -54,7 +54,7 @@ QString importFile(const QString &path) {
 QString ImportWizard::sourceFilter() {
     return tr("Pytania i gry") +
            " (*.iso *.ISO *.cso *.CSO *.pak *.PAK *.edat *.EDAT *.sdat *.SDAT *.pkg *.PKG "
-           "*.sfo *.SFO *.qdb *.QDB *.assets *.json *.buzzproject)";
+           "*.sfo *.SFO *.qdb *.QDB *.assets *.xml *.XML *.json *.buzzproject)";
 }
 
 ImportWizard::ImportWizard(StudioController &studio, bool preferAppend,

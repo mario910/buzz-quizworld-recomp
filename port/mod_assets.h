@@ -8,9 +8,12 @@ inline std::string archiveKey(std::string path) {
     for (auto &c : path)
         if (c >= 'a' && c <= 'z')
             c -= 'a' - 'A';
-    const std::string update = "/DEV_HDD0/GAME/BCES00647/USRDIR/PATCHED/";
+    const std::string update = "/DEV_HDD0/GAME/";
     if (path.compare(0, update.size(), update) == 0) {
-        const auto key = "BCES00647_" + path.substr(update.size());
+        const std::string suffix = "/USRDIR/PATCHED/";
+        if (path.size() < update.size() + 9 || path.compare(update.size() + 9, suffix.size(), suffix) != 0)
+            return "";
+        const auto key = path.substr(update.size(), 9) + "_" + path.substr(update.size() + 9 + suffix.size());
         return updateArchive(key) ? key : "";
     }
     for (const std::string prefix : {"/DEV_BDVD/PS3_GAME/USRDIR/GAME/", "/APP_HOME/USRDIR/GAME/",

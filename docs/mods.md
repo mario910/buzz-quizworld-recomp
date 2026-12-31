@@ -73,8 +73,9 @@ BuzzQuestionStudio --mods uninstall --runtime runtime --id buzz.quiz-tv.media
 
 **Classic Rounds** (`buzz.classic-expansion`) is one optional API 4 mod.
 It supplies AllThatApply, PointStealer, TopRank, FactOrFiction, HigherLower,
-Globetrotter, Rollover, Virus and PicturePerfect. It contains the round logic,
-nine BC1 disc faces, globe geometry, flags, place names and optional voice bank.
+Globetrotter, Rollover, Virus, PicturePerfect, TuneWarp, WatchIt, NameThatTune
+and NameThatArtist. Version 1.4.0 contains the round logic,
+thirteen BC1 disc faces, globe geometry, flags, place names and optional voice bank.
 Version 1.1.0 draws the globe, routes, plane and markers from Lua and ships
 its own sound effects. The host provides input, native UI, texture upload,
 scene primitives and audio mixing. BuzzSetup upgrades Classic Rounds when you update the game or use Play.
@@ -347,7 +348,7 @@ file and 1 GiB total. The loader mounts exact paths read-only at startup and
 preserves the original disc. Restart after enabling or disabling.
 BUZZ_NO_MODS=1 disables overlays.
 
-For the BCES00647 update, use complete plaintext archives named
+For example, the BCES00647 update uses complete plaintext archives named
 `assets/BCES00647_GLOBALSCRIPTS.SDAT`, `assets/BCES00647_POL.EDAT` or
 `assets/BCES00647_POLSCRIPTS.SDAT`. The language can also be CRO, CZE,
 GRC or RUS. Only the matching file under the title’s `USRDIR/Patched`
@@ -363,6 +364,12 @@ Studio runs a fresh WAMR interpreter instance per call. Export only memory and `
 Use freestanding wasm32 without imports, start section, WASI, bulk memory, threads or SIMD. Declare maximum memory up to 64 MiB. Modules are limited to 4 MiB, inputs to 24 MiB and outputs to 32 MiB. Budget for 200 million instructions per invocation and 512 calls per build. The 120 second build deadline is checked between calls and in Lua. This is an in-process interpreter. Install tools from trusted authors.
 
 `Studio.inflateRaw(block)` and `Studio.deflateRaw(block)` operate on a single raw DEFLATE stream during an API 6 build. Use blocks up to 65536 bytes. Store incompressible data verbatim if the compressed representation exceeds the input limit.
+
+### Regional resources in API 6
+
+Set `resources.target` to `quizworld` for resources tied to the prepared game. Studio exposes `Studio.game.title`, `Studio.game.updated` and `Studio.game.languages`. The table is absent for an unknown or ambiguous installation. If the required list includes GLOBALSCRIPTS.PAK, also write TITLE_GLOBALSCRIPTS.SDAT on 1.02. Use LANG.PAK and LANGSCRIPTS.PAK on 1.00 or TITLE_LANG.EDAT and TITLE_LANGSCRIPTS.SDAT on 1.02. Studio records the detected edition in the exported pack. The game checks it again before activation.
+
+An installed API 6 provider can opt into cross-edition imports with `"retarget": true` in its `studio` object. Studio validates the original inventory, schema and archives first. It invokes the installed build callback with default inputs, `Studio.retarget = true` and the incoming files accessible through `previous`. Rebuild against `Studio.game` and reject unsupported data. Studio validates the result for the local edition before changing the active generation.
 
 ### Optional API 6 disc previews
 
@@ -382,17 +389,19 @@ Install the provider first, then import the generated `.buzzresources` in Mods. 
 
 Adapted from [eftsev’s Character Roster Expansion](https://github.com/eftsev/BuzzQWMods/tree/2bbb82b795f5622ee84fc0000ba779e8ac5186cd/Character%20Roster%20Expansion), MIT, copyright 2026 eftsev. All game data stays local.
 
-1. Prepare Quiz World BCES00647 with its plaintext update. Undo any in-place roster patches. Install CharacterRoster.buzzmod and open its tool in Question Studio.
+1. Prepare Quiz World from your own disc. Use the original game (1.00) or a complete prepared 1.02 update for that disc. Undo any in-place roster patches. Install CharacterRoster.buzzmod and open its tool in Question Studio.
 2. Choose **Add ISO**. One disc is enough. Select one or more Quiz TV or Ultimate Music Quiz ISOs, or an extracted `PS3_GAME/PARAM.SFO` with `USRDIR/GAME` beside it. Studio identifies the disc from its metadata. When both Quiz TV regions are supplied the EU input takes priority.
 3. Click the portraits to select characters. Missing discs are optional. **Extend** keeps the installed order and copies unchanged characters from the current pack. **Replace** keeps only the selection. Older API 6 builds and the CLI accept comma-separated names such as `RobotSuit,General`, with an empty selection meaning all.
-4. Choose **Install** to build and install locally, or **Save as** to export a portable `.buzzresources` file. Studio enables the mod on first resource installation. Subsequent imports preserve your on/off setting. Restart the game. The progress percentage counts conversion steps including costumes, speech and packaging. Existing profiles resolve added characters by ID on BCES00647. Removing the pack temporarily substitutes a stock character. Selecting another character or changing the profile name can replace that preference.
+4. Choose **Install** to build and install locally, or **Save as** to export a portable `.buzzresources` file. Studio enables the mod on first resource installation. Subsequent imports preserve your on/off setting. Restart the game. The progress percentage counts conversion steps including costumes, speech and packaging. Existing profiles resolve added characters by ID. Removing the pack temporarily substitutes a stock character. Selecting another character or changing the profile name can replace that preference.
 
 | Tested source | Characters | Outfits |
 |---|---|---|
 | Quiz TV BCES00305 | Stevie, Nerd, Pelvis, ActionGirl, Gina, Ash, Napoleon, Sakura, CaveGirl | 4 each |
 | The Ultimate Music Quiz BCES00828 | RobotSuit, Razor, Vampire, Ballerina, General | 3 each |
 
-Studio reads GLOBAL.PAK and the required CHRSND archives directly. Source eligibility depends on the files and their formats, so compatible releases with different region codes can work. Internal paths may differ in case. Editions with different skeletons, archive layouts or missing members still need testing. The target is Quiz World BCES00647 with its update.
+Studio reads GLOBAL.PAK and the required CHRSND archives directly. Source eligibility depends on the files and their formats, so compatible releases with different region codes can work. Internal paths may differ in case. Editions with different skeletons, archive layouts or missing members still need testing. Studio detects the Quiz World target separately from the source discs. Supported targets are BCES00647, BCES00644, BCES00645, BCES00440, BCES00646 and BCUS98209. Use Character Roster Expansion 3.2 with a Studio and desktop game build supporting the `quizworld` resource target (after BuzzSetup v0.3.32). To move characters between regions or between versions 1.00 and 1.02, install the saved `.buzzresources` file in the destination Studio. The installed mod reads the characters and costumes from the pack, rebuilds scripts against the local game and maps the available voices to its languages. This replaces the roster with the imported selection. Use Undo to restore the previous compatible generation. No donor discs are required for this conversion. Existing 1.02 BCES00647 resources remain compatible. When the source lacks a voice bank in the target language, the converter uses another available bank.
+
+Local conversion and installation have been checked with both versions of BCES00647, BCES00644, BCES00440 and BCUS98209. BCES00645 and BCES00646 have automated mapping tests only.
 
 Quiz World supplies definitions and voices for Razor, Vampire, Ballerina and General. RobotSuit uses CHRSND46.PAK from Music Quiz. For each target language, the converter prefers matching recordings, then Polish, US or English variants (including INE), then the first available language in alphabetical order. This can produce foreign-language audio. The converter does not synthesize voices.
 

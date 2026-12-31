@@ -43,7 +43,7 @@ struct Control {
     }
     bool signal(const char* name){
         if(std::ofstream(directory()/name).put('1'))return true;
-        fail("Could not write the Piper session file.");
+        fail("session");
         return false;
     }
     void stop(){
@@ -67,7 +67,7 @@ struct Control {
 #ifdef _WIN32
             std::wstring name(32768,0);
             DWORD count=GetModuleFileNameW(nullptr,name.data(),DWORD(name.size()));
-            if(!count || count>=name.size())return fail("Cannot locate the game.");
+            if(!count || count>=name.size())return fail("engine");
             name.resize(count);
             fs::path game(name),base=game.parent_path();
 #else
@@ -76,7 +76,7 @@ struct Control {
             char unused=0;
             _NSGetExecutablePath(&unused,&size);
             std::vector<char> path(size);
-            if(_NSGetExecutablePath(path.data(),&size))return fail("Cannot locate the game.");
+            if(_NSGetExecutablePath(path.data(),&size))return fail("engine");
             auto game=fs::canonical(path.data());
             auto env=*_NSGetEnviron();
 #else
@@ -104,7 +104,7 @@ struct Control {
                 }
                 auto script=base/"narrator/piper_service.py";
                 if(!fs::is_regular_file(program)||!fs::is_regular_file(script))
-                    return fail("Piper is missing. Rebuild with the latest BuzzSetup.");
+                    return fail("engine");
                 cmd=quote(program)+L" -E -s -X utf8 "+quote(script);
             }
             cmd+=L" "+quote(dir)+L" "+quote(game)+L" "+std::to_wstring(GetCurrentProcessId());
@@ -112,7 +112,7 @@ struct Control {
             startup.cb=sizeof(startup);
             PROCESS_INFORMATION child{};
             if(!CreateProcessW(program.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,base.c_str(),&startup,&child))
-                return fail("Could not start Piper. Check the installation.");
+                return fail("engine");
             CloseHandle(child.hThread);
             process=child.hProcess;
 #else
@@ -121,13 +121,13 @@ struct Control {
             char* args[]={program.data(),session.data(),executable.data(),pid.data(),nullptr};
             pid_t child;
             if(posix_spawn(&child,program.c_str(),nullptr,nullptr,args,env))
-                return fail("Could not start BuzzNarrator. Check installation and permissions.");
+                return fail("engine");
             process=child;
 #endif
             phase=checking;
             detail.clear();
             pollAt={};
-        }catch(const std::exception&){fail("Cannot open the local Piper session.");}
+        }catch(const std::exception&){fail("session");}
 #endif
     }
     void poll(){
@@ -162,7 +162,7 @@ struct Control {
 #endif
             process=0;
             if(phase==stopping)phase=off;
-            else if(phase!=error)fail("Piper stopped. Select the narrator to retry.");
+            else if(phase!=error)fail("engine");
         }
 #endif
     }
