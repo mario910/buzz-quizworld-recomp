@@ -31,8 +31,25 @@ int main(int argc, char **argv) {
         for (unsigned i=0; i<8; ++i) control._u16[i]=(uint16_t)(pair+i);
         u128 expected=spu_shufb(a,b,control), actual=tv_shuffle(a,b,control);
         if (memcmp(&expected,&actual,16)) return 4;
+        u128 lo, hi;
+        tv_skin_pair(a,b,control,&lo,&hi);
+        u128 x=spu_shufb(a,a,control), y=spu_shufb(b,b,control);
+        if (memcmp(&lo,&x,16) || memcmp(&hi,&y,16)) return 5;
     }
     _mm_setcsr(_mm_getcsr() | 0xe040);
+    uint32_t seed=123;
+    for (unsigned i=0;i<65536;i++) {
+        uint32_t mask = i%3==0 ? 255u : i%3==1 ? 0x7fffffffu : 0xffffffffu;
+        for (int j=0;j<4;j++) {
+            a._u32[j]=(seed=seed*1664525u+1013904223u)&mask;
+            b._u32[j]=(seed=seed*1664525u+1013904223u)&mask;
+        }
+        u128 lo,hi;
+        tv_skin_weights(a,b,&lo,&hi);
+        u128 x=spu_cuflt_ref(a,155),y=spu_cuflt_ref(b,155);
+        if (memcmp(&lo,&x,16) || memcmp(&hi,&y,16)) return 6;
+    }
+    puts("Skin shuffle and weight checks passed");
     for (int i=1;i<argc;i+=2) {
         FILE *f=fopen(argv[i+1],"rb");
         if (!f || fread(reference.gpr,1,sizeof(reference.gpr),f)!=sizeof(reference.gpr)

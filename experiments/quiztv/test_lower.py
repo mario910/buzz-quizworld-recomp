@@ -4,10 +4,28 @@ import unittest
 from lower import eligible, vectorize
 from flow import fuse
 from timing import budget, pacing, park_counts, clock, job_phases, metrics, times, waits
-from stages import compile_stage
+from stages import compile_stage, skin_pairs
 
 
 class LowerTest(unittest.TestCase):
+    def test_skin_pairs(self):
+        first = "    r4 = tv_shuffle(r1, r1, r2);"
+        second = "    r5 = spu_shufb(r3, r3, r2);"
+        self.assertIn("tv_skin_pair(r1, r3, r2, &r4, &r5);", skin_pairs(first+"\n"+second))
+        for barrier in ("loc_00001000:", "    goto loc_00001000;", "    r2 = spu_il(3);",
+                        "    r3 = spu_il(3);", "    r6 = spu_ori(r5, 0);",
+                        "    tv_split(v8_pair(r8, r7), &r3, &r6);",
+                        "    spu_ls_write128(ctx, r1._u32[0], r5);"):
+            code = "\n".join((first, barrier, second))
+            self.assertEqual(skin_pairs(code), code)
+        for other in ("    r5 = spu_shufb(r4, r4, r2);", "    r5 = spu_shufb(r3, r3, r8);",
+                      "    r5 = spu_shufb(r1, r3, r2);", "    r5 = spu_cuflt(r3, 155);"):
+            code = first+"\n"+other
+            self.assertEqual(skin_pairs(code), code)
+        weights = "    r4 = spu_cuflt(r1, 155);\n    r5 = spu_cuflt(r3, 155);"
+        self.assertIn("tv_skin_weights(r1, r3, &r4, &r5);", skin_pairs(weights))
+        self.assertNotIn("tv_skin_weights", skin_pairs(weights.replace("155", "154")))
+
     def test_frame_clock(self):
         log = ("[tv-clock] dt=1000 frames=1 idle=9 fifo=7 display=3 waits=2 drains=3\n"
                "[tv-clock] dt=1000 frames=2 idle=6 fifo=4 display=1 waits=3 drains=5\n")

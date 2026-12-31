@@ -23,6 +23,7 @@ uint32_t ppu_vm_size = sizeof seed, ppu_hle_inject_base = 0x19000;
 uint32_t g_null_sweep_hi, g_barrier_sync_watch;
 volatile uint32_t g_ppu_wake_ea[2];
 int vm_store_inline_ok = 1;
+int vm_inline_ok = 1;
 uint64_t g_spurs_command_wait_lines;
 void spurs_command_written(uint32_t) { ++commands; }
 void ps3_wake_address_hle(uint32_t) { ++wakes; }
@@ -42,10 +43,17 @@ void vm_write64(uint64_t a, uint64_t x) {
 """
 MAIN = r"""
 int main() {
+    _putenv_s("QUIZTV_FAST_DESCRIPTORS", "1");
     vm_base=fast;
     static unsigned char bits[sizeof seed/1024];
     g_spu_coh_bits=bits;
     constexpr uint32_t ea=0x11000;
+    assert(tv_descriptor_span(ea, ea+0x100));
+    assert(!tv_descriptor_span(ea+1,ea));
+    assert(!tv_descriptor_span(ea,ea+4));
+    assert(!tv_descriptor_span(ea,0x1af80));
+    assert(!tv_descriptor_span(0x1afc0,ea));
+    assert(!tv_descriptor_span(ea,0x1ff80));
     assert(tv_plain_store(ea,8));
     bits[ea>>10]=1;
     tv_store32(ea,9);

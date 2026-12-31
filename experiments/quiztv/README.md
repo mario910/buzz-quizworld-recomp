@@ -1180,3 +1180,59 @@ draws per flip the host and off runs measured 62.48 and 61.60 FPS.
 At 750-849 they measured 56.08 and 58.77 FPS. Scene, questions and
 characters varied. The measured 0.40 ms difference between the two runs
 on one binary does not establish a repeatable speedup.
+
+## AVX2 skinning pairs and mesh descriptor spans
+
+On the reviewed AVX2 build use -SkinSimd and -FastDescriptors with
+-Vulkan. Both switches are independent of -HostSchedule. The SIMD path
+requires native geometry mode 1, jobs and local register promotion.
+The descriptor path requires native PPU packets. Both are opt-in.
+
+Six skinning stages in images 34 and 39 have alternate native bodies.
+The generator pairs independent same-input SHUFB operations sharing
+a control vector, and unscaled CUFLT 155 operations. Across the six
+stages there are 356 static permutation pairs and 32 conversion pairs.
+The AVX2 byte shuffle respects the special selector values. Weight
+conversion uses the job's round-towards-zero environment and falls
+back for high-bit unsigned inputs. No pair crosses a control transfer.
+Other operations retain their existing native or lifted implementation.
+
+The PPU region 0x36800_16 validates the mesh record and destination
+range once for 28 fixed-width reads and 21 descriptor stores. Alignment,
+VM bounds, instrumentation and the GCM control page can reject the
+fast path. Each store still tests reservations and notifies SPURS.
+The original load and store order is retained even for overlapping data.
+
+From an x64 Clang developer shell use test_skin.py BUILD for the generated
+stage comparisons, test_packets.py PPU for packet equivalence and
+test_loops.py BUILD SAMPLES for the helper and loop fixtures. The local
+tests matched 11584 synthetic comparisons across the changed spans,
+21504 packet cases, 65536 selector patterns, 65536 weight input groups
+and 161 captured loops. A separate 89-second -Locals 2 check verified
+64 live calls of image 34 stage 0xB300 against the reference. The other
+five changed stages have synthetic coverage only in that check.
+
+Windows x64 Release, Ryzen 9 7900 and RTX 4060 Ti, Vulkan mailbox
+1280x720, BCES00305 1.00 PL. Both runs used the same executable,
+host scheduling, four workers, two scripted players and separate
+muted background runs. All 148 samples per run showed one process
+and active RDP. Round boundaries use three-second screen captures.
+
+| Variant | Seconds | FPS | Mean ms | P95 ms | P99 ms | Max ms | Idle ms | FIFO ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Paired skin and descriptors | 124-257 | 55.61 | 17.98 | 22.85 | 29.86 | 60.41 | 9.00 | 8.79 | 709 |
+| Both off | 127-266 | 56.86 | 17.59 | 20.60 | 21.87 | 26.63 | 8.91 | 8.50 | 599 |
+
+The first run logged the mesh fast path and paired 34/0xB300. It scored
+1000-250, the control 750-250. Both reached the next category with no
+logged FIFO resyncs. Vulkan present counters measured 55.57 and 56.80
+FPS. The first run had 13 of 7394 intervals above 33.33 ms, all during
+seconds 180-196 (41.93 FPS). The control had none of 7902. Neither run
+met the 90 FPS budget for any complete interval. At 650-749 draws/flip
+the runs measured 60.27 and 55.24 FPS, at 750-849 they measured 56.52
+and 55.13, and at 550-649 they measured 50.93 and 55.46. The shots,
+characters and questions varied. The comparison does not establish a
+repeatable gain. A separate local synthetic test of packet 0x36800_16
+with inline VM reads and 32 rotating destinations measured median costs
+of 72.7 ns before and 40.7 ns after over six million-call batches each.
+That isolated timing excludes the rest of the PPU and concurrent DMA.

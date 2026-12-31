@@ -15,6 +15,32 @@ STAGES = {
 }
 
 REG = re.compile(r"ctx->gpr\[(\d+)\]")
+PAIR = re.compile(r" +(r\d+) = (?:(?:tv_shuffle|spu_shufb)\((r\d+), \2, (r\d+)\)|spu_cuflt\((r\d+), 155\));")
+
+
+def skin_pairs(code):
+    """Pair independent permutations or weight conversions in one basic block."""
+    lines = code.splitlines()
+    for i, line in enumerate(lines):
+        a = PAIR.fullmatch(line)
+        if not a:
+            continue
+        touched, written = set(), set()
+        for j in range(i, min(i+12, len(lines))):
+            text = lines[j]
+            if text and not re.fullmatch(r" +(?:r\d+ = (?:spu_\w+|tv_shuffle)|tv_split|spu_ls_write128|tv_skin_\w+)\([^;{}]*\);", text):
+                break
+            b = PAIR.fullmatch(text)
+            if j > i and b and a[3] == b[3] and b[1] not in touched and not written.intersection(b.groups()[1:]):
+                args = f"{a[2]}, {b[2]}, {a[3]}" if a[3] else f"{a[4]}, {b[4]}"
+                op = "pair" if a[3] else "weights"
+                lines[i] = f"        tv_skin_{op}({args}, &{a[1]}, &{b[1]});"
+                lines[j] = ""
+                break
+            touched.update(re.findall(r"\br\d+\b", text))
+            written.update(re.findall(r"\b(r\d+) = ", text))
+            written.update(re.findall(r"&(r\d+)", text))
+    return "\n".join(lines)
 
 
 def compile_stage(job, members, raw, switch, branch, vectorize):
@@ -37,20 +63,41 @@ def compile_stage(job, members, raw, switch, branch, vectorize):
     local = straight.sub(lambda m: vectorize(m[0]) + "\n", local)
     local = branch(local).replace("return;", "goto commit;")
     local = local.replace("SPU_RET(ctx);", "goto link;")
-    return f"""
-static __attribute__((noinline)) void {name}_reference(spu_context* ctx, unsigned start) {{
-{switch}
-{branch(code)}
-}}
-static __attribute__((noinline)) void {name}_native(spu_context* ctx, unsigned start) {{
+    variants = [("base", local)]
+    dispatch = f"{name}_base(ctx,start);"
+    if job in (34, 39) and pc != "000023D0":
+        fast = skin_pairs(local)
+        if "tv_skin_" not in fast:
+            raise ValueError(f"No skin pairs for {job}/{pc}")
+        variants.append(("paired", fast))
+        dispatch = f"""if (tv_skin_simd) {{
+        static _Thread_local int seen;
+        if (!seen) {{
+            seen = 1;
+            if (getenv("QUIZTV_FRAME_PROFILE")) fprintf(stderr,"[tv-skin] {job}/{pc}\\n");
+        }}
+        {name}_paired(ctx,start);
+    }} else """ + dispatch
+    implementations = "".join(f"""
+static __attribute__((noinline)) void {name}_{suffix}(spu_context* ctx, unsigned start) {{
 {init}
 {switch}
-{local}
+{body}
 link:
     ctx->pc=ctx->gpr[0]._u32[0];
     if (!ctx->host_depth) g_spu_trampoline_fn=spu_indirect_branch;
 commit:
 {flush}
+}}
+""" for suffix, body in variants)
+    return f"""
+static __attribute__((noinline)) void {name}_reference(spu_context* ctx, unsigned start) {{
+{switch}
+{branch(code)}
+}}
+{implementations}
+static inline void {name}_native(spu_context* ctx, unsigned start) {{
+    {dispatch}
 }}
 static void flow_{pc}(spu_context* ctx, unsigned start) {{
     if (!tv_jobs_enabled || !tv_locals || BUZZ_NATIVE_FP_MODE != 1) {{

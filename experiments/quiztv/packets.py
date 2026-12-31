@@ -30,6 +30,19 @@ def packet(block, name):
     load = "\n".join(f"    uint64_t r{i} = ctx->gpr[{i}];" for i in used)
     save = "\n".join(f"    ctx->gpr[{i}] = r{i};" for i in writes)
     body = REG.sub(r"r\1", block).replace("vm_write", "tv_store")
+    if name == "tv_packet_00036800_16":
+        def direct(match):
+            bits, offset = match.groups()
+            return f"__builtin_bswap{bits}(VM_RAW_LD(uint{bits}_t, r29 + {offset}))"
+        fast = re.sub(r"vm_read(16|32)\(r29 \+ (0x[0-9A-F]+)\)", direct, body)
+        fast = fast.replace("tv_store64(r30 + ", "tv_descriptor_store(r30 + ")
+        if fast.count("tv_descriptor_store") != 21 or fast.count("VM_RAW_LD") != 28:
+            raise ValueError("Review mesh source and destination spans")
+        body = f"""    if (tv_descriptor_span(uint32_t(r29), uint32_t(r30))) {{
+{fast}
+    }} else {{
+{body}
+    }}"""
     return f"""static inline void {name}(ppu_context *ctx) {{
 {load}
 {body}

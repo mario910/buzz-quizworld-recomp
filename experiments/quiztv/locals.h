@@ -3,6 +3,39 @@
 #include <stdatomic.h>
 #include "native_stagef_avx2.h"
 
+extern int tv_skin_simd;
+
+// Skinning uses the same permutation on several different source vectors.
+// Both inputs of each SPU SHUFB are identical, so bit 4 is immaterial.
+static inline void tv_skin_pair(u128 a, u128 b, u128 mask, u128 *lo, u128 *hi) {
+    __m128i c;
+    memcpy(&c, &mask, 16);
+    __m128i index = _mm_xor_si128(c, _mm_set1_epi8(3));
+    __m256i data = _mm256_shuffle_epi8(v8_pair(a,b), _mm256_broadcastsi128_si256(index));
+    // PSHUFB already maps selectors 80..bf to zero.
+    if (__builtin_expect(_mm_movemask_epi8(_mm_and_si128(c,_mm_slli_epi16(c,1))) != 0, 0)) {
+        __m128i table = _mm_setr_epi8(0,0,0,0,0,0,-1,-128,0,0,0,0,0,0,0,0);
+        __m128i kind = _mm_and_si128(_mm_srli_epi16(c,5),_mm_set1_epi8(7));
+        data = _mm256_or_si256(data,_mm256_broadcastsi128_si256(_mm_shuffle_epi8(table,kind)));
+    }
+    memcpy(lo, &data, 16);
+    memcpy(hi, (const char *)&data+16, 16);
+}
+
+// CUFLT 155 has no scale. The native stage runs under the SDK's MXCSR
+// round-towards-zero scope. Retain the unsigned helper for high-bit lanes.
+static inline void tv_skin_weights(u128 a, u128 b, u128 *lo, u128 *hi) {
+    const __m256i v = v8_pair(a,b);
+    if (__builtin_expect(_mm256_movemask_ps(_mm256_castsi256_ps(v)) != 0, 0)) {
+        *lo = spu_cuflt(a,155);
+        *hi = spu_cuflt(b,155);
+        return;
+    }
+    const __m256 f = _mm256_cvtepi32_ps(v);
+    memcpy(lo, &f, 16);
+    memcpy(hi, (const char *)&f+16, 16);
+}
+
 /* PSHUFB ignores selector bits 4..6 and clears negative selectors.
  * Bit 4 picks the source, bits 5..7 index the special-byte table.
  * Mask the shifted index so an adjacent selector cannot set its sign. */

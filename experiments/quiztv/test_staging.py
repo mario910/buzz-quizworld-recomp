@@ -10,6 +10,8 @@ HARNESS = r"""
 #include <stdlib.h>
 #include <assert.h>
 #include <string.h>
+#include "publish.h"
+_Thread_local int tv_host_lane;
 #define SPU_LS_SIZE 262144u
 #define SPU_LS_MASK (SPU_LS_SIZE-1)
 #define JH_SIZE 48
@@ -153,7 +155,8 @@ def main():
     with TemporaryDirectory() as work:
         source = HARNESS.replace("STAGING", stage).replace("FINISH", finish).replace("TRANSFER", transfer)
         (Path(work) / "check.c").write_text(source)
-        subprocess.run(["clang-cl", "/nologo", "/std:c17", "check.c"], cwd=work, check=True)
+        subprocess.run(["clang-cl", "/nologo", "/std:c17", "/I"+str(Path(__file__).resolve().parent),
+                        "check.c"], cwd=work, check=True)
         subprocess.run([str(Path(work) / "check.exe")], cwd=work, check=True)
 
 

@@ -44,6 +44,36 @@ static inline void tv_store64(uint64_t addr, uint64_t value) {
     spurs_command_notify64(ea);
 }
 
+// 0x36800 reads the mesh record at r29 and fills a private job at r30.
+// Validate the spans once. Reservation state can change between stores.
+static inline bool tv_descriptor_span(uint32_t src, uint32_t dst) {
+    static const bool enabled = [] {
+        const char *opt = std::getenv("QUIZTV_FAST_DESCRIPTORS");
+        return opt && *opt == '1';
+    }();
+    if (!enabled || !vm_inline_ok || !vm_store_inline_ok ||
+        (g_null_sweep_hi | g_barrier_sync_watch) || (src & 3) || (dst & 7) ||
+        src < 0x10000 || dst < 0x10000) return false;
+    const uint32_t limit = ppu_vm_size && ppu_vm_size < 0xe0000000u ? ppu_vm_size : 0xe0000000u;
+    const uint32_t control = (ppu_hle_inject_base + 0x2000u) >> 12;
+    if (uint64_t(src)+0x78 > limit || uint64_t(dst)+0xd8 > limit ||
+        (src >> 12) == control || ((src+0x77) >> 12) == control ||
+        (dst >> 12) == control || ((dst+0xd7) >> 12) == control) return false;
+    static thread_local bool seen;
+    if (!seen) {
+        seen = true;
+        if (std::getenv("QUIZTV_FRAME_PROFILE")) std::fprintf(stderr,"[tv-desc] mesh 36800\n");
+    }
+    return true;
+}
+
+static inline void tv_descriptor_store(uint64_t addr, uint64_t value) {
+    const uint32_t ea = uint32_t(addr);
+    if (spu_coh_line_reserved(ea)) return vm_write64(addr,value);
+    VM_RAW_ST(uint64_t, ea, __builtin_bswap64(value));
+    spurs_command_notify64(ea);
+}
+
 #define TV_PACKET_HIT(name) do { \
     static thread_local bool seen; \
     if (!seen) { \
