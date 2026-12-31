@@ -930,3 +930,65 @@ it averaged 44.84 FPS (22.30 ms mean, 25.29 ms p95, 32.73 ms maximum).
 Vulkan counters gave 44.82 FPS and 580 draws per flip. Renderer idle,
 FIFO and display averaged 11.73, 10.41 and 0.13 ms per flip. This does
 not establish a throughput gain over the earlier 44.92 FPS round.
+
+## PPU render packets and parked RSX retries
+
+The Windows Vulkan adapter specializes 87 straight-line regions with
+458 stores in two reviewed BCES00305 PPU units. The generated C++
+functions keep guest registers local and commit written registers at
+the end of each region. They cover geometry job DMA descriptors from
+0x36800, texture and vertex state, draw packets including 0x67C38 and
+0x70690, and adjacent setup work. Compiler input hashes pin the reviewed
+layout. No region crosses a label, call into the game, barrier or branch.
+The rest of the PPU functions still run as lifted.
+
+Ordered aligned stores use the SDK raw store primitive on ordinary
+memory. The GCM control page, reserved lines, diagnostics, raw SPU
+windows, misalignment and invalid addresses use the out-of-line path.
+32-bit wake slots and 64-bit JTS notifications remain active. No PUT
+is moved earlier. Use -NativePackets:$false for the original regions,
+or configure with -DQUIZTV_PACKETS=OFF to exclude the adapter.
+
+When a drain stops at a self-jump, the renderer can poll the watched
+word for at most 32 microseconds of its idle budget before requesting
+a wait of at most 80 microseconds. Both checks and the sleep are bounded
+by the remaining timer budget, subject to OS scheduling. Each poll
+tries the FIFO lock without blocking. Only the normal FIFO walker
+consumes commands. The separate DMA callback remains off. Use
+-ParkRetry:$false for the previous wait policy. The frame profiler logs
+the first packet hit per thread and timing.py reports parked retries
+and observed replacements per guest flip. A retry is not a unique jump.
+
+Run python -B experiments/quiztv/test_packets.py <ppu-directory> from
+the x64 Clang developer shell. The local fixture runs 32 cases per region
+against the original lift, comparing registers and bytes on a synthetic
+wrapping bus. It also checks control addresses, reservation bits, write
+watches and wake notifications. It does not simulate concurrent DMA.
+
+Tests used Windows x64 Release, Ryzen 9 7900 and RTX 4060 Ti, Vulkan
+1280x720, four workers, PL BCES00305 1.00, two scripted players and
+three-second samples. The fixture matched 2784 packet cases. The
+combined run observed 66 distinct regions including 0x36800, 0x67C38
+and 0x70690. The remaining regions have synthetic coverage only in that
+run. The short control used the same executable with both options off
+and reported no packet hits and no park retries. The apartment at
+38-46 seconds measured 78.83 FPS with both off, 88.13 with both on.
+At 66-90 seconds the studio measured 53.73 and 56.95 FPS respectively.
+
+| Round | Seconds | Intervals | FPS | Median FPS (1s) | P95 ms | Max ms | Idle ms | FIFO ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier build | 121-263 | 6366 | 44.84 | 44 | 25.29 | 32.73 | 11.73 | 10.41 | 580 |
+| Packets and retries | 124-269 | 6755 | 46.59 | 42 | 26.41 | 97.25 | 10.96 | 10.22 | 661 |
+| Packets only | 121-261 | 6124 | 43.75 | 42 | 26.27 | 34.54 | 12.28 | 10.40 | 590 |
+
+Both new runs reached the next category, scoring 500 to 250 and 500 to
+0 respectively. Vulkan present deltas gave 46.59 and 43.73 FPS. In the
+combined run the renderer saw a changed word before sleep 66.92 times
+per flip across 93.20 parked checks. Drains rose from 80.72 per flip in
+the packets-only run to 136.88. Four intervals exceeded 33.33 ms with
+retries, one without. The combined run reached 125 FPS in one second
+and had a 97.25 ms gap at 169.63 seconds. During seconds 145-235 the
+two builds measured 45.82 and 43.66 FPS. Both options are enabled in
+the experimental harness. They have no effect on Quiz World. The
+questions, characters and workloads varied, and the measurements do
+not demonstrate better sustained frame pacing.

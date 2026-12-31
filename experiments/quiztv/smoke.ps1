@@ -25,6 +25,8 @@ param(
     [switch]$MixedGeometry = $true,
     [ValidateRange(0,2)][int]$Video = 1,
     [switch]$CheckEntries,
+    [switch]$NativePackets = $true,
+    [switch]$ParkRetry = $true,
     [switch]$WideTextureKey,
     [switch]$FrameTimes,
     [switch]$FrameProfile,
@@ -120,6 +122,8 @@ if ($Vulkan) {
         $settings.PS3_POLLTOP='5'
         $settings.PS3RECOMP_RSX_ENGINE_PROFILE='1'
     }
+    $settings.QUIZTV_PACKETS = if ($NativePackets) { '1' } else { '0' }
+    $settings.QUIZTV_PARK_RETRY = if ($ParkRetry) { '1' } else { '0' }
     $settings.PS3RECOMP_ENG_PROGRAM_PAIR_ONCE='1'
     $settings.PS3RECOMP_ENG_VERTEX_BULK='1'
     $settings.PS3RECOMP_ENG_TEXTURE_ROWS='1'

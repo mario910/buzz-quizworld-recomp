@@ -1,0 +1,17 @@
+option(QUIZTV_PACKETS "Extract native PPU render packets" ON)
+if(QUIZTV_PACKETS)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(builder "${CMAKE_CURRENT_LIST_DIR}/packets.py")
+    foreach(unit IN ITEMS 001 002)
+        set(input "${RECOMP_DIR}/ppu_recomp_${unit}.cpp")
+        set(packet_src "${CMAKE_BINARY_DIR}/quiztv_packets_${unit}.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${builder}" "${input}")
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -B "${builder}" "${input}" "${packet_src}" "${unit}"
+            COMMAND_ERROR_IS_FATAL ANY)
+        set_source_files_properties("${input}" PROPERTIES HEADER_FILE_ONLY TRUE)
+        get_property(opts SOURCE "${input}" PROPERTY COMPILE_OPTIONS)
+        set_source_files_properties("${packet_src}" PROPERTIES COMPILE_OPTIONS "${opts}"
+            INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}")
+        target_sources(${PORT_TARGET} PRIVATE "${packet_src}")
+    endforeach()
+endif()

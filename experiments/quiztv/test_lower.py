@@ -3,7 +3,7 @@ import unittest
 
 from lower import eligible, vectorize
 from flow import fuse
-from timing import clock, job_phases, metrics, times, waits
+from timing import pacing, park_counts, clock, job_phases, metrics, times, waits
 from stages import compile_stage
 
 
@@ -78,6 +78,20 @@ void tv_job_32_spu_func_00000020(spu_context* ctx) {
         self.assertTrue(eligible(code.splitlines()[1]))
         self.assertIn("v8_fcgt(", vectorize(code))
         self.assertIn("tv_clip_bits(r4)", vectorize(code))
+
+    def test_pacing_keeps_empty_seconds(self):
+        stamps = [0, .5, 1, 3, 3.25, 3.75, 4]
+        self.assertEqual(pacing(stamps, 0, 4), (0, 1.5, 3, 6))
+        self.assertIsNone(pacing(stamps, .5, 1.5))
+
+    def test_park_counts(self):
+        log = """[tv-clock] dt=1000 frames=10
+[tv-park] checked=9 changed=5
+[tv-clock] dt=1000 frames=20
+[tv-dma] park_signals=1
+[tv-park] checked=15 changed=4"""
+        self.assertEqual(park_counts(log, 1, 2, "[tv-park]", ["checked", "changed"]), [0.75, 0.2])
+        self.assertIsNone(park_counts(log, 0.5, 1.5, "[tv-park]", ["changed"]))
 
     def test_shuffle(self):
         for source in ["r2", "r3"]:

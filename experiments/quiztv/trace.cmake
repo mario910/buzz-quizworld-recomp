@@ -17,6 +17,17 @@ function(tv_fifo_trace)
         }")
     endforeach()
     tv_replace("static uint64_t buzz_park_token;" [=[static uint64_t buzz_park_token;
+// Only an observed change lets the frame thread retry immediately.
+// The FIFO walker revalidates the jump and consumes the actual packet.
+int tv_park_state(void) {
+    if (!__atomic_load_n(&buzz_park_token, __ATOMIC_ACQUIRE) ||
+        !TryAcquireSRWLockExclusive(&s_gcm_fifo_lock)) return 0;
+    const uint64_t token = __atomic_load_n(&buzz_park_token, __ATOMIC_ACQUIRE);
+    int state = 0;
+    if (token) state = vm_read32((uint32_t)(token >> 32)) == (uint32_t)token ? 1 : 2;
+    ReleaseSRWLockExclusive(&s_gcm_fifo_lock);
+    return state;
+}
 static uint32_t tv_park_signals;
 uint32_t tv_take_park_signals(void) {
     return __atomic_exchange_n(&tv_park_signals, 0, __ATOMIC_RELAXED);

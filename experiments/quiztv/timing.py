@@ -1,5 +1,6 @@
 """Measure nonempty Vulkan batch presents in a Quiz TV smoke log."""
 import argparse
+from bisect import bisect_left
 import math
 import re
 from pathlib import Path
@@ -62,22 +63,30 @@ def clock(log, start, stop):
         return [v / totals[-1] for v in totals[:-1]]
 
 
-def park_signals(log, start, stop):
-    """Match DMA counts with their preceding complete frame-clock epoch."""
-    elapsed = frames = signals = 0
-    pending = 0
+def park_counts(log, start, stop, marker, fields):
+    """Match publication counters with the preceding complete clock epoch."""
+    elapsed = frames = pending = 0
+    totals = [0] * len(fields)
     for line in log.splitlines():
         if "[tv-clock] dt=" in line:
             row = dict(re.findall(r"(\w+)=([0-9.]+)", line))
             dt = float(row["dt"]) / 1000
             pending = int(row["frames"]) if start <= elapsed and elapsed + dt <= stop else 0
             elapsed += dt
-        elif pending and "[tv-dma] park_signals=" in line:
+        elif pending and marker in line:
+            row = dict(re.findall(r"(\w+)=(\d+)", line))
             frames += pending
-            signals += int(line.split("park_signals=")[1].split()[0])
+            for i, key in enumerate(fields):
+                totals[i] += int(row[key])
             pending = 0
     if frames:
-        return signals / frames
+        return [v / frames for v in totals]
+
+
+def park_signals(log, start, stop):
+    counts = park_counts(log, start, stop, "[tv-dma] park_signals=", ["park_signals"])
+    if counts:
+        return counts[0]
 
 
 def job_phases(log, start, stop):
@@ -103,6 +112,17 @@ def job_phases(log, start, stop):
         values[4] += float(row["average"])*n
     return {image: (n, *(value/n for value in times))
             for image, (n, *times) in sorted(totals.items()) if n}
+
+
+def pacing(stamps, start, stop):
+    """Count complete one-second windows, including windows with zero presents."""
+    first = math.ceil(max(start, stamps[0]))
+    last = math.floor(min(stop, stamps[-1]))
+    counts = [bisect_left(stamps, second+1) - bisect_left(stamps, second)
+              for second in range(first, last)]
+    if counts:
+        slow = sum(b-a > 1/30 for a, b in zip(stamps, stamps[1:]) if start <= a and b <= stop)
+        return min(counts), median(counts), max(counts), slow
 
 
 def metrics(stamps, start, stop):
@@ -132,6 +152,11 @@ if __name__ == "__main__":
         values = metrics(stamps, *map(float, item.split("-")))
         print(f"{item:12s} %8d %7.2f %9.2f %9.2f %9.2f" % values)
     if args.waits:
+        print("seconds     min_FPS median_FPS max_FPS (1s bins) frames_over_33.33ms")
+        for item in args.ranges:
+            row = pacing(stamps, *map(float, item.split("-")))
+            if row:
+                print(f"{item:12s} %7d %10.1f %7d %29d" % row)
         print("ms/s         fence    copy  window acquire (may overlap)")
         for item in args.ranges:
             row = waits(log, *map(float, item.split("-")))
@@ -151,6 +176,13 @@ if __name__ == "__main__":
             value = park_signals(log, *map(float, item.split("-")))
             if value is not None:
                 print(f"{item:12s} {value:8.3f}")
+
+    if "[tv-park] checked=" in log:
+        print("per flip       parked  changed before sleep")
+        for item in args.ranges:
+            row = park_counts(log, *map(float, item.split("-")), "[tv-park]", ["checked", "changed"])
+            if row:
+                print(f"{item:12s}" + "".join(f"{n:9.3f}" for n in row))
 
     if "[jobphase]" in log:
         print("Approximate worker times per job (us)")
