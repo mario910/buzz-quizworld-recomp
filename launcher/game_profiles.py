@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 
 from launcher.paths import EXPECTED_ELF_SHA256
+from launcher.profile_model import Edition, ExecutableProfile, Game, MediaBindings
+from launcher import quizworld_spu
 
 
 @dataclass(frozen=True)
@@ -32,31 +34,60 @@ UPDATE_102_LANGUAGES = {
 }
 
 
-PROFILES = (
-    *(Profile(f"{title.lower()}-102", title, "1.02", EXPECTED_ELF_SHA256, True,
-            "Verified generation/native-adapter profile; see README for gameplay limitations.",
-            adapter_family="quizworld-102-verified",
-            native_spu_float=True,
-            build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
-                            "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules"))
-      for title in UPDATE_102_LANGUAGES),
-    *(Profile(f"{title.lower()}-disc", title, "1.00 / original disc",
-              "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8", True,
-              "EU 1.00 experimental profile. Menus and native job replay tested on Polish assets; "
-              "other language assets and full gameplay still need validation.",
-              adapter_family="quizworld-eu100", native_spu_float=True,
-              runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
-              build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
-                              "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules"))
-      for title in ("BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646")),
-    Profile("bcus98209-disc", "BCUS98209", "1.00 / original disc",
-            "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d", True,
-            "US original-disc profile: menus, fresh profiles and standard two-player questions/scoring tested. See README for remaining limitations.",
-            adapter_family="quizworld-us100", native_spu_float=True,
-            runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
-            build_switches=("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
-                            "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules")),
-)
+_SWITCHES = ("NativeCompletion", "NativeImage40", "NativeImage39", "NativeImage36",
+             "ResultGuardFP", "StageF", "NativeImage7", "MStreamModules")
+_FORMATS = ("PAK", "SDAT", "EDGE", "Sofdec", "MultiStream")
+_NATIVE = ("geometry", "animation", "video", "audio", "completion")
+
+
+def _disc(family, digest, media, note, job_profile):
+    return ExecutableProfile(family, "1.00", digest, media, quizworld_spu.DISC, _FORMATS, _NATIVE,
+                             note, build_switches=_SWITCHES, native_spu_float=True,
+                             runtime_defaults=(("BUZZ_NATIVE_COMPLETION", "2"),),
+                             native_job_profile=job_profile)
+
+
+EU100 = _disc(
+    "quizworld-eu100", "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8",
+    MediaBindings(0x335430, (0x4A3A34, 0x4A3D9C), 0x4A40F0),
+    "EU 1.00 experimental profile. Menus and native job replay tested on Polish assets; "
+    "other language assets and full gameplay still need validation.", "eu100-vulkan-native-v1")
+US100 = _disc(
+    "quizworld-us100", "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d",
+    MediaBindings(0x335058, (0x4A365C, 0x4A39C4), 0x4A3D18),
+    "US original-disc profile: menus, fresh profiles and standard two-player questions/scoring tested. "
+    "See README for remaining limitations.", "us100-vulkan-native-v1")
+UPDATE102 = ExecutableProfile(
+    "quizworld-102-verified", "1.02", EXPECTED_ELF_SHA256,
+    MediaBindings(0x333340, (0x4906D4, 0x490A30), 0x490D84), quizworld_spu.UPDATE,
+    _FORMATS, _NATIVE, "Verified generation/native-adapter profile; see README for gameplay limitations.",
+    build_switches=_SWITCHES, native_spu_float=True, common_vulkan_defaults=True)
+
+# BCES00440 carries both UK and Australian assets. Neither changes the EBOOT.
+QUIZ_WORLD = Game("quizworld", "Buzz! Quiz World", (
+    Edition("BCES00647", ("EU",), (EU100, UPDATE102), UPDATE_102_LANGUAGES["BCES00647"]),
+    Edition("BCES00644", ("EU",), (EU100, UPDATE102), UPDATE_102_LANGUAGES["BCES00644"]),
+    Edition("BCES00645", ("EU",), (EU100, UPDATE102), UPDATE_102_LANGUAGES["BCES00645"]),
+    Edition("BCES00440", ("EU", "AU"), (EU100, UPDATE102), UPDATE_102_LANGUAGES["BCES00440"]),
+    Edition("BCES00646", ("EU",), (EU100, UPDATE102), UPDATE_102_LANGUAGES["BCES00646"]),
+    Edition("BCUS98209", ("US",), (US100, UPDATE102), UPDATE_102_LANGUAGES["BCUS98209"]),
+))
+
+
+def _launcher_profile(edition, executable):
+    # Preserve the serialized setup state, display versions and installation keys.
+    update = executable is UPDATE102
+    suffix = "102" if update else "disc"
+    return Profile(f"{edition.title_id.lower()}-{suffix}", edition.title_id,
+                   executable.version if update else "1.00 / original disc",
+                   executable.elf_sha256, executable.buildable, executable.note,
+                   executable.adapter_family, executable.build_switches,
+                   executable.native_spu_float, executable.runtime_defaults)
+
+
+PROFILES = tuple(_launcher_profile(edition, executable)
+                 for executable in (UPDATE102, EU100, US100)
+                 for edition in QUIZ_WORLD.editions if executable in edition.executables)
 
 KNOWN_TITLE_IDS = frozenset(profile.title_id for profile in PROFILES)
 

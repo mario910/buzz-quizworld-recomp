@@ -48,8 +48,12 @@ int main(int argc, char **argv) {
         }
         opt::PpuAdapters adapters;
         opt::regionalKernels({root, {}}, {}, adapters);
-        const QJsonObject report{{"elf_sha256", QString::fromLatin1(digest)}, {"ppu", ppu},
-                                 {"images", images}, {"jobs", jobs}, {"imports", analysis.imports.size()}};
+        QJsonObject report{{"elf_sha256", QString::fromLatin1(digest)}, {"ppu", ppu},
+                           {"images", images}, {"jobs", jobs}, {"imports", analysis.imports.size()}};
+        if (tv) {
+            report.insert("title_id", "BCES00305");
+            report.insert("game_version", "1.00");
+        }
         atomicWrite(root, root + "/probe.json", QJsonDocument(report).toJson());
         require(QDir().rename(root, target.absoluteFilePath()), "Cannot publish probe");
         stage.setAutoRemove(false);

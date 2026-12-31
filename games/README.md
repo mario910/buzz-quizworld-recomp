@@ -17,6 +17,48 @@ Quiz TV checks the probe digest. These checks assume trusted local tools
 and reports. Regenerate after changing the game files. To build several
 regions of one family concurrently, use separate root build directories.
 
+## Profile catalog
+
+A Game owns editions. An Edition names a disc title ID and its regions.
+An ExecutableProfile identifies one reviewed EBOOT by SHA-256. A title
+can use several EBOOTs, and several titles can share one EBOOT.
+
+Quiz World has exactly three executable profiles. Five disc editions
+use EU 1.00 and BCUS98209 uses US 1.00. All six can use the same 1.02.
+BCES00440 carries both UK and Australian content. Update language banks
+stay with the edition. The launcher still serializes its original twelve
+installation records. Quiz TV has one developer profile, BCES00305 1.00.
+
+Run these read-only commands from the checkout root. An ELF alone returns
+every matching edition. Pass `--title BCES00647` to constrain the result.
+
+```sh
+python -B -m games.catalog
+python -B -m games.catalog --elf path/to/EBOOT.elf
+python -B -m games.catalog --compare quizworld-eu100 quizworld-us100
+python -B -m games.catalog --scan path/to/library --verify
+```
+
+For automatic target discovery pass `-DBUZZ_LIBRARY_DIR=path/to/library`
+alongside the toolchain flags below. Put each trusted generated tree in a
+direct child directory. Reconfigure after adding new trees. An explicit
+cache path from the table wins and is required for duplicate generations
+of one family. No game files are installed, moved or downloaded.
+
+Before each child configuration the root build checks the PPU return
+addresses for EDGE and the video queue, the SHA-256 of each embedded SPU
+ELF and the raw workload registration table. The latter fingerprint hashes
+the sorted 8-byte big-endian FNV values per image, preserving duplicates.
+Image ID and registration name are checked separately. It describes the
+generated registrations, not the entire generated C implementation.
+Keep the original generator and native kernel checks in place. A matching
+fingerprint alone never enables another game's native code.
+
+The profile lists known media layouts, formats and available optimizations.
+The actual build also depends on the CPU, selected backend, prepared
+modules and per-kernel checks. The catalog does not grant online access
+or imply compatibility of saves, mods or question banks.
+
 ## Prepare the inputs
 
 For Quiz World, use the same BuzzPrepare build and port sources for both
@@ -63,10 +105,11 @@ See [shared modules](../port/framework/README.md) for the runtime boundary.
 
 ## Adding a game adapter
 
-* Under games/<game>, define MANIFEST and identify_source(family, report)
-  in adapter.py. Return the qualified title ID or raise ValueError. Register
-  the module in check_profile.py and the directory in the root CMake project.
-* In the game directory call buzz_register_game with GAME, VERSION, SOURCE,
+* Under games/<game>, define GAME, MANIFEST and IMAGES in adapter.py.
+  Return an edition and executable from identify_source(family, report).
+  Supply binding_directory(root, profile) and build_options(profile).
+  Register the adapter in check_profile.py and add its directory to CMake.
+* Iterate over buzz_versions and call buzz_register_game with GAME, VERSION, SOURCE,
   EXECUTABLE and optional OPTIONS. SOURCE is relative to the repository.
   Use `@INPUT@` in options for the absolute generation root. The helper
   derives the cache path name and version targets, watches the manifest

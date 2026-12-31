@@ -1,3 +1,32 @@
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/catalog.py" "${CMAKE_CURRENT_LIST_DIR}/check_profile.py" "${CMAKE_CURRENT_LIST_DIR}/spu.py"
+    "${CMAKE_CURRENT_LIST_DIR}/quiztv/profiles_spu.py"
+    "${CMAKE_CURRENT_LIST_DIR}/quiztv/adapter.py" "${CMAKE_CURRENT_LIST_DIR}/quizworld/adapter.py"
+    "${CMAKE_SOURCE_DIR}/launcher/profile_model.py" "${CMAKE_SOURCE_DIR}/launcher/quizworld_spu.py"
+    "${CMAKE_SOURCE_DIR}/launcher/game_profiles.py" "${CMAKE_SOURCE_DIR}/launcher/paths.py")
+
+set(BUZZ_LIBRARY_DIR "" CACHE PATH "Optional directory of trusted local game generations")
+if(BUZZ_LIBRARY_DIR)
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -B -m games.catalog --scan "${BUZZ_LIBRARY_DIR}"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" OUTPUT_VARIABLE inventory COMMAND_ERROR_IS_FATAL ANY)
+    string(JSON count LENGTH "${inventory}")
+    if(count)
+        math(EXPR last "${count}-1")
+        foreach(i RANGE 0 ${last})
+            string(JSON family GET "${inventory}" ${i} family)
+            string(JSON path GET "${inventory}" ${i} root)
+            list(APPEND discovered_${family} "${path}")
+        endforeach()
+    endif()
+endif()
+
+function(buzz_versions game output)
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/check_profile.py" --versions "${game}"
+        OUTPUT_VARIABLE versions OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    set(${output} "${versions}" PARENT_SCOPE)
+endfunction()
+
 # A game adapter declares one child build for each supported source family.
 function(buzz_register_game)
     cmake_parse_arguments(PARSE_ARGV 0 profile "" "GAME;VERSION;SOURCE;EXECUTABLE" "OPTIONS")
@@ -15,10 +44,18 @@ function(buzz_register_game)
     string(REPLACE "-" "_" suffix "${suffix}")
     set(option_name "BUZZ_${suffix}_DIR")
     set(${option_name} "" CACHE PATH "Generated sources for ${family}")
-    if(NOT ${option_name})
+    if(${option_name})
+        set(selected "${${option_name}}")
+    elseif(DEFINED discovered_${family})
+        list(LENGTH discovered_${family} n)
+        if(n GREATER 1)
+            message(FATAL_ERROR "Multiple editions for ${family}. Select one with -D${option_name}=...")
+        endif()
+        set(selected "${discovered_${family}}")
+    else()
         return()
     endif()
-    get_filename_component(input "${${option_name}}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
+    get_filename_component(input "${selected}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
     set(check "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/check_profile.py")
     set(verify "${Python3_EXECUTABLE}" -B "${check}" "${family}" "${input}")
     execute_process(COMMAND ${verify} --describe OUTPUT_VARIABLE description OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -51,10 +88,21 @@ function(buzz_register_game)
         string(REPLACE "@INPUT@" "${input}" arg "${arg}")
         list(APPEND args "${arg}")
     endforeach()
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${check}" "${CMAKE_CURRENT_SOURCE_DIR}/adapter.py"
-        "${input}/${manifest}" "${CMAKE_SOURCE_DIR}/launcher/game_profiles.py"
-        "${CMAKE_SOURCE_DIR}/launcher/paths.py")
+    # Only trusted adapter code produces these options. Never forward manifest values.
+    string(JSON count LENGTH "${description}" options)
+    if(count)
+        math(EXPR last "${count}-1")
+        foreach(i RANGE 0 ${last})
+            string(JSON option GET "${description}" options ${i})
+            if(BUZZ_EXPERIMENTAL_VULKAN)
+                string(REPLACE "@VULKAN@" "ON" option "${option}")
+            else()
+                string(REPLACE "@VULKAN@" "OFF" option "${option}")
+            endif()
+            list(APPEND args "${option}")
+        endforeach()
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${input}/${manifest}")
     add_custom_target(${family}-configure
         COMMAND ${verify} "${title}"
         COMMAND "${CMAKE_COMMAND}" ${args}

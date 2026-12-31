@@ -10,7 +10,7 @@ import subprocess
 # Question Studio changes do not feed the game. Submodule entries include their pins.
 GAME_BUILD_PATHS = (
     "port", "ps3recomp", "cmake", "config", "third_party", "requirements.txt",
-    "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
+    "launcher/profile_model.py", "launcher/quizworld_spu.py", "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
     "scripts/Build-Buzz.ps1", "scripts/build-windows.ps1", "scripts/build-native-game.ps1", "scripts/generate.ps1",
     "scripts/find-vc-runtime.ps1", "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
     "tools/build-linux.py", "tools/desktop_adapters.py", "tools/codegen",

@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'CMakeLists.txt', 'games/**', 'cmake/BuzzSpuDrain.cmake', 'cmake/BuzzSpursDma.cmake', 'cmake/BuzzRendererFifo.cmake', 'experiments/quiztv/**', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'CMakeLists.txt', 'games/**', 'launcher/game_profiles.py', 'launcher/profile_model.py', 'launcher/quizworld_spu.py', 'launcher/paths.py', 'cmake/BuzzSpuDrain.cmake', 'cmake/BuzzSpursDma.cmake', 'cmake/BuzzRendererFifo.cmake', 'experiments/quiztv/**', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'CMakeLists.txt', 'games/**', 'cmake/BuzzSpuDrain.cmake', 'cmake/BuzzSpursDma.cmake', 'cmake/BuzzRendererFifo.cmake', 'experiments/quiztv/**', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'CMakeLists.txt', 'games/**', 'launcher/game_profiles.py', 'launcher/profile_model.py', 'launcher/quizworld_spu.py', 'launcher/paths.py', 'cmake/BuzzSpuDrain.cmake', 'cmake/BuzzSpursDma.cmake', 'cmake/BuzzRendererFifo.cmake', 'experiments/quiztv/**', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
