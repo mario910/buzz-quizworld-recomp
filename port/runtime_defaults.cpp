@@ -21,11 +21,13 @@ constexpr Default defaults[] = {
 X(PS3_CAMERA, "0")
 X(BUZZ_PRESENT_HOLD_MS, "0")
 X(BUZZ_STUDIO_DETAIL, "balanced")
-#if BUZZ_RUNTIME_DEFAULTS || defined(BUZZ_STANDALONE)
 #if defined(BUZZ_STANDALONE) && !BUZZ_RUNTIME_DEFAULTS
 #define BUZZ_COMMON_DEFAULTS_ONLY
 #endif
+#if BUZZ_RUNTIME_DEFAULTS || defined(BUZZ_STANDALONE) || defined(BUZZ_COMMON_DEFAULTS_ONLY)
 #include "runtime_defaults.inc"
+#endif
+#if BUZZ_RUNTIME_DEFAULTS || defined(BUZZ_STANDALONE)
 #ifdef BUZZ_DESKTOP_IMAGE39_NATIVE
 // Deck ABBA 2026-11-13 (bounds + requests + checked FP): heavy menu +2.5%, reveal +3.3%.
 X(SPURS_NATIVE_IMAGE39_FP, "1")
@@ -95,7 +97,7 @@ X(BUZZ_NATIVE_COMPLETION, "2")
 #endif
 #endif
 #if defined(BUZZ_UPDATE_COMPLETION) && !BUZZ_RUNTIME_DEFAULTS && !defined(BUZZ_STANDALONE)
-// 1.02 developer builds carry no runtime_defaults.inc; match the shipped
+// The common profile excludes job-specific defaults. Match the shipped
 // completion mode. The lifted mode 0 hung 3 times in 52 boots.
 X(BUZZ_NATIVE_COMPLETION, "2")
 #endif

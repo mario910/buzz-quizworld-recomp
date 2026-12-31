@@ -82,7 +82,7 @@ if __name__ == "__main__":
     cc = ["clang-cl", "/nologo", "/O2", "/arch:AVX2", "/D_CRT_SECURE_NO_WARNINGS",
           "/I" + str(ROOT / "port"), "/I" + str(ROOT / "ps3recomp/runtime/spu")]
     with TemporaryDirectory() as work:
-        subprocess.run(cc + ["/c", "/std:c++20", ROOT / "experiments/quiztv/indices.cpp"],
+        subprocess.run(cc + ["/c", "/std:c++20", ROOT / "games/quiztv/indices.cpp"],
                        cwd=work, check=True)
         for job in RANGES:
             files = sorted(args.samples.resolve().glob(f"sample-{job}-*.bin"))

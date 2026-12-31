@@ -5,6 +5,15 @@ Android source roots can consume it. A title supplies the guest bindings.
 Keep executable addresses, service policy and title-specific patches
 outside these headers.
 
+## Game adapter
+
+Include game_adapter.h in the host hooks. Register the virtual buzzer at
+the title's startup point, then call `buzz::adapter::register_media<Unhandled>`
+with a diagnostic label. The shared handler tries EDGE inflate first, then
+the video queue. A missed call reaches the selected title's failure handler.
+The template binds it at compile time. See port/stubs.cpp for Quiz World
+and games/quiztv/hooks.cpp for Quiz TV.
+
 ## Input
 
 The input directory implements handset routing, provider state, input
@@ -23,7 +32,7 @@ the selected profile must fall back to the original guest path.
 * Quiz World uses port/edge_decompress.cpp and port/video_queue.cpp.
   Disc preparation rebinds the literals in these small files for EU
   and US executables. Keep those anchors unique.
-* Quiz TV uses experiments/quiztv/edge_decompress.cpp and video_queue.cpp.
+* Quiz TV uses games/quiztv/edge_decompress.cpp and video_queue.cpp.
   The existing BCES00305 executable check in port.cmake still applies.
 
 Add a binding only after checking the descriptor layout and completion

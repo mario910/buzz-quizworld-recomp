@@ -142,7 +142,7 @@ endif()
 install(TARGETS BuzzPrepare RUNTIME DESTINATION bin)
 
 # Developer-only probe, excluded from normal builds and distribution.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../experiments/quiztv/probe.cpp")
-    add_executable(QuizTvProbe EXCLUDE_FROM_ALL ../experiments/quiztv/probe.cpp)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../games/quiztv/probe.cpp")
+    add_executable(QuizTvProbe EXCLUDE_FROM_ALL ../games/quiztv/probe.cpp)
     target_link_libraries(QuizTvProbe PRIVATE buzz_prepare_core)
 endif()

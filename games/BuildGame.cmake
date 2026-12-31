@@ -1,14 +1,32 @@
-function(buzz_game game family option_name manifest source executable)
+# A game adapter declares one child build for each supported source family.
+function(buzz_register_game)
+    cmake_parse_arguments(PARSE_ARGV 0 profile "" "GAME;VERSION;SOURCE;EXECUTABLE" "OPTIONS")
+    if(profile_UNPARSED_ARGUMENTS OR profile_KEYWORDS_MISSING_VALUES)
+        message(FATAL_ERROR "Invalid game adapter arguments: ${ARGV}")
+    endif()
+    foreach(field IN ITEMS GAME VERSION SOURCE EXECUTABLE)
+        if(NOT profile_${field})
+            message(FATAL_ERROR "Missing game adapter field ${field}")
+        endif()
+    endforeach()
+    set(game "${profile_GAME}")
+    set(family "${game}-${profile_VERSION}")
+    string(TOUPPER "${family}" suffix)
+    string(REPLACE "-" "_" suffix "${suffix}")
+    set(option_name "BUZZ_${suffix}_DIR")
+    set(${option_name} "" CACHE PATH "Generated sources for ${family}")
     if(NOT ${option_name})
         return()
     endif()
     get_filename_component(input "${${option_name}}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
     set(check "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/check_profile.py")
     set(verify "${Python3_EXECUTABLE}" -B "${check}" "${family}" "${input}")
-    execute_process(COMMAND ${verify} OUTPUT_VARIABLE title OUTPUT_STRIP_TRAILING_WHITESPACE
+    execute_process(COMMAND ${verify} --describe OUTPUT_VARIABLE description OUTPUT_STRIP_TRAILING_WHITESPACE
                     COMMAND_ERROR_IS_FATAL ANY)
+    string(JSON title GET "${description}" title)
+    string(JSON manifest GET "${description}" manifest)
     set(dir "${CMAKE_BINARY_DIR}/builds/${family}/${title}")
-    set(args -S "${CMAKE_SOURCE_DIR}/${source}" -B "${dir}" -G "${CMAKE_GENERATOR}")
+    set(args -S "${CMAKE_SOURCE_DIR}/${profile_SOURCE}" -B "${dir}" -G "${CMAKE_GENERATOR}")
     if(CMAKE_GENERATOR_PLATFORM)
         list(APPEND args -A "${CMAKE_GENERATOR_PLATFORM}")
     endif()
@@ -28,9 +46,14 @@ function(buzz_game game family option_name manifest source executable)
         endif()
         list(APPEND args "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
     endif()
-    list(APPEND args "-DPS3RECOMP_DIR=${CMAKE_SOURCE_DIR}/ps3recomp" ${ARGN})
+    list(APPEND args "-DPS3RECOMP_DIR=${CMAKE_SOURCE_DIR}/ps3recomp")
+    foreach(arg IN LISTS profile_OPTIONS)
+        string(REPLACE "@INPUT@" "${input}" arg "${arg}")
+        list(APPEND args "${arg}")
+    endforeach()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-        "${check}" "${input}/${manifest}" "${CMAKE_SOURCE_DIR}/launcher/game_profiles.py"
+        "${check}" "${CMAKE_CURRENT_SOURCE_DIR}/adapter.py"
+        "${input}/${manifest}" "${CMAKE_SOURCE_DIR}/launcher/game_profiles.py"
         "${CMAKE_SOURCE_DIR}/launcher/paths.py")
     add_custom_target(${family}-configure
         COMMAND ${verify} "${title}"
@@ -41,7 +64,7 @@ function(buzz_game game family option_name manifest source executable)
         set(config --config "$<CONFIG>")
     endif()
     add_custom_target(${family}
-        COMMAND "${CMAKE_COMMAND}" --build "${dir}" ${config} --target "${executable}"
+        COMMAND "${CMAKE_COMMAND}" --build "${dir}" ${config} --target "${profile_EXECUTABLE}"
         DEPENDS ${family}-configure USES_TERMINAL VERBATIM)
     if(NOT TARGET ${game})
         add_custom_target(${game})

@@ -1,12 +1,5 @@
 foreach(version IN ITEMS eu100 us100 102-verified)
-    string(TOUPPER "${version}" suffix)
-    string(REPLACE "-" "_" suffix "${suffix}")
-    set(key "BUZZ_QUIZWORLD_${suffix}_DIR")
-    set(${key} "" CACHE PATH "BuzzPrepare output for quizworld-${version}")
-    if(NOT ${key})
-        continue()
-    endif()
-    set(options "-DBUZZ_NATIVE_GENERATION_DIR:PATH=${${key}}"
+    set(options "-DBUZZ_NATIVE_GENERATION_DIR:PATH=@INPUT@"
         -DPORT_SPU_LS_DEBUG_HOOKS=OFF
         -C "${CMAKE_CURRENT_LIST_DIR}/DesktopOptions.cmake"
         "-DBUZZ_ONLINE_DEVELOPER=OFF" "-DBUZZ_RPCN=${BUZZ_RPCN}"
@@ -22,6 +15,12 @@ foreach(version IN ITEMS eu100 us100 102-verified)
     if(version STREQUAL "us100")
         list(APPEND options -DPORT_NATIVE_JOB_PROFILE=us100-vulkan-native-v1)
     endif()
-    buzz_game(quizworld quizworld-${version} ${key} analysis/game-generation.json
-        port BuzzQuizWorldRecomp ${options})
+    if(version STREQUAL "102-verified" AND BUZZ_EXPERIMENTAL_VULKAN)
+        list(APPEND options -DBUZZ_DEVELOPER_COMMON_DEFAULTS=ON)
+    else()
+        list(APPEND options -DBUZZ_DEVELOPER_COMMON_DEFAULTS=OFF)
+    endif()
+    buzz_register_game(GAME quizworld VERSION "${version}"
+        SOURCE port EXECUTABLE BuzzQuizWorldRecomp
+        OPTIONS ${options})
 endforeach()

@@ -3,7 +3,7 @@
 #endif
 #include <cassert>
 #ifdef TEST_QUIZTV
-#include "../experiments/quiztv/edge_decompress.cpp"
+#include "../games/quiztv/edge_decompress.cpp"
 constexpr uint32_t caller=0x004BAE2C, other=0x00333340;
 #else
 #include "../port/edge_decompress.cpp"

@@ -3,7 +3,7 @@
 #undef NDEBUG
 #endif
 #ifdef TEST_QUIZTV
-#include "../experiments/quiztv/video_queue.cpp"
+#include "../games/quiztv/video_queue.cpp"
 constexpr uint32_t init_pc=0x442458, push_pc=0x441d9c, stop_pc=0x442104, other_pc=0x4906d4;
 #else
 #include "../port/video_queue.cpp"

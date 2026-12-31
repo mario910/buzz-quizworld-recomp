@@ -1,8 +1,12 @@
-# Quiz TV boot experiment
+# Quiz TV adapter
 
 This is a developer harness for the Polish Special Edition (BCES00305 1.00).
 It uses the pinned PS3Recomp template with a port extension. It does not add
 Quiz TV to the launcher, installer, Studio, mod API or Quiz World release profiles.
+
+For a side-by-side build use the [versioned desktop targets](../README.md).
+The root target produces BuzzQuizTVRecomp. The direct SDK example below
+retains the original MyGameRecomp name.
 
 ## Reproduce locally on Windows x64
 
@@ -22,14 +26,14 @@ cmake -S preparation -B $prep -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUZZ_PREPARE
 cmake --build $prep --target QuizTvProbe BuzzPrepare
 & "$prep/QuizTvProbe.exe" $elf $gen
 & "$prep/BuzzPrepare.exe" --lift-multistream $elf --title-id BCES00305 --firmware $flash --out "$gen/analysis/audio"
-$ext = (Resolve-Path experiments/quiztv/port.cmake).Path.Replace('\','/')
+$ext = (Resolve-Path games/quiztv/port.cmake).Path.Replace('\','/')
 $avx = if ([System.Runtime.Intrinsics.X86.Avx2]::IsSupported -and [System.Runtime.Intrinsics.X86.Fma]::IsSupported) { 'ON' } else { 'OFF' }
 cmake -S ps3recomp/templates/project -B $game -G Ninja -DCMAKE_BUILD_TYPE=Release `
     -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
     "-DRECOMP_DIR=$gen/port/recompiled" "-DSPU_DIR=$gen/port/spu" `
     "-DPORT_EXTENSIONS=$ext" "-DQUIZTV_AVX2=$avx" "-DQUIZTV_NATIVE=$avx" -DQUIZTV_AUDIO=ON
 cmake --build $game
-& ./experiments/quiztv/smoke.ps1 -Runner "$game/MyGameRecomp.exe" -Elf $elf `
+& ./games/quiztv/smoke.ps1 -Runner "$game/MyGameRecomp.exe" -Elf $elf `
     -TestDisc $disc -DevFlash $flash -RunDirectory "$scratch/run1" -Seconds 90 -Capture `
     -BuzzerScript '15:1,20:1,25:1,30:1,35:1,40:1,45:1,50:1,55:1,60:1,65:1,70:1,75:1,80:1'
 ```
@@ -178,7 +182,7 @@ these five jobs. Use a non-native build for probe debugging.
   original, checking all GPRs and all 256 KiB of local store. Keep both
   arithmetic modes at 1 for this check. It tests the transformation, not
   independent correctness of the shared four-lane FP implementation.
-- Run `python -B experiments/quiztv/test_lower.py` for generator tests.
+- Run `python -B games/quiztv/test_lower.py` for generator tests.
 
 The Polish BCES00305 Vulkan menu check exercised 290 of the 663 generated
 regions, covering 185 of the 873 static operation pairs. All 290 sampled
@@ -214,13 +218,13 @@ dependencies on generated Quiz TV code.
 - `-Locals 2` checks the kernel loops against their original instructions.
   It skips the whole index replacement so that scratch LS and GPRs are still
   observable. For the index decoder use
-  `python -B experiments/quiztv/test_indices.py <build> <samples>` with
+  `python -B games/quiztv/test_indices.py <build> <samples>` with
   clang-cl in a developer shell. Use only trusted local 256 KiB entry LS
   captures named sample-34-N.bin and sample-39-N.bin. The replay compares
   valid triangle bytes and the output descriptor, excluding scratch bytes.
 - For a timed Vulkan run, add `-FrameTimes -SampleFrames` to smoke.ps1.
   The latter requests a GPU readback every three seconds. Omit it for a run
-  without frame captures. Use `python -B experiments/quiztv/timing.py <runtime.log> 140-260`
+  without frame captures. Use `python -B games/quiztv/timing.py <runtime.log> 140-260`
   with the actual time range of interest in seconds. The helper computes
   mean FPS from all complete batch intervals and nearest-rank P95 frame time.
   Segment boundaries based on screenshots are approximate.
@@ -262,7 +266,7 @@ layout is assumed. The generated stage checks in `-Locals 2` compare up to
 validation run reached six groups and matched all 384 checks. The final
 clip flag changes were checked separately with the loop replay.
 
-Run `python -B experiments/quiztv/test_loops.py <build> <samples>` from a
+Run `python -B games/quiztv/test_loops.py <build> <samples>` from a
 clang-cl shell. Supply trusted loop-entry snapshots named
 `loop-<job>-<8-digit uppercase PC>-<sample>.bin` containing 128 registers
 in host layout followed by the raw 256 KiB local store. The replay compares
@@ -332,8 +336,8 @@ reports and CPU readbacks retain their completion waits.
 Use `-BatchTransfers:$false` on smoke.ps1 to compare the synchronous path.
 
 From a Windows developer shell with clang-cl and the Vulkan headers, run
-`python -B experiments/quiztv/test_sync.py <build>` on a configured build
-and compile `experiments/quiztv/test_uploads.c` with `/std:c17`. Run the
+`python -B games/quiztv/test_sync.py <build>` on a configured build
+and compile `games/quiztv/test_uploads.c` with `/std:c17`. Run the
 resulting test executable outside the source tree. The first test exercises
 the generated idle-Run check with two simulated chains. The second uses
 mock recording commands to test row packing, alignment, context separation
@@ -526,7 +530,7 @@ order. The optional deferred path allocates a separate command buffer for
 the window blit. A queued copy remains visible to resource destruction
 until its fence is retired. The window fence protects the acquire semaphore
 and command buffer on reuse. Frame capture and readback still wait for
-their copy. Run `python -B experiments/quiztv/test_staging.py <build>`
+their copy. Run `python -B games/quiztv/test_staging.py <build>`
 in a developer shell to exercise the generated C with synthetic inputs.
 
 Windows x64 Release, BCES00305 PL, Ryzen 9 7900 and RTX 4060 Ti, Vulkan
@@ -576,7 +580,7 @@ spans. Use `-GeometryDriver:$false` to disable the driver or `-Locals 2`
 to compare each admitted projection component and surviving triangle
 against the generated path. The latter runs the generated path for output.
 The live comparison intentionally excludes dead scratch data and volatile
-registers. Run `python -B experiments/quiztv/test_cull.py <build> <samples>`
+registers. Run `python -B games/quiztv/test_cull.py <build> <samples>`
 in a developer shell with locally captured loop snapshots for projection
 entry PCs 5954 and 5DD4.
 
@@ -704,7 +708,7 @@ To exercise high guest addresses, slot contention, bounds and completion
 without game data, use the x64 developer shell from the repository root.
 
 ```powershell
-clang-cl /O2 /UNDEBUG /std:c17 experiments/quiztv/test_poll.c /Fo"$scratch/poll.obj" /Fe"$scratch/poll.exe"
+clang-cl /O2 /UNDEBUG /std:c17 games/quiztv/test_poll.c /Fo"$scratch/poll.obj" /Fe"$scratch/poll.exe"
 & "$scratch/poll.exe"
 ```
 
@@ -738,8 +742,8 @@ Allow several seconds before shutdown. Omit both trace switches when
 measuring frame pacing. Analyze the private trace with
 
 ```powershell
-python -B experiments/quiztv/dependencies.py "$run/dependencies.trace"
-python -B experiments/quiztv/test_dependencies.py
+python -B games/quiztv/dependencies.py "$run/dependencies.trace"
+python -B games/quiztv/test_dependencies.py
 ```
 
 The adapter records PPU and SPU PUT kicks (101/102), the consumer's GET
@@ -828,7 +832,7 @@ to estimate frame latency.
 From the x64 developer shell, with $build pointing at the Vulkan build:
 
 ```powershell
-python -B experiments/quiztv/test_aux.py $build
+python -B games/quiztv/test_aux.py $build
 python -B tests/scripts/test-spu-job-return.py --channels-source "$build/buzz_spu_list_put.c" --image 36
 ```
 
@@ -959,7 +963,7 @@ consumes commands. The separate DMA callback remains off. Use
 the first packet hit per thread and timing.py reports parked retries
 and observed replacements per guest flip. A retry is not a unique jump.
 
-Run python -B experiments/quiztv/test_packets.py <ppu-directory> from
+Run python -B games/quiztv/test_packets.py <ppu-directory> from
 the x64 Clang developer shell. The local fixture runs 32 cases per region
 against the original lift, comparing registers and bytes on a synthetic
 wrapping bus. It also checks control addresses, reservation bits, write
@@ -1022,7 +1026,7 @@ reservation handling, callbacks and barriers remain. Configure with
 bounded recheck retries an unmapped jump only if the word changed.
 Persistent invalid targets still use SDK recovery.
 
-Run python -B experiments/quiztv/test_publication.py <build> in the
+Run python -B games/quiztv/test_publication.py <build> in the
 Clang x64 developer prompt. It exercises the generated consumer and
 producer with a mock word, including partial transfers, high guest
 addresses, a busy lock, publication before registration, stale wakes
@@ -1147,8 +1151,8 @@ This does not replace the entire guest renderer or SPU instruction set.
 From a Windows x64 Clang developer shell run the following against the
 configured build directory, replacing BUILD with its path.
 
-    python -B experiments/quiztv/test_schedule.py BUILD
-    python -B experiments/quiztv/test_publication.py BUILD
+    python -B games/quiztv/test_schedule.py BUILD
+    python -B games/quiztv/test_publication.py BUILD
 
 The first test covers planner bounds, mixed images, overlap, flags,
 barriers, parallel claims and two concurrent chains alternating host and

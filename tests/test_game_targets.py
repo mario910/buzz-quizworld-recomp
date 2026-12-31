@@ -44,6 +44,9 @@ class GameTargets(unittest.TestCase):
             path = root / "probe.json"
             path.write_text(json.dumps(dict(elf_sha256=TV)))
             self.assertEqual(check("quiztv-100", root), "BCES00305")
+            for family in ("quiztv-102", "other-100"):
+                with self.assertRaises(ValueError):
+                    check(family, root)
             for report in (dict(elf_sha256=TV, title_id="BCES00647"),
                            dict(elf_sha256=PROFILES[0].elf_sha256)):
                 path.write_text(json.dumps(report))
@@ -84,6 +87,12 @@ class GameTargets(unittest.TestCase):
             targets = subprocess.check_output(["ninja", "-C", str(build), "-t", "targets", "all"], text=True)
             for name in (*families, "quiztv-100", "quiztv", "quizworld"):
                 self.assertIn(name + ": phony", targets)
+            commands = subprocess.check_output(
+                ["ninja", "-C", str(build), "-t", "commands", "quiztv-100-configure"], text=True)
+            self.assertIn("games/quiztv/port.cmake", commands.replace("\\", "/"))
+            self.assertIn("port/recompiled", commands)
+            self.assertNotIn("@INPUT@", commands)
+            self.assertNotIn("BUZZ_RPCN", commands)
             write_world(root/"quizworld-us100", families["quizworld-eu100"])
             result = subprocess.run(args, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)

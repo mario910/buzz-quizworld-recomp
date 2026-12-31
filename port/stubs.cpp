@@ -18,11 +18,7 @@
 #include "ps3emu/error_codes.h"
 #include "ppu_recomp.h"
 
-extern "C" void ps3_hle_register_ctx(uint32_t, const char*, void (*)(ppu_context*));
-bool buzz_edge_inflate(ppu_context*);
-bool buzz_video_queue_push(ppu_context*);
-void buzz_register_video_queue();
-void buzz_register_virtual_buzzer();
+#include "framework/game_adapter.h"
 void buzz_register_boot_trace();
 void buzz_register_frontend_policy();
 extern "C" void sys_timer_register_usleep_wait(uint32_t lr, int reg, uint32_t offset);
@@ -68,8 +64,6 @@ static void buzz_pad_get_data(ppu_context* ctx)
 // in the log so implementing the producer is a reproducible next milestone.
 static void buzz_lfqueue_push_missing(ppu_context* ctx)
 {
-    if (buzz_edge_inflate(ctx)) return;
-    if (buzz_video_queue_push(ctx)) return;
     static unsigned calls = 0;
     const uint32_t queue = (uint32_t)ctx->gpr[3];
     const uint32_t data = (uint32_t)ctx->gpr[4];
@@ -100,7 +94,7 @@ extern "C" void buzz_register_overrides(void)
     buzz_register_virtual_buzzer();
     buzz_register_frontend_policy();
     buzz_register_boot_trace();
-    buzz_register_video_queue();
+    buzz::adapter::register_media<buzz_lfqueue_push_missing>("Buzz: Edge inflate / LFQueue diagnostic");
     /* The two ThreadPoolWorkers share a busy flag: one sets *(u32*)(r30+0x1A0)
      * (0x287BCC), works, clears it (0x287AD4); the other loops
      * `while (flag) usleep(2)` with LR 0x28AA8C -- ~100k spinning calls a
@@ -110,8 +104,6 @@ extern "C" void buzz_register_overrides(void)
      * its real work; the flag is cleared by SPU job DMA, not by the PPU. */
     sys_timer_register_usleep_wait(0x0028AA8Cu, 30, 0x1A0u);
     ps3_hle_register_ctx(0x1E585B5Du, "Buzz: net control trace", buzz_netctl_info);
-    ps3_hle_register_ctx(0x8A85674Du, "Buzz: Edge inflate / LFQueue diagnostic",
-                        buzz_lfqueue_push_missing);
     ps3_hle_register_ctx(0x8B72CDA1u, "Buzz: pad input trace", buzz_pad_get_data);
 }
 

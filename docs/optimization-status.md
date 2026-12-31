@@ -445,6 +445,7 @@ A cached `ON` survives reconfiguration unless explicitly reset.
 | `BUZZ_NEON_SKIN_BLOCKS` | `OFF` | Unpack eight skin records with NEON and reuse repeated matrix blends ([source](../port/CMakeLists.txt)) |
 | `PORT_OPTIMIZE_PPU_HOT_PATHS` | `ON` | Optimize PPU bridge and profiled job-poll TU ([source](../port/CMakeLists.txt)) |
 | `PORT_NATIVE_JOB_DEFAULTS` | `${native_job_default_candidate}` | Embed the approved native/Vulkan runtime profile in the qualified EXE ([source](../port/CMakeLists.txt)) |
+| `BUZZ_DEVELOPER_COMMON_DEFAULTS` | `OFF` | Use the shared standalone defaults in the developer runner ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_INDEX_SEQUENTIAL` | `OFF` | Bulk-validated sequential geometry index decoding ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_DEFERRED_CLIP` | `OFF` | Defer exceptional geometry projection repair to one block check ([source](../port/CMakeLists.txt)) |
 | `BUZZ_GEOMETRY_NATIVE_RECIPROCAL` | `OFF` | Use native SIMD reciprocal division for ordinary geometry projection (relaxed intermediate values) ([source](../port/CMakeLists.txt)) |

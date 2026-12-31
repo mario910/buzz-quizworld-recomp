@@ -29,7 +29,7 @@ BuzzPrepare --generate-game "%ELF%" --title-id BCES00647 --firmware "%FLASH%" --
 BuzzPrepare --optimize-game "%WORLD%" --port-sources port > "%WORLD%/analysis/desktop-options.json"
 ```
 
-For Quiz TV follow the [probe instructions](../experiments/quiztv/README.md).
+For Quiz TV follow the [probe instructions](quiztv/README.md).
 Set TV to the directory containing probe.json and port/. Enable QUIZTV_AUDIO
 only after lifting MultiStream. Enable QUIZTV_AVX2 only on AVX2/FMA hosts.
 
@@ -60,3 +60,22 @@ The binary names are BuzzQuizWorldRecomp and BuzzQuizTVRecomp. Online
 options apply to Quiz World only and default to off.
 
 See [shared modules](../port/framework/README.md) for the runtime boundary.
+
+## Adding a game adapter
+
+* Under games/<game>, define MANIFEST and identify_source(family, report)
+  in adapter.py. Return the qualified title ID or raise ValueError. Register
+  the module in check_profile.py and the directory in the root CMake project.
+* In the game directory call buzz_register_game with GAME, VERSION, SOURCE,
+  EXECUTABLE and optional OPTIONS. SOURCE is relative to the repository.
+  Use `@INPUT@` in options for the absolute generation root. The helper
+  derives the cache path name and version targets, watches the manifest
+  and verifies the input again before configuring the child.
+* Supply the guest bindings described in the framework guide. The SDK
+  extension and the Quiz World runner retain their own startup policies.
+
+The Quiz World 1.02 Vulkan developer target embeds the common runtime
+settings from port/runtime_defaults.inc. This covers SPURS scheduling and
+Vulkan presentation. Explicit environment overrides take precedence.
+Disc-only job defaults stay separate. This runner expects the ELF argument
+and VFS paths. It does not install a standalone game directory.

@@ -8,20 +8,14 @@
 #include <mutex>
 #include "../../port/buzzer_input.h"
 
-extern "C" void ps3_hle_register_ctx(uint32_t, const char*, void (*)(ppu_context*));
-void buzz_register_virtual_buzzer();
-bool buzz_edge_inflate(ppu_context*);
-bool buzz_video_queue_push(ppu_context*);
-void buzz_register_video_queue();
+#include "../../port/framework/game_adapter.h"
 
-static void push(ppu_context* ctx) {
-    if (buzz_edge_inflate(ctx) || buzz_video_queue_push(ctx)) return;
+static void missing_queue(ppu_context* ctx) {
     std::fprintf(stderr, "[quiztv] unhandled queue at %08X\n", (uint32_t)ctx->lr);
     std::abort();
 }
 
 extern "C" unsigned ppu_boot_frames_presented();
-extern "C" void buzz_edge_stats(unsigned*, unsigned long long*);
 #ifdef _WIN32
 void ps3_sampler_start();
 #endif
@@ -104,8 +98,7 @@ static void start(const char*) {
     ps3_sampler_start();
 #endif
     buzz_register_virtual_buzzer();
-    buzz_register_video_queue();
-    ps3_hle_register_ctx(0x8A85674Du, "Quiz TV LFQueue", push);
+    buzz::adapter::register_media<missing_queue>("Quiz TV LFQueue");
 }
 
 static const PortExtensionCallbacks hooks{nullptr, start, poll, nullptr};

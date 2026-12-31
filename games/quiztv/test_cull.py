@@ -67,7 +67,7 @@ if __name__ == "__main__":
     cc = ["clang-cl", "/nologo", "/O2", "/arch:AVX2", "/D_CRT_SECURE_NO_WARNINGS",
           "/I" + str(replay.ROOT / "port"), "/I" + str(replay.ROOT / "ps3recomp/runtime/spu")]
     with TemporaryDirectory() as work:
-        subprocess.run(cc + ["/c", "/std:c++20", replay.ROOT / "experiments/quiztv/indices.cpp"],
+        subprocess.run(cc + ["/c", "/std:c++20", replay.ROOT / "games/quiztv/indices.cpp"],
                        cwd=work, check=True)
         for job,(pc,_) in replay.RANGES.items():
             files = sorted(args.samples.resolve().glob(f"loop-{job}-{pc:08X}-*.bin"))

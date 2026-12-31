@@ -79,8 +79,14 @@ if(EXISTS "${root}/third_party/zlib/CMakeLists.txt")
     set(ZLIB_INSTALL OFF)
     add_subdirectory("${root}/third_party/zlib" zlib EXCLUDE_FROM_ALL)
 endif()
+buzz_test(update-defaults SOURCES update-defaults-test.cpp "${root}/port/runtime_defaults.cpp")
+target_compile_definitions(update_defaults_test PRIVATE BUZZ_COMMON_DEFAULTS_ONLY=1 BUZZ_UPDATE_COMPLETION=1)
+set_tests_properties(update-defaults PROPERTIES ENVIRONMENT_MODIFICATION
+    "PS3RECOMP_VK_PRESENT_MODE=unset:;SPURS_JTS_WAKE=unset:;SPURS_POOL_SEQUENCE=set:0;BUZZ_NATIVE_COMPLETION=unset:;BUZZ_GEOMETRY_JOB=unset:")
+buzz_test(game-adapter SOURCES game-adapter-test.cpp
+    INCLUDES "${root}/port" "${CMAKE_CURRENT_SOURCE_DIR}/media-fixture")
 foreach(game IN ITEMS quizworld quiztv)
-    if(game STREQUAL "quiztv" AND NOT EXISTS "${root}/experiments/quiztv/video_queue.cpp")
+    if(game STREQUAL "quiztv" AND NOT EXISTS "${root}/games/quiztv/video_queue.cpp")
         continue()
     endif()
     buzz_test(video-queue-${game} SOURCES video-queue-hle-test.cpp
