@@ -40,7 +40,10 @@ def sync_native(source, workspace, cmake_cache=None):
     changed, bindings = [], {}
     for directory, suffixes in [('port', {'.h', '.c', '.cpp', '.inc', '.txt'}),
                                 ('cmake', {'.cmake', '.h', '.patch', '.exports'})]:
-        for path in sorted((source/directory).iterdir()):
+        paths = list((source/directory).iterdir())
+        if directory == 'port':
+            paths.extend((source/directory/'framework').rglob('*'))
+        for path in sorted(paths):
             if not path.is_file() or path.suffix not in suffixes:
                 continue
             name = path.relative_to(source).as_posix()

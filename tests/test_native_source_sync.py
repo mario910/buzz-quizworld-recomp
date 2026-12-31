@@ -49,6 +49,21 @@ class NativeSourceSyncTest(unittest.TestCase):
             self.assertEqual(m.sync_native(source,workspace)['changed'],[])
             self.assertEqual(dest.stat().st_mtime_ns,modified)
 
+    def test_shared_headers_are_synced_without_lifted_sources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp)/'source'
+            target = Path(temp)/'prepared'
+            (source/'cmake').mkdir(parents=True)
+            target.mkdir()
+            shared = 'port/framework/media/video_queue.h'
+            for name in (shared, 'port/recompiled/ppu.cpp'):
+                path = source/name
+                path.parent.mkdir(parents=True)
+                path.write_text('fixture')
+            self.assertEqual(m.sync_native(source,target)['changed'], [shared])
+            self.assertEqual((target/shared).read_text(), 'fixture')
+            self.assertFalse((target/'port/recompiled').exists())
+
     def test_same_workspace_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaises(ValueError):m.sync_native(temp,temp)

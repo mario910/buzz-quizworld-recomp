@@ -271,6 +271,7 @@ def main():
                          "virtual_buzzer.cpp", "buzzer_led.h", "buzzer_input.h", "native_stagef.cpp", "native_image36.cpp",
                          "native_geometry_job.cpp", "runtime_defaults.cpp", "runtime_defaults.h"):
             shutil.copy2(ROOT / "port" / filename, work / "port" / filename)
+        shutil.copytree(ROOT / "port/framework", work / "port/framework", dirs_exist_ok=True)
         for header in (ROOT / "port").glob("rpcn*.h"):
             shutil.copy2(header, work / "port" / header.name)
         if (ROOT / "port/online_config.h").exists():

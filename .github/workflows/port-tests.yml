@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'experiments/quiztv/edge_decompress.cpp', 'experiments/quiztv/video_queue.cpp', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'experiments/quiztv/edge_decompress.cpp', 'experiments/quiztv/video_queue.cpp', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -69,6 +69,8 @@ jobs:
         run: cmake --build build-ci/tests --parallel 3
       - name: Test (no game files, firmware, controllers or desktop input)
         run: ctest --test-dir build-ci/tests --output-on-failure --timeout 60
+      - name: Check prepared framework source updates
+        run: python tests/test_native_source_sync.py
       - name: Test online features without live accounts
         if: runner.os == 'Linux'
         run: |

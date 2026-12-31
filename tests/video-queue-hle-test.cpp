@@ -1,5 +1,14 @@
 // Exercise the production title HLE, with traps around the SDK boundary.
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#ifdef TEST_QUIZTV
+#include "../experiments/quiztv/video_queue.cpp"
+constexpr uint32_t init_pc=0x442458, push_pc=0x441d9c, stop_pc=0x442104, other_pc=0x4906d4;
+#else
 #include "../port/video_queue.cpp"
+constexpr uint32_t init_pc=0x490d84, push_pc=0x4906d4, stop_pc=0x490a30, other_pc=0x441d9c;
+#endif
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
@@ -29,20 +38,20 @@ static bool push(ppu_context& c,uint32_t lr,uint32_t blocking=0) {
 int main() {
     vm_base=(uint8_t*)std::calloc(1,65536);assert(vm_base);buzz_register_video_queue();assert(registered);
     ppu_context c;init(c,0x111111);assert((int64_t)c.gpr[3]==-123 && fallbacks==1);
-    init(c,0x490d84);assert(c.gpr[3]==0 && buzz_vq_r16(vm_base+0x200e)==0);
+    init(c,init_pc);assert(c.gpr[3]==0 && buzz_vq_r16(vm_base+0x200e)==0);
     for(unsigned n=0;n<16;++n)vm_base[0x4000+n]=(uint8_t)(n+1);
-    assert(!push(c,0x111111) && c.gpr[3]==0x2000 && invalidations==0);
+    assert(!push(c,other_pc) && c.gpr[3]==0x2000 && invalidations==0);
     buzz_vq_w16(vm_base+0x2030,1); // Actual shape of one registered task-0 waiter.
-    assert(push(c,0x4906d4) && c.gpr[3]==0 && signals==1 && invalidations==1);
+    assert(push(c,push_pc) && c.gpr[3]==0 && signals==1 && invalidations==1);
     assert(!std::memcmp(vm_base+0x2080,vm_base+0x4000,16));
-    assert(push(c,0x4906d4) && c.gpr[3]==0 && signals==1);
-    assert(push(c,0x490a30) && c.gpr[3]==0 && signals==1); // Shutdown sentinel follows the same queue protocol.
-    assert(push(c,0x4906d4) && (uint32_t)c.gpr[3]==0x80410901u && invalidations==3);
+    assert(push(c,push_pc) && c.gpr[3]==0 && signals==1);
+    assert(push(c,stop_pc) && c.gpr[3]==0 && signals==1); // Shutdown sentinel follows the same queue protocol.
+    assert(push(c,push_pc) && (uint32_t)c.gpr[3]==0x80410901u && invalidations==3);
     std::thread consumer([] {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
         spu_lockline_lock();buzz_vq_w16(vm_base+0x2000,1);spu_lockline_unlock();
     });
-    assert(push(c,0x4906d4,3) && c.gpr[3]==0);consumer.join();
+    assert(push(c,push_pc,3) && c.gpr[3]==0);consumer.join();
     assert(invalidations==4 && signals==1 && buzz_vq_r16(vm_base+0x2008)==4);
     std::free(vm_base);vm_base=nullptr;
     std::puts("PASS: production HLE routing, legacy fallback, coherent publication, wake after unlock, full/try/blocking, shutdown enqueue");
