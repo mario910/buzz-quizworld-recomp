@@ -877,3 +877,56 @@ The earlier 56.27 FPS round averaged 671 draws and 2.25 us per draw
 in texture processing versus 3.34 us here (RSX engine counters).
 Scene differences and varying per-draw costs preclude attributing the
 full-round FPS difference to the new kernels.
+
+## Native SPU byte selection and texture experiment
+
+In AVX2 compute regions and whole stages, tv_shuffle uses PSHUFB to
+zero high-bit selectors and handle word endianness. Bit 4 selects the
+source byte and a second lookup provides the three special results.
+The reference paths retain the SDK helper. test_loops.py checks every
+adjacent pair of control bytes before replaying local loop snapshots.
+The 161 saved loops matched, including image 34.
+
+For timed Vulkan tests on an AVX2 build, -WideTextureKey opts into
+a 16-lane full-span texture change detector for buffers >= 1024 bytes.
+The sparse check and full check schedule are unchanged. The keys are
+local to a run. From an x64 developer prompt build test_texture_key.c
+with clang-cl /O2 and run it. The scalar comparison covered sizes 1 to
+4096 and 4095 single-byte mutations. Reading 512 MiB in repeated blocks
+of 16 KiB, 256 KiB and 4 MiB took 9-10 ms vs 12-13 ms on the SDK path.
+This remained opt-in after two short gameplay tests with the original
+SPU helper. Apartment texture time fell from 0.561 to 0.475 ms per frame
+but overall throughput fell from 82.62 to 78.33 FPS. At 66-90 seconds
+the two studio runs averaged 51.90 and 49.86 FPS with different scenes.
+
+The branchless prototype gave 46.54 FPS in a sports round from 121 to
+248 seconds (5909 intervals, 766 draws, p95 24.63 ms, max 86.85 ms,
+250 to 250). It regressed on matched data. A local harness timed both
+versions on 71 saved loops with at least eight static shuffle sites.
+It alternated order on 101 repetitions, reset LS and registers outside
+the timed calls, verified outputs and summed median timestamp-counter
+deltas per snapshot. This is a microbenchmark, not a frame-time estimate.
+
+| Image | Snapshots | Branchless vs SDK | Fast exit run 1 | Fast exit run 2 |
+| --- | ---: | ---: | ---: | ---: |
+| 32 | 23 | +2.45% | -1.80% | -1.48% |
+| 33 | 9 | 0.00% | +1.99% | +1.44% |
+| 34 | 9 | +11.83% | -0.36% | -1.93% |
+| 39 | 12 | +4.76% | +1.24% | 0.00% |
+| 40 | 18 | +3.30% | +3.45% | +0.67% |
+
+Only images 32 and 34 use the new helper with an early exit for ordinary
+selectors. Other images and task code keep the SDK version. These are
+small local differences. Different avatars and question sets in complete
+rounds prevent isolating the helper's effect on game FPS.
+
+The final PL BCES00305 1.00 Windows x64 Release test on Ryzen 9 7900 and
+RTX 4060 Ti used Vulkan 1280x720, four workers, two scripted players and
+frame profiling. One game process was observed in all 150 samples.
+The apartment reached 82.52 FPS and the 66-90 second studio window
+53.76 FPS with a 236.42 ms outlier. The 121-263 second round scored
+750 to 250, reaching the next category. Across 6366 frame intervals
+it averaged 44.84 FPS (22.30 ms mean, 25.29 ms p95, 32.73 ms maximum).
+Vulkan counters gave 44.82 FPS and 580 draws per flip. Renderer idle,
+FIFO and display averaged 11.73, 10.41 and 0.13 ms per flip. This does
+not establish a throughput gain over the earlier 44.92 FPS round.

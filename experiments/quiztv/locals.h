@@ -3,6 +3,30 @@
 #include <stdatomic.h>
 #include "native_stagef_avx2.h"
 
+/* PSHUFB ignores selector bits 4..6 and clears negative selectors.
+ * Bit 4 picks the source, bits 5..7 index the special-byte table.
+ * Mask the shifted index so an adjacent selector cannot set its sign. */
+static inline u128 tv_shuffle(u128 a, u128 b, u128 c) {
+    __m128i x, y, control;
+    memcpy(&x, &a, 16);
+    memcpy(&y, &b, 16);
+    memcpy(&control, &c, 16);
+    const __m128i index = _mm_xor_si128(control, _mm_set1_epi8(3));
+    const __m128i select = _mm_slli_epi16(control, 3);
+    const __m128i bytes = _mm_blendv_epi8(_mm_shuffle_epi8(x, index),
+                                          _mm_shuffle_epi8(y, index), select);
+    u128 out;
+    if (__builtin_expect(!_mm_movemask_epi8(control), 1)) {
+        memcpy(&out, &bytes, 16);
+        return out;
+    }
+    const __m128i table = _mm_setr_epi8(0,0,0,0,0,0,-1,-128,0,0,0,0,0,0,0,0);
+    const __m128i kind = _mm_and_si128(_mm_srli_epi16(control, 5), _mm_set1_epi8(7));
+    const __m128i result = _mm_or_si128(bytes, _mm_shuffle_epi8(table, kind));
+    memcpy(&out, &result, 16);
+    return out;
+}
+
 /* Clip flags are the low bit of each guest halfword, most significant
  * halfword first. Each 32-bit word has reversed byte order on the host. */
 static inline u128 tv_clip_bits(u128 flags) {

@@ -24,8 +24,11 @@ def eligible(line):
 MATH = re.compile(r" *(r\d+) = spu_(fm|fma|fnms|fs|fcgt)\((r\d+(?:, r\d+){1,2})\);")
 
 
-def vectorize(local):
+def vectorize(local, job=None):
     """Use QW's eight-lane kernels when the second operation can move up."""
+    # Only these two images improved consistently on loop replays.
+    if job in (32, 34):
+        local = local.replace("spu_shufb(", "tv_shuffle(")
     lines = local.replace("spu_gbh(", "tv_clip_bits(").splitlines()
     for i, line in enumerate(lines):
         a = MATH.fullmatch(line)
@@ -90,7 +93,7 @@ def lower(source, job):
         }}
         if (run_fast) {{
 {init}
-{vectorize(local)}
+{vectorize(local, job)}
 {flush}
         }}
         if (!run_fast || shadow) {{
@@ -117,6 +120,7 @@ if __name__ == "__main__":
     original = Path(src).read_text()
     result = lower(original, int(image))
     if "--jobs" in sys.argv:
-        result = fuse(specialize(original, result, int(image)), int(image), original, vectorize)
+        result = fuse(specialize(original, result, int(image)), int(image), original,
+                      lambda block: vectorize(block, int(image)))
     if not Path(dest).exists() or Path(dest).read_text() != result:
         Path(dest).write_text(result)

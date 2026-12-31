@@ -25,6 +25,7 @@ param(
     [switch]$MixedGeometry = $true,
     [ValidateRange(0,2)][int]$Video = 1,
     [switch]$CheckEntries,
+    [switch]$WideTextureKey,
     [switch]$FrameTimes,
     [switch]$FrameProfile,
     [switch]$JobProfile,
@@ -122,6 +123,7 @@ if ($Vulkan) {
     $settings.PS3RECOMP_ENG_PROGRAM_PAIR_ONCE='1'
     $settings.PS3RECOMP_ENG_VERTEX_BULK='1'
     $settings.PS3RECOMP_ENG_TEXTURE_ROWS='1'
+    if ($WideTextureKey) { $settings.QUIZTV_TEXTURE_KEY='1' }
     $settings.PS3RECOMP_VK_DRAW_BATCH='512'
     $settings.PS3RECOMP_VK_DRAW_RING='1'
     $settings.PS3RECOMP_VK_DRAW_PASSES='1'

@@ -22,6 +22,16 @@ static spu_context native, reference;
 
 MAIN = r"""
 int main(int argc, char **argv) {
+    u128 a, b, control;
+    for (unsigned i=0; i<16; ++i) {
+        a._u8[i]=i+1;
+        b._u8[i]=i+17;
+    }
+    for (unsigned pair=0; pair<65536; ++pair) {
+        for (unsigned i=0; i<8; ++i) control._u16[i]=(uint16_t)(pair+i);
+        u128 expected=spu_shufb(a,b,control), actual=tv_shuffle(a,b,control);
+        if (memcmp(&expected,&actual,16)) return 4;
+    }
     _mm_setcsr(_mm_getcsr() | 0xe040);
     for (int i=1;i<argc;i+=2) {
         FILE *f=fopen(argv[i+1],"rb");
@@ -66,7 +76,7 @@ def generate(build, samples):
             init = "\n".join(f"u128 r{x}=ctx->gpr[{x}];" for x in regs)
             flush = "\n".join(f"ctx->gpr[{x}]=r{x};" for x in regs)
             call = kernels[pc][1] + ";" if pc in kernels else ""
-            fast = vectorize(REG.sub(r"r\1", body))
+            fast = vectorize(REG.sub(r"r\1", body), job)
             parts.append(f"static void reference_{n}(spu_context *ctx) {{\n{body}\n}}")
             parts.append(f"static void optimized_{n}(spu_context *ctx) {{\n{init}\n{call}\n{fast}\n{flush}\n}}")
             cases.append(f"case {n}: reference_{n}(&reference); optimized_{n}(&native); break;")

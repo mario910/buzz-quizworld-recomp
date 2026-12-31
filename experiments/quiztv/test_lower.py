@@ -79,6 +79,14 @@ void tv_job_32_spu_func_00000020(spu_context* ctx) {
         self.assertIn("v8_fcgt(", vectorize(code))
         self.assertIn("tv_clip_bits(r4)", vectorize(code))
 
+    def test_shuffle(self):
+        for source in ["r2", "r3"]:
+            code = f"r4 = spu_shufb(r2, {source}, r4);"
+            for job in (32, 34):
+                self.assertEqual(vectorize(code, job), f"r4 = tv_shuffle(r2, {source}, r4);")
+            for job in (None, 33, 39, 40):
+                self.assertEqual(vectorize(code, job), code)
+
     def test_stage_barriers(self):
         pc = "00002540"
         for code in ["ctx->gpr[0] = spu_il(1);", "ctx->ls = 0;", "channel(ctx);"]:
