@@ -30,6 +30,12 @@ Apply this guide to features, fixes, optimizations, reviews and releases. Keep C
 - Reuse native Quiz World UI and mechanics for timers, scores, answers, player selection, animation and feedback. Keep mod-specific behavior in mods. Extend shared APIs for reusable capabilities.
 - For rounds, check supported player counts, especially 2, 4, 5 and 8, solo where available, ties, wrong and missing answers, timeouts, media and transitions. Play through scoring and the next round. Check stale text, empty scenes, audio timing, saves and profile restoration after mod removal.
 
+## Dependency policy
+
+- Prefer the existing toolchain and libraries. Before adding a required tool, runtime or package, explain why existing dependencies are insufficient and assess the impact on supported platforms and clean installations.
+- Python is fine for local research, profiling, experiments and one-off analysis. Do not introduce new Python requirements in the repository, including through generators, build scripts, tests, CI, packaging or shipped features. Keep existing uses, such as Question Studio TTS, confined to their current scope.
+- Keep game preparation, code generation, compilation, installation and gameplay independent of Python and its packages. Use BuzzPrepare for shared native preparation and generation. When changing these paths, verify a clean build with Python unavailable and report which profiles were tested.
+
 ## Default performance and builds
 
 - Make the normal Release build the best validated configuration for each supported profile. Enable proven optimizations in the shipped path without extra flags. Keep experiments opt-in until qualified. Respect explicit overrides, including zero, and retain safe fallback paths.
