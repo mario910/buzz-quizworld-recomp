@@ -114,7 +114,7 @@ game. Balanced studio settings are automatic on supported game builds.
 PORT_PATHS = (
     "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
     "Launch-Buzz.sh", "requirements.txt", "cmake", "config", "docs", "launcher", "port", "scripts",
-    "preparation/CMakeLists.txt", "preparation/README.md", "preparation/src", "tools",
+    "preparation/CMakeLists.txt", "preparation/README.md", "preparation/i18n", "preparation/src", "tools",
     "third_party/cpp-httplib", "third_party/qrcodegen",
 )
 SUBMODULES = ("ps3recomp", "third_party/zlib")
