@@ -7,7 +7,10 @@ static void present_guest_frame(void)
     tv_clock().present();]=])
 tv_replace("    ULONGLONG next_tick = GetTickCount64();" "    buzz::VblankClock vblank(TvFrameClock::now());")
 tv_replace("        cellGcm_fifo_kick_wait(4);
-        ULONGLONG now = GetTickCount64();" "        tv_clock().wait(vblank.deadline());
+        ULONGLONG now = GetTickCount64();" "        if (rsx_ok && buzz::desktop::pause_frame(vblank, rsx_backend_pump,
+                [] { ps3_host_quit(\"window closed\"); }, rsx_vulkan_backend_redisplay,
+                [](unsigned ms){ Sleep(ms); }, []{ return TvFrameClock::now(); })) continue;
+        tv_clock().wait(vblank.deadline());
         const uint64_t now = TvFrameClock::now();")
 tv_replace("(long long)(now - next_tick) >= 0" "vblank.due(now)")
 tv_replace("next_tick += 16;" "vblank.advance();")

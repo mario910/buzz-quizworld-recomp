@@ -1,4 +1,5 @@
 #include "pc_runtime.h"
+#include "framework/desktop_profile.h"
 #ifdef BUZZ_REVIVAL
 #include "online_config.h"
 #endif
@@ -115,10 +116,14 @@ bool buzz_pc_runtime_init() {
         }
 #endif
         buzz_pc::Preferences p;
-        // Without a settings file every platform starts at the game's 30 FPS
+        if constexpr (!buzz_pc::world_features) {
+            p.fullscreen=false;
+            p.fps_limit=0;
+        }
+        // Quiz World starts at the game's 30 FPS
         // target (Preferences' default); an explicit file still wins, even 0.
         const char* offline=getenv("BUZZ_OFFLINE");p.offline=!offline||std::string(offline)!="0";
-        preferences_file=fs::current_path()/"pc-settings.ini";
+        preferences_file=buzz_pc::profile_directory()/"pc-settings.ini";
 #ifdef _WIN32
         if(const wchar_t* custom=_wgetenv(L"BUZZ_PC_SETTINGS"))preferences_file=fs::absolute(fs::path(custom));
 #else
@@ -132,6 +137,10 @@ bool buzz_pc_runtime_init() {
             bool display_reset=false;
             if(!buzz_pc::parse_with_display_fallback(text,p,error,display_reset))throw std::runtime_error(error);
             if(display_reset)fprintf(stderr,"[pc-settings] %s; using the default display and texture pack settings\n",error.c_str());
+            if constexpr (!buzz_pc::world_features) {
+                p.aspect_ratio=buzz_pc::AspectRatio::wide16x9;
+                p.offline=true;
+            }
             bool offlineForSession = p.offline;
 #ifdef BUZZ_REVIVAL
             if (buzz_revival::attached()) offlineForSession = false;
@@ -159,9 +168,9 @@ bool buzz_pc_runtime_init() {
         // without a settings file too: an empty or missing folder costs nothing.
         {
             // Automatic upscaling feeds on the dump and loads through replace/.
-            const bool upscale=p.texture_auto_upscale&&buzz_pc::start_texture_upscaler(fs::current_path()/"textures");
+            const bool upscale=p.texture_auto_upscale&&buzz_pc::start_texture_upscaler(buzz_pc::profile_directory()/"textures");
             const unsigned flags=(p.texture_replace||upscale?PS3_HOST_TEXPACK_REPLACE:0u)|(p.texture_dump||upscale?PS3_HOST_TEXPACK_DUMP:0u);
-            const auto dir=(fs::current_path()/"textures").u8string();
+            const auto dir=(buzz_pc::profile_directory()/"textures").u8string();
             if(!ps3_host_set_texture_pack(reinterpret_cast<const char*>(dir.c_str()),flags))
                 fprintf(stderr,"[pc-settings] texture pack folder path is too long; texture packs disabled\n");
         }
@@ -193,7 +202,7 @@ buzz_pc::AspectRatio buzz_pc_active_aspect_ratio() {
 void buzz_pc_phone_initialize(unsigned players,buzz_phone::Server::Input input) {
     std::lock_guard lock(apply_mutex);phone_players=players;phone_input=std::move(input);
     // Phones keep their QR code and player slots across restarts.
-    buzz_phone::host().set_persistence(fs::current_path()/"phone-pairing.txt");
+    buzz_phone::host().set_persistence(buzz_pc::profile_directory()/"phone-pairing.txt");
     std::string error;
     if(state&&!configure_phone(state->active(),error))fprintf(stderr,"[phone] %s\n",error.c_str());
 }
@@ -222,7 +231,7 @@ buzz_pc::Change buzz_pc_apply_preferences(const buzz_pc::Preferences& p,bool per
 bool buzz_pc_save_input_preferences(const buzz_input::Config& input,std::string& error) {
     std::string text;
     if(!buzz_input_format_config(input,text,error))return false;
-    try {buzz_pc_write_file_atomic(fs::current_path()/"input-settings.ini",text);return true;}
+    try {buzz_pc_write_file_atomic(buzz_pc::profile_directory()/"input-settings.ini",text);return true;}
     catch(const std::exception& e){error=e.what();return false;}
 }
 

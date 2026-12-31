@@ -69,6 +69,18 @@ int main() {
         check(pad.sample(8|0x200,564)==0); // holding RB never repeatedly selects
         check(pad.sample(0,565)==0);check(pad.sample(0x1000|0x2000,566)==(0x1000|0x2000));
         pad.reset();check(pad.sample(0x10,567)==0); // START is not an answer/select
+        MenuModel tv(false,0,false,false,false);
+        check(tv.tab_count()==5 && tv.option_rows()==3 && tv.setting_row(3)==row_save);
+        tv.set_tab(MenuTab::display);
+        check(tv.option_rows()==5 && tv.setting_row(2)==row_render_scale && tv.setting_row(4)==row_sharpness);
+        tv.set_tab(MenuTab::controllers);
+        check(tv.option_rows()==3 && tv.setting_row(3)==row_save);
+        tv.cycle_tab(1);
+        check(tv.page()==MenuPage::phones && tv.option_rows()==6);
+        tv.cycle_tab(1);
+        check(tv.tab()==MenuTab::general);
+        tv.cycle_tab(-1);
+        check(tv.page()==MenuPage::phones);
         MenuModel plain(false);plain.set_tab(MenuTab::graphics);check(plain.option_rows()==3&&plain.setting_row(3)==row_save);
         MenuModel normal(true);check(normal.option_rows()==4 && normal.setting_row(4)==row_save);
         MenuModel menu(true,0,false,true);check(menu.option_rows()==6 && menu.setting_row(4)==row_narrator && menu.setting_row(5)==row_narrator_volume);check(!menu.open());menu.navigate(MenuAction::toggle);check(menu.open());

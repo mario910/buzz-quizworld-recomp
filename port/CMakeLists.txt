@@ -670,22 +670,13 @@ foreach(host_name stubs boot_trace frontend_policy video_queue edge_decompress)
 endforeach()
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzRoundResources.cmake")
 buzz_wrap_round_resources("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/round-resources")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzDesktop.cmake")
 set(game_sources
     main.cpp
     cpu_isa_gate.cpp
     ${host_stubs}
-    virtual_buzzer.cpp
-    buzzer_input_config.cpp
-    buzzer_input_win32.cpp
-    buzzer_hid_win32.cpp
+    ${buzz_desktop_sources}
     answer_hints.cpp
-    pc_settings.cpp
-    pc_runtime.cpp
-    frame_limit.cpp
-    pc_settings_file.cpp
-    pc_overlay.cpp
-    pc_texture_upscaler.cpp
-    ../third_party/qrcodegen/qrcodegen.cpp
     ${host_boot_trace}
     ${host_frontend_policy}
     video_probe.cpp
@@ -981,14 +972,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
     ps3recomp_runtime
 )
-if(APPLE)
-    # The port's buzzer input uses SDL2 directly on macOS.
-    find_package(SDL2 REQUIRED)
-    target_sources(${PROJECT_NAME} PRIVATE macos_input.mm)
-    target_link_libraries(${PROJECT_NAME} PRIVATE SDL2::SDL2)
-endif()
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPhone.cmake")
-target_link_libraries(${PROJECT_NAME} PRIVATE buzz_phone)
+buzz_desktop_link(${PROJECT_NAME})
 
 set(ZLIB_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(ZLIB_BUILD_SHARED OFF CACHE BOOL "" FORCE)
@@ -1298,26 +1282,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
 # present are made of, and winmm is timeBeginPeriod. The controller providers
 # use HID, WinUSB and the Windows device enumeration APIs. The D3D12 backend's
 # own imports come from libs/video/rsx_d3d12_backend.c.
-if(WIN32 OR APPLE OR BUZZ_EXPERIMENTAL_VULKAN)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzImGui.cmake")
-    target_link_libraries(${PROJECT_NAME} PRIVATE buzz_game_imgui)
-endif()
+
 if(WIN32)
     # Keep native symbol addresses for resolving sampler RVAs. This changes
     # only the link, not the very large generated translation units.
     target_link_options(${PROJECT_NAME} PRIVATE /MAP)
-    target_sources(${PROJECT_NAME} PRIVATE buzzer_winusb.cpp)
-    target_link_libraries(${PROJECT_NAME} PRIVATE
-        dbghelp
-        user32
-        hid
-        winusb
-        cfgmgr32
-        advapi32
-        ole32
-        gdi32
-        winmm
-    )
+    target_link_libraries(${PROJECT_NAME} PRIVATE dbghelp)
 endif()
 
 # ---------------------------------------------------------------------------

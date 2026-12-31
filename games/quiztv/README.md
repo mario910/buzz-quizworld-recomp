@@ -38,18 +38,38 @@ cmake --build $game
 ```
 
 The test shows a muted window in the background. It stops its own process at
-the time limit. Input is a four-handset virtual receiver with 120 ms pulses.
+the time limit. The default input profile has two four-handset receivers with 250 ms pulses.
 The script uses seconds and a five-bit mask per player. Red is 1 for P1 and
 32 for P2. Inspect runtime.log, guest.log and captured frames. The timed test checks survival, decompression and indexed draw commands.
 Inspect the image separately for missing models or incorrect lighting. Capture changes
 timings. Use a fresh run directory each time.
 
-## Play with the keyboard
+## Desktop controls
 
-Use the same invocation with a fresh run directory and -Interactive in place
-of -Seconds, -Capture and -BuzzerScript. Focus the game window to play.
-Escape closes the window. Keyboard input accepts the shared default bindings
-for one receiver. The harness does not read or modify user input profiles.
+Use the same invocation with -Interactive instead of -Seconds, -Capture
+and -BuzzerScript. Reuse the same private RunDirectory for each session.
+The interactive harness keeps the window in the background on startup,
+uses the window thread for presentation and stays muted. Focus the window
+to play. Run the executable with a configured VFS outside the smoke
+harness for normal audio.
+
+Press Escape to open or close the PC menu. Use the display tab to choose
+window size, fullscreen, render scale and filtering. The controls tab
+offers keyboard bindings, controller options and four or eight slots.
+Local pads and physical Buzz receivers share slots with phone players.
+Enable phone buzzers in the Phones tab, connect the phone to the same
+trusted LAN and scan the QR code. Hosting is off by default. Anyone who
+can reach the local address can attempt to join. Lock the lobby after
+joining or disable hosting when finished.
+
+Saving stores pc-settings.ini and input-settings.ini in the quiztv
+subdirectory of RunDirectory. Keep phone-pairing.txt private. Quiz World
+retains its own settings layout. Use a fresh directory for timed tests.
+With -Vulkan -MenuTest -Seconds 20 the runner checks tab navigation,
+controller bindings, phone seats, saving the HUD setting and resuming
+without sending system keys. This test writes only to the new run directory.
+
+Default keyboard bindings for the first four players follow.
 
 | Player | BUZZ | Blue | Orange | Green | Yellow |
 | --- | --- | --- | --- | --- | --- |

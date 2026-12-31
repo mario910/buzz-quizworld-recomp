@@ -61,6 +61,7 @@ inline unsigned next_render_scale(unsigned current,int direction){
     return render_scale_presets[std::clamp(index+direction,0,presets-1)];
 }
 class MenuModel {
+    bool world_features_;
     bool studio_controls_;
     bool narrator_;
     int trophy_count_;
@@ -77,8 +78,8 @@ class MenuModel {
     inline static constexpr SettingsRow mobile_display_rows_[]={row_render_scale,row_upscaler,row_sharpness};
     inline static constexpr SettingsRow mobile_graphics_rows_[]={row_gpu_driver,row_gpu_install,row_gpu_remove,row_studio_reflections,row_studio_bloom,row_studio_audience};
 public:
-    explicit MenuModel(bool studio_controls,int trophy_count=0,bool mobile=false,bool narrator=false)
-        :studio_controls_(studio_controls),narrator_(narrator && !mobile),trophy_count_(trophy_count),mobile_(mobile) {}
+    explicit MenuModel(bool studio_controls,int trophy_count=0,bool mobile=false,bool narrator=false,bool world_features=true)
+        :world_features_(world_features),studio_controls_(world_features && studio_controls),narrator_(world_features && narrator && !mobile),trophy_count_(world_features?trophy_count:0),mobile_(mobile) {}
     bool mobile()const{return mobile_;}
     bool open()const{return opened_;}
     MenuPage page()const{return page_;}
@@ -92,13 +93,18 @@ public:
             tab==MenuTab::mods?MenuPage::mods:tab==MenuTab::trophies?MenuPage::trophies:MenuPage::settings;
         selection_=0;tabs_focused_=true;
     }
-    int tab_count()const{return trophy_count_?int(MenuTab::count):int(MenuTab::trophies);}
+    bool world_features()const{return world_features_;}
+    int tab_count()const{return !world_features_?int(MenuTab::mods):trophy_count_?int(MenuTab::count):int(MenuTab::trophies);}
     void cycle_tab(int direction){
         set_tab(MenuTab((int(tab_)+direction+tab_count())%tab_count()));
     }
     int selection()const{return selection_;}
     void set_mod_rows(int rows){mod_rows_=rows;}
     int option_rows()const{
+        if(!world_features_){
+            if(page_==MenuPage::controllers)return 3;
+            if(page_==MenuPage::settings)return tab_==MenuTab::display?5:3;
+        }
         if(page_==MenuPage::narrator_confirm)return 2;
         if(page_==MenuPage::mods)return mod_rows_;
         if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:6):tab_==MenuTab::graphics?(studio_controls_?(mobile_?6:7):3):(narrator_?6:4);
@@ -115,6 +121,7 @@ public:
         if(root()&&row>=option_rows())return row_save+(row-option_rows());
         if(page_!=MenuPage::settings)return -1;
         if(row<0||row>=option_rows())return -1;
+        if(!world_features_ && tab_==MenuTab::display && row>=2)++row; // no game camera patches
         if(mobile_)return tab_==MenuTab::display?mobile_display_rows_[row]:tab_==MenuTab::graphics?mobile_graphics_rows_[row]:general_rows_[row];
         return tab_==MenuTab::display?display_rows_[row]:tab_==MenuTab::graphics?graphics_rows_[row]:general_rows_[row];
     }

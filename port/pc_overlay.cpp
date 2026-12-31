@@ -1,6 +1,7 @@
 #include "mod_catalog.h"
 #include "pc_system_font.h"
 #include "pc_overlay.h"
+#include "framework/desktop_profile.h"
 #include "pc_menu_model.h"
 #include "settings_strings.h"
 #include "studio_graphics.h"
@@ -55,7 +56,10 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #endif
 #include <imgui.h>
 #include "narrator_control.h"
+#include "pc_strings.h"
+#ifndef BUZZ_QUIZTV_DESKTOP
 #include "pc_mod_manager.h"
+#endif
 #ifdef BUZZ_REVIVAL
 #include "rpcn_panel.h"
 #endif
@@ -152,9 +156,9 @@ constexpr bool mobile_ui=true;  // touch-sized layout, Android rows
 constexpr bool mobile_ui=false;
 #endif
 #ifdef BUZZ_STUDIO_CONTROLS
-buzz_pc::MenuModel menu(true,trophy_count,mobile_ui,buzz_narrator::Control::available());
+buzz_pc::MenuModel menu(true,trophy_count,mobile_ui,buzz_pc::world_features && buzz_narrator::Control::available(),buzz_pc::world_features);
 #else
-buzz_pc::MenuModel menu(false,trophy_count,mobile_ui,buzz_narrator::Control::available());
+buzz_pc::MenuModel menu(false,trophy_count,mobile_ui,buzz_pc::world_features && buzz_narrator::Control::available(),buzz_pc::world_features);
 #endif
 buzz_pc::Preferences preferences;
 buzz_input::Config input;
@@ -374,7 +378,9 @@ void toggle_studio_effect(buzz::StudioEffect effect) {
     preferences.studio_effects=mask;
     apply_live();
 }
+#ifndef BUZZ_QUIZTV_DESKTOP
 void mod_action(int row);
+#endif
 #ifdef BUZZ_REVIVAL
 void toggle_social(){
     if(!buzz_social::available || binding_button>=0)return;
@@ -416,7 +422,9 @@ void act(buzz_pc::MenuAction action) {
         menu.back();menu.select_setting(buzz_pc::row_narrator);
         return;
     }
+#ifndef BUZZ_QUIZTV_DESKTOP
     if(menu.page()==MenuPage::mods){if(accept)mod_action(row);return;}
+#endif
     if(menu.page()==MenuPage::trophies)return;
     if(menu.page()==MenuPage::quit_confirm) {
         if(!accept)return;
@@ -567,8 +575,8 @@ void act(buzz_pc::MenuAction action) {
         // Pads join players automatically on the game's player screen.
         if(row==0&&accept){binding_target=0;menu.show(MenuPage::bindings);}
         else if(row==1){input.players=input.players==4?8:4;status=restart_hint();}
-        else if(row==2){preferences.button_hints=!preferences.button_hints;apply_live();}
-        else if(row==3&&accept)menu.show(MenuPage::controller_options);
+        else if(row==2&&menu.world_features()){preferences.button_hints=!preferences.button_hints;apply_live();}
+        else if(row==(menu.world_features()?3:2)&&accept)menu.show(MenuPage::controller_options);
 #ifdef __ANDROID__
         else if(row==4) {
             touch_mode=(touch_mode+direction+3)%3;buzz_android_ui::set_touch_mode(touch_mode);
@@ -958,7 +966,8 @@ std::string row_label(int row) {
     switch(row) {
         case 0:return std::string(t.bindings)+"  >";
         case 1:return note(t.slots)+std::to_string(input.players)+" *";
-        case 2:return note(t.hints)+flag(preferences.button_hints);
+        case 2:if(menu.world_features())return note(t.hints)+flag(preferences.button_hints);
+            [[fallthrough]];
         default:return std::string(t.advanced)+"  >";
     }
 }
@@ -1262,6 +1271,7 @@ void draw_trophy_toast(const buzz_trophies::Trophy& trophy,uint64_t remaining) {
     draw->AddText(font,title_size,ImVec2(low.x+70*ui,low.y+35*ui),color(251,248,255),trophy.title);
 }
 #endif
+#ifndef BUZZ_QUIZTV_DESKTOP
 std::string modReason(const std::string& reason){
     const auto& t=buzz_pc::modStrings();
     if(reason=="Load order cycle or blocked by cycle")return t.cycle;
@@ -1417,6 +1427,7 @@ void draw_mods(float ui,bool scroll){
     if(!error.empty())ImGui::TextUnformatted(error.c_str());
     ImGui::PopStyleColor();
 }
+#endif
 void draw_menu() {
     const auto& tr=buzz_pc::modStrings();
     const auto& t=strings();
@@ -1448,7 +1459,9 @@ void draw_menu() {
         if(ImGui::Button("RPCN   /   F8",{168*ui,42*ui}))toggle_social();
     }
 #endif
+#ifndef BUZZ_QUIZTV_DESKTOP
     menu.set_mod_rows(mod_row_count());
+#endif
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+header+14*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
     // handset navigation. No ImGui tab-bar focus or keyboard-only shortcuts.
@@ -1513,8 +1526,11 @@ void draw_menu() {
     if(trophies)draw_trophy_rows(earned,ui,scroll_selection);
     else
 #endif
+#ifndef BUZZ_QUIZTV_DESKTOP
     if(menu.page()==buzz_pc::MenuPage::mods)draw_mods(ui,scroll_selection);
-    else {
+    else
+#endif
+    {
     const int rows=menu.option_rows();
     // Touch rows keep the platform's minimum target and scroll instead.
     const float row_height=mobile_ui?std::max(touch,ImGui::GetFontSize()+8*ui):
@@ -1642,6 +1658,7 @@ void draw_pad_button(ImDrawList* draw,ImVec2 c,float r,uint16_t mask,PadKind kin
 // Button icons beside the game's answer boards (setting "button hints").
 // Returns false when there is nothing to show, so no overlay frame is drawn.
 bool button_hints_visible(){
+    if constexpr (!buzz_pc::world_features)return false;
     if(menu.open()||!buzz_pc_button_hints_enabled())return false;
     bool any_pad=false;for(unsigned i=0;i<4;++i)any_pad|=buzz_input_pad_kind(i)!=PadKind::none;
     if(!any_pad)return false;
@@ -1649,6 +1666,7 @@ bool button_hints_visible(){
     return false;
 }
 void draw_button_hints(const ps3_host_overlay_frame& frame){
+    if constexpr (!buzz_pc::world_features)return;
     // Symbols follow the connected pads and the first connected pad's mapping.
     const auto config=buzz_input_current_config();
     bool kinds[3]{};int slot=-1;
@@ -1701,12 +1719,12 @@ void test_actions() {
             press(3,8);press(0);verify(menu.page()==buzz_pc::MenuPage::phones,"Phones-back");press(4);++test_stage;
         }
         if(test_stage==5&&elapsed>=8500){
-            press(2);verify(menu.page()==buzz_pc::MenuPage::mods,"Mods");
+            if(menu.world_features()){press(2);verify(menu.page()==buzz_pc::MenuPage::mods,"Mods");}
             if(trophy_count){press(2);verify(menu.page()==buzz_pc::MenuPage::trophies,"Trophies");}
             press(2);press(0);press(4,1,1);verify(menu.tab()==buzz_pc::MenuTab::general&&menu.tabs_focused(),"Player-2-keys");press(0);++test_stage;
         }
         if(test_stage==6&&elapsed>=10000){
-            press(3,2);press(0);press(3,2);press(0);press(3);press(0);
+            press(3,2);press(0);press(3,menu.option_rows()-2);press(0);press(3);press(0);
             verify(!menu.open()&&buzz_pc_performance_overlay_enabled(),"HUD-save-resume");++test_stage;
         }
         return;
@@ -2030,7 +2048,7 @@ void buzz_pc_overlay_register(){
     performance_test=test&&std::string(test)=="performance";
     tabs_test=test&&std::string(test)=="tabs";
     test_mode=test&&(std::string(test)=="1"||std::string(test)=="pause"||frame_limit_test||performance_test||tabs_test);pause_test=test_mode&&std::string(test)=="pause";
-    if(test&&(std::string(test)=="mods" || std::string(test)=="narrator"))test_mode=pause_test=true;
+    if(buzz_pc::world_features&&test&&(std::string(test)=="mods" || std::string(test)=="narrator"))test_mode=pause_test=true;
     if(const char* delay=getenv("BUZZ_PC_MENU_TEST_DELAY_MS"))test_delay_ms=strtoull(delay,nullptr,10);
 #ifdef __APPLE__
     const ps3_host_overlay_hooks hooks{nullptr,menu_ui_enabled?draw:nullptr,shutdown};

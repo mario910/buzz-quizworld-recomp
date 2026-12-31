@@ -8,6 +8,7 @@ param(
     [ValidateRange(1,3600)][int]$Seconds = 55,
     [string]$BuzzerScript = '',
     [switch]$Interactive,
+    [switch]$MenuTest,
     [switch]$TestMailbox,
     [switch]$ParallelJobs = $true,
     [switch]$ParallelLists = $true,
@@ -60,7 +61,16 @@ if (!(Test-Path -LiteralPath "$TestDisc/PS3_GAME/USRDIR/GAME/BCES00305") -or
     !(Test-Path -LiteralPath "$DevFlash/sys/external/flashATRAC.pic")) {
     throw 'Check the private test disc and firmware roots.'
 }
-$run = New-Item -ItemType Directory -Path $RunDirectory
+if ($MenuTest -and (!$Vulkan -or $Interactive -or $Seconds -lt 15)) {
+    throw 'The menu test needs a timed Vulkan run of at least 15 seconds.'
+}
+if ($Interactive) {
+    # Keep profiles and paired phones across runs. Never truncate earlier logs.
+    $run = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RunDirectory))
+} else {
+    if (Test-Path -LiteralPath $RunDirectory) { throw 'Use an empty new path for a timed test.' }
+    $run = New-Item -ItemType Directory -Path $RunDirectory
+}
 $disc = (Resolve-Path -LiteralPath $TestDisc).Path
 [void][IO.Directory]::CreateDirectory("$disc/game/BCES00305/USRDIR")
 $settings = @{
@@ -113,7 +123,8 @@ if ($Vulkan) {
     $settings.QUIZTV_EARLY_SUBMIT = if ($EarlySubmit) { '1' } else { '0' }
     if (!$Interactive) { $settings.PS3RECOMP_VK_PROFILE='1' }
     $settings.QUIZTV_BATCH_TRANSFERS = if ($BatchTransfers) { '1' } else { '0' }
-    $settings.QUIZTV_PRESENT_THREAD = if ($SplitPresent) { '1' } else { '0' }
+    # Interactive ImGui and Win32 input share the window thread.
+    $settings.QUIZTV_PRESENT_THREAD = if ($SplitPresent -and !$Interactive -and !$MenuTest) { '1' } else { '0' }
     $settings.PS3RECOMP_VK_WINDOW='1'
     $settings.PS3RECOMP_VK_GUEST_PROGRAMS='1'
     $settings.PS3RECOMP_RSX_ENGINE='dispatch'
@@ -148,6 +159,7 @@ if ($Vulkan) {
     $settings.PS3RECOMP_VK_TEXTURE_REUSE='1'
 }
 if ($Interactive) { $settings.PS3_TITLE = "Quiz TV BCES00305" }
+if ($MenuTest) { $settings.BUZZ_PC_MENU_TEST='tabs' }
 if ($TestMailbox) { $settings.BUZZ_TEST_INPUT_FILE = "$($run.FullName)/input.txt" }
 if ($ParallelJobs) {
     $settings.QUIZTV_MIXED_GEOMETRY = if ($MixedGeometry) { '1' } else { '0' }
@@ -198,8 +210,9 @@ foreach ($key in @($info.Environment.Keys)) {
 foreach ($key in $settings.Keys) { $info.Environment[$key]=$settings[$key] }
 $p=$outFile=$errFile=$null
 try {
-    $outFile=[IO.File]::Create("$run/guest.log")
-    $errFile=[IO.File]::Create("$run/runtime.log")
+    $suffix = if ($Interactive) { '-' + [DateTime]::UtcNow.Ticks } else { '' }
+    $outFile=[IO.File]::Create("$run/guest$suffix.log")
+    $errFile=[IO.File]::Create("$run/runtime$suffix.log")
     $p=[Diagnostics.Process]::Start($info)
     $stdout=$p.StandardOutput.BaseStream.CopyToAsync($outFile)
     $stderr=$p.StandardError.BaseStream.CopyToAsync($errFile)
@@ -241,6 +254,11 @@ if (!$Interactive) {
     Select-String -LiteralPath "$run/runtime.log" -Pattern '^\[quiztv\]|dispatch MISS|UNRESOLVED NID' |
         ForEach-Object Line
     $checks = @('inflate jobs=[1-9]')
+    if ($MenuTest) {
+        foreach ($step in 'Display','Graphics','Bindings','Controls-back','Phone-seats','Phones-back','Player-2-keys','HUD-save-resume') {
+            $checks += "\[pc-menu\] test: tabs $step PASS"
+        }
+    }
     if ($Vulkan) { $checks += '\[RSX vulkan\] batch draws=[1-9]' }
     else { $checks += '\[RSX\] DRAW_INDEX_ARRAY .*count=[1-9]' }
     if ($FrameTimes) { $checks += '\[quiztv-frame\] [0-9]+' }

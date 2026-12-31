@@ -14,13 +14,30 @@ the video queue. A missed call reaches the selected title's failure handler.
 The template binds it at compile time. See port/stubs.cpp for Quiz World
 and games/quiztv/hooks.cpp for Quiz TV.
 
+## Desktop application
+
+Both runners use `cmake/BuzzDesktop.cmake` for the controller providers,
+phone server, ImGui overlay and host preferences. Call
+`buzz_pc_wait_for_restart()` before preparing the guest, initialize
+`buzz_pc_runtime_init()` before window creation and register the virtual
+receiver before `buzz::desktop::start()`. The receiver configuration
+determines which slots the local controller and phone providers share.
+The Vulkan clocks call `buzz::desktop::pause_frame` before advancing the
+guest so the host can process messages and redraw the menu during pause.
+
+The desktop profile keeps Quiz World files in the original working
+directory and places Quiz TV settings, pairings and texture packs under
+`quiztv/`. The Quiz TV menu exposes the shared desktop controls. Camera
+patches, answer-board detection, studio controls, narrator, mods, trophies
+and online integration require game-specific support.
+
 ## Input
 
 The input directory implements handset routing, provider state, input
 reports, LED state and the scripted test mailbox. Existing port headers
 forward to it for compatibility. The host input API and Quiz World online
-character selection guard remain in port/buzzer_input.h. Quiz TV continues
-to supply its own host hooks.
+character selection guard remain in port/buzzer_input.h. Both desktop
+adapters use the same host input implementation.
 
 ## Media
 

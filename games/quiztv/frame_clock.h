@@ -5,6 +5,9 @@
 #include <cstring>
 #include "../../port/framework/renderer/rsx_idle_wait.h"
 #include "../../port/framework/renderer/vblank_clock.h"
+#include "../../port/framework/desktop_pause.h"
+
+extern "C" void rsx_vulkan_backend_redisplay(void);
 
 extern "C" void* cellGcm_fifo_kick_event();
 

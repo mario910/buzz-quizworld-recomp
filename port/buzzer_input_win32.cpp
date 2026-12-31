@@ -1,4 +1,5 @@
 #include "buzzer_input.h"
+#include "framework/desktop_profile.h"
 #include "buzzer_led.h"
 #include "pc_settings.h"
 #ifdef _WIN32
@@ -322,7 +323,7 @@ void buzz_input_init(){
     }
     // Saved in-game preferences override the launcher's immutable snapshot.
     // Explicit legacy environment overrides below are still available to tools.
-    const std::filesystem::path saved=std::filesystem::current_path()/"input-settings.ini";
+    const std::filesystem::path saved=buzz_pc::profile_directory()/"input-settings.ini";
     if(std::filesystem::exists(saved)&&!getenv("BUZZ_IGNORE_SAVED_INPUT")) {
         if(!std::filesystem::is_regular_file(saved)||std::filesystem::file_size(saved)>65536){fprintf(stderr,"[input] invalid saved input preferences\n");std::exit(2);}
         std::ifstream in(saved,std::ios::binary);std::string text{std::istreambuf_iterator<char>(in),{}},error;

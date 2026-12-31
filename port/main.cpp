@@ -60,6 +60,7 @@
 #include "ppu_recomp.h"
 #include "ps3emu/ps3_ftrace.h"
 #include "ps3emu/host_controls.h"
+#include "framework/desktop_pause.h"
 #ifdef BUZZ_SPU_AVX512
 #include "cpu_isa.h"
 #endif
@@ -184,7 +185,6 @@ void     buzz_register_overrides(void);
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
 void     buzz_register_trophy_bridge();
 #endif
-void     buzz_register_frame_limit(void);
 void     buzz_edge_stats(unsigned*, unsigned long long*);
 int      buzz_job_corpus_replay(const char* where);
 void     buzz_spurs_debug_snapshot(void);
@@ -646,18 +646,8 @@ static DWORD WINAPI frame_clock(LPVOID)
             ++g_render_perf_waits;
         }
 #ifdef rsx_backend_redisplay
-        /* Host pause (PC menu): no vblank, flip or FIFO drain reaches the
-         * guest, so its frame loop waits; the window keeps showing the last
-         * frame under the menu. Ticks are not caught up afterwards. */
-        if (rsx_ok && ps3_host_get_paused()) {
-            if (rsx_backend_pump() != 0) {
-                exit_closed_window();
-            }
-            rsx_backend_redisplay();
-            Sleep(16);
-            vblank.reset(ps3_ft_now());
-            continue;
-        }
+        if (rsx_ok && buzz::desktop::pause_frame(vblank, rsx_backend_pump, exit_closed_window,
+                rsx_backend_redisplay, [](unsigned ms){ Sleep(ms); }, []{ return ps3_ft_now(); })) continue;
 #endif
         ULONGLONG now = GetTickCount64();
         if(trace_trigger && now>=next_trace_check &&
@@ -1114,7 +1104,7 @@ static void harness_guest_caller(uint32_t opd, uint64_t a0, uint64_t a1,
 }
 
 #include "pc_runtime.h"
-#include "pc_overlay.h"
+#include "framework/desktop.h"
 #include "answer_hints.h"
 #include "spu_interp_counts.h"
 static int report_replay_interpreter_counts()
@@ -1526,14 +1516,7 @@ int main(int argc, char** argv)
         apply_aspect_ratio(entry,ratio.num,ratio.den);
     }
     buzz_register_overrides();
-    // Phones and local controllers share automatic player slots.
-    buzz_phone::host().set_occupancy(buzz_input_reserve_phone_slot,buzz_input_set_phone_slots,buzz_input_join_open);
-    buzz_input_set_phone_release([](uint32_t mask,bool restored_only){
-        buzz_phone::host().release_slots(mask,restored_only);
-    });
-    buzz_pc_phone_initialize(buzz_input_players(),buzz_input_remote);
-    buzz_register_frame_limit();
-    buzz_pc_overlay_register();
+    buzz::desktop::start();
     buzz_hints::install(); // reads answer-board draws for the "button hints" setting
 
     /* Install the guest-callback hook, then start the frame clock. It no-ops

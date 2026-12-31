@@ -185,4 +185,8 @@ if(EXISTS "${root}/ps3recomp/libs/system/host_controls.c")
     add_library(buzz_pc_runtime STATIC ${root}/port/pc_runtime.cpp ${root}/port/pc_texture_upscaler.cpp)
     target_link_libraries(buzz_pc_runtime PUBLIC buzz_port_settings buzz_host_controls buzz_phone)
     buzz_test(pc-runtime SOURCES pc-runtime-test.cpp LIBRARIES buzz_pc_runtime)
+    buzz_test(quiztv-runtime SOURCES pc-runtime-test.cpp
+        ${root}/port/pc_runtime.cpp ${root}/port/pc_texture_upscaler.cpp
+        LIBRARIES buzz_port_settings buzz_host_controls buzz_phone)
+    target_compile_definitions(quiztv_runtime_test PRIVATE BUZZ_QUIZTV_DESKTOP=1)
 endif()

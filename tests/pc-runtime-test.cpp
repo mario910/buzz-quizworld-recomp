@@ -17,6 +17,34 @@ int main(){try {
     const auto file=root/"settings.ini";
     struct RestoreDirectory {fs::path previous=fs::current_path();~RestoreDirectory(){fs::current_path(previous);}} restore_directory;
     fs::current_path(root);
+#ifdef BUZZ_QUIZTV_DESKTOP
+    {
+#ifdef _WIN32
+        check(_wputenv_s(L"BUZZ_PC_SETTINGS",L"")==0);
+#else
+        check(unsetenv("BUZZ_PC_SETTINGS")==0);
+#endif
+        // A shared launch directory must not import or overwrite World settings.
+        std::ofstream("pc-settings.ini")<<"world";
+        std::ofstream("input-settings.ini")<<"world";
+        check(buzz_pc_runtime_init());
+        auto tv=buzz_pc_requested_preferences();
+        check(!tv.fullscreen && !tv.phone_buzzers && !tv.fps_limit);
+        tv.window_width=960;
+        tv.window_height=540;
+        tv.fps_limit=60;
+        check(buzz_pc_apply_preferences(tv,true).accepted);
+        std::string error;
+        check(buzz_pc_save_input_preferences(buzz_input::defaults(),error));
+        check(read("pc-settings.ini")=="world" && read("input-settings.ini")=="world");
+        check(!read("quiztv/input-settings.ini").empty());
+        check(buzz_pc_runtime_init());
+        const auto loaded=buzz_pc_requested_preferences();
+        check(loaded.window_width==960 && loaded.window_height==540 && !loaded.fullscreen);
+        check(ps3_host_get_frame_limit()==60);
+        return 0;
+    }
+#endif
     buzz_pc::Preferences p;p.volume_percent=37;p.fullscreen=true;p.offline=false;
 #ifdef _WIN32
     check(_wputenv_s(L"BUZZ_PC_SETTINGS",file.c_str())==0);

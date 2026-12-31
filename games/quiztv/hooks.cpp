@@ -6,7 +6,7 @@
 #include <cstring>
 #include <chrono>
 #include <mutex>
-#include "../../port/buzzer_input.h"
+#include "../../port/framework/desktop.h"
 
 #include "../../port/framework/game_adapter.h"
 
@@ -80,7 +80,10 @@ extern "C" void (*g_spu_put_notify)(uint32_t, uint32_t);
 extern "C" void spurs_command_dma_written(uint32_t, uint32_t);
 #endif
 
+static void prepare(const char*) { buzz_pc_wait_for_restart(); }
+
 static void start(const char*) {
+    if (!buzz_pc_runtime_init()) std::exit(1);
 #ifdef QUIZTV_FIFO
     // The SDK installs the DMA observer on the first native-ABI JTS.
     // Quiz TV uses the other chain ABI, so install it before guest startup.
@@ -98,44 +101,9 @@ static void start(const char*) {
     ps3_sampler_start();
 #endif
     buzz_register_virtual_buzzer();
+    buzz::desktop::start();
     buzz::adapter::register_media<missing_queue>("Quiz TV LFQueue");
 }
 
-static const PortExtensionCallbacks hooks{nullptr, start, poll, nullptr};
+static const PortExtensionCallbacks hooks{prepare, start, poll, nullptr};
 static const int registered = port_extension_register(&hooks);
-
-namespace {
-std::mutex inputLock;
-buzz_input::Router router(120);
-uint64_t held = 0;
-uint64_t ticks() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-}
-void buzz_input_init() {}
-void buzz_input_key(uint32_t key, int down) {
-    std::lock_guard lock(inputLock);
-    if (!key) {
-        held = 0;
-        router.release(buzz_input::keyboard, true);
-        return;
-    }
-    static const auto config = buzz_input::defaults();
-    for (unsigned p = 0; p < buzz_input_players(); ++p)
-        for (unsigned b = 0; b < buzz_input::button_count; ++b)
-            if (config.keys[p][b] == key) {
-                const auto bit = buzz_input::bits(p, uint8_t(1u << b));
-                if (down) held |= bit;
-                else held &= ~bit;
-            }
-    router.state(buzz_input::keyboard, held, ticks());
-}
-uint64_t buzz_input_poll(uint64_t pulses) {
-    std::lock_guard lock(inputLock);
-    auto now = ticks();
-    router.pulse(buzz_input::script, pulses, now);
-    return router.sample(now);
-}
-unsigned buzz_input_players() { return 4; }
-void buzz_input_lights(unsigned, uint8_t) {}
