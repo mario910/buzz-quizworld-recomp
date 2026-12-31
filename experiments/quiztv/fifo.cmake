@@ -37,10 +37,7 @@ if(QUIZTV_FIFO)
         set_property(SOURCE "${patched_engine}" TARGET_DIRECTORY ps3recomp_runtime
             APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}")
     endif()
-    include("${root}/cmake/BuzzRendererStatePackets.cmake")
-    include("${root}/cmake/BuzzFifoReady.cmake")
-    include("${root}/cmake/BuzzFifoParkWake.cmake")
-    include("${root}/cmake/BuzzFifoMethods.cmake")
+    include("${root}/cmake/BuzzRendererFifo.cmake")
     set_property(SOURCE "${patched_engine}" "${method_output}" TARGET_DIRECTORY ps3recomp_runtime
         APPEND PROPERTY INCLUDE_DIRECTORIES "${root}/port")
     set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" "${CMAKE_CURRENT_LIST_DIR}/hooks.cpp"

@@ -30,3 +30,27 @@ Add a binding only after checking the descriptor layout and completion
 protocol. The queue is specific to the converter ABI. Tests in tests/
 exercise both bindings with synthetic memory, including cross-title
 rejection, notification ordering and truncated raw DEFLATE data.
+
+## Renderer
+
+The renderer directory groups RSX packet processing, vertex and index
+preparation, program caches, frame timing and Vulkan helpers. Both games
+apply cmake/BuzzRendererFifo.cmake in the same order. Their SDK draw
+engines and generated sources stay in private [builds](../../games/README.md).
+
+## SPURS
+
+The spurs directory holds job return, input clear and copy helpers and
+execution tracing. cmake/BuzzSpursDma.cmake orders the atomic and list PUT
+overlays. cmake/BuzzSpuDrain.cmake checks the SDK anchors and applies the
+shared completion loop. Each game chooses eligible images and owns its
+publication and completion policy.
+
+## Native geometry
+
+The geometry directory holds host stream, clipping, culling and index
+kernels. The index decoder accepts a compile-time table resolver. Quiz
+World uses its default mapping and Quiz TV supplies its own resolver.
+Keep descriptor checks, guest memory bindings and fallback decisions in
+the game adapters. The original port header paths remain forwarding
+headers for generated sources and existing platform builds.

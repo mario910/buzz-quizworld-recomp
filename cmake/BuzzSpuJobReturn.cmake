@@ -7,18 +7,7 @@ if(BUZZ_SPURS_EXECUTION_TRACE)
     set(job_return_input "${exec_ch_output}")
 endif()
 file(READ "${job_return_input}" job_return_text)
-function(buzz_job_return_require_unique text_variable fragment_variable)
-    string(FIND "${${text_variable}}" "${${fragment_variable}}" fragment_at)
-    if(fragment_at LESS 0)
-        message(FATAL_ERROR "SPU job return adapter does not match pinned SDK: ${fragment_variable}")
-    endif()
-    math(EXPR fragment_after "${fragment_at}+1")
-    string(SUBSTRING "${${text_variable}}" ${fragment_after} -1 fragment_remainder)
-    string(FIND "${fragment_remainder}" "${${fragment_variable}}" fragment_duplicate)
-    if(NOT fragment_duplicate LESS 0)
-        message(FATAL_ERROR "SPU job return adapter has an ambiguous SDK anchor: ${fragment_variable}")
-    endif()
-endfunction()
+include("${CMAKE_CURRENT_LIST_DIR}/BuzzSpuDrain.cmake")
 set(job_return_block [=[
     if (!ctx->policy_mode && ctx->pc == SPU_JOB_RETURN_LS) {
         static int _n = 0;
@@ -75,26 +64,7 @@ string(REPLACE "${job_return_resolver}"
 # Instrument only this TU's actual driver drain, after its original observer,
 # interrupt and PC-history hooks. Consume the marker at resolver entry so a
 # resolver called by another guest callback cannot inherit driver ownership.
-file(READ "${PS3RECOMP_DIR}/runtime/spu/spu_context.h" job_return_context)
-set(job_return_drain_anchor "#define SPU_DRAIN(ctx)")
-buzz_job_return_require_unique(job_return_context job_return_drain_anchor)
-string(FIND "${job_return_context}" "#define SPU_DRAIN(ctx)" job_return_macro_at)
-if(job_return_macro_at LESS 0)
-    message(FATAL_ERROR "SPU job return adapter cannot find driver drain")
-endif()
-string(SUBSTRING "${job_return_context}" ${job_return_macro_at} -1 job_return_macro_tail)
-string(FIND "${job_return_macro_tail}" "} while (0)" job_return_macro_end)
-if(job_return_macro_end LESS 0)
-    message(FATAL_ERROR "SPU job return adapter cannot find drain boundary")
-endif()
-math(EXPR job_return_macro_size "${job_return_macro_end}+11")
-string(SUBSTRING "${job_return_macro_tail}" 0 ${job_return_macro_size} job_return_macro)
-set(job_return_call "_tf(ctx);")
-buzz_job_return_require_unique(job_return_macro job_return_call)
-set(job_return_dispatch_hook [=[buzz_spu_mark_dispatch((ctx),_tf);                  \
-            _tf(ctx);                                           \
-            buzz_spu_clear_dispatch((ctx));]=])
-string(REPLACE "_tf(ctx);" "${job_return_dispatch_hook}" job_return_macro "${job_return_macro}")
+buzz_spu_driver_drain(job_return_macro)
 set(job_return_output "${CMAKE_CURRENT_BINARY_DIR}/buzz_spu_job_return.c")
 file(CONFIGURE OUTPUT "${job_return_output}" CONTENT "#include \"spu_job_return.h\"\n#undef SPU_DRAIN\n${job_return_macro}\n${job_return_text}" @ONLY)
 get_target_property(job_return_sources ps3recomp_runtime SOURCES)

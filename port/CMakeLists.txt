@@ -322,10 +322,7 @@ if((ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND BUZZ_EXPERIMENTAL_VULKAN)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzVulkanUpload.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzRendererWait.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzRendererStatePackets.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzFifoReady.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzFifoParkWake.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzFifoMethods.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzRendererFifo.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzPpuWordWait.cmake")
 
 # ---------------------------------------------------------------------------
@@ -1423,8 +1420,7 @@ foreach(buzz_round_original buzz_round_wrapped IN ZIP_LISTS buzz_round_originals
     endforeach()
 endforeach()
 # Last: patches whichever spu_channels copy the modules above selected.
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuAtomicLock.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpuListPutLean.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpursDma.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuzzSpursPublishSettle.cmake")
 # Last: partitions the final source list of the Android target.
 if(ANDROID AND BUZZ_ANDROID_GAME_MODULE)

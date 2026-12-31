@@ -2,9 +2,9 @@ name: PC port host tests
 on:
   push:
     branches: [main]
-    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'experiments/quiztv/edge_decompress.cpp', 'experiments/quiztv/video_queue.cpp', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'CMakeLists.txt', 'games/**', 'cmake/BuzzSpuDrain.cmake', 'cmake/BuzzSpursDma.cmake', 'cmake/BuzzRendererFifo.cmake', 'experiments/quiztv/**', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   pull_request:
-    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'experiments/quiztv/edge_decompress.cpp', 'experiments/quiztv/video_queue.cpp', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
+    paths: ['cmake/BuzzOnline.cmake', 'tools/*rpcn*', 'tools/online_package.py', 'examples/mods/**', 'port/**', 'CMakeLists.txt', 'games/**', 'cmake/BuzzSpuDrain.cmake', 'cmake/BuzzSpursDma.cmake', 'cmake/BuzzRendererFifo.cmake', 'experiments/quiztv/**', 'perf/sync-native-sources.py', 'tests/**', 'cmake/BuzzPhone.cmake', 'cmake/BuzzRoundResources.cmake', 'studio/src/pack_builder.cpp', 'ps3recomp', '.gitmodules', '.github/workflows/port-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,6 +36,8 @@ jobs:
           python-version: '3.12'
       - name: Install build tools
         run: python -m pip install cmake==3.31.10 ninja==1.13.0
+      - name: Check versioned game targets
+        run: python tests/test_game_targets.py
       - name: Test Question Studio round routing and Lua adapters
         if: runner.os == 'Linux'
         run: |

@@ -301,6 +301,8 @@ attach `buzz-setup.log`.
 
 ## For developers
 
+See [versioned CMake targets](games/README.md) to build Quiz World and experimental Quiz TV side by side.
+
 The project uses [PS3Recomp](https://github.com/sp00nznet/ps3recomp) and pins the [Buzz SDK fork](https://github.com/mario910/ps3recomp). [Build from source](docs/development.md#build-from-source) · [Command-line preparation](docs/game-import.md) · [Documentation](docs/README.md) · [Release notes](docs/releases/README.md) · [Contributing](CONTRIBUTING.md).
 
 ## Credits

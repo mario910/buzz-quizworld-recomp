@@ -3,8 +3,8 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
-#include "../../port/rsx_idle_wait.h"
-#include "../../port/vblank_clock.h"
+#include "../../port/framework/renderer/rsx_idle_wait.h"
+#include "../../port/framework/renderer/vblank_clock.h"
 
 extern "C" void* cellGcm_fifo_kick_event();
 

@@ -1,0 +1,51 @@
+function(buzz_game game family option_name manifest source executable)
+    if(NOT ${option_name})
+        return()
+    endif()
+    get_filename_component(input "${${option_name}}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")
+    set(check "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/check_profile.py")
+    set(verify "${Python3_EXECUTABLE}" -B "${check}" "${family}" "${input}")
+    execute_process(COMMAND ${verify} OUTPUT_VARIABLE title OUTPUT_STRIP_TRAILING_WHITESPACE
+                    COMMAND_ERROR_IS_FATAL ANY)
+    set(dir "${CMAKE_BINARY_DIR}/builds/${family}/${title}")
+    set(args -S "${CMAKE_SOURCE_DIR}/${source}" -B "${dir}" -G "${CMAKE_GENERATOR}")
+    if(CMAKE_GENERATOR_PLATFORM)
+        list(APPEND args -A "${CMAKE_GENERATOR_PLATFORM}")
+    endif()
+    if(CMAKE_GENERATOR_TOOLSET)
+        list(APPEND args -T "${CMAKE_GENERATOR_TOOLSET}")
+    endif()
+    foreach(key IN ITEMS CMAKE_C_COMPILER CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE
+            CMAKE_OSX_ARCHITECTURES CMAKE_PREFIX_PATH PS3RECOMP_VULKAN_INCLUDE_DIR)
+        if(DEFINED ${key})
+            string(REPLACE ";" "\\;" value "${${key}}")
+            list(APPEND args "-D${key}=${value}")
+        endif()
+    endforeach()
+    if(NOT CMAKE_CONFIGURATION_TYPES)
+        if(NOT CMAKE_BUILD_TYPE)
+            set(CMAKE_BUILD_TYPE Release)
+        endif()
+        list(APPEND args "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
+    endif()
+    list(APPEND args "-DPS3RECOMP_DIR=${CMAKE_SOURCE_DIR}/ps3recomp" ${ARGN})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${check}" "${input}/${manifest}" "${CMAKE_SOURCE_DIR}/launcher/game_profiles.py"
+        "${CMAKE_SOURCE_DIR}/launcher/paths.py")
+    add_custom_target(${family}-configure
+        COMMAND ${verify} "${title}"
+        COMMAND "${CMAKE_COMMAND}" ${args}
+        USES_TERMINAL VERBATIM)
+    set(config)
+    if(CMAKE_CONFIGURATION_TYPES)
+        set(config --config "$<CONFIG>")
+    endif()
+    add_custom_target(${family}
+        COMMAND "${CMAKE_COMMAND}" --build "${dir}" ${config} --target "${executable}"
+        DEPENDS ${family}-configure USES_TERMINAL VERBATIM)
+    if(NOT TARGET ${game})
+        add_custom_target(${game})
+    endif()
+    add_dependencies(${game} ${family})
+    message(STATUS "${family} (${title}) -> ${dir}")
+endfunction()

@@ -1,6 +1,6 @@
 // The TV binaries contain the Quiz World edge codec at different LS addresses.
 // Keep QW's byte-for-byte codec checks, including the two-triangle tables.
-#include "native_geometry_job_input.h"
+#include "framework/geometry/native_geometry_job_input.h"
 #include <atomic>
 
 static unsigned tv_table(unsigned a, int image) {
@@ -21,10 +21,8 @@ static unsigned tv_table(unsigned a, int image) {
     return image == 34 ? b : b - 0x380;
 }
 
-#define geometry_table_lsa(a) tv_table(a, c.image_id)
 #define BUZZ_GEOMETRY_INDEX_CACHE 1
-#include "native_geometry_host_index_job.h"
-#undef geometry_table_lsa
+#include "framework/geometry/native_geometry_host_index_job.h"
 
 static int decode(spu_context* ctx, buzz::GeometryHostIndexData& mesh, bool publish) {
     using namespace buzz;
@@ -62,7 +60,7 @@ static int decode(spu_context* ctx, buzz::GeometryHostIndexData& mesh, bool publ
     if (span > e.io_bytes || span > config-src || e.index_flavor()!=3) return 0;
     e.input[GeometryJobEntry::indices] = {src,size};
 
-    if (!decode_geometry_host_indices(*ctx,e,mesh) || mesh.maximum_index >= e.vertices)
+    if (!decode_geometry_host_indices<tv_table>(*ctx,e,mesh) || mesh.maximum_index >= e.vertices)
         return 0;
     if (!publish) return 3;
     for (unsigned i=0; i<mesh.triangles; ++i) for (unsigned j=0; j<3; ++j) {
@@ -90,10 +88,10 @@ extern "C" int tv_host_indices(spu_context* ctx) {
 }
 
 #include "spu_helpers.h"
-#include "native_stagef_avx2.h"
+#include "framework/geometry/native_stagef_avx2.h"
 #define BUZZ_GEOMETRY_CULL_COMPACT 1
 #define BUZZ_GEOMETRY_SCALAR_GATHER 1
-#include "native_geometry_host_cull_job.h"
+#include "framework/geometry/native_geometry_host_cull_job.h"
 
 extern "C" int tv_locals;
 namespace {

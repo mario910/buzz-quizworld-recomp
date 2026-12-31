@@ -1,0 +1,42 @@
+include_guard(GLOBAL)
+
+function(buzz_job_return_require_unique text_variable fragment_variable)
+    string(FIND "${${text_variable}}" "${${fragment_variable}}" fragment_at)
+    if(fragment_at LESS 0)
+        message(FATAL_ERROR "SPU job return adapter does not match pinned SDK: ${fragment_variable}")
+    endif()
+    math(EXPR fragment_after "${fragment_at}+1")
+    string(SUBSTRING "${${text_variable}}" ${fragment_after} -1 fragment_remainder)
+    string(FIND "${fragment_remainder}" "${${fragment_variable}}" fragment_duplicate)
+    if(NOT fragment_duplicate LESS 0)
+        message(FATAL_ERROR "SPU job return adapter has an ambiguous SDK anchor: ${fragment_variable}")
+    endif()
+endfunction()
+
+# Mark only dispatches made by the SDK driver drain. Title adapters
+# independently decide which image returns may use the native exit.
+function(buzz_spu_driver_drain output)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${PS3RECOMP_DIR}/runtime/spu/spu_context.h")
+    file(READ "${PS3RECOMP_DIR}/runtime/spu/spu_context.h" job_return_context)
+    set(job_return_drain_anchor "#define SPU_DRAIN(ctx)")
+    buzz_job_return_require_unique(job_return_context job_return_drain_anchor)
+    string(FIND "${job_return_context}" "#define SPU_DRAIN(ctx)" job_return_macro_at)
+    if(job_return_macro_at LESS 0)
+        message(FATAL_ERROR "SPU job return adapter cannot find driver drain")
+    endif()
+    string(SUBSTRING "${job_return_context}" ${job_return_macro_at} -1 job_return_macro_tail)
+    string(FIND "${job_return_macro_tail}" "} while (0)" job_return_macro_end)
+    if(job_return_macro_end LESS 0)
+        message(FATAL_ERROR "SPU job return adapter cannot find drain boundary")
+    endif()
+    math(EXPR job_return_macro_size "${job_return_macro_end}+11")
+    string(SUBSTRING "${job_return_macro_tail}" 0 ${job_return_macro_size} job_return_macro)
+    set(job_return_call "_tf(ctx);")
+    buzz_job_return_require_unique(job_return_macro job_return_call)
+    set(job_return_dispatch_hook [=[buzz_spu_mark_dispatch((ctx),_tf);                  \
+            _tf(ctx);                                           \
+            buzz_spu_clear_dispatch((ctx));]=])
+    string(REPLACE "_tf(ctx);" "${job_return_dispatch_hook}" job_return_macro "${job_return_macro}")
+    set(${output} "${job_return_macro}" PARENT_SCOPE)
+endfunction()

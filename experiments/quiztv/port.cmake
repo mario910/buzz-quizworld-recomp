@@ -1,4 +1,7 @@
 # Loaded by the pinned SDK template through PORT_EXTENSIONS.
+if(QUIZTV_NAMED_BINARY)
+    set_target_properties(${PORT_TARGET} PROPERTIES OUTPUT_NAME BuzzQuizTVRecomp)
+endif()
 option(QUIZTV_AVX2 "Compile lifted SPU code for an AVX2-capable host" OFF)
 if(QUIZTV_AVX2)
     if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang" OR NOT SPU_LIFTED)
