@@ -10,7 +10,7 @@ retains the original MyGameRecomp name.
 
 ## Reproduce locally on Windows x64
 
-Use an x64 Visual Studio developer shell with Ninja, CMake, Qt 6, Python and
+Use an x64 Visual Studio developer shell with Ninja, CMake, Qt 6 and
 clang-cl on PATH. Initialize the pinned submodules. Keep all output, disc data
 and firmware outside the checkout. Use a disposable extracted disc root
 containing PS3_GAME, since the VFS also creates game/ under this directory.
@@ -23,15 +23,14 @@ $prep = "$scratch/preparation"
 $gen = "$scratch/generated"
 $game = "$scratch/game"
 cmake -S preparation -B $prep -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUZZ_PREPARE_CLI_ONLY=ON
-cmake --build $prep --target QuizTvProbe BuzzPrepare
-& "$prep/QuizTvProbe.exe" $elf $gen
-& "$prep/BuzzPrepare.exe" --lift-multistream $elf --title-id BCES00305 --firmware $flash --out "$gen/analysis/audio"
+cmake --build $prep --target BuzzPrepare
+& "$prep/BuzzPrepare.exe" --generate-game $elf --title-id BCES00305 --firmware $flash --port-sources port --out $gen
 $ext = (Resolve-Path games/quiztv/port.cmake).Path.Replace('\','/')
 $avx = if ([System.Runtime.Intrinsics.X86.Avx2]::IsSupported -and [System.Runtime.Intrinsics.X86.Fma]::IsSupported) { 'ON' } else { 'OFF' }
 cmake -S ps3recomp/templates/project -B $game -G Ninja -DCMAKE_BUILD_TYPE=Release `
     -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
     "-DRECOMP_DIR=$gen/port/recompiled" "-DSPU_DIR=$gen/port/spu" `
-    "-DPORT_EXTENSIONS=$ext" "-DQUIZTV_AVX2=$avx" "-DQUIZTV_NATIVE=$avx" -DQUIZTV_AUDIO=ON
+    "-DPORT_PREPARATION_EXECUTABLE=$prep/BuzzPrepare.exe" "-DPORT_EXTENSIONS=$ext" "-DQUIZTV_AVX2=$avx" "-DQUIZTV_NATIVE=$avx" -DQUIZTV_AUDIO=ON
 cmake --build $game
 & ./games/quiztv/smoke.ps1 -Runner "$game/MyGameRecomp.exe" -Elf $elf `
     -TestDisc $disc -DevFlash $flash -RunDirectory "$scratch/run1" -Seconds 90 -Capture `
@@ -169,7 +168,7 @@ and operations to the VP/FP draws. It uses the front-face state for both faces.
 The Vulkan engine reads the RSX registers directly. Check the right edge of
 the apartment, including the wall and TV stand, for an extra reflected face.
 
-The AVX2 build requires Python 3. The generator promotes registers in closed
+BuzzPrepare generates the AVX2 sources. The generator promotes registers in closed
 regions of each lifted job and pairs independent arithmetic operations using
 the Quiz World eight-lane helpers. A branch, a label or a register dependency
 prevents moving the second operation across it. Channel operations, calls and
@@ -437,7 +436,7 @@ Two idle Run requests were coalesced in the enabled run.
 ### Indirect SPU dispatch and Sofdec conversion
 
 Regenerate raw jobs with the updated preparation binaries. Reconfiguring
-CMake alone does not update a previous lift. A fresh QuizTvProbe invocation
+CMake alone does not update a previous lift. A fresh BuzzPrepare generation
 as above regenerates all sources. To update just the raw SPU sources in
 an existing BCES00305 probe tree, run this before reconfiguring the game.
 

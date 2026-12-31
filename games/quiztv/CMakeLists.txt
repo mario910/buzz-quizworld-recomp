@@ -5,7 +5,8 @@ buzz_versions(quiztv versions)
 foreach(version IN LISTS versions)
     buzz_register_game(GAME quiztv VERSION "${version}"
         SOURCE ps3recomp/templates/project EXECUTABLE MyGameRecomp
-        OPTIONS
+        OPTIONS -DQUIZTV_NAMED_BINARY=ON
+        "-DCMAKE_PROJECT_MyGameRecomp_INCLUDE=${CMAKE_CURRENT_LIST_DIR}/prepare_hle.cmake"
         "-DRECOMP_DIR:PATH=@INPUT@/port/recompiled"
         "-DSPU_DIR:PATH=@INPUT@/port/spu"
         "-DPORT_EXTENSIONS=${CMAKE_CURRENT_LIST_DIR}/port.cmake"

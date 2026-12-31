@@ -1,5 +1,6 @@
 """Profile admission and separate CMake child builds, without game data."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ from games.catalog import compare, discover, identify, profiles
 from games.spu import registrations
 from launcher.game_profiles import EU100, US100, UPDATE102, PROFILES, QUIZ_WORLD
 
+PREP = os.environ.get("PORT_PREPARATION_EXECUTABLE") or shutil.which("BuzzPrepare")
 TV = "83c333d44a36f2c6fc7b3f3dcf56df2ce7899b39ea5b89170205e831f441bab9"
 
 
@@ -27,6 +29,21 @@ def write_world(root, profile, **changes):
 
 
 class GameTargets(unittest.TestCase):
+    @unittest.skipUnless(PREP, "BuzzPrepare unavailable")
+    def test_native_catalog(self):
+        def catalog(*args):
+            return subprocess.check_output([PREP, "--catalog", *args])
+
+        source = (ROOT / "config/game-profiles.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(catalog("list")), json.loads(source))
+        report = json.loads(catalog("compare", "quizworld-eu100", "quizworld-us100"))
+        self.assertEqual(len(report["matching_fingerprints"]), 24)
+        self.assertFalse(report["same_media_bindings"])
+        self.assertEqual(set(catalog("versions", "quizworld").decode().strip().split(";")),
+                         {"eu100", "us100", "102-verified"})
+        with self.assertRaises(subprocess.CalledProcessError):
+            catalog("versions", "unknown")
+
     def test_executables_are_shared_across_editions(self):
         self.assertEqual(set(versions("quizworld")), {"eu100", "us100", "102-verified"})
         self.assertEqual(len(PROFILES), 12)
@@ -139,13 +156,14 @@ class GameTargets(unittest.TestCase):
                         capture_output=True, text=True)
                     self.assertEqual(result.returncode == 0, valid, result.stderr)
 
-    @unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"), "requires CMake and Ninja")
+    @unittest.skipUnless(PREP and shutil.which("cmake") and shutil.which("ninja"), "requires BuzzPrepare, CMake and Ninja")
     def test_library_requires_explicit_selection_for_shared_elf(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write_world(root / "first", PROFILES[0])
             write_world(root / "second", PROFILES[1])
             args = ["cmake", "-S", str(ROOT), "-B", str(root/"out"), "-G", "Ninja",
+                    f"-DPORT_PREPARATION_EXECUTABLE={PREP}",
                     f"-DBUZZ_LIBRARY_DIR={root}"]
             result = subprocess.run(args, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
@@ -153,12 +171,13 @@ class GameTargets(unittest.TestCase):
             subprocess.run(args + [f"-DBUZZ_QUIZWORLD_102_VERIFIED_DIR={root/'second'}"],
                            capture_output=True, check=True)
 
-    @unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"), "requires CMake and Ninja")
+    @unittest.skipUnless(PREP and shutil.which("cmake") and shutil.which("ninja"), "requires BuzzPrepare, CMake and Ninja")
     def test_targets_and_reconfiguration(self):
         with tempfile.TemporaryDirectory(prefix="buzz builds ") as tmp:
             root = Path(tmp)
             build = root / "build"
-            args = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja"]
+            args = ["cmake", "-S", str(ROOT), "-B", str(build), "-G", "Ninja",
+                    f"-DPORT_PREPARATION_EXECUTABLE={PREP}"]
             families = {p.adapter_family: p for p in PROFILES}
             for family, profile in families.items():
                 write_world(root / family, profile)
@@ -176,6 +195,8 @@ class GameTargets(unittest.TestCase):
             self.assertIn("port/recompiled", commands)
             self.assertNotIn("@INPUT@", commands)
             self.assertNotIn("BUZZ_RPCN", commands)
+            self.assertIn("--catalog verify", commands)
+            self.assertIn("CMAKE_DISABLE_FIND_PACKAGE_Python3=ON", commands)
             write_world(root/"quizworld-us100", families["quizworld-eu100"])
             result = subprocess.run(args, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)

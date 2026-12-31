@@ -1,5 +1,7 @@
 """Immutable game metadata shared by the desktop launcher and developer builds."""
 from dataclasses import dataclass
+import json
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -64,3 +66,35 @@ class Game:
         if not title_id or len(matches) != 1:
             raise ValueError(f"Unsupported or ambiguous executable for {title_id}: SHA-256 {digest}")
         return matches[0]
+
+# Legacy Python consumers share the same data embedded in BuzzPrepare.
+CATALOG = json.loads((Path(__file__).resolve().parents[1] / "config/game-profiles.json").read_text(encoding="utf-8"))
+if CATALOG["schema"] != 1:
+    raise ValueError("Unsupported game profile catalog")
+
+
+def _load():
+    sets = {key: tuple(SpuProgram(**p) for p in programs)
+            for key, programs in CATALOG["spu_sets"].items()}
+    executables = {}
+    for family, spec in CATALOG["executables"].items():
+        fields = spec.copy()
+        fields.pop("bindings")
+        media = fields.pop("media").copy()
+        media["video_push_returns"] = tuple(media["video_push_returns"])
+        for key in ("formats", "optimizations", "build_switches"):
+            fields[key] = tuple(fields[key])
+        fields["runtime_defaults"] = tuple(map(tuple, fields["runtime_defaults"]))
+        programs = sets[fields.pop("spu_set")]
+        executables[family] = ExecutableProfile(adapter_family=family, media=MediaBindings(**media),
+                                                spu=programs, **fields)
+    games = {}
+    for spec in CATALOG["games"]:
+        editions = tuple(Edition(e["title"], tuple(e["regions"]),
+                                 tuple(executables[key] for key in e["profiles"]),
+                                 tuple(e["update_languages"])) for e in spec["editions"])
+        games[spec["game"]] = Game(spec["game"], spec["name"], editions)
+    return games, executables
+
+
+GAMES, EXECUTABLES = _load()

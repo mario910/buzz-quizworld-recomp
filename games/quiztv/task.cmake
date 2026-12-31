@@ -3,10 +3,9 @@
 function(tv_task)
     set(dir "${SPU_DIR}/spu_0007_at_006B3D00")
     set(source "${dir}/spu_recomp.c")
-    set(generator "${CMAKE_CURRENT_LIST_DIR}/task.py")
     set(output "${CMAKE_BINARY_DIR}/quiztv_task.c")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}" "${generator}")
-    execute_process(COMMAND "${Python3_EXECUTABLE}" -B "${generator}" "${source}" "${output}"
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+    execute_process(COMMAND "${PORT_PREPARATION_EXECUTABLE}" --quiztv-codegen task "${source}" "${output}"
                     COMMAND_ERROR_IS_FATAL ANY)
     set_source_files_properties("${source}" PROPERTIES HEADER_FILE_ONLY TRUE)
     foreach(prop IN ITEMS COMPILE_OPTIONS COMPILE_DEFINITIONS INCLUDE_DIRECTORIES)

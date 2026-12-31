@@ -9,6 +9,7 @@
 #include <QFile>
 #include "elf.h"
 #include "hle_nids.h"
+#include "game_catalog.h"
 #include "import.h"
 #include "ppu_decode.h"
 #include "ppu_functions.h"
@@ -96,9 +97,29 @@ int main(int argc, char **argv) {
     QCoreApplication::setApplicationName("BuzzPrepare");
     QCoreApplication::setApplicationVersion(BUZZ_PREPARE_VERSION);
     QCoreApplication app(argc, argv);
+#ifndef Q_OS_ANDROID
+    if (app.arguments().value(1) == "--quiztv-codegen" || app.arguments().value(1) == "--catalog") {
+        try {
+            if (app.arguments()[1] == "--catalog") {
+                const auto output = prepare::catalogCommand(app.arguments().mid(2));
+                std::fwrite(output.constData(), 1, size_t(output.size()), stdout);
+                std::fputc('\n', stdout);
+            } else prepare::quizTvCodegen(app.arguments().mid(2));
+            return 0;
+        } catch (const std::exception &error) {
+            fprintf(stderr, "%s\n", error.what());
+            return 1;
+        }
+    }
+#endif
     QCommandLineParser parser;
     parser.setApplicationDescription(
         "Native preparation commands. Start without arguments to open the wizard.");
+#ifndef Q_OS_ANDROID
+    parser.setApplicationDescription(parser.applicationDescription() +
+        "\nUse --catalog list | versions GAME | identify ELF [TITLE] | compare FAMILY FAMILY | "
+        "scan LIBRARY [PROJECT] for the embedded game profiles.");
+#endif
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOptions(
@@ -376,9 +397,12 @@ int main(int argc, char **argv) {
             result = prepare::prepareAndroidGame(inputs, QFileInfo(parser.value("port-sources")).absoluteFilePath(),
                                                  root, log, cancel);
         } else if (parser.isSet("generate-game")) {
-            prepare::require(!out.isEmpty() && parser.isSet("firmware") && parser.isSet("port-sources"),
+            prepare::require(!out.isEmpty() && !parser.value("firmware").isEmpty() && !parser.value("port-sources").isEmpty(),
                              "Select --firmware, --port-sources, and a new --out directory.");
-            result["generation"] = prepare::generateGameSources(prepare::readFile(parser.value("generate-game")),
+            if (parser.value("title-id") == "BCES00305") {
+                result["generation"] = prepare::generateQuizTv(parser.value("generate-game"), out,
+                    parser.value("port-sources"), parser.value("firmware"), cancel);
+            } else result["generation"] = prepare::generateGameSources(prepare::readFile(parser.value("generate-game")),
                 parser.value("title-id"), parser.value("firmware"), parser.value("port-sources"), out, log, cancel);
             result["path"] = QFileInfo(out).absoluteFilePath();
         } else if (parser.isSet("optimize-game")) {
@@ -393,6 +417,10 @@ int main(int argc, char **argv) {
                 const auto optimization = prepare::optimizeGame(generated, port, log, cancel);
                 result["cmake_options"] = QJsonArray::fromStringList(optimization.cmakeOptions);
                 result["manifest"] = optimization.manifest;
+                if (!out.isEmpty()) {
+                    result["ok"] = true;
+                    prepare::atomicWrite(QFileInfo(out).absolutePath(), out, QJsonDocument(result).toJson(), cancel);
+                }
             }
         } else if (parser.isSet("generate-hle-nids")) {
             prepare::require(!out.isEmpty(), "Select an HLE table output file.");

@@ -1,0 +1,719 @@
+{
+  "games": [
+    {
+      "game": "quiztv",
+      "name": "Buzz! Quiz TV",
+      "editions": [
+        {
+          "title": "BCES00305",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [],
+          "profiles": [
+            "quiztv-100"
+          ]
+        }
+      ],
+      "manifest": "probe.json",
+      "images": "images"
+    },
+    {
+      "game": "quizworld",
+      "name": "Buzz! Quiz World",
+      "editions": [
+        {
+          "title": "BCES00647",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [
+            "CRO",
+            "CZE",
+            "GRC",
+            "POL",
+            "RUS"
+          ],
+          "profiles": [
+            "quizworld-eu100",
+            "quizworld-102-verified"
+          ]
+        },
+        {
+          "title": "BCES00644",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [
+            "DEU",
+            "FRA",
+            "INE",
+            "ITA",
+            "NLD"
+          ],
+          "profiles": [
+            "quizworld-eu100",
+            "quizworld-102-verified"
+          ]
+        },
+        {
+          "title": "BCES00645",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [
+            "ESP",
+            "INE",
+            "PRT"
+          ],
+          "profiles": [
+            "quizworld-eu100",
+            "quizworld-102-verified"
+          ]
+        },
+        {
+          "title": "BCES00440",
+          "regions": [
+            "EU",
+            "AU"
+          ],
+          "update_languages": [
+            "AUS",
+            "GBR",
+            "INE"
+          ],
+          "profiles": [
+            "quizworld-eu100",
+            "quizworld-102-verified"
+          ]
+        },
+        {
+          "title": "BCES00646",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [
+            "DNK",
+            "FIN",
+            "INE",
+            "NOR",
+            "SWE"
+          ],
+          "profiles": [
+            "quizworld-eu100",
+            "quizworld-102-verified"
+          ]
+        },
+        {
+          "title": "BCUS98209",
+          "regions": [
+            "US"
+          ],
+          "update_languages": [
+            "USA"
+          ],
+          "profiles": [
+            "quizworld-us100",
+            "quizworld-102-verified"
+          ]
+        }
+      ],
+      "manifest": "analysis/game-generation.json",
+      "images": "analysis/spu-images"
+    }
+  ],
+  "executables": {
+    "quiztv-100": {
+      "version": "1.00",
+      "elf_sha256": "83c333d44a36f2c6fc7b3f3dcf56df2ce7899b39ea5b89170205e831f441bab9",
+      "media": {
+        "inflate_return": 4959788,
+        "video_push_returns": [
+          4464028,
+          4464900
+        ],
+        "video_init_return": 4465752,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "formats": [
+        "PAK",
+        "EDGE",
+        "Sofdec",
+        "MultiStream"
+      ],
+      "optimizations": [
+        "geometry",
+        "animation",
+        "video",
+        "audio"
+      ],
+      "note": "Developer probe for the Polish Special Edition. Launcher installation is not supported.",
+      "buildable": true,
+      "build_switches": [],
+      "native_spu_float": false,
+      "runtime_defaults": [],
+      "native_job_profile": "",
+      "common_vulkan_defaults": false,
+      "spu_set": "quiztv-100",
+      "bindings": "games/quiztv"
+    },
+    "quizworld-eu100": {
+      "version": "1.00",
+      "elf_sha256": "6b07344c81a669174586ea637634f3b522eb91a7824e9e88623581b88d0405a8",
+      "media": {
+        "inflate_return": 3363888,
+        "video_push_returns": [
+          4864564,
+          4865436
+        ],
+        "video_init_return": 4866288,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "formats": [
+        "PAK",
+        "SDAT",
+        "EDGE",
+        "Sofdec",
+        "MultiStream"
+      ],
+      "optimizations": [
+        "geometry",
+        "animation",
+        "video",
+        "audio",
+        "completion"
+      ],
+      "note": "EU 1.00 experimental profile. Menus and native job replay tested on Polish assets; other language assets and full gameplay still need validation.",
+      "buildable": true,
+      "build_switches": [
+        "NativeCompletion",
+        "NativeImage40",
+        "NativeImage39",
+        "NativeImage36",
+        "ResultGuardFP",
+        "StageF",
+        "NativeImage7",
+        "MStreamModules"
+      ],
+      "native_spu_float": true,
+      "runtime_defaults": [
+        [
+          "BUZZ_NATIVE_COMPLETION",
+          "2"
+        ]
+      ],
+      "native_job_profile": "eu100-vulkan-native-v1",
+      "common_vulkan_defaults": false,
+      "spu_set": "quizworld-disc",
+      "bindings": "analysis/host-disc100/port"
+    },
+    "quizworld-102-verified": {
+      "version": "1.02",
+      "elf_sha256": "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241",
+      "media": {
+        "inflate_return": 3355456,
+        "video_push_returns": [
+          4785876,
+          4786736
+        ],
+        "video_init_return": 4787588,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "formats": [
+        "PAK",
+        "SDAT",
+        "EDGE",
+        "Sofdec",
+        "MultiStream"
+      ],
+      "optimizations": [
+        "geometry",
+        "animation",
+        "video",
+        "audio",
+        "completion"
+      ],
+      "note": "Verified generation/native-adapter profile; see README for gameplay limitations.",
+      "buildable": true,
+      "build_switches": [
+        "NativeCompletion",
+        "NativeImage40",
+        "NativeImage39",
+        "NativeImage36",
+        "ResultGuardFP",
+        "StageF",
+        "NativeImage7",
+        "MStreamModules"
+      ],
+      "native_spu_float": true,
+      "runtime_defaults": [],
+      "native_job_profile": "",
+      "common_vulkan_defaults": true,
+      "spu_set": "quizworld-102-verified",
+      "bindings": "port"
+    },
+    "quizworld-us100": {
+      "version": "1.00",
+      "elf_sha256": "fb78b9e6d30ba5eaa76b7e31bc3afa838736dcb5cde40fc602a628f2305ebb5d",
+      "media": {
+        "inflate_return": 3362904,
+        "video_push_returns": [
+          4863580,
+          4864452
+        ],
+        "video_init_return": 4865304,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "formats": [
+        "PAK",
+        "SDAT",
+        "EDGE",
+        "Sofdec",
+        "MultiStream"
+      ],
+      "optimizations": [
+        "geometry",
+        "animation",
+        "video",
+        "audio",
+        "completion"
+      ],
+      "note": "US original-disc profile: menus, fresh profiles and standard two-player questions/scoring tested. See README for remaining limitations.",
+      "buildable": true,
+      "build_switches": [
+        "NativeCompletion",
+        "NativeImage40",
+        "NativeImage39",
+        "NativeImage36",
+        "ResultGuardFP",
+        "StageF",
+        "NativeImage7",
+        "MStreamModules"
+      ],
+      "native_spu_float": true,
+      "runtime_defaults": [
+        [
+          "BUZZ_NATIVE_COMPLETION",
+          "2"
+        ]
+      ],
+      "native_job_profile": "us100-vulkan-native-v1",
+      "common_vulkan_defaults": false,
+      "spu_set": "quizworld-disc",
+      "bindings": "analysis/host-disc100/port"
+    }
+  },
+  "schema": 1,
+  "spu_sets": {
+    "quiztv-100": [
+      {
+        "image": 1,
+        "name": "spu_0000_at_00606080",
+        "kind": "elf",
+        "sha256": "c38f4e0fa526b9ebd6aa8be50c8533df3a6de795752538e87375c0936912d6ce"
+      },
+      {
+        "image": 2,
+        "name": "spu_0001_at_0060B880",
+        "kind": "elf",
+        "sha256": "974134e1b2cb35b86318063def03dcac3ccfb364f87e6965af89f8a5946a87a6"
+      },
+      {
+        "image": 3,
+        "name": "spu_0002_at_00619D00",
+        "kind": "elf",
+        "sha256": "1c5cf86c5a16aa81d8c8d87c3186eb53e3f28ca45f739596ea64fd3114e02a83"
+      },
+      {
+        "image": 4,
+        "name": "spu_0003_at_006A5B00",
+        "kind": "elf",
+        "sha256": "b80b15ab1d877e1b905ac1324e390a3631798802182eeb9d6009e1f563b7c77b"
+      },
+      {
+        "image": 5,
+        "name": "spu_0004_at_006A6980",
+        "kind": "elf",
+        "sha256": "0cd9b8b1e2dc9a17c8f6ef022dcdd92de648d020c3c51e5d5d8ce99ee6853dce"
+      },
+      {
+        "image": 6,
+        "name": "spu_0005_at_006A8C80",
+        "kind": "elf",
+        "sha256": "a4a062090f8d0a7df53a488dcf4f6d6621172f9f6730fe03349f4f7aa6afcacc"
+      },
+      {
+        "image": 7,
+        "name": "spu_0006_at_006A9280",
+        "kind": "elf",
+        "sha256": "dd7128d16f238e4898fc41e14e4112e51ad2800ccc284a857ed0b9f5558ff5d3"
+      },
+      {
+        "image": 8,
+        "name": "spu_0007_at_006B3D00",
+        "kind": "elf",
+        "sha256": "e37b947464b823e070bf5c51a672c5d192387bf727740e6b1abf3084dfe41e96"
+      },
+      {
+        "image": 32,
+        "name": "tv_job_32",
+        "kind": "registrations",
+        "sha256": "442e87d210d544ce24c7f46c8d670bfcdf2c31fda220eae437836f165c2b2401"
+      },
+      {
+        "image": 33,
+        "name": "tv_job_33",
+        "kind": "registrations",
+        "sha256": "51d0f6495316fd8324efd37755caac2ac51cada8b8efb145322fefd45eba9da6"
+      },
+      {
+        "image": 34,
+        "name": "tv_job_34",
+        "kind": "registrations",
+        "sha256": "0eab4027ff7b316747f6692b42d7f118dc5a14c416ae145613f58b77b62d8789"
+      },
+      {
+        "image": 35,
+        "name": "tv_job_35",
+        "kind": "registrations",
+        "sha256": "bf41e1fc3a3bb0f953763a249827a8fadd8ff03426b5ce6eca28bba2ca71387d"
+      },
+      {
+        "image": 36,
+        "name": "tv_job_36",
+        "kind": "registrations",
+        "sha256": "012db1003c865a5d4a5271888396511e2491e7256ecef9808c32630f92dcf102"
+      },
+      {
+        "image": 37,
+        "name": "tv_job_37",
+        "kind": "registrations",
+        "sha256": "bb03956988e0665d0e19855f47e0e69137b0378010ee58c52d441bbe367d71ab"
+      },
+      {
+        "image": 38,
+        "name": "tv_signal",
+        "kind": "registrations",
+        "sha256": "523b8a20a0a82e4ff492f3f89d6b1de8c8e0715a8c68eab19babb2885acabe7d"
+      },
+      {
+        "image": 39,
+        "name": "tv_job_39",
+        "kind": "registrations",
+        "sha256": "e41ff1b329c5a2ddbf7584619189c3431c90d5050337c0daeea5757085075a2b"
+      },
+      {
+        "image": 40,
+        "name": "tv_job_40",
+        "kind": "registrations",
+        "sha256": "301f9122f83b6e4b15c184e89ea59780ff255562f2695cc00ec2077730e2f8b2"
+      },
+      {
+        "image": 41,
+        "name": "tv_job_41",
+        "kind": "registrations",
+        "sha256": "c27b1dc884a819de66275e4d39f2e68cc43cfdf8d79889341939f4d938bf396d"
+      },
+      {
+        "image": 42,
+        "name": "tv_job_42",
+        "kind": "registrations",
+        "sha256": "b585f3d2e752123b314f129c8eea10f0fed09293f095160324d110640c655653"
+      },
+      {
+        "image": 43,
+        "name": "tv_job_43",
+        "kind": "registrations",
+        "sha256": "fbf325b32b92b423e56c12c88d9ac93c76f7413668cea6a4e705676a912ab521"
+      },
+      {
+        "image": 44,
+        "name": "tv_job_44",
+        "kind": "registrations",
+        "sha256": "d12823c262396b9d5f21fdff44a66a1d1b811614cdcad5e2afabf15c010a02cf"
+      }
+    ],
+    "quizworld-disc": [
+      {
+        "image": 1,
+        "name": "spu_0000_at_00717B80",
+        "kind": "elf",
+        "sha256": "1293590f024afd1f25c4fbf2984ccdac9086253d1c26bfd56e4a35de77642c75"
+      },
+      {
+        "image": 2,
+        "name": "spu_0001_at_0071D300",
+        "kind": "elf",
+        "sha256": "58aeb9e122f05a90b12169f01317543e440c3ebdc231d227b8c8724fa1f0bf43"
+      },
+      {
+        "image": 3,
+        "name": "spu_0002_at_0072D980",
+        "kind": "elf",
+        "sha256": "602845be51ad13fdc6c3afb921b61c07a0c9b0ce6811525a6eaa30d6abf2c9e1"
+      },
+      {
+        "image": 4,
+        "name": "spu_0003_at_00737100",
+        "kind": "elf",
+        "sha256": "f049c47e203fa94a855d3c3446546167ddd1d7364b9caef0fe08e41d4bc8b012"
+      },
+      {
+        "image": 5,
+        "name": "spu_0004_at_00737F80",
+        "kind": "elf",
+        "sha256": "dfef313c710665f8c64b12bfe9ad688af4baa6cf29f80990a939d746643e8eb5"
+      },
+      {
+        "image": 6,
+        "name": "spu_0005_at_0073A180",
+        "kind": "elf",
+        "sha256": "def638dc7109a070dd750cde834075aecb1f7444076bd34880018dddbf00408d"
+      },
+      {
+        "image": 7,
+        "name": "spu_0006_at_007FF780",
+        "kind": "elf",
+        "sha256": "97ed747bc902ed1023695d6d0a765bbf67a983977747d34d52f908dad4be2b5e"
+      },
+      {
+        "image": 8,
+        "name": "spu_0007_at_0080A080",
+        "kind": "elf",
+        "sha256": "4923f234865f8a7d2bedede1b6f968cf18f0f4809127d9662d97ab8d1df4edfd"
+      },
+      {
+        "image": 32,
+        "name": "buzz_signal",
+        "kind": "registrations",
+        "sha256": "e6afd0a4afeb73df40f908a9bae814115d12e36fbc6d19b36872fd6759a0bfce"
+      },
+      {
+        "image": 33,
+        "name": "buzz_job_2b4b",
+        "kind": "registrations",
+        "sha256": "2ce9b6d06f2f914e32b2fa19f66216a90105b40e49f5bae780c801fdf6258a2f"
+      },
+      {
+        "image": 34,
+        "name": "buzz_job_6874",
+        "kind": "registrations",
+        "sha256": "f833e2eb80dc8849437078ee97ded6f6681023612763328ad3e66178315c61ee"
+      },
+      {
+        "image": 35,
+        "name": "buzz_job_d2c1",
+        "kind": "registrations",
+        "sha256": "3f1195536436861c2db34fa5479346e3e2486f85d2182b88e20cbb275bd731e1"
+      },
+      {
+        "image": 36,
+        "name": "buzz_job_14b4",
+        "kind": "registrations",
+        "sha256": "4ea008e99f84c4ec4b3b94e15cb64b4f328ce1f7fc1eef435ab85ed1e6604374"
+      },
+      {
+        "image": 37,
+        "name": "buzz_job_40b5",
+        "kind": "registrations",
+        "sha256": "e580a5ca2e84c8b388eb59c53679c5dc181e87b588820891a996d8efb666e677"
+      },
+      {
+        "image": 38,
+        "name": "buzz_job_39d9",
+        "kind": "registrations",
+        "sha256": "1cd0554d9e36495424aab431216d277e35e9e601315f5980f2498ef56588f6ab"
+      },
+      {
+        "image": 39,
+        "name": "buzz_job_c0bc",
+        "kind": "registrations",
+        "sha256": "1b28a32978f076ab0eb82d98cb4d814123cc28b2ab8e07e0b9b75a8b65a5ce10"
+      },
+      {
+        "image": 40,
+        "name": "buzz_job_abe1",
+        "kind": "registrations",
+        "sha256": "74ed289627b667ecc90d4181b389dd30d1caf67f0822fef9085358dba2ca771f"
+      },
+      {
+        "image": 41,
+        "name": "buzz_job_6eba",
+        "kind": "registrations",
+        "sha256": "d244acefa9a30a93e3b886d224f749f2ea42e85ddf84626a6473847cc711ad98"
+      },
+      {
+        "image": 42,
+        "name": "buzz_job_b3ae",
+        "kind": "registrations",
+        "sha256": "8151fb7dfc13a692041141ac9bd57a66f978d7e91b055ed27f007602fcc4dda2"
+      },
+      {
+        "image": 43,
+        "name": "buzz_job_19d0",
+        "kind": "registrations",
+        "sha256": "3e694c75581d557c768d631bc88c3d9292bda6dc5d70bbd7e0720edd7d8935c1"
+      },
+      {
+        "image": 44,
+        "name": "buzz_job_d690",
+        "kind": "registrations",
+        "sha256": "cb67cc5b11b453aee940bcec2d12bb60354cb1511f59e97595ca8138a97f53d2"
+      },
+      {
+        "image": 45,
+        "name": "disc_job_007d0980",
+        "kind": "registrations",
+        "sha256": "96b7f649b172a5bdb8abd61e35cbcb9bfa7695c72af3f8edabf1f8515d21f153"
+      },
+      {
+        "image": 46,
+        "name": "disc_job_007f2a00",
+        "kind": "registrations",
+        "sha256": "7130dae5beccb6f5fd2b973cef5387bc804ea2383fa307670100d925babe4f6c"
+      },
+      {
+        "image": 47,
+        "name": "disc_job_007f4b80",
+        "kind": "registrations",
+        "sha256": "ec8a2e3b19d65d5707eb7ede4f187ed3055251591dd6ae30108cc26d90e7d5b2"
+      }
+    ],
+    "quizworld-102-verified": [
+      {
+        "image": 1,
+        "name": "spu_0000_at_00701480",
+        "kind": "elf",
+        "sha256": "0b2c0b45454638d1102c0146eb28408be7f3c5a68e89db964dd8108955b8062d"
+      },
+      {
+        "image": 2,
+        "name": "spu_0001_at_00706600",
+        "kind": "elf",
+        "sha256": "97be14c2ab4e7d6a583c004d0acf971555b9b3d929305d7bf4266b0102d1155e"
+      },
+      {
+        "image": 3,
+        "name": "spu_0002_at_00716680",
+        "kind": "elf",
+        "sha256": "8bb821f5f9b3bcf724fa0b6be863620e29110243739b6ab035d3d8e17bc6d70f"
+      },
+      {
+        "image": 4,
+        "name": "spu_0003_at_0071F480",
+        "kind": "elf",
+        "sha256": "d18a749192ddb948d6bc8a3491ee607f1e1db770e8caff86b2d850b83b2556aa"
+      },
+      {
+        "image": 5,
+        "name": "spu_0004_at_00720400",
+        "kind": "elf",
+        "sha256": "ede86684f48e8bd9b2accb5c4cba9bec4f55e25cc902ab4dd50b85a77bd94897"
+      },
+      {
+        "image": 6,
+        "name": "spu_0005_at_00722680",
+        "kind": "elf",
+        "sha256": "c0c76e76c77700ae2c325bcd0c0bc23b23433a390a8658176231655a2742c74e"
+      },
+      {
+        "image": 7,
+        "name": "spu_0006_at_007E7500",
+        "kind": "elf",
+        "sha256": "672c954e8707d93a45afa5f15039a5f16e73038bc63b0b45462f803c5b90dd99"
+      },
+      {
+        "image": 8,
+        "name": "spu_0007_at_007F1E80",
+        "kind": "elf",
+        "sha256": "570dbed055e13a7307e966d75a862775edc9c6229c8a44927dfcc53704048582"
+      },
+      {
+        "image": 32,
+        "name": "buzz_signal",
+        "kind": "registrations",
+        "sha256": "c8a85e257870ddb7e6794ca74e138e5d9b37fa6782f0cf4b26cc6c9e70c8d245"
+      },
+      {
+        "image": 33,
+        "name": "buzz_job_2b4b",
+        "kind": "registrations",
+        "sha256": "3bdf62fa09f54490cb5d285b5801dfede302a89a2c1224e9daefec003ebd1a18"
+      },
+      {
+        "image": 34,
+        "name": "buzz_job_6874",
+        "kind": "registrations",
+        "sha256": "88086c439ceba5f762d074f827efb1570c112f150d3292eca09c5b8053277d45"
+      },
+      {
+        "image": 35,
+        "name": "buzz_job_d2c1",
+        "kind": "registrations",
+        "sha256": "6cdd2bbc2f4620f88a9c123eb1d9c18a2f6e0fe7ed9c766157ab97a00d4ccf87"
+      },
+      {
+        "image": 36,
+        "name": "buzz_job_14b4",
+        "kind": "registrations",
+        "sha256": "d232f225689393550cd2c2b09cacbd3a0887b8ecc36fdc1d76c3d6d567d8549c"
+      },
+      {
+        "image": 37,
+        "name": "buzz_job_40b5",
+        "kind": "registrations",
+        "sha256": "c8208125b34abcb4c2c4ef87a44d0ff1af5bba29e9f26b7c19b654563aaf5cc0"
+      },
+      {
+        "image": 38,
+        "name": "buzz_job_39d9",
+        "kind": "registrations",
+        "sha256": "8f5d099545bb8cab7d0fb1f23d0a4f4b2c47c31217f94264049c422544258554"
+      },
+      {
+        "image": 39,
+        "name": "buzz_job_c0bc",
+        "kind": "registrations",
+        "sha256": "6869d82803ca0c98755a332cb59948b4d9137bb575b729a0787633e886d7a401"
+      },
+      {
+        "image": 40,
+        "name": "buzz_job_abe1",
+        "kind": "registrations",
+        "sha256": "3bb9556193ea65c8de549a90875e51e8a7af2d1b044a8689d05ad8ba658ac95a"
+      },
+      {
+        "image": 41,
+        "name": "buzz_job_6eba",
+        "kind": "registrations",
+        "sha256": "8c8588473ceac6f5eaa7cc370966a7b5c13f98f2ab1752cc7c68463650e0c654"
+      },
+      {
+        "image": 42,
+        "name": "buzz_job_b3ae",
+        "kind": "registrations",
+        "sha256": "ff61ae223e8e60c758efdbc4a387a52939c83319b4ae27ac490949ba8cecb472"
+      },
+      {
+        "image": 43,
+        "name": "buzz_job_19d0",
+        "kind": "registrations",
+        "sha256": "384ca39089adb3b4cd24b00152660c33f08d5d7a9040d31e80a9075622efb977"
+      },
+      {
+        "image": 44,
+        "name": "buzz_job_d690",
+        "kind": "registrations",
+        "sha256": "2c292adb792931643086ebdbdb83ad6e5bfe7bf00f249cb9fc968bfbae0d340a"
+      }
+    ]
+  }
+}

@@ -29,7 +29,6 @@ SpuLiftResult liftSpu(const QVector<SpuInstruction> &instructions, const QVector
                       const SpuLiftOptions &options = {}, const Cancel &cancel = {});
 QJsonArray liftSpuWorkloads(const QString &images, const QString &output, const QString &title,
                             const Cancel &cancel = {});
-inline constexpr char QuizTvProbeHash[] = "83c333d44a36f2c6fc7b3f3dcf56df2ce7899b39ea5b89170205e831f441bab9";
 QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const QString &output,
                           const Cancel &cancel = {});
 QJsonArray liftMultiStream(const QByteArray &elf, const QString &titleId, const QString &firmware,

@@ -1,3 +1,4 @@
+#include "game_catalog.h"
 #include "spu_lift.h"
 #include <QDir>
 #include <QRegularExpression>
@@ -264,7 +265,7 @@ QJsonArray liftSpuWorkloads(const QString &images, const QString &output, const 
 QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const QString &output,
                           const Cancel &cancel) {
     const auto digest = QCryptographicHash::hash(elf, QCryptographicHash::Sha256).toHex();
-    const bool tv = titleId == "BCES00305" && digest == QuizTvProbeHash;
+    const bool tv = matchesQuizTv(titleId, digest);
     const auto profile = tv ? QStringLiteral("quiztv-probe") : identify(titleId, QString::fromLatin1(digest));
     const auto jobs = profile == "quizworld-102-verified"
                           ? updateRawJobs(elf)
@@ -328,7 +329,7 @@ QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const Q
 QJsonArray liftMultiStream(const QByteArray &elf, const QString &titleId, const QString &firmware,
                            const QString &output, const Cancel &cancel) {
     const auto digest = QCryptographicHash::hash(elf, QCryptographicHash::Sha256).toHex();
-    const bool tv = titleId == "BCES00305" && digest == QuizTvProbeHash;
+    const bool tv = matchesQuizTv(titleId, digest);
     const auto profile = tv ? QStringLiteral("quiztv-probe") : identify(titleId, QString::fromLatin1(digest));
     const bool update = profile == "quizworld-102-verified";
     const bool us = profile == "quizworld-us100";

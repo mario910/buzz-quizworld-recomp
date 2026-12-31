@@ -10,11 +10,13 @@ import subprocess
 # Question Studio changes do not feed the game. Submodule entries include their pins.
 GAME_BUILD_PATHS = (
     "port", "ps3recomp", "cmake", "config", "third_party", "requirements.txt",
-    "launcher/profile_model.py", "launcher/quizworld_spu.py", "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
+    "launcher/profile_model.py", "launcher/game_profiles.py", "launcher/paths.py", "launcher/setup_pipeline.py",
     "scripts/Build-Buzz.ps1", "scripts/build-windows.ps1", "scripts/build-native-game.ps1", "scripts/generate.ps1",
     "scripts/find-vc-runtime.ps1", "scripts/buzz-paths.ps1", "scripts/buzz-runtime-defaults.ps1",
     "tools/build-linux.py", "tools/desktop_adapters.py", "tools/codegen",
     "tools/verify-game.py", "tools/regional_ppu.py", "tools/regional_ppu_signatures.json",
+    "preparation/src/common.cpp", "preparation/src/game_catalog.h", "preparation/src/game_catalog.cpp", "preparation/src/quiztv_prepare.cpp",
+    "preparation/src/quiztv_codegen.cpp", "preparation/src/quiztv_templates.inc", "preparation/src/quiztv_bindings.inc",
     "preparation/src/buzz-setup.ico", "preparation/src/hle_nids.cpp", "preparation/src/hle_nids.h",
     "preparation/src/game_generate.cpp", "preparation/src/game_generate.h", "preparation/src/game_build.cpp",
     "preparation/src/elf.cpp", "preparation/src/elf.h", "preparation/src/ppu_loader.cpp",

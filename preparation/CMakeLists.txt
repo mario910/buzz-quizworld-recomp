@@ -23,6 +23,9 @@ add_library(buzz_prepare_core STATIC src/common.cpp src/crypto.cpp src/certified
     src/ppu_vector.cpp src/ppu_emit.cpp src/game_generate.cpp src/game_build.cpp
     src/game_optimize.cpp src/optimize_text.cpp src/optimize_spu.cpp src/optimize_audio.cpp src/optimize_geometry.cpp src/optimize_phase3.cpp src/optimize_ppu.cpp src/optimize_kernels.cpp
     src/steam_shortcut.cpp)
+target_sources(buzz_prepare_core PRIVATE src/game_catalog.cpp src/quiztv_prepare.cpp)
+qt_add_resources(buzz_prepare_core buzz_profiles PREFIX "/buzz"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/../config" FILES "${CMAKE_CURRENT_SOURCE_DIR}/../config/game-profiles.json")
 target_include_directories(buzz_prepare_core PUBLIC src)
 buzz_online_features(buzz_prepare_core)
 set(minizip_dir "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/contrib/minizip")
@@ -81,6 +84,9 @@ else()
         BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${setup_translations})
     add_executable(BuzzPrepare src/main.cpp src/wizard.qrc)
     target_link_libraries(BuzzPrepare PRIVATE buzz_prepare_core buzz_prepare_wizard Qt6::Network)
+endif()
+if(NOT ANDROID)
+    target_sources(BuzzPrepare PRIVATE src/quiztv_codegen.cpp)
 endif()
 if(WIN32 AND TARGET buzz_prepare_wizard)
     qt_add_executable(BuzzSetup WIN32 src/setup_main.cpp src/wizard.qrc src/wizard.rc)
