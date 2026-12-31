@@ -27,6 +27,7 @@ param(
     [switch]$CheckEntries,
     [switch]$NativePackets = $true,
     [switch]$ParkRetry = $true,
+    [switch]$GcmNotify = $true,
     [switch]$WideTextureKey,
     [switch]$FrameTimes,
     [switch]$FrameProfile,
@@ -112,6 +113,7 @@ if ($Vulkan) {
     $settings.PS3RECOMP_VK_WINDOW='1'
     $settings.PS3RECOMP_VK_GUEST_PROGRAMS='1'
     $settings.PS3RECOMP_RSX_ENGINE='dispatch'
+    $settings.QUIZTV_GCM_NOTIFY = if ($GcmNotify -and !$DmaWake) { '1' } else { '0' }
     if ($DmaWake) { $settings.QUIZTV_DMA_WAKE='1' }
     $settings.PS3RECOMP_GCM_PPU_PUT_KICK='1'
     $settings.PS3RECOMP_GCM_SPU_PUT_KICK='1'

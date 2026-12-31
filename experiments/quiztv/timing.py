@@ -178,9 +178,12 @@ if __name__ == "__main__":
                 print(f"{item:12s} {value:8.3f}")
 
     if "[tv-park] checked=" in log:
-        print("per flip       parked  changed before sleep")
+        fields = ["checked", "changed"]
+        if any("[tv-park]" in line and "armed=" in line for line in log.splitlines()):
+            fields.append("armed")
+        print("per flip       parked  changed" + ("    armed" if len(fields) == 3 else ""))
         for item in args.ranges:
-            row = park_counts(log, *map(float, item.split("-")), "[tv-park]", ["checked", "changed"])
+            row = park_counts(log, *map(float, item.split("-")), "[tv-park]", fields)
             if row:
                 print(f"{item:12s}" + "".join(f"{n:9.3f}" for n in row))
 

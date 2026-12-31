@@ -11,6 +11,8 @@ extern "C" void* cellGcm_fifo_kick_event();
 #ifdef QUIZTV_FIFO
 extern "C" int buzz_gcm_fifo_ready();
 extern "C" int tv_park_state();
+extern "C" int tv_park_arm();
+extern "C" void tv_park_disarm();
 extern "C" uint32_t tv_take_park_signals();
 #endif
 
@@ -29,7 +31,8 @@ struct TvFrameClock {
     const bool profile = getenv("QUIZTV_FRAME_PROFILE") != nullptr;
     unsigned idle_us = 500;
     const bool retry_park = enabled("QUIZTV_PARK_RETRY");
-    unsigned parks = 0, ready = 0;
+    const bool notify = enabled("QUIZTV_GCM_NOTIFY");
+    unsigned parks = 0, ready = 0, armed = 0;
     uint64_t epoch = now(), idle = 0, fifo = 0, display = 0;
     unsigned drains = 0, waits = 0, frames = 0;
     buzz::RsxIdleWait timer;
@@ -48,6 +51,7 @@ struct TvFrameClock {
         uint64_t ns = deadline > start ? deadline-start : 0;
         if (ns > idle_us*1000ull) ns = idle_us*1000ull;
 #ifdef QUIZTV_FIFO
+        bool waiting = false;
         // GET != PUT alone could mean a blocked semaphore or parked jump.
         // Only a previously completed drain admits this readiness shortcut.
         if (ns && buzz_gcm_fifo_ready()) ns = 0;
@@ -57,7 +61,8 @@ struct TvFrameClock {
             int state = tv_park_state();
             if (state) {
                 ++parks;
-                const uint64_t stop = start + (ns < 32000 ? ns : 32000);
+                const uint64_t spin = notify && kick ? 12000 : 32000;
+                const uint64_t stop = start + (ns < spin ? ns : spin);
                 while (state == 1 && now() < stop) {
                     for (int i = 0; i < 12; ++i) YieldProcessor();
                     state = tv_park_state();
@@ -65,13 +70,23 @@ struct TvFrameClock {
                 const uint64_t elapsed = now() - start;
                 ns = ns > elapsed ? ns - elapsed : 0;
                 if (state == 2) { ++ready; ns = 0; }
-                else if (ns > 80000) ns = 80000;
+                else {
+                    if (ns > 80000) ns = 80000;
+                    if (ns && state == 1 && notify && kick) {
+                        waiting = tv_park_arm() != 0;
+                        if (waiting) ++armed;
+                        else ns = 0;
+                    }
+                }
             }
         }
 #endif
         HANDLE event = kick ? (HANDLE)cellGcm_fifo_kick_event() : nullptr;
         if (timer.wait(event,ns,true) == buzz::RsxIdleWait::Result::fallback)
             cellGcm_fifo_kick_wait(unsigned((ns+999999)/1000000));
+#ifdef QUIZTV_FIFO
+        if (waiting) tv_park_disarm();
+#endif
         if (profile) { idle += now()-start; ++waits; }
     }
 
@@ -95,8 +110,8 @@ struct TvFrameClock {
 #ifdef QUIZTV_FIFO
         fprintf(stderr,"[tv-dma] park_signals=%u\n",tv_take_park_signals());
 #endif
-        fprintf(stderr,"[tv-park] checked=%u changed=%u\n",parks,ready);
-        parks=ready=0;
+        fprintf(stderr,"[tv-park] checked=%u changed=%u armed=%u\n",parks,ready,armed);
+        parks=ready=armed=0;
         epoch=end;
         frames=waits=drains=0;
         idle=fifo=display=0;

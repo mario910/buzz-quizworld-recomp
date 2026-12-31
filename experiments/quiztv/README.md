@@ -992,3 +992,65 @@ two builds measured 45.82 and 43.66 FPS. Both options are enabled in
 the experimental harness. They have no effect on Quiz World. The
 questions, characters and workloads varied, and the measurements do
 not demonstrate better sustained frame pacing.
+
+## Geometry publication and selective DMA wake
+
+The Windows Vulkan adapter uses the existing GCM SPU PUT hook. After
+a bounded 12 us poll on a self-jump, the frame thread advertises the
+address and old word, rechecks that the head is still parked, and
+disarms on return from the normal event wait. Only a DMA covering
+all four bytes of that address is a candidate. The existing park
+check verifies that the word changed, then atomically consumes the
+watch before signaling. Notifications can coalesce. A missed hint
+still has the previous 80 us requested wait bound, subject to OS
+scheduling. No global SPURS DMA observer is required. The diagnostic
+-DmaWake option selects the older observer instead. -GcmNotify:$false
+selects the previous 32 us poll without selective notifications.
+The profiler reports registrations as armed, independent of successful
+DMA signals or actual sleeps.
+
+The first two runs below both logged unmapped FIFO jumps. In several
+dumps the same address had already changed to zero by the time the
+SDK printed it. A fast reader could see the head before the rest of
+a DMA copy. To reduce that risk, the final build checks transfers
+from images 34 and 39 of at least 16 bytes at word-aligned addresses.
+A jump encoding whose target shares the destination page offset is
+a hint to copy the body first and release-store the head last. This
+changes the order only within one transfer. Original range checks,
+reservation handling, callbacks and barriers remain. Configure with
+-DQUIZTV_ORDERED_PUT=OFF to exclude the copy adaptation. A separate
+bounded recheck retries an unmapped jump only if the word changed.
+Persistent invalid targets still use SDK recovery.
+
+Run python -B experiments/quiztv/test_publication.py <build> in the
+Clang x64 developer prompt. It exercises the generated consumer and
+producer with a mock word, including partial transfers, high guest
+addresses, a busy lock, publication before registration, stale wakes
+and byte-for-byte copies for both jump encodings from 16 to 16384
+bytes. It does not simulate concurrent workers.
+
+Windows Release x64, BCES00305 1.00 PL, Ryzen 9 7900, RTX 4060 Ti,
+Vulkan 1280x720, four workers and two scripted handsets. The first
+two runs used one binary. The earlier 46.59 FPS run was in another
+session. Even the control below ran substantially faster, so that
+difference cannot be attributed to this patch. Camera and question
+selection varied. Round boundaries use three-second sampling.
+
+| Variant | Seconds | FPS | Median FPS (1s) | P95 ms | Max ms | Idle ms | Draws/flip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Selective wake | 124-254 | 62.63 | 62 | 19.10 | 140.81 | 7.89 | 721 |
+| Control | 127-257 | 61.42 | 60 | 20.07 | 63.52 | 8.22 | 690 |
+| Selective wake and ordered copies | 121-251 | 60.52 | 60 | 19.22 | 24.90 | 8.71 | 657 |
+
+All three runs reached the next category, with one observed game process
+per run. Intervals above 33.33 ms numbered 3, 2 and 0 respectively.
+The final music round scored 250 to 250. It covered 7867 intervals
+at 16.52 ms mean, with 60.49 FPS from the Vulkan present counters.
+The questions window at 145-235 seconds measured 60.27 FPS. The
+renderer registered 59.02 waits per flip and observed 38.23 DMA signals
+per flip. Both image 34 and 39 logged ordered copies. The first two runs
+each reached the SDK log limit of eight FIFO resyncs. The final run
+logged none. An earlier studio window at 66-90 seconds still included
+one 218.04 ms interval. The results support keeping the ordered path
+for this experiment, but do not establish lower mean idle time or a
+repeatable FPS gain.

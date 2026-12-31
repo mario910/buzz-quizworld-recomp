@@ -89,7 +89,8 @@ void tv_job_32_spu_func_00000020(spu_context* ctx) {
 [tv-park] checked=9 changed=5
 [tv-clock] dt=1000 frames=20
 [tv-dma] park_signals=1
-[tv-park] checked=15 changed=4"""
+[tv-park] checked=15 changed=4 armed=10"""
+        self.assertEqual(park_counts(log, 1, 2, "[tv-park]", ["armed"]), [0.5])
         self.assertEqual(park_counts(log, 1, 2, "[tv-park]", ["checked", "changed"]), [0.75, 0.2])
         self.assertIsNone(park_counts(log, 0.5, 1.5, "[tv-park]", ["changed"]))
 
