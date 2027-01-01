@@ -227,10 +227,20 @@ QString packets(const QString &source, const QString &id, bool extended) {
 
 bool geometry(int job) { return job == 34 || job == 39; }
 
-QString specialize(const QString &original, QString source, int job) {
+QString specialize(const QString &original, QString source, int job, bool brain) {
+    // The animation jobs also select a per-SPU output buffer. LS 0x1C8
+    // overlaps relocated instructions, exactly as it does in the EDGE jobs.
+    if (brain && (job == 32 || job == 33 || job == 40)) {
+        const QString lane = "ctx->gpr[3] = spu_ls_read128(ctx, 0x1C0);";
+        require(source.count(lane) == 1, "Unexpected Brain lane read");
+        source.replace(lane, lane + "\n        extern uint32_t spurs_job_get_spu_num(void);"
+                                    "\n        ctx->gpr[3]._u32[2] = spurs_job_get_spu_num();");
+    }
     for (const auto &k : kernels) {
         if (job != k.job) continue;
-        const QString name = "loc_0000" + QString(k.pc), anchor = "fast_" + name + ":";
+        const QString pc = brain ? brainImages[job].loops.value(k.pc) : QString(k.pc);
+        if (pc.isEmpty()) continue;
+        const QString name = "loc_0000" + pc, anchor = "fast_" + name + ":";
         auto start = original.indexOf(name + ":") + name.size() + 1;
         auto end = original.indexOf("goto " + name + ";", start);
         require(start > name.size() && end >= start && digest(original.mid(start, end-start)).startsWith(k.digest)
@@ -238,8 +248,10 @@ QString specialize(const QString &original, QString source, int job) {
         source.replace(anchor, "        if (tv_jobs_enabled) " + QString(k.call) + ";\n" + anchor);
     }
     if (geometry(job)) {
+        const QString decoder = brain ? (job == 34 ? "00006198" : "00006638")
+                                      : (job == 34 ? "000064E0" : "00006960");
         const auto entry = "void tv_job_" + QString::number(job) + "_spu_func_" +
-                           (job == 34 ? "000064E0" : "00006960") + "(spu_context* ctx) {";
+                           decoder + "(spu_context* ctx) {";
         require(source.count(entry) == 1, "Missing index decoder");
         source.replace(entry, entry + R"(
         extern int tv_host_indices(spu_context*);
@@ -251,9 +263,12 @@ QString specialize(const QString &original, QString source, int job) {
 
 QString pcString(int n) { return QString::number(n, 16).toUpper().rightJustified(8, '0'); }
 
-QString hostPair(int job, const Blocks &raw, Blocks &blocks, const QString &prefix, const Blocks &roots) {
-    const int offset = job == 34 ? 0 : 0x480;
-    const QString last = job == 34 ? "E20" : "1190";
+QString hostPair(int job, const Blocks &raw, Blocks &blocks, const QString &prefix, const Blocks &roots, bool brain) {
+    const int offset = job == 34 ? 0 : (brain ? 0x4a0 : 0x480);
+    const int begin = brain ? 0x53b8 : 0x5624, limit = brain ? 0x569c : 0x5954;
+    const auto continuation = pcString((brain ? 0x60cc : 0x641c) + offset);
+    const QString first = brain ? (job == 34 ? "D90" : "1108") : (job == 34 ? "E10" : "1180");
+    const QString last = brain ? (job == 34 ? "DA0" : "1118") : (job == 34 ? "E20" : "1190");
     auto site = [&](QString link) {
         const auto line = "ctx->gpr[0] = spu_link(0x" + link + ");";
         QString found;
@@ -265,27 +280,29 @@ QString hostPair(int job, const Blocks &raw, Blocks &blocks, const QString &pref
         require(!found.isEmpty(), "Missing geometry link");
         return qMakePair(found, blocks[found].indexOf(line));
     };
-    const auto start = site(job == 34 ? "E10" : "1180"), end = site(last);
+    const auto start = site(first), end = site(last);
     require(roots[start.first] == roots[end.first], "Geometry pair crosses functions");
     auto after = blocks[end.first].indexOf('\n', end.second);
-    require(after >= 0 && blocks.contains(pcString(0x641c + offset)), "Missing geometry continuation");
+    require(after >= 0 && blocks.contains(continuation), "Missing geometry continuation");
     blocks[end.first].insert(after, "\ntv_pair_done:;");
     blocks[start.first].insert(start.second, pairCall(job == 34 ? "81" : "86", last));
-    blocks[pcString(0x641c + offset)].prepend(R"(
+    blocks[continuation].prepend(R"(
         extern void tv_check_cull(spu_context*);
         if (tv_locals == 2) tv_check_cull(ctx);
 )");
     QStringList setup;
     for (auto it = raw.cbegin(); it != raw.cend(); ++it) {
         int addr = it.key().toInt(nullptr, 16) - offset;
-        if (addr >= 0x5624 && addr < 0x5954) setup << "viewport_" + it.key() + ":;" << it.value();
+        if (addr >= begin && addr < limit) setup << "viewport_" + it.key() + ":;" << it.value();
     }
     QString code = setup.join('\n');
     code.replace(Rx("ctx->pc = 0x\\w+; g_spu_trampoline_fn = " + prefix + "(\\w+); return;"),
                  "goto viewport_\\1;").replace("ctx->gpr[", "r[");
     require(!code.isEmpty() && !QString(code).remove("spu_ls_read128(ctx,").contains("ctx") &&
             !code.contains("return;"), "Unexpected viewport effects");
-    return viewportCode(pcString(0x5624 + offset), code, pcString(0x5954 + offset));
+    auto result = viewportCode(pcString(begin + offset), code, pcString(limit + offset));
+    if (brain) result.replace("r[80]=mode;", "r[81]=mode;");
+    return result;
 }
 
 struct Branches {
@@ -294,8 +311,9 @@ struct Branches {
     explicit Branches(int job)
         : prefix("tv_job_" + QString::number(job) + "_spu_func_"),
           edge("g_spu_trampoline_fn = " + prefix + "([0-9A-F]{8}); return;") {}
-    QString rewrite(const QString &code) const {
+    QString rewrite(const QString &code, const QSet<QString> &inside = {}) const {
         return transform(code, edge, [&](const Match &m) {
+            if (!inside.isEmpty() && !inside.contains(m.captured(1))) return m.captured();
             return "if (spu_hop_direct_ok(ctx, " + prefix + m.captured(1) +
                 ")) { g_spu_trampoline_fn = 0; ++ctx->steps; goto entry_" + m.captured(1) + "; } " + m.captured();
         });
@@ -303,7 +321,8 @@ struct Branches {
 };
 
 QString compileStage(int job, const QStringList &members, const Blocks &raw, const QString &selector,
-                     const Branches &branch) {
+                     const Branches &branch, bool edgePart = false) {
+    const QSet<QString> inside(members.cbegin(), members.cend());
     const auto pc = members.first(), name = "stage_" + pc, image = QString::number(job);
     QStringList entries;
     for (const auto &x : members) entries << "entry_" + x + ": {\n" + raw[x] + "\nreturn; }";
@@ -315,19 +334,86 @@ QString compileStage(int job, const QStringList &members, const Blocks &raw, con
     Registers r(code, "u128", 0, true);
     static const Rx straight(R"((?m)(?:^ +(?:r\d+ = spu_\w+\([^;]*\);|spu_ls_write128\([^;]*\);|/\* .*? \*/;)\n)+)");
     auto local = transform(r.local, straight, [&](const Match &m) { return vectorize(m.captured(), job) + '\n'; });
-    local = branch.rewrite(local).replace("return;", "goto commit;").replace("SPU_RET(ctx);", "goto link;");
+    if (edgePart) local.replace("spu_shufb(", "tv_shuffle(");
+    local = branch.rewrite(local, inside).replace("return;", "goto commit;").replace("SPU_RET(ctx);", "goto link;");
     auto implementations = variantCode(name, "base", r.init, selector, local, r.flush);
     auto dispatch = name + "_base(ctx,start);";
-    if (geometry(job) && pc != "000023D0") {
+    QString direct = local;
+    if (edgePart || (geometry(job) && pc != "000023D0")) {
         const auto fast = vectorize(local, job, true);
-        require(fast.contains("tv_skin_"), "No skinning pairs in " + pc);
-        implementations += variantCode(name, "paired", r.init, selector, fast, r.flush);
-        dispatch.prepend(pairDispatch(image, pc, name));
+        if (fast.contains("tv_skin_")) {
+            direct = fast;
+            implementations += variantCode(name, "paired", r.init, selector, fast, r.flush);
+            dispatch.prepend(pairDispatch(image, pc, name));
+        } else require(edgePart, "No skinning pairs in " + pc);
     }
-    return stageCode(name, selector, branch.rewrite(code), implementations, dispatch, pc, image);
+    if (edgePart) {
+        // A region can have many independent entry points. Avoid materializing
+        // the union of their register sets for every short path. Keep the
+        // vectorizer's dependency checks and write just the executed results.
+        direct.replace(Rx(R"(\br(\d+)\b)"), "ctx->gpr[\\1]");
+        implementations += variantCode(name, "direct", {}, selector, direct, {});
+        dispatch.prepend("if (tv_skin_simd && __atomic_load_n(&tv_edge_regions, __ATOMIC_RELAXED) == 1) "
+                         + name + "_direct(ctx,start); else ");
+    }
+    return stageCode(name, selector, branch.rewrite(code, inside), implementations, dispatch, pc, image);
 }
 
-QString fuse(const QString &original, const QString &source, int job) {
+// Keep calls, channels, publication and existing hand-written kernels in the
+// outer flow. A connected arithmetic region shares one set of local registers.
+// On an outgoing edge, commit those registers before resuming the outer flow.
+void edgeRegions(int job, const QStringList &members, const Blocks &raw, Blocks &blocks,
+                 const Branches &branch, QStringList &parts) {
+    static const Rx unsafe(R"(ctx->(?!pc\b|gpr\b)\w+|\b(?!(?:SPU_RET|spu_ls_read128|spu_ls_write128)\()\w+\(ctx[,)]|ctx->gpr\[0\] =|spurs_job_|ctx->gpr\[\d+\]\.\w+\[\d+\] = )");
+    static const Rx kernel(R"(\btv_(?:pair|check_cull|host_indices|inputs|project|indices)\()");
+    QMap<QString, QStringList> neighbours;
+    for (const auto &pc : members)
+        if (!unsafe.match(raw[pc]).hasMatch() && !kernel.match(blocks[pc]).hasMatch())
+            neighbours.insert(pc, {});
+    for (const auto &pc : neighbours.keys()) {
+        for (auto it = branch.edge.globalMatch(raw[pc]); it.hasNext();) {
+            const auto target = it.next().captured(1);
+            if (!neighbours.contains(target)) continue;
+            neighbours[pc] << target;
+            neighbours[target] << pc;
+        }
+    }
+    while (!neighbours.isEmpty()) {
+        QStringList todo{neighbours.firstKey()}, group;
+        int size = 0;
+        while (!todo.isEmpty()) {
+            const auto pc = todo.takeLast();
+            if (!neighbours.contains(pc)) continue;
+            todo += neighbours.take(pc);
+            group << pc;
+            size += raw[pc].size();
+        }
+        if (size < 4096) continue;
+        group.sort();
+        const auto id = group.first();
+        QStringList cases{"switch (start) {"}, exits;
+        for (const auto &pc : group) {
+            cases << "case 0x" + pc + ": goto entry_" + pc + ";";
+            for (auto it = branch.edge.globalMatch(raw[pc]); it.hasNext();) {
+                const auto target = it.next().captured(1);
+                if (!group.contains(target) && !exits.contains(target)) exits << target;
+            }
+        }
+        cases << "default: abort(); }";
+        auto code = compileStage(job, group, raw, cases.join('\n'), branch, true);
+        parts << code.replace("void flow_" + id + "(", "void edge_" + id + "(");
+        QString resume;
+        for (const auto &x : exits)
+            resume += "\nif (g_spu_trampoline_fn == " + branch.prefix + x + ") { g_spu_trampoline_fn = "
+                      + branch.prefix + x + "; return; }";
+        for (const auto &pc : group)
+            blocks[pc].prepend("if (__atomic_load_n(&tv_edge_regions, __ATOMIC_RELAXED)) {\nedge_" + id + "(ctx,0x" + pc +
+                               ");" + resume + "\nreturn;\n}\n");
+    }
+}
+
+QString fuse(const QString &original, const QString &source, int job, bool brain, bool music) {
+    const auto selected = music ? musicImages[job].stages : brain ? brainImages[job].stages : stages[job];
     const Branches branch(job);
     const auto &prefix = branch.prefix;
     const Rx fn("^void " + prefix + R"(([0-9A-F]{8})\(spu_context\* ctx\) \{\n(.*?)^})",
@@ -350,7 +436,7 @@ QString fuse(const QString &original, const QString &source, int job) {
         blocks[key] = m.captured(2);
         roots[key] = key;
     }
-    require(!blocks.isEmpty() && blocks.keys() == raw.keys() && stages.contains(job), "Unexpected SPU functions");
+    require(!blocks.isEmpty() && blocks.keys() == raw.keys(), "Unexpected SPU functions");
     // Only direct jumps share a function. Calls retain their host stack frames.
     auto root = [&](QString pc) {
         require(roots.contains(pc), "Missing direct SPU target " + pc);
@@ -368,10 +454,10 @@ QString fuse(const QString &original, const QString &source, int job) {
         roots[key] = root(key);
         groups[roots[key]] << key;
     }
-    for (const auto &key : stages[job]) require(groups.contains(key), "Unexpected stage boundary " + key);
+    for (const auto &key : selected) require(groups.contains(key), "Unexpected stage boundary " + key);
     QStringList parts{source.left(start), "#pragma push_macro(\"return\")\n#undef return"};
-    if (geometry(job)) {
-        require(digest(original).startsWith(job == 34 ? "fae4805ed14eed76" : "7a397184211da3e0"),
+    if (music ? (job == 32 || job == 37 || job == 42) : geometry(job)) {
+        require(music || brain || digest(original).startsWith(job == 34 ? "fae4805ed14eed76" : "7a397184211da3e0"),
                 "Review Quiz TV geometry setup");
         parts << "#define TV_IMAGE " + QString::number(job) << "static void (*const tv_targets[])(spu_context*) = {";
         for (auto it = blocks.begin(); it != blocks.end(); ++it) {
@@ -379,7 +465,8 @@ QString fuse(const QString &original, const QString &source, int job) {
             it.value().replace("spu_indirect_branch(ctx);", "tv_call_indirect(ctx);")
                       .replace("spu_drain_call(ctx,", "tv_finish_call(ctx,");
         }
-        parts << "};" << "#include \"driver.h\"" << hostPair(job, raw, blocks, prefix, roots);
+        parts << "};" << "#include \"driver.h\"";
+        if (!music) parts << hostPair(job, raw, blocks, prefix, roots, brain);
     }
     for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
         const auto name = "flow_" + it.key();
@@ -388,9 +475,31 @@ QString fuse(const QString &original, const QString &source, int job) {
         for (const auto &x : members) cases << "case 0x" + x + ": goto entry_" + x + ";";
         cases << "default: abort(); }";
         const auto selector = cases.join('\n');
-        if (stages[job].contains(it.key())) {
+        if (selected.contains(it.key())) {
+            if (music) {
+                // Discard only trailing STOP padding after unconditional exits.
+                for (const auto &pc : members) {
+                    auto &block = raw[pc];
+                    auto stop = block.indexOf("ctx->stop_code");
+                    if (stop < 0) continue;
+                    const auto exit = block.left(stop).trimmed().section('\n', -1).trimmed();
+                    require(exit == "SPU_RET(ctx);" ||
+                            (exit.startsWith("{ ctx->pc = ") && exit.endsWith("return; }")),
+                            "Reachable STOP in Music stage " + pc);
+                    block.truncate(stop);
+                }
+            }
+            // Unreachable padding in the last basic block of Brain's skinning stage.
+            if (brain && job == 34 && it.key() == "0000BE78") {
+                auto &tail = raw[members.last()];
+                const auto ret = tail.lastIndexOf("SPU_RET(ctx);");
+                require(ret >= 0 && tail.mid(ret).count("spu_stop(ctx)") == 2, "Unexpected skinning tail");
+                tail.truncate(ret + QStringLiteral("SPU_RET(ctx);").size());
+            }
             parts << compileStage(job, members, raw, selector, branch);
         } else {
+            if (music ? (job == 37 || job == 42) : geometry(job))
+                edgeRegions(job, members, raw, blocks, branch, parts);
             parts << "static __attribute__((noinline)) void " + name + "(spu_context* ctx, unsigned start) {"
                   << selector;
             for (const auto &x : members)
@@ -412,11 +521,21 @@ void quizTvCodegen(const QStringList &args) {
     if (args[0] == "task" && args.size() == 3) result = task(source);
     else if (args[0] == "packets" && (args.size() == 4 || args.value(4) == "--extended"))
         result = packets(source, args[3], args.size() == 5);
-    else if (args[0] == "lower" && (args.size() == 4 || args.value(4) == "--jobs")) {
+    else if (args[0] == "lower" && (args.size() == 4 || args.value(4) == "--jobs" ||
+                                    args.value(4) == "--brain" || args.value(4) == "--music")) {
         int job = args[3].toInt();
-        require(stages.contains(job), "Unsupported SPU image");
+        const bool music = args.value(4) == "--music";
+        const bool brain = args.value(4) == "--brain";
+        if (music) require(musicImages.contains(job) && digest(source) == musicImages[job].hash,
+                           "Unrecognized Music job " + args[3] + ". Regenerate the game sources.");
+        else if (brain) require(brainImages.contains(job) && digest(source) == brainImages[job].hash,
+                                "Unrecognized Brain job " + args[3]);
+        else require(stages.contains(job), "Unsupported SPU image");
         result = lower(source, job);
-        if (args.size() == 5) result = fuse(source, specialize(source, result, job), job);
+        if (args.size() == 5) {
+            if (!music) result = specialize(source, result, job, brain);
+            result = fuse(source, result, job, brain, music);
+        }
     } else fail("Unknown Quiz TV transformation");
     const auto data = result.toUtf8();
     if (QFileInfo::exists(args[2]) && readFile(args[2]).replace("\r\n", "\n") == data) return;

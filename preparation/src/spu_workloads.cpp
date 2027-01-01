@@ -93,12 +93,17 @@ struct RawJob {
     QVector<int> probeSizes;
 };
 
-QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, bool tv) {
+QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, bool tv,
+                         const QString &adapter) {
+    const bool music = adapter == "music";
+    const bool brain = adapter == "brain";
     const auto embedded = findSpuImages(elf, cancel);
     QVector<int> starts, boundaries{int(elf.size())};
     for (const auto &image : embedded)
         boundaries.append(int(image.offset));
-    for (int offset = tv ? 0x600000 : 0x700000; offset < std::min(qsizetype(0x850000), elf.size() - 16); offset += 128) {
+    const int limit = music ? 0x9e5080 : 0x850000;
+    for (int offset = music ? 0x93cb80 : tv ? 0x600000 : 0x700000;
+         offset < std::min(qsizetype(limit), elf.size() - 16); offset += 128) {
         if (offset % 4096 == 0)
             cancelled(cancel);
         if (std::any_of(embedded.cbegin(), embedded.cend(), [=](const SpuImage &image) {
@@ -123,6 +128,72 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, b
         {0x696C80, 0, "tv_job_44", 44}
     };
     const auto roles = tv ? tvRoles : discRoles;
+    // Both Brain editions share the same job bytes. Use image IDs for
+    // Brain and Music because their ELF offsets differ from Quiz TV.
+    constexpr DiscEntry musicEntries[] = {
+        {32, 0x1E34, 0x4080008D},
+        {32, 0x1F48, 0x408000AA},
+        {32, 0x2AF4, 0x40A00035},
+        {32, 0x2C54, 0x408000BC},
+        {32, 0x2E98, 0x40BFFF85},
+        {32, 0x3198, 0x4080008C},
+        {32, 0x330C, 0x40800088},
+        {32, 0x37B8, 0x40A00028},
+        {37, 0x0D50, 0x40802010},
+        {37, 0x0EB0, 0x40800434},
+        {37, 0x0F20, 0x40800088},
+        {37, 0x1284, 0x40800429},
+        {37, 0x3760, 0x426C6804},
+        {37, 0x3948, 0x34000193},
+        {37, 0x3D60, 0x1403EAB6},
+        {37, 0x3F64, 0x5C03C528},
+        {37, 0x4508, 0x42780030},
+    };
+    constexpr DiscEntry brainEntries[] = {
+        {32, 0x0C90, 0x40800089},
+        {32, 0x0D70, 0x408000AA},
+        {32, 0x15A0, 0x40A0002A},
+        {32, 0x1710, 0x1C072D56},
+        {32, 0x1940, 0x40BFFFC5},
+        {32, 0x1B00, 0x40800097},
+        {32, 0x1C8C, 0x408000C1},
+        {33, 0x12A0, 0x40800089},
+        {33, 0x1380, 0x408000AA},
+        {33, 0x1BB0, 0x40A0002A},
+        {33, 0x1D20, 0x1C072D56},
+        {33, 0x1F50, 0x40BFFFC5},
+        {33, 0x2110, 0x40800097},
+        {33, 0x229C, 0x408000C1},
+        {34, 0x0048, 0x7C200202},
+        {34, 0x02C0, 0x1C004204},
+        {34, 0x0EB0, 0x04002903},
+        {34, 0x0EC8, 0x04002903},
+        {34, 0x0ED8, 0x41000218},
+        {34, 0x18A0, 0x0F6143A4},
+        {34, 0x1DD0, 0x34000692},
+        {34, 0x342C, 0x3400018C},
+        {34, 0x3438, 0x40A0000E},
+        {34, 0x3564, 0x40A00010},
+        {34, 0xC56C, 0x127F951B},
+        {34, 0xC5E4, 0x2400E2CC},
+        {39, 0x0048, 0x7C200202},
+        {39, 0x02C0, 0x1C004204},
+        {39, 0x1238, 0x04002A03},
+        {39, 0x1250, 0x04002A03},
+        {39, 0x1260, 0x4100023B},
+        {39, 0x1D40, 0x0F6143A4},
+        {39, 0x2270, 0x34000692},
+        {39, 0x38CC, 0x3400018C},
+        {39, 0x38D8, 0x40A0000E},
+        {39, 0x3A04, 0x40A00010},
+        {40, 0x11F0, 0x40800089},
+        {40, 0x12D0, 0x408000AA},
+        {40, 0x1B00, 0x40A0002A},
+        {40, 0x1C70, 0x1C072D56},
+        {40, 0x1EA0, 0x40BFFFC5},
+        {40, 0x2060, 0x40800097},
+        {40, 0x21EC, 0x408000C1},
+    };
     require(starts.size() == qsizetype(tv ? std::size(tvRoles) : std::size(discRoles)), "Unexpected disc raw job count.");
     boundaries += starts;
     std::sort(boundaries.begin(), boundaries.end());
@@ -130,7 +201,7 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, b
     auto registrations = embedded.size();
     for (int i = 0; i < starts.size(); ++i) {
         const auto &role = roles[i];
-        const int offset = us ? role.usOffset : role.euOffset;
+        const int offset = (brain || music) ? starts[i] : us ? role.usOffset : role.euOffset;
         require(starts.contains(offset), "Unexpected disc raw job layout.");
         const int span = *std::upper_bound(boundaries.cbegin(), boundaries.cend(), offset) - offset;
         require(span <= 0x40000 && span % 4 == 0, "Invalid raw job extent.");
@@ -142,7 +213,19 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, b
         job.codeEnd = std::min(span, (lastReturn + 0x100 + 15) & ~15);
         // Geometry ends with a backwards branch and a hint beyond
         // the last ordinary return. Stop at the first padding word.
-        if (tv && job.id == 34) {
+        if (brain && job.id == 36) {
+            // The generic return + padding bound cuts through a tail at
+            // 0xBB8 after just a nop and branch hint. Let the interpreter
+            // run the whole tail, including its completion notification.
+            require(job.codeEnd == 0xBC0 && be32(job.bytes, 0xBB8) == 0x4020007F &&
+                    be32(job.bytes, 0xBBC) == 0x127FDE09, "Unexpected Brain job 36 tail");
+            job.codeEnd = 0xBB8;
+        } else if (brain && job.id == 34) {
+            require(span >= 0xD59C && be32(job.bytes, 0xD590) == 0x327EF700 &&
+                    be32(job.bytes, 0xD594) == 0x00200000 && be32(job.bytes, 0xD598) == 0,
+                    "Unexpected Brain geometry boundary");
+            job.codeEnd = 0xD598;
+        } else if (tv && !music && job.id == 34) {
             require(span >= 0xDB6C && be32(job.bytes, 0xDB60) == 0x327EF700 &&
                         be32(job.bytes, 0xDB64) == 0x00200000 && be32(job.bytes, 0xDB68) == 0,
                     "Unexpected code boundary in " + job.name);
@@ -155,16 +238,20 @@ QVector<RawJob> discJobs(const QByteArray &elf, bool us, const Cancel &cancel, b
         // the program bytes across discs, with different container offsets.
         const auto addEntries = [&](const auto &entries) {
             for (const auto &extra : entries) {
-                if (extra.offset != role.euOffset)
+                if (extra.offset != ((brain || music) ? job.id : role.euOffset))
                     continue;
                 require(extra.address < job.codeEnd && be32(job.bytes, extra.address) == extra.word,
                         "Reviewed raw job entry changed in " + job.name);
                 job.extra.insert(extra.address);
             }
         };
-        if (tv)
+        if (brain)
+            addEntries(brainEntries);
+        else if (music)
+            addEntries(musicEntries);
+        else if (adapter == "quiztv-100")
             addEntries(tvEntries);
-        else
+        else if (!tv)
             addEntries(euEntries);
         jobs.append(std::move(job));
     }
@@ -265,11 +352,12 @@ QJsonArray liftSpuWorkloads(const QString &images, const QString &output, const 
 QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const QString &output,
                           const Cancel &cancel) {
     const auto digest = QCryptographicHash::hash(elf, QCryptographicHash::Sha256).toHex();
-    const bool tv = matchesQuizTv(titleId, digest);
+    const bool tv = matchesDesktopProfile(titleId, digest);
     const auto profile = tv ? QStringLiteral("quiztv-probe") : identify(titleId, QString::fromLatin1(digest));
     const auto jobs = profile == "quizworld-102-verified"
                           ? updateRawJobs(elf)
-                          : discJobs(elf, profile == "quizworld-us100", cancel, tv);
+                          : discJobs(elf, profile == "quizworld-us100", cancel, tv,
+                                     desktopProfile(titleId, digest)["adapter"].toString());
     const QDir destination(output);
     QStringList declarations, registrations;
     QJsonArray reports;
@@ -329,7 +417,10 @@ QJsonArray liftSpuRawJobs(const QByteArray &elf, const QString &titleId, const Q
 QJsonArray liftMultiStream(const QByteArray &elf, const QString &titleId, const QString &firmware,
                            const QString &output, const Cancel &cancel) {
     const auto digest = QCryptographicHash::hash(elf, QCryptographicHash::Sha256).toHex();
-    const bool tv = matchesQuizTv(titleId, digest);
+    const auto desktop = desktopProfile(titleId, digest);
+    require(desktop.isEmpty() || desktop["adapter"] == "quiztv-100",
+            "No reviewed MultiStream adapter for this executable.");
+    const bool tv = !desktop.isEmpty();
     const auto profile = tv ? QStringLiteral("quiztv-probe") : identify(titleId, QString::fromLatin1(digest));
     const bool update = profile == "quizworld-102-verified";
     const bool us = profile == "quizworld-us100";

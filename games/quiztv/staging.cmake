@@ -20,3 +20,10 @@ tv_replace("    if (lazy_zero) {
         }
     } else if (lazy_zero) {
         const uint32_t region_end = zero_end;]=])
+if(music_fp)
+    # Music has a different image map. Only pack geometry inputs whose
+    # DMA list fits the descriptor. The copy loop clears every gap and
+    # the unused tail before entering the job.
+    tv_replace("((image_id == 34 && n_dma == 20) || (image_id == 39 && n_dma == 15))"
+        "(image_id == 37 && n_dma && JH_SIZE + 8u*n_dma <= (job_desc_size ? job_desc_size : 256u))")
+endif()

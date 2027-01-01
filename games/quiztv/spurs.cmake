@@ -10,6 +10,11 @@ function(tv_replace from to)
     set(body "${body}" PARENT_SCOPE)
 endfunction()
 
+set(tv_host_schedule OFF)
+if(WIN32 AND PS3RECOMP_RSX_VULKAN AND (QUIZTV_NATIVE OR brain_fp OR music_fp))
+    set(tv_host_schedule ON)
+endif()
+
 function(tv_runtime relative)
     set(source "${PS3RECOMP_DIR}/${relative}")
     get_filename_component(dir "${source}" DIRECTORY)
@@ -17,11 +22,16 @@ function(tv_runtime relative)
     set(output "${CMAKE_BINARY_DIR}/quiztv_${name}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     file(READ "${source}" body)
-    if(WIN32 AND QUIZTV_NATIVE AND PS3RECOMP_RSX_VULKAN)
+    if(tv_host_schedule)
         include("${CMAKE_CURRENT_LIST_DIR}/schedule.cmake")
     endif()
     include("${CMAKE_CURRENT_LIST_DIR}/sync.cmake")
     if(name STREQUAL "sys_timer.c")
+        if(brain_fp)
+            string(PREPEND body "#define TV_BRAIN_COMPLETION 1\n")
+        elseif(NOT QUIZTV_NATIVE)
+            string(PREPEND body "#define TV_NO_COMPLETION 1\n")
+        endif()
         tv_replace("int64_t sys_timer_usleep(ppu_context* ctx)\n{" [=[#include "poll.h"
 #include "ready.h"
 int64_t sys_timer_usleep(ppu_context* ctx)
@@ -51,7 +61,7 @@ int64_t sys_timer_usleep(ppu_context* ctx)
                     if (profile) {
                         static _Thread_local unsigned polls, hits;
                         hits += ready;
-                        if (!(++polls & 65535))
+                        if (!(polls++ & 65535))
                             fprintf(stderr,"[tv-ready] polls=%u hits=%u lr=%08x\n",
                                     polls,hits,(uint32_t)ctx->lr);
                     }
@@ -62,6 +72,22 @@ int64_t sys_timer_usleep(ppu_context* ctx)
         if(ps3_short_sleep_spin(usec,s_qpc_freq.QuadPart,s_short_spin_us))return CELL_OK;]=])
         set_property(SOURCE "${output}" TARGET_DIRECTORY ps3recomp_runtime APPEND PROPERTY
             COMPILE_OPTIONS "-I${CMAKE_CURRENT_LIST_DIR}")
+    elseif(name STREQUAL "sys_event.c")
+        # Music's main PPU retries this one-millisecond event wait until
+        # completion. Spurious wakeups must not restart the whole timeout.
+        tv_replace("        DWORD ms = (DWORD)(timeout_us / 1000);
+        while (!flag_check(f->pattern, bitpat, mode) && f->active) {
+            if (!SleepConditionVariableCS(&f->cv, &f->lock, ms)) {
+                if (GetLastError() == ERROR_TIMEOUT) {" [=[        DWORD ms = (DWORD)(timeout_us / 1000);
+        const int music_wait = ctx->lr == 0x005ACEA8u && timeout_us == 1000 &&
+            bitpat == 1 && mode == SYS_EVENT_FLAG_WAIT_AND;
+        const int64_t deadline = music_wait ? lv2_usec_deadline(timeout_us) : 0;
+        while (!flag_check(f->pattern, bitpat, mode) && f->active) {
+            if (music_wait) ms = evt_ms_until(deadline);
+            if ((music_wait && !ms) || !SleepConditionVariableCS(&f->cv, &f->lock, ms)) {
+                if ((music_wait && !ms) || GetLastError() == ERROR_TIMEOUT) {
+                    if (music_wait && (flag_check(f->pattern, bitpat, mode) ||
+                                       !lv2_deadline_passed(deadline))) continue;]=])
     elseif(name STREQUAL "spu_channels.c")
         include("${CMAKE_CURRENT_LIST_DIR}/completion.cmake")
     elseif(name STREQUAL "cellSpurs.c")
@@ -148,6 +174,30 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
             "__atomic_fetch_add(&s_batch.reason[reason],1,__ATOMIC_RELAXED);
         if (reason == 2 && s_perf.on && getenv(\"QUIZTV_FRAME_TIMES\"))
             fprintf(stderr, \"[quiztv-frame] %llu\\n\", (unsigned long long)ps3_ft_now());")
+        if(tv_host_schedule)
+            tv_replace("            fprintf(stderr, \"[quiztv-frame] %llu\\n\", (unsigned long long)ps3_ft_now());" [=[        {
+            extern int tv_edge_regions;
+            static int compare = -1;
+            static unsigned frame;
+            if (compare < 0) {
+                const char *opt = getenv("QUIZTV_EDGE_BENCH");
+                compare = opt && !strcmp(opt, "1");
+            }
+            const unsigned long long now = ps3_ft_now();
+            if (compare) {
+                // Every order occurs once per cycle. The first three frames
+                // in each block are warmup for the queued SPU and RSX work.
+                static const unsigned char order[] = {0,1,2, 1,2,0, 2,0,1, 0,2,1, 2,1,0, 1,0,2};
+                if (!(frame % 12)) {
+                    int next = order[(frame / 12) % sizeof(order)];
+                    __atomic_store_n(&tv_edge_regions, next, __ATOMIC_RELAXED);
+                    fprintf(stderr, "[edge-block] %u %d\n", frame, next);
+                }
+                ++frame;
+            }
+            fprintf(stderr, "[quiztv-frame] %llu\n", now);
+        }]=])
+        endif()
         # Re-arm a successful sparse capture only when explicitly requested.
         tv_replace("s_vk.dump_once_deadline = 0;"
             "s_vk.dump_once_deadline = ok && getenv(\"QUIZTV_SAMPLE_FRAMES\")
@@ -211,11 +261,14 @@ static VOID CALLBACK tv_finish(PTP_CALLBACK_INSTANCE instance, PVOID arg, PTP_WO
 endfunction()
 
 tv_runtime(libs/spurs/cellSpurs.c)
-if(WIN32 AND QUIZTV_NATIVE AND PS3RECOMP_RSX_VULKAN)
+if(tv_host_schedule)
     tv_runtime(runtime/spu/spurs_job_pool.c)
+    if(music_fp)
+        tv_runtime(runtime/syscalls/sys_event.c)
+    endif()
 endif()
 tv_runtime(runtime/spu/spurs_chain_worker.c)
-if(QUIZTV_NATIVE)
+if(QUIZTV_NATIVE OR brain_fp OR music_fp)
     tv_runtime(runtime/spu/spurs_job.c)
 endif()
 if(WIN32)

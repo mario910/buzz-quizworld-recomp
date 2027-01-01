@@ -86,7 +86,9 @@ void verifyMedia(const QDir &dir, const QJsonObject &media) {
             require(ok && address == expected[i].toInteger(), message);
         }
     };
-    check("edge_decompress.cpp", "inflate_item", {media["inflate_return"]});
+    QJsonArray returns{media["inflate_return"]};
+    if (media.contains("inflate_alternate")) returns.append(media["inflate_alternate"]);
+    check("edge_decompress.cpp", "inflate_item", returns);
     check("video_queue.cpp", "push", media["video_push_returns"].toArray());
     check("video_queue.cpp", "register_video_queue", {media["video_init_return"]});
 }
@@ -113,7 +115,13 @@ void verifySpu(const QDir &dir, const QDir &images, const QString &family) {
         const auto error = "SPU profile mismatch for " + family + " image " + QString::number(id);
         QByteArray bytes;
         if (program["kind"] == "elf") {
-            const auto file = name + ".elf";
+            auto file = name + ".elf";
+            // Brain editions contain the same images at different ELF offsets.
+            if (name.size() == 8) {
+                const auto candidates = files.filter(QRegularExpression("^" + name + "_at_[0-9A-Fa-f]{8}\\.elf$"));
+                require(candidates.size() == 1, error);
+                file = candidates.first();
+            }
             require(files.removeOne(file) && name.mid(4,4).toInt() + 1 == id, error);
             bytes = readFile(images.filePath(file));
         } else {
@@ -158,6 +166,13 @@ QJsonObject inspect(const QDir &dir, const QString &family, const QString &proje
     for (const auto &k : {"media", "formats", "optimizations", "native_job_profile", "common_vulkan_defaults"})
         info[k] = exe[k];
     if (verify) {
+        if (exe["adapter"] == "brain") {
+            bool complete = false;
+            for (const auto &job : report["jobs"].toArray())
+                if (job.toObject()["image_id"] == 36 && job.toObject()["code_end"] == 0xBB8)
+                    complete = true;
+            require(complete, "Regenerate the Brain sources with the complete job 36 fallback.");
+        }
         const auto location = exe["bindings"].toString();
         verifyMedia(QDir((location.startsWith("analysis/") ? dir : QDir(project)).filePath(location)),
                     exe["media"].toObject());
@@ -189,10 +204,66 @@ QJsonObject compare(const QString &a, const QString &b) {
 }
 } // namespace
 
-bool matchesQuizTv(const QString &title, const QByteArray &digest) {
-    if (title.isEmpty()) return false;
-    const auto found = catalog().matches(QString::fromLatin1(digest), title, "quiztv");
-    return found.size() == 1 && found.first().toObject()["family"] == "quiztv-100";
+QJsonArray desktopGames() { return catalog().games; }
+
+QJsonObject desktopGame(const QString &id) {
+    for (auto item : desktopGames())
+        if (item.toObject()["game"] == id) return item.toObject();
+    return {};
+}
+
+bool usesDesktopAdapter(const QString &id) {
+    return !desktopGame(id)["binary"].toString().isEmpty();
+}
+
+QStringList updateLanguages(const QString &title) {
+    for (const auto &game : catalog().games)
+        for (const auto &edition : game.toObject()["editions"].toArray())
+            if (edition.toObject()["title"] == title)
+                return edition.toObject()["update_languages"].toVariant().toStringList();
+    return {};
+}
+
+QString gameForTitle(const QString &title) {
+    QString result;
+    for (const auto &game : catalog().games) {
+        for (const auto &edition : game.toObject()["editions"].toArray()) {
+            if (edition.toObject()["title"] != title) continue;
+            for (const auto &id : edition.toObject()["profiles"].toArray()) {
+                if (!catalog().profiles[id.toString()].toObject()["buildable"].toBool()) continue;
+                require(result.isEmpty(), "Ambiguous disc title ID.");
+                result = game.toObject()["game"].toString();
+                break;
+            }
+        }
+    }
+    return result;
+}
+
+QString discFamily(const QString &title, const QString &digest) {
+    const auto game = gameForTitle(title);
+    require(!game.isEmpty(), "Unsupported disc title ID.");
+    return executableFamily(game, title, digest);
+}
+
+QJsonObject verifyGeneration(const QString &dir, const QString &family, const QString &project) {
+    return inspect(QDir(dir), family, project, true);
+}
+
+QJsonObject desktopProfile(const QString &title, const QByteArray &digest) {
+    const auto found = catalog().matches(QString::fromLatin1(digest), title);
+    if (found.size() != 1) return {};
+    auto match = found.first().toObject();
+    const auto profile = catalog().profiles[match["family"].toString()].toObject();
+    const auto adapter = profile["adapter"].toString();
+    if (adapter != "quiztv-100" && adapter != "brain" && adapter != "music") return {};
+    match["adapter"] = adapter;
+    match["media"] = profile["media"];
+    return match;
+}
+
+bool matchesDesktopProfile(const QString &title, const QByteArray &digest) {
+    return !title.isEmpty() && !desktopProfile(title, digest).isEmpty();
 }
 
 QString executableFamily(const QString &game, const QString &title, const QString &digest) {

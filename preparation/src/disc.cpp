@@ -1,4 +1,5 @@
 #include "disc.h"
+#include "game_catalog.h"
 #include "crypto.h"
 #include <QDir>
 #include <QDirIterator>
@@ -308,7 +309,7 @@ DiscPlan DiscImage::inspect(const Cancel &cancel) {
             found = true;
         }
     require(found, "No readable PS3_GAME/PARAM.SFO. The ISO may be encrypted or unsupported.");
-    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(plan.title),
+    require(!gameForTitle(plan.title).isEmpty(),
             "Unsupported ISO title ID.");
     verifyUnchanged();
     return plan;

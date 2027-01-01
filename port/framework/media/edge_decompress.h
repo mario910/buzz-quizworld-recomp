@@ -18,10 +18,10 @@ inline void edge_stats(unsigned* jobs, unsigned long long* bytes)
     *bytes = expandedBytes.load();
 }
 
-template<uint32_t ReturnPC>
+template<uint32_t ReturnPC, uint32_t AlternatePC = 0>
 inline bool inflate_item(ppu_context* ctx)
 {
-    if ((uint32_t)ctx->lr != ReturnPC) return false;
+    if ((uint32_t)ctx->lr != ReturnPC && (!AlternatePC || (uint32_t)ctx->lr != AlternatePC)) return false;
     const uint32_t item = (uint32_t)ctx->gpr[4];
     const uint32_t input = vm_read32(item);
     const uint32_t output = vm_read32(item + 4);

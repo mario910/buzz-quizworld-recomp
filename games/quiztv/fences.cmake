@@ -1,5 +1,10 @@
 # The copy and the window blit are queue-ordered with an image barrier.
 # A separate recording buffer lets us submit both before waiting for either.
+# Present records an explicit same-queue dependency (vk_cmd_after_everything).
+# Rotate the draw context here even with a single CPU submitter. Keep all
+# resource retirement, readback and guest completion drains unchanged.
+tv_replace("(reason==2 && vk_present_thread_enabled())"
+    "(reason==2 && (vk_present_thread_enabled() || (s_vk.tv_defer && s_vk.eng_active && s_vk.present_split && !s_vk.present_readback)))")
 tv_replace("    VkCommandBuffer  present_cmd;" "    VkCommandBuffer  present_cmd, tv_window_cmd;
     int tv_defer, tv_window_pending;")
 tv_replace("    cai.commandPool = s_vk.present_pool;" [=[    cai.commandPool = s_vk.present_pool;

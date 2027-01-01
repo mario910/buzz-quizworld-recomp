@@ -20,7 +20,8 @@ _Thread_local int tv_host_lane;
 int tv_geometry_driver;
 static uint8_t guest[0x11000], old_ls[SPU_LS_SIZE], new_ls[SPU_LS_SIZE];
 static uint8_t *vm_base=guest;
-static uint64_t list[24];
+static uint64_t list[32];
+static unsigned job_desc_size=256;
 static uint64_t g64(unsigned ea) { return list[(ea-JH_SIZE)/8]; }
 static int spurs_job_lazy_zero_image(int id) { return 0; }
 static void spurs_job_set_lazy_zero(uint8_t *ls,unsigned a,unsigned b) { abort(); }
@@ -97,8 +98,9 @@ static void check_dma(void){
 int main(void) {
     check_dma();
     for(int i=0;i<8192;i++) vm_base[i]=i*19;
-    for(int id=34;id<=39;id+=5) {
-        unsigned count=id==34?20:15;
+    for(int pass=0;pass<2;pass++) {
+        int id=MUSIC_LAYOUT?37:(pass?39:34);
+        unsigned count=MUSIC_LAYOUT?(pass?26:21):(id==34?20:15);
         for(int seed=0;seed<256;seed++) {
             for(unsigned i=0;i<count;i++) {
                 unsigned n=(i*17+seed)%101;
@@ -116,7 +118,15 @@ int main(void) {
             assert(stage(id,count,new_ls));
             assert(!memcmp(old_ls,new_ls,sizeof old_ls));
         }
-        assert(!stage(id,count-1,new_ls));
+        if (MUSIC_LAYOUT) {
+            job_desc_size=JH_SIZE+count*8-1;
+            assert(!stage(id,count,new_ls));
+            job_desc_size=256;
+            assert(!stage(34,20,new_ls) && !stage(39,15,new_ls));
+        } else {
+            assert(!stage(id,count-1,new_ls));
+            assert(!stage(37,count,new_ls));
+        }
         assert(!stage(32,count,new_ls));
     }
     s_vk.tv_defer=s_vk.windowed=s_vk.swapchain=1;
@@ -154,6 +164,7 @@ def main():
     transfer = dma[start:dma.index("\n}", start) + 2]
     with TemporaryDirectory() as work:
         source = HARNESS.replace("STAGING", stage).replace("FINISH", finish).replace("TRANSFER", transfer)
+        source = source.replace("MUSIC_LAYOUT", "1" if "image_id == 37" in stage else "0")
         (Path(work) / "check.c").write_text(source)
         subprocess.run(["clang-cl", "/nologo", "/std:c17", "/I"+str(Path(__file__).resolve().parent),
                         "check.c"], cwd=work, check=True)

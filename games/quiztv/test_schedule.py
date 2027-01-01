@@ -73,6 +73,10 @@ def main(build):
 #define ps3_ft_span(...) ((void)0)''')
     with tempfile.TemporaryDirectory() as work:
         Path(work, "pool.c").write_text(pool + HARNESS)
+        for flags in ([], ["/DTV_SCHEDULE_MUSIC=1"]):
+            subprocess.run(["clang-cl", "/nologo", "/O2", "/UNDEBUG", "/std:c17",
+                            *flags, HERE/"test_dispatch.c"], cwd=work, check=True)
+            subprocess.run([str(Path(work)/"test_dispatch.exe")], cwd=work, check=True)
         for src in (HERE/"test_groups.c", HERE/"test_schedule.cpp", Path(work)/"pool.c"):
             opts = ["/std:c++17", "/EHsc"] if src.suffix == ".cpp" else ["/std:c17"]
             subprocess.run(["clang-cl", "/nologo", "/O2", "/UNDEBUG", *opts,

@@ -126,7 +126,7 @@ int main(int argc, char **argv) {
         {QCommandLineOption("import-game", "Import a game ISO/dump into a native preparation session.",
                             "path"),
          QCommandLineOption("firmware", "Firmware PUP or installed dev_flash for import.", "path"),
-         QCommandLineOption("update", "Optional PS3 update PKG/SELF/ELF.", "path"),
+         QCommandLineOption(QStringList{"update", "game-elf"}, "Optional PS3 update or local game ELF.", "path"),
          QCommandLineOption("resume", "Resume the native import session selected with --out."),
          QCommandLineOption("analyze-elf", "Generate PPU load/OPD/import metadata from a decrypted ELF.",
                             "file"),
@@ -137,6 +137,7 @@ int main(int argc, char **argv) {
          QCommandLineOption("optimize-game", "Generate the reviewed desktop optimization adapters for generated sources.",
                             "directory"),
          QCommandLineOption("build-game", "Prepare a game ISO/dump and publish a standalone native game.", "path"),
+         QCommandLineOption("desktop-game", "Require the selected disc to match this game.", "game"),
          QCommandLineOption("rebuild-game", "Rebuild the installed standalone game using this source bundle."),
          QCommandLineOption("install-upscaler", "Install the verified Real-ESRGAN release into a game runtime.", "directory"),
          QCommandLineOption("upscaler-archive", "Use a local copy of the pinned Real-ESRGAN ZIP.", "file"),
@@ -278,7 +279,7 @@ int main(int argc, char **argv) {
                                      "Choose your Buzz! Quiz World disc and PS3 firmware in Easy Setup.");
                     log("progress 0.1 Reading the selected inputs and preparing Buzz");
                     prepare::buildGame(inputs, sources.absolutePath(), tools, app.applicationFilePath(),
-                                       newBuildSession(sources), false, log, cancel);
+                                       newBuildSession(sources), false, log, cancel, "quizworld");
                     prepare::require(syncMods(game, true), "Could not install Classic Rounds. Check Mods in BuzzSetup.");
                     log("progress 1 Ready");
                 }
@@ -379,7 +380,7 @@ int main(int argc, char **argv) {
             inputs.sharedKeys = [&] { return sharedSystemKeys(project.absolutePath(), log, cancel); };
             result = prepare::buildGame(inputs, project.absolutePath(),
                 QFileInfo(parser.value("native-tools")).absoluteFilePath(), app.applicationFilePath(),
-                session, parser.isSet("resume"), log, cancel);
+                session, parser.isSet("resume"), log, cancel, parser.value("desktop-game"));
         } else if (parser.isSet("prepare-android")) {
             prepare::require(parser.isSet("game") && parser.isSet("firmware") && parser.isSet("port-sources"),
                              "Select --game, --firmware and --port-sources.");
@@ -399,9 +400,9 @@ int main(int argc, char **argv) {
         } else if (parser.isSet("generate-game")) {
             prepare::require(!out.isEmpty() && !parser.value("firmware").isEmpty() && !parser.value("port-sources").isEmpty(),
                              "Select --firmware, --port-sources, and a new --out directory.");
-            if (parser.value("title-id") == "BCES00305") {
-                result["generation"] = prepare::generateQuizTv(parser.value("generate-game"), out,
-                    parser.value("port-sources"), parser.value("firmware"), cancel);
+            if (prepare::usesDesktopAdapter(prepare::gameForTitle(parser.value("title-id")))) {
+                result["generation"] = prepare::generateDesktopSources(parser.value("generate-game"), out,
+                    parser.value("port-sources"), parser.value("firmware"), cancel, parser.value("title-id"));
             } else result["generation"] = prepare::generateGameSources(prepare::readFile(parser.value("generate-game")),
                 parser.value("title-id"), parser.value("firmware"), parser.value("port-sources"), out, log, cancel);
             result["path"] = QFileInfo(out).absoluteFilePath();

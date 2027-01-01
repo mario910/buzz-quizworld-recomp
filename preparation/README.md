@@ -8,9 +8,58 @@ through Qt Core, and section decompression uses the pinned zlib submodule.
 Open `BuzzSetup.exe` on Windows or `BuzzPrepare` without arguments on Linux
 for the graphical wizard on Windows and Linux x86-64. **Prepare game** in
 the release package runs the native worker and publishes a standalone Vulkan
-distribution in `game/` beside the app. A source checkout with native tools
-publishes to `dist/`. The legacy Python pipeline is available for development
+distribution of Quiz World in `game/` beside the app. A source checkout with native tools
+publishes Quiz World to `dist/`. The legacy Python pipeline is available for development
 in a source checkout.
+
+## Quiz TV on Windows
+
+Select **Buzz! Quiz TV** in BuzzSetup or choose a readable ISO or extracted
+game folder. The wizard selects the game automatically when it can read
+the disc title. Supply your PS3 firmware. For the shared desktop adapter the worker
+automatically checks for a matching plain `<ISO basename>.elf` or
+`EBOOT.elf` beside the image. An explicit ELF takes priority. The worker
+logs automatic selection and records the path and digest in the session.
+Choose **Prepare game**. The worker checks the title and ELF
+SHA-256 against the [embedded catalog](../config/game-profiles.json).
+
+| Windows game | Title and APP_VER | Install folder |
+| --- | --- | --- |
+| Quiz TV | BCES00305 1.00 | `game-quiztv` |
+| Brain of the UK | BCES00347 1.00 | `game-brainuk` |
+| Polskie Łamigłówki | BCES00367 1.00 | `game-lamiglowki` |
+| The Ultimate Music Quiz | BCES00828 1.00 | `game-musicquiz` |
+
+The last three profiles are experimental. Use a separate input directory
+for each ISO and its matching ELF. These builds use the shared desktop
+and Vulkan backends with profile-specific media calls and lifted SPU
+jobs. Both Brain editions also use native single-precision arithmetic,
+parallel job lists and additional SPU entry points. The full Quiz TV
+geometry and animation replacements depend on the exact Quiz TV layout.
+
+The equivalent native command from a Windows package is
+
+```powershell
+.\BuzzPrepare.exe --build-game "D:\Media\Quiz TV.iso" --firmware "D:\Media\dev_flash" --project .\build-files --native-tools .\build-files\native-tools
+```
+
+Use `--game-elf <path>` if the plain executable is stored elsewhere.
+In a checkout use `--project .` and the path to your native tools. The
+worker stages `game-quiztv/BuzzQuizTVRecomp.exe` separately from Quiz World.
+Run it without arguments or select Quiz TV and press **Play Buzz!**.
+The Quiz World 1.02 updater, in-place rebuild, mods, RPCN and upscaler
+are unavailable for Quiz TV. Preserve the existing folder before preparing
+a second copy. The standalone Quiz TV runner requires Windows x64, AVX2
+and Vulkan.
+
+The Windows standalone build applies defaults before SDK constructors
+cache SPURS logging and native dispatch flags. Explicit environment
+settings take precedence. Check for `driver=1 skin_simd=1` on startup.
+The host scheduler and fast mesh descriptors are enabled by default
+in this variant. The developer runner still uses the smoke script flags.
+For timing checks leave `PS3_VERBOSE` unset and redirect stderr. A
+continuous stream of per-job dispatch messages indicates a startup
+ordering regression.
 
 The optional Real-ESRGAN checkbox runs a separate native installation after
 the game is ready. `BuzzPrepare --install-upscaler <game-runtime>` runs the same

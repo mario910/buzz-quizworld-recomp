@@ -4,7 +4,11 @@
 #include <atomic>
 
 static unsigned tv_table(unsigned a, int image) {
+#ifdef BUZZ_BRAIN_EDGE
+    if (a >= 0xd110 && a <= 0xd180) return a + (image == 34 ? 0x8f0 : 0x530);
+#else
     if (a >= 0xd110 && a <= 0xd180) return a + (image == 34 ? 0xec0 : 0xb30);
+#endif
     unsigned b;
     switch (a) {
         case 0xd690: b = 0xe680; break;
@@ -18,6 +22,9 @@ static unsigned tv_table(unsigned a, int image) {
         case 0xda30: b = 0xea40; break;
         default: return 0;
     }
+#ifdef BUZZ_BRAIN_EDGE
+    b -= 0x600;
+#endif
     return image == 34 ? b : b - 0x380;
 }
 
@@ -106,6 +113,21 @@ thread_local CullWork work;
 
 extern "C" int tv_cull(spu_context* ctx, const u128* r) {
     using namespace buzz;
+#ifdef BUZZ_BRAIN_EDGE
+    // Live registers at the projection loop, indexed by the shared kernel ABI.
+    // Position, viewport, clip limits and stream pointers are all job-local.
+    u128 mapped[86]{};
+    constexpr unsigned binding[] = {
+        0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,
+        71,72,70,68,67,64,32,0,73,69,74,75,0,38,0,
+        29,27,28,0,0,33,0,0,0,0,40,0,0,0,0,0,0,0,49,50,
+        62,65,0,66,53,52,54,55,57,56,60,59,61,0,63,0,0,0,0,0,
+        81,0,0,84,85
+    };
+    for (unsigned i=0;i<sizeof(binding)/sizeof(*binding);++i)
+        if (binding[i]) mapped[i]=r[binding[i]];
+    r=mapped;
+#endif
     auto reg = [&](unsigned i){return r[i]._u32[0];};
     auto& w=work;
     w.pending=nullptr;

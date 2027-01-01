@@ -29,7 +29,8 @@ def regions(source):
 
 def main(build):
     cases, stages = [], set()
-    for job in (34, 39):
+    jobs = (37, 42) if (build/"quiztv_compute_42.c").exists() else (34, 39)
+    for job in jobs:
         source = (build/f"quiztv_compute_{job}.c").read_text()
         for pc, old, new in regions(source):
             stages.add((job, pc))
@@ -38,7 +39,7 @@ def main(build):
                 text = re.sub(r"\br(\d+)\b", r"ctx->gpr[\1]", "\n".join(lines))
                 code.append(f"{{ spu_context *ctx=&{name};\n{text}\n}}")
             cases.append("\n".join(code)+"\nbreak; }")
-    assert len(stages) == 6 and cases
+    assert {job for job, pc in stages} == set(jobs) and len(stages) > 6 and cases
     test = HEADER + r"""
 int main(void) {
     uint32_t seed=9817;

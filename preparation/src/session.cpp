@@ -6,7 +6,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLockFile>
-#include <QMap>
 #include <QSet>
 
 namespace prepare {
@@ -28,17 +27,10 @@ void checkInputTree(const QString &path, const Cancel &cancel) {
 }
 
 QStringList updateAssetNames(const QString &title) {
-    static const QMap<QString, QStringList> languages{
-        {"BCES00647", {"CRO", "CZE", "GRC", "POL", "RUS"}},
-        {"BCES00644", {"DEU", "FRA", "INE", "ITA", "NLD"}},
-        {"BCES00440", {"AUS", "GBR", "INE"}},
-        {"BCES00645", {"ESP", "INE", "PRT"}},
-        {"BCES00646", {"DNK", "FIN", "INE", "NOR", "SWE"}},
-        {"BCUS98209", {"USA"}},
-    };
-    require(languages.contains(title), "No 1.02 language bank profile for this disc.");
+    const auto languages = updateLanguages(title);
+    require(!languages.isEmpty(), "No 1.02 language bank profile for this disc.");
     QStringList names;
-    for (const auto &language : QStringList{"GLOBAL"} + languages.value(title))
+    for (const auto &language : QStringList{"GLOBAL"} + languages)
         names << language + ".EDAT" << language + "SCRIPTS.SDAT";
     return names;
 }
@@ -221,9 +213,12 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
         save();
     };
     QString game = inputs.game;
+    QString inspectedTitle;
     if (QFileInfo(game).isFile()) {
         DiscImage image(game, discKey);
         const auto plan = image.inspect(cancel);
+        inspectedTitle = plan.title;
+        if (hooks.onGame) hooks.onGame(gameForTitle(inspectedTitle));
         require(!catalogDisc || plan.title == QString::fromLatin1(catalogDisc->title),
                 "The decrypted disc title does not match the catalog.");
         game = QDir(session).filePath("game");
@@ -239,8 +234,10 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
             [&] { return treeFingerprint(game, cancel); });
     }
     const auto title = titleId(readFile(QDir(game).filePath("PS3_GAME/PARAM.SFO"), 1024 * 1024));
-    require(QSet<QString>{"BCES00647", "BCES00644", "BCES00645", "BCES00440", "BCES00646", "BCUS98209"}.contains(title),
-            "Unsupported disc title ID.");
+    const auto gameId = gameForTitle(title);
+    require(!gameId.isEmpty() && (inspectedTitle.isEmpty() || title == inspectedTitle),
+            "Unsupported or inconsistent disc title ID.");
+    if (inspectedTitle.isEmpty() && hooks.onGame) hooks.onGame(gameId);
     const auto home = QDir(session).filePath("import");
     rejectLinks(session, home);
     auto executable = QDir(game).filePath("PS3_GAME/USRDIR/EBOOT.BIN");
@@ -273,6 +270,26 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
     stage(
         "prepare executable",
         [&] {
+            // An already supplied plain ELF can sit beside its ISO. Never use
+            // an unrelated executable from a shared disc library.
+            if (usesDesktopAdapter(gameId) && inputs.update.isEmpty() && gameInfo.isFile()) {
+                const auto folder = gameInfo.absoluteDir();
+                for (const auto &name : QStringList{gameInfo.completeBaseName() + ".elf", "EBOOT.elf"}) {
+                    const QFileInfo candidate(folder.filePath(name));
+                    if (!candidate.isFile() || !candidate.isReadable() || candidate.size() <= 0 ||
+                        quint64(candidate.size()) > MaxBinary || isLinkOrReparsePoint(candidate.filePath())) continue;
+                    cancelled(cancel);
+                    const auto bytes = readFile(candidate.filePath());
+                    const auto hash = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+                    if (!matchesDesktopProfile(title, hash)) continue;
+                    hooks.profile(title, QString::fromLatin1(hash));
+                    if (log) log("Using verified local ELF: " + candidate.filePath());
+                    atomicWrite(session, elf, bytes, cancel);
+                    state["local_elf"] = QJsonObject{{"path", candidate.filePath()},
+                                                     {"sha256", QString::fromLatin1(hash)}};
+                    return;
+                }
+            }
             if (keyPath.isEmpty() && inputs.sharedKeys) {
                 QFile source(executable);
                 require(source.open(QIODevice::ReadOnly), "Cannot read the selected game executable.");
@@ -329,7 +346,8 @@ QJsonObject importSession(const Inputs &inputs, const QString &requestedSession,
             [&] { return treeFingerprint(flash, cancel); });
     }
     hooks.firmware(flash);
-    state["profile"] = QJsonObject{{"title_id", title}, {"elf_sha256", digest}, {"adapter_family", family}};
+    state["profile"] = QJsonObject{{"game", gameId}, {"title_id", title},
+                                    {"elf_sha256", digest}, {"adapter_family", family}};
     state["paths"] = QJsonObject{{"game_root", QFileInfo(game).canonicalFilePath()},
                                  {"dev_flash", QFileInfo(flash).canonicalFilePath()},
                                  {"eboot_elf", QFileInfo(elf).canonicalFilePath()}};

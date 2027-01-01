@@ -2,6 +2,7 @@
 #include "disc_catalog.h"
 #include "elf.h"
 #include "game_build.h"
+#include "game_catalog.h"
 #include "import.h"
 #include "ppu_scalar.h"
 #include "ppu_emit.h"
@@ -53,6 +54,26 @@ class ImportTest final : public QObject {
         QCOMPARE(readFile(textures.filePath("upscaler/installed")), "previous install");
         QCOMPARE(textures.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{"upscaler"});
     }
+    void desktopCodegenRejectsUnreviewedLiftsBeforeReplacingOutput() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto source = dir.filePath("lift.c"), output = dir.filePath("native.c");
+        write(source, "/* changed SDK output */");
+        write(output, "previous build");
+        for (const auto &adapter : {QString("--brain"), QString("--music")}) {
+          for (const int job : {32, 34, 36, 37, 39, 40, 42}) {
+            const QStringList args{"lower", source, output, QString::number(job), adapter};
+            try {
+                quizTvCodegen(args);
+                QFAIL("unexpected desktop image accepted");
+            } catch (const std::runtime_error &error) {
+                QVERIFY(QString::fromUtf8(error.what()).contains(adapter == "--music" ?
+                    "Unrecognized Music job" : "Unrecognized Brain job"));
+            }
+            QCOMPARE(readFile(output), "previous build");
+          }
+        }
+    }
     void restoresInterruptedGameUpdateBeforeReadingTheInstalledBuild() {
         QTemporaryDir project;
         const QDir game(project.filePath("dist"));
@@ -76,6 +97,27 @@ class ImportTest final : public QObject {
         QCOMPARE(readFile(game.filePath("runtime/pc-settings.ini")), QByteArray("volume=42\n"));
         QVERIFY(!game.exists("runtime-test.dll"));
         QVERIFY(!previous.exists());
+    }
+    void desktopProfiles() {
+        const QString tv = "83c333d44a36f2c6fc7b3f3dcf56df2ce7899b39ea5b89170205e831f441bab9";
+        QCOMPARE(gameForTitle("BCES00305"), QString("quiztv"));
+        QCOMPARE(discFamily("BCES00305", tv), QString("quiztv-100"));
+        QVERIFY(matchesDesktopProfile("BCES00305", tv.toLatin1()));
+        QVERIFY(!matchesDesktopProfile("BCES00440", tv.toLatin1()));
+        QVERIFY(gameForTitle("UNKNOWN").isEmpty());
+        QVERIFY_EXCEPTION_THROWN(discFamily("BCES00440", tv), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(discFamily("BCES00305", QString(64, '0')), std::runtime_error);
+        QVERIFY(updateLanguages("BCES00647").contains("POL"));
+        QVERIFY(updateLanguages("BCES00305").isEmpty());
+        QCOMPARE(gameForTitle("BCES00347"), QString("brainuk"));
+        QCOMPARE(discFamily("BCES00347", "6f4d1f05cde3d8a6e7836b65c7103cff0ccc6a248ca0b877a7da3e3453585a19"), QString("brainuk-100"));
+        QVERIFY(!matchesDesktopProfile("BCES00347", tv.toLatin1()));
+        QCOMPARE(gameForTitle("BCES00367"), QString("lamiglowki"));
+        QCOMPARE(discFamily("BCES00367", "321d6b72333a102a6bf92e5deb2659e107af50ac77f7abf476de7d68d4034b44"), QString("lamiglowki-100"));
+        QVERIFY(!matchesDesktopProfile("BCES00367", tv.toLatin1()));
+        QCOMPARE(gameForTitle("BCES00828"), QString("musicquiz"));
+        QCOMPARE(discFamily("BCES00828", "a7f5051c3067db76eb60e9f1bd57b2a738074812073ecb03a39c1d257aebd4eb"), QString("musicquiz-100"));
+        QVERIFY(!matchesDesktopProfile("BCES00828", tv.toLatin1()));
     }
     void regionalUpdateProfiles() {
         const QString update = "9303ccce9bc223ca6da2eb837256ef08be6f1f460dcc6d5191889de7a4eee241";
@@ -471,7 +513,12 @@ class ImportTest final : public QObject {
                 QCOMPARE(readFile(output + "/PS3_GAME/USRDIR/EBOOT.BIN"), QByteArray("SCE\0synthetic", 13));
                 QVERIFY_EXCEPTION_THROWN(image.extract(plan, output), std::runtime_error);
             }
-        QVERIFY_EXCEPTION_THROWN(DiscImage(fixture("iso-wrong-title.fixture")).inspect(), std::runtime_error);
+        // The old negative fixture is a supported Polish Brain disc now.
+        const auto brain = fixture("iso-wrong-title.fixture");
+        QCOMPARE(DiscImage(brain).inspect().title, QString("BCES00367"));
+        const auto unknown = temp.filePath("unsupported.iso");
+        write(unknown, readFile(brain).replace("BCES00367", "XXXX99999"));
+        QVERIFY_EXCEPTION_THROWN(DiscImage(unknown).inspect(), std::runtime_error);
         DiscImage image(fixture("iso-0-0.fixture"));
         QVERIFY_EXCEPTION_THROWN(image.inspect([] { fail("cancelled"); }), std::runtime_error);
         const auto plan = image.inspect();

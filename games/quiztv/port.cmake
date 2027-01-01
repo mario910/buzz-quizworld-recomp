@@ -1,6 +1,12 @@
 # Loaded by the pinned SDK template through PORT_EXTENSIONS.
+if(NOT BUZZ_GAME_ID)
+    set(BUZZ_GAME_ID quiztv)
+    set(BUZZ_FAMILY quiztv-100)
+    set(BUZZ_BINARY BuzzQuizTVRecomp)
+    set(BUZZ_MANIFEST probe.json)
+endif()
 if(QUIZTV_NAMED_BINARY)
-    set_target_properties(${PORT_TARGET} PROPERTIES OUTPUT_NAME BuzzQuizTVRecomp)
+    set_target_properties(${PORT_TARGET} PROPERTIES OUTPUT_NAME "${BUZZ_BINARY}")
 endif()
 option(QUIZTV_AVX2 "Compile lifted SPU code for an AVX2-capable host" OFF)
 if(QUIZTV_AVX2)
@@ -12,15 +18,21 @@ endif()
 set(root "${CMAKE_CURRENT_LIST_DIR}/../..")
 find_program(PORT_PREPARATION_EXECUTABLE NAMES BuzzPrepare REQUIRED)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${PORT_PREPARATION_EXECUTABLE}" "${SPU_DIR}/../../probe.json")
-execute_process(COMMAND "${PORT_PREPARATION_EXECUTABLE}" --catalog describe quiztv-100 "${SPU_DIR}/../.."
+    "${PORT_PREPARATION_EXECUTABLE}" "${SPU_DIR}/../../${BUZZ_MANIFEST}")
+execute_process(COMMAND "${PORT_PREPARATION_EXECUTABLE}" --catalog describe "${BUZZ_FAMILY}" "${SPU_DIR}/../.."
     OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
 set(ZLIB_BUILD_TESTING OFF)
 set(ZLIB_BUILD_SHARED OFF)
 set(ZLIB_INSTALL OFF)
 add_subdirectory("${root}/third_party/zlib" "${CMAKE_BINARY_DIR}/zlib" EXCLUDE_FROM_ALL)
-set(media_adapters "${CMAKE_CURRENT_LIST_DIR}/edge_decompress.cpp"
-                   "${CMAKE_CURRENT_LIST_DIR}/video_queue.cpp")
+set(media_dir "${CMAKE_CURRENT_LIST_DIR}")
+if(NOT BUZZ_GAME_ID STREQUAL "quiztv")
+    set(media_dir "${SPU_DIR}/../../analysis/media")
+    set(QUIZTV_NATIVE OFF)
+    set(QUIZTV_PACKETS OFF)
+    set(QUIZTV_AUDIO OFF)
+endif()
+set(media_adapters "${media_dir}/edge_decompress.cpp" "${media_dir}/video_queue.cpp")
 target_sources(${PORT_TARGET} PRIVATE ${media_adapters})
 set_source_files_properties(${media_adapters} PROPERTIES INCLUDE_DIRECTORIES
     "${root}/port;${root}/third_party/zlib;${CMAKE_BINARY_DIR}/zlib")
@@ -62,6 +74,31 @@ endif()
 # kernel also changes chain scheduling and stalls this game's startup.
 option(QUIZTV_NATIVE "Use Quiz World x64 RTZ kernels in verified Quiz TV jobs" ${QUIZTV_AVX2})
 set(tv_jobs 34 39)
+set(brain_fp OFF)
+if(QUIZTV_AVX2 AND BUZZ_FAMILY MATCHES "^(brainuk|lamiglowki)-100$")
+    set(brain_fp ON)
+    list(APPEND tv_jobs 32 33 35 36 37 40)
+    target_sources(${PORT_TARGET} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/native.c")
+    set(job_flags --brain)
+    set(indices "${CMAKE_CURRENT_LIST_DIR}/indices.cpp")
+    target_sources(${PORT_TARGET} PRIVATE "${indices}")
+    set_source_files_properties("${indices}" PROPERTIES INCLUDE_DIRECTORIES
+        "${root}/port;${root}/ps3recomp/runtime/spu" COMPILE_OPTIONS "-mavx2;-mfma"
+        COMPILE_DEFINITIONS BUZZ_BRAIN_EDGE=1)
+endif()
+set(music_fp OFF)
+if(BUZZ_GAME_ID STREQUAL "musicquiz")
+    set(tv_jobs "")
+    if(QUIZTV_AVX2 AND BUZZ_FAMILY STREQUAL "musicquiz-100")
+        set(music_fp ON)
+        # Job 36 must retain the SDK dispatch and FP environment. The
+        # fused version faults during the transition to the first menu.
+        set(tv_jobs 32 34 35 37 41 42 44)
+        set(job_flags --music)
+        target_sources(${PORT_TARGET} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/native.c")
+        set_property(SOURCE "${CMAKE_CURRENT_LIST_DIR}/native.c" APPEND PROPERTY COMPILE_DEFINITIONS BUZZ_MUSIC_FP=1)
+    endif()
+endif()
 if(QUIZTV_NATIVE)
     if(NOT QUIZTV_AVX2)
         message(FATAL_ERROR "Quiz TV native jobs require the AVX2/FMA build")
@@ -79,9 +116,13 @@ if(QUIZTV_NATIVE)
     target_sources(${PORT_TARGET} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/native.c")
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/spurs.cmake")
-if(QUIZTV_NATIVE)
+if(QUIZTV_NATIVE OR brain_fp)
     include("${CMAKE_CURRENT_LIST_DIR}/video.cmake")
+endif()
+if(QUIZTV_NATIVE)
     include("${CMAKE_CURRENT_LIST_DIR}/task.cmake")
+endif()
+if(QUIZTV_NATIVE OR brain_fp OR BUZZ_FAMILY STREQUAL "musicquiz-100")
     include("${CMAKE_CURRENT_LIST_DIR}/dma.cmake")
 endif()
 foreach(job IN LISTS tv_jobs)
@@ -89,7 +130,7 @@ foreach(job IN LISTS tv_jobs)
     set(source "${dir}/spu_recomp.c")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
     file(READ "${source}" body)
-    if(job EQUAL 34 OR job EQUAL 39)
+    if(NOT music_fp AND (job EQUAL 34 OR job EQUAL 39))
         set(read_lane "ctx->gpr[3] = spu_ls_read128(ctx, 0x1C0);")
         set(rotate "ctx->gpr[3] = spu_rotqbyi(ctx->gpr[3], 8);
         SPU_RET(ctx);")
@@ -99,7 +140,7 @@ foreach(job IN LISTS tv_jobs)
         ctx->gpr[3]._u32[2] = spurs_job_get_spu_num();
         ${rotate}")
     endif()
-    if(QUIZTV_NATIVE)
+    if(QUIZTV_NATIVE OR brain_fp OR music_fp)
         if(body MATCHES "spu_(df|fesd|frds|fscr)" OR
            (NOT job EQUAL 36 AND NOT body MATCHES "spu_fma[(]"))
             message(FATAL_ERROR "Recheck the single-precision contract for job ${job}")
@@ -112,7 +153,7 @@ extern int tv_fp_${job};
     endif()
     set(output "${CMAKE_BINARY_DIR}/quiztv_edge_${job}.c")
     file(CONFIGURE OUTPUT "${output}" CONTENT "${body}" @ONLY)
-    if(QUIZTV_NATIVE)
+    if(QUIZTV_NATIVE OR brain_fp OR music_fp)
         set(opt "${CMAKE_BINARY_DIR}/quiztv_compute_${job}.c")
         execute_process(COMMAND "${PORT_PREPARATION_EXECUTABLE}" --quiztv-codegen lower "${output}" "${opt}" "${job}" ${job_flags}
             COMMAND_ERROR_IS_FATAL ANY)
@@ -125,7 +166,7 @@ extern int tv_fp_${job};
         set_property(SOURCE "${output}" PROPERTY ${prop} "${value}")
     endforeach()
     set_property(SOURCE "${output}" APPEND PROPERTY INCLUDE_DIRECTORIES "${dir}")
-    if(QUIZTV_NATIVE)
+    if(QUIZTV_NATIVE OR brain_fp OR music_fp)
         set_property(SOURCE "${output}" APPEND PROPERTY INCLUDE_DIRECTORIES "${root}/port" "${CMAKE_CURRENT_LIST_DIR}")
         set_property(SOURCE "${output}" APPEND PROPERTY COMPILE_OPTIONS -mfma -frounding-math)
         set_property(SOURCE "${output}" APPEND PROPERTY COMPILE_DEFINITIONS
@@ -136,6 +177,39 @@ if(WIN32 AND PS3RECOMP_RSX_VULKAN)
     set(entry "${CMAKE_CURRENT_SOURCE_DIR}/main.cpp")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${entry}")
     file(READ "${entry}" body)
+    if(QUIZTV_STANDALONE)
+        if(NOT BUZZ_GAME_ID STREQUAL "quiztv")
+            set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" APPEND PROPERTY
+                COMPILE_DEFINITIONS BUZZ_LIFTED_ONLY=1 "BUZZ_WINDOW_NAME=\"${BUZZ_BINARY}\"")
+            if(BUZZ_FAMILY STREQUAL "musicquiz-100")
+                set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" APPEND PROPERTY
+                    COMPILE_DEFINITIONS BUZZ_MUSIC_SPURS=1)
+                if(music_fp AND QUIZTV_DMA AND BUZZ_SPU_LIST_PUT_LEAN AND QUIZTV_ORDERED_PUT)
+                    set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" APPEND PROPERTY
+                        COMPILE_DEFINITIONS BUZZ_MUSIC_FP=1)
+                endif()
+            elseif(brain_fp)
+                set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" APPEND PROPERTY
+                    COMPILE_DEFINITIONS BUZZ_BRAIN_FP=1)
+                if(QUIZTV_DMA AND BUZZ_SPU_LIST_PUT_LEAN AND QUIZTV_ORDERED_PUT)
+                    set_property(SOURCE "${CMAKE_BINARY_DIR}/quiztv_main.cpp" APPEND PROPERTY
+                        COMPILE_DEFINITIONS BUZZ_ORDERED_EDGE=1)
+                endif()
+            endif()
+        endif()
+        tv_replace("int main(int argc, char** argv)\n{" [=[#include "standalone.h"
+int main(int argc, char** argv)
+{
+    if (argc == 2 && !strcmp(argv[1], "--runtime-defaults"))
+        return quiz_tv_defaults(true);
+    char executable[] = "EBOOT.elf";
+    char* local_args[] = {argv[0], executable, nullptr};
+    if (argc == 1) {
+        if (!quiz_tv_runtime()) return 2;
+        argc = 2;
+        argv = local_args;
+    }]=])
+    endif()
     tv_replace("#if defined(_WIN32)\nextern \"C\" int  rsx_d3d12_backend_init"
                "#if defined(_WIN32) && !defined(PS3RECOMP_RSX_VULKAN)\nextern \"C\" int  rsx_d3d12_backend_init")
     tv_replace("    timeBeginPeriod(1);" [=[#ifdef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION

@@ -12,7 +12,7 @@ void checkWindowsBuildTools(const QString &project, bool offerInstall, const Log
 #endif
 QJsonObject buildGame(const Inputs &inputs, const QString &project, const QString &prefix,
                       const QString &worker, const QString &session, bool resume,
-                      const Log &log = {}, const Cancel &cancel = {});
+                      const Log &log = {}, const Cancel &cancel = {}, const QString &expectedGame = {});
 // Android: imports the inputs into ROOT/session, then publishes ROOT/workspace
 // (generated sources + ARM64 adapters) and ROOT/runtime (game data).
 QJsonObject prepareAndroidGame(const Inputs &inputs, const QString &portSources, const QString &root,

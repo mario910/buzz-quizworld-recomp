@@ -4,7 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef TV_NO_HOST_LANES
+enum { tv_host_lane = 0 };
+#else
 extern _Thread_local int tv_host_lane;
+#endif
 
 // Common EDGE packets on scheduled lanes. Constant lengths allow the
 // compiler to issue vector stores directly into the mapped RSX buffer.
@@ -26,7 +30,12 @@ static inline void tv_host_payload(uint8_t *dst, const uint8_t *src, unsigned si
 // is only a hint to order this copy, never permission to skip any bytes.
 static inline int tv_publish_block(unsigned image, uint32_t ea, uint8_t *dst,
                                    const uint8_t *src, uint32_t size) {
-    if ((image != 34 && image != 39) || size < 16 || (ea & 3u)) return 0;
+#ifdef BUZZ_MUSIC_EDGE
+    if (image != 37) return 0;
+#else
+    if (image != 34 && image != 39) return 0;
+#endif
+    if (size < 16 || (ea & 3u)) return 0;
     uint32_t old = __builtin_bswap32(__atomic_load_n((uint32_t *)dst, __ATOMIC_RELAXED));
     if ((old & 0xE0000003u) != 0x20000000u && (old & 0xE0000003u) != 1u) return 0;
     if (((old ^ ea) & 0xffffcu) != 0) return 0;

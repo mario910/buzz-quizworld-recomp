@@ -4,6 +4,7 @@
 #include "native_stagef_avx2.h"
 
 extern int tv_skin_simd;
+extern int tv_edge_regions;
 
 // Skinning uses the same permutation on several different source vectors.
 // Both inputs of each SPU SHUFB are identical, so bit 4 is immaterial.
@@ -77,6 +78,7 @@ static inline void tv_split(v8 pair, u128 *lo, u128 *hi) {
 }
 
 extern int tv_locals;
+extern int tv_jobs_enabled;
 static spu_context *tv_clone(spu_context *ctx) {
     spu_context *copy = malloc(sizeof(*copy));
     if (!copy) abort();

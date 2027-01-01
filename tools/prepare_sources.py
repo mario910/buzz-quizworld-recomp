@@ -11,6 +11,7 @@ from preparation_version import base_release, release_revisions
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT_PATHS = (
+    "games/quiztv",
     "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md",
     "Launch-Buzz.sh", "requirements.txt", "cmake", "config", "docs", "launcher", "port", "scripts",
     "preparation/CMakeLists.txt", "preparation/README.md", "preparation/i18n", "preparation/src", "tools",

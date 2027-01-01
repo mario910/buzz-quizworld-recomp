@@ -1,16 +1,32 @@
 # The Sofdec consumer uses the same row strides and packing as Quiz World,
-# with its shuffle tables 0x170 bytes higher. Keep TV's final iteration.
+# with relocated shuffle tables. Keep each game's original final iteration.
 function(tv_video)
-    set(dir "${SPU_DIR}/spu_0006_at_006A9280")
+    if(brain_fp)
+        if(BUZZ_FAMILY STREQUAL "brainuk-100")
+            set(image spu_0006_at_006AB600)
+            set(expected f08afd3b8a4596e2311eb18b309535915384578cedf19a4b881ade1b19c7cf84)
+        else()
+            set(image spu_0006_at_006ABE00)
+            set(expected 32c311fa7b2baeff9d79e7dc6c6379b94f9f80cc39399b9ce749c48f8b5d661e)
+        endif()
+        set(pc 00008708)
+        set(delta 0x20)
+    else()
+        set(image spu_0006_at_006A9280)
+        set(expected cc841e69487ef7d6651db6e454ccaffba6c305c6ad2c2504e997e3909f45e11b)
+        set(pc 00008748)
+        set(delta 0x170)
+    endif()
+    set(dir "${SPU_DIR}/${image}")
     set(source "${dir}/spu_recomp.c")
     set(simd "${root}/port/native_image7_simd.h")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}" "${simd}")
     file(SHA256 "${source}" digest)
-    if(NOT digest STREQUAL "cc841e69487ef7d6651db6e454ccaffba6c305c6ad2c2504e997e3909f45e11b")
-        message(FATAL_ERROR "Review Quiz TV video loop before using SIMD")
+    if(NOT digest STREQUAL expected)
+        message(FATAL_ERROR "Review ${image} video loop before using SIMD")
     endif()
     file(READ "${source}" body)
-    set(fn "spu_0006_at_006A9280_spu_func_00008748")
+    set(fn "${image}_spu_func_${pc}")
     tv_replace("void ${fn}(spu_context* ctx) {" "extern int buzz_image7_mode;
 extern void buzz_image7_run(spu_context*, void (*)(spu_context*), void (*)(spu_context*));
 extern void tv_convert_video(spu_context*);
@@ -36,8 +52,8 @@ void tv_video_reference(spu_context* ctx) {")
         const unsigned slot = i == 1 ? 2 : i == 2 ? 1 : i;
         if (memcmp(&c->gpr[100 + slot], registers[i], 16)) return false;
     }")
-    tv_replace("c->ls + table_addresses[i]" "c->ls + table_addresses[i] + 0x170")
-    tv_replace("{0xc9b0, 0xcc30 - 0xc9b0}" "{0xcb20, 0xcda0 - 0xcb20}")
+    tv_replace("c->ls + table_addresses[i]" "c->ls + table_addresses[i] + ${delta}")
+    tv_replace("{0xc9b0, 0xcc30 - 0xc9b0}" "{0xc9b0 + ${delta}, 0xcc30 - 0xc9b0}")
     string(REPLACE "buzz_image7_8638_native" "tv_video_reference" body "${body}")
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/tv_video_simd.h" CONTENT "${body}" @ONLY)
     set(adapter "${CMAKE_CURRENT_LIST_DIR}/video.cpp")

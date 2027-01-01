@@ -1,9 +1,11 @@
 #include "game_build.h"
 
 #include "game_generate.h"
+#include "game_catalog.h"
 #include "game_optimize.h"
 #include "install_folders.h"
 #include "windows_child_process.h"
+#include <memory>
 #include <QDirIterator>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -185,7 +187,23 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
     const auto elf = path("eboot_elf");
     const auto generated = work.filePath("generated");
     rejectLinks(work.absolutePath(), generated);
-    if (QFileInfo::exists(generated)) {
+    const auto title = profile["title_id"].toString();
+    const auto game = gameForTitle(title);
+    const bool shared = usesDesktopAdapter(game);
+    require(shared || game == "quizworld", "Unsupported desktop game.");
+    GameOptimization optimization;
+    if (shared) {
+#ifndef Q_OS_WIN
+        fail("This desktop adapter currently requires Windows.");
+#endif
+        const auto family = discFamily(title, profile["elf_sha256"].toString());
+        require(profile["adapter_family"] == family, "Incorrect desktop profile.");
+        if (!QFileInfo::exists(generated))
+            generateDesktopSources(elf, generated, sources.filePath("port"), path("dev_flash"), cancel, title);
+        const auto info = verifyGeneration(generated, family, sources.absolutePath());
+        require(info["title"] == title && info["sha256"] == profile["elf_sha256"],
+                "Generated sources do not match this session.");
+    } else if (QFileInfo::exists(generated)) {
         const auto generation = readJson(QDir(generated).filePath("analysis/game-generation.json"));
         require(generation["elf_sha256"] == profile["elf_sha256"] && generation["family"] == profile["adapter_family"],
                 "Generated sources do not match this session. Start a new session.");
@@ -194,41 +212,55 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
                             sources.filePath("port"), generated, log, cancel);
     }
     // The reviewed adapters are regenerated from the lift on every build.
-    const auto optimization = optimizeGame(generated, sources.filePath("port"), log, cancel);
+    if (!shared) optimization = optimizeGame(generated, sources.filePath("port"), log, cancel);
     const QDir build(work.filePath("build"));
     rejectLinks(work.absolutePath(), build.absolutePath());
     QStringList options{
         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_DISABLE_FIND_PACKAGE_Python3=TRUE",
-        "-DBUZZ_STANDALONE=ON", "-DBUZZ_EXPERIMENTAL_VULKAN=ON", "-DBUZZ_USE_INSTALLED_VULKAN_DEPS=ON",
-        "-DPORT_SPU_ISA=avx2", "-DPORT_NATIVE_SPU_FLOAT=ON", "-DPORT_RTZ_RESULT_GUARD=ON",
         "-DCMAKE_PREFIX_PATH=" + tools.filePath("shader"),
         "-DPS3RECOMP_DIR=" + sources.filePath("ps3recomp"),
         "-DPS3RECOMP_VULKAN_INCLUDE_DIR=" + tools.filePath("vulkan/include"),
         "-DFETCHCONTENT_SOURCE_DIR_IMGUI=" + tools.filePath("imgui"),
-        "-DPORT_PREPARATION_EXECUTABLE=" + worker, "-DBUZZ_NATIVE_GENERATION_DIR=" + generated};
-    options += optimization.cmakeOptions;
-    // A rebuild can reuse a developer CMake cache. Reset every option.
-    options << "-DBUZZ_ONLINE_DEVELOPER=OFF";
+        "-DPORT_PREPARATION_EXECUTABLE=" + worker};
+    if (shared) {
+        const auto config = desktopGame(game);
+        const QString native = game == "quiztv" ? "ON" : "OFF";
+        options << "-DPS3RECOMP_RSX_VULKAN=ON" << "-DQUIZTV_NAMED_BINARY=ON" << "-DQUIZTV_STANDALONE=ON"
+                << "-DQUIZTV_AVX2=ON" << "-DQUIZTV_NATIVE=" + native << "-DQUIZTV_AUDIO=" + native
+                << "-DQUIZTV_PACKETS=" + native << "-DBUZZ_GAME_ID=" + game
+                << "-DBUZZ_BINARY=" + config["binary"].toString()
+                << "-DBUZZ_FAMILY=" + profile["adapter_family"].toString()
+                << "-DBUZZ_MANIFEST=" + config["manifest"].toString()
+                << "-DRECOMP_DIR=" + generated + "/port/recompiled" << "-DSPU_DIR=" + generated + "/port/spu"
+                << "-DPORT_EXTENSIONS=" + sources.filePath("games/quiztv/port.cmake");
+    } else {
+        options << "-DBUZZ_STANDALONE=ON" << "-DBUZZ_EXPERIMENTAL_VULKAN=ON" << "-DBUZZ_USE_INSTALLED_VULKAN_DEPS=ON"
+                << "-DPORT_SPU_ISA=avx2" << "-DPORT_NATIVE_SPU_FLOAT=ON" << "-DPORT_RTZ_RESULT_GUARD=ON"
+                << "-DBUZZ_NATIVE_GENERATION_DIR=" + generated;
+        options += optimization.cmakeOptions;
+        // A rebuild can reuse a developer CMake cache. Reset every option.
+        options << "-DBUZZ_ONLINE_DEVELOPER=OFF";
 #ifdef BUZZ_RPCN
-    options << "-DBUZZ_RPCN=ON";
+        options << "-DBUZZ_RPCN=ON";
 #else
-    options << "-DBUZZ_RPCN=OFF";
+        options << "-DBUZZ_RPCN=OFF";
 #endif
 #ifdef BUZZ_REVIVAL
-    options << "-DBUZZ_REVIVAL=ON";
+        options << "-DBUZZ_REVIVAL=ON";
 #else
-    options << "-DBUZZ_REVIVAL=OFF";
+        options << "-DBUZZ_REVIVAL=OFF";
 #endif
 #ifdef BUZZ_ONLINE_CUSTOM_PACKS
-    options << "-DBUZZ_ONLINE_CUSTOM_PACKS=ON";
+        options << "-DBUZZ_ONLINE_CUSTOM_PACKS=ON";
 #else
-    options << "-DBUZZ_ONLINE_CUSTOM_PACKS=OFF";
+        options << "-DBUZZ_ONLINE_CUSTOM_PACKS=OFF";
 #endif
 #ifdef BUZZ_ONLINE_EXPERIMENTAL
-    options << "-DBUZZ_ONLINE_EXPERIMENTAL=ON";
+        options << "-DBUZZ_ONLINE_EXPERIMENTAL=ON";
 #else
-    options << "-DBUZZ_ONLINE_EXPERIMENTAL=OFF";
+        options << "-DBUZZ_ONLINE_EXPERIMENTAL=OFF";
 #endif
+    }
 
     if (log)
         log("Building the standalone Vulkan game.");
@@ -237,7 +269,9 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
     atomicWrite(work.absolutePath(), optionsPath, QJsonDocument(QJsonArray::fromStringList(options)).toJson(), cancel);
     run(powershell(),
         QStringList{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                    sources.filePath("scripts/build-native-game.ps1"), "-Port", sources.filePath("port"),
+                    sources.filePath("scripts/build-native-game.ps1"), "-Port",
+                    sources.filePath(shared ? "ps3recomp/templates/project" : "port"),
+                    "-Target", shared ? "MyGameRecomp" : "BuzzQuizWorldRecomp",
                     "-Build", build.absolutePath(), "-Tools", tools.absolutePath(),
                     "-Jobs", QString::number(jobs), "-OptionsFile", optionsPath}, sources.absolutePath(), log, cancel);
 #else
@@ -247,7 +281,7 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
     run("cmake", {"--build", build.absolutePath(), "--target", "BuzzQuizWorldRecomp",
                   "--parallel", QString::number(jobs)}, sources.absolutePath(), log, cancel);
 #endif
-    const auto exe = build.filePath(exeName);
+    const auto exe = build.filePath(shared ? desktopExe(game) : exeName);
     const auto hash = fileHash(exe, cancel);
     const auto defaultsOutput = run(exe, {"--runtime-defaults"}, build.absolutePath(), log, cancel, true);
     QJsonObject defaults;
@@ -256,10 +290,10 @@ GameBinary compileGame(const QDir &sources, const QDir &tools, const QDir &work,
         if (assignment > 0 && !line.startsWith("profile="))
             defaults[QString::fromLatin1(line.first(assignment))] = QString::fromUtf8(line.sliced(assignment + 1).trimmed());
     }
-    require(defaults.contains("BUZZ_STUDIO_DETAIL"), "Could not read runtime defaults from the rebuilt game.");
+    require(defaults.contains(shared ? "PS3RECOMP_VK_WINDOW" : "BUZZ_STUDIO_DETAIL"), "Could not read runtime defaults from the rebuilt game.");
     QJsonObject manifest{{"family", profile["adapter_family"]}, {"elf_sha256", profile["elf_sha256"]},
                          {"exe_sha256", hash}, {"renderer", "vulkan"}, {"standalone", true},
-                         {"runtime_defaults", defaults}};
+                         {"game", game}, {"title_id", title}, {"runtime_defaults", defaults}};
     for (auto field = optimization.manifest.begin(); field != optimization.manifest.end(); ++field)
         manifest[field.key()] = field.value();
     const auto inventoryPath = sources.filePath("release-sources.json");
@@ -472,26 +506,39 @@ void checkWindowsBuildTools(const QString &project, bool offerInstall, const Log
 
 QJsonObject buildGame(const Inputs &inputs, const QString &project, const QString &prefix,
                       const QString &worker, const QString &session, bool resume, const Log &log,
-                      const Cancel &cancel) {
+                      const Cancel &cancel, const QString &expectedGame) {
     const QDir sources(project), tools(prefix), work(session);
     require(sources.exists("port/CMakeLists.txt") && sources.exists("ps3recomp/CMakeLists.txt"),
             "The native build sources are missing.");
     require(hasNativeBuildTools(prefix), "Install the native build prerequisites in " + prefix);
     require(!inputs.upscaler, "Install the optional upscaler separately after preparing the game.");
-    const auto destination = gameDirectory(sources, exeName);
-    checkOutputLocation(destination, inputs);
     checkOutputLocation(work.absolutePath(), inputs);
+    if (log) log("Session: " + work.absolutePath());
+    QString destination, executable;
+    std::unique_ptr<QLockFile> lock;
+    ImportHooks hooks;
+    hooks.onGame = [&](const QString &game) {
+        require(expectedGame.isEmpty() || game == expectedGame, "The selected game does not match the disc.");
+        require(game == "quizworld" || usesDesktopAdapter(game), "Unsupported desktop game.");
+#ifndef Q_OS_WIN
+        require(game == "quizworld", "This desktop adapter currently requires Windows.");
+#endif
+        executable = game == "quizworld" ? exeName : desktopExe(game);
+        destination = gameDirectory(sources, executable);
+        checkOutputLocation(destination, inputs);
+        const QDir parent(QFileInfo(destination).absolutePath());
+        require(QDir().mkpath(parent.absolutePath()), "Cannot create the game installation directory.");
+        rejectLinks(parent.absolutePath(), destination);
+        lock = std::make_unique<QLockFile>(parent.filePath(".buzz-native-build.lock"));
+        lock->setStaleLockTime(0);
+        require(lock->tryLock(0), "Another preparation is using this game installation.");
+        require(!QFileInfo::exists(destination), "Move the existing game installation before preparing a new copy.");
+    };
+    const auto state = importSession(inputs, work.absolutePath(), resume, log, cancel, hooks);
+    const auto profile = state["profile"].toObject();
+    const bool shared = usesDesktopAdapter(profile["game"].toString());
     const QDir parent(QFileInfo(destination).absolutePath());
-    require(QDir().mkpath(parent.absolutePath()), "Cannot create the game installation directory.");
-    rejectLinks(parent.absolutePath(), destination);
-    QLockFile lock(parent.filePath(".buzz-native-build.lock"));
-    lock.setStaleLockTime(0);
-    require(lock.tryLock(0), "Another preparation is using this game installation.");
-    require(!QFileInfo::exists(destination), "Move the existing game installation before preparing a new copy.");
 
-    if (log)
-        log("Session: " + work.absolutePath());
-    const auto state = importSession(inputs, work.absolutePath(), resume, log, cancel);
     const auto paths = state["paths"].toObject();
     const auto [exe, manifest] = compileGame(sources, tools, work, worker, paths, state["profile"].toObject(),
                                              inputs.jobs, log, cancel);
@@ -503,13 +550,13 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     QTemporaryDir staging(parent.filePath(".buzz-game-XXXXXX"));
     require(staging.isValid(), "Cannot stage the game installation.");
     const QDir output(staging.path()), runtime(output.filePath("runtime"));
-    copyFile(exe, output.filePath(exeName), cancel);
+    copyFile(exe, output.filePath(executable), cancel);
 #ifdef BUZZ_ONLINE_CUSTOM_PACKS
-    if (build.exists(packMapName)) copyFile(build.filePath(packMapName), output.filePath(packMapName), cancel);
+    if (!shared && build.exists(packMapName)) copyFile(build.filePath(packMapName), output.filePath(packMapName), cancel);
 #endif
-    if (tools.exists(narratorName))
+    if (!shared && tools.exists(narratorName))
         copyFile(tools.filePath(narratorName), output.filePath(narratorName), cancel);
-    require(fileHash(output.filePath(exeName), cancel) == hash, "The staged executable changed during publication.");
+    require(fileHash(output.filePath(executable), cancel) == hash, "The staged executable changed during publication.");
     for (const auto &dll : build.entryList({"*.dll"}, QDir::Files))
         copyFile(build.filePath(dll), output.filePath(dll), cancel);
     copyFile(elf, runtime.filePath("EBOOT.elf"), cancel);
@@ -524,7 +571,12 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     if (work.exists("import/dev_hdd0"))
         copyTree(work.filePath("import/dev_hdd0"), runtime.filePath("dev_hdd0"), cancel);
     atomicWrite(output.absolutePath(), output.filePath("game-build.json"), QJsonDocument(manifest).toJson(), cancel);
-    atomicWrite(output.absolutePath(), runtime.filePath("pc-settings.ini"), "version=2\n", cancel);
+    if (shared) {
+        require(runtime.mkpath("disc/game/" + profile["title_id"].toString() + "/USRDIR") &&
+                runtime.mkpath("dev_hdd0") && runtime.mkpath("dev_hdd1"), "Cannot create game runtime folders.");
+    } else {
+        atomicWrite(output.absolutePath(), runtime.filePath("pc-settings.ini"), "version=2\n", cancel);
+    }
     atomicWrite(output.absolutePath(), runtime.filePath("recomplauncher-inputs.json"),
                 QJsonDocument(state["identities"].toObject()).toJson(), cancel);
     cancelled(cancel);
@@ -532,7 +584,7 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
             "Could not publish the prepared game in " + destination);
     staging.setAutoRemove(false);
     if (log)
-        log("Ready: " + QDir(destination).filePath(exeName));
+        log("Ready: " + QDir(destination).filePath(executable));
     return {{"session", work.absolutePath()}, {"game", destination}, {"build", manifest}};
 }
 
@@ -545,7 +597,11 @@ QJsonObject prepareAndroidGame(const Inputs &inputs, const QString &portSources,
             "Remove the previous workspace and runtime before preparing again.");
     const QString session = output.filePath("session");
     rejectLinks(output.absolutePath(), session);
-    const auto state = importSession(inputs, session, QFileInfo::exists(session), log, cancel);
+    ImportHooks hooks;
+    hooks.onGame = [](const QString &game) {
+        require(game == "quizworld", "Android preparation requires Quiz World.");
+    };
+    const auto state = importSession(inputs, session, QFileInfo::exists(session), log, cancel, hooks);
     const auto paths = state["paths"].toObject();
     const auto profile = state["profile"].toObject();
     const auto path = [&](const char *key) { return paths[key].toString(); };

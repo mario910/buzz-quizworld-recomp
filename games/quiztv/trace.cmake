@@ -3,6 +3,12 @@
 function(tv_fifo_trace)
     set(source "${method_output}")
     file(READ "${source}" body)
+    # Pair with the release store in tv_publish_block. Fetch the packet
+    # header before observing any of its arguments in guest memory.
+    tv_replace("        u32 w = vm_read32(ea);
+        /* Only remember offsets BELOW put" [=[        u32 w = (ea & 3u) ? vm_read32(ea) :
+            __builtin_bswap32(__atomic_load_n((const u32 *)(vm_base + ea), __ATOMIC_ACQUIRE));
+        /* Only remember offsets BELOW put]=])
     foreach(side IN ITEMS ppu spu)
         if(side STREQUAL "ppu")
             set(kind 101)
@@ -21,6 +27,7 @@ function(tv_fifo_trace)
 // Only advertise a waiter when the frame thread is about to sleep.
 // Ignore unrelated transfers before any fence or access to guest data.
 static uint64_t tv_sleep_token;
+static int tv_selective_wake;
 void buzz_gcm_dma_published(uint32_t ea, uint32_t size);
 static void tv_publish_if_waiting(uint32_t ea, uint32_t size) {
     const uint64_t token = __atomic_load_n(&tv_sleep_token, __ATOMIC_ACQUIRE);
@@ -53,6 +60,10 @@ void tv_park_disarm(void) {
     __atomic_store_n(&tv_sleep_token, 0, __ATOMIC_RELEASE);
 }
 int tv_park_arm(void) {
+    // Only opt into selective signalling once the frame thread actually
+    // uses this protocol. Other consumers retain unconditional kicks.
+    if (!__atomic_load_n(&tv_selective_wake, __ATOMIC_RELAXED))
+        __atomic_store_n(&tv_selective_wake, 1, __ATOMIC_RELEASE);
     const uint64_t token = __atomic_load_n(&buzz_park_token, __ATOMIC_ACQUIRE);
     if (!token) return 0;
     __atomic_store_n(&tv_sleep_token, token, __ATOMIC_SEQ_CST);
@@ -68,7 +79,12 @@ uint32_t tv_take_park_signals(void) {
     return __atomic_exchange_n(&tv_park_signals, 0, __ATOMIC_RELAXED);
 }]=])
     tv_replace("void buzz_gcm_dma_published(uint32_t ea, uint32_t size) {"
-        "static void tv_check_park(uint32_t ea, uint32_t size, int from_dma) {")
+        "static void tv_check_park(uint32_t ea, uint32_t size, int from_dma) {
+    // The DMA caller has already fenced the packet. Before registration
+    // leave the token intact so the spinning reader sees the new header.
+    // A racing registration performs a fenced recheck before sleeping.
+    if (from_dma && __atomic_load_n(&tv_selective_wake, __ATOMIC_ACQUIRE) &&
+        !__atomic_load_n(&tv_sleep_token, __ATOMIC_SEQ_CST)) return;")
     tv_replace("    buzz_gcm_dma_published(ea,4);" "    tv_check_park(ea,4,0);")
     tv_replace("        SetEvent(s_gcm_kick_ev);
 }

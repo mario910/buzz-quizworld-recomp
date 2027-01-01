@@ -59,7 +59,8 @@ std::atomic<uint64_t> reports{0};
 std::atomic<uint32_t> callback_pc{0};
 std::unordered_map<uint32_t,void(*)(ppu_context*)> guest_functions;
 using buzz_usb::ScriptEvent;
-std::array<ScriptEvent,64> script{};
+// A two-player round including menus can exceed 64 timed button presses.
+std::array<ScriptEvent,512> script{};
 unsigned script_count=0;
 uint64_t script_start=0;
 const char* test_input_path=nullptr;

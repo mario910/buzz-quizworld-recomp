@@ -1,7 +1,65 @@
 {
   "games": [
     {
+      "game": "brainuk",
+      "name": "Buzz! Brain of the UK",
+      "binary": "BuzzBrainUKRecomp",
+      "editions": [
+        {
+          "title": "BCES00347",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [],
+          "profiles": [
+            "brainuk-100"
+          ]
+        }
+      ],
+      "manifest": "brainuk.json",
+      "images": "images"
+    },
+    {
+      "game": "lamiglowki",
+      "name": "Buzz! Polskie Łamigłówki",
+      "binary": "BuzzLamiglowkiRecomp",
+      "editions": [
+        {
+          "title": "BCES00367",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [],
+          "profiles": [
+            "lamiglowki-100"
+          ]
+        }
+      ],
+      "manifest": "lamiglowki.json",
+      "images": "images"
+    },
+    {
+      "game": "musicquiz",
+      "name": "Buzz! The Ultimate Music Quiz",
+      "binary": "BuzzMusicQuizRecomp",
+      "editions": [
+        {
+          "title": "BCES00828",
+          "regions": [
+            "EU"
+          ],
+          "update_languages": [],
+          "profiles": [
+            "musicquiz-100"
+          ]
+        }
+      ],
+      "manifest": "musicquiz.json",
+      "images": "images"
+    },
+    {
       "game": "quiztv",
+      "binary": "BuzzQuizTVRecomp",
       "name": "Buzz! Quiz TV",
       "editions": [
         {
@@ -123,7 +181,69 @@
     }
   ],
   "executables": {
+    "brainuk-100": {
+      "version": "1.00",
+      "adapter": "brain",
+      "elf_sha256": "6f4d1f05cde3d8a6e7836b65c7103cff0ccc6a248ca0b877a7da3e3453585a19",
+      "media": {
+        "inflate_return": 4976548,
+        "video_push_returns": [
+          4475684,
+          4476556
+        ],
+        "video_init_return": 4477408,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "buildable": true,
+      "spu_set": "brain-100",
+      "bindings": "analysis/media",
+      "optimizations": ["inflate", "video_queue", "spu_rtz", "parallel_jobs"],
+      "note": "Experimental Windows desktop profile. Brain SPU entry points and native RTZ arithmetic."
+    },
+    "lamiglowki-100": {
+      "version": "1.00",
+      "adapter": "brain",
+      "elf_sha256": "321d6b72333a102a6bf92e5deb2659e107af50ac77f7abf476de7d68d4034b44",
+      "media": {
+        "inflate_return": 4978188,
+        "video_push_returns": [
+          4477324,
+          4478196
+        ],
+        "video_init_return": 4479048,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "buildable": true,
+      "spu_set": "brain-100",
+      "bindings": "analysis/media",
+      "optimizations": ["inflate", "video_queue", "spu_rtz", "parallel_jobs"],
+      "note": "Experimental Windows desktop profile. Brain SPU entry points and native RTZ arithmetic."
+    },
+    "musicquiz-100": {
+      "version": "1.00",
+      "adapter": "music",
+      "elf_sha256": "a7f5051c3067db76eb60e9f1bd57b2a738074812073ecb03a39c1d257aebd4eb",
+      "media": {
+        "inflate_return": 7154712,
+        "inflate_alternate": 7155456,
+        "video_push_returns": [5005480, 5006340],
+        "video_init_return": 5007192,
+        "queue_bytes": 128,
+        "item_bytes": 16,
+        "owner_offset": 116
+      },
+      "buildable": true,
+      "spu_set": "musicquiz-100",
+      "bindings": "analysis/media",
+      "optimizations": ["inflate", "video_queue"],
+      "note": "Experimental Windows desktop profile. Lifted SPU jobs with the resident SPURS kernel layout."
+    },
     "quiztv-100": {
+      "adapter": "quiztv-100",
       "version": "1.00",
       "elf_sha256": "83c333d44a36f2c6fc7b3f3dcf56df2ce7899b39ea5b89170205e831f441bab9",
       "media": {
@@ -149,7 +269,7 @@
         "video",
         "audio"
       ],
-      "note": "Developer probe for the Polish Special Edition. Launcher installation is not supported.",
+      "note": "Windows standalone Vulkan, Polish Special Edition.",
       "buildable": true,
       "build_switches": [],
       "native_spu_float": false,
@@ -313,6 +433,55 @@
   },
   "schema": 1,
   "spu_sets": {
+    "brain-100": [
+      {"image": 1, "name": "spu_0000", "kind": "elf", "sha256": "c38f4e0fa526b9ebd6aa8be50c8533df3a6de795752538e87375c0936912d6ce"},
+      {"image": 2, "name": "spu_0001", "kind": "elf", "sha256": "2d7d3e93dc38cf21c36f8a907c207da4f02a47c74b3441857904aa1a32d2af6f"},
+      {"image": 3, "name": "spu_0002", "kind": "elf", "sha256": "01f5a5508e1c25291533722b9fb80a8d17cdd71fec58ab244036c784345a3696"},
+      {"image": 4, "name": "spu_0003", "kind": "elf", "sha256": "88da000b6cceafde62ae324032f8610ede955817ef1712e71a75120d33399322"},
+      {"image": 5, "name": "spu_0004", "kind": "elf", "sha256": "31a97075f003eda08d5f53159c3aaa28a33c88413e90eb5c76d82825509ad420"},
+      {"image": 6, "name": "spu_0005", "kind": "elf", "sha256": "772ccf1f927edfbf2d399f9d0e3ee99f4a4a83e67e0776510448cc8e80555a31"},
+      {"image": 7, "name": "spu_0006", "kind": "elf", "sha256": "8947fbc9c1666564eb4f7167d0bd27d1b33c6f945e6b360eab8a46e0dc180118"},
+      {"image": 8, "name": "spu_0007", "kind": "elf", "sha256": "3c6da96a1dd49889afc79a28b3f84fe02cc6cf7a0a4524cd5f6335b0fb8094b9"},
+      {"image": 32, "name": "tv_job_32", "kind": "registrations", "sha256": "963b7f1ae22cc780c303f457a7b79c3103159a89c2ce036abb953246e6526b9c"},
+      {"image": 33, "name": "tv_job_33", "kind": "registrations", "sha256": "26ebe6aaf14d8887358fa3536b772e0db135d811e9387d882b33f658fbb1379e"},
+      {"image": 34, "name": "tv_job_34", "kind": "registrations", "sha256": "12f2cb8c15303b26d3dcc376dc0c89e5765fee440cb3bdfc28d8e46b5fb28fa4"},
+      {"image": 35, "name": "tv_job_35", "kind": "registrations", "sha256": "53575d9c9b80a8533973746055c9839bc728830f8008ba16e6137e31677425fe"},
+      {"image": 36, "name": "tv_job_36", "kind": "registrations", "sha256": "825b7947c53ed7da5d0844a97bd183574b50d26ac9fd5d7ec9d92987c6019b96"},
+      {"image": 37, "name": "tv_job_37", "kind": "registrations", "sha256": "553038454a82d63995512b3d641626c8bc0cdf135d8068c48cf8896828c947a7"},
+      {"image": 38, "name": "tv_signal", "kind": "registrations", "sha256": "6df1cfa630bc4197f540f9aa959a5a389d0a22ac3c0ab5bb2df42f365a98df16"},
+      {"image": 39, "name": "tv_job_39", "kind": "registrations", "sha256": "51d851d58af9cd730481bb8f5d85b82977ed7124657a7973bae92cd9db1bfc89"},
+      {"image": 40, "name": "tv_job_40", "kind": "registrations", "sha256": "cb7ebf704b6b7fdbbea9e418c863515b424525d581418b339499f93d534c38d8"},
+      {"image": 41, "name": "tv_job_41", "kind": "registrations", "sha256": "58918f6342acefe1cf77e4414a5c139390531a59664ffd1065d58fc1c98903a3"},
+      {"image": 42, "name": "tv_job_42", "kind": "registrations", "sha256": "7162594cc40c1f4402b3d2aa69aedb87c9adbe9bc39d54c7a8808640b3d8818c"},
+      {"image": 43, "name": "tv_job_43", "kind": "registrations", "sha256": "591e6528de739fe0c55bd5ced3ddcc763d55183e7d20b5d4dbb794a7dbf7f51d"},
+      {"image": 44, "name": "tv_job_44", "kind": "registrations", "sha256": "6190f8a5ce4574ca2e09cf11411c590ed03aec964cefcc38058360c0354d86aa"}
+    ],
+    "musicquiz-100": [
+      {"image": 1, "name": "spu_0000_at_009E5080", "kind": "elf", "sha256": "372c346ce4067b207739fe4a61c6617ebe143575e0bfaf67e4c9fda2fd3fbc8c"},
+      {"image": 2, "name": "spu_0001_at_009EA480", "kind": "elf", "sha256": "defb80bcad27fe066d89b1581b10fe3a4f31b4fb4ea3e2f46469657ede7272c1"},
+      {"image": 3, "name": "spu_0002_at_009FA580", "kind": "elf", "sha256": "cf041afdb2efc04808f925b1191d131001824b74dfc733bbba073e1ed576ad67"},
+      {"image": 4, "name": "spu_0003_at_00A03380", "kind": "elf", "sha256": "3eff896d6eee4262251830af463a78e4a2b4b573cf1a1068ebbb0a1bedcda615"},
+      {"image": 5, "name": "spu_0004_at_00A0DE00", "kind": "elf", "sha256": "16336261354e7fd3ae106b5ba845f9ac5d334b98681ed6c666f97798f8011b5b"},
+      {"image": 6, "name": "spu_0005_at_00A34D80", "kind": "elf", "sha256": "2abf9d5342a97e34a7b9d9af7a80d9daa3e3a6879e0dabc5038cdf14242251eb"},
+      {"image": 7, "name": "spu_0006_at_00A35180", "kind": "elf", "sha256": "0e6d211ef575578eec42af0b10e88af015a1b7bb29786cf9d8ee97ebfc653148"},
+      {"image": 8, "name": "spu_0007_at_00A35680", "kind": "elf", "sha256": "20f92a828bf644cab37e9368a2a54ff6e19d31c7a4e629daa8923322a38c114a"},
+      {"image": 9, "name": "spu_0008_at_00A35B00", "kind": "elf", "sha256": "3d8564834b8dde33bcfb4cd1277e3734244d9630f965cb742d200198ead45a67"},
+      {"image": 10, "name": "spu_0009_at_00A36A80", "kind": "elf", "sha256": "dc67748bf012161fc18cc627cf2798ba5503734e323f0c2c509567b23355d89e"},
+      {"image": 11, "name": "spu_0010_at_00A38D00", "kind": "elf", "sha256": "05f1bcf95c77fc1baf382fdac70807c2d4e3ef1a30a40fcfa9253888e02c8bb6"},
+      {"image": 32, "name": "tv_job_32", "kind": "registrations", "sha256": "29ccbc68f93778eccb94818ced6593946833937c0ac6487f0193e038e82e2295"},
+      {"image": 33, "name": "tv_job_33", "kind": "registrations", "sha256": "bea112e1250ef89d7bd639bede9dc1fcdb1fd60ec7641e825ed8722226c88734"},
+      {"image": 34, "name": "tv_job_34", "kind": "registrations", "sha256": "4a93f3f27bb6a157c4081ca376a7c9f5b92bdd3170bbd25be4345b0217732956"},
+      {"image": 35, "name": "tv_job_35", "kind": "registrations", "sha256": "38590e529e70932a893eb11ab2a8fff18cdfae845d68967647e3bc1882cdfe47"},
+      {"image": 36, "name": "tv_job_36", "kind": "registrations", "sha256": "04b789a27a6fb26dcc79ab150920fb14a2baa95eeef81ef22a01d2209095ac18"},
+      {"image": 37, "name": "tv_job_37", "kind": "registrations", "sha256": "8ed4c9594b0f4ae607e7d2b0dec382105fe88b707628bac7cce94d4f9761eed2"},
+      {"image": 38, "name": "tv_signal", "kind": "registrations", "sha256": "723be7c18a8720e2a37fb0b00cae3a0ba228ccbfb81fc3a3d29d2dfab96a023b"},
+      {"image": 39, "name": "tv_job_39", "kind": "registrations", "sha256": "0d9432a3fcc555d17ff1a0c18f2eee5c20bb05ba1ac50ddaa26fd771fa5cb809"},
+      {"image": 40, "name": "tv_job_40", "kind": "registrations", "sha256": "959d8bec3c0dd47425647bfce5ed4c9c14ea6ef2fe4224d3f637e1f136c92407"},
+      {"image": 41, "name": "tv_job_41", "kind": "registrations", "sha256": "7cf2668ffea06d269b8e6c805e64bae57f6ba0d0faf5d66da1928642e297be45"},
+      {"image": 42, "name": "tv_job_42", "kind": "registrations", "sha256": "22133a71fa9b54a3c5e4a84a414b1fbea416b89955b7d4cf679d3cce6206e3ce"},
+      {"image": 43, "name": "tv_job_43", "kind": "registrations", "sha256": "3bd62e6e29353b017685eec9775bfdbcd713b8b368a1b6158f34453ba0191d49"},
+      {"image": 44, "name": "tv_job_44", "kind": "registrations", "sha256": "5d7020231d8e02ba04672012b5fc8feb57d018563fc3f666eec85900fc340022"}
+    ],
     "quiztv-100": [
       {
         "image": 1,

@@ -8,7 +8,7 @@ int main(int argc, char **argv) {
     try {
         const auto args = app.arguments();
         require(args.size() == 3, "Usage: QuizTvProbe EBOOT.elf NEW_OUTPUT_DIRECTORY");
-        generateQuizTv(args[1], args[2]);
+        generateDesktopSources(args[1], args[2]);
         return 0;
     } catch (const std::exception &error) {
         fprintf(stderr, "%s\n", error.what());

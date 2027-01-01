@@ -1,5 +1,30 @@
 // Pinned instruction ranges, register bindings and per-image stage roots.
 struct Kernel { int job; const char *pc, *digest, *call; };
+// Both Brain discs share these lifts. Pin the entire image before selecting
+// stage roots or reusing a loop with identical register bindings from Quiz TV.
+struct BrainImage { QString hash; QStringList stages; QMap<QString, QString> loops; };
+static const QMap<int, BrainImage> brainImages = {
+    {32, {"e2ff558f54d71641e69cd664c4cb67c00b6cb7ac05b6bc4614df24e22aac9afe", {"000024C0","00002C38"}, {{"05D8","05C8"}}}},
+    {33, {"9793a6fc498003d9d59a1a097046d765fc05a74e34140057d53445ff3ad8cd79", {"00002AD0","00003248"}, {{"0AA8","0A98"}}}},
+    {34, {"9e883e647dd50d5770b927c0523708120c03764083ff7c6c48f56f08d0d89c9c", {"000095C8","00009D08","0000BE78"}, {{"13D8","1360"}}}},
+    {35, {"ecd1ab607b44eaa9e0d6dc32d0f161cb8bc77191350cb2114b4666827cac5031", {}, {{"0068","0068"},{"0E58","0DF8"}}}},
+    {36, {"589a65edaafde2d96969ee00c7c8aa4dcc8641142984ed72fe00264244114518", {}, {}}},
+    {37, {"0360d0fa2566ca8ef657fe4ddd8b3aea97e8a04676167fdac7079636374aa4f7", {"000041D8"}, {{"3DF0","3D90"},{"5008","4F90"}}}},
+    {39, {"2b59cbada9c2581763f77b626d618b2ad656c43da75fdebaed9073e6078fbb61", {"00009A68","0000A1A8","0000C318"}, {{"1858","1800"}}}},
+    {40, {"bc9ae2f302acd0b9ed159da99daaf1e8ce43803969a98213d0932b2cb99d36df", {"00002A20","00003198"}, {{"0B68","0B20"}}}},
+};
+// Music Quiz reuses the SPU arithmetic and flow transforms. Its EDGE
+// register layout does not match the Quiz TV viewport or decoder.
+struct MusicImage { QString hash; QStringList stages; };
+static const QMap<int, MusicImage> musicImages = {
+    {32, {"9d87ab516c3aaab9dcb3ed87e05bee9a6dc350a0bfefc1c6cd4f8547424492d4", {"00003CA0", "000043B0", "00005B20", "00007EA0", "000081A0"}}},
+    {34, {"229c7ab8f3d2b4813b21ae61a1c87e1050e8da99f0eab38915cee6c700106091", {}}},
+    {35, {"bf95593d28a1f28649be9776f6ba7eb1eb53d02bd740b0378fd0aa7d2ab974a1", {"000005D0"}}},
+    {37, {"884bb8695ae7730e266aaf0c9a0e3c8bb95c4f0ea94eefbea8d4036cc09ed16f", {}}},
+    {41, {"7237e891054ae8db042cc605c71c0e678e13c6bc4c73ee1aba88232edf4a0a13", {"00001C60", "00002750"}}},
+    {42, {"e4af14a965d7bc16505a9ea2a06369a83b1fe93676ef13e17e2240cfed80b9a1", {}}},
+    {44, {"fdb05d5f78ec50d13abd73fe0c81207e87926d8eb16fe28c7383d0dd95561c3c", {}}},
+};
 static const Kernel kernels[] = {
     {32, "05D8", "db7040535ef2b82c", "tv_inputs(ctx->ls,&r8,&r10,&r9,&r11,r13._u32[0])"},
     {32, "0310", "44fe2646fab2018c", "tv_palette(ctx,r92._u32[0],r26,&r20,&r87,&r18,&r25)"},

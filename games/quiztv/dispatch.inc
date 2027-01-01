@@ -9,7 +9,11 @@ int tv_describe(TvTask *task, const TvTask *previous) {
     task->binary = (u32)binary;
     if (previous && previous->binary == binary && previous->bytes == task->bytes) return 1;
     const int image = spu_workload_job_image(vm_base + binary, task->bytes);
+#ifdef TV_SCHEDULE_MUSIC
+    return image == 37;
+#else
     return image == 34 || image == 39;
+#endif
 }
 
 // Keep the SDK fingerprint check, lane-local EDGE rings, mailbox and

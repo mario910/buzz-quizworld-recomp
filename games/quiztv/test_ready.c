@@ -6,11 +6,19 @@
 static _Alignas(8) uint8_t memory[0x12000];
 
 int main(void) {
+#ifdef TV_BRAIN_COMPLETION
+    const uint32_t sites[] = {0x3bf1c, 0x3c04c, 0x3c570, 0x5f4a4, 0x5197c};
+    const unsigned wide = 3;
+    assert(!tv_completion(0x3c24c,1,0x10004,0x10000,0).width);
+#else
     const uint32_t sites[] = {0x3c11c, 0x3c24c, 0x3c770, 0x76118, 0x5eff0, 0x50ae0};
+    const unsigned wide = 4;
+    assert(!tv_completion(0x3c04c,1,0x10004,0x10000,0).width);
+#endif
     for (unsigned i = 0; i < sizeof sites / sizeof sites[0]; ++i) {
         const uint32_t lr = sites[i];
-        const uint32_t ea = i < 3 ? 0x11020 : i == 3 ? 0x110a0 : 0x10004;
-        const uint32_t width = i < 4 ? 8 : 4;
+        const uint32_t ea = i < 3 ? 0x11020 : i < wide ? 0x110a0 : 0x10004;
+        const uint32_t width = i < wide ? 8 : 4;
         TvCompletion c = tv_completion(lr, 0x11223344, 0x10004, 0x10000, sizeof memory);
         assert(c.ea == ea && c.width == width);
         memset(memory, 0, sizeof memory);

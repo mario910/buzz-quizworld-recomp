@@ -37,6 +37,7 @@ struct TvFrameClock {
     const bool notify = enabled("QUIZTV_GCM_NOTIFY");
     unsigned parks = 0, ready = 0, armed = 0;
     uint64_t epoch = now(), idle = 0, fifo = 0, display = 0;
+    uint64_t peakWait = 0, peakDrain = 0, peakPresent = 0;
     unsigned drains = 0, waits = 0, frames = 0;
     buzz::RsxIdleWait timer;
 
@@ -72,7 +73,9 @@ struct TvFrameClock {
                 }
                 const uint64_t elapsed = now() - start;
                 ns = ns > elapsed ? ns - elapsed : 0;
-                if (state == 2) { ++ready; ns = 0; }
+                // A producer can also consume the token during the spin.
+                // Retry the walker immediately in either case.
+                if (state != 1) { ++ready; ns = 0; }
                 else {
                     if (ns > 80000) ns = 80000;
                     if (ns && state == 1 && notify && kick) {
@@ -90,13 +93,23 @@ struct TvFrameClock {
 #ifdef QUIZTV_FIFO
         if (waiting) tv_park_disarm();
 #endif
-        if (profile) { idle += now()-start; ++waits; }
+        if (profile) {
+            const auto dt = now()-start;
+            idle += dt;
+            if (dt > peakWait) peakWait = dt;
+            ++waits;
+        }
     }
 
     void drain() {
         const uint64_t start = profile ? now() : 0;
         cellGcm_rsx_process_fifo();
-        if (profile) { fifo += now()-start; ++drains; }
+        if (profile) {
+            const auto dt = now()-start;
+            fifo += dt;
+            if (dt > peakDrain) peakDrain = dt;
+            ++drains;
+        }
     }
 
     void present() {
@@ -106,6 +119,7 @@ struct TvFrameClock {
         if (!profile) return;
         const uint64_t end = now();
         display += end-start;
+        if (end-start > peakPresent) peakPresent = end-start;
         ++frames;
         if (end-epoch < 1000000000) return;
         fprintf(stderr,"[tv-clock] dt=%.3f frames=%u idle=%.3f fifo=%.3f display=%.3f waits=%u drains=%u\n",
@@ -115,6 +129,10 @@ struct TvFrameClock {
 #endif
         fprintf(stderr,"[tv-park] checked=%u changed=%u armed=%u\n",parks,ready,armed);
         parks=ready=armed=0;
+        if (peakWait >= 10000000 || peakDrain >= 50000000 || peakPresent >= 50000000)
+            fprintf(stderr,"[tv-peak] wait_ms=%.3f drain_ms=%.3f present_ms=%.3f\n",
+                    peakWait*1e-6,peakDrain*1e-6,peakPresent*1e-6);
+        peakWait=peakDrain=peakPresent=0;
         epoch=end;
         frames=waits=drains=0;
         idle=fifo=display=0;

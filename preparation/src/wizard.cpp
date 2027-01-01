@@ -257,6 +257,28 @@ class Wizard final : public QWidget {
     QByteArray updateOutput;
     QString downloadedUpdate;
     QComboBox language;
+    QComboBox selectedGame;
+    QLineEdit* tvElf{};
+    QWidget* tvPanel{};
+    QString detectedGame;
+
+    bool usesSharedDesktop() const { return prepare::usesDesktopAdapter(selectedGame.currentData().toString()); }
+
+    void detectGame() {
+        detectedGame.clear();
+        const QFileInfo file(game->text());
+        if (!file.exists()) return;
+        try {
+            const auto title = file.isDir()
+                ? prepare::titleId(prepare::readFile(QDir(file.absoluteFilePath()).filePath("PS3_GAME/PARAM.SFO"), 1024 * 1024))
+                : prepare::DiscImage(file.absoluteFilePath()).inspect().title;
+            detectedGame = prepare::gameForTitle(title);
+            const int index = selectedGame.findData(detectedGame);
+            if (index >= 0) selectedGame.setCurrentIndex(index);
+        } catch (const std::exception&) {
+            // Full validation runs in the worker, including images requiring extra inputs.
+        }
+    }
     std::function<void(const QRect&)> reopen;
     QString powershell, python, git, winget, vsInstaller, brew;
     QString packageManager;
@@ -360,7 +382,10 @@ class Wizard final : public QWidget {
     bool configuredContainer() const {
         return QFileInfo::exists(containerMarker()) || qEnvironmentVariableIsSet("BUZZ_BUILD_CONTAINER");
     }
-    QString gameName() const { return !windowsHost ? "BuzzQuizWorldRecomp" : "BuzzQuizWorldRecomp.exe"; }
+    QString gameName() const {
+        if (usesSharedDesktop()) return prepare::desktopExe(selectedGame.currentData().toString());
+        return !windowsHost ? "BuzzQuizWorldRecomp" : "BuzzQuizWorldRecomp.exe";
+    }
     QString gameDir() const { return prepare::gameDirectory(QDir(root()), gameName()); }
     QString gameExe() const { return root().isEmpty() ? QString() : QDir(gameDir()).filePath(gameName()); }
     QString containerMarker() const {
@@ -453,7 +478,9 @@ class Wizard final : public QWidget {
     bool hasInputs() const {
         return !game->text().isEmpty() && QFileInfo::exists(game->text()) &&
                !firmware->text().isEmpty() && QFileInfo::exists(firmware->text()) &&
-               (!installUpdate.isChecked() || hasUpdateFile());
+               (detectedGame.isEmpty() || detectedGame == selectedGame.currentData().toString()) &&
+               (usesSharedDesktop() ? (tvElf->text().isEmpty() || QFileInfo(tvElf->text()).isFile())
+                         : (!installUpdate.isChecked() || hasUpdateFile()));
     }
 
     QProcessEnvironment gameEnvironment() const {
@@ -479,7 +506,7 @@ class Wizard final : public QWidget {
 #ifdef Q_OS_WIN
         service += ".exe";
 #endif
-        if (buzz_revival::endpoint() && QFileInfo(service).isExecutable() && QFileInfo(gameExe()).isExecutable()) {
+        if (!usesSharedDesktop() && buzz_revival::endpoint() && QFileInfo(service).isExecutable() && QFileInfo(gameExe()).isExecutable()) {
             gameProcess.setProgram(service);
             gameProcess.setArguments({"--in-game", gameExe()});
         } else
@@ -560,6 +587,12 @@ class Wizard final : public QWidget {
     }
 
     void showState(bool ready, const QString& problem) {
+        const bool world = !usesSharedDesktop();
+        tvPanel->setVisible(!world);
+        installUpdate.setVisible(world);
+#ifdef BUZZ_RPCN
+        findChild<QPushButton*>("onlineGame")->setVisible(world && !qEnvironmentVariableIsSet("BUZZ_ONLINE_DISABLED"));
+#endif
         showGameFiles.setVisible(ready);
         discKey->parentWidget()->setVisible(nativeToolsReady);
         discKeyLabel->setVisible(nativeToolsReady);
@@ -570,18 +603,18 @@ class Wizard final : public QWidget {
         prepareTitle->setText(ready ? T("Ready to play") : T("2   Prepare to play"));
         play->setVisible(ready);
         openGame->setVisible(ready);
-        updateGame->setVisible(ready && !macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
+        updateGame->setVisible(world && ready && !macHost && qEnvironmentVariable("RECOMPLAUNCHER") != "1");
         updateGame->setEnabled(ready && !macHost && localToolsReady && (!containerMode || configuredContainer()) &&
                                (nativeToolsReady || QFileInfo::exists(root() + "/tools/update-game.py")));
         updateGame->setToolTip(updateGame->isEnabled() ? QString() :
             T("Set up the build tools and local build dependencies in Advanced options."));
         addToSteam->setVisible(ready && linuxHost && !steam::accountConfigDirs().isEmpty());
-        classicRounds.setVisible(!ready && !questionStudioExe().isEmpty());
-        questionStudio->setVisible(!questionStudioExe().isEmpty());
-        modManager->setVisible(!questionStudioExe().isEmpty());
+        classicRounds.setVisible(world && !ready && !questionStudioExe().isEmpty());
+        questionStudio->setVisible(world && !questionStudioExe().isEmpty());
+        modManager->setVisible(world && !questionStudioExe().isEmpty());
         prepare->setVisible(!ready);
-        upscaler.setVisible(!ready);
-        installUpscalerButton->setVisible(ready && QFileInfo(nativeWorker()).isExecutable());
+        upscaler.setVisible(world && !ready);
+        installUpscalerButton->setVisible(world && ready && QFileInfo(nativeWorker()).isExecutable());
         cancel->hide();
         progress.hide();
         downloadKeysButton->setEnabled(!root().isEmpty() && hasSources(QDir(root())));
@@ -997,6 +1030,8 @@ class Wizard final : public QWidget {
 
     void begin(const QString& activity) {
         busy = true;
+        selectedGame.setEnabled(false);
+        tvElf->setEnabled(false);
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(false);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(false);
         installUpdate.setEnabled(false);
@@ -1047,6 +1082,8 @@ class Wizard final : public QWidget {
             macInstallerCheck.stop();
         }
         busy = false;
+        selectedGame.setEnabled(true);
+        tvElf->setEnabled(true);
         for (auto* control : findChildren<QPushButton*>()) control->setEnabled(true);
         for (auto* field : {project, game, firmware, keys, discKey, update, resume}) field->setEnabled(true);
         installUpdate.setEnabled(true);
@@ -1191,14 +1228,16 @@ class Wizard final : public QWidget {
         const auto gamePath = QFileInfo(game->text()).absoluteFilePath();
         const auto firmwarePath = QFileInfo(firmware->text()).absoluteFilePath();
         QStringList args = useNativePreparation()
-            ? QStringList{"--build-game", gamePath, "--project", root(), "--native-tools", nativeToolHome()}
+            ? QStringList{"--build-game", gamePath, "--project", root(), "--native-tools", nativeToolHome(),
+                          "--desktop-game", selectedGame.currentData().toString()}
             : QStringList{root() + "/tools/prepare-game.py", "--dist", "--game", gamePath};
         args << "--firmware" << firmwarePath;
         if (!keys->text().isEmpty()) args << "--keys" << QFileInfo(keys->text()).absoluteFilePath();
         if (nativeToolsReady && !discKey->text().isEmpty())
             args << "--disc-key-file" << QFileInfo(discKey->text()).absoluteFilePath();
         if (upscaler.isChecked() && !useNativePreparation()) args << "--upscaler";
-        if (installUpdate.isChecked()) args << "--update" << QFileInfo(update->text()).absoluteFilePath();
+        if (usesSharedDesktop() && !tvElf->text().isEmpty()) args << "--game-elf" << QFileInfo(tvElf->text()).absoluteFilePath();
+        if (!usesSharedDesktop() && installUpdate.isChecked()) args << "--update" << QFileInfo(update->text()).absoluteFilePath();
         if (!resume->text().isEmpty()) {
             args << "--resume";
             if (useNativePreparation()) args << "--out";
@@ -1220,8 +1259,8 @@ class Wizard final : public QWidget {
             return;
         }
         if (!resetCancellation()) return;
-        const bool installRounds = classicRounds.isChecked() && !questionStudioExe().isEmpty();
-        const bool upscale = nativeToolsReady && upscaler.isChecked();
+        const bool installRounds = !usesSharedDesktop() && classicRounds.isChecked() && !questionStudioExe().isEmpty();
+        const bool upscale = !usesSharedDesktop() && nativeToolsReady && upscaler.isChecked();
         if (installRounds || upscale) {
             afterSuccess = [this, installRounds, upscale] {
                 QTimer::singleShot(0, this, [this, installRounds, upscale] {
@@ -1315,6 +1354,27 @@ class Wizard final : public QWidget {
     }
 
 public:
+    bool smokeQuizTv(const QString& iso, const QString& elf) {
+        game->setText(iso);
+        const auto id = detectedGame;
+        const auto automatic = preparationArguments();
+        if (automatic.contains("--game-elf") || automatic.contains("--update") ||
+            !prepare::usesDesktopAdapter(id) ||
+            automatic.value(automatic.indexOf("--desktop-game") + 1) != id) return false;
+        tvElf->setText(elf);
+        recheck.stop();
+        refresh();
+        const auto args = preparationArguments();
+        if (!usesSharedDesktop() || detectedGame != id || !args.contains("--game-elf") ||
+            args.contains("--update") || !installUpdate.isHidden() || !classicRounds.isHidden() ||
+            !gameExe().endsWith("/game-" + id + "/" + prepare::desktopExe(id))) return false;
+        const auto tv = gameDir();
+        selectedGame.setCurrentIndex(selectedGame.findData("quizworld"));
+        recheck.stop();
+        refresh();
+        return game->text().isEmpty() && gameDir() != tv && !preparationArguments().contains("--game-elf");
+    }
+
     void smokePrepare(const QString& gamePath, const QString& firmwarePath, const QString& sourcesPath) {
         game->setText(gamePath);
         firmware->setText(firmwarePath);
@@ -1385,7 +1445,7 @@ public:
 
     explicit Wizard(std::function<void(const QRect&)> reopenWindow) : reopen(std::move(reopenWindow)) {
         setObjectName("wizard");
-        setWindowTitle("Buzz! Quiz World");
+        setWindowTitle("Buzz! Setup");
         resize(760, 620);
         setMinimumSize(470, 460);
         const auto architecture = QSysInfo::currentCpuArchitecture();
@@ -1412,7 +1472,7 @@ public:
         auto* copy = new QVBoxLayout;
         copy->setSpacing(2);
         copy->addWidget(label("BuzzSetup " BUZZ_PREPARE_VERSION, "brand"));
-        copy->addWidget(label("Buzz! Quiz World", "title"));
+        copy->addWidget(label("Buzz!", "title"));
         heroDescription = label({}, "muted");
         copy->addWidget(heroDescription);
         gameVersion = label({}, "muted");
@@ -1459,7 +1519,8 @@ public:
 #else
         play = button(*hero, T("Play Buzz!"), [this] {
 #endif
-            updateOfficialMods(true);
+            if (usesSharedDesktop()) launchPreparedGame();
+            else updateOfficialMods(true);
         });
         play->setObjectName("playGame");
 #ifdef BUZZ_RPCN
@@ -1472,6 +1533,16 @@ public:
         launchRow->setStretch(1, 2);
 #endif
 
+        for (const auto& entry : prepare::desktopGames()) {
+            const auto item = entry.toObject();
+            const auto id = item["game"].toString();
+            if (id == "quizworld" || (windowsHost && prepare::usesDesktopAdapter(id)))
+                selectedGame.addItem(item["name"].toString(), id);
+        }
+        selectedGame.setCurrentIndex(selectedGame.findData("quizworld"));
+        selectedGame.setObjectName("selectedGame");
+        page->addWidget(&selectedGame);
+        selectedGame.setVisible(selectedGame.count() > 1);
         showGameFiles.setObjectName("showGameFiles");
         page->addWidget(&showGameFiles);
         auto* inputCard = card(*page, "card");
@@ -1487,6 +1558,17 @@ public:
         game = pathRow(*inputForm, T("Game disc"), T("Disc images (*.iso)"), true, T("ISO or folder containing PS3_GAME"), T("ISO…"));
         game->setToolTip(T("BuzzSetup fetches the public disc key for a matching encrypted ISO during preparation."));
         inputForm->addRow(&installUpdate);
+        tvPanel = new QWidget;
+        auto* elfForm = new QFormLayout(tvPanel);
+        elfForm->setContentsMargins(0, 0, 0, 0);
+        tvElf = pathRow(*elfForm, "EBOOT.elf", "EBOOT (*.elf)", false, "EBOOT.elf");
+        inputForm->addRow(tvPanel);
+        connect(&selectedGame, &QComboBox::currentIndexChanged, this, [this] {
+            if (usesSharedDesktop()) installUpdate.setChecked(false);
+            if (!detectedGame.isEmpty() && detectedGame != selectedGame.currentData().toString())
+                game->clear();
+            recheck.start();
+        });
         auto* updatePanel = new QWidget;
         auto* updateForm = new QFormLayout(updatePanel);
         updateForm->setContentsMargins(0, 0, 0, 0);
@@ -1734,7 +1816,8 @@ public:
                 (recheckSystem->isVisible() || macDependenciesInstall->isVisible()))
                 recheck.start();
         });
-        for (auto* field : {project, game, firmware, update})
+        connect(game, &QLineEdit::textChanged, this, [this] { detectGame(); });
+        for (auto* field : {project, game, firmware, update, tvElf})
             connect(field, &QLineEdit::textChanged, this, [this] { recheck.start(); });
         configureWindowsChild(process);
         process.setProcessChannelMode(QProcess::MergedChannels);
@@ -1801,6 +1884,11 @@ int runPreparationWizard(int argc, char** argv) {
         wizard->setStyleSheet(style);
         if (geometry.isValid()) wizard->setGeometry(geometry);
         wizard->show();
+        if (args.contains("--smoke-quiztv"))
+            QTimer::singleShot(0, wizard, [wizard, &args] {
+                const int index = args.indexOf("--smoke-quiztv");
+                QCoreApplication::exit(wizard->smokeQuizTv(args.value(index + 1), args.value(index + 2)) ? 0 : 1);
+            });
         if (smokeIndex >= 0) {
             QTimer::singleShot(0, wizard, [wizard, &args, smokeIndex] {
                 wizard->smokePrepare(args[smokeIndex + 1], args[smokeIndex + 2], args.value(smokeIndex + 3));
